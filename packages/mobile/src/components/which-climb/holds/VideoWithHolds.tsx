@@ -10,6 +10,7 @@ import { lastFrameOf } from '../../video-compare/frames';
 import { PlainVideo } from '../../video-compare/PlainVideo';
 import { preparePlayer } from '../../video-compare/use-deck';
 import { BoardOverVideo, type BoardOverVideoProps } from './BoardOverVideo';
+import { useEditorInput } from './EditorLayer';
 
 const NO_STOPS: readonly number[] = [];
 const ignore = () => {};
@@ -19,11 +20,13 @@ type VideoWithHoldsProps = Omit<BoardOverVideoProps, 'fit' | 'children'> & {
   seconds: number;
   /** The phone can't play it after all. */
   onBroke: () => void;
+  onMoment: (seconds: number) => void;
 };
 
 /** One still moment of the video with the board over it, and a scrubber to find a moment where nobody is in the way. */
-export function VideoWithHolds({ uri, seconds, onBroke, ...board }: VideoWithHoldsProps) {
+export function VideoWithHolds({ uri, seconds, onBroke, onMoment, ...board }: VideoWithHoldsProps) {
   const { t } = useTranslation('video');
+  const { canEdit } = useEditorInput();
   const player = useVideoPlayer(uri, (made) => preparePlayer(made, uri));
   const playhead = useSharedValue(0);
   const [moment, setMoment] = useState(0);
@@ -51,11 +54,16 @@ export function VideoWithHolds({ uri, seconds, onBroke, ...board }: VideoWithHol
 
   const seek = useCallback(
     (to: number) => {
+      if (!canEdit()) {
+        return;
+      }
       playhead.value = to;
       setMoment(to);
-      player.currentTime = Math.min(to, lastFrameOf(seconds));
+      const at = Math.min(to, lastFrameOf(seconds));
+      player.currentTime = at;
+      onMoment(at);
     },
-    [player, playhead, seconds],
+    [canEdit, player, playhead, seconds, onMoment],
   );
   return (
     <>

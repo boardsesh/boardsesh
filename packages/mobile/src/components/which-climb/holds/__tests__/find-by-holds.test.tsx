@@ -15,6 +15,7 @@ const { app } = vi.hoisted(() => ({
     /** It is the answer to the marks before. */
     isOld: false,
     asked: [] as ClimbSearchInput[],
+    seek: (_to: number) => {},
     over: null as BoardOverVideoProps | null,
   },
 }));
@@ -45,9 +46,10 @@ vi.mock('../../../../lib/graphql/hooks', () => ({
 vi.mock('../../../video-compare/PlainVideo', () => ({ PlainVideo: () => <i data-testid="video" /> }));
 vi.mock('../../../video-compare/use-deck', () => ({ preparePlayer: () => {} }));
 vi.mock('../../../video-compare/CompareScrubber', () => ({
-  CompareScrubber: ({ onSeek, accessibilityLabel }: { onSeek: (to: number) => void; accessibilityLabel: string }) => (
-    <button aria-label={accessibilityLabel} onClick={() => onSeek(4)} />
-  ),
+  CompareScrubber: ({ onSeek, accessibilityLabel }: { onSeek: (to: number) => void; accessibilityLabel: string }) => {
+    app.seek = onSeek;
+    return <button aria-label={accessibilityLabel} onClick={() => onSeek(4)} />;
+  },
 }));
 vi.mock('../BoardOverVideo', () => ({
   BoardOverVideo: (props: BoardOverVideoProps) => {
@@ -95,9 +97,12 @@ vi.mock('../../../TextAction', () => ({
 }));
 vi.mock('../../../Text', async () => (await import('../../../video-post/__tests__/fake-native')).controls.Text);
 
+import { getCreateBoardHolds, parseSetIdsParam } from '../../../../lib/create-board-holds';
+import type { HoldSteps } from '../../use-hold-search';
 import { boardsAsBuilt } from '../../../../lib/which-climb/searched-boards';
 import { newest, players } from '../../../video-compare/__tests__/fake-video';
 import { CAVE, GARAGE } from '../../__tests__/logs-and-boards';
+import { EditorLayer } from '../EditorLayer';
 import { FindByHolds, type HoldsVideo } from '../FindByHolds';
 
 const boards = boardsAsBuilt([GARAGE, CAVE]);
@@ -105,11 +110,12 @@ const onShow = vi.fn();
 const onBroke = vi.fn();
 const CLIP: HoldsVideo = { uri: 'file:///clip.mov', notice: null, width: 1080, height: 1920, seconds: 24, onBroke };
 
-function Screen({ video = {} }: { video?: Partial<HoldsVideo> }) {
-  const [draft, setDraft] = useState<MarkedHolds>({ board: boards[0], holds: {} });
+function Screen({ video = {}, lights }: { video?: Partial<HoldsVideo>; lights?: HoldSteps['lights'] }) {
+  const [draft, setDraft] = useState<MarkedHolds>({ board: lights?.target.board ?? boards[0], holds: {} });
   return (
     <FindByHolds
       boards={boards}
+      lights={lights}
       draft={draft}
       onDraft={setDraft}
       onBack={() => {}}
@@ -227,6 +233,16 @@ describe('finding a climb by the holds in the video', () => {
     expect(onShow).toHaveBeenCalledExactlyOnceWith({ board: boards[0], holds: { [first]: { ANY: 'include' } } }, 3);
   });
 
+  it('keeps asking for bottom left when it would overlap the top left handle', () => {
+    render(<Screen />);
+    CORNERS.slice(0, 3).forEach(spot);
+    spot([0.07, 0.335]);
+    expect(words()).toMatch(/^That doesn’t fit/);
+    expect(over().lineUp.frame).toEqual(CORNERS.slice(0, 3));
+    spot(CORNERS[3]);
+    expect(over().lineUp.frame).toEqual(CORNERS);
+  });
+
   it('says so when no climb has all of them, and has nothing to show', () => {
     app.count = 0;
     render(<Screen />);
@@ -299,6 +315,68 @@ describe('finding a climb by the holds in the video', () => {
     const { lineUp } = over();
     rerender(<Screen video={{ uri: 'file:///again.mov' }} />);
     expect(over().lineUp).toBe(lineUp);
+  });
+
+  it('keeps the rings on LEDs below Tension Original holds through the final alignment check', () => {
+    const board = boards[1];
+    const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
+    const lights = {
+      target: { board, label: board.name, rows: null, generation: 1, geometry },
+      onScan: vi.fn(),
+    };
+    render(<Screen lights={lights} />);
+    expect(words()).toBe('Tap the LED hole below the marked hold.');
+    lineItUp();
+    expect(words()).toMatch(/rings line up with the LEDs/);
+    expect(screen.getByText('Scan lights')).toBeTruthy();
+    cleanup();
+    render(<Screen />);
+    press('Cave');
+    expect(over().lineUp.frame).toEqual([]);
+  });
+
+  it('sends the actual adjusted corners and scrubber moment to the local scan without a count request', () => {
+    const board = boards[0];
+    const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
+    const onScan = vi.fn();
+    const lights = {
+      target: { board, label: board.name, rows: null, generation: 1, geometry },
+      onScan,
+    };
+    const editor = (covered: boolean) => (
+      <EditorLayer covered={covered}>
+        <Screen lights={lights} />
+      </EditorLayer>
+    );
+    const { rerender } = render(editor(false));
+    expect(screen.queryByText('Scan lights')).toBeNull();
+    press('Pick on the board map');
+    expect(onScan).toHaveBeenCalledWith(null, 0);
+    fireEvent.click(screen.getByRole('button', { name: /moment|video/i }));
+    press('I can’t see it');
+    lineItUp();
+    const moved = { ...over().lineUp, frame: over().lineUp.frame.map(([x, y]): [number, number] => [x + 0.01, y]) };
+    act(() => over().onLineUp(moved));
+    press('Scan lights');
+    expect(onScan).toHaveBeenLastCalledWith(moved, 4);
+    // A queued seek must not move the frame behind the scan or after going back.
+    const player = newest('clip.mov');
+    const surface = screen.getByTestId('video');
+    const pendingSeek = app.seek;
+    rerender(editor(true));
+    act(() => pendingSeek(7));
+    expect(player.currentTime).toBe(4);
+    expect(screen.getByTestId('video')).toBe(surface);
+    rerender(editor(false));
+    act(() => pendingSeek(8));
+    expect(screen.getByTestId('video')).toBe(surface);
+    expect(newest('clip.mov')).toBe(player);
+    expect(player.currentTime).toBe(4);
+    expect(over().lineUp).toEqual(moved);
+    press('Scan lights');
+    expect(onScan).toHaveBeenLastCalledWith(moved, 4);
+    expect(app.asked).toEqual([]);
+    expect(onShow).not.toHaveBeenCalled();
   });
 
   it('goes to another moment, and says when the phone can’t play it', () => {

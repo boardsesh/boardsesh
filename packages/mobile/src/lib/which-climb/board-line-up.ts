@@ -72,6 +72,41 @@ export function isSound(corners: Quad, width: number): boolean {
   return true;
 }
 
+// Two handles can nearly coincide and still form a convex quad. At that point the rings
+// collapse into a fan. Allow steep perspectives, measuring each edge against the actual
+// distance between its reference holds so an alternate corner can be further in.
+const MAX_OPPOSITE_SCALE_RATIO = 6;
+
+function span(points: Quad, from: number, to: number) {
+  'worklet';
+  return Math.hypot(points[from][0] - points[to][0], points[from][1] - points[to][1]);
+}
+
+export function isSoundLineUp({ frame, board }: LineUp): boolean {
+  'worklet';
+  if (!isSound(frame, 1)) {
+    return false;
+  }
+  const scales: number[] = [];
+  const edges = frame.length === 4 ? 4 : frame.length - 1;
+  for (let from = 0; from < edges; from++) {
+    const to = (from + 1) % 4;
+    const length = span(frame, from, to);
+    if (length < LEAST_APART) {
+      return false;
+    }
+    const scale = length / span(board, from, to);
+    if (from >= 2) {
+      const opposite = scales[from - 2];
+      if (Math.max(scale, opposite) > MAX_OPPOSITE_SCALE_RATIO * Math.min(scale, opposite)) {
+        return false;
+      }
+    }
+    scales.push(scale);
+  }
+  return true;
+}
+
 /** From the board to the frame. Its last row says how far away a spot is: 1 for the first handle, 0 for the camera. */
 function boardToFrame({ board, frame }: LineUp): Homography {
   'worklet';
@@ -104,12 +139,13 @@ export function spotsInFrame(lineUp: LineUp, spots: Spots): number[] {
   return placed;
 }
 
-/** Moves one handle. It stays in the frame, and where it would cross the board over it stays at the last good place. */
+/** A drag that crosses or collapses the board leaves its starting corners intact. */
 export function moveHandle(lineUp: LineUp, handle: number, x: number, y: number, frameHeight: number): LineUp {
   'worklet';
   const within: Point = [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(frameHeight, y))];
   const frame = lineUp.frame.map((corner, index) => (index === handle ? within : corner));
-  return isSound(frame, 1) ? { board: lineUp.board, frame } : lineUp;
+  const moved = { board: lineUp.board, frame };
+  return isSoundLineUp(moved) ? moved : lineUp;
 }
 
 const short = (points: number) => {

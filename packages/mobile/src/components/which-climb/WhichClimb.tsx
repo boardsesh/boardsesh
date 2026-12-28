@@ -1,21 +1,28 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { countFilteredHolds } from '@boardsesh/climb-filters';
 import { useTranslation } from 'react-i18next';
-import { BackHandler } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import type { LoggedTick } from '../../lib/attempts/match-clips';
+import { useLightScan } from './use-light-scan';
+import { useLightTargets } from './use-light-targets';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { needsSignal } from '../../lib/which-climb/marked-holds';
 import { projectOf, type ClimbItem } from '../../lib/which-climb/which-climb-list';
 import { ReadableColumn } from '../ReadableColumn';
+import { ActivityIndicator } from '../ActivityIndicator';
+import type { LightSource } from './use-light-frame';
 import { SheetTopBar } from '../SheetTopBar';
 import { AskAngle, canBeUpInOtherWays } from './AskAngle';
 import { ClimbRow } from './ClimbRow';
+import { EditorLayer } from './holds/EditorLayer';
 import type { ClimbPick, FoundClimb } from './climb-pick';
 import { useHoldSearch, type HoldSteps } from './use-hold-search';
 import { useWhichClimb, type KnownClimbs } from './use-which-climb';
 import { WhichClimbView } from './WhichClimbView';
+
+const LightPicker = lazy(() => import('./LightPicker'));
 
 export type WhichClimbProps = {
   title: string;
@@ -30,6 +37,7 @@ export type WhichClimbProps = {
   isShared?: boolean;
   /** The video, or the first of them, over the list. */
   video: ReactNode;
+  lightSource?: LightSource;
   /** The same picture, larger, next to the question about the angle. */
   picture: ReactNode;
   /** When it was filmed. */
@@ -77,6 +85,7 @@ export function WhichClimb({
   isFocused,
   isShared = false,
   video,
+  lightSource,
   picture,
   when,
   known,
@@ -88,32 +97,50 @@ export function WhichClimb({
   renderHolds,
 }: WhichClimbProps) {
   const { t: common } = useTranslation('common');
+  const { t } = useTranslation('video');
   const isOffline = useIsOffline();
   const [text, setText] = useState('');
   const { debouncedSearchQuery: name } = useDebouncedSearchQuery(text);
-  const { marked, open: openHolds, clear, close: closeHolds, finish, steps } = useHoldSearch(known, isOffline);
+  const targets = useLightTargets(!!lightSource && !!renderHolds && canCompareVideos);
+  const {
+    marked,
+    scope,
+    open: openHolds,
+    clear,
+    close: closeHolds,
+    finish,
+    steps,
+  } = useHoldSearch(known, isOffline, targets);
   const list = useWhichClimb(known, name, isOffline, marked);
+  const [asking, setAsking] = useState<ClimbPick>();
+  const leaveScope = useCallback(() => {
+    setAsking(undefined);
+    closeHolds();
+    clear();
+  }, [clear, closeHolds]);
+  const { scan, lights, closeScan } = useLightScan(scope, targets, lightSource, leaveScope);
+  const isMarking = steps !== null;
   // The button counted the climbs of any name. One that they typed before would leave some of those out.
   const holdSteps = steps && {
     ...steps,
+    lights,
     onShow: (...found: Parameters<HoldSteps['onShow']>) => {
       setText('');
       steps.onShow(...found);
     },
   };
-  const [asking, setAsking] = useState<ClimbPick>();
-
   const isAsking = asking !== undefined;
-  const isMarking = steps !== null;
   const goBack = useCallback(() => {
-    if (isMarking) {
-      closeHolds();
-    } else if (isAsking) {
+    if (isAsking) {
       setAsking(undefined);
+    } else if (scan) {
+      closeScan();
+    } else if (isMarking) {
+      closeHolds();
     } else {
       onLeave();
     }
-  }, [isMarking, closeHolds, isAsking, onLeave]);
+  }, [isAsking, scan, closeScan, isMarking, closeHolds, onLeave]);
   useEffect(() => {
     // Android's Back is the same as the one in the bar.
     if (!isFocused || !(isMarking || isAsking || isBusy || leading === 'back')) {
@@ -130,10 +157,10 @@ export function WhichClimb({
 
   const settle = useCallback(
     (pick: ClimbPick) => {
-      finish(true);
+      finish(!scan);
       onChoose(pick);
     },
-    [finish, onChoose],
+    [finish, onChoose, scan],
   );
   const choose = useCallback(
     (item: ClimbItem, found: FoundClimb | undefined) => {
@@ -150,41 +177,60 @@ export function WhichClimb({
     (item: ClimbItem) => {
       const tickUuid = item.kind === 'offer' ? item.choice.project.tickUuid : null;
       const status = tickUuid === null ? undefined : logs.get(tickUuid)?.status;
-      return <ClimbRow item={item} status={status} disabled={isBusy} onChoose={choose} />;
+      return <ClimbRow item={item} status={status} localOnly={!!scan} disabled={isBusy} onChoose={choose} />;
     },
-    [logs, isBusy, choose],
+    [logs, isBusy, choose, scan],
+  );
+
+  const angle = asking && (
+    <>
+      <SheetTopBar
+        title={title}
+        leading={{ kind: 'back', onPress: goBack, disabled: isBusy }}
+        trailing={{
+          label: common('actions.done'),
+          kind: 'confirm',
+          prominent: true,
+          onPress: () => settle(asking),
+          disabled: isBusy,
+          testID: 'which-climb-done',
+        }}
+      />
+      {notice}
+      <ReadableColumn style={{ flex: 1 }}>
+        <AskAngle
+          picture={picture}
+          when={when}
+          project={asking.project}
+          onChange={(project) => setAsking({ ...asking, project })}
+          disabled={isBusy}
+        />
+      </ReadableColumn>
+    </>
   );
 
   if (holdSteps && renderHolds) {
-    return renderHolds(holdSteps);
-  }
-  if (asking) {
+    const isCovered = !!scan || isAsking;
     return (
-      <>
-        <SheetTopBar
-          title={title}
-          leading={{ kind: 'back', onPress: goBack, disabled: isBusy }}
-          trailing={{
-            label: common('actions.done'),
-            kind: 'confirm',
-            prominent: true,
-            onPress: () => settle(asking),
-            disabled: isBusy,
-            testID: 'which-climb-done',
-          }}
-        />
-        {notice}
-        <ReadableColumn style={{ flex: 1 }}>
-          <AskAngle
-            picture={picture}
-            when={when}
-            project={asking.project}
-            onChange={(project) => setAsking({ ...asking, project })}
-            disabled={isBusy}
-          />
-        </ReadableColumn>
-      </>
+      <View style={{ flex: 1 }}>
+        <EditorLayer covered={isCovered}>{renderHolds(holdSteps)}</EditorLayer>
+        {scan && lightSource ? (
+          <EditorLayer covered={isAsking}>
+            <SheetTopBar title={t('lights.title')} leading={{ kind: 'back', disabled: isBusy, onPress: goBack }} />
+            {!isAsking && notice}
+            {isFocused && (
+              <Suspense fallback={<ActivityIndicator accessibilityLabel={t('share.loading')} />}>
+                <LightPicker {...scan} source={lightSource} renderClimb={renderClimb} disabled={isBusy || isAsking} />
+              </Suspense>
+            )}
+          </EditorLayer>
+        ) : null}
+        {angle}
+      </View>
     );
+  }
+  if (angle) {
+    return angle;
   }
   return (
     <WhichClimbView

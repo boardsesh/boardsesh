@@ -8,6 +8,7 @@ import type { BoardHoldTarget } from '../../../lib/create-board-holds';
 import { holdAt, isLinedUp, spotsOf, zoomedFit, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { storyColors } from '../../story-player/story-palette';
 import { useSprayPhotoViewport } from '../../spray-wall/use-spray-photo-viewport';
+import { useEditorInput } from './EditorLayer';
 import { LineUpHandle } from './LineUpHandle';
 import type { MarkLayer } from './mark-layers';
 import { Rings } from './Rings';
@@ -61,12 +62,16 @@ export function BoardOverVideo({
   children,
 }: BoardOverVideoProps) {
   const { t } = useTranslation('boards');
-  const isLiningUp = step === 'lineUp';
+  const { covered, canEdit } = useEditorInput(lineUp);
+  const isLiningUp = step === 'lineUp' && !covered;
   /** Goes along with the finger on a corner. `lineUp` hears of it when that lets go. */
   const moving = useSharedValue(lineUp);
   useLayoutEffect(() => {
-    moving.value = lineUp;
-  }, [lineUp, moving]);
+    // Discard any unfinished drag when returning from the scan.
+    if (!covered) {
+      moving.value = lineUp;
+    }
+  }, [lineUp, moving, covered]);
 
   const topLeft = useRef<GestureType | undefined>(undefined);
   const topRight = useRef<GestureType | undefined>(undefined);
@@ -75,24 +80,35 @@ export function BoardOverVideo({
   const handles = useMemo(() => [topLeft, topRight, bottomRight, bottomLeft], []);
   const viewport = useSprayPhotoViewport(fit.width, fit.height, undefined, true, handles);
   const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, pinchRef, resetViewport } = viewport;
-  const isThere = isLinedUp(lineUp);
+  const isThere = isLinedUp(lineUp) && !covered;
   const wasThere = useRef(isThere);
   useEffect(() => {
-    // They tapped the last corner from close by. Now they have to see whether all of it is right.
+    // Show the whole alignment after the last tap and on returning from Scan lights.
     if (isThere && !wasThere.current) {
       resetViewport();
     }
     wasThere.current = isThere;
   }, [isThere, resetViewport]);
 
+  const commit = useCallback(
+    (next: LineUp) => {
+      if (canEdit()) {
+        onLineUp(next);
+      }
+    },
+    [canEdit, onLineUp],
+  );
   const settle = useCallback(() => {
     'worklet';
-    runOnJS(onLineUp)(moving.value);
-  }, [moving, onLineUp]);
+    runOnJS(commit)(moving.value);
+  }, [moving, commit]);
 
   const spots = useMemo(() => spotsOf(holds), [holds]);
   const touch = useCallback(
     (screenX: number, screenY: number, zoomedIn: number, movedX: number, movedY: number) => {
+      if (!canEdit()) {
+        return;
+      }
       const { left, top, scale } = zoomedFit(fit, zoomedIn, movedX, movedY);
       const [x, y] = [(screenX - left) / scale, (screenY - top) / scale];
       if (!isLiningUp) {
@@ -104,7 +120,7 @@ export function BoardOverVideo({
         onSpot(x, y);
       }
     },
-    [fit, isLiningUp, moving, holds, spots, frameHeight, onHold, onSpot],
+    [canEdit, fit, isLiningUp, moving, holds, spots, frameHeight, onHold, onSpot],
   );
   const isTap = useSharedValue(false);
   const gesture = useMemo(

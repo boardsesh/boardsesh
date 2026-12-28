@@ -1,7 +1,12 @@
-import { useMemo, type RefObject } from 'react';
+import { useCallback, useMemo, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { moveHandle, zoomedFit, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { storyColors } from '../../story-player/story-palette';
 import type { Zoomed } from './Rings';
@@ -44,19 +49,28 @@ export function LineUpHandle({
   settle,
 }: LineUpHandleProps) {
   const { scale } = fit;
-  const start = useSharedValue({ x: 0, y: 0 });
-  const hasMoved = useSharedValue(false);
-  const isPartOfPinch = useSharedValue(false);
-  const gesture = useMemo(() => {
-    /** The corner goes back to where it was, and stays there until the fingers are up. */
-    const leaveToPinch = () => {
-      'worklet';
-      isPartOfPinch.value = true;
-      if (hasMoved.value) {
-        hasMoved.value = false;
-        lineUp.value = moveHandle(lineUp.value, index, start.value.x, start.value.y, frameHeight);
+  const drag = useSharedValue<{ start: LineUp; preview: LineUp } | null>(null);
+  const abandonDrag = useCallback(() => {
+    'worklet';
+    // Only undo our own preview. Start over or a new board may already have replaced it.
+    const active = drag.value;
+    if (active && lineUp.value === active.preview) {
+      lineUp.value = active.start;
+    }
+    drag.value = null;
+  }, [lineUp, drag]);
+
+  // The finger on a corner can stay still for the entire pinch. It mustn't resume
+  // dragging the corner when the other finger lifts.
+  useAnimatedReaction(
+    () => isPinching.value,
+    (pinching) => {
+      if (pinching) {
+        abandonDrag();
       }
-    };
+    },
+  );
+  const gesture = useMemo(() => {
     return Gesture.Pan()
       .withRef(gestureRef)
       .maxPointers(1)
@@ -64,45 +78,39 @@ export function LineUpHandle({
       .simultaneousWithExternalGesture(pinchRef)
       .enabled(isThere)
       .onBegin(() => {
-        const [x, y] = lineUp.value.frame[index];
-        start.value = { x, y };
-        hasMoved.value = false;
-        isPartOfPinch.value = false;
+        const start = lineUp.value;
+        drag.value = isPinching.value || !start.frame[index] ? null : { start, preview: start };
       })
       .onUpdate(({ translationX, translationY }) => {
-        if (isPinching.value || isPartOfPinch.value) {
-          leaveToPinch();
+        const active = drag.value;
+        if (isPinching.value || !active || lineUp.value !== active.preview) {
+          abandonDrag();
           return;
         }
-        const { x, y } = start.value;
+        const { start } = active;
+        const [x, y] = start.frame[index];
         const points = scale * zoom.value;
         const [toX, toY] = [x + translationX / points, y + translationY / points];
-        lineUp.value = moveHandle(lineUp.value, index, toX, toY, frameHeight);
-        hasMoved.value = true;
+        // Translation is cumulative. A rejected drop must roll all the way back,
+        // even if earlier samples on the way there were valid.
+        const preview = moveHandle(start, index, toX, toY, frameHeight);
+        lineUp.value = preview;
+        drag.value = { start, preview };
       })
-      .onFinalize(() => {
-        if (isPinching.value) {
-          leaveToPinch();
+      .onFinalize((_event, success) => {
+        // Leaving the editor can cancel an active pan. Only a completed drag may change
+        // the corners that the next scan (and the next video) will use.
+        if (!success || isPinching.value) {
+          abandonDrag();
+          return;
         }
-        if (hasMoved.value) {
+        const active = drag.value;
+        drag.value = null;
+        if (active && active.preview !== active.start && lineUp.value === active.preview) {
           settle();
         }
       });
-  }, [
-    gestureRef,
-    pinchRef,
-    isPinching,
-    isThere,
-    lineUp,
-    index,
-    scale,
-    zoom,
-    frameHeight,
-    settle,
-    start,
-    hasMoved,
-    isPartOfPinch,
-  ]);
+  }, [gestureRef, pinchRef, isPinching, isThere, lineUp, index, scale, zoom, frameHeight, settle, drag, abandonDrag]);
   const place = useAnimatedStyle(() => {
     const own = lineUp.value.frame.at(index);
     if (!own) {

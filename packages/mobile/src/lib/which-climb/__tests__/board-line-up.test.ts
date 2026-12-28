@@ -5,6 +5,7 @@ import {
   holdAt,
   isLinedUp,
   isSound,
+  isSoundLineUp,
   moveHandle,
   NOT_LINED_UP,
   ringsPath,
@@ -102,6 +103,30 @@ describe('the room for the video', () => {
 });
 
 describe('moving a corner', () => {
+  it('rejects a collapsed side even when all four turns still go the right way', () => {
+    const frame: LineUp['frame'] = [
+      [0.14, 0.3],
+      [0.99, 0.5],
+      [0.75, 1.3],
+      [0.11, 0.335],
+    ];
+    expect(isSound(frame, 1)).toBe(true);
+    expect(isSoundLineUp({ board: wholeBoard, frame })).toBe(false);
+    const original: LineUp = { board: wholeBoard, frame: [...frame.slice(0, 3), [0.08, 1.35]] };
+    expect(moveHandle(original, 3, 0.11, 0.335, frameHeight)).toBe(original);
+  });
+
+  it('allows a shorter projected edge when the chosen reference holds are closer together', () => {
+    const frame: LineUp['frame'] = [
+      [0.2, 0.2],
+      [0.8, 0.2],
+      [0.8, 1.2],
+      [0.2, 0.35],
+    ];
+    expect(isSoundLineUp({ board: wholeBoard, frame })).toBe(false);
+    expect(isSoundLineUp({ board: [...wholeBoard.slice(0, 3), [0, 450]], frame })).toBe(true);
+  });
+
   it('stays in the frame, and two of them can move before the others are there', () => {
     expect(moveHandle(steep, 2, 1.4, 9, frameHeight).frame[2]).toEqual([1, frameHeight]);
     const two: LineUp = { board: steep.board.slice(0, 2), frame: steep.frame.slice(0, 2) };

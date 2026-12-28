@@ -15,6 +15,7 @@ type ClimbRowProps = {
   item: ClimbItem;
   /** How the log of an offer went. */
   status?: TickStatus;
+  localOnly?: boolean;
   disabled: boolean;
   onChoose: (item: ClimbItem, found: FoundClimb | undefined) => void;
 };
@@ -43,7 +44,7 @@ function carriedClimb(item: ClimbItem): FoundClimb | null {
 }
 
 /** A climb the video can go on, with its holds and its grade. */
-export const ClimbRow = memo(function ClimbRow({ item, status, disabled, onChoose }: ClimbRowProps) {
+export const ClimbRow = memo(function ClimbRow({ item, status, disabled, onChoose, localOnly }: ClimbRowProps) {
   const text = useClimbRowText(item, status);
   const project = useMemo(() => projectOf(item), [item]);
   const carried = useMemo(() => carriedClimb(item), [item]);
@@ -60,7 +61,11 @@ export const ClimbRow = memo(function ClimbRow({ item, status, disabled, onChoos
       text={project.climbName ? text : { ...text, name: found?.climb.name || text.name }}
       climb={found?.climb ?? null}
       grade={grade?.label ? grade : null}
-      picture={found ? <ClimbPicture {...found} isMirror={project.isMirror} /> : null}
+      picture={
+        found ? (
+          <ClimbPicture {...found} isMirror={project.isMirror} loadSprayWall={localOnly ? false : undefined} />
+        ) : null
+      }
       disabled={disabled}
       onPress={() => onChoose(item, found)}
     />

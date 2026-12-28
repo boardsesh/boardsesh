@@ -34,8 +34,7 @@ export default defineConfig({
     // that full-repo vp check misses. Keep both ignore lists aligned.
     // Skip Markdown because the formatter treats intraword underscores as
     // emphasis and corrupts identifiers such as NOT_FOUND in prose.
-    // Python generates ml/holds JSON and hold-detection parity fixtures.
-    // Formatting would invalidate byte-for-byte regeneration checks.
+    // Preserve byte-for-byte regeneration of ml/holds JSON and parity fixtures.
     ignore: [
       'design/**',
       '**/generated/**',
@@ -142,8 +141,7 @@ export default defineConfig({
     ],
   },
   test: {
-    // Preserve mock history from setup and beforeAll when upgrading from Vitest 4.
-    clearMocks: false,
+    clearMocks: false, // Preserve mock history from setup and beforeAll.
     // Keep project Vite servers separate, matching the previous runner.
     sharedViteServer: false,
     projects: [
@@ -178,6 +176,8 @@ export default defineConfig({
       './packages/shared/board-config/vite.config.ts',
       './packages/shared/board-art-geometry/vite.config.ts',
       './packages/shared/hold-detection/vite.config.ts',
+      './packages/shared/active-holds/vite.config.ts',
+      './ml/active-holds/vite.config.ts',
       './packages/shared/spray-wall-geometry/vite.config.ts',
       './packages/shared/video-compare/vite.config.ts',
       './packages/shared/video-edit/vite.config.ts',

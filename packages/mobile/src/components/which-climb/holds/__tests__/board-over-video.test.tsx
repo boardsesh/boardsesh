@@ -76,6 +76,7 @@ import {
   type LineUp,
 } from '../../../../lib/which-climb/board-line-up';
 import { BoardOverVideo, type BoardOverVideoProps } from '../BoardOverVideo';
+import { EditorLayer } from '../EditorLayer';
 
 const holds = Array.from({ length: 25 }, (_none, id) => ({
   id: 1000 + id,
@@ -192,19 +193,101 @@ describe('lining the board up', () => {
     const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
     act(() => {
       onBegin({});
-      onFinalize({});
+      onFinalize({}, true);
     });
     expect(onLineUp).not.toHaveBeenCalled();
     touch.zoom.value = 2;
     act(() => {
       onBegin({});
       onUpdate({ translationX: 30, translationY: 0 });
-      onFinalize({});
+      onFinalize({}, true);
     });
     // The last one is the bottom left.
     const [[moved]] = onLineUp.mock.calls;
     expect(moved.board).toBe(lineUp.board);
     expect(moved.frame[3]).toEqual([expect.closeTo(0.1 + 30 / fit.scale / 2), expect.closeTo(1.1)]);
+  });
+
+  it('rolls back an interrupted corner drag before the next screen can use it', () => {
+    const { rerender } = render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 0, translationY: -120 });
+      onFinalize({}, false);
+    });
+    expect(onLineUp).not.toHaveBeenCalled();
+    rerender(draw({ step: 'mark' }));
+    tap(whereIs(20));
+    expect(onHold).toHaveBeenCalledWith(1020);
+  });
+
+  it('does not commit a corner from the old viewport after unmounting', () => {
+    const view = render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 0, translationY: -60 });
+    });
+    view.unmount();
+    act(() => onFinalize({}, true));
+    expect(onLineUp).not.toHaveBeenCalled();
+  });
+
+  it('drops an unfinished drag on Scan lights and returns to the full aligned frame', () => {
+    const editor = (covered: boolean) => <EditorLayer covered={covered}>{draw()}</EditorLayer>;
+    const { rerender } = render(editor(false));
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 0, translationY: -80 });
+    });
+    rerender(editor(true));
+    expect(screen.queryByTestId('line-up-handle')).toBeNull();
+    tap(whereIs(20));
+    expect(onHold).not.toHaveBeenCalled();
+    rerender(editor(false));
+    act(() => onFinalize({}, true));
+    expect(touch.reset).toHaveBeenCalledOnce();
+    expect(corners()).toHaveLength(4);
+    expect(onLineUp).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('rings')[0].getAttribute('d')).toMatch(/^M/);
+  });
+
+  it.each([true, false])('keeps Start over if a drag finishes late (success %s)', (success) => {
+    const { rerender } = render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 0, translationY: -60 });
+    });
+    rerender(draw({ lineUp: NOT_LINED_UP }));
+    act(() => {
+      if (success) {
+        onUpdate({ translationX: 5, translationY: -60 });
+      }
+      onFinalize({}, success);
+    });
+    rerender(draw({ lineUp: NOT_LINED_UP, step: 'mark' }));
+    tap(whereIs(20));
+    expect(onLineUp).not.toHaveBeenCalled();
+    expect(onHold).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('rings')[0].getAttribute('d')).toBe('');
+  });
+
+  it('restores the original corner when a drag ends on another handle', () => {
+    const { rerender } = render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 0, translationY: -90 });
+      onUpdate({ translationX: -9, translationY: -230 });
+      onFinalize({}, true);
+    });
+    expect(onLineUp).not.toHaveBeenCalled();
+    rerender(draw({ step: 'mark' }));
+    tap(whereIs(20));
+    expect(onHold).toHaveBeenCalledWith(1020);
   });
 
   it('zooms with two fingers, also when one of them is on a corner', () => {
@@ -218,7 +301,22 @@ describe('lining the board up', () => {
       // An iPhone ends the pinch with the first finger, and this one is still down.
       touch.isPinching.value = false;
       onUpdate({ translationX: 60, translationY: 0 });
-      onFinalize({});
+      onFinalize({}, true);
+    });
+    expect(onLineUp).not.toHaveBeenCalled();
+  });
+
+  it('does not restart a drag when the finger on the corner stayed still through a pinch', () => {
+    const { rerender } = render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => onBegin({}));
+    touch.isPinching.value = true;
+    rerender(draw());
+    touch.isPinching.value = false;
+    rerender(draw());
+    act(() => {
+      onUpdate({ translationX: 30, translationY: -65 });
+      onFinalize({}, true);
     });
     expect(onLineUp).not.toHaveBeenCalled();
   });

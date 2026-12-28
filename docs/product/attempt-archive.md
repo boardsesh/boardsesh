@@ -382,6 +382,20 @@ The list starts with what the phone worked out, each climb and each log once, in
 
 The list then has only climbs with those holds: the offers and logs that are already on the phone first, then the board. A name narrows them down further. The server can't look for holds in a logbook, so a log that isn't loaded yet shows up as a climb of the board. Without a signal only Any can be searched. Nothing of the picture or the line-up leaves the phone, only the hold numbers in the search, and session replay never sees it. The magnifier isn't there when the video is gone or they have no board.
 
+**Scan lights.** A single imported or shared video has this option after lining up a downloaded board. Scrub to a clear moment, check the rings and tap **Scan lights**. The [detector](../../ml/active-holds/README.md) reads one local frame at the scrubber time. It uses the same projection as the grid, including alternate corners. A remembered grid skips the four taps. A different set of holds, wall version or alignment on LEDs instead of hold centres gets a separate grid.
+
+- **MoonBoard and Mini** use the LED holes below the holds. Empty cells and missing sets keep their spacing but cannot count as picks.
+- **Kilter Original and Homewall** use the centres of the marked holds on their own layouts. **So iLL** also uses the centres and checks the light across the face.
+- **Tension Original** uses the LED below each hold. **Tension 2 Mirror and Spray** use the LEDs in the holds. The two layouts have different maps. Original and Mirror support **Search mirrored**.
+- **Decoy, Touchstone, Grasshopper, Woods and Quantum** use the LED for the marked hold. Board rollout settings still apply.
+- **Spray walls** use the current downloaded hold map. A reset or withdrawal invalidates the old results.
+
+Pinch to zoom and tap to correct the rings. **Look for dim lights** can find faint emitters and can also pick up reflections. Corrections take precedence at either sensitivity. On an unlit wall, use **Mark holds** or **Pick on the board map** before lining up. The map works even on a sparse wall with fewer than four holds.
+
+Three selected positions start a local search. The phone shows up to five climbs, identical position sets first, then climbs with extra holds. This search ignores hold roles. Only the visible grid handles touches. Back shows the whole video frame at the same scrubber time with the last confirmed corners and manual filters. An interrupted drag or a drop that collapses one side of the grid restores the previous corner. A climber chooses a result and checks the angle and orientation. Scanning alone never files a video, changes the connected board or logs a tick.
+
+The scan opens a recording locally with network access disabled. The preview and grid stay under the replay mask. The phone removes the temporary PNG after reading and releases the thumbnail when the scan closes. Neither the frame nor the scan picks enter the manual search or its server count.
+
 There is one log picker too, `components/climb-videos/VideoLogSheet.tsx`: on Post, in a posted video's menu, and as **Change log** in Your videos and in the player's ⋯ (`use-attempt-log.tsx`). For private videos it lists the logs at the videos' own angle and direction, with the log they came from on top. **New log** opens the normal log sheet at the time of the send and puts the videos on what was saved. **Not on a log** takes them off. Videos at two angles can only be taken off.
 
 `vp run mobile:ios-shots -- --story climb-of-videos` and `--story attempt-log` draw them without an account.

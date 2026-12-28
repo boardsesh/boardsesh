@@ -45,6 +45,8 @@ vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
+vi.mock('../../which-climb/use-light-targets', () => ({ useLightTargets: () => [] }));
+vi.mock('../../../lib/auth-store', () => ({ subscribeAuthCredentialGenerationChanges: () => () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 7 }));
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
