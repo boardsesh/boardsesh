@@ -5,6 +5,7 @@ import { appGoes, native, pressBack } from '../../video-post/__tests__/fake-nati
 import { button, hasButton, phone, says, tap } from './editor-harness';
 import { act, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { VideoCutError } from '../../../../modules/video-cut/src';
 
 async function firstSend() {
   const next = vi.fn();
@@ -102,6 +103,23 @@ describe('keeping the edited Reel when Instagram opens without the video', () =>
     expect(hasButton('Saved to Photos')).toBe(true);
     expect(app.drawn).toHaveLength(1);
     expect(app.reported).toBe(0);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('lets the climber make space and retry the same Reel without another export', async () => {
+    const { next } = await firstSend();
+    app.saveVideo = async () => {
+      throw new VideoCutError('ERR_NO_SPACE', 'Disk full');
+    };
+    await tap('Save to Photos');
+    expect(says(/Free up some space/)).toBe(true);
+    expect(hasButton('Open Settings')).toBe(false);
+    app.saveVideo = async () => 'saved';
+    await tap('Save to Photos');
+    expect(hasButton('Saved to Photos')).toBe(true);
+    expect(app.saved).toEqual(['cache/drawn.mp4', 'cache/drawn.mp4']);
+    expect(app.drawn).toHaveLength(1);
+    expect(app.opened).toHaveLength(1);
     expect(next).not.toHaveBeenCalled();
   });
 

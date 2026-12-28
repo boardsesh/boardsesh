@@ -92,7 +92,11 @@ vi.mock('../../../lib/instagram-share', () => ({
   },
 }));
 vi.mock('../../../../modules/video-cut/src', () => ({
-  VideoCutError: class VideoCutError extends Error {},
+  VideoCutError: class VideoCutError extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  },
   isVideoCutAvailable: () => true,
 }));
 vi.mock('../../../../modules/video-cut/src/pair', () => ({
