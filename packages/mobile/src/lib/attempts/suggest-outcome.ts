@@ -10,6 +10,8 @@ export type OutcomeSuggestion = {
   confidence?: number;
   /** The scan disagreed or couldn't verify the video. The logbook keeps its label. */
   isDisputed?: true;
+  /** This try was inferred from a later take of the same logged send. */
+  laterSendId?: string;
 };
 /**
  * The slot for judging a recording by its picture, on the phone. Returns null
@@ -77,12 +79,14 @@ export function suggestOutcomes(
       byLog.set(project.tickUuid, [...(byLog.get(project.tickUuid) ?? []), take]);
     }
   }
-  const logged = new Map<string, Outcome>();
+  const logged = new Map<string, OutcomeSuggestion>();
   for (const [uuid, takes] of byLog) {
     const log = logs.get(uuid);
     if (log) {
-      for (const [id, outcome] of fromLog(takes, log, filed.get(uuid))) {
-        logged.set(id, outcome);
+      const proposed = fromLog(takes, log, filed.get(uuid));
+      const laterSendId = takes.find((take) => !take.outcome && proposed.get(take.id) === 'send')?.id;
+      for (const [id, outcome] of proposed) {
+        logged.set(id, { outcome, source: 'log', ...(outcome === 'try' && laterSendId && { laterSendId }) });
       }
     }
   }
@@ -92,10 +96,10 @@ export function suggestOutcomes(
       continue;
     }
     const seen = predict?.(clip);
-    const outcome = logged.get(clip.id);
-    if (outcome) {
-      const isDisputed = !!seen && seen.outcome !== outcome;
-      outcomes.set(clip.id, { outcome, source: 'log', ...(isDisputed && { isDisputed }) });
+    const proposal = logged.get(clip.id);
+    if (proposal) {
+      const isDisputed = !!seen && seen.outcome !== proposal.outcome;
+      outcomes.set(clip.id, isDisputed ? { ...proposal, isDisputed } : proposal);
     } else if (seen) {
       outcomes.set(clip.id, { ...seen, source: 'model' });
     }

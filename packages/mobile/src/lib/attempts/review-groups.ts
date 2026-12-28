@@ -413,7 +413,18 @@ export function reconcileEndings(
         // Without this line a logged attempt keeps its label too, beside the same hint.
         defaults.delete(id);
       }
-      if (hint?.priority === 'check') {
+      // One tick can cover several takes. Offer the stronger earlier replay
+      // first, keeping the suggested Send on the later one until a tap.
+      const later = proposal?.laterSendId;
+      if (
+        likelySend &&
+        later &&
+        checked.visited.has(id) &&
+        checked.visited.has(later) &&
+        checked.hints.get(later)?.priority !== 'possible'
+      ) {
+        hints.set(id, hint);
+      } else if (hint?.priority === 'check') {
         // Preserve the replay and any suggested trim while the result is open.
         hints.set(id, hint);
       } else if (logged === 'try' && hint && confirmAttempt) {
