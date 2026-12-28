@@ -1,7 +1,9 @@
 import type { RedirectRuleDesired } from './desired-state';
 
-// Managed robots.txt prepends the zone policy even to a 200 from R2.
-// A Single Redirect terminates the request before origin processing.
+// Disabled: the zone's managed robots.txt also rewrites the redirect. The live
+// response was a 200 with the managed text plus our Location header, so crawlers
+// never reached the target. Kept declared, not deleted, because cf:apply never
+// removes a rule: this is what turns the live one off.
 export function snapshotRobotsRedirect(hostname: string): RedirectRuleDesired {
   return {
     description: 'boardsesh:snapshot-robots (managed by scripts/cloudflare-apply.ts)',
@@ -14,6 +16,6 @@ export function snapshotRobotsRedirect(hostname: string): RedirectRuleDesired {
         preserve_query_string: false,
       },
     },
-    enabled: true,
+    enabled: false,
   };
 }
