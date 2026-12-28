@@ -1,6 +1,99 @@
 {
-  "generatedAt": "2026-12-28T12:46:43.042Z",
+  "generatedAt": "2026-12-28T21:02:33.848Z",
   "entries": [
+    {
+      "prNumber": 9494,
+      "category": "fixed",
+      "title": "If a video check stops, you’ll still see which finish to watch before sharing a logged send.",
+      "mergedAt": "2026-12-28T20:37:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9494"
+    },
+    {
+      "prNumber": 9515,
+      "category": "fixed",
+      "title": "When several videos match one send, check the finish before posting the suggested take.",
+      "mergedAt": "2026-12-28T20:37:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9515"
+    },
+    {
+      "prNumber": 9516,
+      "category": "fixed",
+      "title": "The header on Android stays the same colour as the page when you scroll",
+      "mergedAt": "2026-12-28T20:25:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9516"
+    },
+    {
+      "prNumber": 9489,
+      "category": "new",
+      "title": "Forgot the name of the climb in an old video? Tap the search button, mark the holds that are lit, and find it.",
+      "mergedAt": "2026-12-28T20:25:14Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9489"
+    },
+    {
+      "prNumber": 9490,
+      "category": "fixed",
+      "title": "Left your iPhone recording after a climb? You can now trim away more empty footage while keeping the start.",
+      "mergedAt": "2026-12-28T20:24:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9490"
+    },
+    {
+      "prNumber": 9495,
+      "category": "fixed",
+      "title": "On iPhone, short sit-start videos can replay your last reach instead of the setup.",
+      "mergedAt": "2026-12-28T20:24:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9495"
+    },
+    {
+      "prNumber": 9497,
+      "category": "fixed",
+      "title": "On iPhone, sit-start videos can replay your last move even if you raised a hand while walking in.",
+      "mergedAt": "2026-12-28T20:24:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9497"
+    },
+    {
+      "prNumber": 9499,
+      "category": "fixed",
+      "title": "On iPhone, you can still replay the finish when the camera briefly picks up a second person during a steady reach. You choose the result.",
+      "mergedAt": "2026-12-28T20:24:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9499"
+    },
+    {
+      "prNumber": 9513,
+      "category": "fixed",
+      "title": "Review a replacement take or changed clip before posting your sends together.",
+      "mergedAt": "2026-12-28T20:24:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9513"
+    },
+    {
+      "prNumber": 9496,
+      "category": "fixed",
+      "title": "Find tries on iPhone can spot a short first try and show both breaks when you rest in view, then walk away between climbs.",
+      "mergedAt": "2026-12-28T20:23:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9496"
+    },
+    {
+      "prNumber": 9514,
+      "category": "fixed",
+      "title": "Climb names, grades and buttons stay readable at the largest text sizes",
+      "mergedAt": "2026-12-28T20:23:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9514",
+      "body": "Flash and Attempt no longer get cut off when your phone uses big text"
+    },
+    {
+      "prNumber": 9518,
+      "category": "fixed",
+      "title": "Red buttons like Sign out and Stop are easier to read on Android",
+      "mergedAt": "2026-12-28T20:22:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9518",
+      "body": "Sign out has the same name everywhere\nThe rest timer's Sound setting now describes how it works on Android phones"
+    },
+    {
+      "prNumber": 9522,
+      "category": "fixed",
+      "title": "Find tries can split more videos from Photos, including verified slow-motion clips. Check each try at normal speed before keeping it.",
+      "mergedAt": "2026-12-28T20:22:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9522"
+    },
     {
       "prNumber": 9488,
       "category": "new",
@@ -13220,6 +13313,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-28T20:25:32Z",
+      "sha": "3b3355ba2c77121dd10f507d3625b1bf126e5164",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "5d4c332b9e797eab39ea7c81b17ae46a7a7366b8"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-28T06:14:20Z",

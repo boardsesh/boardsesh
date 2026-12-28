@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Forgot the name of the climb in an old video? Tap the search button, mark the holds that are lit, and find it. ([#9489](https://github.com/boardsesh/boardsesh/pull/9489))
 - Scan your gym's poster to see the lists its team picked for newcomers ([#9488](https://github.com/boardsesh/boardsesh/pull/9488))
   Already have the app? Open the gym in it from the gym's web page
 - On iPhone, tap Open on a gym's page in Safari and the gym opens in the app. ([#9491](https://github.com/boardsesh/boardsesh/pull/9491))
@@ -35,6 +36,21 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- If a video check stops, you’ll still see which finish to watch before sharing a logged send. ([#9494](https://github.com/boardsesh/boardsesh/pull/9494))
+- When several videos match one send, check the finish before posting the suggested take. ([#9515](https://github.com/boardsesh/boardsesh/pull/9515))
+- The header on Android stays the same colour as the page when you scroll ([#9516](https://github.com/boardsesh/boardsesh/pull/9516))
+- Left your iPhone recording after a climb? You can now trim away more empty footage while keeping the start. ([#9490](https://github.com/boardsesh/boardsesh/pull/9490))
+- On iPhone, short sit-start videos can replay your last reach instead of the setup. ([#9495](https://github.com/boardsesh/boardsesh/pull/9495))
+- On iPhone, sit-start videos can replay your last move even if you raised a hand while walking in. ([#9497](https://github.com/boardsesh/boardsesh/pull/9497))
+- On iPhone, you can still replay the finish when the camera briefly picks up a second person during a steady reach. You choose the result. ([#9499](https://github.com/boardsesh/boardsesh/pull/9499))
+- Review a replacement take or changed clip before posting your sends together. ([#9513](https://github.com/boardsesh/boardsesh/pull/9513))
+- Find tries on iPhone can spot a short first try and show both breaks when you rest in view, then walk away between climbs. ([#9496](https://github.com/boardsesh/boardsesh/pull/9496))
+- Climb names, grades and buttons stay readable at the largest text sizes ([#9514](https://github.com/boardsesh/boardsesh/pull/9514))
+  Flash and Attempt no longer get cut off when your phone uses big text
+- Red buttons like Sign out and Stop are easier to read on Android ([#9518](https://github.com/boardsesh/boardsesh/pull/9518))
+  Sign out has the same name everywhere
+  The rest timer's Sound setting now describes how it works on Android phones
+- Find tries can split more videos from Photos, including verified slow-motion clips. Check each try at normal speed before keeping it. ([#9522](https://github.com/boardsesh/boardsesh/pull/9522))
 - Saving your last try as an attempt won't mark an earlier video as your send. ([#9484](https://github.com/boardsesh/boardsesh/pull/9484))
 - Picked several sends of one climb? Leave out the newest to review the next take. ([#9482](https://github.com/boardsesh/boardsesh/pull/9482))
 - Scan a slow-motion climb at normal speed on iPhone. Your Photos trims and muted audio stay in place when you share it. ([#9478](https://github.com/boardsesh/boardsesh/pull/9478))
