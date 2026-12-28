@@ -1,14 +1,18 @@
-import { and, count, eq, gt, isNotNull, ne, type SQL } from 'drizzle-orm';
-import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
+import { and, eq, isNotNull, type SQL } from 'drizzle-orm';
+import { climbVideoClimbOpenCondition, mutualFollowCondition } from '@boardsesh/db/queries';
+import { hostedBetaVideos as videos, users, type HostedBetaRow } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoUpload } from '@boardsesh/shared-schema/generated';
+import type { DbTransaction } from '../../../db/after-commit';
 import { db } from '../../../db/client';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { admitUpload, readableClimbQuery } from '../../../services/hosted-beta/admission';
 import { ONE_DAY, isOverdue, removeOwnVideo, settlePostedVideo } from '../../../services/hosted-beta/lifecycle';
 import { closeVideo, logForNewVideo, moveToLog } from '../../../services/hosted-beta/logs';
 import { acceptRules, acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
+import { isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 import { PART_BYTES, beginEditedUpload, getStatus, partCount, removeVideo } from '../../../services/hosted-beta/worker';
+import { lockReachableAccount } from '../../../services/user-blocks';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { canWatch, isPostingOpen, isPostingStopped, refusal } from './access';
 import { findFittingBoard, holdBoard } from './boards';
@@ -21,9 +25,8 @@ import {
   type PostedOn,
 } from './input';
 import { listVideos } from './list';
+import { requireRoom } from './room';
 
-const MAX_VIDEOS = 200;
-const MAX_STARTED_A_DAY = 20;
 // Failed and deleted videos leave room for others, but each can have cost a run
 // of the encoder that everybody shares. Twice what may stay, so that every video
 // of a full day can be redone once. What 40 cost: docs/operations/hosted-beta.md#limits.
@@ -34,31 +37,54 @@ async function findVideo(database: Pick<typeof db, 'select'>, id: string): Promi
   return video;
 }
 
-/** One video per climber on a climb, and the limits. Failed uploads are not the climber's fault, so they take up no room. */
-async function requireRoom(database: Pick<typeof db, 'select'>, userId: string, clip: PostedClip) {
-  const counted = and(eq(videos.userId, userId), isNotNull(videos.postedAt), ne(videos.status, 'FAILED'));
-  // admitUpload holds the same account lock across devices. Never replace a live or pending video
-  // implicitly. A retry of the same upload id already exited before this point.
-  const [taken] = await database
+/**
+ * The other one of the two is somebody who can get a video from this climber. One answer, whatever is in the way.
+ * Except that an admin stopped them posting: this refusal would tell. They hear it themself when they say yes.
+ */
+async function requireFriend(friendId: string, userId: string) {
+  // First, so that no id from a phone gets to PostHog unless it is one of somebody they follow.
+  if (friendId === userId || !(await followEachOther(db, friendId, userId))) {
+    throw refusal('CLIMB_VIDEO_FRIEND');
+  }
+  const isOpen = await Promise.all([postingSwitch.isOnFor(friendId), isWatchingOpenFor(friendId)]);
+  if (isOpen.includes(false)) {
+    throw refusal('CLIMB_VIDEO_FRIEND');
+  }
+}
+
+async function followEachOther(database: Pick<typeof db, 'select'>, friendId: string, userId: string) {
+  const [friend] = await database
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, friendId), mutualFollowCondition(users.id, userId)));
+  return friend !== undefined;
+}
+
+/** For `admitUpload`: the two follow each other, and no block comes in between while the video is written. */
+const holdFriend = (friendId: string, userId: string) => ({
+  id: friendId,
+  hold: async (tx: DbTransaction) => {
+    if (!(await lockReachableAccount(tx, friendId, userId)) || !(await followEachOther(tx, friendId, userId))) {
+      throw refusal('CLIMB_VIDEO_FRIEND');
+    }
+  },
+});
+
+/** They have to be able to open the climb too, or they could never say yes. */
+async function requireOpenForFriend(tx: DbTransaction, videoId: string, friendId: string) {
+  const [open] = await tx
     .select({ id: videos.id })
     .from(videos)
-    .where(and(counted, eq(videos.boardName, clip.boardName), eq(videos.climbUuid, clip.climbUuid)))
-    .limit(1);
-  if (taken) {
-    throw refusal('CLIMB_VIDEO_SLOT_TAKEN');
-  }
-  const startedToday = and(counted, gt(videos.postedAt, new Date(Date.now() - ONE_DAY)));
-  const [all] = await database.select({ videos: count() }).from(videos).where(counted);
-  const [today] = await database.select({ videos: count() }).from(videos).where(startedToday);
-  if (all.videos >= MAX_VIDEOS || today.videos >= MAX_STARTED_A_DAY) {
-    throw refusal('CLIMB_VIDEO_LIMIT');
+    .where(and(eq(videos.id, videoId), climbVideoClimbOpenCondition(friendId)));
+  if (!open) {
+    throw refusal('CLIMB_VIDEO_FRIEND');
   }
 }
 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
 async function reserveVideo(
   clip: PostedClip,
-  { boardUuid, tickUuid: namedLog }: PostedOn,
+  { boardUuid, tickUuid: namedLog, forUserId }: PostedOn,
   userId: string,
   ctx: ConnectionContext,
 ): Promise<HostedBetaRow | undefined> {
@@ -81,42 +107,63 @@ async function reserveVideo(
   await applyRateLimit(ctx, MAX_TRIES_A_DAY, 'climb-video-start', { windowMs: ONE_DAY }).catch(() => {
     throw refusal('CLIMB_VIDEO_LIMIT');
   });
+  if (forUserId !== null) {
+    await requireFriend(forUserId, userId);
+  }
   const fittingBoard = await findFittingBoard(boardUuid, clip, userId);
-  const reserved = await admitUpload(clip, userId, async (tx) => {
+  const admit = async (tx: DbTransaction) => {
     // The same request can have been here a moment earlier.
     const earlier = await findVideo(tx, clip.id);
     if (earlier) {
       return { video: earlier, isNew: false };
     }
-    await requireRoom(tx, userId, clip);
+    await requireRoom(tx, userId, clip, forUserId);
     const postedAt = new Date();
     const cleanupAfter = new Date(postedAt.getTime() + ONE_DAY);
     const boardId = await holdBoard(tx, fittingBoard);
-    const { tickUuid, ownAudience } = await logForNewVideo(tx, clip, userId, namedLog);
+    // A friend is on it, so it goes on no log of this climber. `awaiting_since` keeps it from
+    // everybody. The audience is for a backend from before that column.
+    const { tickUuid, ownAudience } = forUserId
+      ? { tickUuid: null, ownAudience: 'only_me' as const }
+      : await logForNewVideo(tx, clip, userId, namedLog);
+    const waiting = forUserId ? { forUserId, awaitingSince: postedAt } : {};
     const [created] = await tx
       .insert(videos)
-      .values({ ...clip, boardId, tickUuid, userId, status: 'UPLOADING', postedAt, cleanupAfter })
+      .values({ ...clip, ...waiting, boardId, tickUuid, userId, status: 'UPLOADING', postedAt, cleanupAfter })
       .onConflictDoNothing()
       .returning();
     if (created && ownAudience) {
       await closeVideo(tx, clip.id, userId, ownAudience);
     }
+    if (created && forUserId) {
+      await requireOpenForFriend(tx, clip.id, forUserId);
+    }
     // Somebody else holds this id since a moment ago.
     return { video: created ?? (await findVideo(tx, clip.id)), isNew: Boolean(created) };
-  });
+  };
+  const reserved = await admitUpload(clip, userId, admit, forUserId ? holdFriend(forUserId, userId) : undefined);
   if (!reserved) {
     throw refusal('CLIMB_VIDEO_UNAVAILABLE');
   }
   if (reserved.isNew) {
-    captureBackendEvent('Climb Video Posted');
+    captureBackendEvent('Climb Video Posted', { properties: forUserId ? { forFriend: true } : {} });
   }
   return reserved.video;
 }
 
-function isSameVideo(video: HostedBetaRow, clip: PostedClip, userId: string) {
+/** Whose it is, for whoever posts it. A friend who said yes has it by now, and it stays the same video. */
+function isPostedBy(video: HostedBetaRow, userId: string, forUserId: string | null) {
+  if (video.awaitingSince !== null) {
+    // The friend can have deleted their account since. The sweep is about to let go of it.
+    return video.userId === userId && forUserId !== null && (video.forUserId ?? forUserId) === forUserId;
+  }
+  return forUserId === null ? video.userId === userId : video.userId === forUserId && video.filmedById === userId;
+}
+
+function isSameVideo(video: HostedBetaRow, clip: PostedClip, userId: string, forUserId: string | null) {
   // A pilot clip has no posted_at. Its id never turns into a public video.
   return (
-    video.userId === userId &&
+    isPostedBy(video, userId, forUserId) &&
     video.postedAt !== null &&
     (Object.keys(clip) as (keyof PostedClip)[]).every((field) => video[field] === clip[field])
   );
@@ -137,6 +184,10 @@ const nothingToSend = ({ id, bytes }: PostedClip, verdict?: Verdict): ClimbVideo
 
 /** Links for what is missing, or how the video is doing once all of it is there. */
 async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: string): Promise<ClimbVideoUpload> {
+  if (video.userId !== userId) {
+    // The friend said yes, so all of it arrived. The rest is theirs to know.
+    return nothingToSend(clip, { status: 'READY', failureReason: null });
+  }
   const { id, bytes, trimStartMs, trimEndMs, muted, coverAtMs } = clip;
   let isAllThere = video.status !== 'UPLOADING';
   if (!isAllThere && !isOverdue(video)) {
@@ -202,13 +253,14 @@ export const climbVideoMutations = {
       throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
     }
     // Apart from the rest, which has to be the same every time. A video keeps the board
-    // and the log it was first posted with, whatever a phone that resumes says.
-    const { boardUuid, tickUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, { boardUuid, tickUuid }, ctx.userId, ctx);
+    // and the log it was first posted with, whatever a phone that resumes says. Not whom it
+    // is for: that is checked too, or a video for a friend could go up as this climber's own.
+    const { boardUuid, tickUuid, forUserId, ...clip } = validateInput(PostClimbVideoInputSchema, input);
+    const video = await reserveVideo(clip, { boardUuid, tickUuid, forUserId }, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip);
     }
-    if (!isSameVideo(video, clip, ctx.userId)) {
+    if (!isSameVideo(video, clip, ctx.userId, forUserId)) {
       throw refusal('CLIMB_VIDEO_ID_REUSED');
     }
     return describeUpload(video, clip, ctx.userId);
@@ -264,7 +316,12 @@ export const climbVideoMutations = {
     if (isRemoved || (await acceptedRulesVersion(ctx.userId)) === null) {
       return true;
     }
-    if (!(await findVideo(db, videoId))) {
+    const there = await findVideo(db, videoId);
+    // Too late to cancel: the friend said yes, and only they can delete it now.
+    if (there?.userId && there.filmedById === ctx.userId) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    if (!there) {
       // The request that posts it can still be on its way. The Worker turns it
       // down when it arrives, so only the Worker's word makes this true.
       await removeVideo(videoId).catch(() => {

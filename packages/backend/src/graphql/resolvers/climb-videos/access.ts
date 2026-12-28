@@ -22,6 +22,8 @@ const refusals = {
   CLIMB_VIDEO_LOG: 'Pick one of your own logs of this climb',
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
+  /** They don't follow each other, one blocks the other, or the friend can't open the climb or post. Never which. */
+  CLIMB_VIDEO_FRIEND: "You can't post a video for this climber",
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
   CLIMB_VIDEO_OWN: 'This is your own video',
   /** Not taken down, taken off a wall by its owner, or looked at twice already. */
@@ -69,13 +71,13 @@ export async function requireLogCommenting(logUuid: string, userId: string, canS
   }
 }
 
-async function requireNoPostingStop(userId: string) {
+export async function requireNoPostingStop(userId: string) {
   if (await isPostingStopped(userId)) {
     throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
   }
 }
 
-async function requireRules(userId: string) {
+export async function requireRules(userId: string) {
   if (!countsAsAccepted(await acceptedRulesVersion(userId))) {
     throw refusal('CLIMB_VIDEO_RULES');
   }

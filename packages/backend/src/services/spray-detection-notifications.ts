@@ -25,6 +25,7 @@ import { NOTIFICATION_DELIVERY_LOCK_SEED } from './notification-locks';
 import { requireBoardEditAccess } from '../graphql/resolvers/social/boards';
 import { pubsub } from '../pubsub';
 import { videoCommentPushTarget } from './hosted-beta/comment-push';
+import { friendVideoPushTarget } from './hosted-beta/friend-push';
 import { feedbackReplyCopy, feedbackReplyTarget } from './feedback-notifications';
 import {
   directoryReportPushCopy,
@@ -330,6 +331,9 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
       if (notice?.type === 'comment_on_climb_video' || notice?.type === 'comment_reply') {
         // Null for a reply on anything but a video: those are in the inbox only.
         return videoCommentPushTarget(delivery, validation);
+      }
+      if (notice?.type === 'climb_video_for_you') {
+        return friendVideoPushTarget(delivery, validation);
       }
       if (notice?.type !== 'spray_wall_detection_completed') {
         return null;

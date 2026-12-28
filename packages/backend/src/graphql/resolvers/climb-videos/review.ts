@@ -24,6 +24,7 @@ import { onVideo } from '../../../services/hosted-beta/log-thread';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { canSignPlayback, signPlayback } from '../../../services/hosted-beta/playback-links';
 import { lockVideo, tellReporters } from '../../../services/hosted-beta/reports';
+import { endReportedWait } from '../../../services/hosted-beta/waiting-videos';
 import { bringBack, describeRemoval, hide, tellWorkerNow } from '../../../services/hosted-beta/take-down';
 import { totalsForAdmins } from '../../../services/hosted-beta/thread-totals';
 import { logger } from '../../../utils/logger';
@@ -33,7 +34,7 @@ import { requireAdmin } from '../social/roles';
 import { refusal } from './access';
 import { ClimbVideoIdSchema, ReportReasonSchema } from './input';
 import { boardsOnVideos } from './boards';
-import { accountFields, describeClimber, describeVideo, selectVideos } from './list';
+import { accountFields, describeClimber, describeVideo, othersOnVideos, selectVideos } from './list';
 
 const PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -113,15 +114,17 @@ export const climbVideoReviewQueries = {
     const reportRows = await readReports(videoIds);
     const stopped = await db.select({ userId: stops.userId }).from(stops).where(inArray(stops.userId, climberIds));
 
-    const [boards, totals] = await Promise.all([
+    const [boards, others, totals] = await Promise.all([
       boardsOnVideos(page, ctx.userId ?? null),
+      othersOnVideos(page, 'admin'),
       totalsForAdmins(videoIds, ctx.userId ?? null),
     ]);
     const items = page.map((row): ClimbVideoReviewItem => {
       const { video, isWatchable, climber } = row;
       const own = reportRows.filter(({ report }) => report.videoId === video.id);
       const described = describeVideo(
-        row,
+        // An admin has to know that it is hidden, also while it waits for a friend's yes.
+        { ...row, video: { ...video, awaitingSince: null } },
         ctx.userId ?? null,
         boards.get(video.id),
         totals.get(placeKey(onVideo(video.id))),
@@ -132,7 +135,7 @@ export const climbVideoReviewQueries = {
         playback = { hlsUrl, mp4Url, posterUrl, expiresAt };
       }
       return {
-        video: described,
+        video: { ...described, ...others.get(video.id) },
         playback,
         revision: video.reviewRevision,
         waitingSince: video.reviewSince!.toISOString(),
@@ -202,7 +205,10 @@ export const climbVideoReviewMutations = {
 
       const review = { reviewSince: null, reviewRevision: video.reviewRevision + 1 };
       const { userId: recipientId } = video;
-      if (isOffWall) {
+      if (video.awaitingSince) {
+        // The friend it waited for reported it, so there is no yes to come, whatever we think of it.
+        await endReportedWait(tx, { ...video, ...review });
+      } else if (isOffWall) {
         // Only the reports were still open. The wall is its owner's.
         await tx.update(videos).set(review).where(eq(videos.id, id));
       } else if (isLeftUp) {
@@ -233,7 +239,7 @@ export const climbVideoReviewMutations = {
           );
         }
       }
-      const goneOrUp = isOffWall ? 'GONE' : 'LEFT_UP';
+      const goneOrUp = isOffWall || video.awaitingSince ? 'GONE' : 'LEFT_UP';
       await tellReporters(tx, video, closed, isLeftUp ? goneOrUp : 'TAKEN_DOWN');
       logger.info('[HostedBeta] Video reports answered', { videoId: id, decision, isAppeal, adminId: ctx.userId });
     });

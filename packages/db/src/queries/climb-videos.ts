@@ -38,6 +38,13 @@ const onClimbSeenBy = (viewerId: ViewerId, also: SQL) => sql`EXISTS (SELECT 1 FR
     AND ${sprayClimbVisibilityCondition(climb, viewerId)} AND ${also})`;
 
 /**
+ * The climb of the video is open to more than its setter, and this viewer may see it. For a
+ * video on one that a friend couldn't open: it would wait for a yes that can't come.
+ */
+export const climbVideoClimbOpenCondition = (viewerId: ViewerId) =>
+  sql<boolean>`${onClimbSeenBy(viewerId, isOnOpenClimb())}`;
+
+/**
  * This viewer may watch this video. The one rule behind every list and every
  * playback link of climb videos.
  *

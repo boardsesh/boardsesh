@@ -178,6 +178,7 @@
     "videoCommentBody": "{{name}} a commenté ta vidéo",
     "videoCommentsBody": "{{count}} nouveaux commentaires sur ta vidéo",
     "videoReplyBody": "{{name}} t’a répondu",
+    "videoForYouBody": "{{name}} a une vidéo de toi. Regarde-la avant qu’elle soit publiée.",
     "referralTitle": "Tes parrainages",
     "referralHalf": "Tu es à mi-chemin",
     "referralNear": "Tu y es presque !",

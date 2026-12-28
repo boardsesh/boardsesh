@@ -1,5 +1,5 @@
 import { and, count, eq, exists, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
-import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
+import { climbVideoOfferedCondition, climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   boardClimbs,
   climbVideoReports as reports,
@@ -118,7 +118,10 @@ export const climbVideoReportMutations = {
       const [watchable] = await tx
         .select({ id: videos.id })
         .from(videos)
-        .where(and(eq(videos.id, id), climbVideoWatchableCondition(reporterId)));
+        // Also one that waits for their yes. It is on nobody's screen, but an admin has to know.
+        .where(
+          and(eq(videos.id, id), or(climbVideoWatchableCondition(reporterId), climbVideoOfferedCondition(reporterId))),
+        );
       // One answer for a video that is private, hidden, gone or never was.
       if (!video?.userId || !watchable) {
         throw refusal('CLIMB_VIDEO_UNAVAILABLE');
@@ -134,7 +137,8 @@ export const climbVideoReportMutations = {
           ...(hidVideo && { ...hide(video, now), hiddenReason: reason }),
         })
         .where(eq(videos.id, id));
-      if (hidVideo) {
+      // Not about one that waits for this friend's yes: it would say who reported it.
+      if (hidVideo && !video.awaitingSince) {
         await sendVideoNotices(tx, video, [
           { recipientId: video.userId, type: 'climb_video_hidden', removedReason: 'CHECKING' },
         ]);

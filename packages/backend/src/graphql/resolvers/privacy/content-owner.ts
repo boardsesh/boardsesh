@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { PrivacyContentType } from '@boardsesh/privacy';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
@@ -14,7 +14,9 @@ type Holder = { entityType: PrivacyContentType; entityId: string };
 const { boardseshTicks: ticks, hostedBetaVideos: videos } = schema;
 // An imported or linked beta video goes by its board, climb and link.
 const isVideoId = (entityId: string) => ClimbVideoIdSchema.safeParse(entityId).success;
-const isPosted = (videoId: string) => and(eq(videos.id, videoId), isNotNull(videos.postedAt));
+// One that waits for a friend's yes has no audience to choose: it is for a log of the friend.
+const isPosted = (videoId: string) =>
+  and(eq(videos.id, videoId), isNotNull(videos.postedAt), isNull(videos.awaitingSince));
 
 /**
  * What holds the audience of this. It is the thing itself, except for a climb video on a

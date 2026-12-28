@@ -9,8 +9,9 @@ type Enrich = (notices: Notification[], recipientId: string) => Promise<void>;
 
 /**
  * Sends these notices to the open apps of whoever they are for, once `tx` is
- * committed. Only for notices that name nobody and have no entity type, such as those
- * about a report. `enrich` adds what the feed adds to them when it loads.
+ * committed. Only for notices without an entity type. Most name nobody, such as those
+ * about a report. `enrich` adds what the feed adds to them when it loads, and the name of
+ * the actor for the few that have one.
  */
 export function publishNamelessNotices(tx: DbTransaction, rows: NoticeRow[], enrich?: Enrich) {
   afterCommit(tx, () => {
@@ -22,8 +23,8 @@ export function publishNamelessNotices(tx: DbTransaction, rows: NoticeRow[], enr
 }
 
 async function publish(rows: NoticeRow[], enrich?: Enrich) {
-  for (const { uuid, type, recipientId, entityId, createdAt } of rows) {
-    const base = { uuid, type, entityId, entityType: null, actorId: null, isRead: false };
+  for (const { uuid, type, recipientId, actorId, entityId, createdAt } of rows) {
+    const base = { uuid, type, entityId, entityType: null, actorId, isRead: false };
     const notification: Notification = { ...base, createdAt: createdAt.toISOString() };
     await enrich?.([notification], recipientId);
     pubsub.publishNotificationEvent(recipientId, { notification });

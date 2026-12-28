@@ -2,13 +2,17 @@ import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import { HOSTED_BETA_CLEANUP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import type { PgBoss } from 'pg-boss';
+import { transactionWithAfterCommit } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { captureBackendEvent } from '../analytics/posthog';
+import { lockAccounts } from '../lock-accounts';
+import { askFriend } from './friend-notices';
 import { refitVideos } from './logs';
 import { detachOwnVideo } from './move-thread';
 import { forgetVideo } from './reports';
 import { releaseTakenDownVideos, tellWorkerWhatIsHidden } from './take-down';
+import { endLongWaits } from './waiting-videos';
 import { workThrough } from './work-through';
 import { getStatus, removeVideo } from './worker';
 
@@ -50,13 +54,29 @@ async function changeVideo(row: HostedBetaRow, change: Partial<HostedBetaRow>) {
     return row;
   }
   const owned = and(eq(videos.id, row.id), eq(videos.userId, row.userId));
-  const [updated] = await db
-    .update(videos)
-    .set(change)
-    .where(and(owned, eq(videos.status, row.status)))
-    .returning();
+  const write = (database: Pick<typeof db, 'update'>) =>
+    database
+      .update(videos)
+      .set(change)
+      .where(and(owned, eq(videos.status, row.status)))
+      .returning();
+  // One that waits for a friend's yes is ready once, so they are asked once: both or neither.
+  const isForFriend = row.awaitingSince !== null && Boolean(change.generation);
+  const [updated] = isForFriend
+    ? await transactionWithAfterCommit(async (tx) => {
+        await lockAccounts(tx, [row.userId, row.forUserId]);
+        const written = await write(tx);
+        for (const video of written) {
+          await askFriend(tx, video);
+        }
+        return written;
+      })
+    : await write(db);
   if (updated?.postedAt && change.generation) {
-    captureBackendEvent('Climb Video Live');
+    // Nobody but those two sees it yet. It counts as live from the yes on.
+    if (!updated.awaitingSince) {
+      captureBackendEvent('Climb Video Live');
+    }
   } else if (updated?.postedAt && change.failureReason) {
     captureBackendEvent('Climb Video Failed', { properties: { reason: change.failureReason } });
   }
@@ -177,6 +197,7 @@ async function settlePostedVideos() {
 export async function runHostedBetaCleanup(now = new Date()) {
   await Promise.all([settlePostedVideos(), tellWorkerWhatIsHidden(), refitVideos(now)]);
   await releaseTakenDownVideos(now);
+  await endLongWaits(now);
   const rows = await db
     .select()
     .from(videos)
