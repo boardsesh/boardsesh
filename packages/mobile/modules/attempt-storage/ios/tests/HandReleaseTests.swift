@@ -19,6 +19,7 @@ enum HandReleaseTests {
     }
 
     static func run() {
+        afterCrouch()
         let times = Array(stride(from: 0.0, to: 14, by: 0.125))
         let frames = times.map { traverse($0) }
         func replay(_ ending: [PoseFrame], _ proposal: Hint = [:]) -> Hint {
@@ -88,6 +89,77 @@ enum HandReleaseTests {
                         Array(frames.dropFirst(2)), Array(frames.dropLast()), Array(frames.dropLast(3))] {
             precondition(replay(invalid).isEmpty)
             precondition(replay(invalid, setup) == setup)
+        }
+    }
+
+    // One hand is up while walking to the board. The biggest hip drop is
+    // sitting down, well before the last move and standing back up.
+    private static func afterCrouch() {
+        let setup: Hint = ["anchorMs": 9000]
+        let replay: Hint = ["anchorMs": 19000]
+        func idle(_ time: Double) -> PoseFrame {
+            sample(time, hip: 0.65, left: 0.66, right: 0.67)
+        }
+        let lead = stride(from: 0.0, to: 7, by: 0.5).map(idle)
+        let frames = stride(from: 7.0, to: 26, by: 0.125).map { time in
+            if time < 8 { return idle(time) }
+            if time <= 9 { return sample(time, hip: 0.65, left: 0.53, right: 0.66) }
+            if time <= 12 { return sample(time, hip: 0.79, left: 0.65, right: 0.66) }
+            if time <= 19 { return sample(time, hip: 0.69, left: 0.48, right: 0.52) }
+            return idle(time)
+        }
+        func checked(_ ending: [PoseFrame], _ hint: Hint = setup) -> Hint {
+            AttemptTrim.checkReplay(hint, ending: ending, duration: 26, lead: lead)
+        }
+        precondition(checked(frames) == replay)
+        let hidden = frames.map { frame in
+            (12.5...15).contains(frame.t)
+                ? PoseFrame(t: frame.t, people: 1, left: nil, right: nil, torso: nil, leftWrist: frame.left)
+                : frame
+        }
+        precondition(checked(hidden) == replay)
+        for hint in [
+            ["anchorMs": 9000, "rank": 0.1], ["anchorMs": 9000, "matchReview": 0],
+            ["anchorMs": 9000, "unavailable": 1], ["anchorMs": 9000, "trimStartMs": 5000, "trimEndMs": 19000],
+        ] {
+            precondition(checked(frames, hint) == hint)
+        }
+        for prefix in [nil, Array(lead.dropFirst(3)), lead.map({ $0.t == 2 ? traverse(2) : $0 })] {
+            precondition(AttemptTrim.checkReplay(setup, ending: frames, duration: 26, lead: prefix) == setup)
+        }
+        func protect(_ reason: String, _ change: (Double) -> PoseFrame?) {
+            precondition(checked(frames.map { change($0.t) ?? $0 }) == setup, reason)
+        }
+        protect("both hands up before sitting") { $0 == 8.5 ? traverse($0, through: 9) : nil }
+        protect("another body") { $0 == 14 ? PoseFrame(t: $0, people: 2, left: nil, right: nil, torso: nil) : nil }
+        protect("missing climber") {
+            (12...15).contains($0) ? PoseFrame(t: $0, people: 0, left: nil, right: nil, torso: nil) : nil
+        }
+        protect("seated throughout") {
+            (12...19).contains($0) ? sample($0, hip: 0.79, left: 0.65, right: 0.64) : nil
+        }
+        protect("no seated reach") {
+            (9.125...12).contains($0) ? sample($0, hip: 0.69, left: 0.5, right: 0.48) : nil
+        }
+        protect("a pause") { (13...14).contains($0) ? idle($0) : nil }
+        protect("one resting hand and one hidden wrist") {
+            (13...17).contains($0) ? sample($0, hip: 0.65, left: 0.66, right: 0.67, confidence: 0) : nil
+        }
+        protect("intermittent hip loss during a rest") { time in
+            guard (13...17).contains(time) else { return nil }
+            let hip = time == 14 || time == 16 ? nil : [0.5, 0.65, 1]
+            return PoseFrame(t: time, people: 1, left: nil, right: [0.7, 0.67, 1], torso: hip)
+        }
+        protect("hands settled before the seated pull") { time in
+            if time == 9.125 || time == 9.25 {
+                return sample(time, hip: 0.68, left: 0.45, right: 0.5)
+            }
+            return (9.375...9.875).contains(time) ? sample(time, hip: 0.79, left: 0.79, right: 0.79) : nil
+        }
+        protect("retry") { $0 == 20 ? traverse($0, from: 20, through: 21) : nil }
+        protect("one more reach") { $0 == 20 ? sample($0, hip: 0.7, left: 0.5, right: 0.71) : nil }
+        protect("missing hand at rest") {
+            $0 > 19 ? sample($0, hip: 0.65, left: 0.66, right: 0.67, confidence: 0) : nil
         }
     }
 }

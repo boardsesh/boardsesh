@@ -230,6 +230,10 @@ nonisolated enum AttemptTrim {
         return replay
       }
     }
+    if !setup, proposal.count == 1, let lead,
+      let later = seatedReplay(ending, lead: lead, anchor: release, duration: duration) {
+      return ["anchorMs": (later * 1000).rounded()]
+    }
     // Otherwise protect reaches around the apparent fall. Ignore only a
     // brief one-handed gesture afterwards, such as reaching for the phone.
     let recent = reaches.filter { $0.time >= release - 1.6 }
@@ -335,7 +339,7 @@ nonisolated enum AttemptTrim {
     return max(0, min(lastSetup, pull.time - 2))
   }
 
-  private static func observations(
+  static func observations(
     lead: [PoseFrame], ending: [PoseFrame], duration: Double
   ) -> [PoseFrame]? {
     // Check every observation, including the gaps before the climb. Never infer a
@@ -419,7 +423,7 @@ nonisolated enum AttemptTrim {
   // was clearly visible, left the frame and came back, don't combine those
   // visits. Require two distinct observations, followed by a full five-second
   // replay interval off camera. Empty footage before anyone appears is fine.
-  private static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
+  static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
     var first = -Double.infinity
     var last = -Double.infinity
     var confirmed = false
