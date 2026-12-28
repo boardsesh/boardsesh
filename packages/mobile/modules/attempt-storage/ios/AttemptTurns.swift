@@ -53,14 +53,41 @@ nonisolated struct AttemptTurns {
     }
   }
 
+  private struct Proposal {
+    let before: Double
+    let split: Double
+    let after: Double
+    let confirmedAt: Double
+
+    // Keep an existing break and both of its cues whenever two checks
+    // see the same rest. Both clocks must have confirmed the returning
+    // effort by the last reach before the next break. A quiet-wall check
+    // can otherwise pool short gestures across a moving gap.
+    static func adding(_ extras: [Proposal], to existing: [Proposal]) -> [Proposal] {
+      guard !existing.isEmpty else { return extras }
+      guard !extras.isEmpty else { return existing }
+      var remaining = existing[...]
+      var merged: [Proposal] = []
+      for extra in extras {
+        while let next = remaining.first, next.split <= extra.split {
+          merged.append(remaining.removeFirst())
+        }
+        if let earlier = merged.last, earlier.confirmedAt > extra.before { continue }
+        if let later = remaining.first, extra.confirmedAt > later.before { continue }
+        merged.append(extra)
+      }
+      merged.append(contentsOf: remaining)
+      return merged
+    }
+  }
+
   // Both clocks must see sustained reaching on both sides. For a visible
   // rest, also rule out someone standing still while pointing out holds.
   private struct Breaks {
     let requireMovement: Bool
     private var sides = [Reaches(), Reaches()]
     private var pending: (before: Double, split: Double)?
-    private(set) var count = 0
-    private(set) var result: [String: Double] = [:]
+    private(set) var proposals: [Proposal] = []
 
     init(requireMovement: Bool) {
       self.requireMovement = requireMovement
@@ -95,10 +122,9 @@ nonisolated struct AttemptTurns {
       let beforeMs = (mark.before * 1000).rounded()
       let afterMs = (after * 1000).rounded()
       guard afterMs - beforeMs >= 5000 else { return }
-      result["before\(count)"] = beforeMs
-      result["split\(count)"] = max(beforeMs + 2500, min((mark.split * 1000).rounded(), afterMs - 2500))
-      result["after\(count)"] = afterMs
-      count += 1
+      let split = max(beforeMs + 2500, min((mark.split * 1000).rounded(), afterMs - 2500))
+      proposals.append(Proposal(
+        before: beforeMs, split: split, after: afterMs, confirmedAt: (time * 1000).rounded()))
     }
   }
 
@@ -204,9 +230,14 @@ nonisolated struct AttemptTurns {
   func finish(duration: Double) throws -> [String: Double] {
     guard nextSlot > 0, duration.isFinite, duration > Double(nextSlot - 1) / 4,
       duration < Double(nextSlot + 1) / 4 else { throw PoseError.unreadableVideo }
-    // Keep existing suggestions and both review cues intact.
-    let proposals = empty.count > 0 ? empty : (visible.count > 0 ? visible : departure)
-    var reading = proposals.result
+    let rests = Proposal.adding(visible.proposals, to: empty.proposals)
+    let proposals = Proposal.adding(departure.proposals, to: rests)
+    var reading: [String: Double] = [:]
+    for (index, proposal) in proposals.enumerated() {
+      reading["before\(index)"] = proposal.before
+      reading["split\(index)"] = proposal.split
+      reading["after\(index)"] = proposal.after
+    }
     reading["count"] = Double(proposals.count)
     reading["durationMs"] = (duration * 1000).rounded()
     return reading

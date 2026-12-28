@@ -42,8 +42,8 @@ enum AttemptTurnsTests {
     ])
     let repeated = try scan(repeatRest: true)
     precondition(repeated["count"] == 2 && repeated["split1"] == 14875)
-    let existing = try scan(emptyLast: true)
-    precondition(existing["count"] == 1 && existing["split0"] == 14875)
+    let mixed = try scan(emptyLast: true)
+    precondition(mixed == repeated)
     // Keep at least 2.5 seconds from either reach, with the split still inside the low hands.
     let shifted = try scan(low: 4..<12)
     precondition(shifted["split0"] == 5250)
@@ -56,6 +56,63 @@ enum AttemptTurnsTests {
     ] {
       precondition(rejected["count"] == 0)
     }
+  }
+
+  private static func mixedBreaks() throws {
+    enum Gap { case quiet, visible, walking, overlapping }
+
+    func scan(_ gaps: [Gap], moving: Bool = false, middle: Int = 12) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      var slot = 0
+      func add(_ count: Int, reaching: Bool = false, empty: Bool = false, motion: Bool = true) throws {
+        for tick in 0..<count {
+          let hip = tick % 4 < 2 ? 0.7 : 0.6
+          let hand = [0.5, reaching ? hip - 0.2 : hip, 0.9]
+          let pose = PoseFrame(
+            t: Double(slot) / 4, people: empty ? 0 : 1,
+            left: hand, right: hand, torso: [0.5, hip, 0.9])
+          try turns.add(pose, moving: motion)
+          slot += 1
+        }
+      }
+      try add(12, reaching: true)
+      for (index, gap) in gaps.enumerated() {
+        switch gap {
+        case .quiet: try add(24, empty: true, motion: false)
+        case .visible: try add(24)
+        case .walking:
+          try add(6)
+          try add(24, empty: true)
+        case .overlapping:
+          try add(16)
+          try add(24, empty: true, motion: moving)
+        }
+        try add(index == 0 ? middle : 12, reaching: true)
+      }
+      return try turns.finish(duration: Double(slot) / 4)
+    }
+
+    // The walk-off sits between two different kinds of rest. Keep all cues in order.
+    let mixed = try scan([.quiet, .walking, .visible])
+    precondition(mixed == [
+      "durationMs": 31500, "count": 3,
+      "before0": 2750, "split0": 5875, "after0": 9000,
+      "before1": 11750, "split1": 16375, "after1": 19500,
+      "before2": 22250, "split2": 25375, "after2": 28500,
+    ])
+    // Different possible midpoints for a single long pause. Prefer the quiet wall,
+    // then the visible rest if the wall moved. Neither should create a spare clip.
+    let quiet = try scan([.overlapping])
+    let visible = try scan([.overlapping], moving: true)
+    precondition(quiet["count"] == 1 && quiet["split0"] == 9875)
+    precondition(visible["count"] == 1 && visible["split0"] == 5250)
+
+    // Nine reaches span two seconds in total but only 1.5 on the second
+    // clock. The quiet check has to wait for the third effort to qualify.
+    let borrowed = try scan([.quiet, .walking], middle: 9)
+    let confirmed = try scan([.quiet, .walking], middle: 10)
+    precondition(borrowed["count"] == 1 && borrowed["split0"] == 5875)
+    precondition(confirmed["count"] == 2 && confirmed["split0"] == 5875)
   }
 
   // Two short gestures separated by time away from the wall are not one climb.
@@ -125,6 +182,7 @@ enum AttemptTurnsTests {
   }
 
   static func run() throws {
+    try mixedBreaks()
     try separateGestures()
     try visibleRest()
     try walkOff()
