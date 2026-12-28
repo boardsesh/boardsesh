@@ -216,7 +216,14 @@ describe('requestBleRuntimePermissionStatus', () => {
         reactNativePermissionHarness.permissionsAndroid.requestMultiple.mockImplementation(
           () =>
             new Promise((resolve) => {
-              setTimeout(() => resolve({ BLUETOOTH_SCAN: answer, BLUETOOTH_CONNECT: answer }), 1_200);
+              setTimeout(() => {
+                if (answer === 'never_ask_again') {
+                  // As Android does: after the last dialog the read turns false,
+                  // so only a read made before asking can see the first no.
+                  reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockResolvedValue(false);
+                }
+                resolve({ BLUETOOTH_SCAN: answer, BLUETOOTH_CONNECT: answer });
+              }, 1_200);
             }),
         );
         const statusPromise = requestBleRuntimePermissionStatus();

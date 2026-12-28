@@ -76,7 +76,7 @@ function androidBleScanPermissions(): AndroidPermission[] {
  * Whether Android already holds every permission a board scan needs, read
  * with `PermissionsAndroid.check`, which never shows a dialog. For the board
  * picker's in-range slot, which may only scan by itself once the climber has
- * already said yes. `false` cannot tell "never asked" from "denied once" (or
+ * already said yes. `false` does not tell "never asked" from "denied once" (or
  * from "blocked"): only `requestBleRuntimePermissionStatus` learns that, by
  * asking. Null off Android (iOS reads bluetooth-authorization.ts instead), with
  * an installed transport, or if the check throws.

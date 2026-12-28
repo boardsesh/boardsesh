@@ -48,7 +48,7 @@ export type PickerScanPhase =
  * - 'checking': not read yet (Android's check is async; iOS reads at once).
  * - 'granted': a scan would run without a prompt.
  * - 'not_asked': a scan would ask first. Every Android "not granted" lands
- *   here: Android cannot tell never-asked from denied-once without asking, and
+ *   here: Android cannot tell never-asked from blocked without asking, and
  *   the request is what learns "blocked" (the scan then ends 'unauthorized').
  * - 'blocked': iOS denied or restricted.
  */
