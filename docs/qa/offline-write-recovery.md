@@ -134,12 +134,18 @@ succeeded. This used a development client. Physical phone checks and outcomes
 from the intended release remain open. See the [release decision](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-2026-12-20/README.md).
 
 [Offline native write recovery](../../.github/workflows/mobile-offline-write-qa.yml)
-runs on relevant pull requests and manual dispatch. Android uses a KVM emulator;
+runs nightly on `main` at 17:13 UTC. For a pull request, use **Run workflow**
+in GitHub Actions and select the branch to test. Android uses a KVM emulator.
 iOS uses one dedicated simulator on the `xcode-27` runner. Simulator apps use the
 existing native-input and Xcode cache identity checks. Android APK selection
-requires a proven matching native tree or a local rebuild. The workflow has a
-read-only repository token, no production credentials and no deployment step.
+requires a proven matching native tree or a local rebuild. Both test jobs use
+a read-only repository token and have no production credentials.
 Receipts and Metro logs are uploaded on failure as well as success for 30 days.
+
+If either platform fails overnight, a separate `notify-nightly` job posts both
+results and the run link to the Discord deployments channel. Only that job
+uses the `Production` environment to read `DISCORD_DEPLOY_WEBHOOK`. Manual runs
+and successful nightlies stay quiet. If delivery fails, check the job warnings.
 
 Attach source SHA, native artifact identity, native version/build, runtime
 fingerprint, OTA ID, embedded status, operating system, and simulator/device status

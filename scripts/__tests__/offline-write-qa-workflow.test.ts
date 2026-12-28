@@ -9,23 +9,54 @@ type Step = {
   uses?: string;
   run?: string;
   if?: string;
+  env?: Record<string, string>;
   with?: Record<string, unknown>;
+};
+type Job = {
+  'runs-on': string;
+  steps: Step[];
+  environment?: string;
+  needs?: string[];
+  if?: string;
 };
 type Workflow = {
   on: Record<string, unknown>;
   permissions: Record<string, string>;
-  jobs: Record<string, { 'runs-on': string; steps: Step[]; environment?: string }>;
+  jobs: Record<string, Job>;
 };
 const workflow = parse(readFileSync('.github/workflows/mobile-offline-write-qa.yml', 'utf8')) as Workflow;
 const wrapper = readFileSync('scripts/ci-offline-write-qa.sh', 'utf8');
 
 describe('native offline write QA delivery contract', () => {
+  it('runs nightly and on demand only', () => {
+    expect(workflow.on).toEqual({ workflow_dispatch: null, schedule: [{ cron: '13 17 * * *' }] });
+  });
+
+  it('reports both results in one Discord alert only when a nightly platform fails', () => {
+    const notify = workflow.jobs['notify-nightly'];
+    expect(notify.needs).toEqual(['android', 'ios']);
+    expect(notify.if).toBe(
+      "${{ always() && github.event_name == 'schedule' && (needs.android.result == 'failure' || needs.ios.result == 'failure') }}",
+    );
+    expect(notify.environment).toBe('Production');
+    expect(notify.steps).toHaveLength(1);
+    const [post] = notify.steps;
+    expect(post.uses).toBeUndefined();
+    expect(post.env).toMatchObject({
+      DISCORD_DEPLOY_WEBHOOK: '${{ secrets.DISCORD_DEPLOY_WEBHOOK }}',
+      ANDROID_RESULT: '${{ needs.android.result }}',
+      IOS_RESULT: '${{ needs.ios.result }}',
+      RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+    });
+    expect(post.run).toContain('allowed_mentions: {parse: []}');
+  });
+
   it('runs real native checks without a production environment or write token', () => {
-    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch', 'pull_request']);
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.jobs.ios['runs-on']).toBe('xcode-27');
-    for (const job of Object.values(workflow.jobs)) {
+    for (const job of [workflow.jobs.android, workflow.jobs.ios]) {
       expect(job.environment).toBeUndefined();
+      expect(JSON.stringify(job)).not.toContain('DISCORD_DEPLOY_WEBHOOK');
     }
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA=1');
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT=');
@@ -64,8 +95,8 @@ describe('native offline write QA delivery contract', () => {
   });
 
   it('preserves receipts on green and red jobs', () => {
-    for (const [platform, job] of Object.entries(workflow.jobs)) {
-      const uploads = job.steps.filter((step) => step.uses === 'actions/upload-artifact@v4');
+    for (const platform of ['android', 'ios']) {
+      const uploads = workflow.jobs[platform].steps.filter((step) => step.uses === 'actions/upload-artifact@v4');
       expect(uploads).toHaveLength(1);
       expect(uploads[0].if).toBe('always()');
       expect(uploads[0].with).toMatchObject({
