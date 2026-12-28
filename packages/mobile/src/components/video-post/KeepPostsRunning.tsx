@@ -6,9 +6,10 @@ import * as backgroundWork from '../../../modules/background-work/src/index';
 import type { PostedNotice } from '../../lib/video-post/background-card';
 import { keepPostsRunning } from '../../lib/video-post/background-work';
 import { onClimberAsked } from '../../lib/video-post/climber-asked';
-import { cutDone, subscribeCutDone } from '../../lib/video-post/cutting';
+import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../lib/video-post/cutting';
 import type { PostingNow } from '../../lib/video-post/posting-now';
 import { postingRun } from '../../lib/video-post/use-posting-now';
+import { videoPosts } from '../../lib/video-post/video-posts';
 import { showPostedNotice } from '../../notifications/posted-video-notice';
 
 type Say = TFunction<'video'>;
@@ -55,8 +56,13 @@ export function KeepPostsRunning() {
     () =>
       keepPostsRunning({
         work: backgroundWork,
-        posting: postingRun,
-        cut: { done: cutDone, subscribe: subscribeCutDone },
+        posting: { ...postingRun, uploads: () => videoPosts.getState().posts },
+        cut: {
+          done: cutDone,
+          subscribe: subscribeCutDone,
+          waitsForApp: cutWaitsForApp,
+          subscribeWaits: subscribeCutting,
+        },
         asked: onClimberAsked,
         app: {
           isFront: () => AppState.currentState === 'active',
@@ -69,6 +75,10 @@ export function KeepPostsRunning() {
         words: (posting) => {
           const t = say.current;
           return { title: t('postingNow.cardTitle'), subtitle: cardLine(t, posting) };
+        },
+        channel: () => {
+          const t = say.current;
+          return t('postingNow.channel');
         },
         notify: (notice) => showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
       }),

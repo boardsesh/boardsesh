@@ -19,6 +19,8 @@ private const val TAG = "BackgroundWork"
 private const val START_TIMEOUT_MS = 5_000L
 /** Our jobs' own namespace, so their ids never meet the ids of WorkManager or expo-notifications. */
 private const val JOB_NAMESPACE = "boardsesh.background-work"
+/** What any network can move soon, so a large post is not held back for a better one (`setMinimumNetworkChunkBytes`). */
+private const val SMALLEST_CHUNK_BYTES = 1L shl 20
 
 /** A job the system started, with what it needs to show its notification and to say it is done. */
 internal class PostingJob(val service: JobService, val params: JobParameters) {
@@ -55,7 +57,18 @@ internal object WorkHub {
     fun isAvailable(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && scheduler(context)?.canRunUserInitiatedJobs() == true
 
-    fun begin(context: Context, title: String, subtitle: String, promise: Promise) {
+    /**
+     * A job the system still holds from a process that died would start this app again only to be turned down. Not
+     * while one of this process's own is asked for or runs.
+     */
+    fun cancelLeftovers(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (!synchronized(lock) { ledger.isIdle }) return
+        safely("leftovers") { scheduler(context)?.cancelAll() }
+    }
+
+    /** `totalBytes` is what the job sends, below 0 while nobody knows yet. */
+    fun begin(context: Context, title: String, subtitle: String, channel: String, totalBytes: Long, promise: Promise) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return promise.resolve(0)
         // The promise joins the waiters in the same breath as the ledger moves, so no answer can slip between.
         val (step, effects) = synchronized(lock) {
@@ -71,12 +84,17 @@ internal object WorkHub {
         when (step) {
             is WorkLedger.Begin.Running -> promise.resolve(step.id)
             is WorkLedger.Begin.Wait -> Unit
-            is WorkLedger.Begin.Schedule -> schedule(context, step.id, title)
+            is WorkLedger.Begin.Schedule -> schedule(context, step.id, channel, totalBytes)
         }
     }
 
-    fun update(context: Context, fraction: Double, title: String?, subtitle: String?) {
-        perform(context, synchronized(lock) { ledger.update(fraction, title, subtitle) })
+    /** `sentBytes` below 0 says nothing new about the bytes. */
+    fun update(context: Context, fraction: Double, title: String?, subtitle: String?, totalBytes: Long, sentBytes: Long) {
+        val effects = synchronized(lock) {
+            val shown = ledger.update(fraction, title, subtitle)
+            if (sentBytes < 0) shown else shown + ledger.transferred(totalBytes, sentBytes)
+        }
+        perform(context, effects)
     }
 
     fun end(context: Context) {
@@ -97,14 +115,18 @@ internal object WorkHub {
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun schedule(context: Context, id: Int, channelName: String) {
+    private fun schedule(context: Context, id: Int, channelName: String, totalBytes: Long) {
         val isScheduled = try {
             PostingCard.ensureChannel(context, channelName)
-            val job = JobInfo.Builder(id, ComponentName(context, PostingJobService::class.java))
+            val builder = JobInfo.Builder(id, ComponentName(context, PostingJobService::class.java))
                 .setUserInitiated(true)
                 // Any network: whether mobile data may be spent is the queue's question, and it asks the climber.
+                // Without one the job does not start at all: the system requires a network for this kind of job.
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .build()
+                // Nothing comes down that counts. While a video is made ready its size is not known yet.
+                .setEstimatedNetworkBytes(0, if (totalBytes >= 0) totalBytes else JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
+            if (totalBytes > 0) builder.setMinimumNetworkChunkBytes(minOf(totalBytes, SMALLEST_CHUNK_BYTES))
+            val job = builder.build()
             scheduler(context)?.schedule(job) == JobScheduler.RESULT_SUCCESS
         } catch (error: RuntimeException) {
             // A SecurityException without the permission, an IllegalArgumentException without the service.
@@ -126,13 +148,20 @@ internal object WorkHub {
     private fun perform(context: Context, effects: List<WorkLedger.Effect<PostingJob>>) {
         for (effect in effects) {
             when (effect) {
-                is WorkLedger.Effect.Show -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    PostingCard.show(effect.job, effect.title, effect.subtitle, effect.units)
+                // A job that ended meanwhile takes no notification: the system throws, or worse, posts one that stays.
+                is WorkLedger.Effect.Show -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
+                    safely("notification") { PostingCard.show(effect.job, effect.title, effect.subtitle, effect.units) }
+                }
+                is WorkLedger.Effect.Transfer -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
+                    safely("bytes") {
+                        effect.job.service.updateEstimatedNetworkBytes(effect.job.params, 0, effect.total)
+                        effect.job.service.updateTransferredNetworkBytes(effect.job.params, 0, effect.sent)
+                    }
                 }
                 is WorkLedger.Effect.Hold -> onMain { hold(effect.job) }
                 is WorkLedger.Effect.Finish -> {
                     onMain { release(effect.job) }
-                    effect.job.service.jobFinished(effect.job.params, false)
+                    safely("finish") { effect.job.service.jobFinished(effect.job.params, false) }
                 }
                 is WorkLedger.Effect.Release -> onMain { release(effect.job) }
                 is WorkLedger.Effect.Cancel -> scheduler(context)?.cancel(effect.id)
@@ -142,6 +171,17 @@ internal object WorkHub {
                 }
                 is WorkLedger.Effect.TellExpired -> module.get()?.tellExpired(effect.id)
             }
+        }
+    }
+
+    private fun isCurrent(job: PostingJob): Boolean = synchronized(lock) { ledger.isCurrent(job) }
+
+    /** The system may have ended the job between the ledger's word and this call. */
+    private fun safely(what: String, work: () -> Unit) {
+        try {
+            work()
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "No $what for the job: ${error.javaClass.simpleName}")
         }
     }
 

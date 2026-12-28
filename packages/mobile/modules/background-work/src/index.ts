@@ -10,14 +10,35 @@ type BackgroundWorkNative = {
   isAvailable(): boolean;
   canUseGpu(): boolean;
   isRunning(): boolean;
-  /** The task's number once the system has handed it over, 0 when it was refused or not handed over in time. */
-  begin(title: string, subtitle: string): Promise<number>;
-  update(fraction: number, title: string | null, subtitle: string | null): void;
+  /**
+   * The task's number once the system has handed it over, 0 when it was refused or not handed over in time. Android
+   * also takes the notification channel's name and the bytes to send; iOS takes neither and refuses extra arguments.
+   */
+  begin(title: string, subtitle: string, ...onAndroid: [] | [channel: string, totalBytes: number]): Promise<number>;
+  update(
+    fraction: number,
+    title: string | null,
+    subtitle: string | null,
+    ...onAndroid: [] | [totalBytes: number, sentBytes: number]
+  ): void;
   end(succeeded: boolean): void;
   addListener(event: 'onExpired', listener: (expired: { id: number }) => void): { remove(): void };
 };
 
 export type WorkWords = { title: string; subtitle: string };
+
+/** Bytes the work sends: all of it, null while that is not known yet, and how much is sent. Android only. */
+export type Transfer = { total: number | null; sent: number };
+
+export type WorkRequest = WorkWords & {
+  /** What Android's settings call this kind of notification. */
+  channel?: string;
+  transfer?: Transfer;
+};
+
+/** The native side's word for a number of bytes nobody knows yet. */
+const UNKNOWN_BYTES = -1;
+const totalOf = (transfer: Transfer | undefined) => transfer?.total ?? UNKNOWN_BYTES;
 
 /** The headless task that keeps JavaScript's timers going on Android while a job runs (`JsTimers.kt`). */
 const TIMERS_TASK = 'BoardseshBackgroundWork';
@@ -49,6 +70,8 @@ const expiredListeners = new Set<() => void>();
 const stoppedTasks = new Set<number>();
 /** The headless tasks that wait for the job to be over. The native side releases them as well. */
 const timersHeld = new Set<() => void>();
+/** Requests the native side has not answered yet. A job that starts meanwhile is theirs. */
+let beginning = 0;
 
 const setRunning = (task: number | null) => {
   currentTask = task;
@@ -82,6 +105,11 @@ if (native && Platform.OS === 'android') {
     TIMERS_TASK,
     () => () =>
       new Promise<void>((release) => {
+        // The job can be over before this reaches JavaScript: then there is nothing to wait for.
+        if (currentTask === null && beginning === 0) {
+          release();
+          return;
+        }
         timersHeld.add(release);
       }),
   );
@@ -118,27 +146,44 @@ export const isRunning = (): boolean => running;
  * the task over or started the job; false when it says no, can't, doesn't in time (two seconds on iOS, five on
  * Android), or stopped it already. While one runs it only takes the new words.
  */
-export async function begin({ title, subtitle }: WorkWords): Promise<boolean> {
+export async function begin({ title, subtitle, channel, transfer }: WorkRequest): Promise<boolean> {
   if (!native || !isAvailable()) {
     return false;
   }
+  beginning += 1;
   try {
-    const task = await native.begin(title, subtitle);
+    const task = await (Platform.OS === 'android'
+      ? native.begin(title, subtitle, channel ?? title, totalOf(transfer))
+      : native.begin(title, subtitle));
     const isBegun = typeof task === 'number' && task > 0 && !stoppedTasks.has(task);
     stoppedTasks.forEach((stopped) => stopped < task && stoppedTasks.delete(stopped));
+    beginning -= 1;
     setRunning(isBegun ? task : null);
     return isBegun;
   } catch {
+    beginning -= 1;
     setRunning(null);
     return false;
   }
 }
 
 /** How far it is, from 0 to 1. The card never goes back, whatever this says. */
-export function update({ fraction, title, subtitle }: { fraction: number } & Partial<WorkWords>): void {
-  if (running) {
-    ask((module) => module.update(fraction, title ?? null, subtitle ?? null), undefined);
+export function update({
+  fraction,
+  title,
+  subtitle,
+  transfer,
+}: { fraction: number; transfer?: Transfer } & Partial<WorkWords>): void {
+  if (!running) {
+    return;
   }
+  ask(
+    (module) =>
+      Platform.OS === 'android'
+        ? module.update(fraction, title ?? null, subtitle ?? null, totalOf(transfer), transfer?.sent ?? UNKNOWN_BYTES)
+        : module.update(fraction, title ?? null, subtitle ?? null),
+    undefined,
+  );
 }
 
 /** Done: the app is no longer kept running. Nothing that was posted is touched. */

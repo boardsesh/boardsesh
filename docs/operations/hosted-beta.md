@@ -604,14 +604,25 @@ screen below adds to it.
   screen, and counts as kept running only once the system has started it, within five seconds; one that starts later
   is turned down. The job asks for any network: whether mobile data may be spent stays the queue's question. Its
   notification says the same as the iOS card, with a bar for how far the whole run is; it is low importance, under
-  its own channel named "Posting to Boardsesh", and a tap opens Your videos. The notification goes when the job ends.
+  its own channel, "Video posts" in the climber's language (id `boardsesh_posting`), and a tap opens Your videos. The
+  notification goes when the job ends. The job tells the system how many bytes are left to send (none come down)
+  and how many have gone, from the queue's own numbers: unknown while a video is still made ready, because its size
+  isn't known yet. A job left over from a process that died is cancelled when the module starts, so it can't start
+  the app only to be turned down.
   - **What keeps it going.** The job keeps the process and its network. The parts go through OkHttp
     (`expo-file-system`'s `UploadTask`), which doesn't care about the activity. React Native's timers do: they stop
     when the activity pauses unless a headless JS task is active (`JavaTimerManager`), and the queue's retries and
     waits are timers. So the job holds a headless task open while it runs and finishes it when it ends (`JsTimers.kt`).
   - **The cut goes on** while the job runs: media3 cuts on a thread of its own with an offscreen surface, so Your
     videos stops saying "Keep Boardsesh open." (`keepsCutGoing` in the module, `cut-goes-on.ts`). A cut that fails
-    while the climber was away still starts over when they are back.
+    while the climber was away still starts over when they are back. While it waits for them nothing is made ready,
+    so it counts as still (`cutWaitsForApp` in `cutting.ts`): the job and its notification end, the row says "Keep
+    Boardsesh open." again, and the job may begin again once the climber is back in front. Nothing fails.
+  - **No network, no job.** The system requires a network for this kind of job, so offline it never starts: the
+    app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
+    videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep
+    Boardsesh open." again, and the uploads pause as they do without the job. A cut that dies after that starts over
+    once the climber is back.
   - **The system stops it** when the network goes, after a long run, or when the phone is hot. The app hears it
     (`onStopJob`), stops counting as kept running and doesn't ask again until the climber is back. The system is not
     asked to run it again later. **Stop in the task manager** kills the process: the next start picks the videos up.
@@ -1672,6 +1683,9 @@ On a phone with Android 14 or later, notifications on:
     it asks about mobile data.
 27. Turn notifications off for Boardsesh and post a large video, then press Home. No notification; it still goes up.
 28. On Android 13, press Home during an upload. No notification, and the upload pauses until you are back.
+29. Turn on airplane mode, post a cropped video, press Home. No notification; the row says "Keep Boardsesh open."
+30. Post a cropped video, press Home, turn off Wi-Fi and data while it is made ready. The notification goes.
+31. In Settings › Notifications for Boardsesh, the category reads "Video posts".
 
 ### Picture quality and cost
 

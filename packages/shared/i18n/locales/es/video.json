@@ -1255,6 +1255,7 @@
     "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
     "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado.",
     "cardTitle": "Publicando en Boardsesh",
+    "channel": "Publicaciones de vídeo",
     "cardLine": "{{line}} · {{percent}} %",
     "noticeUp": "Tu vídeo ya está publicado en {{climbName}}",
     "noticeFailed": "Un vídeo no se ha publicado"

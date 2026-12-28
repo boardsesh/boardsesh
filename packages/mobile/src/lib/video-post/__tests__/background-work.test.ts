@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cardFraction, isStill, liveNotice } from '../background-card';
+import { cardFraction, isStill, liveNotice, tallyTransfer, type Transfer, type Upload } from '../background-card';
 import { keepPostsRunning, type KeepRunningIO } from '../background-work';
 import type { PostView } from '../post-views';
 import type { PostingNow } from '../posting-now';
@@ -16,6 +16,8 @@ const run = (change: Partial<PostingNow> = {}): PostingNow => ({
   percent: null,
   ...change,
 });
+const sending = (id: string, bytes: number, landed: number | null, kind = 'uploading') =>
+  ({ id, bytes, landed, stage: { kind } }) as Upload;
 const upOn = (name: string) => ({ id: name, climb: { ...CLIMB, name } }) as unknown as PostView;
 /** Lets a promise that is already settled be heard. */
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -25,11 +27,25 @@ type Options = { isAvailable?: boolean; isFront?: boolean; says?: boolean };
 /** A phone with the system's card, the run of posts and the app, all by hand. */
 function phone({ isAvailable = true, isFront = true, says = true }: Options = {}) {
   const heard: string[] = [];
-  const listeners = { posting: new Set<() => void>(), app: new Set<() => void>(), cut: new Set<() => void>() };
+  const heardBytes: (Transfer & { channel?: string })[] = [];
+  const listeners = {
+    posting: new Set<() => void>(),
+    app: new Set<() => void>(),
+    cut: new Set<() => void>(),
+    waits: new Set<() => void>(),
+  };
   const done = new Set<(up: readonly PostView[]) => void>();
   const expired = new Set<() => void>();
   const asked = new Set<() => void>();
-  const state = { posting: null as PostingNow | null, isFront, isAway: !isFront, cut: 0, says };
+  const state = {
+    posting: null as PostingNow | null,
+    isFront,
+    isAway: !isFront,
+    cut: 0,
+    cutWaits: false,
+    uploads: [] as Upload[],
+    says,
+  };
   const add = <Listener>(to: Set<Listener>, listener: Listener) => {
     to.add(listener);
     return () => void to.delete(listener);
@@ -37,11 +53,15 @@ function phone({ isAvailable = true, isFront = true, says = true }: Options = {}
   const io: KeepRunningIO = {
     work: {
       isAvailable: () => isAvailable,
-      begin: async ({ subtitle }) => {
+      begin: async ({ subtitle, channel, transfer }) => {
         heard.push(`begin ${subtitle}`);
+        heardBytes.push({ ...transfer, channel });
         return state.says;
       },
-      update: ({ fraction, subtitle }) => heard.push(`update ${Math.floor(fraction * 100)} ${subtitle}`),
+      update: ({ fraction, subtitle, transfer }) => {
+        heard.push(`update ${Math.floor(fraction * 100)} ${subtitle}`);
+        heardBytes.push(transfer);
+      },
       end: (succeeded) => heard.push(`end ${succeeded ? 'done' : 'not done'}`),
       onExpired: (listener) => add(expired, listener),
     },
@@ -49,8 +69,14 @@ function phone({ isAvailable = true, isFront = true, says = true }: Options = {}
       now: () => state.posting,
       subscribe: (listener) => add(listeners.posting, listener),
       onDone: (listener) => add(done, listener),
+      uploads: () => state.uploads,
     },
-    cut: { done: () => state.cut, subscribe: (listener) => add(listeners.cut, listener) },
+    cut: {
+      done: () => state.cut,
+      subscribe: (listener) => add(listeners.cut, listener),
+      waitsForApp: () => state.cutWaits,
+      subscribeWaits: (listener) => add(listeners.waits, listener),
+    },
     asked: (listener) => add(asked, listener),
     app: {
       isFront: () => state.isFront,
@@ -61,11 +87,23 @@ function phone({ isAvailable = true, isFront = true, says = true }: Options = {}
       title: 'Posting to Boardsesh',
       subtitle: `${line} ${number} of ${total} ${percent ?? 0}`,
     }),
+    channel: () => 'Video posts',
     notify: (notice) => void heard.push(`notify ${JSON.stringify(notice)}`),
   };
   return {
     heard,
+    heardBytes,
     io,
+    /** What the upload queue holds. Heard with the next `posts`. */
+    holds(uploads: Upload[]) {
+      state.uploads = uploads;
+    },
+    /** A cut that died with the app away starts or stops waiting for the climber. */
+    async cutWaits(isWaiting: boolean) {
+      state.cutWaits = isWaiting;
+      listeners.waits.forEach((listener) => listener());
+      await flush();
+    },
     async posts(posting: PostingNow | null, up: readonly PostView[] = []) {
       state.posting = posting;
       listeners.posting.forEach((listener) => listener());
@@ -121,6 +159,27 @@ describe('how far the card says it is', () => {
     expect(isStill(run({ onTheirWay: 0, failed: 1 }))).toBe(true);
     expect(isStill(run({ line: 'wifi', waiting: 1 }))).toBe(true);
     expect(isStill(run({ line: 'asks', onTheirWay: 2, waiting: 1 }))).toBe(false);
+    // A cut that waits for the climber holds every video still to be made ready, not one that goes up.
+    expect(isStill(run({ line: 'getting', preparing: 1 }), true)).toBe(true);
+    expect(isStill(run({ line: 'getting', preparing: 1 }), false)).toBe(false);
+    expect(isStill(run({ onTheirWay: 2, preparing: 1 }), true)).toBe(false);
+  });
+
+  it('counts the bytes a job sends from where each video was, and never less sent', () => {
+    const tally = tallyTransfer();
+    expect(tally.look([sending('a', 1000, 200), sending('old', 500, 500, 'live')], false)).toEqual({
+      total: 800,
+      sent: 0,
+    });
+    expect(tally.look([sending('a', 1000, 600), sending('b', 300, 0)], true)).toEqual({ total: null, sent: 400 });
+    // Up counts whole, failed counts what it sent.
+    expect(tally.look([sending('a', 1000, null, 'processing'), sending('b', 300, 100, 'failed')], false)).toEqual({
+      total: 900,
+      sent: 900,
+    });
+    expect(tally.look([], false)).toEqual({ total: 900, sent: 900 });
+    tally.reset();
+    expect(tally.look([], false)).toEqual({ total: 0, sent: 0 });
   });
 
   it('names the climb of one video, and counts several', () => {
@@ -250,6 +309,47 @@ describe('keeping the app running for the posts', () => {
     expect(it_.heard).toEqual([]);
     await it_.front(true);
     expect(it_.heard[0]).toBe('begin posting 1 of 1 20');
+  });
+
+  it('lets the app go while a cut that died away waits, and asks again once the climber is back', async () => {
+    const it_ = phone();
+    keepPostsRunning(it_.io);
+    await it_.tap();
+    await it_.posts(run({ line: 'getting', preparing: 1 }));
+    await it_.front(false);
+    await it_.cutWaits(true);
+    // Not done: the post is still there, only nothing happens until they are back.
+    expect(it_.heard).toEqual(['begin getting 1 of 1 0', 'end not done']);
+    await it_.front(true);
+    expect(it_.heard).toHaveLength(2);
+    await it_.cutWaits(false);
+    expect(it_.heard).toEqual(['begin getting 1 of 1 0', 'end not done', 'begin getting 1 of 1 0']);
+  });
+
+  it('keeps the job while a cut waits, if another video still goes up', async () => {
+    const it_ = phone();
+    keepPostsRunning(it_.io);
+    await it_.tap();
+    await it_.posts(run({ line: 'getting', total: 2, onTheirWay: 2, preparing: 1 }));
+    await it_.front(false);
+    await it_.cutWaits(true);
+    expect(it_.heard.filter((said) => !said.startsWith('update'))).toEqual(['begin getting 1 of 2 0']);
+  });
+
+  it('tells the system the bytes, unknown while a video is made ready, with the channel’s name', async () => {
+    const it_ = phone();
+    keepPostsRunning(it_.io);
+    await it_.tap();
+    await it_.posts(run({ line: 'getting', preparing: 1 }));
+    it_.holds([sending('a', 1000, 0)]);
+    await it_.posts(run({ percent: 0 }));
+    it_.holds([sending('a', 1000, 400)]);
+    await it_.posts(run({ percent: 40 }));
+    expect(it_.heardBytes).toEqual([
+      { total: null, sent: 0, channel: 'Video posts' },
+      { total: 1000, sent: 0 },
+      { total: 1000, sent: 400 },
+    ]);
   });
 
   it('lets the app go when it stops, also while the system still answers', async () => {
