@@ -798,11 +798,11 @@ describe('LogAscentSheet detent bound', () => {
     // in a `matchContents` RNHostView. A `flex: 1` column resolves to zero there,
     // so the column takes a `maxHeight` ceiling instead — the form measures
     // itself under it, and a keyboard-up long note shrink-scrolls into it.
-    // round(844 − 44 − 20) = 780.
+    // round(844 − 44 − 48) = 752.
     platformMock.OS = 'android';
     const { container } = renderSheet();
 
-    expect(columnStyle(container)).toEqual({ maxHeight: 780 });
+    expect(columnStyle(container)).toEqual({ maxHeight: 752 });
   });
 
   it('renders the fields inside the sheet body, above the pinned action bar', () => {
@@ -1160,7 +1160,7 @@ describe('LogAscentSheet compact visible fields at the opening detent (#6503)', 
     const { getByTestId, container } = renderSheet();
     reportCompactMeasurements(56, 500, 230);
     expect(nativeSnapPoints(getByTestId)).toEqual([]);
-    expect(columnStyle(container)).toEqual({ maxHeight: 780 });
+    expect(columnStyle(container)).toEqual({ maxHeight: 752 });
   });
 });
 
@@ -1277,11 +1277,11 @@ describe('LogAscentSheet keyboard', () => {
     act(() =>
       keyboardListeners.get('keyboardDidShow')?.({ endCoordinates: { height: 280, screenY: 564, width: 390 } }),
     );
-    expect(columnStyle(container)).toEqual({ maxHeight: 780, paddingBottom: 280 + 34 });
+    expect(columnStyle(container)).toEqual({ maxHeight: 752, paddingBottom: 280 + 34 });
     expect(footerPaddingBottom(container)).toBe(0);
 
     act(() => keyboardListeners.get('keyboardDidHide')?.({}));
-    expect(columnStyle(container)).toEqual({ maxHeight: 780 });
+    expect(columnStyle(container)).toEqual({ maxHeight: 752 });
     expect(footerPaddingBottom(container)).toBe(34);
   });
 });

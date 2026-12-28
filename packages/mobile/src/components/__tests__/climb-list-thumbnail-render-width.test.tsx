@@ -8,6 +8,7 @@ const native = vi.hoisted(() => ({
   renderWidths: [] as Array<{ width: number | undefined; prefetch: boolean; filled: boolean }>,
 }));
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: native.pixelRatio, fontScale: 1 }),
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles },
   PixelRatio: { get: () => native.pixelRatio },

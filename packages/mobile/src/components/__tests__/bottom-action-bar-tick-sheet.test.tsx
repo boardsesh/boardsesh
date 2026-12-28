@@ -203,9 +203,19 @@ describe('BottomActionBar in the tick sheet', () => {
     expect(grown).toBeGreaterThan(TICK_ACTION_HEIGHT);
     expect(buttonStyle('Attempt').height).toBe(grown);
     expect(buttonStyle('Send').height).toBe(grown);
-    // The flex split is not what the text scale moves.
-    expect(buttonStyle('Attempt').flex).toBe(1);
-    expect(buttonStyle('Send').flex).toBe(2);
+  });
+
+  it.each([
+    { fontScale: 1.29, order: ['Attempt', 'Send'], flex: [1, 2] },
+    { fontScale: 1.3, order: ['Send', 'Attempt'], flex: [undefined, undefined] },
+    { fontScale: 2, order: ['Send', 'Attempt'], flex: [undefined, undefined] },
+  ])('at $fontScale× text draws $order, full width once the row stacks', ({ fontScale, order, flex }) => {
+    screen.fontScale = fontScale;
+    const { container } = renderBar({ secondary: { title: 'Attempt', onPress: vi.fn() } });
+
+    const drawn = Array.from(container.querySelectorAll('button'), (button) => button.textContent);
+    expect(drawn).toEqual(order);
+    expect(order.map((title) => buttonStyle(title).flex)).toEqual(flex);
   });
 
   it('is 48pt tall, and caps both labels at 1.3x Dynamic Type so they fit it', () => {

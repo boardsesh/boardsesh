@@ -15,6 +15,7 @@ import type { Climb } from '@boardsesh/queue';
 import { Icon } from '../Icon';
 import { ClimbListItemContent } from '../ClimbListItemContent';
 import { CLIMB_ROW_VERTICAL_PADDING, climbRowSeparatorInset } from '../climb-row-layout';
+import { useClimbListThumbnailSize } from '../climb-list-thumbnail-metrics';
 import { spacing } from '../../theme/tokens';
 import { springs } from '../../theme/animations';
 import { useTheme } from '../../providers/theme-provider';
@@ -69,6 +70,7 @@ function PlaylistEditClimbRowComponent({
   // The climber's thumbnail switch moves two things in this row with it: where
   // the separator starts, and whether the two controls may set the height.
   const hasThumbnail = useClimbRowField('thumbnail');
+  const separatorInset = climbRowSeparatorInset(hasThumbnail, ROW_LEADING_INSET, useClimbListThumbnailSize().width);
   const controlSlotStyle = hasThumbnail ? styles.controlSlot : [styles.controlSlot, styles.controlSlotWithoutThumbnail];
 
   const handleRemove = useCallback(() => {
@@ -168,15 +170,7 @@ function PlaylistEditClimbRowComponent({
         </GestureDetector>
       </View>
 
-      <View
-        style={[
-          styles.separator,
-          {
-            marginStart: climbRowSeparatorInset(hasThumbnail, ROW_LEADING_INSET),
-            backgroundColor: systemColors.separator,
-          },
-        ]}
-      />
+      <View style={[styles.separator, { marginStart: separatorInset, backgroundColor: systemColors.separator }]} />
     </Animated.View>
   );
 }

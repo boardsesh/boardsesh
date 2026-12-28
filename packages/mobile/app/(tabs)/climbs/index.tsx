@@ -25,23 +25,15 @@ import { buildOccupiedPlacementIndexFromSnapshot } from '@boardsesh/board-layers
 import { useBoardPresenceLayers } from '@boardsesh/board-presence-react';
 import { ClimbProgressProvider, type ClimbProgressTarget } from '../../../src/providers/climb-progress-provider';
 import { ActiveAwareClimbListRow } from '../../../src/components/ActiveAwareClimbListRow';
-import { ClimbListRowSkeleton } from '../../../src/components/ClimbListRowSkeleton';
-import {
-  DEFAULT_CLIMB_ROW_SURFACE,
-  climbRowLayout,
-  climbRowSkeletonCount,
-  type ClimbRowSurface,
-} from '../../../src/components/climb-row-layout';
+import { ClimbListSkeletonRows } from '../../../src/components/climbs/ClimbListSkeletonRows';
 import {
   climbListColumnsForRoom,
   climbListHasRoomForTwoColumns,
   climbListThumbnailSize,
   estimateClimbListWidth,
-  useClimbListThumbnailSize,
-  type ClimbListColumns,
 } from '../../../src/components/climb-list-thumbnail-metrics';
 import { useClimbListLayout } from '../../../src/hooks/use-climb-list-layout';
-import { useClimbRowDisplay, useClimbRowField } from '../../../src/lib/climb-row-display-preference';
+import { useClimbRowField } from '../../../src/lib/climb-row-display-preference';
 import { PlayBoardPrewarmHost } from '../../../src/components/play-drawer/PlayBoardPrewarmHost';
 import { ClimbListThumbnailPrewarmWindow } from '../../../src/components/ClimbListScrollAhead';
 import { Button } from '../../../src/components/Button';
@@ -93,14 +85,6 @@ const CLIMB_LIST_VIEWABILITY = { itemVisiblePercentThreshold: 1, minimumViewTime
 // shorter than that.
 const INITIAL_SKELETON_ROW_COUNT = 10;
 const FOOTER_SKELETON_ROW_COUNT = 6;
-// What this list lets its rows show, for sizing their placeholders: the one
-// surface with playlist tags.
-const CLIMB_LIST_ROW_SURFACE: ClimbRowSurface = {
-  ...DEFAULT_CLIMB_ROW_SURFACE,
-  showPlaylistChips: true,
-  showProgress: true,
-};
-
 export default function ClimbList() {
   return (
     <ClimbSearchProvider>
@@ -803,63 +787,6 @@ function climbRowId(item: Climb) {
   return item.uuid;
 }
 
-/**
- * Placeholder rows for this list. `count` is how many rows of the default
- * height cover the space; the climber's rows can be much shorter than that (a
- * row with no thumbnail is as little as 44pt), so as many are drawn as it takes
- * to cover the same space.
- */
-function ClimbListSkeletonRows({
-  count,
-  columns,
-  supportsMirroring,
-}: {
-  count: number;
-  columns: ClimbListColumns;
-  supportsMirroring: boolean;
-}) {
-  const display = useClimbRowDisplay();
-  const { fontScale } = useWindowDimensions();
-  const { textStyles: typeScale } = useTheme();
-  const thumbnailSize = useClimbListThumbnailSize();
-  const rowHeight = climbRowLayout({
-    display,
-    surface: CLIMB_LIST_ROW_SURFACE,
-    supportsMirroring,
-    fontScale,
-    typeScale,
-    thumbnailSize,
-  }).estimatedHeight;
-  const renderSkeleton = (key: string) => (
-    <ClimbListRowSkeleton
-      key={key}
-      showPlaylistChips={CLIMB_LIST_ROW_SURFACE.showPlaylistChips}
-      showProgress
-      supportsMirroring={supportsMirroring}
-    />
-  );
-
-  return (
-    <View>
-      {Array.from({ length: climbRowSkeletonCount(count, rowHeight, thumbnailSize) }, (_row, rowIndex) =>
-        columns === 1 ? (
-          renderSkeleton(`climb-skeleton-${rowIndex}`)
-        ) : (
-          // Laid out like the list's grid: each placeholder takes an equal share
-          // of the row, as FlashList gives each cell.
-          <View key={`climb-skeleton-${rowIndex}`} style={styles.skeletonGridRow}>
-            {Array.from({ length: columns }, (_cell, cellIndex) => (
-              <View key={cellIndex} style={styles.skeletonGridCell}>
-                {renderSkeleton('skeleton')}
-              </View>
-            ))}
-          </View>
-        ),
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   // Fills the screen behind the floating top chrome. On Material (Android) its
   // `top` is overridden to the measured chrome height so the FlashList's actual
@@ -871,12 +798,5 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  skeletonGridRow: {
-    flexDirection: 'row',
-  },
-  skeletonGridCell: {
-    flex: 1,
-    minWidth: 0,
   },
 });

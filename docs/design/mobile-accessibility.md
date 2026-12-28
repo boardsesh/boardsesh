@@ -178,6 +178,11 @@ grade, then opens the player on release. Binaries without that native module kee
 Explicit native button caps resolve to a Dynamic Type step on iOS and the requested scale on
 Android. Count badges use `caption2` in a min-size box capped at `1.3` (`count-badge-style.ts`).
 
+On Android `maxFontSizeMultiplier` caps a label's font size but not its line height, so capped text
+in a fixed-height bar still runs out of it at 200%. Use `useCappedTextProps` there (the MiniPlayer
+label, the Material app bar's angle). A `BottomActionBar` in `row` layout stacks full width from font
+scale 1.3, with the emphasised action on top.
+
 ### Button sizes and weights
 
 **Button sizes and weights.** `size="large"` is for the single filled call to action of a

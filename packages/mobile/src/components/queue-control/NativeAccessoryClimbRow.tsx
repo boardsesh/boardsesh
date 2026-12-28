@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions, type ColorValue, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/queue';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { useTheme } from '../../providers/theme-provider';
-import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
-import { spacing } from '../../theme/tokens';
+import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { glassSize } from '../../theme/layout';
-import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
-import { Text } from '../Text';
-import { MarqueeText } from '../MarqueeText';
-import { DraftChip } from '../DraftChip';
-import { AccessoryClimbThumbnail } from './AccessoryClimbThumbnail';
+import { AccessoryClimbLabel } from './AccessoryClimbLabel';
 import { useAccessoryClimbTap } from './use-accessory-climb-tap';
 import { AccessoryPlayLink } from './AccessoryPlayLink';
 import { LargeContentViewer } from '../LargeContentViewer';
@@ -20,17 +15,13 @@ import { LogAscentToolbarButton } from './LogAscentToolbarButton';
 import { BoardControlIndicator } from './BoardControlIndicator';
 import { useClimbByline } from './use-climb-byline';
 import { useBoardConnectionState } from '../ble/use-board-connection-state';
-import { AccessoryConnectionBadge } from './AccessoryConnectionBadge';
 import {
   getBoardConnectionBadgeVisual,
   getBoardConnectionLabel,
   showsWallHoldLook,
-  type BoardConnectionBadgeVisual,
 } from './board-control-indicator-state';
 import type { AccessoryPlacement } from '../../lib/analytics-board-connect';
 import {
-  ACCESSORY_LABEL_TRAILING_PADDING,
-  ACCESSORY_THUMBNAIL_GAP,
   TALL_PLATTER_MIN_HEIGHT,
   accessoryPlatterGeometry,
   accessoryWidthBesideName,
@@ -112,78 +103,6 @@ const WIDE_TRAILING_SLOTS_WALL: readonly TrailingControlSlot[] = ['more', 'wallD
 const WIDE_TRAILING_SLOTS_WALL_NO_BULB: readonly TrailingControlSlot[] = ['more', 'wallDisplay', 'log'];
 // ✓ on a wide bar: Music's one large filled control.
 const WIDE_LOG_GLYPH_SIZE = 32;
-
-type ClimbLabelProps = {
-  climb: Climb;
-  labelColor: ColorValue;
-  bylineColor: ColorValue;
-  byline: string | null;
-  thumbnailSize: number | null;
-  boardConfig: BoardConfig | null;
-  connectionBadge: BoardConnectionBadgeVisual | null;
-  /** A wide bar sets the name in body (17pt), as Music's iPad bar does; subheadline elsewhere. */
-  nameVariant: 'subheadline' | 'body';
-};
-
-/**
- * Thumbnail, then the name over a byline, like a song over its artist in Apple
- * Music's platter: "V4 · 7.7k sends", or the rating when nobody has sent it.
- */
-function ClimbLabel({
-  climb,
-  labelColor,
-  bylineColor,
-  byline,
-  thumbnailSize,
-  boardConfig,
-  connectionBadge,
-  nameVariant,
-}: ClimbLabelProps) {
-  return (
-    <View style={styles.labelInner}>
-      {thumbnailSize !== null ? (
-        // The connection mark rides the artwork's corner, so it costs the name no
-        // width in the 44pt collapsed platter.
-        <View style={{ width: thumbnailSize, height: thumbnailSize }}>
-          <AccessoryClimbThumbnail climb={climb} boardConfig={boardConfig} size={thumbnailSize} />
-          <AccessoryConnectionBadge visual={connectionBadge} />
-        </View>
-      ) : null}
-      <View style={styles.titleBlock}>
-        <View style={styles.titleLine}>
-          {/* Scrolls a long name when it overflows (Reduce-Motion-gated). Falls
-              back to tail-ellipsis when it fits or motion is off. */}
-          <MarqueeText
-            active
-            variant={nameVariant}
-            color={labelColor}
-            maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
-            style={styles.name}
-            textStyle={styles.nameText}
-          >
-            {climb.name}
-          </MarqueeText>
-          {/* A draft is missing from the Climbs list; the bar says why (#5954).
-              The name beside it absorbs the truncation. */}
-          {climb.is_draft === true ? (
-            <DraftChip maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE} testID="accessory-climb-draft" />
-          ) : null}
-        </View>
-        {byline ? (
-          <Text
-            variant="footnote"
-            color={bylineColor}
-            numberOfLines={1}
-            maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
-            style={styles.bylineText}
-          >
-            {byline}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
 
 /**
  * Shared row for UIKit and both floating MiniPlayers: the current climb, the
@@ -513,7 +432,7 @@ export function NativeAccessoryClimbRow({
           title={largeContentTitle(climb.name, currentFormattedGrade)}
           onActivate={openPlay}
         >
-          <ClimbLabel
+          <AccessoryClimbLabel
             climb={climb}
             labelColor={systemColors.label}
             bylineColor={systemColors.secondaryLabel}
@@ -675,34 +594,6 @@ const styles = StyleSheet.create({
   labelSlot: {
     justifyContent: 'center',
     height: '100%',
-  },
-  labelInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-    gap: ACCESSORY_THUMBNAIL_GAP,
-    paddingEnd: ACCESSORY_LABEL_TRAILING_PADDING,
-  },
-  titleBlock: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-    gap: spacing[2],
-  },
-  name: {
-    flex: 1,
-    minWidth: 0,
-  },
-  nameText: {
-    fontWeight: '500',
-  },
-  bylineText: {
-    fontVariant: ['tabular-nums'],
   },
   controlSlot: {
     alignItems: 'center',

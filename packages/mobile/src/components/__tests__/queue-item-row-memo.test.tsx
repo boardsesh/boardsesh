@@ -93,51 +93,50 @@ const a11y = vi.hoisted(() => ({
 // module-evaluation time.
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android' }));
 
-vi.mock('react-native', () => {
-  return {
-    Platform: platform,
-    DynamicColorIOS: (appearances: { light: string }) => appearances.light,
-    PlatformColor: (name: string) => name,
-    View: ({
-      children,
-      testID,
-      accessible,
-      accessibilityRole,
-      ...rest
-    }: {
-      children?: ReactNode;
-      testID?: string;
-      accessible?: boolean;
-      accessibilityRole?: string;
-    } & AccessibilityCapture) => {
-      if (accessible && accessibilityRole === 'button' && testID !== 'tick-button') {
-        a11y.row = rest;
-      }
-      if (testID === 'tick-button') {
-        a11y.tick = {
-          onAccessibilityTap: rest.onAccessibilityTap,
-          accessibilityActions: rest.accessibilityActions,
-          onAccessibilityAction: rest.onAccessibilityAction,
-        };
-      }
-      return createElement('div', { 'data-testid': testID }, children);
-    },
-    // Capture by testID so any future Pressable addition doesn't silently
-    // overwrite the wrong slot. (The tick button is now an RNGH gesture, not a
-    // Pressable — its callback is captured in the Gesture.Tap mock below.)
-    Pressable: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) => {
-      if (testID === 'delete-button' && onPress) {
-        captured.deletePress = onPress;
-      }
-      return createElement('button', null, children);
-    },
-    StyleSheet: {
-      flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
-      create: (styles: Record<string, unknown>) => styles,
-      hairlineWidth: 1,
-    },
-  };
-});
+vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
+  Platform: platform,
+  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
+  PlatformColor: (name: string) => name,
+  View: ({
+    children,
+    testID,
+    accessible,
+    accessibilityRole,
+    ...rest
+  }: {
+    children?: ReactNode;
+    testID?: string;
+    accessible?: boolean;
+    accessibilityRole?: string;
+  } & AccessibilityCapture) => {
+    if (accessible && accessibilityRole === 'button' && testID !== 'tick-button') {
+      a11y.row = rest;
+    }
+    if (testID === 'tick-button') {
+      a11y.tick = {
+        onAccessibilityTap: rest.onAccessibilityTap,
+        accessibilityActions: rest.accessibilityActions,
+        onAccessibilityAction: rest.onAccessibilityAction,
+      };
+    }
+    return createElement('div', { 'data-testid': testID }, children);
+  },
+  // Capture by testID so any future Pressable addition doesn't silently
+  // overwrite the wrong slot. (The tick button is now an RNGH gesture, not a
+  // Pressable — its callback is captured in the Gesture.Tap mock below.)
+  Pressable: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) => {
+    if (testID === 'delete-button' && onPress) {
+      captured.deletePress = onPress;
+    }
+    return createElement('button', null, children);
+  },
+  StyleSheet: {
+    flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
+    create: (styles: Record<string, unknown>) => styles,
+    hairlineWidth: 1,
+  },
+}));
 
 vi.mock('react-native-reanimated', () => {
   // The row itself is the accessible, button-role Animated.View (the outer

@@ -14,6 +14,7 @@ type GpuProps = ComponentProps<typeof GpuClimbOverlay>;
 
 const state = vi.hoisted(() => ({ gpu: false, draw: vi.fn<(props: GpuProps) => void>() }));
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: unknown) => styles },
   PixelRatio: { get: () => 2 },

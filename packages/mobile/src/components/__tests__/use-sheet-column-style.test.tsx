@@ -99,10 +99,10 @@ describe('useSheetColumnStyle', () => {
     // A `flex: 1` column resolves to zero inside a `matchContents` RNHostView, so
     // the content-fitting path takes a `maxHeight` ceiling instead — the form
     // measures under it, a keyboard-up long note shrink-scrolls into it.
-    // round(844 − 44 − 20) = 780.
+    // round(844 − 44 − 48) = 752.
     platformMock.OS = 'android';
     const { result } = renderHook(() => useSheetColumnStyle(['65%', '92%'], { contentSizedOnAndroid: true }));
-    expect(result.current).toEqual({ maxHeight: 780 });
+    expect(result.current).toEqual({ maxHeight: 752 });
   });
 
   it('ignores contentSizedOnAndroid on iOS (detents still win there)', () => {

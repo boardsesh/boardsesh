@@ -14,7 +14,6 @@ import {
   namedAccessibilityActions,
   onNamedAccessibilityAction,
 } from '../../lib/named-accessibility-action';
-import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
@@ -23,33 +22,16 @@ import { useLightbulbControl } from '../ble/use-lightbulb-control';
 import { useBleControlSheet } from '../../providers/ble-control-sheet-provider';
 import { useBulbDriveTap } from '../queue-control/bar-bulb-tap';
 import { phoneDrivesTheWall } from '../queue-control/bulb-drive-cue';
-import { Text } from '../Text';
 import { LargeContentViewer } from '../LargeContentViewer';
-import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { iconMap } from '../icon-map';
 import { BoardAnglePicker } from './BoardAnglePicker';
+import { MaterialAngleButton } from './MaterialAngleButton';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
 
 export function MaterialAngleAction() {
-  const { systemColors } = useTheme();
   const { t: tSession } = useTranslation('session');
   const { data: activeBoard } = useActiveBoard();
-
-  const angleIcon = useCallback(
-    () => (
-      <Text
-        variant="title3"
-        numeric
-        numberOfLines={1}
-        maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
-        style={[styles.materialAngleText, { color: systemColors.label }]}
-      >
-        {activeBoard?.angle}°
-      </Text>
-    ),
-    [activeBoard?.angle, systemColors.label],
-  );
 
   if (!canAdjustBoardAngle(activeBoard)) {
     return null;
@@ -60,14 +42,7 @@ export function MaterialAngleAction() {
     <BoardAnglePicker>
       {(open) => (
         <LargeContentViewer title={spokenLabel} onActivate={open}>
-          <Appbar.Action
-            icon={angleIcon}
-            // Paper's animated icon wrapper fixes custom content to 24dp;
-            // the degree label needs the action's full width.
-            animated={false}
-            onPress={open}
-            accessibilityLabel={spokenLabel}
-          />
+          <MaterialAngleButton angle={activeBoard.angle} accessibilityLabel={spokenLabel} onPress={open} />
         </LargeContentViewer>
       )}
     </BoardAnglePicker>
@@ -155,10 +130,3 @@ export function MaterialLightbulbAction() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  materialAngleText: {
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-});

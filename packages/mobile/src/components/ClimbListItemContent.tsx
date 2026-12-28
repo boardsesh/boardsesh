@@ -1,11 +1,11 @@
 import React, { useMemo, type MutableRefObject } from 'react';
 import type { ReadyBoardArtSource } from '../lib/board-render/ready-board-art';
-import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { Text } from './Text';
 import { ClimbListThumbnail } from './ClimbListThumbnail';
-import { useClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
+import { useClimbListThumbnailSize, useClimbRowWidth } from './climb-list-thumbnail-metrics';
 import { formatSends, formatQuality } from '../lib/format-climb-stats';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { useEffectiveClimbStats } from '@boardsesh/board-react';
@@ -15,13 +15,11 @@ import { useBoardseshGradesActive } from '../hooks/use-display-grade';
 import { usePersonalGradesActive } from '../hooks/use-personal-grades';
 import { climbStatsKnown, isProjectClimb } from '@boardsesh/play-view';
 import { useTheme } from '../providers/theme-provider';
-import { textFontScale } from '../theme/dynamic-type';
 import { Icon } from './Icon';
 import { SpokenGlyph } from './SpokenGlyph';
 import { ROW_GROUP_ACCESSIBLE } from '../lib/row-accessibility-actions';
-import { ClimbAttributeIcons } from './ClimbAttributeIcons';
-import { DraftChip } from './DraftChip';
-import { HiddenChip, LostHoldsChip } from './ClimbRowNameChips';
+import { ClimbRowName } from './ClimbRowName';
+import { ClimbRowNameAttributes, hasClimbRowNameAttributes } from './ClimbRowNameAttributes';
 import { ClimbFramesBadge, isMultiFrameClimb } from './ClimbFramesBadge';
 import { ProjectChip } from './ProjectChip';
 import {
@@ -928,22 +926,13 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   const { t: tSession } = useTranslation('session');
   const { fontScale } = useWindowDimensions();
   const nameLines = climbRowNameLines(fontScale, allowNameWrapping);
-  const { textStyles: rowTextStyles } = useTheme();
-  const nameStyle =
-    nameLines === 2
-      ? [
-          styles.climbName,
-          { minHeight: (rowTextStyles.body.lineHeight ?? 22) * textFontScale('body', fontScale, Platform.OS) * 2 },
-        ]
-      : styles.climbName;
+  const { textStyles: typeScale } = useTheme();
   const Thumbnail = leaves.Thumbnail;
-  // 88×112 in a two-column Climbs list, 76×96 in every other host.
+  // 88×112 in a two-column Climbs list, 76×96 in every other host; smaller at large text.
   const thumbnailSize = useClimbListThumbnailSize();
+  const rowWidth = useClimbRowWidth();
   const thumbnailContainerStyle = useMemo(() => [styles.thumbnailContainer, thumbnailSize], [thumbnailSize]);
   const Progress = leaves.Progress;
-  // The row's one subscription to the Climb list settings. Its snapshot keeps its
-  // identity until a switch changes, so this never re-renders a row on its own.
-  const rowDisplay = display;
   const supportsMirroring = boardSupportsMirroring(boardName, layoutId);
   // Everything optional about the row is decided here, once: each piece is drawn
   // when the host can show it (a `show*` prop) AND the climber has it switched
@@ -959,7 +948,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
     return 'hidden' as const;
   };
   const layout = climbRowLayout({
-    display: rowDisplay,
+    display,
     surface: {
       showAscentStatus,
       showPlaylistChips,
@@ -967,14 +956,25 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
       detailLine: resolveDetailLine(),
     },
     supportsMirroring,
+    fontScale,
+    rowWidth,
+    allowNameWrapping,
+    typeScale,
     thumbnailSize,
   });
+  const nameLayout = {
+    allowNameWrapping,
+    thumbnailWidth: layout.hasThumbnail ? thumbnailSize.width : 0,
+    stacksGrade: layout.stacksGrade,
+  };
   // With a thumbnail, its height is the row's floor and a line that loads late
   // grows inside it. Without one the text column carries the floor, and a late
   // line holds its space from the first paint (`layout.reservesLateLines`).
-  const textColumnStyle = layout.hasThumbnail
-    ? styles.centerColumn
-    : [styles.centerColumn, styles.centerColumnWithoutThumbnail];
+  const textColumnStyle = [
+    styles.centerColumn,
+    layout.hasThumbnail ? null : styles.centerColumnWithoutThumbnail,
+    layout.stackedTextMinHeight === null ? null : { minHeight: layout.stackedTextMinHeight },
+  ];
 
   // Partially-synced peer item whose climb isn't resolved yet (#2527): render an
   // "Unknown Climb" placeholder that keeps the row's blocks so the row
@@ -1004,9 +1004,8 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
       <>
         {layout.hasThumbnail ? <View style={thumbnailContainerStyle} /> : null}
         <View style={textColumnStyle}>
-          <Text variant="body" numberOfLines={nameLines} style={nameStyle}>
-            {tSession('mobile.queue.unknownClimb')}
-          </Text>
+          <ClimbRowName name={tSession('mobile.queue.unknownClimb')} {...nameLayout} />
+          {layout.stacksGrade ? <ClimbRowReservedLine variant="title3" /> : null}
           {/* Without a thumbnail, hold the lines the resolved row will have, so
               the row does not change height when its climb lands. */}
           {layout.reservesLateLines && layout.hasDetailLine ? <ClimbRowReservedLine variant="footnote" /> : null}
@@ -1016,7 +1015,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
           ) : null}
         </View>
         <View style={styles.rightSection}>
-          {layout.reservesLateLines ? <ClimbRowReservedLine variant="title3" /> : null}
+          {layout.reservesLateLines && !layout.stacksGrade ? <ClimbRowReservedLine variant="title3" /> : null}
         </View>
       </>
     );
@@ -1057,24 +1056,14 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
     return null;
   };
   const subtitlePlace: ClimbRowSubtitlePlace | null = resolveSubtitlePlace();
-  const hasLostHolds = missingHoldCount !== undefined;
-  const separateAttributesLine = hasLostHolds && allowNameWrapping;
-  const nameAttributes = (
-    <>
-      {!layout.hasThumbnail && isMultiFrameClimb(climb.framesCount) ? (
-        <ClimbFramesBadge framesCount={climb.framesCount} placement="inline" />
-      ) : null}
-      <ClimbAttributeIcons
-        benchmarkDifficulty={climb.benchmark_difficulty}
-        boardName={boardName}
-        characteristics={climb.characteristics}
-        isNoMatch={climb.is_no_match}
-      />
-      {climb.is_draft === true ? <DraftChip style={styles.nameRowChip} testID="climb-row-draft-chip" /> : null}
-      {climb.is_hidden ? <HiddenChip style={styles.nameRowChip} /> : null}
-      {hasLostHolds ? <LostHoldsChip count={missingHoldCount} style={styles.nameRowChip} /> : null}
-    </>
-  );
+  const attributes = { climb, missingHoldCount, showFramesBadge: !layout.hasThumbnail };
+  const nameAttributes = <ClimbRowNameAttributes {...attributes} boardName={boardName} />;
+  // At large text the name keeps its line to itself, and everything that
+  // followed it moves to the next one.
+  const separateAttributesLine =
+    allowNameWrapping &&
+    (missingHoldCount !== undefined ||
+      (nameLines === 2 && (subtitlePlace === 'nameLine' || hasClimbRowNameAttributes(attributes))));
   const subtitle =
     subtitlePlace === null ? null : (
       <leaves.Subtitle
@@ -1087,9 +1076,9 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         qualityAverage={climb.quality_average}
         setterUsername={climb.setter_username ?? ''}
         place={subtitlePlace}
-        showSends={rowDisplay.sends}
-        showRating={rowDisplay.rating}
-        showSetter={rowDisplay.setter}
+        showSends={display.sends}
+        showRating={display.rating}
+        showSetter={display.setter}
         showCommunityGrade={layout.communityGradePlace === subtitlePlace}
         setAtAngle={subtitlePlace === 'detailLine' ? setAtAngle : null}
         difficulty={climb.difficulty}
@@ -1143,6 +1132,31 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
     }
     return null;
   };
+  const afterName = (
+    <>
+      {nameAttributes}
+      {subtitlePlace === 'nameLine' ? subtitle : null}
+    </>
+  );
+  // Climb later bookmark + ascent-status glyph + colorized grade: the trailing
+  // column, or at large text the line under the name.
+  const gradeSection = (
+    <View style={styles.rightSection}>
+      {showSavedForLater ? (
+        <leaves.SavedForLater boardType={climb.boardType ?? boardName} climbUuid={climb.uuid} />
+      ) : null}
+      {layout.sentMarkPlace === 'besideGrade' ? ascentStatus : null}
+      <leaves.Grade
+        climb={climb}
+        boardName={boardName}
+        layoutId={layoutId}
+        angle={angle}
+        setAtAngle={setAtAngle}
+        hasComputedDetailLine={subtitlePlace === 'detailLine'}
+        reserveSetAngleLine={layout.reservesLateLines}
+      />
+    </View>
+  );
   return (
     <>
       {/* Left: portrait thumbnail with ascent badge */}
@@ -1165,13 +1179,16 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
       {/* Center: name (+ intrinsic-attribute glyphs), then the detail, personal and tags lines */}
       <View style={textColumnStyle}>
         <View style={styles.nameRow}>
-          <Text variant="body" numberOfLines={nameLines} style={nameStyle}>
-            {climb.name}
-          </Text>
-          {!separateAttributesLine ? nameAttributes : null}
-          {subtitlePlace === 'nameLine' ? subtitle : null}
+          <ClimbRowName name={climb.name} {...nameLayout} />
+          {separateAttributesLine || layout.stacksGrade ? null : afterName}
         </View>
-        {separateAttributesLine ? <View style={styles.attributesRow}>{nameAttributes}</View> : null}
+        {layout.stacksGrade ? (
+          <View style={styles.gradeLine} testID="climb-row-grade-line">
+            {gradeSection}
+            <View style={styles.attributesRow}>{afterName}</View>
+          </View>
+        ) : null}
+        {separateAttributesLine && !layout.stacksGrade ? <View style={styles.attributesRow}>{afterName}</View> : null}
         {resolveClimbListItemContentView2()}
         <ClimbRowDetailText parts={subtitleDetailParts} whole={subtitleWhole} />
         {resolveClimbListItemContentView3()}
@@ -1180,22 +1197,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         ) : null}
       </View>
 
-      {/* Right: Climb later bookmark + ascent-status glyph + colorized grade */}
-      <View style={styles.rightSection}>
-        {showSavedForLater ? (
-          <leaves.SavedForLater boardType={climb.boardType ?? boardName} climbUuid={climb.uuid} />
-        ) : null}
-        {layout.sentMarkPlace === 'besideGrade' ? ascentStatus : null}
-        <leaves.Grade
-          climb={climb}
-          boardName={boardName}
-          layoutId={layoutId}
-          angle={angle}
-          setAtAngle={setAtAngle}
-          hasComputedDetailLine={subtitlePlace === 'detailLine'}
-          reserveSetAngleLine={layout.reservesLateLines}
-        />
-      </View>
+      {layout.stacksGrade ? null : gradeSection}
     </>
   );
 });
@@ -1230,15 +1232,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  climbName: {
-    fontWeight: '600',
-    // Shrink so the name (not the trailing attribute glyphs) absorbs truncation.
-    flexShrink: 1,
-  },
-  // The chip shape itself is `climbChipStyles.chip`, shared with DraftChip; this
-  // is only where a chip sits in the name row.
-  nameRowChip: {
-    marginStart: 6,
+  // The grade and what follows it, wrapping onto a second line rather than cutting either.
+  gradeLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 6,
   },
   // The community grade at the end of the name line. Like the chips there it
   // never absorbs the row's truncation: the climb name does.

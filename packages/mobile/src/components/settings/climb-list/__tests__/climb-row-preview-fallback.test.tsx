@@ -6,6 +6,7 @@ import { createElement, type ReactNode } from 'react';
 type StatusEntry = { status: 'flash' | 'send' | 'attempt'; is_ascent: boolean; tries: number; is_mirror: boolean };
 
 const live = vi.hoisted(() => ({
+  fontScale: 1,
   gradeFormat: 'v-grade' as import('@boardsesh/play-view').GradeDisplayFormat,
   statsCalls: 0,
   gradeCalls: 0,
@@ -20,7 +21,7 @@ const live = vi.hoisted(() => ({
 vi.mock('react-native', async () => {
   const { flattenStyle } = await import('../../../../../test/flatten-style');
   return {
-    useWindowDimensions: () => ({ fontScale: 1 }),
+    useWindowDimensions: () => ({ fontScale: live.fontScale, width: 411 }),
     Platform: { OS: 'ios', select: () => undefined },
     PlatformColor: (name: string) => name,
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
@@ -179,7 +180,7 @@ vi.mock('../../../../hooks/use-board-preview-climb', () => ({
   useBoardPreviewClimb: () => ({ status: 'unavailable', preview: null, climb: null }),
 }));
 vi.mock('../ClimbRowPresetChips', () => ({ ClimbRowPresetChips: () => null }));
-import { DEFAULT_CLIMB_ROW_DISPLAY } from '../../../../lib/climb-row-display';
+import { CLIMB_ROW_FIELD_IDS, DEFAULT_CLIMB_ROW_DISPLAY } from '../../../../lib/climb-row-display';
 import { stagedGrades } from '../climb-row-preview-leaves';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { ClimbRowSettingsPreview } from '../ClimbRowSettingsPreview';
@@ -187,6 +188,7 @@ import { ClimbRowSettingsPreview } from '../ClimbRowSettingsPreview';
 describe('Climb list preview without an active board', () => {
   beforeEach(() => {
     live.gradeFormat = 'v-grade';
+    live.fontScale = 1;
   });
   it('draws the fixture, staged marks and neutral picture as a resolved row', () => {
     const { container, getByText, queryByText, getByTestId } = render(
@@ -228,6 +230,30 @@ describe('Climb list preview without an active board', () => {
     expect(container.querySelectorAll('[data-icon="flash"]')).toHaveLength(1);
     expect(live.statsCalls).toBe(0);
     expect(live.myGradeCalls).toBe(0);
+  });
+  it('counts the grade’s own line at large text before it adds a second row', () => {
+    live.fontScale = 2;
+    const nameOnly = { ...DEFAULT_CLIMB_ROW_DISPLAY };
+    for (const field of CLIMB_ROW_FIELD_IDS) {
+      nameOnly[field] = false;
+    }
+    const rowsIn = (windowHeight: number) => {
+      const { getAllByTestId, unmount } = render(
+        <ClimbRowSettingsPreview
+          display={nameOnly}
+          activePreset="custom"
+          hasLastCustom={false}
+          selectPreset={() => {}}
+          windowHeight={windowHeight}
+        />,
+      );
+      const count = getAllByTestId('climb-row-grade-line').length;
+      unmount();
+      return count;
+    };
+    // A two-line name and the grade: about 160pt a row, not the name's 104.
+    expect(rowsIn(270)).toBe(1);
+    expect(rowsIn(340)).toBe(2);
   });
   it.each(['v-grade', 'font', 'both'] as const)(
     'chooses differing displayed grades for %s, including the hardest climb',

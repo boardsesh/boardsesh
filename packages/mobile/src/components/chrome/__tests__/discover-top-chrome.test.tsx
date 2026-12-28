@@ -52,6 +52,7 @@ type ViewMockProps = {
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 };
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   Platform: { OS: 'ios' },
   View: ({ children, onLayout }: ViewMockProps) =>
     createElement(
@@ -102,6 +103,7 @@ vi.mock('react-native-paper', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     variant: ctrl.variant,
+    textStyles: { title3: { fontSize: 20, lineHeight: 25 } },
     systemColors: {
       label: '#000',
       secondaryLabel: '#888',

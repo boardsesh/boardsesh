@@ -2,6 +2,8 @@
 // the ones the tick sheet's action row settled on (#5663), so every bottom bar
 // in the app has the same button height and Dynamic Type cap.
 import { glassSize } from '../theme/layout';
+import { spacing } from '../theme/tokens';
+import { CARD_ACTIONS_STACK_FONT_SCALE } from './card-action-row-layout';
 
 /** The standard 48pt control, not the 56pt hero: two big buttons at 56 outweigh what they finish. */
 export const BOTTOM_ACTION_HEIGHT = glassSize.standard; // 48
@@ -20,6 +22,11 @@ export const BOTTOM_ACTION_MAX_FONT_SCALE = 1.3;
  * adds the growth of this one line and nothing else.
  */
 export const BOTTOM_ACTION_LABEL_HEIGHT = 22;
+
+/** Whether a side-by-side row stacks, at the same text size as a card's buttons (`cardActionsStack`). */
+export function bottomActionsStack(fontScale: number): boolean {
+  return fontScale >= CARD_ACTIONS_STACK_FONT_SCALE;
+}
 
 /** The reserved error slot above the buttons: one `footnote` line. */
 export const BOTTOM_ACTION_ERROR_SLOT_HEIGHT = 18;
@@ -41,4 +48,13 @@ export const BOTTOM_ACTION_SCREEN_MAX_WIDTH = 520;
 export function bottomActionHeight(fontScale: number): number {
   const labelScale = Math.min(Math.max(1, fontScale), BOTTOM_ACTION_MAX_FONT_SCALE);
   return Math.round(BOTTOM_ACTION_HEIGHT + BOTTOM_ACTION_LABEL_HEIGHT * (labelScale - 1));
+}
+
+/** Between buttons on their own lines. */
+export const BOTTOM_ACTION_STACK_GAP = spacing[2];
+
+/** How tall a `row` bar's buttons are together: one button, or all of them once large text stacks the row. */
+export function bottomActionRowHeight(fontScale: number, actionCount: number): number {
+  const lines = bottomActionsStack(fontScale) ? actionCount : 1;
+  return lines * bottomActionHeight(fontScale) + (lines - 1) * BOTTOM_ACTION_STACK_GAP;
 }

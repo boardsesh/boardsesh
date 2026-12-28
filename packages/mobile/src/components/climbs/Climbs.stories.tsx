@@ -41,6 +41,7 @@ import { FilterChipRow } from '../search/FilterChipRow';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
 import { CollapsingLargeTitleHeader } from '../chrome/CollapsingLargeTitleHeader';
 import { GlassActionToolbar, GlassToolbarAction } from '../chrome/GlassActionToolbar';
+import { MaterialAngleButton } from '../chrome/MaterialAngleButton';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { iconMap } from '../icon-map';
@@ -345,7 +346,8 @@ export function ClimbsStory({
                 materialLeading={
                   <>
                     <Appbar.Action icon={iconMap.person.android} onPress={noop} />
-                    <Appbar.Content title="40°" />
+                    <MaterialAngleButton angle={40} accessibilityLabel="40°" onPress={noop} />
+                    <View style={styles.fill} />
                   </>
                 }
                 materialTrailing={

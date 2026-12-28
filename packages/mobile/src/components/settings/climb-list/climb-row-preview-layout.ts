@@ -7,7 +7,11 @@ export const CLIMB_ROW_PREVIEW_WINDOW_HEIGHT = 117;
 export const CLIMB_ROW_PRESET_HEIGHT = 60;
 
 /** A stable viewport for every switch combination, including mirrored directions. */
-export function climbRowPreviewLayout(fontScale: number, typeScale?: ClimbRowLayoutInput['typeScale']) {
+export function climbRowPreviewLayout(
+  fontScale: number,
+  typeScale?: ClimbRowLayoutInput['typeScale'],
+  rowWidth?: number,
+) {
   const display = { ...DEFAULT_CLIMB_ROW_DISPLAY };
   for (const field of CLIMB_ROW_FIELD_IDS) {
     display[field] = true;
@@ -19,6 +23,7 @@ export function climbRowPreviewLayout(fontScale: number, typeScale?: ClimbRowLay
           climbRowLayout({
             display: { ...display, thumbnail, progress },
             fontScale,
+            rowWidth,
             typeScale,
             supportsMirroring: true,
             surface: { showAscentStatus: true, showPlaylistChips: true, showProgress: true, detailLine: 'computed' },

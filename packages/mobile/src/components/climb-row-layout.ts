@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { climbListThumbnailSize, type ClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
+import { CLIMB_ROW_LARGE_TEXT_SCALE, climbRowStacksGrade } from './climb-row-large-text';
 import { spacing } from '../theme/tokens';
 import { CLIMB_ROW_DIRECTION_STATUS } from './climb-row-direction-metrics';
 import { textStyles } from '../theme/typography';
@@ -42,7 +43,7 @@ export const CLIMB_ROW_MIN_TEXT_COLUMN_HEIGHT = CLIMB_ROW_MIN_HEIGHT - 2 * CLIMB
 
 /** Large text may wrap a name; drag hosts keep the one-line reorder geometry. */
 export function climbRowNameLines(fontScale: number, allowNameWrapping = true): 1 | 2 {
-  return allowNameWrapping && fontScale >= 1.3 ? 2 : 1;
+  return allowNameWrapping && fontScale >= CLIMB_ROW_LARGE_TEXT_SCALE ? 2 : 1;
 }
 
 /** The gap between the lines of the text column. */
@@ -129,10 +130,11 @@ export type ClimbRowLayoutInput = {
   supportsMirroring: boolean;
   /**
    * The system font scale (`useWindowDimensions().fontScale`), for
-   * `estimatedHeight` only. Left out, the estimate is for default text. The row
-   * itself passes none: it lays its lines out as real text.
+   * `stacksGrade` and `estimatedHeight`. Left out, the answer is for default text.
    */
   fontScale?: number;
+  /** The row's width (`useClimbRowWidth`), for `stacksGrade`. Left out, the grade keeps its column. */
+  rowWidth?: number;
   /** False for drag-reorder hosts, whose names stay on one line. */
   allowNameWrapping?: boolean;
   /**
@@ -176,6 +178,18 @@ export type ClimbRowLayout = {
   minHeight: number;
   separatorInset: number;
   /**
+   * The grade, its marks and the name's glyphs share a line under the name,
+   * because large text left the name too little room beside the grade column.
+   */
+  stacksGrade: boolean;
+  /**
+   * With `stacksGrade`, the text column's floor: the height of a two-line name
+   * and the lines under it. A one-line name's spare line then sits around the
+   * text, not between the name and its grade, and every row keeps one height.
+   * Null otherwise: the name reserves its own second line.
+   */
+  stackedTextMinHeight: number | null;
+  /**
    * The height of a row's content box, padding included and separator not, in
    * points. An estimate: late lines count as filled (with a thumbnail they may
    * not be), and what one climb adds on its own is left out (a "set at N°" line
@@ -184,13 +198,13 @@ export type ClimbRowLayout = {
   estimatedHeight: number;
 };
 
-function estimateClimbRowHeight(
-  layout: Omit<ClimbRowLayout, 'estimatedHeight'>,
+function estimateClimbRowHeights(
+  layout: Omit<ClimbRowLayout, 'estimatedHeight' | 'stackedTextMinHeight'>,
   fontScale: number,
   typeScale: ClimbRowLayoutInput['typeScale'],
   allowNameWrapping: boolean,
   thumbnailHeight: number,
-): number {
+): Pick<ClimbRowLayout, 'estimatedHeight' | 'stackedTextMinHeight'> {
   // Each line grows on its own text style's Dynamic Type ramp on iOS, as the
   // `Text` it estimates does; a cap applies after the ramp, as in React Native.
   const lineHeight = (variant: ClimbRowTextVariant, maxFontScale = Infinity): number =>
@@ -198,9 +212,13 @@ function estimateClimbRowHeight(
     Math.min(textFontScale(variant, fontScale, Platform.OS), maxFontScale);
 
   const lines = [lineHeight('body') * climbRowNameLines(fontScale, allowNameWrapping)];
+  if (layout.stacksGrade) {
+    lines.push(lineHeight('title3'));
+  }
   if (layout.hasDetailLine) {
     lines.push(lineHeight('footnote'));
   }
+  const firstPaintLineCount = lines.length;
   if (layout.hasPersonalLine) {
     if (layout.hasProgressLine) {
       lines.push(Math.max(13, lineHeight('footnote', PROGRESS_MAX_FONT_SCALE)));
@@ -216,28 +234,35 @@ function estimateClimbRowHeight(
     );
     lines.push(CLIMB_ROW_TAGS_LINE.marginTop + chipHeight);
   }
-  const textColumnHeight = lines.reduce((total, height) => total + height, 0) + (lines.length - 1) * CLIMB_ROW_LINE_GAP;
+  const heightOf = (stack: number[]): number =>
+    stack.reduce((total, height) => total + height, 0) + (stack.length - 1) * CLIMB_ROW_LINE_GAP;
 
   const tallestColumn = Math.max(
-    textColumnHeight,
+    heightOf(lines),
     lineHeight('title3'),
     layout.hasThumbnail ? thumbnailHeight : CLIMB_ROW_MIN_TEXT_COLUMN_HEIGHT,
   );
-  return Math.ceil(tallestColumn + 2 * CLIMB_ROW_VERTICAL_PADDING);
+  return {
+    estimatedHeight: Math.ceil(tallestColumn + 2 * CLIMB_ROW_VERTICAL_PADDING),
+    stackedTextMinHeight: layout.stacksGrade
+      ? heightOf(layout.reservesLateLines ? lines : lines.slice(0, firstPaintLineCount))
+      : null,
+  };
 }
 
 /**
  * A climb row's structure, from what the climber switched on, what the host can
  * show and whether the board mirrors.
  *
- * Order of the text column's lines, each present or not: name, detail,
- * personal, tags.
+ * Order of the text column's lines, each present or not: name, grade (at large
+ * text), detail, personal, tags.
  */
 export function climbRowLayout({
   display,
   surface,
   supportsMirroring,
   fontScale = 1,
+  rowWidth,
   allowNameWrapping = true,
   typeScale,
   thumbnailSize = ONE_COLUMN_THUMBNAIL,
@@ -280,12 +305,13 @@ export function climbRowLayout({
     hasTagsLine: surface.showPlaylistChips && display.playlistTags,
     reservesLateLines: !hasThumbnail,
     minHeight: CLIMB_ROW_MIN_HEIGHT,
+    stacksGrade: climbRowStacksGrade({ fontScale, rowWidth, allowNameWrapping }),
     separatorInset: climbRowSeparatorInset(hasThumbnail, surface.leadingInset, thumbnailSize.width),
-  } satisfies Omit<ClimbRowLayout, 'estimatedHeight'>;
+  } satisfies Omit<ClimbRowLayout, 'estimatedHeight' | 'stackedTextMinHeight'>;
 
   return {
     ...structure,
-    estimatedHeight: estimateClimbRowHeight(structure, fontScale, typeScale, allowNameWrapping, thumbnailSize.height),
+    ...estimateClimbRowHeights(structure, fontScale, typeScale, allowNameWrapping, thumbnailSize.height),
   };
 }
 

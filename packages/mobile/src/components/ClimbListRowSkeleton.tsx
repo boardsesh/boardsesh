@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
+import { useClimbListThumbnailSize, useClimbRowWidth } from './climb-list-thumbnail-metrics';
 import { ClimbRowReservedLine } from './ClimbRowReservedLine';
 import { PROGRESS_MAX_FONT_SCALE } from '../lib/climb-progress';
 import type { TextVariant } from './Text';
@@ -82,15 +82,18 @@ export function ClimbListRowSkeletonView({
   const { textStyles } = useTheme();
   // The size of the rows it stands in for: 88×112 in a two-column Climbs list.
   const thumbnailSize = useClimbListThumbnailSize();
+  const rowWidth = useClimbRowWidth();
   const layout = climbRowLayout({
     display,
     surface: { ...DEFAULT_CLIMB_ROW_SURFACE, showPlaylistChips, showProgress },
     supportsMirroring,
     fontScale,
+    rowWidth,
     typeScale: textStyles,
     thumbnailSize,
   });
   const blockColor = systemColors.fill;
+  const gradeBlock = <View style={[styles.gradeBlock, { backgroundColor: blockColor }]} />;
 
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="climb-list-row-skeleton">
@@ -111,6 +114,7 @@ export function ClimbListRowSkeletonView({
                 inside that height in the row too. */}
             <View style={styles.centerColumn}>
               <View style={[styles.titleBlock, { backgroundColor: blockColor }]} />
+              {layout.stacksGrade ? gradeBlock : null}
               {layout.hasDetailLine ? <View style={[styles.subtitleBlock, { backgroundColor: blockColor }]} /> : null}
             </View>
           </>
@@ -128,6 +132,9 @@ export function ClimbListRowSkeletonView({
                   : undefined
               }
             />
+            {layout.stacksGrade ? (
+              <SkeletonTextLine variant="title3" barStyle={styles.gradeBlock} color={blockColor} />
+            ) : null}
             {layout.hasDetailLine ? (
               <SkeletonTextLine variant="footnote" barStyle={styles.subtitleBlock} color={blockColor} />
             ) : null}
@@ -146,7 +153,7 @@ export function ClimbListRowSkeletonView({
             ) : null}
           </View>
         )}
-        <View style={[styles.gradeBlock, { backgroundColor: blockColor }]} />
+        {layout.stacksGrade ? null : gradeBlock}
       </View>
       <View
         style={[styles.separator, { marginStart: layout.separatorInset, backgroundColor: systemColors.separator }]}

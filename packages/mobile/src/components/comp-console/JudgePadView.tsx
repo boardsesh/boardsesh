@@ -7,7 +7,7 @@ import type { JudgePadModel, PadEntrant, PadTapRow } from '../../lib/comps/comp-
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { BottomActionBar, type BottomAction } from '../BottomActionBar';
-import { bottomActionHeight } from '../bottom-action-metrics';
+import { bottomActionRowHeight } from '../bottom-action-metrics';
 import { groupedCellPosition, type GroupedCellPosition } from '../gym-page/gym-page-view-model';
 import { InsetGroupedCell } from '../gym-page/InsetGroupedCell';
 import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
@@ -98,7 +98,8 @@ export function JudgePadView({
   const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const barHeight = bottomActionHeight(fontScale) + insets.bottom + spacing[4];
+  // Fell and Sent.
+  const barHeight = bottomActionRowHeight(fontScale, 2) + insets.bottom + spacing[4];
 
   const items = useMemo(
     () => model.taps.map((row, index) => ({ row, position: groupedCellPosition(index, model.taps.length) })),

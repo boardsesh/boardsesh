@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 /**
  * The climb list's thumbnail cell, and the column rule that picks its size.
  *
  * Kept separate from `ClimbListThumbnail` so list-adjacent components can align
  * placeholders and separators without importing the native image renderer.
- * Pure apart from the context at the bottom: no react-native import, so the
- * rules unit-test as plain functions.
+ * Pure apart from the context and its hooks at the bottom.
  */
 
 /** A portrait thumbnail cell, in points. */
@@ -148,6 +148,19 @@ export function climbListTwoColumnsPossible({
   return isTablet && screenLongSide >= CLIMB_LIST_TWO_COLUMN_MIN_WIDTH;
 }
 
+/** From this font scale the thumbnail gives some of its width to the name (`CLIMB_ROW_LARGE_TEXT_SCALE`). */
+const SHRUNK_THUMBNAIL_FONT_SCALE = 1.3;
+const SHRUNK_ONE_COLUMN_THUMBNAIL: ClimbListThumbnailSize = Object.freeze({ width: 60, height: 76 });
+const SHRUNK_TWO_COLUMN_THUMBNAIL: ClimbListThumbnailSize = Object.freeze({ width: 70, height: 89 });
+
+/** The cell at a font scale: smaller at large text, where the name needs the width more. Same aspect. */
+export function climbListThumbnailSizeForText(size: ClimbListThumbnailSize, fontScale: number): ClimbListThumbnailSize {
+  if (fontScale < SHRUNK_THUMBNAIL_FONT_SCALE) {
+    return size;
+  }
+  return size.width === TWO_COLUMN_THUMBNAIL.width ? SHRUNK_TWO_COLUMN_THUMBNAIL : SHRUNK_ONE_COLUMN_THUMBNAIL;
+}
+
 /** Reads a stored Columns choice; anything unknown is the default. */
 export function sanitiseClimbListLayout(value: unknown): ClimbListLayoutPreference {
   return value === 'one' || value === 'two' ? value : DEFAULT_CLIMB_LIST_LAYOUT;
@@ -187,5 +200,13 @@ export function sizedThumbnailRenderWidth(cellWidth: number): number {
 export const ClimbListThumbnailSizeContext = createContext<ClimbListThumbnailSize>(ONE_COLUMN_THUMBNAIL);
 
 export function useClimbListThumbnailSize(): ClimbListThumbnailSize {
-  return useContext(ClimbListThumbnailSizeContext);
+  const { fontScale } = useWindowDimensions();
+  return climbListThumbnailSizeForText(useContext(ClimbListThumbnailSizeContext), fontScale);
+}
+
+/** The width of one row of the list around it: the window's, or half of it in a two-column Climbs list. */
+export function useClimbRowWidth(): number {
+  const { width } = useWindowDimensions();
+  const listSize = useContext(ClimbListThumbnailSizeContext);
+  return listSize.width === TWO_COLUMN_THUMBNAIL.width ? width / 2 : width;
 }

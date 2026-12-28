@@ -57,7 +57,12 @@ vi.mock('../../providers/theme-provider', async () => {
 });
 
 import { BottomActionBar, type BottomActionBarProps } from '../BottomActionBar';
-import { BOTTOM_ACTION_HEIGHT, BOTTOM_ACTION_MAX_FONT_SCALE, bottomActionHeight } from '../bottom-action-metrics';
+import {
+  BOTTOM_ACTION_HEIGHT,
+  BOTTOM_ACTION_MAX_FONT_SCALE,
+  bottomActionHeight,
+  bottomActionRowHeight,
+} from '../bottom-action-metrics';
 import { spacing } from '../../theme/tokens';
 
 const allow = { title: 'Allow', onPress: vi.fn() };
@@ -201,5 +206,12 @@ describe('BottomActionBar, a sheet footer', () => {
   it('keeps a note directly above the actions', () => {
     const { container } = renderBar({ placement: 'sheet', note: createElement('span', null, 'note'), actions: [save] });
     expect(container.querySelector('[data-testid="bottom-action-note"]')?.textContent).toBe('note');
+  });
+});
+
+describe('bottomActionRowHeight', () => {
+  it('is one button side by side, and every button with its gap once the row stacks', () => {
+    expect(bottomActionRowHeight(1, 2)).toBe(BOTTOM_ACTION_HEIGHT);
+    expect(bottomActionRowHeight(2, 2)).toBe(2 * bottomActionHeight(2) + 8);
   });
 });

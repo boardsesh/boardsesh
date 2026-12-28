@@ -18,6 +18,7 @@ import { POSITION_SLOT_WIDTH, QUEUE_ROW_LEADING_INSET } from '../queue-item-row-
 import type { ComponentType, ComponentProps } from 'react';
 import type { ClimbRowDisplay } from '../../lib/climb-row-display';
 import { climbRowSeparatorInset, climbRowReorderHeight, DEFAULT_CLIMB_ROW_SURFACE } from '../climb-row-layout';
+import { useClimbListThumbnailSize } from '../climb-list-thumbnail-metrics';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
 import type { ClimbListItemContent } from '../ClimbListItemContent';
@@ -615,6 +616,8 @@ const OffQueueClimbRow = memo(function OffQueueClimbRow({
   ContentComponent,
 }: OffQueueClimbRowProps) {
   const { systemColors } = useTheme();
+  const thumbnailWidth = useClimbListThumbnailSize().width;
+  const separatorInset = climbRowSeparatorInset(hasThumbnail, QUEUE_ROW_LEADING_INSET, thumbnailWidth);
   const handlePress = useCallback(() => onPress(climb, section), [onPress, climb, section]);
   return (
     <View>
@@ -634,15 +637,7 @@ const OffQueueClimbRow = memo(function OffQueueClimbRow({
           angle={board.angle}
         />
       </PressableSurface>
-      <View
-        style={[
-          styles.separator,
-          {
-            marginStart: climbRowSeparatorInset(hasThumbnail, QUEUE_ROW_LEADING_INSET),
-            backgroundColor: systemColors.separator,
-          },
-        ]}
-      />
+      <View style={[styles.separator, { marginStart: separatorInset, backgroundColor: systemColors.separator }]} />
     </View>
   );
 });

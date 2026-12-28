@@ -16,9 +16,12 @@ import type { ClimbListLayoutPreference } from '../../climb-list-thumbnail-metri
 
 export function ClimbListSettingsScreen() {
   const { t } = useTranslation('common');
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const { textStyles } = useTheme();
-  const previewLayout = useMemo(() => climbRowPreviewLayout(fontScale, textStyles), [fontScale, textStyles]);
+  const previewLayout = useMemo(
+    () => climbRowPreviewLayout(fontScale, textStyles, width),
+    [fontScale, textStyles, width],
+  );
   const { display, activePreset, hasLastCustom, setField, selectPreset } = useClimbRowDisplayControls();
   const [listLayout, setListLayout] = useClimbListLayout();
   const twoColumnsPossible = useClimbListTwoColumnsPossible();

@@ -1,15 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CLIMB_LIST_TWO_COLUMN_MIN_WIDTH,
   DEFAULT_CLIMB_LIST_LAYOUT,
   climbListColumns,
   climbListThumbnailSize,
+  climbListThumbnailSizeForText,
   climbListThumbnailRenderWidth,
   climbListTwoColumnsPossible,
   estimateClimbListWidth,
   sanitiseClimbListLayout,
   sizedThumbnailRenderWidth,
 } from '../climb-list-thumbnail-metrics';
+
+vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
 
 // The list's own width on each device, as `climbListColumns` sees it: the window
 // less whatever sits beside the list. Native iPad: the sidebar (280pt) in
@@ -182,5 +187,13 @@ describe('sanitiseClimbListLayout', () => {
     expect(sanitiseClimbListLayout('two')).toBe('two');
     expect(sanitiseClimbListLayout(null)).toBe('two');
     expect(sanitiseClimbListLayout('three')).toBe('two');
+  });
+});
+
+describe('climbListThumbnailSizeForText', () => {
+  it('gives width back to the name from 1.3× text, in both column counts', () => {
+    expect(climbListThumbnailSizeForText(climbListThumbnailSize(1), 1.29)).toEqual({ width: 76, height: 96 });
+    expect(climbListThumbnailSizeForText(climbListThumbnailSize(1), 1.3)).toEqual({ width: 60, height: 76 });
+    expect(climbListThumbnailSizeForText(climbListThumbnailSize(2), 2)).toEqual({ width: 70, height: 89 });
   });
 });

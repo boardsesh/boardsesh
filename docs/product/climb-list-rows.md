@@ -23,6 +23,14 @@ The prominent grade still follows Settings → Climbs & grades. When the persona
 
 `climb-row-layout.ts` decides which lines exist, the estimated height, and the separator inset. Thumbnail-off rows do not mount the native thumbnail renderer. Reserve late-loading tags, progress and mirror status lines before those reads settle, including signed-out rows. The two reorder hosts keep one-line names and suppress personal progress; ordinary lists allow names to wrap from font scale 1.3.
 
+Large text needs more than wrapping on a phone. `climb-row-large-text.ts` holds the rules, and the row, its skeleton and the height estimate all ask it:
+
+- From font scale 1.3 the thumbnail shrinks to 60×76 (70×89 in two columns), and the glyphs and chips that follow a name move to their own line.
+- Once the row holds less than 270pt of default-size text (its width divided by the font scale: a 411dp phone at 200% holds 205), the grade and its marks leave their column for the line under the name (`stacksGrade`). The text column then reserves the spare name line, so a one-line name sits right above its grade and every row keeps one height.
+- A name stops growing where its longest word would no longer fit on a line, because neither platform can be told not to split a word. The estimate rounds glyph widths up and never goes under the default size.
+
+Drag-reorder hosts keep the grade column and their one-line names at every size.
+
 Queue and playlist edit lists give every indexed drag row the same minimum height, computed from all their row shapes and current typography. Mixed-board direction lines, unavailable-climb warnings and set-angle grade captions count toward that floor. Unresolved climbs reserve the grade's text height. This keeps drop indices and sibling shifts consistent as pictures are hidden or grades arrive.
 
 The preview window reserves the tallest supported row at the current font scale and theme, with a 117 pt minimum, so switches stay in place and large-text tags stay visible. It uses the list's full width and action gutter, including in the browser form. It uses the active board's most-climbed row and stages a climb saved for later, direction statuses, two playlists and a differing personal grade. Without board geometry its picture is a neutral block. A second, unmarked row appears when both fit.
@@ -37,7 +45,7 @@ A column change remounts the FlashList (`key`). FlashList keeps its measured lay
 
 In a grid row, FlashList gives the shorter cell the taller one's height. `ClimbListRow`'s `fillCell` makes the row grow into it, so the highlight and the touch area reach the bottom and the separator sits on it, level with its neighbour's.
 
-Two columns use an 88×112 thumbnail; one column keeps 76×96. The list provides the size through `ClimbListThumbnailSizeContext`, and every row, placeholder, separator and height estimate reads it from there (`useClimbListThumbnailSize`, the `thumbnailSize` input of `climbRowLayout`, `climbRowSeparatorInsetStyle`). Every other host, including the queue, playlists, sheets and the Settings preview, sits outside the provider and keeps 76×96. Playlist detail, smart lists, profile climbs and setter pages stay on one column.
+Two columns use an 88×112 thumbnail; one column keeps 76×96 (both smaller from font scale 1.3, above). The list provides the size through `ClimbListThumbnailSizeContext`, and every row, placeholder, separator and height estimate reads it from there (`useClimbListThumbnailSize`, the `thumbnailSize` input of `climbRowLayout`, `climbRowSeparatorInsetStyle`). Every other host, including the queue, playlists, sheets and the Settings preview, sits outside the provider and keeps 76×96. Playlist detail, smart lists, profile climbs and setter pages stay on one column.
 
 List cells render their overlay at `max(400, ceil(width × pixel ratio × 1.25))` (`climbListThumbnailRenderWidth`). On a phone and on an iPad this is 400 for both cell sizes, so the list and the MiniPlayer share the `_w400_` cache entry. Callers that pass their own `size` (feed cards, notifications, the session hero) keep the older `max(400, 5 × width)`.
 
