@@ -18,6 +18,7 @@ const PAGE_SLUGS = [
   'help/add-a-board',
   'help/claim-your-gym',
   'help/run-your-gym',
+  'help/share-your-gym',
   'help/gym-boards',
   'help/gym-wall-displays',
   'help/run-a-comp',

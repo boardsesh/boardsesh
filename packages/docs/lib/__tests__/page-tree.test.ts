@@ -74,6 +74,7 @@ const CURRENT_PATHS = [
   'help/add-a-board',
   'help/claim-your-gym',
   'help/run-your-gym',
+  'help/share-your-gym',
   'help/gym-boards',
   'help/gym-wall-displays',
   'help/run-a-comp',
@@ -182,7 +183,14 @@ describe('docs sidebar tabs', () => {
         ],
         [
           'help/(gyms)',
-          ['help/claim-your-gym', 'help/run-your-gym', 'help/gym-boards', 'help/gym-wall-displays', 'help/run-a-comp'],
+          [
+            'help/claim-your-gym',
+            'help/run-your-gym',
+            'help/share-your-gym',
+            'help/gym-boards',
+            'help/gym-wall-displays',
+            'help/run-a-comp',
+          ],
         ],
       ];
       for (const [group, pages] of groups) {
