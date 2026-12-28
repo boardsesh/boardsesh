@@ -37,11 +37,11 @@ export const videoPostActions = {
     climberAsked();
     return videoPosts.add(...args);
   },
-  /** Resolves with the video's id once it is safely copied. Rejects with `PostNotQueued`. */
-  post: (...args: Parameters<typeof videoPosts.post>) => {
-    climberAsked();
-    return videoPosts.post(...args);
-  },
+  /**
+   * Resolves with the video's id once it is safely copied. Rejects with `PostNotQueued`. A job calls this when its cut
+   * is done, also one that goes on by itself after a restart (`ResumePosts`), so it is not the climber asking: `add` is.
+   */
+  post: videoPosts.post,
   /** Returns the id to follow from now on: a video the server gave up on goes up as a new one. */
   tryAgain: (id: string) => {
     climberAsked();
