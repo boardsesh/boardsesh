@@ -48,9 +48,6 @@
     "making": "Creando tu vídeo",
     "makingNote": "{{mode}} · {{length}} · deja Boardsesh abierto",
     "saved": "Guardado en Fotos",
-    "staysTitle": "Esta se queda en tu teléfono",
-    "staysBodyNamed": "Puedes compartir una comparación cuando los dos vídeos son tuyos. En esta sale el vídeo de {{name}}.",
-    "staysBody": "Puedes compartir una comparación cuando los dos vídeos son tuyos. En esta sale el vídeo de otra persona.",
     "tooLongTitle": "Demasiado larga para compartir",
     "tooLongBody": "Una comparación compartida puede durar hasta 3 minutos. Elige vídeos más cortos.",
     "tooLongForReelsTitle": "Demasiado larga para Reels",
@@ -152,7 +149,7 @@
     "yoursHow": "Cualquier vídeo tuyo en {{climb}}.",
     "picked": "Dura {{length}}. Toca para cambiarlo.",
     "getting": "Preparando tu vídeo",
-    "note": "¿No aparece Descargar? No todos los reels lo tienen y solo sale en la app de Instagram. Los dos vídeos se quedan en este teléfono.",
+    "note": "¿No aparece Descargar? No todos los reels lo tienen y solo sale en la app de Instagram. No se sube ninguno de los dos vídeos.",
     "unreadable": "No podemos leer ese vídeo. Elige otro.",
     "failed": "No ha funcionado. Revisa la conexión y el espacio libre de este teléfono y vuelve a elegir.",
     "unopened": "Instagram no se ha abierto. Inténtalo de nuevo."

@@ -9,7 +9,7 @@ import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } fr
 import { reportHandledError } from '../../lib/error-reporting';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { trackVideoImport } from '../../lib/track-video-import';
-import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
+import type { Comparison } from '../../lib/video-compare/comparison';
 import { isPhoneFull } from '../../lib/video-post/cut-again';
 import { isTooLongForReels, isTooShortForReels } from '../../lib/video-post/reel-plan';
 import { COPY_MAX_BYTES } from '../../lib/video-post/smaller-copy';
@@ -24,6 +24,8 @@ const isBeyondPhone = (error: unknown) =>
   (error as { code?: VideoCutErrorCode } | null)?.code === ('ERR_UNSUPPORTED' satisfies VideoCutErrorCode);
 
 export type ShareDestination = 'photos' | 'reel' | 'more';
+/** Who shares it, as far as their profile is there: the handle for the mark and the name under their video. */
+export type SharedBy = { handle: string | null; name: string | null };
 
 type Video = { destination: ShareDestination; plan: ExportPlan; words: ExportWords; look: string };
 export type MakingVideo = Video & {
@@ -152,15 +154,14 @@ export function useShareComparison({
   );
 
   const pick = useCallback(
-    async (destination: ShareDestination, handle: string | null) => {
+    async (destination: ShareDestination, { handle, name }: SharedBy) => {
       const pair = shown.current;
-      // The button never gets here with somebody else in it. This is the last word on it.
-      if (!pair || !isOwnPair(comparison)) {
+      if (!pair) {
         return;
       }
       pair.pause();
       const { timeline, moves } = pair;
-      const { id, mode, videos } = comparison;
+      const { id, mode, videos, other } = comparison;
       if (isTooLongToExport(timeline)) {
         await say(t('compareShare.tooLongTitle'), t('compareShare.tooLongBody'));
         return;
@@ -175,7 +176,9 @@ export function useShareComparison({
         await say(t('sent.tooShort'));
         return;
       }
-      const words = { mode, title, subtitle, names, isStacked: areStacked(videos), handle };
+      // On screen their own side is "You". Everybody else who watches the video would take that for themselves.
+      const printed = other.kind === 'climber' ? { ...names, a: name || t('compare.climber') } : names;
+      const words = { mode, title, subtitle, names: printed, isStacked: areStacked(videos), handle };
       const plan = exportPlan({ id, mode, videos, timeline, moves, fade: fade.get(), hasHandle: handle !== null });
       const look = lookOf(plan, words, videos);
       const kept = tools.kept(id, look);

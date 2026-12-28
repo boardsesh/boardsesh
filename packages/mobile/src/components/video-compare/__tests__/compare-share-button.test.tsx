@@ -1,23 +1,23 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 
 const { app } = vi.hoisted(() => ({
-  app: { hasReels: true, instagramUrl: null as string | null, asked: [] as { title: string; message?: string }[] },
+  app: { hasReels: true, instagramUrl: null as string | null, keptName: null as string | null },
 }));
-vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('react-i18next', () => {
-  const t = (key: string, values?: { name: string }) => (values ? `${key} ${values.name}` : key);
+  const t = (key: string) => key;
   return { useTranslation: () => ({ t }) };
 });
 vi.mock('../../../lib/graphql/hooks/use-social', () => ({
-  usePublicProfile: (userId: string) => ({ data: userId === 'me' ? { instagramUrl: app.instagramUrl } : undefined }),
+  usePublicProfile: (userId: string) => ({
+    data: userId === 'me' ? { instagramUrl: app.instagramUrl, displayName: 'Sam' } : undefined,
+  }),
+}));
+vi.mock('../../../lib/header-profile-store', () => ({
+  readHeaderProfile: () => (app.keptName ? { displayName: app.keptName, avatarUrl: null } : null),
 }));
 vi.mock('../../../lib/instagram-share', () => ({ isReelVideoAvailable: async () => app.hasReels }));
-vi.mock('../../../providers/dialog-provider', () => ({
-  useChoose: () => async (options: { title: string; message?: string }) => void app.asked.push(options),
-}));
 vi.mock('../../AppMenu', () => ({
   AppMenu: ({ actions, onSelectIndex }: { actions: { label: string }[]; onSelectIndex: (index: number) => void }) =>
     actions.map(({ label }, index) => (
@@ -26,58 +26,56 @@ vi.mock('../../AppMenu', () => ({
       </button>
     )),
 }));
-vi.mock('../../ChromeIconButton', () => ({
-  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
-    <button onClick={onPress}>{accessibilityLabel}</button>
-  ),
-}));
 
 import { CompareShareButton } from '../CompareShareButton';
 
 const onPick = vi.fn();
-const show = async (other: ReturnType<typeof comparison>['other'], canSave = true) => {
+const show = async (canSave = true, owner = 'me') => {
   await act(async () => {
-    render(<CompareShareButton comparison={comparison({ other })} canSave={canSave} onPick={onPick} />);
+    render(<CompareShareButton owner={owner} canSave={canSave} onPick={onPick} />);
   });
   return screen.getAllByRole('button').map(({ textContent }) => textContent);
 };
 
 beforeEach(() => {
   onPick.mockClear();
-  Object.assign(app, { hasReels: true, instagramUrl: null, asked: [] });
+  Object.assign(app, { hasReels: true, instagramUrl: null, keptName: null });
 });
 afterEach(cleanup);
 
 describe('the share button of a comparison', () => {
-  it('offers what this phone can do with two of their own', async () => {
-    expect(await show({ kind: 'try' })).toEqual(['compareShare.photos', 'compareShare.reel', 'compareShare.more']);
+  it('offers what this phone can do', async () => {
+    expect(await show()).toEqual(['compareShare.photos', 'compareShare.reel', 'compareShare.more']);
     cleanup();
     app.hasReels = false;
-    expect(await show({ kind: 'try' }, false)).toEqual(['compareShare.more']);
+    expect(await show(false)).toEqual(['compareShare.more']);
   });
 
-  it('gives the handle for the mark, when they have one', async () => {
+  it('gives their name, and the handle for the mark when they have one', async () => {
     app.instagramUrl = 'https://www.instagram.com/sam.climbs/';
-    await show({ kind: 'try' });
+    await show();
     fireEvent.click(screen.getByText('compareShare.reel'));
-    expect(onPick).toHaveBeenCalledWith('reel', 'sam.climbs');
+    expect(onPick).toHaveBeenCalledWith('reel', { handle: 'sam.climbs', name: 'Sam' });
     cleanup();
     app.instagramUrl = null;
-    await show({ kind: 'try' });
+    await show();
     fireEvent.click(screen.getByText('compareShare.photos'));
-    expect(onPick).toHaveBeenLastCalledWith('photos', null);
+    expect(onPick).toHaveBeenLastCalledWith('photos', { handle: null, name: 'Sam' });
+    cleanup();
+    // Their profile is still on its way.
+    await show(true, 'not there yet');
+    fireEvent.click(screen.getByText('compareShare.more'));
+    expect(onPick).toHaveBeenLastCalledWith('more', { handle: null, name: null });
   });
 
-  it('says why one with somebody else in it stays on the phone', async () => {
-    for (const name of ['@samclimbs', null]) {
-      await show({ kind: 'climber', name, reel: null, video: 'theirs' });
-      fireEvent.click(screen.getByText('compareShare.button'));
-      cleanup();
-    }
-    expect(app.asked.map(({ title, message }) => [title, message])).toEqual([
-      ['compareShare.staysTitle', 'compareShare.staysBodyNamed @samclimbs'],
-      ['compareShare.staysTitle', 'compareShare.staysBody'],
-    ]);
-    expect(onPick).not.toHaveBeenCalled();
+  it('uses the name that the phone kept while there is no signal, and the loaded one once there is', async () => {
+    app.keptName = 'Sam from last time';
+    await show(true, 'not there yet');
+    fireEvent.click(screen.getByText('compareShare.photos'));
+    expect(onPick).toHaveBeenLastCalledWith('photos', { handle: null, name: 'Sam from last time' });
+    cleanup();
+    await show();
+    fireEvent.click(screen.getByText('compareShare.photos'));
+    expect(onPick).toHaveBeenLastCalledWith('photos', { handle: null, name: 'Sam' });
   });
 });

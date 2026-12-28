@@ -25,7 +25,7 @@ type CompareHosted = Pick<GetVideo, 'isGetting' | 'cancel'> & { start: (hosted: 
 
 /**
  * Picks a try and downloads the video meanwhile, then opens the two. The download goes in Compare's own folder,
- * like a reel they saved. Somebody else's is only to watch: `other` says whose it is, and that such a pair stays here.
+ * like a reel they saved. `other` says whose it is.
  */
 export function useCompareHosted(
   owner: string | undefined,

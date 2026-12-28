@@ -93,7 +93,7 @@ export function CompareView({
   }, [t, names, other, videos, moves, onChange, actions]);
   const { making, pick } = sharing;
   const share = useCallback<ComponentProps<typeof CompareShareButton>['onPick']>(
-    (destination, handle) => void pick(destination, handle),
+    (destination, by) => void pick(destination, by),
     [pick],
   );
   const bar = (
@@ -103,7 +103,7 @@ export function CompareView({
       menu={menu}
       share={
         isPairExportAvailable() && !oneAtATime ? (
-          <CompareShareButton comparison={comparison} canSave={canSaveVideo()} onPick={share} />
+          <CompareShareButton owner={comparison.owner} canSave={canSaveVideo()} onPick={share} />
         ) : undefined
       }
       onClose={onClose}

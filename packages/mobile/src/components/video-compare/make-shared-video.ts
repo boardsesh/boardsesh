@@ -6,7 +6,7 @@ import { canSaveVideo, composePair, saveVideo } from '../../../modules/video-cut
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { openReelVideo } from '../../lib/instagram-share';
 import { releaseClip } from '../../lib/temporary-share-image';
-import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
+import type { Comparison } from '../../lib/video-compare/comparison';
 import { keepSharedVideo, sharedVideoSize, sharedVideoUri } from '../../lib/video-compare/comparison-store';
 import { takePicture } from '../../lib/video-edit/take-picture';
 import { matchesCutLength } from '../../lib/video-post/smaller-copy';
@@ -32,7 +32,7 @@ export type ShareTools = typeof phoneTools;
 export type StandingPictures = Record<PlannedPicture, RefObject<ViewInstance | null>>;
 
 type SharedVideoRequest = {
-  comparison: Pick<Comparison, 'id' | 'other'>;
+  comparison: Pick<Comparison, 'id'>;
   look: string;
   plan: ExportPlan;
   sources: Record<Side, string>;
@@ -55,9 +55,6 @@ export async function makeSharedVideo(
   { comparison, look, plan, sources, pictures, hasHandle, generation, signal, onProgress }: SharedVideoRequest,
   tools: ShareTools,
 ): Promise<string> {
-  if (!isOwnPair(comparison)) {
-    throw new VideoCutError('ERR_SOURCE', 'A comparison with somebody else in it stays on this phone');
-  }
   const stopping = new AbortController();
   const stop = () => stopping.abort();
   signal.addEventListener('abort', stop);
