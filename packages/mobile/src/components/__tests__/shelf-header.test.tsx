@@ -89,7 +89,13 @@ vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({ variant: ctrl.variant, systemColors: { accent: '#ACCENT' } }),
 }));
 
-import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader, ShelfSection } from '../ShelfHeader';
+import {
+  CAPTION_LINK_TRAILING_CLEARANCE,
+  SHELF_HEADER_CONTENT_GAP,
+  SHELF_SECTION_GAP,
+  ShelfHeader,
+  ShelfSection,
+} from '../ShelfHeader';
 import { TEXT_ACTION_MIN_TARGET, TEXT_ACTION_NEIGHBOUR_REACH, TextAction, type TextActionReach } from '../TextAction';
 import { textStylesByVariant, type TextVariant } from '../../theme/typography';
 import { layOutRendered } from '../../../test/yoga-rendered-layout';
@@ -164,6 +170,32 @@ describe('ShelfHeader', () => {
     expect(target.marginTop).toBe(-Number(target.paddingTop));
     fireEvent.click(link);
     expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a long linked caption's target clear of a trailing ✕", () => {
+    const caption = 'Chosen by the Very Long Bouldering and Climbing Centre Downtown team.';
+    render(
+      <ShelfHeader
+        title="New here?"
+        caption={caption}
+        captionAction={{ onPress: vi.fn(), accessibilityHint: 'See gym' }}
+        trailing={<b data-testid="dismiss" />}
+      />,
+    );
+    const link = screen.getByRole('button', { name: caption });
+    // TextAction's slot, then the caption's own box: the box keeps 52pt free at the
+    // trailing edge, more than the ✕'s 24pt box and 14pt slop.
+    const captionBox = styleOf(link.parentElement?.parentElement ?? null);
+    expect(captionBox.paddingEnd).toBe(CAPTION_LINK_TRAILING_CLEARANCE);
+    expect(CAPTION_LINK_TRAILING_CLEARANCE - 8).toBeGreaterThanOrEqual(24 + 14);
+  });
+
+  it('lets a linked caption run the full width with nothing at the trailing edge', () => {
+    render(
+      <ShelfHeader title="New here?" caption="Chosen by the Toolbox team." captionAction={{ onPress: vi.fn() }} />,
+    );
+    const link = screen.getByRole('button', { name: 'Chosen by the Toolbox team.' });
+    expect(styleOf(link.parentElement?.parentElement ?? null).paddingEnd).toBeUndefined();
   });
 
   it('draws See all in the accent with a chevron, and runs it on tap', () => {

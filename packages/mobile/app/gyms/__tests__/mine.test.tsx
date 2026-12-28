@@ -32,7 +32,9 @@ const state = vi.hoisted(() => ({
   followedGyms: {
     data: undefined as { gyms: Gym[] } | undefined,
     isLoading: false,
+    isError: false,
   },
+  followedOffline: { isBlocked: false, reason: null as string | null },
 }));
 
 vi.mock('react-native', () => ({
@@ -101,7 +103,11 @@ vi.mock('../../../src/hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: state.profileId, isLoading: false }),
 }));
 vi.mock('../../../src/hooks/use-offline-query-state', () => ({
-  useOfflineQueryState: () => ({ isBlocked: false }),
+  useOfflineQueryState: (query: { followedRead?: boolean }) =>
+    query.followedRead ? state.followedOffline : { isBlocked: false, reason: null },
+}));
+vi.mock('../../../src/components/OfflineState', () => ({
+  OfflineState: ({ reason }: { reason: string }) => createElement('div', { 'data-testid': 'offline' }, reason),
 }));
 vi.mock('../../../src/lib/graphql/hooks', () => ({
   useManagedMyGyms: () => ({
@@ -112,6 +118,7 @@ vi.mock('../../../src/lib/graphql/hooks', () => ({
     hasNextPage: state.hasNextPage,
   }),
   useFollowedMyGyms: () => ({
+    followedRead: true,
     ...state.followedGyms,
     data: state.followedGyms.data ? { pages: [state.followedGyms.data] } : undefined,
     refetch: refetchFollowed,
@@ -184,6 +191,7 @@ function makeGym(overrides: Partial<Gym>): Gym {
     address: '1 Crag St',
     canEdit: true,
     myRole: null,
+    isPublic: true,
     ...overrides,
   } as unknown as Gym;
 }
@@ -201,7 +209,8 @@ beforeEach(() => {
   fetchNextFollowedPage.mockClear();
   state.hasNextPage = false;
   state.followedHasNextPage = false;
-  state.followedGyms = { data: undefined, isLoading: false };
+  state.followedGyms = { data: undefined, isLoading: false, isError: false };
+  state.followedOffline = { isBlocked: false, reason: null };
   state.profileId = 'owner-1';
   state.kioskHintSeen = false;
   state.myGyms = { data: undefined, isLoading: false, isError: false };
@@ -216,9 +225,44 @@ describe('MyGymsScreen', () => {
 
   it('waits for the followed gyms before deciding the list is empty', () => {
     state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
-    state.followedGyms = { data: undefined, isLoading: true };
+    state.followedGyms = { data: undefined, isLoading: true, isError: false };
     const { getByTestId, queryByText } = render(<MyGymsScreen />);
     expect(getByTestId('spinner')).toBeTruthy();
+    expect(queryByText('No gyms yet')).toBeNull();
+  });
+
+  it('shows a ready run list while the followed gyms still load', () => {
+    state.myGyms = { data: { gyms: [makeGym({})] }, isLoading: false, isError: false };
+    state.followedGyms = { data: undefined, isLoading: true, isError: false };
+    const { getByText, queryByTestId } = render(<MyGymsScreen />);
+    expect(queryByTestId('spinner')).toBeNull();
+    expect(getByText('Movement')).toBeTruthy();
+  });
+
+  it('shows the error state, not "No gyms yet", when the followed read fails', () => {
+    state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
+    state.followedGyms = { data: undefined, isLoading: false, isError: true };
+    const { getByText, queryByText } = render(<MyGymsScreen />);
+    expect(getByText('We could not load your gyms')).toBeTruthy();
+    expect(queryByText('No gyms yet')).toBeNull();
+  });
+
+  it('offers Try again under Gyms you follow when only that read failed', () => {
+    state.myGyms = { data: { gyms: [makeGym({})] }, isLoading: false, isError: false };
+    state.followedGyms = { data: undefined, isLoading: false, isError: true };
+    const { getByText, getByRole } = render(<MyGymsScreen />);
+    expect(getByText('Movement')).toBeTruthy();
+    expect(getByText('Gyms you follow')).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Try again' }));
+    expect(refetchFollowed).toHaveBeenCalledTimes(1);
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it('shows the offline placard, not "No gyms yet", while the followed read waits for a signal', () => {
+    state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
+    state.followedOffline = { isBlocked: true, reason: 'offline' };
+    const { getByTestId, queryByText } = render(<MyGymsScreen />);
+    expect(getByTestId('offline').textContent).toBe('offline');
     expect(queryByText('No gyms yet')).toBeNull();
   });
 
@@ -265,7 +309,7 @@ describe('MyGymsScreen', () => {
       isFollowedByMe: true,
     });
     state.myGyms = { data: { gyms: [runAndFollow] }, isLoading: false, isError: false };
-    state.followedGyms = { data: { gyms: [runAndFollow, followedGym] }, isLoading: false };
+    state.followedGyms = { data: { gyms: [runAndFollow, followedGym] }, isLoading: false, isError: false };
     const { getAllByText, getByRole, container } = render(<MyGymsScreen />);
     expect(getAllByText('Movement')).toHaveLength(1);
     const text = container.textContent ?? '';
@@ -277,6 +321,24 @@ describe('MyGymsScreen', () => {
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'g2' } });
   });
 
+  it('opens a gym you follow and hold a member role on, listed under the gyms you run', () => {
+    const memberGym = makeGym({
+      uuid: 'g3',
+      name: 'Member Wall',
+      ownerId: 'other',
+      canEdit: false,
+      myRole: 'member',
+      isPublic: true,
+      isFollowedByMe: true,
+    });
+    state.myGyms = { data: { gyms: [memberGym] }, isLoading: false, isError: false };
+    state.followedGyms = { data: { gyms: [memberGym] }, isLoading: false, isError: false };
+    const { getAllByText, getByRole } = render(<MyGymsScreen />);
+    expect(getAllByText('Member Wall')).toHaveLength(1);
+    fireEvent.click(getByRole('button', { name: 'Member Wall' }));
+    expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'g3' } });
+  });
+
   it('shows the followed gyms alone when you run none', () => {
     const followedGym = makeGym({
       uuid: 'g2',
@@ -286,7 +348,7 @@ describe('MyGymsScreen', () => {
       isFollowedByMe: true,
     });
     state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
-    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false };
+    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false, isError: false };
     const { getByText, queryByText } = render(<MyGymsScreen />);
     expect(getByText('Gyms you follow')).toBeTruthy();
     expect(queryByText('Gyms you run')).toBeNull();
@@ -302,7 +364,7 @@ describe('MyGymsScreen', () => {
       isFollowedByMe: true,
     });
     state.myGyms = { data: { gyms: [makeGym({})] }, isLoading: false, isError: false };
-    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false };
+    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false, isError: false };
     state.followedHasNextPage = true;
     const { getAllByRole } = render(<MyGymsScreen />);
     const moreButtons = getAllByRole('button', { name: 'gymReporting.moreGyms' });

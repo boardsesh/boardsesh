@@ -14,7 +14,7 @@ describe('boardGymLink', () => {
     expect(boardGymLink({ gymUuid: 'gym-1', gymName: 'Toolbox', gymIsListed: null })).not.toBeNull();
   });
 
-  it('gives no link for a private gym, the page would answer not found', () => {
+  it('gives no link for a gym left out of discovery, as the board detail sheet does', () => {
     expect(boardGymLink({ gymUuid: 'gym-1', gymName: 'Toolbox', gymIsListed: false })).toBeNull();
   });
 

@@ -26,6 +26,7 @@ import { useOfflineQueryState } from '../../src/hooks/use-offline-query-state';
 import { MyGymRow } from '../../src/components/gym-directory/MyGymRow';
 import {
   buildYourGymsItems,
+  yourGymsHasGyms,
   yourGymsItemKey,
   yourGymsItemType,
   type YourGymsItem,
@@ -61,26 +62,45 @@ export default function MyGymsScreen() {
   const currentUserId = auth.isAuthenticated && !auth.isLoading ? userId : undefined;
   const myGymsQuery = useManagedMyGyms(currentUserId);
   const followedQuery = useFollowedMyGyms(currentUserId);
-  const { data: connection, isError, refetch } = myGymsQuery;
+  const { data: connection, refetch } = myGymsQuery;
   const { data: followedConnection, refetch: refetchFollowed } = followedQuery;
-  // A paused read (offline) is not loading, so the run list shows from its cache
-  // while the followed one waits for a signal.
-  const isLoading = myGymsQuery.isLoading || followedQuery.isLoading;
-  // Offline the run read pauses rather than failing: with nothing cached, the
-  // placard shows instead of an empty or error state.
+  // A read that failed before holding anything: Try again in its own section, or
+  // the screen's error state when no gym shows at all.
+  const runFailed = myGymsQuery.isError && !connection;
+  const followedFailed = followedQuery.isError && !followedConnection;
+  // Offline a read pauses rather than failing: with nothing cached, the placard
+  // shows instead of an empty or error state.
   const offline = useOfflineQueryState(myGymsQuery);
+  const followedOffline = useOfflineQueryState(followedQuery);
 
   const items = useMemo(
     () =>
       currentUserId
         ? buildYourGymsItems(
-            { pages: connection?.pages, hasMore: myGymsQuery.hasNextPage },
-            { pages: followedConnection?.pages, hasMore: followedQuery.hasNextPage },
+            { pages: connection?.pages, hasMore: myGymsQuery.hasNextPage, failed: runFailed },
+            { pages: followedConnection?.pages, hasMore: followedQuery.hasNextPage, failed: followedFailed },
             currentUserId,
           )
         : [],
-    [connection, followedConnection, myGymsQuery.hasNextPage, followedQuery.hasNextPage, currentUserId],
+    [
+      connection,
+      followedConnection,
+      myGymsQuery.hasNextPage,
+      followedQuery.hasNextPage,
+      runFailed,
+      followedFailed,
+      currentUserId,
+    ],
   );
+  const hasGyms = yourGymsHasGyms(items);
+  const hasRunGyms = items.some((item) => item.kind === 'gym' && item.section === 'run');
+  // A slow followed read never hides a ready run list; it holds the screen only
+  // while there is nothing else to show.
+  const isLoading = myGymsQuery.isLoading || (followedQuery.isLoading && !hasRunGyms);
+  // A cached empty run list with the followed read paused is not "No gyms yet".
+  const followedPausedEmpty = !hasGyms && !followedFailed && followedOffline.isBlocked;
+  const followedPlacardReason = followedPausedEmpty ? followedOffline.reason : null;
+  const placardReason = offline.isBlocked ? offline.reason : followedPlacardReason;
   const retryAll = useCallback(() => {
     void refetch();
     void refetchFollowed();
@@ -175,6 +195,12 @@ export default function MyGymsScreen() {
     },
     [fetchMoreRun, fetchMoreFollowed],
   );
+  const retrySection = useCallback(
+    (section: YourGymsSection) => {
+      void (section === 'run' ? refetch() : refetchFollowed());
+    },
+    [refetch, refetchFollowed],
+  );
 
   const renderItem = useCallback<ListRenderItem<YourGymsItem>>(
     ({ item }) => {
@@ -192,7 +218,17 @@ export default function MyGymsScreen() {
             section={item.section}
             label={t((isRun ? runPageFailed : followedPageFailed) ? 'mobile.myGyms.retry' : 'gymReporting.moreGyms')}
             disabled={isRun ? isFetchingRun : isFetchingFollowed}
-            onLoadMore={loadMore}
+            onPress={loadMore}
+          />
+        );
+      }
+      if (item.kind === 'error') {
+        return (
+          <YourGymsMoreButton
+            section={item.section}
+            label={t('mobile.myGyms.retry')}
+            disabled={false}
+            onPress={retrySection}
           />
         );
       }
@@ -211,7 +247,6 @@ export default function MyGymsScreen() {
             onOpenGym={openGym}
             onOpenAnalytics={openAnalytics}
             onManageKiosks={handleManageKiosks}
-            opensPage={item.section === 'followed'}
           />
         </View>
       );
@@ -224,6 +259,7 @@ export default function MyGymsScreen() {
       openAnalytics,
       handleManageKiosks,
       loadMore,
+      retrySection,
       isFetchingRun,
       isFetchingFollowed,
       runPageFailed,
@@ -231,11 +267,11 @@ export default function MyGymsScreen() {
     ],
   );
 
-  if (offline.isBlocked && offline.reason) {
+  if (placardReason) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
-        <OfflineState reason={offline.reason} onRetry={retryAll} />
+        <OfflineState reason={placardReason} onRetry={retryAll} />
       </View>
     );
   }
@@ -249,7 +285,7 @@ export default function MyGymsScreen() {
     );
   }
 
-  if (isError && items.length === 0) {
+  if (!hasGyms && (runFailed || followedFailed)) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
@@ -262,7 +298,7 @@ export default function MyGymsScreen() {
     );
   }
 
-  if (items.length === 0) {
+  if (!hasGyms) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
@@ -316,19 +352,19 @@ export default function MyGymsScreen() {
   );
 }
 
-/** A section's "Show more gyms": one page per tap, and Try again after a failed page. */
+/** A section's "Show more gyms" (one page per tap) or its Try again after a failed read. */
 const YourGymsMoreButton = memo(function YourGymsMoreButton({
   section,
   label,
   disabled,
-  onLoadMore,
+  onPress,
 }: {
   section: YourGymsSection;
   label: string;
   disabled: boolean;
-  onLoadMore: (section: YourGymsSection) => void;
+  onPress: (section: YourGymsSection) => void;
 }) {
-  const handlePress = useCallback(() => onLoadMore(section), [onLoadMore, section]);
+  const handlePress = useCallback(() => onPress(section), [onPress, section]);
   return (
     <View style={styles.footer}>
       <Button variant="outlined" title={label} disabled={disabled} onPress={handlePress} />

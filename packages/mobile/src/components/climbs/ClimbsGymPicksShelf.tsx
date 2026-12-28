@@ -23,7 +23,10 @@ export const ClimbsGymPicksShelf = memo(function ClimbsGymPicksShelf({
 }) {
   const { t } = useTranslation('boards');
   // "Chosen by the {gym} team." is the shelf's door to the gym page.
-  const captionAction = useMemo(() => (onOpenGym ? { onPress: onOpenGym } : undefined), [onOpenGym]);
+  const captionAction = useMemo(
+    () => (onOpenGym ? { onPress: onOpenGym, accessibilityHint: t('mobile.gyms.seeGym') } : undefined),
+    [onOpenGym, t],
+  );
   // One element per dismiss handler, so the memoized shelf skips list re-renders.
   const dismissButton = useMemo(
     () => <GymPicksDismissButton onPress={onDismiss} testID="climbs-gym-picks-dismiss" />,

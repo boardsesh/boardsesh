@@ -8,6 +8,12 @@ import { spacing } from '../theme/tokens';
 export const SHELF_HEADER_CONTENT_GAP = spacing[2];
 /** From the end of one shelf's content to the next shelf's title. */
 export const SHELF_SECTION_GAP = 28;
+/**
+ * Room a linked caption leaves at the trailing edge when the title row has an
+ * action or a trailing node (a ✕ is a 24pt box with 14pt of slop): the caption
+ * is drawn after the row, so a target reaching under the ✕ would take its taps.
+ */
+export const CAPTION_LINK_TRAILING_CLEARANCE = 52;
 /** The least of the row a shelf title keeps before its action wraps under it. */
 const TITLE_MIN_SHARE = '70%';
 
@@ -23,6 +29,8 @@ export type ShelfCaptionAction = {
   onPress: () => void;
   /** Defaults to the caption. */
   accessibilityLabel?: string;
+  /** What the tap does ("See gym"). */
+  accessibilityHint?: string;
 };
 
 export type ShelfHeaderProps = {
@@ -71,12 +79,14 @@ export function ShelfHeader({ title, caption, captionAction, action, trailing, t
       </View>
       {caption && captionAction ? (
         // A link keeps the caption's line: the target's extra height leans up
-        // into the title row (`reach="up"`), not down onto the shelf's cards.
-        <View style={styles.captionLink}>
+        // into the title row (`reach="up"`), not down onto the shelf's cards, and
+        // stays clear of the row's trailing controls.
+        <View style={[styles.captionLink, action || trailing ? styles.captionLinkClearOfTrailing : null]}>
           <TextAction
             label={caption}
             onPress={captionAction.onPress}
             accessibilityLabel={captionAction.accessibilityLabel}
+            accessibilityHint={captionAction.accessibilityHint}
             accessibilityRole="link"
             reach="up"
             wraps
@@ -140,6 +150,9 @@ const styles = StyleSheet.create({
   captionLink: {
     marginTop: 2,
     alignItems: 'flex-start',
+  },
+  captionLinkClearOfTrailing: {
+    paddingEnd: CAPTION_LINK_TRAILING_CLEARANCE,
   },
   section: {
     paddingBottom: SHELF_SECTION_GAP,

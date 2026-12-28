@@ -115,10 +115,10 @@ describe('useClimbsGymPicks', () => {
     });
   });
 
-  it('offers no gym link for a private gym or a board with no gym name', () => {
+  it('offers no gym link for an unlisted gym or a board with no gym name', () => {
     state.picks = [pick('tb2', 't1')];
-    const privateGym = { ...tb2, gymIsListed: false } as UserBoard;
-    expect(renderHook(() => useClimbsGymPicks(privateGym)).result.current.onOpenGym).toBeNull();
+    const unlistedGym = { ...tb2, gymIsListed: false } as UserBoard;
+    expect(renderHook(() => useClimbsGymPicks(unlistedGym)).result.current.onOpenGym).toBeNull();
     const unnamed = { ...tb2, gymName: null } as UserBoard;
     expect(renderHook(() => useClimbsGymPicks(unnamed)).result.current.onOpenGym).toBeNull();
   });

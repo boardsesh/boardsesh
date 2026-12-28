@@ -14,7 +14,8 @@ wraps rather than truncates, and keeps at least 70% of the row: at large text si
 under it instead. **`ShelfSection`** takes the same props plus `children` and owns the spacing: 8pt
 from the header to the content, 28pt to the next shelf. `captionAction` makes the caption a link to the page it names (Climbs' "Chosen by the {gym} team."): a
 wrapping `TextAction` with the `link` role whose target leans `up` into the title row, so the caption keeps its line
-and never reaches the shelf's cards. Keep it off a header that also has an `action`; the two targets would overlap.
+and never reaches the shelf's cards. With an `action` or a `trailing` node (Climbs' ✕) the link keeps 52pt clear of the
+trailing edge, because the caption is drawn after the title row and would otherwise take the lower part of their taps.
 
 ## `TextAction`
 

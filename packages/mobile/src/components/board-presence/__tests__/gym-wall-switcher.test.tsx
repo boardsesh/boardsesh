@@ -263,11 +263,11 @@ describe('GymWallSwitcher', () => {
       expect(openGym).toHaveBeenCalledWith('gym-1');
     });
 
-    it('is left out for a private gym', () => {
-      const privateActive = board({ uuid: 'active-board', gymIsListed: false });
-      gymBoards.data = [privateActive, TENSION];
+    it('is left out for a gym left out of discovery', () => {
+      const unlistedActive = board({ uuid: 'active-board', gymIsListed: false });
+      gymBoards.data = [unlistedActive, TENSION];
 
-      const { queryByRole } = renderInSheet(privateActive, vi.fn());
+      const { queryByRole } = renderInSheet(unlistedActive, vi.fn());
 
       expect(queryByRole('button', { name: GYM_LINK_LABEL })).toBeNull();
     });

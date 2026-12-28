@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Gym } from '@boardsesh/shared-schema';
-import { buildYourGymsItems, runsGym, yourGymsSections, type YourGymsSource } from '../your-gyms-list';
+import { buildYourGymsItems, runsGym, yourGymsHasGyms, yourGymsSections, type YourGymsSource } from '../your-gyms-list';
 
 const VIEWER = 'viewer-1';
 
@@ -68,6 +68,12 @@ describe('yourGymsSections', () => {
     expect(sections.followed.map((entry) => entry.uuid)).toEqual(['followed']);
   });
 
+  it('leaves out a followed gym that went private, which would open on not found', () => {
+    const wentPrivate = gym('went-private', { isFollowedByMe: true, isPublic: false });
+    const sections = yourGymsSections(source([]), source([[wentPrivate, followed]]), VIEWER);
+    expect(sections.followed.map((entry) => entry.uuid)).toEqual(['followed']);
+  });
+
   it('is empty before either read answers', () => {
     expect(
       yourGymsSections({ pages: undefined, hasMore: false }, { pages: undefined, hasMore: false }, VIEWER),
@@ -107,6 +113,18 @@ describe('buildYourGymsItems', () => {
   it('keeps the followed heading and next page when its first page held only gyms you run', () => {
     const items = buildYourGymsItems(source([[owned]]), source([[owned]], true), VIEWER);
     expect(items.map((item) => item.key)).toEqual(['header:run', 'run:owned', 'header:followed', 'more:followed']);
+  });
+
+  it('offers Try again under a section whose read failed before holding anything', () => {
+    const items = buildYourGymsItems(source([[owned]]), { pages: undefined, hasMore: false, failed: true }, VIEWER);
+    expect(items.map((item) => item.key)).toEqual(['header:run', 'run:owned', 'header:followed', 'error:followed']);
+    expect(yourGymsHasGyms(items)).toBe(true);
+  });
+
+  it('holds no gym when the only rows are a failed section', () => {
+    const items = buildYourGymsItems(source([[]]), { pages: undefined, hasMore: false, failed: true }, VIEWER);
+    expect(items.map((item) => item.key)).toEqual(['header:followed', 'error:followed']);
+    expect(yourGymsHasGyms(items)).toBe(false);
   });
 
   it('is empty when you neither run nor follow a gym', () => {

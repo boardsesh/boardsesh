@@ -58,7 +58,7 @@ describe('HomeBoardSection', () => {
     });
   });
 
-  it('shows no gym link for a home wall, a private gym or a board stored without its gym', () => {
+  it('shows no gym link for a home wall, an unlisted gym or a board stored without its gym', () => {
     for (const board of [
       { uuid: 'b1', name: 'Home wall', gymUuid: null, gymName: null },
       { uuid: 'b2', name: 'Kilter', gymUuid: 'gym-1', gymName: 'Toolbox', gymIsListed: false },
