@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
@@ -11,6 +11,7 @@ import { approvedPlace } from './approved-place';
 import { OpeningClip } from './OpeningClip';
 import { useStepWords, type PostStepOf } from './use-step-words';
 import { PostStep } from './PostStep';
+import { sameSendTarget } from '../../lib/video-post/batch-choice';
 import { useOpenedSend, type OpenedSend } from './use-opened-send';
 import { usePlaceToPost, type ApprovedPlace } from './use-place-to-post';
 
@@ -47,26 +48,40 @@ type PostSendPageProps = PageProps & { archive: Archive; clip: Attempt };
 export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
-  const { opened, ...opening } = useOpenedSend(archive, clip);
+  const { opened, ...opening } = useOpenedSend(archive, clip, sameSendTarget);
+  const [paused, setPaused] = useState<UnfinishedSend | null>(null);
   const { step, onBack, onClose, hasChanges } = page;
   const stepWords = useStepWords(step);
   // The page that opens after this one asks by itself.
-  const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges, onClose });
+  const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges || !!paused, onClose });
   if (opened) {
-    return <OpenedPage {...page} {...opened} />;
+    const kept = paused && sameVideo(paused.attempt, opened.attempt) ? paused : null;
+    return (
+      <OpenedPage
+        {...page}
+        {...opened}
+        unfinished={kept ?? page.unfinished}
+        hasChanges={hasChanges || !!kept}
+        onApprove={(send, edited) => page.onApprove(send, edited || !!kept)}
+        onBack={onBack && ((draft, edited) => onBack(draft, edited || !!kept))}
+        onPause={setPaused}
+      />
+    );
   }
   return (
     <OpeningClip
       bar={{
         title: nameOf(clip.climbName),
         leading: onBack
-          ? { kind: 'back', onPress: () => onBack(null, false) }
+          ? { kind: 'back', onPress: () => onBack(paused, !!paused), disabled: page.isPosting }
           : { kind: 'cancel', onPress: requestClose },
       }}
       about={[stepWords]}
       opening={opening}
     >
-      {step ? <InsetGroupedActionRow label={t('yours.leaveOut')} onPress={step.onLeaveOut} /> : null}
+      {step ? (
+        <InsetGroupedActionRow label={t('yours.leaveOut')} disabled={page.isPosting} onPress={step.onLeaveOut} />
+      ) : null}
     </OpeningClip>
   );
 }
@@ -85,13 +100,16 @@ function OpenedPage({
   hasChanges,
   onApprove,
   onTakeBack,
+  onPause,
   onBack,
   onClose,
-}: PageProps & OpenedSend) {
+}: PageProps & OpenedSend & { onPause: (edit: UnfinishedSend) => void }) {
+  const pause = useCallback((edit: VideoEdit) => onPause({ attempt, edit, place: null }), [onPause, attempt]);
   // What they picked before belongs to the video the way it was then.
   const approved = approvedBefore && isStillApproved(approvedBefore, attempt) ? approvedBefore : null;
   const started = unfinished && sameVideo(unfinished.attempt, attempt) ? unfinished : null;
-  const given = approved && !isLogGone ? approved : (started?.place ?? null);
+  const previousPlace = started && sameSendTarget(started.attempt, attempt) ? started.place : null;
+  const given = approved && !isLogGone ? approved : previousPlace;
   const place = usePlaceToPost(draft, { approved: given });
   const { isAsApproved } = place;
   const isChanged = approved !== null && !isAsApproved;
@@ -124,6 +142,7 @@ function OpenedPage({
           }
         }}
         onOther={() => onTakeBack(attempt.id)}
+        onPauseEdit={pause}
         onCropped={source.saveCrop}
         onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
         onClose={onClose}

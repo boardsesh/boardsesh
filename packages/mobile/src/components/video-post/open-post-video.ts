@@ -7,6 +7,7 @@ import type { ReviewSession } from '../../lib/attempts/review-session';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';
+import { sendsByClimb } from '../../lib/video-post/send-selection';
 import type { Attempt, Undated } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { VideoPostTarget } from './video-post-target';
@@ -54,8 +55,8 @@ export type SeveralDraft = {
   several: { archive: Archive; surface: VideoPostSurface } & (
     | {
         ids: readonly string[];
-        /** Also selected in Your videos. Each needs its own page before it can replace a take. */
-        alternateIds?: ReadonlySet<string>;
+        /** In memory only. A different take or edit must open for review. */
+        firstChoices: ReadonlyMap<string, Attempt>;
         /** The climb of the first one, for the bar while a single send is read. */
         climbName: string;
       }
@@ -86,7 +87,7 @@ export const openPostVideo = (draft: VideoDraft): void => openDraft(draft);
 /** Opens it for several sends, one after the other. */
 export const openPostSends = (
   archive: Archive,
-  sends: readonly Pick<Attempt, 'id' | 'climbName'>[],
+  sends: readonly Attempt[],
   surface: VideoPostSurface,
   alternateIds: readonly string[] = [],
 ): void =>
@@ -95,7 +96,7 @@ export const openPostSends = (
       archive,
       surface,
       ids: [...sends.map(({ id }) => id), ...alternateIds],
-      alternateIds: new Set(alternateIds),
+      firstChoices: sendsByClimb(sends),
       climbName: sends[0]?.climbName ?? '',
     },
   });

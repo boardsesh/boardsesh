@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
@@ -62,6 +62,8 @@ type PostStepProps = {
   onPost: (edit: VideoEdit, isChanged: boolean) => void;
   /** This is not what they said yes to any more. */
   onOther?: () => void;
+  /** Keep a local edit if the log or board changes while this page is open. */
+  onPauseEdit?: (edit: VideoEdit) => void;
   /** A crop is worth keeping, also when this is not posted. Null for all of the video, as it was filmed. */
   onCropped?: (crop: ClipCrop | null) => void;
   onClose: () => void;
@@ -84,6 +86,7 @@ export function PostStep({
   onward,
   onPost,
   onOther,
+  onPauseEdit,
   onCropped,
   onClose,
 }: PostStepProps) {
@@ -105,6 +108,14 @@ export function PostStep({
     opened,
   );
   const { read, change, edit, isEdited } = editor;
+  useLayoutEffect(
+    () => () => {
+      if (onPauseEdit && !isSameEdit(read(), opened)) {
+        onPauseEdit(read());
+      }
+    },
+    [onPauseEdit, opened, read],
+  );
   const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt, showCard } = usePostPreview(
     uri,
     clipMs,

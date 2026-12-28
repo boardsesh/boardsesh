@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { ChooseOptions } from '../../../providers/dialog-provider';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { JobProblem } from '../../../lib/video-post/post-jobs';
 import type { ApprovedSend } from '../../../lib/video-post/send-batch';
+import { eligibleSend } from '../../../lib/video-post/eligible-send';
+import { sendsByClimb } from '../../../lib/video-post/send-selection';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import type { ClimbVideoBoard } from '../../../lib/video-post/climb-video-requests';
@@ -177,6 +179,16 @@ vi.mock('../use-place-to-post', () => ({
 vi.mock('../PostStep', () => ({
   PostStep: ({ edit: opened, place, step, savedTrim, approvedEdit, onward, problem, ...on }: Step) => {
     const [edit, setEdit] = useState(opened);
+    const latest = useRef(opened);
+    const { onPauseEdit } = on;
+    useLayoutEffect(
+      () => () => {
+        if (latest.current !== opened) {
+          onPauseEdit?.(latest.current);
+        }
+      },
+      [onPauseEdit, opened],
+    );
     const { startMs, endMs } = edit.trim;
     const isChanged = edit !== opened || place.log.isChanged;
     return (
@@ -189,7 +201,9 @@ vi.mock('../PostStep', () => ({
         {problem ? <p role="alert">{problem}</p> : null}
         <button
           onClick={() => {
-            setEdit({ ...edit, trim: { startMs: 2000, endMs: 10_000 } });
+            const trimmed = { ...edit, trim: { startMs: 2000, endMs: 10_000 } };
+            setEdit(trimmed);
+            latest.current = trimmed;
             if (approvedEdit) {
               on.onOther?.();
             }
@@ -222,6 +236,8 @@ export const archive = {
   current: () => phone.current,
   uri: (id: string) => 'private-' + id,
   films: { hold: () => () => {} },
+  run: (work: () => Promise<unknown>) => work(),
+  catalog: { byIds: async (ids: readonly string[]) => phone.clips.filter((clip) => ids.includes(clip.id)) },
   update: async (id: string, changes: object) => phone.saveCrop(id, changes),
   sawEdit: async (seen: Attempt) => phone.sawEdit(seen.id),
 } as unknown as Archive;
@@ -274,7 +290,6 @@ export const list = [
   clip('d', { outcome: 'try' }),
   clip('e', { postId: 'old' }),
 ];
-const IDS = list.map(({ id }) => id);
 export const onClose = vi.fn();
 const settled = () => act(async () => {});
 export const tap = async (name: string | RegExp) => {
@@ -298,14 +313,16 @@ export const onward = () =>
 /** The Post screen for these. `now` is what the archive says later. */
 export async function open(clips: Attempt[] = list, alternateIds?: readonly string[]) {
   phone.clips = clips;
+  const ids = clips.map(({ id }) => id);
+  const firstChoices = sendsByClimb(clips.filter((clip) => eligibleSend(clip) && !alternateIds?.includes(clip.id)));
   const element = () => (
     <PostSeveral
       id="draft"
       several={{
         archive,
         surface: alternateIds ? 'library' : 'saved',
-        ids: alternateIds ? clips.map(({ id }) => id) : IDS,
-        alternateIds: alternateIds && new Set(alternateIds),
+        ids,
+        firstChoices,
         climbName: 'Night Shift',
       }}
       onClose={onClose}

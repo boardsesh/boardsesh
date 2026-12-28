@@ -20,7 +20,7 @@ export type OpenedSend = {
  * One private video, open for as long as this is mounted. It comes out of the climber's own photos when that is
  * where it is. One that they change there meanwhile is opened again.
  */
-export function useOpenedSend(archive: Archive, clip: Attempt) {
+export function useOpenedSend(archive: Archive, clip: Attempt, matches = sameVideo) {
   const { t } = useTranslation('video');
   const mayFetch = useMayFetch();
   const { access } = usePhotoAccess();
@@ -33,7 +33,7 @@ export function useOpenedSend(archive: Archive, clip: Attempt) {
   latest.current = now;
 
   // The list hears about a change a moment later than the video does, so only a change of the list counts.
-  const isStale = opened !== null && !sameVideo(opened.listed, clip) && !sameVideo(opened.attempt, clip);
+  const isStale = opened !== null && !matches(opened.listed, clip) && !matches(opened.attempt, clip);
   if (isStale) {
     setOpened(null);
     setTurn(turn + 1);

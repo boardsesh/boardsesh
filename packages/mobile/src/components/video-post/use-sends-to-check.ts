@@ -1,40 +1,40 @@
-import { useCallback, useState } from 'react';
-import { newestAttemptFirst, type Attempt } from '../../lib/attempts/types';
+import { useCallback, useMemo, useState } from 'react';
+import type { Attempt } from '../../lib/attempts/types';
 import { needsALook, type LookReason } from '../../lib/video-post/needs-a-look';
-import { sendSlot } from '../../lib/video-post/posted-sends';
+import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
+import { sameChoice } from '../../lib/video-post/batch-choice';
 
-/** One climb has one video, so of several the one filmed last goes up, as in Your videos. */
-const newestOf = (clips: readonly Attempt[]): Attempt | undefined => [...clips].sort(newestAttemptFirst).at(0);
-
-/** The video of a climb that goes up: the one that has a yes, or else the newest. */
-export function sendOf(slot: string | undefined, clips: readonly Attempt[], hasYes: (id: string) => boolean) {
-  const those = clips.filter((clip) => sendSlot(clip) === slot);
-  return those.find(({ id }) => hasYes(id)) ?? newestOf(those);
-}
-
-/**
- * Check the first choice for each climb. A replacement always opens its own page,
- * even when both videos were selected in the library.
- */
-export function useSendsToCheck(open: readonly Attempt[], alternateIds?: ReadonlySet<string>) {
-  const [ticked] = useState(() =>
-    [...new Set(open.map(sendSlot))].flatMap((slot) => {
-      const newest = sendOf(slot, open, () => false);
-      // Even if the selected newest file disappeared before the archive opened,
-      // its replacement must be seen and approved on its own page.
-      return newest && !alternateIds?.has(newest.id) ? [newest] : [];
-    }),
+/** Only a session has no previous selection. A replacement always opens its own page. */
+export function useSendsToCheck(open: readonly Attempt[], firstChoices?: ReadonlyMap<string, Attempt>) {
+  const [ticked, setTicked] = useState(() =>
+    [...sendsByClimb(open).values()].filter(
+      (clip) => !firstChoices || sameChoice(firstChoices.get(sendSlot(clip)), clip),
+    ),
   );
   const [reasons, setReasons] = useState<ReadonlyMap<string, readonly LookReason[]>>(new Map());
   /** Fine as they are, and not opened by hand since. */
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
-  const isOpen = new Set(open.map(({ id }) => id));
+  const unchanged = useMemo(() => {
+    const current = new Map(open.map((clip) => [clip.id, clip]));
+    const matches = new Set<string>();
+    for (const clip of ticked) {
+      const now = current.get(clip.id);
+      if (now && sameChoice(clip, now)) {
+        matches.add(clip.id);
+      }
+    }
+    return matches;
+  }, [open, ticked]);
+  // A check interrupted by a change must never restart behind an open editor.
+  if (unchanged.size !== ticked.length) {
+    setTicked(ticked.filter(({ id }) => unchanged.has(id)));
+  }
   return {
     /** The ones that nobody has an answer about yet. */
-    checking: ticked.filter(({ id }) => isOpen.has(id) && !reasons.has(id)),
-    isCleared: (id: string) => cleared.has(id),
+    checking: ticked.filter(({ id }) => unchanged.has(id) && !reasons.has(id)),
+    isCleared: (id: string) => unchanged.has(id) && cleared.has(id),
     // An alternate take never went through SendCheck. Its page still needs the local reminders.
-    reasonsOf: (clip: Attempt) => reasons.get(clip.id) ?? needsALook(clip),
+    reasonsOf: (clip: Attempt) => (unchanged.has(clip.id) && reasons.get(clip.id)) || needsALook(clip),
     answer: useCallback((id: string, why: readonly LookReason[]) => {
       setReasons((before) => new Map(before).set(id, why));
       if (why.length === 0) {

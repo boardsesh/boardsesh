@@ -1,18 +1,15 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
-import { sendSlot } from '../../../lib/video-post/posted-sends';
-import { sendOf } from '../use-sends-to-check';
-
-vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
+import { sendsByClimb, sendSlot } from '../../../lib/video-post/send-selection';
 
 it('has the send of a climb that was filmed last, and never one that only came in last', () => {
   const early = saved('early', { recordedAt: 10 });
   const late = saved('late', { recordedAt: 20 });
   const undated = saved('undated', { recordedAt: 90, undated: { sessionId: null } });
   const those = [undated, early, late];
-  const isNone = () => false;
-  expect(sendOf(sendSlot(early), those, isNone)).toBe(late);
-  expect(sendOf(sendSlot(early), those, (id) => id === 'undated')).toBe(undated);
-  expect(sendOf(sendSlot(early), [undated], isNone)).toBe(undated);
-  expect(sendOf('another climb', those, isNone)).toBeUndefined();
+  const slot = sendSlot(early);
+  expect(sendsByClimb(those).get(slot)).toBe(late);
+  expect(sendsByClimb(those, (id) => id === 'undated').get(slot)).toBe(undated);
+  expect(sendsByClimb([undated]).get(slot)).toBe(undated);
+  expect(sendsByClimb(those).get('another climb')).toBeUndefined();
 });

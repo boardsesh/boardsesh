@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withCropFor } from '@boardsesh/video-edit';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive } from '../../lib/attempts/use-archive';
 import { eligibleSend } from '../../lib/video-post/eligible-send';
-import { sendSlot } from '../../lib/video-post/posted-sends';
+import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
 import type { ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSavedClips } from '../attempts/use-saved-clips';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -19,7 +19,7 @@ import { sendEdit } from './send-draft';
 import { severalBar } from './several-bar';
 import { useClimbVideoAccess } from './use-climb-video-access';
 import { useLookWords } from './use-look-words';
-import { sendOf, useSendsToCheck } from './use-sends-to-check';
+import { useSendsToCheck } from './use-sends-to-check';
 import { useSendsToPost } from './use-sends-to-post';
 
 type PostSeveralProps = { id: string; several: SeveralDraft['several']; onClose: () => void };
@@ -83,20 +83,23 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   /** They opened a page from the list, so that is what its way back leads to. */
   const [isFromList, setFromList] = useState(false);
+  const videos = useMemo(() => open.filter(({ id }) => !leftOut.has(id)), [open, leftOut]);
   const { checking, isCleared, reasonsOf, answer, show } = useSendsToCheck(
-    open,
-    'ids' in several ? several.alternateIds : undefined,
+    videos,
+    'ids' in several ? several.firstChoices : undefined,
   );
   const lookWords = useLookWords();
 
-  const videos = open.filter(({ id }) => !leftOut.has(id));
   // Keep a climb in its first position even if its replacement is last in the draft.
-  const visible = new Set(videos.map(sendSlot));
+  const visible = sendsByClimb(videos, (id) => sends.chosenFor(id) !== null);
   const slots = [...new Set(clips.map(sendSlot))].filter((slot) => visible.has(slot));
-  const videoOf = (slot: string | undefined) => sendOf(slot, videos, (id) => sends.chosenFor(id) !== null);
+  const videoOf = (slot: string | undefined) => (slot === undefined ? undefined : visible.get(slot));
   /** One that was fine from the start gets a page after all when something is wrong with it by now. */
   const needsPage = (slot: string) => {
     const clip = videoOf(slot);
+    if (clip && sends.blocked(clip.id)) {
+      return false;
+    }
     return !clip || !isCleared(clip.id) || !isReady(clip.id) || problemOf(clip.id) !== null;
   };
   const steps = slots.filter(needsPage);
@@ -119,6 +122,10 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   const number = others.length + 1;
 
   const isChecking = checking.length > 0;
+  // Keep their current edit mounted if an earlier take starts needing a look.
+  if (!isChecking && !isList && page && page.id !== at) {
+    setAt(page.id);
+  }
   const isAllFine = !isChecking && slots.length > 0 && steps.length === 0;
   const hasAsked = useRef(false);
   useEffect(() => {
@@ -135,7 +142,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         return;
       }
       const edit = withCropFor(sendEdit(clip), clip);
-      answer(clip.id, approve({ ...checked.place, attempt: clip, edit }) ? [] : ['unsure']);
+      answer(clip.id, approve({ ...checked.place, attempt: clip, edit, isAutomatic: true }) ? [] : ['unsure']);
     },
     [approve, answer],
   );
@@ -175,12 +182,15 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     }
   };
   const leaveOut = (clip: Attempt) => {
+    if (isAsking) {
+      return;
+    }
     takeBack(clip.id);
     unfinished.current.delete(clip.id);
     setLeftOut((before) => new Set([...before, clip.id]));
     if (slots.length > 1 || alternatives.length > 0) {
       // Stay on this climb while it has another take, regardless of library order.
-      const replacement = sendOf(sendSlot(clip), alternatives, () => false);
+      const replacement = sendsByClimb(alternatives).get(sendSlot(clip));
       setAt((replacement ?? next ?? back)?.id ?? null);
     } else {
       onClose();
@@ -205,7 +215,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           archive={archive}
           sends={sends}
           clips={clips}
-          pageIds={new Set(videos.map(({ id }) => id))}
+          pageIds={new Set([...visible.values()].map(({ id }) => id))}
           unanswered={unanswered}
           hasChanges={hasChanges}
           onOpenPage={openFromList}
@@ -235,6 +245,9 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
       }
     };
     const postLabel = number > 1 ? t('yours.post', { number }) : t('post.post');
+    // A changed filing invalidates the approval. Keep the edit they made on this same video.
+    const previous = approved.find((send) => send.attempt.id === page.id && !send.isAutomatic);
+    const priorEdit = previous && { attempt: previous.attempt, edit: previous.edit, place: null };
     return (
       <PostSendPage
         key={page.id}
@@ -243,7 +256,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         step={slots.length > 1 || total > 1 ? { index: place + 1, total, onLeaveOut: () => leaveOut(page) } : null}
         approved={sends.chosenFor(page.id)}
         isLogGone={sends.isLogGone(page.id)}
-        unfinished={unfinished.current.get(page.id) ?? null}
+        unfinished={unfinished.current.get(page.id) ?? priorEdit ?? null}
         isPosting={isAsking}
         problem={problemOf(page.id)}
         onward={goesOnTo ? { kind: 'forward', label: t('yours.next') } : { kind: 'send', label: postLabel }}
