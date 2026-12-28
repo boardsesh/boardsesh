@@ -2,6 +2,7 @@ import { features, type PixelImage } from './features';
 import { projectGrid, type Point } from './grid';
 import { diffuseConfidence, glowFeatures } from './glow';
 import { projectHolds, type HoldMap } from './hold-map';
+import { diffuseModel } from './diffuse-model';
 import { glowModel } from './glow-model';
 import { model } from './model';
 import { predict } from './score';
@@ -48,6 +49,12 @@ export function automaticHolds(
 
 export type Lighting = 'glow' | 'point' | 'diffuse';
 
+const classifiers = {
+  glow: { model: glowModel, measure: glowFeatures },
+  point: { model, measure: features },
+  diffuse: { model: diffuseModel, measure: glowFeatures },
+};
+
 export function boardLighting(boardName: string): Lighting {
   if (boardName === 'soill') {
     return 'diffuse';
@@ -65,10 +72,10 @@ export function detectMapped(
   lighting: Lighting,
 ): Scan[] {
   validate(image);
+  const classifier = classifiers[lighting];
   return projectHolds(image.width, image.height, anchors, map, references).map((cell) => {
     const { holdId, name, x, y } = cell;
-    const prediction =
-      lighting === 'point' ? predict(model, features(image, cell)) : predict(glowModel, glowFeatures(image, cell));
+    const prediction = predict(classifier.model, classifier.measure(image, cell));
     const score = lighting === 'diffuse' ? Math.min(prediction, diffuseConfidence(image, cell)) : prediction;
     return { holdId, name, x, y, score };
   });

@@ -140,7 +140,7 @@ On the single-video **Which climb?** screen, tap **Find by board lights**. This 
 Pick the start, middle or end of a local video. Choose a frame where the board fills the picture. The [detector](../../ml/active-holds/README.md) scores individual positions on the phone.
 
 - **MoonBoard and Mini** use two visible rows. Tap the four outer LED holes clockwise from the top left. Use the hold centres in manual mode. The search ignores empty cells and holds from missing sets.
-- **Kilter Original and Homewall** have separate maps and catalogues. On Homewall, check the kit as well as the size. Tap the centres of the marked holds. **So iLL** also uses the glow classifier and checks brightness across the hold face.
+- **Kilter Original and Homewall** have separate maps and catalogues. On Homewall, check the kit as well as the size. Tap the centres of the marked holds. **So iLL** uses a separate classifier for light across the hold face.
 - **Tension Original** (Classic) uses the LED hole below each hold. On **Tension 2 Mirror** and **Tension 2 Spray**, tap the LED in each hold. Mirror and Spray have different placements. Choose the physical layout first. **Search mirrored** reverses a climb on Original or Mirror and is unavailable on Spray.
 - **Decoy, Touchstone, Grasshopper, Woods and Quantum** use the point-light detector. Tap the LED for each marked hold.
 - **Spray walls** use the current downloaded hold map. Choose the corresponding lights if fitted. On walls without lights, pick holds directly on the map. A reset or withdrawal can invalidate the wall.

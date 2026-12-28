@@ -1,6 +1,6 @@
 # Find lit holds in a board video
 
-The [shared detector](../../packages/shared/active-holds/src) scores one LED position at a time. One classifier looks for a compact point of light against its surroundings. A second classifier looks for the coloured light around a Kilter hold. Both were trained on linked photos. See the [video importer](../../docs/product/attempt-archive.md#finding-a-climb-by-its-lights) for supported boards and limitations. The climb catalogue is only used after detection. New climbs become searchable when the local catalogue updates.
+The [shared detector](../../packages/shared/active-holds/src) scores one position at a time. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The [video importer](../../docs/product/attempt-archive.md#finding-a-climb-by-its-lights) runs the appropriate classifier on the device after the climber aligns the board. Then it searches the local catalogue. New climbs become searchable when the catalogue updates.
 
 ## Try a photo offline
 
@@ -60,7 +60,15 @@ Use a separate geometry and catalogue for each layout, even where the dimensions
 | Tension 2 Mirror | 10 | point | `inset` | 5–8 |
 | Tension 2 Spray | 11 | point | `inset` | 5–8 |
 
-## Train and check a model
+## How the bundled models were trained
+
+The training run joined authorised preview images to climb placements by board, layout and climb ID. A link alone does not establish which lights are visible. After aligning a board, the trainer checks for agreement across several positions and masks uncertain positives. The reviewed unlit MoonBoard Mini was held out for a separate check. Training photos without a reliable alignment still contribute through a penalty for different scores under changes in exposure. Each training photo contributes to just one lighting type.
+
+The point and rim models each add 20 rectified units to a linear score. Their training also includes simulated LED measurements to represent small, bright sources. The face model uses regularised logistic regression with a separate brightness check. Only the coefficients and feature code are needed at inference. See the [private training report](https://github.com/boardsesh/boardsesh-science/tree/main/evidence/board-lights-2026-12-28) for the split, calibration procedure and per-layout results.
+
+The benchmark measures candidate retrieval on aligned stills. A board can support the picker even where there were few or no suitable examples of that layout. Evaluate on unseen video from each installation. Compression, tiny emitters, reflections, cropping and camera motion can affect results. Three high-scoring positions are required for automatic suggestions. Several reflections can still pass that gate. A climber always chooses the result.
+
+## Train and check a local baseline
 
 Prepare an array of entries in a private, ignored directory. Pixel coordinates refer to the upright image before resizing. Positions start at A1 = 1, K1 = 11 and A2 = 12. The Mini uses the same numbering. This schema example illustrates the format only.
 
@@ -77,7 +85,7 @@ Prepare an array of entries in a private, ignored directory. Pixel coordinates r
 }]
 ```
 
-For mapped samples, replace `rows`, `top` and `bottom` with `geometry`, `references` and `lighting` from the manifest map. Use placement IDs directly, including zero on Woods. Run the trainer separately for point lights and glow. Diffuse lighting uses the glow classifier with an extra brightness and contrast check across the hold face during validation and detection. MoonBoard entries default to point lighting.
+For mapped samples, replace `rows`, `top` and `bottom` with `geometry`, `references` and `lighting` from the manifest map. Use placement IDs directly, including zero on Woods. Run the trainer separately for `point`, `glow` and `diffuse`. MoonBoard entries default to point lighting.
 
 Use only authorised images. Treat the linked climb as a starting label. Review captions, mirrored footage, mixed routes and blocked positions. A board with no LEDs has `active: []` even if the post names a climb. Use `ignore` for uncertain positions. Keep related views of one video, gym or camera setup in the same split. The trainer rejects duplicate decoded images. Set aside separate `test` photos before adjusting features or the threshold.
 
@@ -86,4 +94,4 @@ vp exec tsx ml/active-holds/train.ts .boardsesh/private/cases.json > .boardsesh/
 vp test run --project active-holds --project active-holds-lab --reporter=agent
 ```
 
-The CLI prints coefficients to stdout and per-photo counts to stderr. Training uses class-weighted logistic regression. Both classifiers are prototypes. Evaluate new coefficients on unseen clips before replacing `model.ts` or `glow-model.ts` in `packages/shared/active-holds/src`. Tests with artificial lights verify how positions connect to the catalogue. Measure accuracy separately with real footage for each installation. The browser and trainer cap the longest dimension at 2048 pixels, while mobile requests a frame up to 1280 pixels. Video compression, tiny emitters, reflections, cropping and camera motion can all affect results. Three high-scoring positions are required for automatic suggestions. Several reflections can still pass that gate. A climber always chooses the result.
+The CLI fits a class-weighted logistic baseline on the supplied labels. It prints coefficients to stdout and per-photo counts to stderr. It omits the full training run's exposure pairs, residual layer and catalogue calibration. Compare candidates against the bundled models before replacing any weights. Tests with artificial lights verify how positions connect to the catalogue. The browser and local trainer cap the longest dimension at 2048 pixels. The catalogue training run and mobile use up to 1280 pixels.

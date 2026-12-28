@@ -45,15 +45,19 @@ const sample = z.union([
 ]);
 
 async function run(file: string) {
-  const entries = z.array(sample).parse(JSON.parse(await readFile(file, 'utf8')));
-  const glow = entries[0]?.lighting !== 'point';
+  const entries = z
+    .array(sample)
+    .min(1)
+    .parse(JSON.parse(await readFile(file, 'utf8')));
+  const { lighting } = entries[0];
+  const modelName = { point: 'model', glow: 'glowModel', diffuse: 'diffuseModel' }[lighting];
   const examples: Observation[] = [];
   const validation: (Observation & { ignored: boolean; cap: number })[][] = [];
   const seen = new Set<string>();
   for (const entry of entries) {
     const path = resolve(dirname(file), entry.image);
-    if ((entry.lighting !== 'point') !== glow) {
-      throw new Error('Train the two classifiers separately.');
+    if (entry.lighting !== lighting) {
+      throw new Error('Train each lighting type separately.');
     }
     const positions = entry.geometry ? new Set(entry.geometry.holdTargets.map((hold) => hold.id)) : null;
     if (
@@ -87,7 +91,7 @@ async function run(file: string) {
     const observations = grid.map((cell) => ({
       ignored: entry.ignore.includes(cell.holdId),
       cap: entry.lighting === 'diffuse' ? diffuseConfidence(image, cell) : 1,
-      vector: glow ? glowFeatures(image, cell) : features(image, cell),
+      vector: lighting === 'point' ? features(image, cell) : glowFeatures(image, cell),
       lit: entry.active.includes(cell.holdId),
     }));
     if (entry.split === 'train') {
@@ -111,7 +115,7 @@ async function run(file: string) {
     return { cells: measured.length, positives, hits, missed: positives - hits, extra: selected.length - hits, raw };
   };
   console.error({ trainingCells: examples.length, test: validation.map(counts) });
-  console.log((glow ? 'export const glowModel = ' : 'export const model = ') + JSON.stringify(model, null, 2) + ';');
+  console.log(`export const ${modelName} = ${JSON.stringify(model, null, 2)};`);
 }
 
 run(process.argv[2]).catch((error: unknown) => {
