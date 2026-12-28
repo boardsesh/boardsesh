@@ -9,16 +9,20 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryClimbRows } from '../../dev/stories/use-story-climb-rows';
 import { getCreateBoardHolds, parseSetIdsParam } from '../../lib/create-board-holds';
 import type { AttemptProject } from '../../lib/attempts/types';
-import { fitFrame, spotsOf, startLineUp } from '../../lib/which-climb/board-line-up';
+import { fitFrame, type LineUp } from '../../lib/which-climb/board-line-up';
 import { climbChoices, type ClimbChoice } from '../../lib/which-climb/climb-choices';
+import { cornerHolds } from '../../lib/which-climb/corner-holds';
 import { foundClimbs, suggestedClimbs, type WhichClimbItem } from '../../lib/which-climb/which-climb-list';
 import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { AskAngleView } from './AskAngle';
 import { BoardOverVideo, type HoldStep } from './holds/BoardOverVideo';
+import { CornerGuide } from './holds/CornerGuide';
 import { markLayers, toggleMark } from './holds/mark-layers';
+import { useLineUp } from './holds/use-line-up';
 import { VideoCard } from './VideoCard';
 import { WhichClimbView } from './WhichClimbView';
 
@@ -156,41 +160,56 @@ function AngleStory() {
 
 const drawn = getCreateBoardHolds({ ...STORY_BOARD, setIds: parseSetIdsParam(STORY_BOARD.setIds) });
 const STAGE = { width: 360, height: 480 };
+const FRAME_HEIGHT = STAGE.height / STAGE.width;
+/** From below and a bit from the left. */
+const LINED_UP: LineUp = {
+  board: drawn
+    ? cornerHolds(drawn, STORY_BOARD.boardName, STORY_BOARD.layoutId).choices.map(([outermost]) => outermost)
+    : [],
+  frame: [
+    [0.16, 0.2],
+    [0.8, 0.26],
+    [0.95, 1.15],
+    [0.06, 1.2],
+  ],
+};
 
 /** The board over a bare wall, because a story has no video. */
 function HoldsStory({ step }: { step: HoldStep }) {
   const [marks, setMarks] = useState<HoldsFilter>({});
-  const fit = useMemo(() => fitFrame(STAGE.width, STAGE.height, STAGE.height / STAGE.width), []);
-  const over = useMemo(() => {
-    if (!drawn) {
-      return null;
-    }
-    const { holdTargets: holds, boardWidth, boardHeight } = drawn;
-    const room = { spots: spotsOf(holds), boardWidth, boardHeight, frameHeight: STAGE.height / STAGE.width };
-    return { holds, room, opening: startLineUp(room) };
-  }, []);
+  const fit = useMemo(() => fitFrame(STAGE.width, STAGE.height, FRAME_HEIGHT), []);
+  const { onSpot, onLineUp, ...guide } = useLineUp(GARAGE, drawn, FRAME_HEIGHT);
+  const isLiningUp = step === 'lineUp';
   const layers = useMemo(
-    () => (over ? markLayers(over.holds, marks, buildHoldFilterOptions(STORY_BOARD.boardName)) : []),
-    [over, marks],
+    () => (drawn ? markLayers(drawn.holdTargets, marks, buildHoldFilterOptions(STORY_BOARD.boardName)) : []),
+    [marks],
   );
   return (
     <Page>
       <SheetTopBar title="Find by holds" leading={BACK} />
       <View style={styles.stage}>
-        {over ? (
+        {drawn ? (
           <BoardOverVideo
-            {...over}
             step={step}
             fit={fit}
+            frameHeight={FRAME_HEIGHT}
+            holds={drawn.holdTargets}
+            lineUp={isLiningUp ? guide.lineUp : LINED_UP}
             layers={layers}
             label="Your video, with the holds of Garage Board"
-            onLinedUp={noop}
+            onSpot={onSpot}
+            onLineUp={onLineUp}
             onHold={(hold) => setMarks((before) => toggleMark(before, hold, 'ANY', 'include'))}
           >
             <View style={styles.wall} />
           </BoardOverVideo>
         ) : null}
       </View>
+      {drawn && isLiningUp ? (
+        <View style={styles.guide}>
+          <CornerGuide board={drawn} {...guide} />
+        </View>
+      ) : null}
     </Page>
   );
 }
@@ -200,6 +219,7 @@ const styles = StyleSheet.create({
   /** Plywood. */
   wall: { flex: 1, backgroundColor: '#8A6F4E' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  guide: { paddingBottom: spacing[8] },
 });
 
 export default {

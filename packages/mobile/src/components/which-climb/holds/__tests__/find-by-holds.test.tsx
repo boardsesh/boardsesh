@@ -81,6 +81,18 @@ vi.mock('../../../SheetTopBar', async () => (await import('../../../../test/shee
 vi.mock('../../../video-player/StageSays', () => ({
   StageSays: ({ notice }: { notice: { words: string } }) => <p>{notice.words}</p>,
 }));
+vi.mock('react-native-svg', () => ({
+  default: ({ children }: { children?: ReactNode }) => <svg>{children}</svg>,
+  Path: () => null,
+  Circle: ({ cx, cy, stroke }: { cx: number; cy: number; stroke?: string }) => (
+    <circle cx={cx} cy={cy} data-testid={stroke ? 'to-tap' : 'tapped'} />
+  ),
+}));
+vi.mock('../../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
 vi.mock('../../../Text', async () => (await import('../../../video-post/__tests__/fake-native')).controls.Text);
 
 import { boardsAsBuilt } from '../../../../lib/which-climb/searched-boards';
@@ -111,6 +123,22 @@ const words = () => screen.getByTestId('holds-words').textContent;
 const next = () => screen.getByTestId<HTMLButtonElement>('sheet-top-bar-trailing');
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 const tap = (index: number) => act(() => over().onHold(over().holds[index].id));
+/** Where the four corners are in the picture, from the top left on. */
+const CORNERS = [
+  [0.1, 0.3],
+  [0.9, 0.3],
+  [0.9, 1.3],
+  [0.1, 1.3],
+] as const;
+const spot = ([x, y]: readonly [number, number]) => act(() => over().onSpot(x, y));
+const lineItUp = () => CORNERS.forEach(spot);
+/** Lines the board up and goes on to the holds. */
+const goMark = () => {
+  lineItUp();
+  fireEvent.click(next());
+};
+const toTap = () => screen.getByTestId('to-tap');
+const placeOf = (own: Element) => [Number(own.getAttribute('cx')), Number(own.getAttribute('cy'))];
 const isOn = (name: string) => screen.getByText(name).getAttribute('aria-checked');
 
 beforeEach(() => {
@@ -123,20 +151,61 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('finding a climb by the holds in the video', () => {
-  it('lines the board up first, over a picture that session replay never sees', () => {
+  it('asks for the corners first, over a picture that session replay never sees', () => {
     render(<Screen />);
     expect(isOn('Line up')).toBe('true');
-    expect(over().step).toBe('lineUp');
-    expect(over().room.frameHeight).toBeCloseTo(1920 / 1080);
+    expect(over().frameHeight).toBeCloseTo(1920 / 1080);
     expect(screen.getByTestId('masked').contains(screen.getByTestId('video'))).toBe(true);
+    const asked = CORNERS.map((corner) => {
+      expect([next().disabled, over().step]).toEqual([true, 'lineUp']);
+      const asks = [words(), placeOf(toTap())];
+      spot(corner);
+      return asks;
+    });
+    expect(asked.map(([said]) => said)).toEqual([
+      expect.stringContaining('top left'),
+      expect.stringContaining('top right'),
+      expect.stringContaining('bottom right'),
+      expect.stringContaining('bottom left'),
+    ]);
+    // What they tapped goes with the hold that the map showed.
+    expect(over().lineUp).toEqual({ board: asked.map(([, place]) => place), frame: CORNERS });
+    expect(screen.queryByTestId('to-tap')).toBeNull();
+    expect(words()).toMatch(/^Are the rings on the holds/);
     fireEvent.click(next());
     expect(over().step).toBe('mark');
     expect(next().disabled).toBe(true);
   });
 
+  it('asks for another hold when a corner isn’t in the picture', () => {
+    render(<Screen />);
+    const corner = placeOf(toTap());
+    press('I can’t see it');
+    const other = placeOf(toTap());
+    expect(other).not.toEqual(corner);
+    expect(words()).toContain('on the map');
+    spot(CORNERS[0]);
+    expect(over().lineUp.board).toEqual([other]);
+    // The next one starts at its own corner again.
+    expect(words()).toContain('top right');
+  });
+
+  it('doesn’t take a corner that can’t be right, and starts over when they want', () => {
+    render(<Screen />);
+    expect(screen.queryByText('Start over')).toBeNull();
+    spot(CORNERS[0]);
+    spot(CORNERS[0]);
+    expect(words()).toMatch(/^That doesn’t fit/);
+    expect(over().lineUp.frame).toHaveLength(1);
+    spot(CORNERS[1]);
+    expect([over().lineUp.frame.length, words()]).toEqual([2, expect.stringContaining('bottom right')]);
+    press('Start over');
+    expect([over().lineUp.frame.length, words()]).toEqual([0, expect.stringContaining('top left')]);
+  });
+
   it('counts the climbs with the holds they tap, and shows those', () => {
     render(<Screen />);
-    press('Mark holds');
+    goMark();
     tap(0);
     tap(5);
     const [first, second] = [over().holds[0].id, over().holds[5].id];
@@ -152,7 +221,7 @@ describe('finding a climb by the holds in the video', () => {
   it('says so when no climb has all of them, and has nothing to show', () => {
     app.count = 0;
     render(<Screen />);
-    press('Mark holds');
+    goMark();
     tap(0);
     expect(words()).toMatch(/^No climb/);
     expect(next().disabled).toBe(true);
@@ -161,7 +230,7 @@ describe('finding a climb by the holds in the video', () => {
   it.each([{ count: undefined }, { count: 0, isOld: true }])('can show them before the count is here: %o', (state) => {
     Object.assign(app, state);
     render(<Screen />);
-    press('Mark holds');
+    goMark();
     tap(0);
     expect([next().textContent, next().disabled, words()]).toEqual(['Show', false, '1 hold marked']);
   });
@@ -170,7 +239,7 @@ describe('finding a climb by the holds in the video', () => {
     // What the phone answers for such a search.
     Object.assign(app, { count: 0, isOffline: true });
     render(<Screen />);
-    press('Mark holds');
+    goMark();
     press('start');
     expect(words()).toMatch(/^No signal/);
     tap(0);
@@ -180,7 +249,7 @@ describe('finding a climb by the holds in the video', () => {
 
   it('starts over on another board, which has other holds', () => {
     render(<Screen />);
-    press('Mark holds');
+    goMark();
     tap(0);
     const before = over().holds;
     press('Cave');
@@ -189,22 +258,35 @@ describe('finding a climb by the holds in the video', () => {
 
   it('goes straight to marking in the next video from the same spot', () => {
     render(<Screen />);
-    const moved = { ...over().opening };
-    act(() => over().onLinedUp(moved));
+    lineItUp();
+    const [topLeft, ...others] = over().lineUp.frame;
+    const moved = { ...over().lineUp, frame: [[topLeft[0] + 0.02, topLeft[1]] as [number, number], ...others] };
+    act(() => over().onLineUp(moved));
+    expect(over().lineUp).toBe(moved);
     cleanup();
     render(<Screen video={{ uri: 'file:///next.mov' }} />);
-    expect([over().step, over().opening === moved]).toEqual(['mark', true]);
+    expect([over().step, over().lineUp === moved]).toEqual(['mark', true]);
     cleanup();
     render(<Screen video={{ uri: 'file:///wide.mov', width: 1920, height: 1080 }} />);
-    expect(over().step).toBe('lineUp');
+    expect([over().step, over().lineUp.frame]).toEqual(['lineUp', []]);
   });
 
-  it('keeps the line-up when the video has to be opened again', () => {
+  it('can line it up again, and has nothing to mark until that is done', () => {
+    render(<Screen />);
+    goMark();
+    press('Line up');
+    press('Start over');
+    expect([over().step, next().disabled]).toEqual(['lineUp', true]);
+    goMark();
+    expect(over().step).toBe('mark');
+  });
+
+  it('keeps the corners when the video has to be opened again', () => {
     const { rerender } = render(<Screen />);
-    const moved = { ...over().opening };
-    act(() => over().onLinedUp(moved));
+    spot(CORNERS[0]);
+    const { lineUp } = over();
     rerender(<Screen video={{ uri: 'file:///again.mov' }} />);
-    expect(over().opening).toBe(moved);
+    expect(over().lineUp).toBe(lineUp);
   });
 
   it('goes to another moment, and says when the phone can’t play it', () => {

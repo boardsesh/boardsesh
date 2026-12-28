@@ -35,7 +35,7 @@ export function VideoWithHolds({ uri, seconds, onBroke, ...board }: VideoWithHol
         : { width: layout.width, height: layout.height },
     );
   }, []);
-  const { frameHeight } = board.room;
+  const { frameHeight } = board;
   const fit = useMemo(() => fitFrame(stage.width, stage.height, frameHeight), [stage, frameHeight]);
 
   useEffect(() => {

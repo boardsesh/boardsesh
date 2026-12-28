@@ -18,11 +18,12 @@ function ofThisAccount() {
   return lineUps;
 }
 
-const keyOf = ({ boardName, layoutId, sizeId }: BoardConfig, frameHeight: number) =>
+/** The same for every video that the board can be in the same place of. */
+export const lineUpKey = ({ boardName, layoutId, sizeId }: BoardConfig, frameHeight: number) =>
   [boardName, layoutId, sizeId, frameHeight.toFixed(2)].join(':');
 
 export const rememberedLineUp = (board: BoardConfig, frameHeight: number) =>
-  ofThisAccount().get(keyOf(board, frameHeight));
+  ofThisAccount().get(lineUpKey(board, frameHeight));
 
 export const rememberLineUp = (board: BoardConfig, frameHeight: number, lineUp: LineUp) =>
-  void ofThisAccount().set(keyOf(board, frameHeight), lineUp);
+  void ofThisAccount().set(lineUpKey(board, frameHeight), lineUp);

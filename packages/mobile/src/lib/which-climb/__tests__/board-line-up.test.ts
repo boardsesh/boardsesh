@@ -3,16 +3,15 @@ import type { BoardHoldTarget } from '../../create-board-holds';
 import {
   fitFrame,
   holdAt,
+  isLinedUp,
+  isSound,
   moveHandle,
-  moveLineUp,
-  reseat,
+  NOT_LINED_UP,
   ringsPath,
   spotsInFrame,
   spotsOf,
-  startLineUp,
   zoomedFit,
   type LineUp,
-  type LineUpRoom,
 } from '../board-line-up';
 
 /** A wall of 11 by 11 holds, 1000 by 1000. */
@@ -24,7 +23,7 @@ const holds: BoardHoldTarget[] = Array.from({ length: 121 }, (_none, id) => ({
 }));
 const spots = spotsOf(holds);
 /** An upright video. */
-const room: LineUpRoom = { spots, boardWidth: 1000, boardHeight: 1000, frameHeight: 16 / 9 };
+const frameHeight = 16 / 9;
 const wholeBoard: LineUp['board'] = [
   [0, 0],
   [1000, 0],
@@ -51,11 +50,7 @@ const closeUp: LineUp = {
     [-0.5, 1.9],
   ],
 };
-const still = { across: 0, down: 0, scale: 1, turn: 0, x: 0.5, y: 0.9 };
-
 const at = (lineUp: LineUp, id: number) => spotsInFrame(lineUp, spots).slice(id * 3, id * 3 + 3);
-const expectSame = (one: LineUp, other: LineUp) =>
-  spotsInFrame(one, spots).forEach((entry, index) => expect(entry).toBeCloseTo(spotsInFrame(other, spots)[index], 6));
 
 describe('a board in a video', () => {
   it('has every corner where its handle is, and the far side smaller', () => {
@@ -66,34 +61,32 @@ describe('a board in a video', () => {
     expect(at(steep, 5)[2]).toBeLessThan(at(steep, 115)[2]);
   });
 
-  it('starts straight on in the middle, all of it in the frame', () => {
-    const start = startLineUp(room);
-    expect(at(start, 60)).toEqual([expect.closeTo(0.5), expect.closeTo(8 / 9), expect.closeTo(0.018)]);
-    expect(start.frame).toEqual([
-      [expect.closeTo(0.05), expect.closeTo(8 / 9 - 0.45)],
-      [expect.closeTo(0.95), expect.closeTo(8 / 9 - 0.45)],
-      [expect.closeTo(0.95), expect.closeTo(8 / 9 + 0.45)],
-      [expect.closeTo(0.05), expect.closeTo(8 / 9 + 0.45)],
-    ]);
-  });
-
-  it('gets its handles back in view when it is cut off, and stays where it is', () => {
-    const seated = reseat(closeUp, room);
-    seated.frame.forEach(([x, y]) => {
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(1);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(room.frameHeight);
+  it('is nowhere until all four corners are there', () => {
+    const three: LineUp = { board: steep.board.slice(0, 3), frame: steep.frame.slice(0, 3) };
+    [NOT_LINED_UP, three].forEach((some) => {
+      expect(isLinedUp(some)).toBe(false);
+      expect(spotsInFrame(some, spots)).toEqual([]);
+      expect(ringsPath(some, spots, { left: 0, top: 0, scale: 300 }, { width: 300, height: 533 })).toBe('');
+      expect(holdAt(some, holds, spots, { x: 0.3, y: 0.4, reach: 1 })).toBeNull();
     });
-    expect(seated.board).not.toEqual(closeUp.board);
-    expectSame(seated, closeUp);
-    expectSame(reseat(steep, room), steep);
+    expect(isLinedUp(steep)).toBe(true);
+  });
+});
+
+describe('the corners they tap', () => {
+  const [topLeft, topRight, bottomRight, bottomLeft] = steep.frame;
+
+  it('are fine one by one, as long as they go around', () => {
+    [1, 2, 3, 4].forEach((count) => expect(isSound(steep.frame.slice(0, count), 1)).toBe(true));
   });
 
-  it('keeps its handles when too little of it is in view to hang on to', () => {
-    const oneRow = { ...room, spots: spots.slice(0, 33) };
-    expect(reseat(steep, oneRow)).toBe(steep);
-    expect(reseat(steep, { ...room, spots: [] })).toBe(steep);
+  it('can’t be the same spot twice, the wrong way round, crossed over or on one line', () => {
+    expect(isSound([topLeft, [topLeft[0] + 0.01, topLeft[1]]], 1)).toBe(false);
+    expect(isSound([topRight, topLeft, bottomLeft], 1)).toBe(false);
+    expect(isSound([topLeft, topRight, bottomLeft, bottomRight], 1)).toBe(false);
+    expect(isSound([topLeft, topRight, bottomRight, [0.31, 0.41]], 1)).toBe(false);
+    expect(isSound([[0, 0], [0.5, 0], [1, 0], bottomLeft], 1)).toBe(false);
+    expect(isSound([topLeft, topRight, [Number.NaN, 1]], 1)).toBe(false);
   });
 });
 
@@ -107,30 +100,20 @@ describe('the room for the video', () => {
   });
 });
 
-describe('moving it', () => {
-  it('goes along, grows and turns around the fingers', () => {
-    const moved = moveLineUp(steep, { ...still, across: 0.1, down: -0.05 }, room.frameHeight);
-    expect(at(moved, 0).slice(0, 2)).toEqual([expect.closeTo(0.4), expect.closeTo(0.35)]);
-    const grown = moveLineUp(steep, { ...still, scale: 1.1, x: 0.3, y: 0.4 }, room.frameHeight);
-    expect(at(grown, 0).slice(0, 2)).toEqual([expect.closeTo(0.3), expect.closeTo(0.4)]);
-    expect(at(grown, 10)[0]).toBeCloseTo(0.3 + 0.44);
-    const turned = moveLineUp(steep, { ...still, turn: Math.PI / 2, x: 0.5, y: 0.85 }, room.frameHeight);
-    expect(at(turned, 10).slice(0, 2)).toEqual([expect.closeTo(0.85), expect.closeTo(1.05)]);
+describe('moving a corner', () => {
+  it('stays in the frame, and two of them can move before the others are there', () => {
+    expect(moveHandle(steep, 2, 1.4, 9, frameHeight).frame[2]).toEqual([1, frameHeight]);
+    const two: LineUp = { board: steep.board.slice(0, 2), frame: steep.frame.slice(0, 2) };
+    expect(moveHandle(two, 0, 0.2, 0.3, frameHeight).frame).toEqual([[0.2, 0.3], steep.frame[1]]);
   });
 
-  it('never leaves the frame altogether, grows out of reach or shrinks to nothing', () => {
-    const gone = moveLineUp(steep, { ...still, across: 9, down: -9 }, room.frameHeight);
-    const middle = gone.frame.reduce(([x, y], corner) => [x + corner[0] / 4, y + corner[1] / 4], [0, 0]);
-    expect(middle).toEqual([expect.closeTo(1), expect.closeTo(0)]);
-    expect(moveLineUp(steep, { ...still, scale: 100 }, room.frameHeight)).toBe(steep);
-    expect(moveLineUp(steep, { ...still, scale: 0.001 }, room.frameHeight)).toBe(steep);
-    expect(moveLineUp(steep, { ...still, across: Number.NaN }, room.frameHeight)).toBe(steep);
-  });
-
-  it('takes a handle along, but not across the others', () => {
-    expect(at(moveHandle(steep, 1, 0.8, 0.45), 10).slice(0, 2)).toEqual([expect.closeTo(0.8), expect.closeTo(0.45)]);
-    expect(moveHandle(steep, 1, 0.1, 1.5)).toBe(steep);
-    expect(moveHandle(steep, 1, 0.3, 0.4)).toBe(steep);
+  it('takes the board along, but not across the others', () => {
+    expect(at(moveHandle(steep, 1, 0.8, 0.45, frameHeight), 10).slice(0, 2)).toEqual([
+      expect.closeTo(0.8),
+      expect.closeTo(0.45),
+    ]);
+    expect(moveHandle(steep, 1, 0.1, 1.5, frameHeight)).toBe(steep);
+    expect(moveHandle(steep, 1, 0.3, 0.4, frameHeight)).toBe(steep);
   });
 });
 

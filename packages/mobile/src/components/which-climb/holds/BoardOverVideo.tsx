@@ -5,20 +5,12 @@ import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture
 import Animated, { runOnJS, useSharedValue } from 'react-native-reanimated';
 import Svg from 'react-native-svg';
 import type { BoardHoldTarget } from '../../../lib/create-board-holds';
-import {
-  holdAt,
-  reseat,
-  zoomedFit,
-  type Fit,
-  type LineUp,
-  type LineUpRoom,
-} from '../../../lib/which-climb/board-line-up';
+import { holdAt, isLinedUp, spotsOf, zoomedFit, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { storyColors } from '../../story-player/story-palette';
 import { useSprayPhotoViewport } from '../../spray-wall/use-spray-photo-viewport';
 import { LineUpHandle } from './LineUpHandle';
 import type { MarkLayer } from './mark-layers';
 import { Rings } from './Rings';
-import { useLineUpGesture } from './use-line-up-gesture';
 
 /** Half a fingertip, in points. */
 const REACH = 22;
@@ -33,80 +25,87 @@ export type HoldStep = 'lineUp' | 'mark';
 export type BoardOverVideoProps = {
   step: HoldStep;
   fit: Fit;
+  /** How high the frame is when it is 1 wide. */
+  frameHeight: number;
   holds: readonly BoardHoldTarget[];
-  room: LineUpRoom;
-  /** Where the board is when this opens, or when another board takes its place. */
-  opening: LineUp;
+  /** The corners that they tapped so far. The board is there once it has all four. */
+  lineUp: LineUp;
   layers: readonly MarkLayer[];
   label: string;
-  onLinedUp: (lineUp: LineUp) => void;
+  /** A tap somewhere in the frame, while lining up. */
+  onSpot: (x: number, y: number) => void;
+  /** A corner went to another spot. */
+  onLineUp: (lineUp: LineUp) => void;
   onHold: (holdId: number) => void;
   /** The video. */
   children: ReactNode;
 };
 
 /**
- * The holds of a board, drawn where they are in the video. While lining up, fingers move the board and the video
- * stays put. While marking it is the other way round: fingers zoom in on the video, the board goes along, and a tap
- * marks a hold.
+ * The holds of a board, drawn where they are in the video. Fingers zoom in on the video and move it, and the board
+ * goes along. While lining up, a tap says where a corner of the board is. While marking, it marks a hold.
  */
 export function BoardOverVideo({
   step,
   fit,
+  frameHeight,
   holds,
-  room,
-  opening,
+  lineUp,
   layers,
   label,
-  onLinedUp,
+  onSpot,
+  onLineUp,
   onHold,
   children,
 }: BoardOverVideoProps) {
   const { t } = useTranslation('boards');
   const isLiningUp = step === 'lineUp';
-  const lineUp = useSharedValue(opening);
-  const shown = useRef(opening);
+  /** Goes along with the finger on a corner. `lineUp` hears of it when that lets go. */
+  const moving = useSharedValue(lineUp);
   useLayoutEffect(() => {
-    if (shown.current !== opening) {
-      shown.current = opening;
-      lineUp.value = opening;
-    }
-  }, [opening, lineUp]);
+    moving.value = lineUp;
+  }, [lineUp, moving]);
 
-  const viewport = useSprayPhotoViewport(fit.width, fit.height);
-  const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, resetViewport } = viewport;
-  useEffect(() => {
-    // The handles are for the whole picture.
-    if (isLiningUp) {
-      resetViewport();
-    }
-  }, [isLiningUp, resetViewport]);
-
-  const settle = useCallback(() => {
-    'worklet';
-    lineUp.value = reseat(lineUp.value, room);
-    runOnJS(onLinedUp)(lineUp.value);
-  }, [lineUp, room, onLinedUp]);
   const topLeft = useRef<GestureType | undefined>(undefined);
   const topRight = useRef<GestureType | undefined>(undefined);
   const bottomRight = useRef<GestureType | undefined>(undefined);
   const bottomLeft = useRef<GestureType | undefined>(undefined);
   const handles = useMemo(() => [topLeft, topRight, bottomRight, bottomLeft], []);
-  const lineUpGesture = useLineUpGesture(lineUp, fit, room.frameHeight, handles, settle);
+  const viewport = useSprayPhotoViewport(fit.width, fit.height, undefined, true, handles);
+  const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, resetViewport } = viewport;
+  const isThere = isLinedUp(lineUp);
+  const wasThere = useRef(isThere);
+  useEffect(() => {
+    // They tapped the last corner from close by. Now they have to see whether all of it is right.
+    if (isThere && !wasThere.current) {
+      resetViewport();
+    }
+    wasThere.current = isThere;
+  }, [isThere, resetViewport]);
 
-  const mark = useCallback(
-    (x: number, y: number, zoomedIn: number, movedX: number, movedY: number) => {
+  const settle = useCallback(() => {
+    'worklet';
+    runOnJS(onLineUp)(moving.value);
+  }, [moving, onLineUp]);
+
+  const spots = useMemo(() => spotsOf(holds), [holds]);
+  const touch = useCallback(
+    (screenX: number, screenY: number, zoomedIn: number, movedX: number, movedY: number) => {
       const { left, top, scale } = zoomedFit(fit, zoomedIn, movedX, movedY);
-      const touched = { x: (x - left) / scale, y: (y - top) / scale, reach: REACH / scale };
-      const hold = holdAt(lineUp.get(), holds, room.spots, touched);
-      if (hold !== null) {
-        onHold(hold);
+      const [x, y] = [(screenX - left) / scale, (screenY - top) / scale];
+      if (!isLiningUp) {
+        const hold = holdAt(moving.get(), holds, spots, { x, y, reach: REACH / scale });
+        if (hold !== null) {
+          onHold(hold);
+        }
+      } else if (x >= 0 && x <= 1 && y >= 0 && y <= frameHeight) {
+        onSpot(x, y);
       }
     },
-    [fit, lineUp, holds, room, onHold],
+    [fit, isLiningUp, moving, holds, spots, frameHeight, onHold, onSpot],
   );
   const isTap = useSharedValue(false);
-  const markGesture = useMemo(
+  const gesture = useMemo(
     () =>
       Gesture.Simultaneous(
         viewportGesture,
@@ -123,11 +122,11 @@ export function BoardOverVideo({
           })
           .onEnd(({ x, y }, isDone) => {
             if (isDone && isTap.value && !isPinching.value) {
-              runOnJS(mark)(x, y, zoom.value, panX.value, panY.value);
+              runOnJS(touch)(x, y, zoom.value, panX.value, panY.value);
             }
           }),
       ),
-    [viewportGesture, mark, isTap, isPinching, zoom, panX, panY],
+    [viewportGesture, touch, isTap, isPinching, zoom, panX, panY],
   );
 
   const labels = [
@@ -136,12 +135,11 @@ export function BoardOverVideo({
     t('sprayWizard.anchors.cornerBottomRight'),
     t('sprayWizard.anchors.cornerBottomLeft'),
   ];
-  const { spots } = room;
   const dots = useMemo(() => spots.map((entry, at) => (at % 3 === 2 ? entry * SMALLER : entry)), [spots]);
   const { width, height } = fit;
-  const followed = { lineUp, fit, zoom, panX, panY };
+  const followed = { lineUp: moving, fit, zoom, panX, panY };
   return (
-    <GestureDetector gesture={isLiningUp ? lineUpGesture : markGesture}>
+    <GestureDetector gesture={gesture}>
       <View style={[styles.stage, { width, height }]} collapsable={false} testID="board-over-video">
         <Animated.View
           style={[StyleSheet.absoluteFill, imageTransform]}
@@ -183,8 +181,13 @@ export function BoardOverVideo({
                 key={labels[index]}
                 index={index}
                 label={labels[index]}
-                lineUp={lineUp}
+                lineUp={moving}
                 fit={fit}
+                frameHeight={frameHeight}
+                isThere={index < lineUp.frame.length}
+                zoom={zoom}
+                panX={panX}
+                panY={panY}
                 gestureRef={gestureRef}
                 settle={settle}
               />

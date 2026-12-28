@@ -2,24 +2,43 @@ import { useMemo, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { moveHandle, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
+import { moveHandle, zoomedFit, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { storyColors } from '../../story-player/story-palette';
+import type { Zoomed } from './Rings';
 
 const TARGET = 48;
 const KNOB = 28;
 
-type LineUpHandleProps = {
+type LineUpHandleProps = Zoomed & {
   index: number;
   label: string;
   lineUp: SharedValue<LineUp>;
   fit: Fit;
+  frameHeight: number;
+  /** They tapped this corner. Before that it isn't anywhere. */
+  isThere: boolean;
   gestureRef: RefObject<GestureType | undefined>;
   settle: () => void;
 };
 
-/** Holds one spot of the board against the video. Moving one of the four changes the perspective. */
-export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: LineUpHandleProps) {
-  const { left, top, scale } = fit;
+/**
+ * Holds one corner of the board where they tapped it in the video, and a finger can still put it right. All four are
+ * always there, because the gesture that moves the video has to know the ones it waits for from the start.
+ */
+export function LineUpHandle({
+  index,
+  label,
+  lineUp,
+  fit,
+  frameHeight,
+  isThere,
+  zoom,
+  panX,
+  panY,
+  gestureRef,
+  settle,
+}: LineUpHandleProps) {
+  const { scale } = fit;
   const start = useSharedValue({ x: 0, y: 0 });
   const hasMoved = useSharedValue(false);
   const gesture = useMemo(
@@ -28,6 +47,7 @@ export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: 
         .withRef(gestureRef)
         .maxPointers(1)
         .minDistance(0)
+        .enabled(isThere)
         .onBegin(() => {
           const [x, y] = lineUp.value.frame[index];
           start.value = { x, y };
@@ -35,7 +55,9 @@ export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: 
         })
         .onUpdate(({ translationX, translationY }) => {
           const { x, y } = start.value;
-          lineUp.value = moveHandle(lineUp.value, index, x + translationX / scale, y + translationY / scale);
+          const points = scale * zoom.value;
+          const [toX, toY] = [x + translationX / points, y + translationY / points];
+          lineUp.value = moveHandle(lineUp.value, index, toX, toY, frameHeight);
           hasMoved.value = true;
         })
         .onFinalize(() => {
@@ -43,19 +65,26 @@ export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: 
             settle();
           }
         }),
-    [gestureRef, lineUp, index, scale, settle, start, hasMoved],
+    [gestureRef, isThere, lineUp, index, scale, zoom, frameHeight, settle, start, hasMoved],
   );
   const place = useAnimatedStyle(() => {
-    const [x, y] = lineUp.value.frame[index];
-    return {
-      transform: [{ translateX: left + x * scale - TARGET / 2 }, { translateY: top + y * scale - TARGET / 2 }],
-    };
-  }, [lineUp, index, left, top, scale]);
+    const own = lineUp.value.frame.at(index);
+    if (!own) {
+      return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
+    }
+    const placed = zoomedFit(fit, zoom.value, panX.value, panY.value);
+    const x = placed.left + own[0] * placed.scale - TARGET / 2;
+    const y = placed.top + own[1] * placed.scale - TARGET / 2;
+    return { opacity: 1, transform: [{ translateX: x }, { translateY: y }] };
+  }, [lineUp, index, fit, zoom, panX, panY]);
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
         style={[styles.target, place]}
-        accessible
+        pointerEvents={isThere ? 'auto' : 'none'}
+        accessible={isThere}
+        accessibilityElementsHidden={!isThere}
+        importantForAccessibility={isThere ? 'yes' : 'no-hide-descendants'}
         accessibilityRole="image"
         accessibilityLabel={label}
         testID="line-up-handle"

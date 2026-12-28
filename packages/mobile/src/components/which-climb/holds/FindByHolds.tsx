@@ -10,9 +10,9 @@ import { useSearchClimbsCount } from '../../../lib/graphql/hooks';
 import { hapticSelection } from '../../../lib/haptics';
 import { useHoldColorOverrides } from '../../../lib/hold-color-overrides';
 import { useSprayWallToken } from '../../../lib/spray/use-spray-wall-token';
-import { spotsOf, startLineUp, type LineUp } from '../../../lib/which-climb/board-line-up';
+import { isLinedUp } from '../../../lib/which-climb/board-line-up';
 import { boardSearch } from '../../../lib/which-climb/board-search';
-import { rememberedLineUp, rememberLineUp } from '../../../lib/which-climb/line-up-memory';
+import { rememberedLineUp } from '../../../lib/which-climb/line-up-memory';
 import { boardsWithHolds, needsSignal, type MarkedHolds } from '../../../lib/which-climb/marked-holds';
 import type { SearchedBoard } from '../../../lib/which-climb/searched-boards';
 import { spacing } from '../../../theme/tokens';
@@ -26,7 +26,9 @@ import { StageSays } from '../../video-player/StageSays';
 import type { StageNotice } from '../../video-player/WatchStage';
 import type { HoldSteps } from '../use-hold-search';
 import type { HoldStep } from './BoardOverVideo';
+import { CornerGuide } from './CornerGuide';
 import { markLayers, toggleMark } from './mark-layers';
+import { useLineUp } from './use-line-up';
 import { VideoWithHolds } from './VideoWithHolds';
 
 /** Upright, for a video that nobody knows the shape of. */
@@ -65,8 +67,8 @@ function useClimbCount(draft: MarkedHolds, isOn: boolean) {
 }
 
 /**
- * Finds the climb of a video by the holds that are lit in it. First the holds of the board go over the ones in the
- * picture, by hand. Then a tap on each lit one narrows the climbs down.
+ * Finds the climb of a video by the holds that are lit in it. First they tap the corners of the board in the picture,
+ * and the other holds go over the real ones. Then a tap on each lit one narrows the climbs down.
  */
 export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: HoldSteps & { video: HoldsVideo }) {
   const { t } = useTranslation('video');
@@ -76,33 +78,16 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
   const { boardName } = board.config;
   const drawn = useBoardHolds(board);
   const frameHeight = video.width > 0 && video.height > 0 ? video.height / video.width : USUAL_SHAPE;
-  const [step, setStep] = useState<HoldStep>(() => (rememberedLineUp(board.config, frameHeight) ? 'mark' : 'lineUp'));
+  const [chosenStep, setStep] = useState<HoldStep>(() =>
+    rememberedLineUp(board.config, frameHeight) ? 'mark' : 'lineUp',
+  );
   const [type, setType] = useState<HoldFilterType>('ANY');
   const [mode, setMode] = useState<HoldFilterMode>('include');
 
-  const room = useMemo(
-    () =>
-      drawn && {
-        spots: spotsOf(drawn.holdTargets),
-        boardWidth: drawn.boardWidth,
-        boardHeight: drawn.boardHeight,
-        frameHeight,
-      },
-    [drawn, frameHeight],
-  );
-  /** The board as it goes over the video, and where it starts. */
-  const over = useMemo(
-    () =>
-      drawn &&
-      room && {
-        holds: drawn.holdTargets,
-        room,
-        opening: rememberedLineUp(board.config, frameHeight) ?? startLineUp(room),
-      },
-    // Another file gets a player of its own, and the board goes where it was over the last one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [drawn, room, board, frameHeight, video.uri],
-  );
+  const { onSpot, onLineUp, ...guide } = useLineUp(board, drawn, frameHeight);
+  const { lineUp } = guide;
+  const canMark = isLinedUp(lineUp);
+  const step = canMark ? chosenStep : 'lineUp';
   const { overrides } = useHoldColorOverrides();
   const layers = useMemo(
     () => (drawn ? markLayers(drawn.holdTargets, marks, buildHoldFilterOptions(boardName, overrides)) : []),
@@ -113,10 +98,6 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
   const isOutOfReach = isOffline && needsSignal(marks);
   const count = useClimbCount(draft, markCount > 0 && !isOutOfReach);
 
-  const onLinedUp = useCallback(
-    (lineUp: LineUp) => rememberLineUp(board.config, frameHeight, lineUp),
-    [board, frameHeight],
-  );
   const onHold = useCallback(
     (holdId: number) => {
       hapticSelection();
@@ -142,9 +123,6 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
     [t],
   );
   const words = () => {
-    if (!isMarking) {
-      return t('holds.lineUpHint');
-    }
     if (isOutOfReach || (isOffline && type !== 'ANY')) {
       return t('holds.offline');
     }
@@ -169,7 +147,13 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
                 disabled: markCount === 0 || count === 0 || isOutOfReach,
                 testID: 'holds-show',
               }
-            : { label: t('holds.next'), kind: 'forward', onPress: () => setStep('mark'), testID: 'holds-next' }
+            : {
+                label: t('holds.next'),
+                kind: 'forward',
+                onPress: () => setStep('mark'),
+                disabled: !canMark,
+                testID: 'holds-next',
+              }
         }
       />
       <View style={styles.steps}>
@@ -178,6 +162,7 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
             options={steps}
             selectedKey={step}
             onSelect={setStep}
+            disabledKeys={canMark ? undefined : NOT_YET}
             accessibilityLabel={t('holds.steps')}
           />
         </View>
@@ -191,17 +176,20 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
           />
         ) : null}
       </View>
-      {video.uri !== null && over ? (
+      {video.uri !== null && drawn ? (
         <VideoWithHolds
           key={video.uri}
           uri={video.uri}
           seconds={video.seconds}
           onBroke={video.onBroke}
           step={step}
-          {...over}
+          frameHeight={frameHeight}
+          holds={drawn.holdTargets}
+          lineUp={lineUp}
           layers={layers}
           label={t('holds.stage', { board: board.name })}
-          onLinedUp={onLinedUp}
+          onSpot={onSpot}
+          onLineUp={onLineUp}
           onHold={onHold}
         />
       ) : (
@@ -209,31 +197,37 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
           {video.notice ? <StageSays notice={video.notice} /> : <ActivityIndicator style={styles.grow} />}
         </View>
       )}
-      <Text
-        variant="footnote"
-        color={storyColors.secondaryLabel}
-        style={styles.words}
-        accessibilityLiveRegion="polite"
-        testID="holds-words"
-      >
-        {words()}
-      </Text>
       {isMarking ? (
-        <HoldFilterPicker
-          boardName={boardName}
-          selectedType={type}
-          onSelectType={setType}
-          applyMode={mode}
-          onApplyModeChange={setMode}
-        />
+        <>
+          <Text
+            variant="footnote"
+            color={storyColors.secondaryLabel}
+            style={styles.words}
+            accessibilityLiveRegion="polite"
+            testID="holds-words"
+          >
+            {words()}
+          </Text>
+          <HoldFilterPicker
+            boardName={boardName}
+            selectedType={type}
+            onSelectType={setType}
+            applyMode={mode}
+            onApplyModeChange={setMode}
+          />
+        </>
       ) : (
-        <View style={{ height: bottom + spacing[4] }} />
+        <View style={{ paddingBottom: bottom + spacing[2] }}>
+          {drawn && video.uri !== null ? <CornerGuide board={drawn} {...guide} /> : null}
+        </View>
       )}
     </View>
   );
 }
 
 const BOARD_WIDTH = 140;
+/** Without the corners nobody knows which hold a tap is on. */
+const NOT_YET: ReadonlySet<HoldStep> = new Set(['mark']);
 const styles = StyleSheet.create({
   page: { flex: 1, gap: spacing[2] },
   steps: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing[4] },

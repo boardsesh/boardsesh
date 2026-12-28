@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Handler = (event: Record<string, number>, isDone?: boolean) => void;
 type Recorded = { kind: string; handlers: Record<string, Handler> };
 const { touch } = vi.hoisted(() => ({
-  touch: { given: [] as unknown[], zoom: { value: 1 }, isPinching: { value: false } },
+  touch: { given: [] as unknown[], zoom: { value: 1 }, isPinching: { value: false }, reset: vi.fn() },
 }));
 
 vi.mock('react-native', async () => (await import('../../../video-post/__tests__/fake-native')).reactNative);
@@ -52,8 +52,6 @@ vi.mock('react-native-gesture-handler', () => {
   return {
     Gesture: {
       Pan: () => make('pan'),
-      Pinch: () => make('pinch'),
-      Rotation: () => make('turn'),
       Tap: () => make('tap'),
       Simultaneous: (...gestures: unknown[]) => gestures,
     },
@@ -65,16 +63,15 @@ vi.mock('react-native-gesture-handler', () => {
 });
 vi.mock('../../../spray-wall/use-spray-photo-viewport', () => {
   const still = { value: 0 };
-  const viewport = { panX: still, panY: still, viewportGesture: null, imageTransform: {}, resetViewport: vi.fn() };
+  const viewport = { panX: still, panY: still, viewportGesture: null, imageTransform: {}, resetViewport: touch.reset };
   return { useSprayPhotoViewport: () => ({ ...viewport, zoom: touch.zoom, isPinching: touch.isPinching }) };
 });
 
 import {
   fitFrame,
-  moveLineUp,
+  NOT_LINED_UP,
   spotsInFrame,
   spotsOf,
-  startLineUp,
   zoomedFit,
   type LineUp,
 } from '../../../../lib/which-climb/board-line-up';
@@ -86,10 +83,19 @@ const holds = Array.from({ length: 25 }, (_none, id) => ({
   cy: Math.floor(id / 5) * 100,
   r: 20,
 }));
-const room = { spots: spotsOf(holds), boardWidth: 400, boardHeight: 400, frameHeight: 1.5 };
-const fit = fitFrame(300, 600, 1.5);
-const opening = startLineUp(room);
-const onLinedUp = vi.fn<(lineUp: LineUp) => void>();
+const spots = spotsOf(holds);
+const frameHeight = 1.5;
+const fit = fitFrame(300, 600, frameHeight);
+const square = (left: number, top: number, side: number): LineUp['board'] => [
+  [left, top],
+  [left + side, top],
+  [left + side, top + side],
+  [left, top + side],
+];
+const lineUp: LineUp = { board: square(0, 0, 400), frame: square(0.1, 0.3, 0.8) };
+const firstTwo: LineUp = { board: lineUp.board.slice(0, 2), frame: lineUp.frame.slice(0, 2) };
+const onLineUp = vi.fn<(lineUp: LineUp) => void>();
+const onSpot = vi.fn();
 const onHold = vi.fn();
 
 const draw = (changes: Partial<BoardOverVideoProps> = {}) => (
@@ -97,24 +103,32 @@ const draw = (changes: Partial<BoardOverVideoProps> = {}) => (
     step="lineUp"
     fit={fit}
     holds={holds}
-    room={room}
-    opening={opening}
+    frameHeight={frameHeight}
+    lineUp={lineUp}
     layers={[]}
     label="Your video"
-    onLinedUp={onLinedUp}
+    onSpot={onSpot}
+    onLineUp={onLineUp}
     onHold={onHold}
     {...changes}
   >
     <i data-testid="video" />
   </BoardOverVideo>
 );
-/** The gesture of this kind that was given last. The board's own has several, a handle's is by itself. */
-const gesture = (kind: string) => (touch.given.flat(3) as (Recorded | null)[]).findLast((own) => own?.kind === kind)!;
-const boardMove = (kind: string) =>
-  (touch.given.filter(Array.isArray).at(-1) as Recorded[]).find((own) => own.kind === kind)!;
+const all = () => touch.given.flat(3) as (Recorded | null)[];
+/** The gesture of this kind that was given last. */
+const gesture = (kind: string) => all().findLast((own) => own?.kind === kind)!;
+/** A quick touch with this many fingers. */
+const tap = (at: { x: number; y: number }, fingers = 1) =>
+  act(() => {
+    const { onBegin, onTouchesDown, onEnd } = gesture('tap').handlers;
+    onBegin({});
+    onTouchesDown({ numberOfTouches: fingers });
+    onEnd(at, true);
+  });
 /** Where a hold is on the screen. */
 const whereIs = (index: number, zoom = 1) => {
-  const [x, y] = spotsInFrame(opening, room.spots).slice(index * 3);
+  const [x, y] = spotsInFrame(lineUp, spots).slice(index * 3);
   const { left, top, scale } = zoomedFit(fit, zoom, 0, 0);
   return { x: left + x * scale, y: top + y * scale };
 };
@@ -128,52 +142,73 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('lining the board up', () => {
-  it('has a handle for each corner, and rings over the video', () => {
-    render(draw());
-    expect(screen.getAllByTestId('line-up-handle')).toHaveLength(4);
-    expect(screen.getAllByTestId('rings')[0].getAttribute('d')).toMatch(/^M/);
+  /** The corners that are over the video. */
+  const corners = () => screen.getAllByTestId('line-up-handle').filter((own) => !own.getAttribute('aria-hidden'));
+
+  it('has nothing over the video until they tapped the corners', () => {
+    const { rerender } = render(draw({ lineUp: NOT_LINED_UP }));
+    expect(screen.queryAllByTestId('line-up-handle').filter((own) => own.dataset.touch !== 'none')).toEqual([]);
+    expect(screen.getAllByTestId('rings')[0].getAttribute('d')).toBe('');
     expect(screen.getByLabelText('Your video')).toBeTruthy();
-  });
-
-  it('moves the board with one finger, and tells where it ended up', () => {
+    rerender(draw({ lineUp: firstTwo }));
+    expect(corners().map((own) => own.getAttribute('aria-label'))).toEqual(['Top left corner', 'Top right corner']);
+    cleanup();
     render(draw());
-    act(() => {
-      boardMove('pan').handlers.onChange({ changeX: 0, changeY: 30 });
-      boardMove('pan').handlers.onEnd({});
-    });
-    const [[lineUp]] = onLinedUp.mock.calls;
-    const [x, y] = spotsInFrame(opening, room.spots);
-    const [movedX, movedY] = spotsInFrame(lineUp, room.spots);
-    expect(movedX).toBeCloseTo(x);
-    expect(movedY).toBeCloseTo(y + 30 / fit.scale);
+    expect(corners()).toHaveLength(4);
+    expect(screen.getAllByTestId('rings')[0].getAttribute('d')).toMatch(/^M/);
   });
 
-  it('changes the perspective with a handle, and not for a finger that only rests on it', () => {
+  it('says where in the picture they tapped, also when they zoomed in', () => {
+    render(draw({ lineUp: NOT_LINED_UP }));
+    const { left, top, scale } = fit;
+    tap({ x: left + 0.25 * scale, y: top + 0.5 * scale });
+    expect(onSpot).toHaveBeenLastCalledWith(expect.closeTo(0.25), expect.closeTo(0.5));
+    touch.zoom.value = 4;
+    const close = zoomedFit(fit, 4, 0, 0);
+    tap({ x: close.left + 0.4 * close.scale, y: close.top + 0.7 * close.scale });
+    expect(onSpot).toHaveBeenLastCalledWith(expect.closeTo(0.4), expect.closeTo(0.7));
+    expect(onHold).not.toHaveBeenCalled();
+  });
+
+  it('takes no tap next to the video, and no quick pinch', () => {
+    render(draw({ lineUp: NOT_LINED_UP }));
+    tap({ x: 150, y: 10 });
+    tap({ x: 150, y: 300 }, 2);
+    expect(onSpot).not.toHaveBeenCalled();
+  });
+
+  it('shows the whole picture again after the last corner, and only then', () => {
+    const { rerender } = render(draw({ lineUp: firstTwo }));
+    expect(touch.reset).not.toHaveBeenCalled();
+    rerender(draw());
+    expect(touch.reset).toHaveBeenCalledOnce();
+    cleanup();
+    render(draw({ step: 'mark' }));
+    expect(touch.reset).toHaveBeenCalledOnce();
+  });
+
+  it('puts a corner right with a finger, as precisely as they zoomed in', () => {
     render(draw());
     const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
     act(() => {
       onBegin({});
       onFinalize({});
     });
-    expect(onLinedUp).not.toHaveBeenCalled();
+    expect(onLineUp).not.toHaveBeenCalled();
+    touch.zoom.value = 2;
     act(() => {
       onBegin({});
-      onUpdate({ translationX: 15, translationY: 0 });
+      onUpdate({ translationX: 30, translationY: 0 });
       onFinalize({});
     });
-    expect(onLinedUp).toHaveBeenCalledOnce();
+    // The last one is the bottom left.
+    const [[moved]] = onLineUp.mock.calls;
+    expect(moved.board).toBe(lineUp.board);
+    expect(moved.frame[3]).toEqual([expect.closeTo(0.1 + 30 / fit.scale / 2), expect.closeTo(1.1)]);
   });
 });
 
 describe('marking holds', () => {
-  const tap = (at: { x: number; y: number }, fingers = 1) =>
-    act(() => {
-      const { onBegin, onTouchesDown, onEnd } = gesture('tap').handlers;
-      onBegin({});
-      onTouchesDown({ numberOfTouches: fingers });
-      onEnd(at, true);
-    });
-
   it('marks the hold under the finger, also when they zoomed in', () => {
     render(draw({ step: 'mark' }));
     expect(screen.queryByTestId('line-up-handle')).toBeNull();
@@ -205,10 +240,8 @@ describe('marking holds', () => {
 
   it('puts the board where it is told to when another one takes its place', () => {
     const { rerender } = render(draw({ step: 'mark' }));
-    const [, first, , , , , , , , , , , , , , , below] = spotsInFrame(opening, room.spots);
-    const step = { across: 0, down: below - first, scale: 1, turn: 0, x: 0, y: 0 };
-    rerender(draw({ step: 'mark', opening: moveLineUp(opening, step, room.frameHeight) }));
-    // Everything went down by one row, so the hold above is there now.
+    // One row down.
+    rerender(draw({ step: 'mark', lineUp: { board: lineUp.board, frame: square(0.1, 0.5, 0.8) } }));
     tap(whereIs(7));
     expect(onHold).toHaveBeenLastCalledWith(1002);
   });

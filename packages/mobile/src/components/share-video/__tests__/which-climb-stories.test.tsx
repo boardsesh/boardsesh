@@ -50,6 +50,11 @@ vi.mock('../../which-climb/holds/BoardOverVideo', () => ({
     <p>{holds.length > 0 ? `holds to ${step}` : 'no holds'}</p>
   ),
 }));
+vi.mock('../../which-climb/holds/CornerGuide', () => ({
+  CornerGuide: ({ target }: { target: { corner: number } | null }) => <p>corner {target?.corner}</p>,
+}));
+vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 1 }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../ChromeIconButton', () => ({ ChromeIconButton: () => null }));
 vi.mock('../../climb-videos/VideoLogSheet', () => ({
   default: function VideoLogSheet({ note, cameFrom, onPresented }: VideoLogSheetProps) {
@@ -113,7 +118,7 @@ describe('the stories of "Which climb?" and "Which log?"', () => {
     ['climb-of-videos--search', 'More from Garage Board'],
     ['climb-of-videos--offline', 'Recent climbs'],
     ['climb-of-videos--marked', '5 holds marked'],
-    ['climb-of-videos--line-up', 'holds to lineUp'],
+    ['climb-of-videos--line-up', 'corner 0'],
     ['climb-of-videos--mark', 'holds to mark'],
     ['climb-of-videos--angle', 'How steep was'],
     ['attempt-log--from-log', 'Only logs at the same angle'],
