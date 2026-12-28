@@ -25,6 +25,40 @@ import {
 import { isBoardConfigVisible } from '@boardsesh/board-config/visibility';
 import { getBoardVisibilityFlags } from '@/app/lib/boards/board-visibility.server';
 import { executeAuthenticatedGraphQL } from '@/app/lib/graphql/server-graphql';
+import { createCachedGraphQLQuery } from '@/app/lib/graphql/server-cached-client';
+import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
+
+/**
+ * How long a signed-out answer is reused, per gym, by every web instance's data
+ * cache. A server render sends the backend no visitor address, so every signed-out
+ * render of every gym page shares one anonymous rate-limit bucket per query
+ * (`gymBoards` and `gymPicks`, 30 a minute each). Reading the signed-out answer
+ * through the cache spends that bucket once per gym a minute instead of once per
+ * view. The answer is the same for every signed-out visitor (the variables are
+ * the gym uuid alone), so sharing it changes nothing they see; an edit by staff
+ * reaches them within a minute. A failed read is never cached
+ * (`unstable_cache` keeps no rejection), so a rate limit or an outage is retried
+ * on the next view. Signed-in viewers always read uncached with their own token:
+ * staff and a private gym's editors are always signed in, so their answers never
+ * enter the shared entry.
+ */
+const SIGNED_OUT_REVALIDATE_SECONDS = 60;
+/** The same deadline the uncached token read has (`executeAuthenticatedGraphQL`). */
+const SIGNED_OUT_TIMEOUT_MS = SSR_AUTHENTICATED_FETCH_TIMEOUT_MS;
+
+const readSignedOutGymBoards = createCachedGraphQLQuery<GetGymBoardsQueryResponse, { gymUuid: string }>(
+  GET_GYM_BOARDS_FOR_LISTING,
+  'gym-page-boards',
+  SIGNED_OUT_REVALIDATE_SECONDS,
+  SIGNED_OUT_TIMEOUT_MS,
+);
+
+const readSignedOutGymPicks = createCachedGraphQLQuery<GetGymPicksForPageQueryResponse, { gymUuid: string }>(
+  GET_GYM_PICKS_FOR_PAGE,
+  'gym-page-picks',
+  SIGNED_OUT_REVALIDATE_SECONDS,
+  SIGNED_OUT_TIMEOUT_MS,
+);
 
 /**
  * The viewer's own claim in flight, fetched on its own so a failure degrades to
@@ -69,15 +103,14 @@ export async function fetchDefaultKiosk(
 /**
  * Request-deduped like `fetchGymBySlug`: `generateMetadata` reads the boards a
  * stranger sees (no token) for the share copy, and for an anonymous reader, which
- * is every crawler, that is the page body's own read.
+ * is every crawler, that is the page body's own read. Signed out, the answer
+ * comes from the shared 60-second entry (`SIGNED_OUT_REVALIDATE_SECONDS`).
  */
 export const fetchGymBoards = cache(async (gymUuid: string, token: string | undefined): Promise<UserBoard[]> => {
   try {
-    const response = await executeAuthenticatedGraphQL<GetGymBoardsQueryResponse>(
-      GET_GYM_BOARDS_FOR_LISTING,
-      { gymUuid },
-      token,
-    );
+    const response = token
+      ? await executeAuthenticatedGraphQL<GetGymBoardsQueryResponse>(GET_GYM_BOARDS_FOR_LISTING, { gymUuid }, token)
+      : await readSignedOutGymBoards({ gymUuid });
     return response.gymBoards ?? [];
   } catch (error) {
     console.error('fetchGymBoards failed:', error);
@@ -133,17 +166,16 @@ export async function fetchGymSprayWalls(
  * `gymPicks`, a rate-limited read or a timeout renders no picks and the rest of
  * the page as usual.
  *
- * The viewer's own token, not none: the gym page is rendered per request (no
- * shared cache holds it), and a signed-in regular is meant not to get the
- * picks. A signed-out read is the same for everyone.
+ * The viewer's own token when there is one: the gym page HTML is rendered per
+ * request (no shared cache holds it), and a signed-in regular is meant not to
+ * get the picks. A signed-out read is the same for everyone, so it comes from
+ * the shared 60-second entry (`SIGNED_OUT_REVALIDATE_SECONDS`).
  */
 export async function fetchGymPicks(gymUuid: string, token: string | undefined): Promise<GymPagePickRow[]> {
   try {
-    const response = await executeAuthenticatedGraphQL<GetGymPicksForPageQueryResponse>(
-      GET_GYM_PICKS_FOR_PAGE,
-      { gymUuid },
-      token,
-    );
+    const response = token
+      ? await executeAuthenticatedGraphQL<GetGymPicksForPageQueryResponse>(GET_GYM_PICKS_FOR_PAGE, { gymUuid }, token)
+      : await readSignedOutGymPicks({ gymUuid });
     return response.gymPicks ?? [];
   } catch (error) {
     console.error('fetchGymPicks failed:', error);

@@ -78,7 +78,7 @@ no mobile counterpart. They live in their own module.
 | `status`       | `email_sent`, `approved`, `admin_review`, `error`                                        |
 | `medium`       | `poster`, `kiosk`, `board` — only `poster` can fire today, see below                     |
 | `gymSlug`      | The slug of the gym page the scan landed on; on `Gym Open In App Clicked`, the gym's canonical slug |
-| `qrMedium`     | `poster`, `kiosk`, `board`, or `null` on a visit that did not come off a printed code     |
+| `qrMedium`     | `poster`, `kiosk`, `board`; left out on a visit that did not come off a printed code      |
 | `cta`          | `follow`, `kiosk`, `website`, `report-duplicate`, `report-problem` (see below)           |
 | `tab`          | `overview`, `kiosks`, `insights`, `branding`, `profile`, `boards`, `members`, `comments` |
 | `boardTypes`   | A **sorted, comma-joined string**, e.g. `kilter,tension`. Empty selection is `''`. On `Gym Open In App Clicked` it is the board types the gym page lists, de-duplicated |
@@ -744,8 +744,9 @@ above keeps in the browser.
   sent through `trackGymFunnelEventBeforeNavigation` so the capture starts
   before the phone switches apps. `gymSlug` and `qrMedium` match
   `App Install Click` from the same page, so the two taps read in one
-  breakdown. `qrMedium` is `null`, not absent, on a plain visit, the same rule
-  as `gymUuid` on `Gym Claim CTA Clicked`. Without the app the tap opens
+  breakdown, and like `App Install Click` it leaves `qrMedium` out on a plain
+  visit, so every value stays a string. The link is `rel="nofollow"`, since a
+  crawler has nothing to fetch at an app scheme. Without the app the tap opens
   nothing, so the event counts taps, not opens.
 
 ## Properties deliberately not carried

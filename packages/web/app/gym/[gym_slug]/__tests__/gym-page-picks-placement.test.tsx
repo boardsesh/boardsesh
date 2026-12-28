@@ -27,6 +27,11 @@ vi.mock('@/app/lib/analytics', () => ({ track: vi.fn() }));
 
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
+// Signed-out gym page reads go through the shared data cache; route them to the same mock.
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  createCachedGraphQLQuery: (document: unknown) => async (variables?: unknown) =>
+    executeAuthenticatedGraphQL(document, variables, undefined),
+}));
 
 const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 const GymPagePicks = (await import('../gym-page-picks')).default;
@@ -46,7 +51,10 @@ function respondWith(slug: string, picks: 'ok' | 'fail'): void {
     const text = String(document);
     if (text.includes('gymPicks')) {
       if (picks === 'fail') {
-        throw new Error('Cannot query field "gymPicks" on type "Query"');
+        // What a tripped `gymPicks` limit looks like to graphql-request.
+        throw Object.assign(new Error('Rate limit exceeded'), {
+          response: { errors: [{ message: 'Rate limit exceeded', extensions: { code: 'RATE_LIMITED' } }] },
+        });
       }
       return { gymPicks: [pickRow] };
     }
@@ -97,7 +105,7 @@ describe('gym page picks and open-in-app', () => {
     expect(picks.props.visibleBoardUuids).toEqual(['board-kilter']);
   });
 
-  it('keeps the rest of the page when the picks read fails', async () => {
+  it('keeps the rest of the page when the picks read is rate limited', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     respondWith('picks-fail', 'fail');
     const nodes = await renderPage('picks-fail');

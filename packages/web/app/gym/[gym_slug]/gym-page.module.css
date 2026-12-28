@@ -49,7 +49,7 @@
 }
 
 .picks > ul > li > a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   min-height: 44px;
   overflow-wrap: anywhere;

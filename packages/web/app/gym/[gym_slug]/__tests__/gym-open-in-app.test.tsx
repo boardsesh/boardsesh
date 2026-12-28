@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const trackGymFunnelEventBeforeNavigation = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@/app/lib/gym-funnel-analytics', () => ({ trackGymFunnelEventBeforeNavigation }));
-
-vi.mock('../gym-page.module.css', () => ({ default: { openInApp: 'openInApp' } }));
 
 const GymOpenInApp = (await import('../gym-open-in-app')).default;
 
@@ -40,10 +39,20 @@ describe('GymOpenInApp', () => {
     );
   });
 
-  it('is hidden by CSS until a touch-first screen matches, so the server HTML is the same for everyone', () => {
-    const anchor = renderButton();
-    const wrapper = anchor?.closest('[data-cta="gym-open-in-app"]');
-    expect(wrapper?.className).toContain('openInApp');
+  it('is in the server HTML with its scheme link, marked nofollow for crawlers', () => {
+    const html = renderToStaticMarkup(
+      <GymOpenInApp
+        gymUuid={GYM_UUID}
+        gymSlug="boulderwelt"
+        qrMedium={null}
+        boardTypes={[]}
+        lead="Already have the app?"
+        label="Open in Boardsesh"
+      />,
+    );
+    const anchor = /<a [^>]*href="com\.boardsesh\.app:\/\/gyms\/[^"]+"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(anchor).toContain(`href="com.boardsesh.app://gyms/${GYM_UUID}"`);
+    expect(anchor).toContain('rel="nofollow"');
   });
 
   it('counts the tap without holding the navigation back', () => {

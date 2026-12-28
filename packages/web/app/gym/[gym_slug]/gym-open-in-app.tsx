@@ -60,6 +60,8 @@ export default function GymOpenInApp({ gymUuid, gymSlug, qrMedium, boardTypes, l
       <Button
         component="a"
         href={buildNativeGymUrl(gymUuid, qrMedium)}
+        // A crawler has nothing to fetch at an app scheme.
+        rel="nofollow"
         onClick={handleClick}
         variant="outlined"
         startIcon={<OpenInNewOutlined />}

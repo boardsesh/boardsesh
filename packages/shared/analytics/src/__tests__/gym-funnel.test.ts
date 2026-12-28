@@ -31,6 +31,9 @@ const EVERY_PAYLOAD = [
   gymPageCtaClicked({ cta: 'follow', gymUuid: 'gym-1' }),
   gymManageTabViewed({ tab: 'kiosks' }),
   gymDirectorySearched({ queryLength: 7, boardTypes: ['tension'], hasGeo: true, resultsCount: 3 }),
+  // A plain visit leaves `qrMedium` out. Listed before the scan's payload: the
+  // key-set test below keys by event name, so the last payload of a name wins.
+  gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: [] }),
   gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: 'poster', boardTypes: ['kilter'] }),
 ];
 
@@ -223,10 +226,10 @@ describe('gymOpenInAppClicked', () => {
     });
   });
 
-  it('keeps qrMedium as null on a plain visit and boardTypes as an empty string for a gym with no boards', () => {
+  it('leaves qrMedium out on a plain visit, like App Install Click, and keeps an empty boardTypes', () => {
     const { properties } = gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: [] });
-    expect(properties).toEqual({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: '' });
-    expect(Object.keys(properties)).toContain('qrMedium');
+    expect(properties).toEqual({ gymSlug: 'boulderwelt', boardTypes: '' });
+    expect(Object.keys(properties)).not.toContain('qrMedium');
   });
 });
 

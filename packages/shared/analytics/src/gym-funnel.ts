@@ -406,14 +406,19 @@ export type GymOpenInAppClickedInput = {
   boardTypes: readonly string[];
 };
 
+/** `qrMedium` is present only after a scan, so the payload is one of two shapes. */
+export type GymOpenInAppClickedProperties =
+  | { gymSlug: string; boardTypes: string }
+  | { gymSlug: string; boardTypes: string; qrMedium: GymPageQrMedium };
+
 /**
  * "Open in Boardsesh" on the gym page, for a climber who already has the app.
  *
  * It answers the question `Gym QR Scanned` alone cannot: how many scanners could
  * not install because they already had the app. Same `gymSlug` and `qrMedium` as
- * `App Install Click` from the same page, so the two taps read in one breakdown.
- * `qrMedium` is `null` rather than a dropped key on a plain visit, the
- * `gymClaimCtaClicked` rule: the breakdown shows "no scan" instead of hiding it.
+ * `App Install Click` from the same page (`GymInstallCta`), so the two taps read
+ * in one breakdown, and the same rule for a plain visit: `qrMedium` is left out,
+ * not sent as `null`, so every value stays `string | number | boolean`.
  * `boardTypes` follows `gymDirectorySearched`: sorted and comma-joined, de-duplicated,
  * `''` for a gym with no listed boards.
  *
@@ -422,16 +427,10 @@ export type GymOpenInAppClickedInput = {
  */
 export function gymOpenInAppClicked(
   input: GymOpenInAppClickedInput,
-): GymFunnelPayload<
-  typeof GYM_FUNNEL_EVENTS.OpenInAppClicked,
-  { gymSlug: string; qrMedium: GymPageQrMedium | null; boardTypes: string }
-> {
+): GymFunnelPayload<typeof GYM_FUNNEL_EVENTS.OpenInAppClicked, GymOpenInAppClickedProperties> {
+  const base = { gymSlug: input.gymSlug, boardTypes: [...new Set(input.boardTypes)].sort().join(',') };
   return {
     name: GYM_FUNNEL_EVENTS.OpenInAppClicked,
-    properties: {
-      gymSlug: input.gymSlug,
-      qrMedium: input.qrMedium,
-      boardTypes: [...new Set(input.boardTypes)].sort().join(','),
-    },
+    properties: input.qrMedium ? { ...base, qrMedium: input.qrMedium } : base,
   };
 }

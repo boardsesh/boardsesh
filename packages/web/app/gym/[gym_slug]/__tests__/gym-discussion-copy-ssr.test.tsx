@@ -15,6 +15,11 @@ vi.mock('@/app/lib/i18n/get-locale', () => ({ getLocale: vi.fn() }));
 vi.mock('@/app/lib/auth/server-auth', () => ({ getServerAuthToken: vi.fn(async () => undefined) }));
 vi.mock('@/app/lib/server-board-discovery', () => ({ getBoardDiscovery: vi.fn(async () => []) }));
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
+// Signed-out gym page reads go through the shared data cache; route them to the same mock.
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  createCachedGraphQLQuery: (document: unknown) => async (variables?: unknown) =>
+    executeAuthenticatedGraphQL(document, variables, undefined),
+}));
 vi.mock('@/app/components/i18n/locale-link', () => ({
   default: ({ href, children }: { href: string; children?: React.ReactNode }) => <a href={href}>{children}</a>,
 }));

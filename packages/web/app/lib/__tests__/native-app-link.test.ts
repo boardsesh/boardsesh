@@ -33,5 +33,7 @@ describe('buildNativeGymUrl', () => {
 
   it('carries the printed-code pair after a scan', () => {
     expect(buildNativeGymUrl(gymUuid, 'poster')).toBe(`com.boardsesh.app://gyms/${gymUuid}?src=qr&medium=poster`);
+    expect(buildNativeGymUrl(gymUuid, 'kiosk')).toBe(`com.boardsesh.app://gyms/${gymUuid}?src=qr&medium=kiosk`);
+    expect(buildNativeGymUrl(gymUuid, 'board')).toBe(`com.boardsesh.app://gyms/${gymUuid}?src=qr&medium=board`);
   });
 });

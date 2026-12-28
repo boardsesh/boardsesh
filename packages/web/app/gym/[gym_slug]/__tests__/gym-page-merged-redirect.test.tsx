@@ -38,6 +38,11 @@ vi.mock('@/app/lib/auth/server-auth', () => ({
 
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
+// Signed-out gym page reads go through the shared data cache; route them to the same mock.
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  createCachedGraphQLQuery: (document: unknown) => async (variables?: unknown) =>
+    executeAuthenticatedGraphQL(document, variables, undefined),
+}));
 
 const { getLocale } = await import('@/app/lib/i18n/get-locale');
 const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;

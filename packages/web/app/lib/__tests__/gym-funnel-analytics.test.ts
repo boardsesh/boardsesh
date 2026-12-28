@@ -22,7 +22,6 @@ describe('trackGymFunnelEventBeforeNavigation', () => {
     expect(trackMock).not.toHaveBeenCalled();
     expect(trackBeforeNavigationMock).toHaveBeenCalledWith(GYM_FUNNEL_EVENTS.OpenInAppClicked, {
       gymSlug: 'boulderwelt',
-      qrMedium: null,
       boardTypes: 'kilter,tension',
     });
   });

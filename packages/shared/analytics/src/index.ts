@@ -288,6 +288,7 @@ export {
   type GymManageTabViewedInput,
   type GymDirectorySearchedInput,
   type GymOpenInAppClickedInput,
+  type GymOpenInAppClickedProperties,
   type GymQrSearchParams,
   type GymQrLanding,
 } from './gym-funnel';

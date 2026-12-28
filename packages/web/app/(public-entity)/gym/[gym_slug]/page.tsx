@@ -665,9 +665,6 @@ export default async function GymPage(props: GymRouteProps) {
                 {gym.canEdit && <GymPageManageButton gymSlug={gym_slug} />}
               </Box>
 
-              {/* The call-out's phone copy: above the boards below 960px, where the
-                details column would put it under the boards and the install
-                block. Its button asks the details copy to start the claim. */}
               <GymPagePicks
                 rows={gymPicks}
                 visibleBoardUuids={allBoards.map((board) => board.uuid)}
@@ -675,6 +672,9 @@ export default async function GymPage(props: GymRouteProps) {
                 t={t}
               />
 
+              {/* The call-out's phone copy: above the boards below 960px, where the
+                details column would put it under the boards and the install
+                block. Its button asks the details copy to start the claim. */}
               {claimSurface.kind === 'cta' && (
                 <GymClaimCalloutMirror
                   gymUuid={gym.uuid}
