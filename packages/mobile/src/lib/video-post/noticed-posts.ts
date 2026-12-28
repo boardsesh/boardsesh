@@ -8,11 +8,9 @@ export function markNoticed(ids: readonly string[]): void {
   ids.forEach((id) => noticed.add(id));
 }
 
-/** True when the message told about every one of them. Each is forgotten then, so it only counts once. */
+/** True when the message told about every one of them. Each is forgotten either way, so it only counts once. */
 export function takeNoticed(ids: readonly string[]): boolean {
-  if (ids.length === 0 || !ids.every((id) => noticed.has(id))) {
-    return false;
-  }
+  const isAll = ids.length > 0 && ids.every((id) => noticed.has(id));
   ids.forEach((id) => noticed.delete(id));
-  return true;
+  return isAll;
 }

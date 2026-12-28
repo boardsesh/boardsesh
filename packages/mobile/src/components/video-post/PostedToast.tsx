@@ -15,7 +15,8 @@ import { openVideo } from '../video-player/open-video';
 /** After this it is old news, and the card and the row have said it. */
 const NEWS_FOR_MS = { underCover: 30_000, away: 60_000 };
 
-type Done = { up: readonly PostView[]; until: number };
+/** `isTold`: a message on the phone said they are up. Then only who can watch them is left to say, at any time. */
+type Done = { up: readonly PostView[]; until: number; isTold?: boolean };
 
 /** Its log never reached the server, or not yet. Without an answer it counts as up, as the sheet says too. */
 const isOnlyTheirs = ({ id }: PostView): Promise<boolean> =>
@@ -56,11 +57,14 @@ export function PostedToast({ owner }: { owner: string }) {
     if (!done || AppState.currentState !== 'active') {
       return;
     }
-    if (nowMs() > done.until) {
+    const isTold = done.isTold === true || takeNoticed(done.up.map(({ id }) => id));
+    if (nowMs() > done.until && !isTold) {
       waiting.current = null;
     } else if (isToastInSight(segments)) {
       waiting.current = null;
-      void say(done.up, takeNoticed(done.up.map(({ id }) => id)));
+      void say(done.up, isTold);
+    } else {
+      waiting.current = { ...done, isTold };
     }
   };
   const latest = useRef(sayIfSeen);
