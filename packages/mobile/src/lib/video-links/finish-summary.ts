@@ -1,5 +1,6 @@
 import type { VideoTrim } from '@boardsesh/video-edit';
 import type { ReleaseContextInput } from '@boardsesh/shared-schema';
+import type { ReadDevice } from '../attempts/read-ending';
 import { describeFinishMemory, type FinishMemory } from './finish-memory';
 import { describeSkips, type SkipCounts } from './finish-skips';
 
@@ -29,6 +30,13 @@ export type FinishSample = {
   loop?: VideoTrim;
   trim?: VideoTrim;
   crowded: boolean;
+  /** Present only when native reports its policy. Keep a score band, never a raw score or asset ID. */
+  policy?: {
+    device: ReadDevice;
+    band: 0 | 1 | 2 | 3 | null;
+    openedMs: number;
+    askOnAttempt: boolean;
+  };
 };
 
 export type FinishGroup = 'mixed' | 'sends' | 'attempts';

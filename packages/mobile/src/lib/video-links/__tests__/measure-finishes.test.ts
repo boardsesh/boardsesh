@@ -78,6 +78,19 @@ it('keeps unique, trackable picks in order without retaining capture dates or th
   expect(photos.open).not.toHaveBeenCalled();
 });
 
+it('keeps only the policy and score band from native and removes side fields before interpreting a match', async () => {
+  const locked = { device: 2, anchorMs: 41000, rank: 0.17432, matchReview: 1 } as const;
+  const oldBuild = { anchorMs: 42000, rank: 0.92 };
+  scanner.reviewOpenEnding.mockResolvedValueOnce(locked).mockResolvedValueOnce(oldBuild);
+  const measurement = await run();
+  const [first, second] = measurement.samples;
+  expect(first.priority).toBe('possible');
+  expect(first.policy).toEqual({ device: 'neuralEngine', band: 0, openedMs: 45000, askOnAttempt: true });
+  expect(second.policy).toBeUndefined();
+  expect(JSON.stringify(measurement)).not.toMatch(/0\.17432|ph:|IMG_private/);
+  expect(summarizeFinishes(measurement)).not.toMatch(/neuralEngine|0\.17432|ph:|IMG_private/);
+});
+
 it('ignores the permission selection and asks for a separate batch without saving chosen links', async () => {
   photos.access.mockResolvedValueOnce('unasked');
   photos.ask.mockResolvedValueOnce({ access: 'limited', chosen: [one] });

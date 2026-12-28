@@ -16,6 +16,7 @@ import {
   summarizeFinishes,
 } from '../../lib/video-links/finish-summary';
 import { type FinishBatch, measureFinishes, pickFinishBatch } from '../../lib/video-links/measure-finishes';
+import { canRepeatInBackground, repeatInBackground } from '../../lib/video-links/repeat-in-background';
 import { useTheme } from '../../providers/theme-provider';
 import { Button } from '../Button';
 import { SectionHeader } from '../SectionHeader';
@@ -47,11 +48,13 @@ export function FinishCheck({ back }: { back: () => void }) {
   const [answers, setAnswers] = useState<readonly boolean[]>();
   const [started, setStarted] = useState(false);
   const [reports, setReports] = useState<Report[]>([]);
+  const [comparison, setComparison] = useState<string>();
   const [note, setNote] = useState('');
   const [picking, setPicking] = useState(false);
-  const [progress, setProgress] = useState<number>();
+  const [progress, setProgress] = useState<number | 'locking'>();
   const pickingJob = useRef<AbortController | null>(null);
   const scanningJob = useRef<AbortController | null>(null);
+  const backgroundJob = useRef<AbortController | null>(null);
   const scrolling = useRef<ScrollViewInstance>(null);
   const copyJob = useRef<symbol | null>(null);
   const running = progress !== undefined;
@@ -60,7 +63,7 @@ export function FinishCheck({ back }: { back: () => void }) {
 
   useLayoutEffect(() => {
     const change = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
+      if (state !== 'active' && !backgroundJob.current) {
         scanningJob.current?.abort();
       }
     });
@@ -69,6 +72,7 @@ export function FinishCheck({ back }: { back: () => void }) {
       scanningJob.current?.abort();
       pickingJob.current?.abort();
       scanningJob.current = null;
+      backgroundJob.current = null;
       pickingJob.current = null;
       copyJob.current = null;
     };
@@ -108,6 +112,7 @@ export function FinishCheck({ back }: { back: () => void }) {
         setAnswers(undefined);
         setStarted(false);
         setReports([]);
+        setComparison(undefined);
       }
     } catch {
       if (!job.signal.aborted) {
@@ -129,6 +134,9 @@ export function FinishCheck({ back }: { back: () => void }) {
     scanningJob.current = job;
     copyJob.current = null;
     setStarted(true);
+    if (!reverse) {
+      setComparison(undefined);
+    }
     setReports((current) => (reverse ? current.slice(0, 1) : []));
     setNote('');
     const order = reverse ? { ...batch, videos: [...batch.videos].reverse() } : batch;
@@ -165,13 +173,43 @@ export function FinishCheck({ back }: { back: () => void }) {
 
   const first = reports[0];
   const baseline = first?.baseline;
+  const repeatAway = async () => {
+    if (!batch || !baseline || pickingJob.current || scanningJob.current || AppState.currentState !== 'active') {
+      return;
+    }
+    const job = new AbortController();
+    scanningJob.current = job;
+    backgroundJob.current = job;
+    copyJob.current = null;
+    setNote('');
+    setComparison(undefined);
+    setProgress('locking');
+    try {
+      scrolling.current?.scrollTo({ y: 0, animated: false });
+      const result = await repeatInBackground(batch, baseline, job, setProgress);
+      if (scanningJob.current === job) {
+        setComparison(result.report);
+        setNote(result.note);
+      }
+    } catch {
+      if (scanningJob.current === job) {
+        setNote('Could not complete the background check.');
+      }
+    } finally {
+      if (scanningJob.current === job) {
+        scanningJob.current = null;
+        backgroundJob.current = null;
+        setProgress(undefined);
+      }
+    }
+  };
   const sends = answers?.filter(Boolean).length ?? 0;
   const canMark = !started && batch && batch.requested > 1 && batch.requested === batch.videos.length;
   const totals = [header, ...reports.map(({ text }) => text)].join('\n\n');
-  const copy = async () => {
+  const copy = async (text = totals) => {
     const job = Symbol();
     copyJob.current = job;
-    const copied = await Clipboard.setStringAsync(totals).catch(() => false);
+    const copied = await Clipboard.setStringAsync(text).catch(() => false);
     if (copyJob.current === job) {
       setNote(copied ? 'Copied totals, phone model and software versions.' : 'Could not copy the report.');
     }
@@ -183,7 +221,9 @@ export function FinishCheck({ back }: { back: () => void }) {
         {running ? (
           <>
             <Text color={systemColors.label} accessibilityLiveRegion="polite">
-              Checking videos · {progress} of {batch?.requested} processed
+              {progress === 'locking'
+                ? 'Lock your phone within 15 seconds. Unlocking early stops the test.'
+                : `Checking videos · ${progress} of ${batch?.requested} processed`}
             </Text>
             <Button title="Stop" variant="tonal" onPress={() => scanningJob.current?.abort()} />
           </>
@@ -210,6 +250,18 @@ export function FinishCheck({ back }: { back: () => void }) {
                   {totals}
                 </Text>
                 <Button title="Copy test totals" disabled={busy} onPress={() => void copy()} />
+                {comparison ? (
+                  <>
+                    <Text variant="footnote" selectable color={systemColors.label}>
+                      {comparison}
+                    </Text>
+                    <Button
+                      title="Copy comparison totals"
+                      disabled={busy}
+                      onPress={() => void copy([header, comparison].join('\n\n'))}
+                    />
+                  </>
+                ) : null}
               </>
             ) : null}
             {batch ? (
@@ -227,6 +279,20 @@ export function FinishCheck({ back }: { back: () => void }) {
                       disabled={busy}
                       onPress={() => void start({ group: baseline.group, reverse: true })}
                     />
+                  ) : null}
+                  {baseline && canRepeatInBackground(baseline) ? (
+                    <>
+                      <Text variant="footnote" color={systemColors.secondaryLabel}>
+                        Compare the same videos with the phone locked. Lock within 15 seconds and wait for the card to
+                        finish.
+                      </Text>
+                      <Button
+                        title="Repeat in background"
+                        variant="tonal"
+                        disabled={busy}
+                        onPress={() => void repeatAway()}
+                      />
+                    </>
                   ) : null}
                   {canMark ? (
                     <>

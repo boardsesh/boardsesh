@@ -1,6 +1,7 @@
 import type { EndingReading } from '../../../modules/attempt-storage/src';
 import { isSameVersion } from '../../../modules/video-intake/src/library-contract';
-import { openingTrim, reviewEnding } from '../attempts/review-groups';
+import type { ReadDevice } from '../attempts/read-ending';
+import { needsAttemptConfirmation, openingTrim, reviewEnding } from '../attempts/review-groups';
 import type { FinishMeasurement, FinishSample } from './finish-summary';
 import type { FinishBatch } from './measure-finishes';
 
@@ -28,11 +29,36 @@ function rate(hits: number, total: number) {
   return total ? `${hits}/${total} (${((100 * hits) / total).toFixed(1)}%)` : 'unavailable';
 }
 
+function scoreBand(rank?: number) {
+  if (rank === undefined) {
+    return null;
+  }
+  if (rank < 0.3) {
+    return 0;
+  }
+  if (rank < 0.5) {
+    return 1;
+  }
+  return rank < 0.8 ? 2 : 3;
+}
+
 /** Compare what the player can show, including an opening cut without a release. */
-export function finishDecision(raw: EndingReading, durationMs: number, openedMs: number) {
+export function finishDecision(raw: EndingReading, durationMs: number, openedMs: number, device?: ReadDevice) {
   const hint = reviewEnding(raw, durationMs, openedMs);
   const loop = hint?.loop;
+  const { rank } = raw;
+  const valid = rank === undefined || (Number.isFinite(rank) && rank >= 0 && rank <= 1);
+  const policy: FinishSample['policy'] =
+    device && valid
+      ? {
+          device,
+          openedMs,
+          band: scoreBand(rank),
+          askOnAttempt: hint?.priority === 'possible' || needsAttemptConfirmation(hint ?? undefined),
+        }
+      : undefined;
   return {
+    ...(policy && { policy }),
     priority: hint?.priority ?? ('manual' as const),
     loop: loop ? { startMs: Math.round(loop[0] * 1000), endMs: Math.round(loop[1] * 1000) } : undefined,
     trim: hint?.trim ?? openingTrim(raw, durationMs, openedMs),
@@ -42,7 +68,7 @@ export function finishDecision(raw: EndingReading, durationMs: number, openedMs:
 
 type Comparison = { text: string; baseline?: FinishMeasurement };
 
-function intervals(
+export function intervals(
   label: string,
   key: 'loop' | 'trim',
   first: readonly FinishSample[],
@@ -69,7 +95,7 @@ function intervals(
   return `${label} · ${both} on both runs · ${moved} moved over 250 ms · ${lost} lost · ${gained} gained`;
 }
 
-function complete({ requested, samples, status, skipped }: FinishMeasurement) {
+export function completeMeasurement({ requested, samples, status, skipped }: FinishMeasurement) {
   return status === 'complete' && skipped === 0 && requested > 0 && samples.length === requested;
 }
 
@@ -85,7 +111,7 @@ export function compareFinishes(
   const { group, requested, samples } = measurement;
   const sends = answers?.filter(Boolean).length ?? 0;
   if (
-    !complete(measurement) ||
+    !completeMeasurement(measurement) ||
     (answers && (group !== 'mixed' || requested !== answers.length || !sends || sends === requested))
   ) {
     return { text: 'No comparison. Every selected video must finish the check.' };
@@ -95,7 +121,7 @@ export function compareFinishes(
     // Version checks already matched the selected assets. Restore picker order before comparing.
     const repeat = [...samples].reverse();
     if (
-      !complete(previous) ||
+      !completeMeasurement(previous) ||
       group !== previous.group ||
       requested !== previous.requested ||
       repeat.some((sample, index) => sample.durationMs !== first[index].durationMs)

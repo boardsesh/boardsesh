@@ -9,7 +9,7 @@ import {
   type VideoLibrary,
   type VideoLink,
 } from '../../../modules/video-intake/src/library';
-import { finishDurationMs, photosScanIssue, withEndingReservation } from '../attempts/read-ending';
+import { finishDurationMs, photosScanIssue, type ReadDevice, withEndingReservation } from '../attempts/read-ending';
 import { finishDecision } from './finish-accuracy';
 import { watchFinishMemory } from './finish-memory';
 import { countSkip, type FinishSkip, type SkipCounts } from './finish-skips';
@@ -156,7 +156,16 @@ async function timeVideo(
       return { skipped: 'duration' };
     }
     const scanStart = performance.now();
-    const raw = await withEndingReservation(signal, (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri));
+    let device: ReadDevice | undefined;
+    const raw = await withEndingReservation(
+      signal,
+      (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri),
+      (side) => {
+        if (!side.movedAway) {
+          device = side.device;
+        }
+      },
+    );
     const scanMs = performance.now() - scanStart;
     if (signal.aborted) {
       return 'stopped';
@@ -176,7 +185,12 @@ async function timeVideo(
     if (after) {
       return { skipped: after };
     }
-    return { durationMs: version.durationMs, scanMs, openMs, ...finishDecision(raw, durationMs, movie.durationMs) };
+    return {
+      durationMs: version.durationMs,
+      scanMs,
+      openMs,
+      ...finishDecision(raw, durationMs, movie.durationMs, device),
+    };
   } finally {
     signal.removeEventListener('abort', release);
     release();
