@@ -47,7 +47,10 @@ function meanPercent(all: readonly (number | null)[]): number | null {
 const rankOf = (state: TaskState) =>
   state.is === 'waiting' && taskSection(state) === 'needs-look' ? 1.5 : WORST_FIRST.indexOf(state.is);
 
-/** Automatic work is left out: nobody asked for it, so no screen counts it as something the climber has going. */
+/**
+ * Automatic work isn't counted as something the climber has going, because nobody asked for it. One that needs a look is
+ * counted all the same: work that fails must not do so unseen, whoever started it.
+ */
 export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const counts = { running: 0, waiting: 0, 'needs-look': 0, finished: 0 };
   const server = { running: 0, waiting: 0 };
@@ -56,10 +59,10 @@ export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const local: (number | null)[] = [];
   const remote: (number | null)[] = [];
   for (const { state, progress, tier, origin } of records) {
-    if (origin === 'automatic') {
+    const section = taskSection(state);
+    if (origin === 'automatic' && section !== 'needs-look') {
       continue;
     }
-    const section = taskSection(state);
     counts[section] += 1;
     stoppedCount += state.is === 'stopped' ? 1 : 0;
     worst = worst === null || rankOf(state) < rankOf(worst) ? state : worst;

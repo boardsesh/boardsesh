@@ -3,6 +3,7 @@ import { haltedState, type TaskState } from '@boardsesh/long-tasks';
 import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@boardsesh/offline-sync', () => ({}));
 vi.mock('../../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../../offline/turn-off-offline-board', () => ({ turnOffOfflineBoard: vi.fn() }));
 vi.mock('../../../../offline/automatic-download-network', () => ({}));
@@ -44,6 +45,7 @@ function fakeSync(phone = fakePhone()) {
     isOffline: false,
     isKept: false,
     halt: null as TaskState | null,
+    needsApp: new Set<string>(),
     now: NOW,
   };
   const io = {
@@ -63,7 +65,7 @@ function fakeSync(phone = fakePhone()) {
     waitsForWifi: (scopeKey) => sync.needsWifi && !sync.taps.has(scopeKey),
     isOffline: () => sync.isOffline,
     isKeptRunning: () => sync.isKept,
-    halt: () => sync.halt,
+    halt: (scopeKey) => (sync.needsApp.has(scopeKey) ? haltedState('system') : sync.halt),
     subscribe: [],
     stop: vi.fn(),
     retry: vi.fn(),
@@ -197,6 +199,16 @@ describe('what a row says', () => {
       'stop',
     ],
     [
+      'at a step that needs the app, with the card there for another board',
+      async ({ sync, moves }) => {
+        sync.isKept = true;
+        sync.needsApp.add(KILTER);
+        await moves({ phase: 'unpacking' });
+      },
+      { state: { is: 'paused', by: 'system' }, tier: { is: 'needs-app-open' } },
+      'stop',
+    ],
+    [
       'after a sync that broke off',
       ({ moves }) => moves({}, 'failed'),
       { state: { is: 'failed', reason: words('pill.failed'), isRetryable: true }, canStop: false },
@@ -304,6 +316,7 @@ describe('what nobody asked for', () => {
     expect(app.tasks.summary()).toMatchObject({ runningCount: 0, waitingCount: 0, worst: null });
     await app.moves({}, 'failed');
     expect(app.row()?.state).toEqual({ is: 'waiting', reason: 'server' });
+    expect(app.tasks.summary().needsLookCount).toBe(0);
     await app.ends('abandoned', 'disabled');
     expect(app.row()).toBeUndefined();
   });

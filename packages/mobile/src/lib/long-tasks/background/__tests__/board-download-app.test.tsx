@@ -60,7 +60,8 @@ vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () =
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));
 vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 
-import { shouldYield, type ScopeDownloadProgress } from '@boardsesh/offline-sync';
+import { setBackgroundHold, shouldYield, type ScopeDownloadProgress } from '@boardsesh/offline-sync';
+import { deferToForeground } from '../../../../../../shared/offline-sync/src/mutation-queue/background-guard';
 import {
   requestDownload,
   resetDownloadLifecycle,
@@ -74,6 +75,7 @@ import {
   getDownloadActivity,
   noteDownloadActivity,
   resetDownloadActivity,
+  subscribeDownloadActivity,
 } from '../../../../sync/download-activity-store';
 import { connectBoardDownloads } from '../../adapters/board-download';
 import { longTasks } from '../../registry';
@@ -155,6 +157,24 @@ describe('with the flag off', () => {
   });
 });
 
+it.each([false, true])('draws the pill only for what it shows, also in a long percent (flag %s)', async (isOn) => {
+  // Before the app is there: the adapter keeps the clock it starts with.
+  const startedAt = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
+  await openApp(isOn);
+  await turnOn('toggle');
+  await frame({ fraction: 0.4, wireBytesDone: 1 });
+  const drawn = vi.fn();
+  const stopDrawing = subscribeDownloadActivity(drawn);
+  const tickedAt = longTasks.tickedAt(row()?.id ?? '');
+  clock.mockReturnValue(startedAt + 11_000);
+  await frame({ fraction: 0.4001, wireBytesDone: 2 });
+  clock.mockRestore();
+  stopDrawing();
+  expect(drawn).not.toHaveBeenCalled();
+  expect(longTasks.tickedAt(row()?.id ?? '') !== tickedAt).toBe(isOn);
+});
+
 describe('with the flag on', () => {
   it('has one card that follows the row, and goes on with the phone locked until it is done', async () => {
     await openApp(true);
@@ -177,6 +197,23 @@ describe('with the flag on', () => {
     expect(row()?.state.is).toBe('done');
     expect(system.native.end).toHaveBeenCalledWith(true);
     expect(shouldYield()).toBe(true);
+  });
+
+  it('pauses a download whose next step needs the app, and goes on when it is back', async () => {
+    await openApp(true);
+    await turnOn('toggle');
+    await frame({ phase: 'unpacking', fraction: 0.5 });
+    await go('background');
+    expect(shouldYield(KILTER)).toBe(false);
+    deferToForeground(KILTER);
+    await settle();
+    await settle();
+    expect(row()).toMatchObject({ state: { is: 'paused', by: 'system' }, tier: { is: 'needs-app-open' } });
+    expect(system.native.end).toHaveBeenCalled();
+    setBackgroundHold(new Set([KILTER]));
+    expect(shouldYield()).toBe(true);
+    await go('active');
+    expect(row()?.state.is).toBe('running');
   });
 
   it('says that the app has to stay open where the phone has no card', async () => {

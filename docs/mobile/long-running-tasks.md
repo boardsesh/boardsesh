@@ -176,6 +176,7 @@ list isn't there then.
 | no signal, unless it is unpacking                      | waiting for signal                   | `stop`           |
 | an automatic one on mobile data                        | waiting for Wi-Fi                    | `stop`           |
 | the app is away and the card isn't there               | [the reason](#what-a-stop-becomes)   | `stop`           |
+| the next step needs the app in front                   | paused by system                     | `stop`           |
 | broke off, and the climber asked for it                | failed                               | `retry`, `clear` |
 | broke off, and nobody asked for it                     | waiting for the server               | `stop`           |
 | on the phone                                           | done                                 | `clear`          |
@@ -186,7 +187,7 @@ list isn't there then.
 - **A failed one goes on by itself too.** The sync tries again after 30 seconds. `retry` only makes it now. `clear` takes
   the row away until the sync goes on with that board.
 - **A download nobody asked for is `automatic`**: one from "download new boards", or one whose tap
-  the app no longer knows of. It has a row, but isn't in the summary ("2 running"), isn't on
+  the app no longer knows of. It has a row, but isn't in the summary ("2 running") unless it needs a look, isn't on
   the card and never notifies. In a section it comes after what the climber started. A tap on the board's switch makes
   it theirs. The refresh of a board that is already on the phone has no request, so it has no row.
 - **The sync has all its downloads, failed ones too**, so a row it knows nothing of goes at the first look. That look
@@ -333,7 +334,9 @@ Each kind has one source of its own on the shared card (`background-work/shared-
 3. **Notify, then end.** The card stays until the phone has the message about the work, for three seconds at most.
    More work that comes in meanwhile keeps the same card.
 
-`automatic` work never asks for the card and never joins it. `summarize` leaves it out as well.
+`automatic` work never asks for the card and never joins it. `summarizeTasks` leaves it out as well,
+but for one that needs a look: work that failed is always counted, whoever started it. An automatic board download says
+"waiting for the server" instead of failed, because the sync tries it again.
 
 **What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started
 last and how many more there are, "Posting 3 videos and 2 more", then that task's one number, or that it waits for
@@ -376,12 +379,16 @@ It asks again, in the same call, at everything that can change the answer:
 | they are back                                    | `onAppAway`, right after the engine hears it                      |
 | the system says yes with the phone locked already | `onCardChange`; the engine had stopped, so it is woken           |
 | the system says no, or takes the card away       | `onCardChange`                                                    |
-| time is up                                       | `onExpiring`, before anyone else has to be told                   |
+| time is up                                       | `onExpiring`: lets go and does nothing else, there is half a second |
+| the next step needs the app in front             | nothing: [the sync lets go of that board itself](../data/offline-sync.md#background-hold-letting-a-download-you-started-keep-going) and takes no new hold for it |
 | done, failed, Stop, the board is removed         | the task changes                                                  |
 | sign-out, another account                        | the task goes; `setSigningOut(true)` clears the hold too          |
 
 Don't call `holdDownloadsInBackground` from anywhere else. `download-hold.test.ts` has a test for each way out, against
 the engine's own guard and write queue.
+
+On a bad network one percent can take minutes. So `subscribeDownloadTicks` also tells, every ten seconds, that bytes came
+in. Only the adapter and the kind ask for that, and only with the flag on. The pill and the switch never hear it.
 
 For the card, a download gives the bar a number where the row has none: it goes on a little with every page and never
 reaches the end. On Android the kind also says how many bytes there are while it downloads (`transfer`), and nothing

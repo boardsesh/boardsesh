@@ -1,5 +1,6 @@
 // The hold and the card, with the sync's own guard, the shared card and the policy as they are. Only the phone is not real.
 import {
+  isWaitingForForeground,
   onTeardown,
   runGuardedPullWrite,
   setSigningOut,
@@ -313,6 +314,27 @@ describe('every way out', () => {
     expect(app.native.end).toHaveBeenCalled();
     await app.lock();
     expectStopped();
+  });
+
+  it('lets go for good at a sign-out, whatever the card and the row still say', async () => {
+    await downloadLocked();
+    setSigningOut(true);
+    expectStopped();
+    // The row and the card are still there while the account leaves. No news of either brings the hold back.
+    app.tasks.upsert(row(KILTER, { progress: { type: 'fraction', fraction: 0.9 } }));
+    trackAppAway(true);
+    expectStopped();
+    expect(isWaitingForForeground(KILTER)).toBe(false);
+  });
+
+  it('is done by the time the warning returns, with nothing awaited and no row read', async () => {
+    await downloadLocked();
+    const ids = vi.spyOn(app.tasks, 'ids');
+    const heard: boolean[] = [];
+    const leave = onTeardown(() => heard.push(shouldYield(KILTER), ids.mock.calls.length === 0));
+    app.expiring('system');
+    leave();
+    expect(heard).toEqual([true, true]);
   });
 
   it('lets go when the policy stops', async () => {
