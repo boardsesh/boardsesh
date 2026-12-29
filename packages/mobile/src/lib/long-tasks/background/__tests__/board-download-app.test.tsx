@@ -252,7 +252,7 @@ describe('with the flag on', () => {
     expect(notified).not.toHaveBeenCalled();
   });
 
-  it('pauses a download whose next step needs the app, and goes on when it is back', async () => {
+  it('puts off a download whose next step needs the app, and goes on when it is back', async () => {
     await openApp(true);
     await turnOn('toggle');
     await frame({ phase: 'unpacking', fraction: 0.5 });
@@ -261,7 +261,7 @@ describe('with the flag on', () => {
     deferToForeground(KILTER);
     await settle();
     await settle();
-    expect(row()).toMatchObject({ state: { is: 'paused', by: 'system' }, tier: { is: 'needs-app-open' } });
+    expect(row()).toMatchObject({ state: { is: 'waiting', reason: 'app-open' }, tier: { is: 'needs-app-open' } });
     expect(system.native.end).toHaveBeenCalled();
     setBackgroundHold(new Set([KILTER]));
     expect(shouldYield()).toBe(true);

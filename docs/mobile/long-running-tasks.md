@@ -405,7 +405,8 @@ while it unpacks, because that is work on the phone itself. Without signal a car
 for.
 
 Where there is no card (before iOS 26 and before Android 14) the row says `needs-app-open`, and the download pauses with
-the phone locked as it always did.
+the phone locked as it always did. A board the sync put off until the app is in front (`isWaitingForForeground`) is
+`waiting` for `app-open`, not paused: it asks for no look and the row says to open Boardsesh.
 
 ### What a stop becomes
 

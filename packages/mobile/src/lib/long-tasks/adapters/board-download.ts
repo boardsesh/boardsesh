@@ -95,8 +95,9 @@ const theApp = (): BoardDownloadIO => ({
   isKeptRunning,
   // Never asked, or told no, is up to the system too.
   halt: (scopeKey) => {
+    // Its next step needs the app in front, whatever keeps the app running.
     if (isWaitingForForeground(scopeKey)) {
-      return haltedState('system');
+      return { is: 'waiting', reason: 'app-open' };
     }
     return isLongTasksOn() && isAppAway() && !isKeptRunning() ? haltedState(halts.of(DOWNLOAD_KIND) ?? 'system') : null;
   },
