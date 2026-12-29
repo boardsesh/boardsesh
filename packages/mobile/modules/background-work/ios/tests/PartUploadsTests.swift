@@ -23,6 +23,8 @@ struct PartUploadsTests {
         waitingForWifiLeavesRoom()
         ledgerCanNotBeSaved()
         lockedAfterARestart()
+        signedOutWhileLocked()
+        saysWhatItWaitsFor()
         theSystemTellsFirst()
         accountsStayApart()
         cancelLeavesNothing()
@@ -294,14 +296,74 @@ struct PartUploadsTests {
     static func lockedAfterARestart() {
         let phone = Phone()
         let video = phone.video(2000)
+        let theirs = phone.video(1000)
         phone.handOver(video, 2000, missing: [1, 2])
-        let file = phone.files.root.appendingPathComponent(video.id).appendingPathComponent("ledger.json").path
-        try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        phone.handOver(theirs, 1000, missing: [1], owner: "kim")
+        phone.lock(video.id, true)
+        phone.lock(theirs.id, true)
         phone.open()
         phone.reconcile()
         check(phone.system.cancelled.isEmpty, "a request without a ledger that can be read is left alone")
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+
+        let again = UploadHandover(
+            postId: video.id, owner: "alex", file: video.file, bytes: 2000, partSize: part,
+            parts: [.init(number: 2, url: "https://parts/2", isLost: false)], network: .any,
+            expiresAt: phone.now + minute, retryAfter: [1000]
+        )
+        var trouble: UploadFileTrouble?
+        phone.queue.sync { do { try phone.app.handOver(again) } catch { trouble = error as? UploadFileTrouble } }
+        check(trouble == .locked, "a handover is turned down")
+        check(phone.partFiles(video.id) == ["part-1", "part-2"], "and takes nothing away")
+
+        phone.queue.sync { phone.app.clear(keepOwner: "alex") }
+        check(phone.partFiles(theirs.id) == ["part-1"], "nobody knows whose it is yet")
+        phone.lock(video.id, false)
+        phone.lock(theirs.id, false)
+        // It landed, and nobody could write that down.
+        phone.system.requests[phone.system.task(2)!] = nil
         check(phone.ledger(video.id)?.isSending == true, "unlocked, it is all still there")
+        check(phone.ledger(theirs.id, owner: "kim") == nil, "the other account's is gone by then")
+        phone.settle()
+        check(phone.system.numbers == [1, 2], "and what ended meanwhile goes again")
+    }
+
+    static func signedOutWhileLocked() {
+        let phone = Phone()
+        let video = phone.video(2000)
+        phone.handOver(video, 2000, missing: [1, 2])
+        phone.lock(video.id, true)
+        phone.open()
+        phone.queue.sync { phone.app.clear(keepOwner: nil) }
+        phone.settle()
+        check(!FileManager.default.fileExists(atPath: phone.files.root.path), "nothing is left on the phone")
+        check(phone.system.requests.isEmpty, "nor on its way")
+    }
+
+    static func saysWhatItWaitsFor() {
+        let phone = Phone()
+        let large = phone.video(20_000)
+        phone.handOver(large, 20_000, missing: Array(1...20), network: .unmetered)
+        check(phone.waitsFor(large.id) == nil, "on Wi-Fi it goes")
+        phone.told = []
+        phone.queue.sync { phone.app.isPathCostly = true }
+        check(phone.waitsFor(large.id) == .wifi, "on a hotspot it stands still")
+        check(phone.told == [large.id], "and JavaScript hears of it")
+        phone.now += 1
+        phone.free = PartUploads.leaveFree
+        let video = phone.video(1000)
+        phone.told = []
+        phone.handOver(video, 1000, missing: [1])
+        check(phone.ledger(video.id)?.trouble == nil, "no room, and no failure")
+        check(phone.waitsFor(video.id) == .wifi, "the room comes back on Wi-Fi")
+        check(phone.told.contains(video.id), "and it says so")
+        phone.queue.sync { phone.app.isPathCostly = false }
+        check(phone.waitsFor(video.id) == .room, "on Wi-Fi it only waits its turn")
+        phone.free = 1 << 40
+        phone.answer(large.id, 1, landed)
+        check(phone.waitsFor(video.id) == nil, "until it has one")
+        phone.answer(video.id, 1, landed)
+        phone.queue.sync { phone.app.isPathCostly = true }
+        check(phone.waitsFor(video.id) == nil, "and one that is up waits for nothing")
     }
 
     static func theSystemTellsFirst() {

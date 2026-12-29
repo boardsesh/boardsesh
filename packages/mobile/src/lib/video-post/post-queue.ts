@@ -333,6 +333,9 @@ export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation
     case null:
       break;
   }
+  if (native?.waitsFor) {
+    return { kind: native.waitsFor === 'wifi' ? 'waiting-for-wifi' : 'queued' };
+  }
   if (!native && sending.id !== post.id) {
     if (sending.id !== null || nextUp(posts, phone, systemCarriesOn, withNative)?.id !== post.id) {
       return { kind: 'queued' };

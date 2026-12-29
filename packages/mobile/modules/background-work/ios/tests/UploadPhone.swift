@@ -109,6 +109,14 @@ final class Phone {
     /// What is written down, whatever the app knows.
     func saved(_ id: String) -> UploadLedger? { files.load().ledgers.first { $0.postId == id } }
 
+    func waitsFor(_ id: String) -> PartUploads.Wait? { queue.sync { app.read(id, owner: "alex")?.waitsFor } }
+
+    /// Restarted and not unlocked: the ledger is there, and nobody can read it.
+    func lock(_ id: String, _ isLocked: Bool) {
+        let file = files.root.appendingPathComponent(id).appendingPathComponent("ledger.json").path
+        try? FileManager.default.setAttributes([.posixPermissions: isLocked ? 0 : 0o600], ofItemAtPath: file)
+    }
+
     /// No ledger can be written, as on a full phone. It can still be read.
     func canWrite(_ id: String, _ isIt: Bool) {
         let folder = files.root.appendingPathComponent(id).path

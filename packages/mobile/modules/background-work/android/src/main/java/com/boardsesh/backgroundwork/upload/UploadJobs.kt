@@ -11,7 +11,9 @@ internal interface JobSystem<Job> {
     /** False when the system said no. A job with this number that isn't running yet is replaced. */
     fun schedule(id: Int, network: UploadNetwork, isUserInitiated: Boolean, startsIn: Long): Boolean
     fun cancel(id: Int)
-    fun finish(job: Job, runAgain: Boolean)
+
+    /** The system doesn't run it again. */
+    fun finish(job: Job)
 }
 
 /**
@@ -24,7 +26,7 @@ internal interface JobSystem<Job> {
 internal class UploadJobs<Job>(private val system: JobSystem<Job>) {
     private sealed interface State<out Job> {
         data class Scheduled(val id: Int) : State<Nothing>
-        data class Running<Job>(val id: Int, val job: Job, val isUserInitiated: Boolean) : State<Job>
+        data class Running<Job>(val id: Int, val job: Job) : State<Job>
 
         /** The climber pressed Stop. No new job before they are back in the app. */
         data object Stopped : State<Nothing>
@@ -52,10 +54,10 @@ internal class UploadJobs<Job>(private val system: JobSystem<Job>) {
 
     /** False for a number that is none of ours. */
     @Synchronized
-    fun started(id: Int, job: Job, isUserInitiated: Boolean): Boolean {
+    fun started(id: Int, job: Job): Boolean {
         val network = networkOf(id) ?: return false
-        (states[network] as? State.Running<Job>)?.let { system.finish(it.job, runAgain = false) }
-        states[network] = State.Running(id, job, isUserInitiated)
+        (states[network] as? State.Running<Job>)?.let { system.finish(it.job) }
+        states[network] = State.Running(id, job)
         lastId[network] = id
         cleared -= network
         return true
@@ -90,29 +92,25 @@ internal class UploadJobs<Job>(private val system: JobSystem<Job>) {
     }
 
     private fun clear(network: UploadNetwork) {
-        (states.remove(network) as? State.Running<Job>)?.let { system.finish(it.job, runAgain = false) }
+        (states.remove(network) as? State.Running<Job>)?.let { system.finish(it.job) }
         if (cleared.add(network)) idsOf(network).forEach(system::cancel)
     }
 
     /**
-     * A job doesn't sit out a long pause. The system starts a user-initiated one again after a wait of its own, and takes
-     * no other wish. An ordinary one would wait longer after every pause, on top of ours: a fresh job at the right time
-     * starts from nothing.
+     * A job doesn't sit out a long pause. Told to run it again, the system would wait longer after every pause, on top of
+     * ours. So this one is over, and a fresh one starts at the right moment with nothing against it.
      */
     private fun pause(network: UploadNetwork, running: State.Running<Job>, nextGoIn: Long) {
-        system.finish(running.job, runAgain = running.isUserInitiated)
-        if (running.isUserInitiated) {
-            states[network] = State.Scheduled(running.id)
-        } else {
-            states.remove(network)
-            schedule(network, idsOf(network).first { it != running.id }, nextGoIn)
-        }
+        system.finish(running.job)
+        states.remove(network)
+        schedule(network, idsOf(network).first { it != running.id }, nextGoIn)
     }
 
     private fun schedule(network: UploadNetwork, id: Int, nextGoIn: Long) {
         val startsIn = if (nextGoIn > LONGEST_WAIT_MS) nextGoIn else 0
-        val isTaken = (system.takesUserInitiated() && system.schedule(id, network, isUserInitiated = true, startsIn = 0)) ||
-            system.schedule(id, network, isUserInitiated = false, startsIn = startsIn)
+        // A user-initiated one starts at once and takes no other wish.
+        val isTaken = (startsIn == 0L && system.takesUserInitiated() && system.schedule(id, network, true, startsIn)) ||
+            system.schedule(id, network, false, startsIn)
         if (!isTaken) return
         states[network] = State.Scheduled(id)
         lastId[network] = id

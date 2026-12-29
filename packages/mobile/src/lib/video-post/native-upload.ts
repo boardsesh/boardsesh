@@ -28,10 +28,15 @@ export type NativeUpload = {
   trouble: NativeTrouble | null;
   /** What is left goes on without the app. Not after Stop in Android's task manager, or when the job was refused. */
   goesOnAlone: boolean;
+  /**
+   * Why nothing of it goes out now, as far as only the phone knows. `wifi`: a hotspot or Low Data Mode, which the app
+   * takes for Wi-Fi, or it is behind videos that wait for Wi-Fi. `room`: it is behind other parts on this phone.
+   */
+  waitsFor: 'wifi' | 'room' | null;
 };
 
-/** The videos that the native side has, and whether each goes on when the app is closed. */
-export type NativeSide = ReadonlyMap<string, Pick<NativeUpload, 'goesOnAlone'>>;
+/** The videos that the native side has, and how each goes on. */
+export type NativeSide = ReadonlyMap<string, Pick<NativeUpload, 'goesOnAlone' | 'waitsFor'>>;
 
 /** `isLost`: the ledger said it had landed, and the server says it isn't there. */
 export type NativePart = VideoPart & { isLost: boolean };
