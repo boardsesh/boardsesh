@@ -195,6 +195,7 @@ class PartUploadsTest {
     fun `a job for Wi-Fi also sends what may go over anything`() {
         val phone = Phone()
         phone.handOver(listOf(1), id = "wifi", network = UploadNetwork.UNMETERED)
+        phone.now += 1
         phone.handOver(listOf(1), id = "any")
         phone.kill()
         phone.runJob(UploadNetwork.UNMETERED)
@@ -218,6 +219,24 @@ class PartUploadsTest {
         }
         assertEquals(listOf("one", "two", "three").flatMap { id -> List(4) { id } }, sent)
         assertTrue(phone.system.isEmpty)
+    }
+
+    @Test
+    fun `videos handed over at the same moment always go in the same order`() {
+        val ids = listOf("e", "b", "d", "a", "c")
+        listOf(ids, ids.reversed()).forEach { order ->
+            val phone = Phone()
+            phone.networks.clear()
+            order.forEach { phone.handOver(listOf(1), it) }
+            phone.networks += UploadNetwork.ANY
+            phone.lookAgainIn(PartUploads.LOOK_FOR_NETWORK_EVERY_MS)
+            val sent = mutableListOf<String>()
+            while (phone.requests.isNotEmpty()) {
+                sent += phone.requests.values.first().postId
+                phone.answer(1, landed, sent.last())
+            }
+            assertEquals(ids.sorted(), sent)
+        }
     }
 
     @Test
