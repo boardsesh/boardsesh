@@ -1,0 +1,123 @@
+import { mapPoint } from '@boardsesh/spray-wall-geometry';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { refinePlane } from '../refine-plane';
+import { locateBoard } from '../registration';
+import { boardCrop } from '../registration-crop';
+import { predictBoard, SIDE, type Prediction } from '../registration-net';
+
+vi.mock('../registration-net', async (load) => ({
+  ...(await load<typeof import('../registration-net')>()),
+  predictBoard: vi.fn(),
+}));
+vi.mock('../refine-plane', () => ({ refinePlane: vi.fn() }));
+
+const pause = () => null;
+const image = { width: 200, height: 400, data: new Uint8ClampedArray(200 * 400 * 4).fill(123) };
+const installed = Array.from({ length: 81 }, (_, i): [number, number] => [
+  ((i % 9) + 0.5) / 9,
+  (Math.floor(i / 9) + 0.5) / 9,
+]);
+const vote = { x: 0.25, y: 0.5, u: 0.5, v: 0.5, weight: 0.5 };
+const sparse = Array.from({ length: 12 }, () => vote);
+const closeVotes = installed.map(([u, v]): Prediction => ({
+  x: 0.5 + (u - 0.5) * 0.6,
+  y: 0.5 + (v - 0.5) * 0.8,
+  u,
+  v,
+  weight: 0.5,
+}));
+
+describe('focusing the registration network', () => {
+  it('centres a portrait crop, drops padding votes and keeps board coordinates', async () => {
+    const crop = (await boardCrop(image, sparse, SIDE, pause))!;
+    const centre = (SIDE / 2) * SIDE * 4;
+    expect(crop.image.data[centre]).toBe(0);
+    expect(crop.image.data[centre + (SIDE / 2) * 4]).toBe(123);
+    const original = crop.originalPositions([vote, { ...vote, x: 0 }, { ...vote, x: 1 }]);
+    expect(original).toHaveLength(1);
+    expect(original[0]).toMatchObject({ u: vote.u, v: vote.v, weight: vote.weight });
+    expect(original[0].x).toBeCloseTo(0.25 - 0.25 / 1.43);
+    expect(original[0].y).toBeCloseTo(0.5);
+  });
+
+  it('keeps the sampled square centred near a landscape frame edge', async () => {
+    const nearEdge = sparse.map((point) => ({ ...point, x: 0.8, y: 0.125 }));
+    const crop = (await boardCrop({ ...image, width: 400, height: 200 }, nearEdge, SIDE, pause))!;
+    const original = crop.originalPositions([
+      { ...vote, x: 0.5 },
+      { ...vote, y: 0.1 },
+    ]);
+    expect(original).toHaveLength(1);
+    expect(original[0].x).toBeCloseTo(0.8);
+    expect(original[0].y).toBeCloseTo(0.125);
+  });
+
+  it('does no resampling without evidence or when the board already fills the view', async () => {
+    const stop = vi.fn(pause);
+    for (const guesses of [[], sparse.slice(0, 9), Array<Prediction>(193).fill(vote)]) {
+      expect(await boardCrop(image, guesses, SIDE, stop)).toBeNull();
+    }
+    expect(stop).not.toHaveBeenCalled();
+  });
+});
+
+const prediction = vi.mocked(predictBoard);
+const refine = vi.mocked(refinePlane);
+const evidence = { evidence: 20, margin: 0.3, total: 24, support: 24, spread: true };
+
+describe('one retry per unaligned image', () => {
+  beforeEach(() => {
+    prediction.mockReset().mockResolvedValue(closeVotes);
+    refine.mockReset().mockImplementation(async (_, fit) => ({ ...evidence, fit }));
+  });
+
+  it('fits in the original image and always leaves a recovery editable', async () => {
+    prediction.mockResolvedValueOnce(sparse);
+    const result = await locateBoard(image, 'kilter-8', pause, installed);
+    expect(result?.confident).toBe(false);
+    expect(prediction).toHaveBeenCalledTimes(2);
+    expect(prediction.mock.calls[1][0]).toMatchObject({ width: SIDE, height: SIDE });
+    expect(refine.mock.calls[0][0]).toBe(image);
+    for (const { x, y, u, v } of closeVotes) {
+      const [across, down] = mapPoint(result!.fit, u, v);
+      expect(across).toBeCloseTo(0.25 + (x - 0.5) / 1.43, 5);
+      expect(down).toBeCloseTo(0.5 + (y - 0.5) / 1.43, 5);
+    }
+  });
+
+  it('preserves a valid first match, even when it needs review', async () => {
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, margin: 0.03, fit }));
+    expect((await locateBoard(image, 'kilter-1', pause, installed))?.confident).toBe(false);
+    expect(prediction).toHaveBeenCalledOnce();
+  });
+
+  it('does not retry when only extensions would make the kit span the panel', async () => {
+    prediction.mockResolvedValueOnce(sparse);
+    const extensions: [number, number][] = [
+      [0.1, 1],
+      [0.9, 1.1],
+      [-0.1, 0.8],
+      [1.1, 0.8],
+    ];
+    expect(await locateBoard(image, 'kilter-1', pause, [...installed.slice(0, 9), ...extensions])).toBeNull();
+    expect(prediction).toHaveBeenCalledOnce();
+  });
+
+  it('can retry a rejected first fit but rejects ambiguous, weak or scattered recoveries', async () => {
+    for (const reason of [{ evidence: 4.99 }, { margin: 0.079 }, { support: 17 }, { spread: false }]) {
+      refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, spread: false }));
+      refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, ...reason }));
+      expect(await locateBoard(image, 'tension-9', pause, installed)).toBeNull();
+    }
+    expect(prediction).toHaveBeenCalledTimes(8);
+    expect(refine).toHaveBeenCalledTimes(8);
+  });
+
+  it('propagates cancellation while sampling without starting the second network pass', async () => {
+    prediction.mockResolvedValueOnce(sparse);
+    const cancel = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Stopped'));
+    await expect(locateBoard(image, 'moonboard-3', cancel, installed)).rejects.toThrow('Stopped');
+    expect(prediction).toHaveBeenCalledOnce();
+    expect(refine).not.toHaveBeenCalled();
+  });
+});

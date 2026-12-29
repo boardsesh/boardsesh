@@ -49,6 +49,12 @@ On pale panels the gaps can be brighter than the holds. [The second filter](home
 
 If the first fit lacks spatial coverage, scores below 3 for evidence or beats a neighbouring grid by less than 0.12, the phone tries the second filter from the same initial prediction. Both passes use only regions with installed holds. An alternate fit must also show dark bolt centres across the panel to skip review. A near tie can leave the grid unset. Measure these cases separately from confident matches.
 
+### Distant boards
+
+If the original prediction fails to produce a usable plane, the phone can try a closer view once on that frame. This requires a distributed kit and between 10 and 192 predicted board cells out of 576. Centre a 1.43× crop on the mean of the predicted image positions, capping each vote's weight at 0.16. Average nine samples per pixel in a 192 × 192 square. Discard predictions on the padded border and project the others back into the original frame before fitting and checking the plane.
+
+Accept a recovered grid only with evidence of at least 5, local agreement of at least 75% and a margin of at least 0.08 over nearby offsets. Always show this grid for review. The full frame supplies the contrast checks, light scores and tap positions. An existing grid on the same frame never changes.
+
 ## Evaluate a candidate
 
 1. Run the quantised [matcher](../../../packages/shared/active-holds/src/registration.ts) on tuning frames using the actual size and installed hold map. Include examples where the offline estimator failed.

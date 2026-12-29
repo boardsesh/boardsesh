@@ -3,7 +3,7 @@ import type { PixelImage } from './features';
 import { homewallContrast } from './homewall-model';
 import { contrast, layers, layouts } from './registration-model';
 
-const SIDE = 192;
+export const SIDE = 192;
 const CHANNELS = 3;
 
 let network: Convolution[] | undefined;

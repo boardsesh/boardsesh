@@ -81,7 +81,7 @@ export function fitPlane(matches: Prediction[], radii: number[]): Homography | n
   return fit;
 }
 
-export function spansBoard(matches: Prediction[]) {
+export function spansBoard(matches: readonly Pick<Prediction, 'u' | 'v'>[]) {
   if (matches.length < 6) {
     return false;
   }
