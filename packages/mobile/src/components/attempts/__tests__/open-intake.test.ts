@@ -46,7 +46,7 @@ vi.mock('../../../lib/share-video/shared-video-store', () => ({
   },
 }));
 vi.mock('../../video-compare/pick-videos', () => ({ pickVideos: picker.pick }));
-vi.mock('../attempt-import', () => ({ discardCachedVideo: picker.discard }));
+vi.mock('../../../lib/attempts/discard-cached-video', () => ({ discardCachedVideo: picker.discard }));
 
 const wanted = () => true;
 const openIntake = (key: string, isWanted: () => boolean, way: ImportWay = { kind: 'copy' }) =>

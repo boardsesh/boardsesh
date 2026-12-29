@@ -58,7 +58,7 @@ public final class VideoIntakeModule: Module {
         AsyncFunction("reopen") { (ids: [String], promise: Promise) in
             self.work.async {
                 let items = LibraryCopies.items(ids)
-                let job = self.loads.open(ids.map { LibraryCopies.source($0, files: self.files) })
+                let job = self.loads.open(ids.map(LibraryCopies.source))
                 promise.resolve(["job": job, "items": items] as [String: Any])
             }
         }

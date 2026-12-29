@@ -48,6 +48,8 @@ export class RunRecord {
   private readonly openedFrom: ReviewSession | undefined;
   private run: ImportRun;
   private readonly journal: RunJournal;
+  /** The phone's jobs of its copies. Only for after a restart. */
+  private readonly jobs: string[] = [];
   private isBegun = false;
   private isOver = false;
   /** Of the work that is going on. Work that is overtaken finds another one here and leaves. */
@@ -92,7 +94,7 @@ export class RunRecord {
   /** One from the journal. The times of its session were only in memory, so its own logs decide. */
   static from(
     archive: Archive,
-    stored: StoredRun,
+    { jobs: _, ...stored }: StoredRun,
     { videos, canGiveAccess }: { videos: readonly RunVideo[]; canGiveAccess: boolean },
     onChange: () => void,
   ) {
@@ -131,7 +133,7 @@ export class RunRecord {
   }
 
   private write() {
-    void this.journal.save(this.run);
+    void this.journal.save(this.run, this.jobs);
   }
 
   /** In memory only. */
@@ -173,9 +175,17 @@ export class RunRecord {
     this.write();
   }
 
+  /** Its files are in this job of the phone. */
+  copiesFrom(job: string | undefined) {
+    if (job && this.isBegun && !this.jobs.includes(job)) {
+      this.jobs.push(job);
+      void this.journal.job(this.run.id, job);
+    }
+  }
+
   /** What became of the pick. Answers at which place in `videos` its copies start. */
   opened(
-    { linked, items, isRecovered, copyReason }: Intake,
+    { job, linked, items, isRecovered, copyReason }: Intake,
     { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean },
   ) {
     const { landed = [], repeats = [] } = linked ?? {};
@@ -185,6 +195,7 @@ export class RunRecord {
     if (!this.isBegun) {
       return 0;
     }
+    this.copiesFrom(job);
     const total = Math.max(this.run.picked, known);
     const toAccess = Math.min(withoutAccess, total - known);
     const copy = isHeld ? 'held' : 'unlanded';

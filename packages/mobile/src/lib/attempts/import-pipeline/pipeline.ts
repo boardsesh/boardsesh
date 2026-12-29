@@ -9,7 +9,7 @@ import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { reserve } from '../import-job';
-import { reopenAssetsWith } from '../picked-copies';
+import { releaseJobsWith, reopenAssetsWith } from '../picked-copies';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
 import { createImportPipeline } from './engine';
@@ -40,6 +40,7 @@ export const importPipeline = createImportPipeline({
   access: async () => (library ? library.access() : 'denied'),
   giveAccess: library ? async () => (await library.extend()).chosen : null,
   reopen: reopenAssetsWith(videoIntake),
+  releaseJobs: releaseJobsWith(videoIntake),
   cloud: cloudDownloads,
   match: {
     isOffline: () => !onlineManager.isOnline(),

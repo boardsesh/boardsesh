@@ -321,7 +321,7 @@ enum VideoLibraryTests {
         check(again.compactMap { $0["index"] as? Int } == [0, 1])
         check(again.compactMap { $0["reason"] as? String } == ["access", "access"])
         let gone = await withCheckedContinuation { waiting in
-            _ = LibraryCopies.source("1", files: IntakeFiles(caches: scratch)).load { waiting.resume(returning: $1) }
+            _ = LibraryCopies.source("1").load(into: scratch) { waiting.resume(returning: $1) }
         }
         check(gone as? IntakeFailure == .lost)
 

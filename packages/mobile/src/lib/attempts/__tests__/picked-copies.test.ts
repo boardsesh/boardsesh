@@ -6,7 +6,7 @@ import { reopenAssetsWith } from '../picked-copies';
 const { calls, discard } = vi.hoisted(() => ({ calls: [] as string[], discard: vi.fn() }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../picked-videos', () => ({ markVideosPicked: () => calls.push('marked') }));
-vi.mock('../../../components/attempts/attempt-import', () => ({ discardCachedVideo: discard }));
+vi.mock('../discard-cached-video', () => ({ discardCachedVideo: discard }));
 
 const archive = {} as Archive;
 const native = {

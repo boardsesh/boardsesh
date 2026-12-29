@@ -96,7 +96,7 @@ export function reopening(here: readonly string[]) {
       items: assetIds.map((id, index) => (here.includes(id) ? { index } : { index, reason: 'gone' as const })),
     })),
     load: vi.fn(async (_job: string, index: number) => ({ ...(await intake.load(index)), bytes: 100 })),
-    release: vi.fn(async () => {}),
+    release: vi.fn(async (_job: string) => {}),
     cancel: async () => {},
     pick: async () => null,
     pending: async () => null,
@@ -197,6 +197,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     access: async () => 'all',
     giveAccess: null,
     reopen: null,
+    releaseJobs: async () => {},
     cloud: (archive) => cloudOf(archive).downloads,
     match: {
       isOffline: () => app.isOffline,

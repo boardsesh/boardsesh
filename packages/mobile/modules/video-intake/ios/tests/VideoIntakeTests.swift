@@ -71,11 +71,12 @@ private final class Tap: @unchecked Sendable {
     private var stops = 0
     private let asked = DispatchSemaphore(value: 0)
 
-    func stream() -> MovieStream {
-        MovieStream(fileExtension: "mp4") { moved, piece, ended in
-            self.lock.withLock { self.handlers = (moved, piece, ended) }
+    func source() -> WrittenSource {
+        WrittenSource { file in
+            try file.open("mp4")
+            self.lock.withLock { self.handlers = (file.moved, file.add, file.end) }
+            file.onStop { self.lock.withLock { self.stops += 1 } }
             self.asked.signal()
-            return { self.lock.withLock { self.stops += 1 } }
         }
     }
 
@@ -372,8 +373,8 @@ enum VideoIntakeTests {
         let steps = Steps()
         let loads = IntakeLoads(files: intake, isOffline: { false }) { _, _, fraction in steps.add(fraction) }
         let taps = [Tap(), Tap()]
-        let gone = StreamedSource(files: intake) { throw IntakeFailure.lost }
-        let job = loads.open(taps.map { tap in StreamedSource(files: intake) { tap.stream() } } + [gone])
+        let gone = WrittenSource { _ in throw IntakeFailure.lost }
+        let job = loads.open(taps.map { $0.source() } + [gone])
         let answers = Answers()
 
         loads.load(job: job, index: 0, settle: answers.add)
@@ -386,9 +387,7 @@ enum VideoIntakeTests {
         let loaded = video(answers.next())
         precondition(try! String(contentsOf: loaded.url, encoding: .utf8) == "first second")
         precondition(loaded.url.pathExtension == "mp4" && loaded.url.deletingLastPathComponent().lastPathComponent == job)
-        // Its own folder goes right after the answer.
-        Thread.sleep(forTimeInterval: 0.3)
-        precondition(contents(intake.root) == [job], "something was left behind")
+        precondition(contents(intake.folder(of: job)!) == [loaded.url.lastPathComponent], "something was left behind")
 
         // One that went away meanwhile. It holds up nothing else.
         loads.load(job: job, index: 2, settle: answers.add)
@@ -420,15 +419,56 @@ enum VideoIntakeTests {
         Thread.sleep(forTimeInterval: 0.3)
         precondition(answers.isEmpty && taps[1].isStopped, "\(taps[1].isStopped)")
         precondition(contents(intake.root) == [job], "\(contents(intake.root))")
+        // The two that arrived, and nothing of those that did not.
+        precondition(contents(intake.folder(of: job)!).count == 2, "\(contents(intake.folder(of: job)!))")
 
         // Nothing is asked for on a full phone.
         let full = IntakeFiles(caches: caches, freeBytes: { _ in 499_999_999 })
         let fullLoads = IntakeLoads(files: full) { _, _, _ in }
-        let fullJob = fullLoads.open([StreamedSource(files: full) { preconditionFailure("the reserve was used") }])
+        let fullJob = fullLoads.open([WrittenSource { _ in preconditionFailure("the reserve was used") }])
         fullLoads.load(job: fullJob, index: 0, settle: answers.add)
         precondition(failure(answers.next()) == .full)
         loads.releaseAll()
         precondition(contents(intake.root).isEmpty)
+    }
+
+    /// What an app that was ended in the middle of a copy leaves goes with the name of its job, and nothing else does.
+    private static func leftovers(_ scratch: URL) throws {
+        let intake = IntakeFiles(caches: scratch.appendingPathComponent("leftovers"), freeBytes: { _ in nil })
+        let ended = IntakeLoads(files: intake) { _, _, _ in }
+        let cut = Tap()
+        let old = ended.open([cut.source()])
+        ended.load(job: old, index: 0) { _ in }
+        cut.waitUntilAsked()
+        cut.give("three gigabytes")
+        precondition(contents(intake.folder(of: old)!).count == 1)
+
+        // The next launch knows the name, and has a copy of its own under way.
+        let loads = IntakeLoads(files: intake) { _, _, _ in }
+        let tap = Tap()
+        let job = loads.open([tap.source()])
+        let answers = Answers()
+        loads.load(job: job, index: 0, settle: answers.add)
+        tap.waitUntilAsked()
+        tap.give("wh")
+        loads.release(job: old)
+        precondition(contents(intake.root) == [job], "\(contents(intake.root))")
+        tap.give("ole")
+        tap.end()
+        precondition(video(answers.next()).bytes == 5)
+
+        // Somebody else writes the file, and goes on for a moment after the stop.
+        let file = IncomingFile(folder: intake.folder(of: job)!, arrived: { _, _ in }, moved: { _ in })
+        let place = try file.place("mov")
+        file.stop(IntakeFailure.cancelled)
+        try Data("late".utf8).write(to: place)
+        file.end(nil)
+        precondition(!files.fileExists(atPath: place.path))
+        // Started after the job was over: it is stopped, and the folder stays away.
+        loads.release(job: job)
+        var isStopped = false
+        file.onStop { isStopped = true }
+        precondition(isStopped && (try? file.open("mov")) == nil && contents(intake.root).isEmpty)
     }
 
     static func main() throws {
@@ -441,6 +481,7 @@ enum VideoIntakeTests {
         try cancelling(scratch)
         try progress(scratch)
         try streams(scratch)
-        print("Video intake throttle, errors, paths, loads, cancels, progress and streams passed")
+        try leftovers(scratch)
+        print("Video intake throttle, errors, paths, loads, cancels, progress, streams and leftovers passed")
     }
 }

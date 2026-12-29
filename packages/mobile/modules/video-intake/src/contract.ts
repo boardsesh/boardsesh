@@ -74,7 +74,10 @@ export type VideoIntake = {
    * are not expected to fail. If they do, it is with `unavailable`.
    */
   cancel(job: string, index?: number): Promise<void>;
-  /** The job is over: stops it, and deletes its files, except those that were moved elsewhere. */
+  /**
+   * The job is over: stops it, and deletes its files, except those that were moved elsewhere. Also by the name of a job
+   * from before a restart, for what is left of its copies.
+   */
   release(job: string): Promise<void>;
   /**
    * Android can end the app behind its picker. That pick is returned here once, to the same owner, within a
@@ -83,7 +86,8 @@ export type VideoIntake = {
   pending(owner: string): Promise<VideoPick | null>;
   /**
    * A job like the one of a pick, with the videos of an earlier one, by their `assetId`. Shows nothing, asks nothing,
-   * copies nothing yet, and works after a restart. Then `load`, `cancel` and `release` as usual. A video that goes
+   * copies nothing yet, and works after a restart. The files are the ones that the picker gives too: with the edits, and
+   * slow motion as it plays in Photos. Then `load`, `cancel` and `release` as usual. A video that goes
    * away afterwards is `lost` in `load`. null where the phone can't: Android and iPhone binaries from before it.
    */
   reopen: ((assetIds: readonly string[]) => Promise<ReopenedVideos>) | null;

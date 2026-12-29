@@ -162,7 +162,12 @@ export async function bringCopies(
   record.enter('copying');
   record.count('copying', { done: 0, total: places.length });
   const owner = record.nextImport();
-  const outcome = await startImport(archive, open, session?.id, {
+  const openJob = async () => {
+    const intake = await open();
+    record.copiesFrom(intake?.job);
+    return intake;
+  };
+  const outcome = await startImport(archive, openJob, session?.id, {
     owner,
     onSettled: settleIn(record, places),
   }).catch(() => 'dismissed' as const);

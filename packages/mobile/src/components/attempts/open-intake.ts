@@ -4,11 +4,11 @@ import { videoLibrary } from '../../../modules/video-intake/src/library';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { linkPicked, mostCopies, type LinkAnswer, type LinkQuestion } from '../../lib/attempts/link-picked';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { discardCachedVideo } from '../../lib/attempts/discard-cached-video';
 import { copiesOf } from '../../lib/attempts/picked-copies';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { pickVideos } from '../video-compare/pick-videos';
-import { discardCachedVideo } from './attempt-import';
 import type { ImportWay } from './import-way';
 import { pickJob } from './pick-job';
 

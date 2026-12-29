@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { library } from '../../__tests__/linked-archive';
 import { stopImport } from '../../import-job';
-import { reopenAssetsWith } from '../../picked-copies';
+import { releaseJobsWith, reopenAssetsWith } from '../../picked-copies';
 import { sessionItCameFrom } from '../../review-session';
 import { dropRuns, RunJournal } from '../journal';
 import type { PipelinePorts } from '../ports';
@@ -19,7 +19,7 @@ import {
   tick,
 } from './pipeline-phone';
 
-vi.mock('../../../../components/attempts/attempt-import', () => ({ discardCachedVideo: () => {} }));
+vi.mock('../../discard-cached-video', () => ({ discardCachedVideo: () => {} }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
@@ -37,7 +37,7 @@ afterEach(() => {
 /** The phone after a restart, over the app's own code. It can still give out `here`. */
 function reopening(here: readonly string[]) {
   const phone = reopenedBy(here);
-  return { ...phone, reopen: reopenAssetsWith(phone.native) };
+  return { ...phone, reopen: reopenAssetsWith(phone.native), releaseJobs: releaseJobsWith(phone.native) };
 }
 
 const without = [{}, {}, {}];
@@ -142,6 +142,38 @@ describe('after a restart', () => {
     expect(second.native.reopen).toHaveBeenCalledExactlyOnceWith(['asset-1']);
     await second.land(0, { filmedMs: filmed + 1000 });
     expect(world.states()).toEqual(['landed', 'landed', 'lost']);
+  });
+
+  it('deletes what the last app left of its copies before it copies again, and nothing else', async () => {
+    const calls: string[] = [];
+    const again = reopening(['asset-1', 'asset-2']);
+    again.native.release.mockImplementation(async (job) => void calls.push(`release ${job}`));
+    const world = await aPhone();
+    const items = withAssets;
+    await world.pipeline.start(picks(copies(3, { items, job: 'first' }).intake));
+    await settle();
+    // Not of this run.
+    world.db.prepare("INSERT INTO import_run_jobs(run,job) VALUES ('another','theirs')").run();
+    const restart = async () => {
+      world.restart({
+        reopen: async (archive, ids) => {
+          calls.push('reopen');
+          return (await again.reopen?.(archive, ids)) ?? null;
+        },
+        releaseJobs: again.releaseJobs,
+      });
+      stopImport();
+      calls.length = 0;
+      await world.pipeline.resume();
+      await settle();
+    };
+    await restart();
+    expect(calls).toEqual(['release first', 'reopen']);
+    const jobs = () => world.db.prepare('SELECT job FROM import_run_jobs ORDER BY job').all();
+    expect(jobs()).toEqual([{ job: 'again' }, { job: 'theirs' }]);
+    // Its own copies are in a job that the next start has to know.
+    await restart();
+    expect(calls).toEqual(['release again', 'reopen']);
   });
 
   it('opens held copies by their ids only after a yes, and leaves out one that is gone', async () => {

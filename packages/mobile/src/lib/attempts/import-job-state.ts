@@ -23,6 +23,8 @@ export type ImportProblem = IntakeProblem | 'damaged';
 export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
 /** Videos chosen in the phone's picker, handed over one file at a time. */
 export type Intake = {
+  /** The phone's name for the folder with its files, for whoever has to delete them after a restart. */
+  job?: string;
   items: readonly IntakeItem[];
   /** How many files the phone can prepare side by side once the first one is in. */
   parallel: number;

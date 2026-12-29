@@ -62,13 +62,19 @@ final class IntakeLoads: @unchecked Sendable {
         }
         guard let start else { return }
         guard let (source, load) = start else { return settle(.failure(.lost)) }
+        let folder: URL
         do {
             try files.checkRoom()
+            // Under the lock, so that a release which deletes the folder always comes after this, or finds no job here.
+            folder = try lock.withLock {
+                guard jobs[job] != nil else { throw IntakeFailure.cancelled }
+                return try files.makeFolder(of: job)
+            }
         } catch {
             finish(load, .failure(reason(for: error)))
             return
         }
-        let progress = source.load { url, error in self.arrived(load, url: url, error: error) }
+        let progress = source.load(into: folder) { url, error in self.arrived(load, url: url, error: error) }
         follow(load, progress)
     }
 

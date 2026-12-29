@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import type { VideoIntake } from '../../../modules/video-intake/src';
-import { discardCachedVideo } from '../../components/attempts/attempt-import';
 import { markVideosPicked } from '../picked-videos';
+import { discardCachedVideo } from './discard-cached-video';
 import type { Intake } from './import-job-state';
 import type { ReopenAssets } from './import-pipeline/state';
 
@@ -15,6 +15,7 @@ export function copiesOf(
   indexes: readonly number[],
 ): Omit<Intake, 'items' | 'linked' | 'copyReason' | 'isRecovered'> {
   return {
+    job,
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
     load: (place) => native.load(job, indexes[place]),
@@ -32,6 +33,13 @@ export function copiesOf(
     release: () => void native.release(job).catch(() => {}),
   };
 }
+
+/** Deletes what the copies of an app that was ended left behind, by the names of their jobs. It never rejects. */
+export const releaseJobsWith = (native: VideoIntake | null) => async (jobs: readonly string[]) => {
+  if (native) {
+    await Promise.all(jobs.map((job) => native.release(job).catch(() => {})));
+  }
+};
 
 /** Null where the phone can't open videos by their ids: Android, a browser and binaries from before it could. */
 export function reopenAssetsWith(native: VideoIntake | null): ReopenAssets | null {

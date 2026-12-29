@@ -209,6 +209,8 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!stored || !canResume(stored, Date.now())) {
       return 'nothing';
     }
+    // Half a copy can take the room that the next one needs. No job of an app that is running is named here.
+    await ports.releaseJobs(stored.jobs);
     const access = await ports.access().catch(() => null);
     if (!archive.current()) {
       return 'nothing';

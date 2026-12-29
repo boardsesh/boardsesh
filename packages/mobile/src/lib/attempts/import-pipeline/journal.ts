@@ -14,7 +14,10 @@ import {
 } from './state';
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
-export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'>;
+export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'> & {
+  /** The phone's jobs of its copies. After a restart nothing is copied in them any more. */
+  jobs: readonly string[];
+};
 type RunRow = {
   id: string;
   startedAt: number;
@@ -103,7 +106,7 @@ export class RunJournal {
   }
 
   /** The run and its videos, all or nothing, instead of whatever was there. */
-  save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun) {
+  save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun, jobs: readonly string[]) {
     const login = `${loginMark.make()}/${this.archive.key}`;
     return this.write(async (db) => {
       await db.runAsync('DELETE FROM import_runs', []);
@@ -116,6 +119,9 @@ export class RunJournal {
           'INSERT INTO import_run_videos(run,place,clip,asset,state,problem,cause,provenance) VALUES (?,?,?,?,?,?,?,?)',
           [id, place, ...videoColumns(video)],
         );
+      }
+      for (const job of jobs) {
+        await db.runAsync('INSERT INTO import_run_jobs(run,job) VALUES (?,?)', [id, job]);
       }
     });
   }
@@ -133,6 +139,12 @@ export class RunJournal {
         'UPDATE import_run_videos SET clip=?,asset=?,state=?,problem=?,cause=?,provenance=? WHERE run=? AND place=?',
         [...videoColumns(video), runId, place],
       );
+    });
+  }
+
+  job(runId: string, job: string) {
+    return this.write(async (db) => {
+      await db.runAsync('INSERT OR IGNORE INTO import_run_jobs(run,job) VALUES (?,?)', [runId, job]);
     });
   }
 
@@ -158,6 +170,7 @@ export class RunJournal {
           'SELECT clip,asset,state,problem,cause,provenance FROM import_run_videos WHERE run=? ORDER BY place',
           [row.id],
         );
+        const jobs = await db.getAllAsync<{ job: string }>('SELECT job FROM import_run_jobs WHERE run=?', [row.id]);
         const { id, startedAt, picked, sessionId } = row;
         return {
           id,
@@ -166,6 +179,7 @@ export class RunJournal {
           picked,
           sessionId,
           preset: readPreset(row.preset),
+          jobs: jobs.map(({ job }) => job),
           videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({
             clipId: clip,
             assetId: asset,
