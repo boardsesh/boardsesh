@@ -1,7 +1,7 @@
 import type { NetInfoState } from '@react-native-community/netinfo';
 import { useSyncExternalStore } from 'react';
 import { isMetered } from '../lib/connectivity/metered';
-import { getUserStartedDownloads } from '../settings';
+import { getUserStartedDownloads, subscribeSettings } from '../settings';
 import { isUserStartedTrigger } from './download-keep-awake';
 import { type DownloadRequest, getDownloadRequest, getDownloadRequests } from './download-lifecycle';
 
@@ -36,13 +36,13 @@ export function updateDownloadNetwork(state: NetInfoState | null): void {
 }
 
 function needsUnmeteredNetwork(scopeKey: string, request?: DownloadRequest): boolean {
-  // Reconciliation can recover an enabled scope without its request after an
-  // upgrade or a lost lifecycle ledger. The separate tap record survives until
-  // completion. An unnamed *new* request is still a deliberate tap.
-  if (!request || (request.origin === 'recovered' && request.trigger === 'unknown')) {
-    return !getUserStartedDownloads().includes(scopeKey);
+  // An unnamed new request is a tap. Recovered requests may have lost their
+  // attribution, and a later tap keeps the original automatic request ID.
+  const recoveredUnknown = request?.origin === 'recovered' && request.trigger === 'unknown';
+  if (request && !recoveredUnknown && isUserStartedTrigger(request.trigger)) {
+    return false;
   }
-  return !isUserStartedTrigger(request.trigger);
+  return !getUserStartedDownloads().includes(scopeKey);
 }
 
 export function shouldDeferDownload(scopeKey: string): boolean {
@@ -72,9 +72,22 @@ export function onAutomaticDownloadReady(wake: () => void): () => void {
   });
 }
 
+function subscribeWaitingStatus(listener: () => void) {
+  const stopNetwork = subscribe(listener);
+  const stopSettings = subscribeSettings((change) => {
+    if (change.kind === 'reset' || change.key === 'offlineUserStartedDownloads') {
+      listener();
+    }
+  });
+  return () => {
+    stopNetwork();
+    stopSettings();
+  };
+}
+
 export function useWaitingForWifi(scopeKey: string | undefined): boolean {
   return useSyncExternalStore(
-    subscribe,
+    subscribeWaitingStatus,
     () => scopeKey !== undefined && !unmetered && needsUnmeteredNetwork(scopeKey, getDownloadRequest(scopeKey)),
   );
 }
