@@ -306,7 +306,7 @@
     },
     "videos": {
       "title": "Video sui blocchi",
-      "post": "Puoi pubblicare un video su un blocco dopo aver accettato le regole per i video. Il video resta tuo. Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini.",
+      "post": "Puoi pubblicare un video su un blocco dopo aver accettato le regole per i video. Il video resta tuo. Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini. Permetti anche a chi può vederlo di condividerlo accanto a un proprio video. Quello che ha salvato o condiviso prima che tu elimini il tuo resta a chi l’ha salvato.",
       "takeDown": "Rimuoviamo i video che non rispettano le regole e possiamo impedire a un account di pubblicarne altri. Puoi segnalare un video nell’app. Non hai un account, o è un tuo video pubblicato da qualcun altro? Scrivici:",
       "rulesLink": "Leggi le regole per i video"
     },
@@ -341,11 +341,11 @@
       "licenseLink": "CC BY 4.0",
       "copyright": ". Copyright 2024 Fonticons, Inc."
     },
-    "footer": "Questo documento è fornito a scopo informativo e non costituisce consulenza legale. Ultimo aggiornamento: 24-12-2026"
+    "footer": "Questo documento è fornito a scopo informativo e non costituisce consulenza legale. Ultimo aggiornamento: 28-12-2026"
   },
   "videoRules": {
     "title": "Regole per i video",
-    "version": "Versione {{version}}, 25 dicembre 2026",
+    "version": "Versione {{version}}, 28 dicembre 2026",
     "intro": "Su Boardsesh puoi pubblicare un video su un blocco e commentare i video. Accetti queste regole una volta sola, prima del tuo primo video o commento. Se c’è qualcosa di nuovo da accettare, te lo chiediamo di nuovo prima del successivo.",
     "opening": "Stiamo aprendo i video a pochi scalatori alla volta, quindi potresti non vederli ancora nella tua app.",
     "post": {
@@ -369,6 +369,7 @@
       "everyone": "I video sono pubblici. Può vederli chiunque possa aprire il blocco, con o senza account.",
       "account": "Il tuo account è privato? Allora possono vederli solo i follower che hai approvato.",
       "wall": "Su una Spraywall privata può vederli solo chi può vedere la Spraywall. Se chi la possiede la rende pubblica, può vederli chiunque, a meno che il tuo account non sia privato.",
+      "share": "Chi può vedere il tuo video può metterlo accanto a uno dei suoi e salvare o condividere i due come un unico video, anche fuori da Boardsesh. Vale anche per gli account privati e le Spraywall private.",
       "remove": "Puoi eliminare il tuo video quando vuoi. Se qualcuno ne ha salvato una copia, quella non possiamo eliminarla.",
       "contact": "Non trovi il tuo video nell’app? Scrivici dall’indirizzo email del tuo account e lo eliminiamo noi:"
     },
@@ -396,13 +397,13 @@
     },
     "rights": {
       "title": "Il tuo video resta tuo",
-      "body": "Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini. Un admin può guardarlo per esaminare una segnalazione. Non lo usiamo per nient’altro.",
+      "body": "Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini. Permetti anche a chi può vederlo di condividerlo accanto a un proprio video. Quello che ha salvato o condiviso prima che tu elimini il tuo resta a chi l’ha salvato. Un admin può guardarlo per esaminare una segnalazione. Non lo usiamo per nient’altro.",
       "privacy": "Cosa conserviamo e per quanto tempo"
     }
   },
   "privacy": {
     "title": "Informativa sulla privacy",
-    "lastUpdated": "Ultimo aggiornamento: 25 dicembre 2026",
+    "lastUpdated": "Ultimo aggiornamento: 28 dicembre 2026",
     "intro1": "Boardsesh è un'app open source per controllare via Bluetooth i pannelli di allenamento in arrampicata (Kilter, Tension, MoonBoard). Questa informativa spiega quali dati raccogliamo, perché e cosa ne facciamo.",
     "intro2ProductAnalytics": "In breve: raccogliamo solo ciò che serve a far funzionare l'app. Non vendiamo i tuoi dati, in Boardsesh non ci sono pubblicità e non condividiamo dati con data broker. Pubblicizziamo Boardsesh su Reddit e Instagram e sul nostro sito l'analisi include la misurazione di quegli annunci con Meta e Reddit, come spiegato più sotto.",
     "collect": {
@@ -442,7 +443,7 @@
     "videos": {
       "title": "Video che pubblichi",
       "stored": "Quando pubblichi un video su un blocco, conserviamo il video, la sua copertina, le dimensioni e la durata, e l’audio se non lo togli. Insieme conserviamo il tuo account, il blocco, l’inclinazione e l’ora in cui l’hai pubblicato. Il file che invia il tuo telefono può contenere altro, come una parte che hai tagliato o il luogo in cui è stato girato. Creiamo il video da quel file ed eliminiamo il file entro circa una settimana. Questi dati non sono nel video finale, e nessuno può vedere il file originale.",
-      "watch": "I video sono pubblici: chiunque possa aprire il blocco può vedere il tuo, anche senza account. Se il tuo account è privato, possono farlo solo i follower che hai approvato. Su una Spraywall privata, solo chi può vedere la Spraywall. Se chi la possiede la rende pubblica, chiunque può vedere il tuo video, a meno che il tuo account non sia privato. Se in seguito rendi privato il tuo account, un video che qualcuno ha già aperto può restare visibile per quella persona fino a due ore.",
+      "watch": "I video sono pubblici: chiunque possa aprire il blocco può vedere il tuo, anche senza account. Se il tuo account è privato, possono farlo solo i follower che hai approvato. Su una Spraywall privata, solo chi può vedere la Spraywall. Se chi la possiede la rende pubblica, chiunque può vedere il tuo video, a meno che il tuo account non sia privato. Se in seguito rendi privato il tuo account, un video che qualcuno ha già aperto può restare visibile per quella persona fino a due ore. Chi può vedere il tuo video può anche salvarlo accanto a uno dei suoi e condividerlo, anche fuori da Boardsesh. Non possiamo eliminare quelle copie.",
       "reports": "Se qualcuno segnala un video, gli admin di Boardsesh possono guardarlo, leggere la segnalazione e sapere chi l’ha inviata. Non lo diciamo a chi ha pubblicato il video. Conserviamo una segnalazione finché esiste il video. Se elimini il tuo account, le tue segnalazioni restano senza il tuo nome. Se ci chiedi di riguardare un video che abbiamo rimosso, conserviamo quello che hai scritto al massimo finché esiste il video. Se ti impediamo di pubblicare video, conserviamo questa informazione e la data finché non ti permettiamo di nuovo di pubblicare o non elimini il tuo account.",
       "deletion": "Quando elimini un video, nessuno può più riprodurlo e ne eliminiamo i file. Un telefono che ha già mostrato la copertina può tenere quell’immagine fino a un’ora. Un video che abbiamo rimosso, o che chi possiede una Spraywall ha tolto dalla sua Spraywall, viene eliminato dopo 30 giorni, o dopo la nostra risposta se ci hai chiesto di riguardarlo e ci è voluto di più. Se elimini il tuo account, i tuoi video vengono eliminati con esso.",
       "rules": "Conserviamo quale versione delle regole per i video hai accettato e quando. Contiamo quanti video vengono pubblicati, sono pronti, non riescono, vengono segnalati e rimossi, senza registrare di chi, quale video o quale blocco.",

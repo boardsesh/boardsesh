@@ -78,7 +78,7 @@ Questions about this policy: [legal@boardsesh.com](mailto:legal@boardsesh.com)
 
 ## Videos on Climbs
 
-A climber can post a video to a climb once they agree to the [video rules](https://www.boardsesh.com/video-rules). The video stays theirs. By posting it they let Boardsesh store it, convert it and show it to everyone who may watch it, until they delete it. We use it for nothing else.
+A climber can post a video to a climb once they agree to the [video rules](https://www.boardsesh.com/video-rules). The video stays theirs. By posting it they let Boardsesh store it, convert it and show it to everyone who may watch it, until they delete it. They also let climbers who may watch it share it next to a video of their own, also outside Boardsesh. What those climbers saved or shared before the video was deleted stays with them. We use it for nothing else.
 
 We take down videos that break the rules, and we can stop an account posting. A video can be reported in the app. Somebody without an account, or whose own video was posted by somebody else, can write to [legal@boardsesh.com](mailto:legal@boardsesh.com). What we store and for how long is in the [privacy policy](https://www.boardsesh.com/privacy).
 
@@ -132,4 +132,4 @@ If you are a board manufacturer and would like to discuss collaboration or have 
 
 ---
 
-_This document is provided for informational purposes and does not constitute legal advice. Last updated: 12-24-2026_
+_This document is provided for informational purposes and does not constitute legal advice. Last updated: 12-28-2026_

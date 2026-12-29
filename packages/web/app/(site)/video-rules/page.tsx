@@ -11,7 +11,7 @@ import { createNoIndexMetadata } from '@/app/lib/seo/metadata';
 const SECTIONS = [
   { section: 'post', items: ['climb', 'yours', 'people'] },
   { section: 'avoid', items: ['children', 'abuse', 'violence', 'details', 'agreed', 'taken', 'offTopic'] },
-  { section: 'watch', items: ['everyone', 'account', 'wall', 'remove'] },
+  { section: 'watch', items: ['everyone', 'account', 'wall', 'share', 'remove'] },
   { section: 'comments', items: ['read', 'rules', 'remove', 'report'] },
   { section: 'report', items: ['how', 'hide', 'who'] },
   { section: 'after', items: ['tell', 'again', 'delete', 'stop', 'wall'] },

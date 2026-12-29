@@ -81,11 +81,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Before you post', () => {
-  it('says the three things to know, in the words of the issue', async () => {
+  it('says the four things to know', async () => {
     await open();
     const text = screen.getByRole('dialog').textContent;
     expect(text).toContain('Before you post');
     expect(text).toContain('Videos and comments are public, unless your account or the Spraywall is private.');
+    expect(text).toContain('Climbers who can watch your video can share it next to one of theirs.');
     expect(text).toContain('Ask everyone you can recognise. For kids, ask a parent.');
     expect(text).toContain('Climbers can report a video or a comment. We take down ones that break the rules.');
     await tap('Read the rules');

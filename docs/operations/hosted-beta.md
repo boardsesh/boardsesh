@@ -332,6 +332,9 @@ can post.
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
   need that. An app that is out already sends the number the server names, so it keeps working.
 - Version 2, of 25 December 2026, added comments.
+- Version 3, of 28 December 2026, says that climbers who can watch a video can share it next to one of their own
+  ([Compare tries](../product/compare-tries.md#sharing)). Someone who posted under an older version agrees to that
+  only when they post or comment again.
 - A comment on a log with a video asks for them too, but only in an app that can show them: it sends
   `canShowVideoRules` with `addComment`. 2.9.1 and older and www don't, and their comments on such a log go up without
   the rules, also under the video. [What that leaves refused](../product/video-comments.md#who-may-read-and-write).
