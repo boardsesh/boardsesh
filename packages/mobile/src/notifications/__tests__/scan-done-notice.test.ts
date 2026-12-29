@@ -13,7 +13,7 @@ vi.mock('expo-notifications', () => ({
 }));
 
 import { resolveNotificationRoute } from '../handlers';
-import { SCAN_DONE_NOTICE, showScanDoneNotice } from '../scan-done-notice';
+import { SCAN_DONE_NOTICE, showScanDoneNotice, speakForScan } from '../scan-done-notice';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -43,6 +43,20 @@ describe('the message that the videos are checked', () => {
   it('keeps a phone that refuses to itself', async () => {
     mocks.permission.mockRejectedValue(new Error('no'));
     await expect(showScanDoneNotice({ title: '1 video is checked' })).resolves.toBeUndefined();
+  });
+
+  it('leaves it to an import that the check is a step of, and says it again after that', async () => {
+    mocks.permission.mockResolvedValue({ status: 'granted' });
+    let isPart = true;
+    const leave = speakForScan(() => (isPart ? Promise.resolve() : null));
+    await showScanDoneNotice({ title: '1 video is checked' });
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    isPart = false;
+    await showScanDoneNotice({ title: '1 video is checked' });
+    isPart = true;
+    leave();
+    await showScanDoneNotice({ title: '1 video is checked' });
+    expect(mocks.schedule).toHaveBeenCalledTimes(2);
   });
 
   it('opens the app where it was on a tap, so the review stays on top', () => {
