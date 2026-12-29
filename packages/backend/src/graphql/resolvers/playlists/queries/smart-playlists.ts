@@ -25,6 +25,7 @@ import {
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
+import { refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
 import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
@@ -407,12 +408,10 @@ export const smartPlaylist = async (
   // rejected after the `smartPlaylist` charge above but before the view bucket
   // and any database work, as a client-input verdict the app can branch on.
   if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
-    throw new GraphQLError(
-      'Sort and filters are only available on Climb later, Liked Climbs, Projects and Most repeated',
-      {
-        extensions: { code: 'BAD_USER_INPUT' },
-      },
-    );
+    const viewLists = 'Climb later, Liked Climbs, Projects and Most repeated';
+    throw new GraphQLError(`Sort and filters are only available on ${viewLists}`, {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
   }
   // A view sorts the whole list before it pages, so it is also charged to the
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
@@ -420,6 +419,7 @@ export const smartPlaylist = async (
   // the 60/min `smartPlaylist` limit, so a smart list's views are capped at 60/min.
   if (view) {
     await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+    refuseUnverifiedPersonalFilters(ctx, view);
   }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
