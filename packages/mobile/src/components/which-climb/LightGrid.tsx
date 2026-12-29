@@ -1,4 +1,4 @@
-import { automaticHolds, holdName } from '@boardsesh/active-holds';
+import { holdName, lightSearch, type LightSignal } from '@boardsesh/active-holds';
 import { buildHoldFilterOptions } from '@boardsesh/climb-filters';
 import type { HoldsFilter } from '@boardsesh/shared-schema';
 import { PostHogMaskView } from 'posthog-react-native';
@@ -25,7 +25,7 @@ type Props = {
   target: LitHoldTarget;
   /** No scan on a bare map, including sparse walls without four distinct holds. */
   scan?: { lineUp: LineUp; frame: VideoGridFrame };
-  children: (ids: number[]) => ReactNode;
+  children: (ids: number[], evidence?: LightSignal[]) => ReactNode;
 };
 
 const ignore = () => {};
@@ -71,7 +71,7 @@ export function LightGrid({ target, scan, children }: Props) {
       return null;
     }
   }, [frame, target, lineUp]);
-  const automatic = useMemo(() => automaticHolds(cells ?? [], dim ? 0.35 : undefined), [cells, dim]);
+  const { selected: automatic, evidence } = useMemo(() => lightSearch(cells ?? [], dim), [cells, dim]);
   const ids = useMemo(() => {
     const selected = new Set(automatic);
     for (const { id, add } of edits) {
@@ -156,7 +156,9 @@ export function LightGrid({ target, scan, children }: Props) {
             {t('lights.chosen', { holds: ids.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ') })}
           </Text>
         )}
-        {ids.length >= 3 ? children(ids) : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
+        {ids.length >= 3
+          ? children(ids, edits.length ? undefined : evidence)
+          : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
       </ScrollView>
     </ReadableColumn>
   );

@@ -12,6 +12,7 @@
     "manualHint": "Tap at least three holds to find the climb.",
     "chosen": "Selected holds · {{holds}}",
     "exact": "Same holds",
+    "skips": "Leaves out {{holds}}",
     "extras": "Also uses {{holds}}",
     "noMatch": "No matches. Check the layout and remove any extra picks.",
     "failed": "Couldn’t search this layout. Try again or search by name.",

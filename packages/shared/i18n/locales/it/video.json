@@ -12,6 +12,7 @@
     "manualHint": "Tocca almeno tre prese per trovare il blocco.",
     "chosen": "Prese scelte · {{holds}}",
     "exact": "Stesse prese",
+    "skips": "Senza {{holds}}",
     "extras": "Usa anche {{holds}}",
     "noMatch": "Nessun risultato. Controlla il layout e togli le prese in più.",
     "failed": "Ricerca non riuscita su questo layout. Riprova o cerca per nome.",

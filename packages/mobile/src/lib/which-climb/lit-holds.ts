@@ -1,3 +1,4 @@
+import type { LightSignal } from '@boardsesh/active-holds';
 import {
   getBoardCapabilities,
   getLayoutById,
@@ -9,6 +10,7 @@ import { HOLD_STATE_MAP, STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constant
 import type { HoldsFilter } from '@boardsesh/shared-schema';
 import { isBoardDownloadedLocally } from '../../db/queries/board-download-status';
 import { getClimbLocal } from '../../db/queries/get-climb-local';
+import { litHoldCandidates, type LitCandidate } from '../../db/queries/lit-hold-candidates';
 import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
 import { isCurrentWall, localCatalogue, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
@@ -19,9 +21,9 @@ export type LitHoldMatch = Extract<ClimbItem, { kind: 'climb' }> & {
   exact: boolean;
   /** Placements on this climb that the climber didn't mark in the video. */
   missingIds: number[];
+  /** Model picks that this suggestion leaves out. */
+  skippedIds: number[];
 };
-
-const MAX_MATCHES = 5;
 
 function positionsFor(target: LitHoldTarget): ReadonlySet<number> {
   const { boardName, layoutId, sizeId } = target.board.config;
@@ -39,10 +41,12 @@ function positionsFor(target: LitHoldTarget): ReadonlySet<number> {
   return target.allowedIds;
 }
 
-type Candidate = { uuid: string; frames: string; placements: number | null; setAngle: number | null };
-
 /** A local hold search, with the closest five chosen before fetching full climb rows. */
-export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly number[]): Promise<LitHoldMatch[]> {
+export async function searchLitHolds(
+  target: LitHoldTarget,
+  holdIds: readonly number[],
+  signals?: readonly LightSignal[],
+): Promise<LitHoldMatch[]> {
   const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
   const allowed = positionsFor(target);
@@ -60,14 +64,23 @@ export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly nu
     return [];
   }
   const { db, viewerId } = catalogue;
-  // Bound the number of LIKE expressions on a dense wall. The aggregate
-  // below still requires every selected position, including picks past eight.
+  // Only an untouched scan can relax its picks. Taps and board-map
+  // searches keep the exact filter, including picks beyond the first eight.
+  const canRank =
+    signals &&
+    signals.length >= 3 &&
+    new Set(signals.map(({ holdId }) => holdId)).size === signals.length &&
+    signals.slice(0, 3).every(({ holdId, score }) => selected.has(holdId) && score >= 0.05) &&
+    signals.every(({ holdId, score }) => allowed.has(holdId) && score > 0 && score <= 1);
+  const evidence = canRank ? signals : undefined;
   const holdsFilter: HoldsFilter = {};
-  for (const id of [...selected].slice(0, 8)) {
-    holdsFilter[id] = { ANY: 'include' };
+  if (!evidence) {
+    for (const id of [...selected].slice(0, 8)) {
+      holdsFilter[id] = { ANY: 'include' };
+    }
   }
   const angleBound = getBoardCapabilities(boardName).angleBoundClimbs;
-  const { joinSql, joinBinds, whereSql, whereBinds } = buildJoinAndWhere(
+  const filters = buildJoinAndWhere(
     { ...board.config, boulders: true, holdsFilter, crossAngleStats: angleBound },
     viewerId,
   );
@@ -76,40 +89,19 @@ export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly nu
   // valid roles, e.g. both Original and Homewall use the Kilter catalogue.
   const roles =
     boardName === 'moonboard' ? Object.values(STATE_TO_PRIMARY_CODE.moonboard) : Object.keys(HOLD_STATE_MAP[boardName]);
-  // Split each candidate into placement/role pairs before the LIMIT. Compare
-  // both halves as complete strings so sparse IDs (including Woods 0), unknown
-  // roles and malformed frames cannot turn into a plausible exact match.
-  const candidates = await db.getAllAsync<Candidate>(
-    `SELECT c.uuid, c.frames, c.angle AS setAngle, (
-       SELECT count(DISTINCT CAST(token.value AS INTEGER))
-       FROM json_each('[' || replace(json_quote(substr(c.frames, 2)), 'p', '","') || ']') AS token
-       HAVING min(substr(token.value, 1, instr(token.value, 'r') - 1) IN (SELECT value FROM json_each(?)))
-          AND min(substr(token.value, instr(token.value, 'r')) IN (SELECT value FROM json_each(?)))
-          AND count(DISTINCT CAST(token.value AS INTEGER))
-              FILTER (WHERE CAST(token.value AS INTEGER) IN (SELECT value FROM json_each(?))) = ?
-     ) AS placements
-     FROM board_climbs c
-     ${joinSql}
-     WHERE ${whereSql} AND substr(c.frames, 1, 1) = 'p'
-     ORDER BY placements ASC NULLS LAST, s.ascensionist_count DESC, c.uuid DESC
-     LIMIT ?`,
-    [
-      JSON.stringify([...allowed].map(String)),
-      JSON.stringify(roles.map((role) => `r${role}`)),
-      JSON.stringify([...selected]),
-      selected.size,
-      ...joinBinds,
-      ...whereBinds,
-      MAX_MATCHES,
-    ],
+  const { sql, params } = litHoldCandidates(
+    filters,
+    selected,
+    allowed,
+    roles.map(String),
+    { boardName, angleBound },
+    evidence,
   );
+  const candidates = await db.getAllAsync<LitCandidate>(sql, params);
   const matches: LitHoldMatch[] = [];
-  for (const { uuid, frames, placements, setAngle } of candidates) {
+  for (const { uuid, frames, setAngle } of candidates) {
     if (!catalogue.isCurrent()) {
       return [];
-    }
-    if (placements === null) {
-      continue;
     }
     // A Woods climb can only be climbed at its set angle. A spray wall also
     // has one fixed angle, even if its board card fell out of the saved list.
@@ -121,12 +113,14 @@ export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly nu
     }
     const positions = new Set(parseClimbFrameHoldIds(frames));
     const missingIds = [...positions].filter((id) => !selected.has(id));
+    const skippedIds = [...selected].filter((id) => !positions.has(id));
     matches.push({
       kind: 'climb',
       key: `climb:${board.key}:${uuid}`,
       board: matchAngle === angle ? board : { ...board, config: { ...board.config, angle: matchAngle } },
       climb,
-      exact: missingIds.length === 0,
+      exact: missingIds.length === 0 && skippedIds.length === 0,
+      skippedIds,
       missingIds,
     });
   }

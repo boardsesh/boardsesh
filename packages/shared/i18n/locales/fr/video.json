@@ -12,6 +12,7 @@
     "manualHint": "Touche au moins trois prises pour retrouver le bloc.",
     "chosen": "Prises choisies · {{holds}}",
     "exact": "Mêmes prises",
+    "skips": "Sans {{holds}}",
     "extras": "Utilise aussi {{holds}}",
     "noMatch": "Aucun résultat. Vérifie le layout et retire les prises en trop.",
     "failed": "Recherche impossible sur ce layout. Réessaie ou cherche par nom.",

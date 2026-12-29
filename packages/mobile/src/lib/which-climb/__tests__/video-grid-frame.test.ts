@@ -18,9 +18,11 @@ const phone = vi.hoisted(() => ({
   bytes: vi.fn(),
   remove: vi.fn(),
   align: vi.fn(),
+  scan: vi.fn(),
 }));
 
 vi.mock('../auto-line-up', () => ({ autoLineUp: phone.align }));
+vi.mock('../scan-line-up', () => ({ scanLineUp: phone.scan }));
 vi.mock('react-native', () => ({ Platform: phone.platform }));
 vi.mock('expo-video', () => ({ createVideoPlayer: phone.open }));
 vi.mock('expo-image-manipulator', () => ({
@@ -46,8 +48,13 @@ const player = {
 };
 const standardPixels = new Uint8Array([11, 12, 17, 255, 39, 44, 128, 245]);
 
+function lights(...scores: number[]) {
+  return scores.map((score, holdId) => ({ score, holdId }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  phone.scan.mockReturnValue(lights(0.9, 0.8, 0.9, 0.85));
   phone.platform.OS = 'ios';
   phone.open.mockReturnValue(player);
   phone.generate.mockResolvedValue([phone.still]);
@@ -68,7 +75,7 @@ describe('choosing the clearest frame', () => {
   const target = { generation: 1 } as LitHoldTarget;
   const guess = { lineUp, score: 0.7, confident: true };
 
-  it('checks sharp moments first and stops at a confident grid, keeping its exact pixels and time', async () => {
+  it('checks sharp moments first and stops at a confident lit grid, keeping its exact pixels and time', async () => {
     const stills = [0, 3.91, 12.72, 22.55, 3.91, 12.72].map((actualTime) => ({
       ...phone.still,
       width: 2,
@@ -110,11 +117,67 @@ describe('choosing the clearest frame', () => {
     best?.frame.still.release();
   });
 
+  it('keeps searching past an unlit board and a marginal scan for a fourth light', async () => {
+    phone.align.mockResolvedValue(guess);
+    phone.scan.mockReturnValueOnce([]).mockReturnValueOnce(lights(0.9, 0.7, 0.1));
+    const best = await findBoardFrame(video, target, new AbortController().signal);
+    expect(phone.scan).toHaveBeenCalledTimes(3);
+    expect(best?.frame).toBe(phone.scan.mock.calls[2][0]);
+    expect(best?.atSeconds).toBe((player.duration - 1 / 30) * 0.52);
+    expect(phone.still.release).toHaveBeenCalledTimes(6);
+    best?.frame.still.release();
+  });
+
+  it('shows the lit moment for review when only the unlit moments have a confident grid', async () => {
+    phone.align
+      .mockResolvedValue(guess)
+      .mockResolvedValueOnce(guess)
+      .mockResolvedValueOnce({ ...guess, confident: false });
+    phone.scan
+      .mockReturnValue([])
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce(lights(0.9, 0.65, 0.1));
+    const best = await findBoardFrame(video, target, new AbortController().signal);
+    expect(best?.frame).toBe(phone.scan.mock.calls[1][0]);
+    expect(best?.confident).toBe(false);
+    expect(phone.still.release).toHaveBeenCalledTimes(7);
+    best?.frame.still.release();
+  });
+
+  it('uses the strongest clear grid without pooling isolated reflections across frames', async () => {
+    phone.align.mockResolvedValue({ ...guess, score: 0.5 }).mockResolvedValueOnce(guess);
+    phone.scan
+      .mockImplementationOnce(() => {
+        throw new Error('unreadable lights');
+      })
+      .mockReturnValueOnce(lights(0.9, 0.8))
+      .mockReturnValueOnce(lights(0, 0, 0.9, 0.8))
+      .mockReturnValueOnce([]);
+    const best = await findBoardFrame(video, target, new AbortController().signal);
+    expect(phone.scan).toHaveBeenCalledTimes(4);
+    expect(best).toMatchObject({ atSeconds: 0, score: 0.7 });
+    best?.frame.still.release();
+  });
+
+  it('lets a scrub queued while scoring the winning moment cancel the scan', async () => {
+    const controller = new AbortController();
+    phone.align.mockResolvedValue(guess);
+    phone.scan.mockImplementationOnce(() => {
+      setTimeout(() => controller.abort(), 0);
+      return lights(0.9, 0.9, 0.9, 0.9);
+    });
+    expect(await findBoardFrame(video, target, controller.signal)).toBeNull();
+    expect(phone.generate).toHaveBeenCalledTimes(5);
+    expect(phone.still.release).toHaveBeenCalledTimes(5);
+    expect(phone.releasePlayer).toHaveBeenCalledOnce();
+  });
+
   it('uses only the moment the climber picked even when the system decodes a nearby frame', async () => {
     phone.generate.mockResolvedValue([{ ...phone.still, actualTime: 3.004 }]);
     phone.align.mockResolvedValue({ ...guess, confident: false });
     const best = await findBoardFrame(video, target, new AbortController().signal, 3);
     expect(phone.generate).toHaveBeenCalledExactlyOnceWith([3], expect.anything());
+    expect(phone.scan).not.toHaveBeenCalled();
     expect(best).toMatchObject({ lineUp, atSeconds: 3, confident: false });
     best?.frame.still.release();
   });
@@ -169,6 +232,7 @@ describe('choosing the clearest frame', () => {
     }
     const best = await findBoardFrame(video, target, new AbortController().signal);
     expect(best?.frame.still).toBe(stills[1]);
+    expect(phone.scan).toHaveBeenCalledTimes(2);
     expect(best).toMatchObject({ confident: false, score: 0.8, atSeconds: 3.9 });
     expect(stills.map(({ release }) => release.mock.calls.length)).toEqual([1, 0, 1, 1]);
     best?.frame.still.release();
