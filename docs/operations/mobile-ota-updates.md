@@ -576,6 +576,20 @@ changes the constant and the assertion in `apple-app-site-association.test.ts` t
 switch changes for gym QR scan counts is in `docs/analytics/gym-funnel-analytics.md`, "A scan only
 counts if the page loads".
 
+**Android has no such file to wait for.** Its claims are intent filters in the binary
+(`packages/mobile/plugins/android-app-links.js`), so a claim and its route ship in the same store
+build. An OTA can't add or remove one. An edit to that plugin moves the iOS fingerprint as well,
+because both platforms hash the whole Expo config. The gym page's claim is therefore in the
+Android-only module's manifest
+(`packages/mobile/modules/android-app-config/android/src/main/AndroidManifest.xml`), which Gradle
+merges into the main activity. Add new Android claims there. The gym claim is
+`pathAdvancedPattern="/gym/[^/]+"`, plus the locale forms: one segment after `/gym/`, so
+`/gym/{slug}/poster` and `/gym/{slug}/manage` stay in the browser. Don't widen it to a `/gym/`
+prefix. The app opens those two pages with a plain VIEW intent, which Android would hand straight
+back to the app. The attribute needs Android 12 (API 31); older phones ignore it and keep gym links
+in the browser. Keep a path prefix in the same filter, because an older phone reads a pattern-only
+filter as a claim on all of www.
+
 ## Publishing a production update
 
 **Automatic.** A mobile-affecting push to `main` is detected by

@@ -42,7 +42,7 @@ const modulePackage = JSON.parse(readFileSync(join(moduleRoot, 'package.json'), 
 };
 
 describe('Android-only app manifest configuration', () => {
-  it('makes portrait displays and Wi-Fi hardware optional without permissions or activity overrides', async () => {
+  it('makes portrait displays and Wi-Fi hardware optional without permissions or app overrides', async () => {
     const { manifest } = await AndroidConfig.Manifest.readAndroidManifestAsync(
       join(moduleRoot, 'android/src/main/AndroidManifest.xml'),
     );
@@ -52,7 +52,9 @@ describe('Android-only app manifest configuration', () => {
       { $: { 'android:name': 'android.hardware.wifi', 'android:required': 'false' } },
     ]);
     expect(manifest['uses-permission']).toBeUndefined();
-    expect(manifest.application).toBeUndefined();
+    // Only the gym link filter, checked in src/__tests__/app-config-links.test.ts.
+    expect(manifest.application).toHaveLength(1);
+    expect(Object.keys(manifest.application?.[0] ?? {})).toEqual(['activity']);
   });
 
   it('supports Android and excludes every Apple platform in the installed autolinker', () => {

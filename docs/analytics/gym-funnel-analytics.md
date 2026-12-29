@@ -525,13 +525,18 @@ The event has no property for where it fired. Tell the two apart by `$lib`
 | iPhone, app installed, older bundle or binary | www | Nobody: Home, as before the exclusion |
 | iPhone, app installed, signed out | www | App, after the climber signs in (login wall first) |
 | iPhone without the app | www | www |
-| Android, any | www | www |
+| Android 12+, app installed, build that claims `/gym/{slug}` | App (after sign-in if signed out) | App (after sign-in if signed out) |
+| Android, older build, Android 11 or older, or no app | www | www |
 
-Android never claimed `/gym`: the store build opens `/join`, `/preview`, `/b/`,
-the board-route prefixes (`/kilter/`, `/tension/` and the rest, plus their
-locale forms) and `/auth/reset-password` in the app, from an intent filter in
-the native build (`packages/mobile/plugins/android-app-links.js`). Adding
-`/gym/` there is a native change and waits for a store release.
+Android doesn't read `GYM_PAGES_OPEN_IN_APP`. Its claim is an intent filter in the
+native build (`packages/mobile/modules/android-app-config`): `/gym/{slug}` and its
+locale forms, and nothing below a gym. It arrives with a store release, never
+by OTA, so scans move from www to the app as phones update. A scan that opens the
+app never loads the www page: `Gym QR Scanned` comes from the app
+(`$lib = posthog-react-native`) and www sends nothing. A fall in www scans after
+that release is this move, not fewer scans, so add the two together. The two
+platforms also differ on one point: Android 11 and older can't match a single path
+segment, so those phones keep opening the gym page in the browser.
 
 Four things to know before reading an iOS scan count:
 
