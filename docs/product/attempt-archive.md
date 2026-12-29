@@ -456,6 +456,36 @@ Missing recordings can lead to the wrong proposal. The optional ending check can
 
 Undated videos sort last and have no automatic climb suggestion. They use the import date in the existing library after confirmation. The phone's metadata can reflect a re-export or an incorrect clock. Check the suggested times before saving. Climb matching uses timestamps without reading or uploading frames. It leaves the full tick history available for subsequent matches.
 
+### Check questions
+
+The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
+
+**Sure.** `sureVideos` is the only definition of a video that needs no card. There are two ways to it.
+
+1. The climber gave both the climb and the result. That stands without a logbook too. Whatever a machine works out goes in the context, never on the video, because what a video carries is taken for the climber's own.
+2. A log gives what the climber did not. Its climb is matched to a log (see **How matching works**), and the video is not from before `since`, the first log on hand. The label comes from that log, without `isDisputed`, `needsConfirmation` or a `check` hint from the finish check, and the log has to carry it by itself:
+   - An attempt log makes every video of it that started by then an attempt.
+   - A send or flash log makes a video the send only when the log never had another one, in review or filed.
+   - A send log makes a video an attempt only when it was filmed before the first send that is filed or that the climber pointed out.
+
+So several videos of one send log are all asked about until the climber points out the send. That holds in whatever order they are filed, because `filedOutcomes` tells of every video a log ever had. A climb that was only lit is never sure. While `since` is `Infinity` (no logbook to go by) only the first way is left, and when it is not known what was filed no log gives a label. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either, nor is one they skipped or left out.
+
+**The queue.** `buildQueue` puts every video in exactly one of `cards`, `sure`, `skipped`, `leftOut` (not for this import) and `unasked` (its file is out of reach). Questions about a pile of videos come first and are asked once per pile. The cards go by filming time, except that among the videos of one log the suggested send comes first: that one tap can settle the attempts before it. A video is on one card at a time. `nextQueue` takes an answer and returns what to write to each video, the videos after that, and the queue that is left. It works everything out again, because an answer can settle other cards: with a climb comes its log, and with the log a label. A card that is still there keeps its id. The pass keeps which cards were answered, so give `nextQueue` the newest pass and a second tap on a card does nothing. Skip leaves the videos unanswered and out of the rest of the pass.
+
+| Question | Asked | Answers |
+| --- | --- | --- |
+| `which-climb` | per pile, when no log settles the climb | the lit climb first, the closest logs, the previous climb, or the picker |
+| `split-video` | per video over a minute with several tries found | split it, or keep it as one |
+| `send-or-attempt` | per video with a climb, when no log settles the result | attempt or send |
+
+An answer can be suggested by the log, the wall, the finish check or a model. A suggestion is never a label by itself. Only a log or a tap is.
+
+To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. One that takes the video out of the import, such as "Someone else", returns `leave-out`, and it is never filed. An answer that needs a new kind of write gets one in `CheckWrite` and one case in `effectOf` (`queue.ts`), which doesn't compile without it. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
+
+For the PR with the screens: hold `pass` in a ref and not in render state. A second tap can come before the next render, and with the pass of the last render it writes twice.
+
+The strings are not there yet. The same PR adds them in every locale: `check.whichClimb.question`, `check.whichClimb.climb`, `check.whichClimb.other`, `check.sendOrAttempt.question`, `check.splitVideo.question`, `check.splitVideo.split` and `check.splitVideo.keep`. The other labels are `bulk.*` keys that exist.
+
 ### Timing finish checks on a tester iPhone
 
 1. Open **Settings → Developer → Video links → Time finish checks** on an iPhone with the native Photos scanner. Use **Pick videos for this test**. If Photos asks for permission, grant access and then pick the actual test batch. The test never reuses or saves the Video links list.
