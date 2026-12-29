@@ -71,6 +71,8 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     onShowMore: () => void;
     onRetry: () => void;
     onImport: () => void;
+    /** What the button under an empty list says. */
+    importLabel: string;
     /** What went wrong, what came of something, or how far it is. Between the bar and the list. */
     messages?: ReactNode;
   };
@@ -79,7 +81,7 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
 export function YourVideosView(props: YourVideosViewProps) {
   const { climb, session, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } =
     props;
-  const { isAnyOnClimb, cloudLine, rowOf } = props;
+  const { isAnyOnClimb, cloudLine, rowOf, importLabel } = props;
   const { selected, rest, onEndReached, onShowMore, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } =
     props;
   const { t } = useTranslation('video');
@@ -233,7 +235,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         body={t('yours.emptyBody')}
         actions={
           <>
-            <Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />
+            <Button title={importLabel} onPress={onImport} disabled={props.isBusy} />
             {filter.isThisLog && isAnyOnClimb ? (
               <View style={styles.underButton}>
                 <TextAction label={t('yours.wholeClimb')} onPress={() => onFilter(EVERYTHING)} />

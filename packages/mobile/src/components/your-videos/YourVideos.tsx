@@ -22,6 +22,7 @@ import { useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
 import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
+import { useClimbAdd } from '../attempts/use-climb-add';
 import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
@@ -125,19 +126,20 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     [empty],
   );
 
-  const { gate, pick } = useAttemptImport({
-    archive,
-    project,
-    run,
-    setProblem,
-    setNotice,
-    // Whatever came in is on the screen: at any angle and with any result.
-    onSaved: ({ everyLog }) => {
-      stop();
-      setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
-    },
-  });
-  const bringIn = () => (project ? pick() : importToSort(archive, session));
+  // Whatever came in is on the screen: at any angle and with any result.
+  const onSaved = ({ everyLog }: { everyLog: boolean }) => {
+    stop();
+    setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
+  };
+  const { gate, pick } = useAttemptImport({ archive, project, run, setProblem, setNotice, onSaved });
+  const climbAdd = useClimbAdd({ archive, project, gate, run, setProblem, setNotice, fallback: pick, onSaved });
+  const importLabel = climbAdd.isOn ? t('attempts.addToClimb') : t('attempts.import');
+  const bringIn = () => {
+    if (!project) {
+      return importToSort(archive, session);
+    }
+    return climbAdd.isOn ? climbAdd.add() : pick();
+  };
 
   /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
   const listed = useRef(clips);
@@ -233,7 +235,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     ...(project && isBoardCodeScannerAvailable()
       ? [{ label: t('attempts.record'), systemIcon: 'video', onSelect: film }]
       : []),
-    { label: t('attempts.import'), systemIcon: 'photo.on.rectangle', onSelect: bringIn },
+    { label: importLabel, systemIcon: 'photo.on.rectangle', onSelect: bringIn },
     ...(lost.count > 0 && lost.action
       ? [{ label: lost.action, systemIcon: 'magnifyingglass', dividerBefore: true, onSelect: lost.find }]
       : []),
@@ -274,7 +276,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
           }
         }
         session={visit && (visit.title || t('bulk.session'))}
-        toSort={toSort}
+        toSort={climbAdd.isOn ? climbAdd.waiting : toSort}
         onSort={() => openSorting(archive, session)}
         posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
@@ -298,6 +300,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         onShowMore={showMore}
         onRetry={library.reload}
         onImport={bringIn}
+        importLabel={importLabel}
         messages={
           <LibraryMessages
             problem={problem}
@@ -305,6 +308,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
             cloud={cloud}
             getting={compare.getting}
             isBusy={busy || lost.busy}
+            adding={climbAdd.status}
           />
         }
         stillOf={stillOf}

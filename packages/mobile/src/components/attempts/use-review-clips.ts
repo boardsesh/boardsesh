@@ -120,6 +120,9 @@ export function useReviewClips(
         }
         // First the videos, so nothing in between says that there are none.
         await load().catch(() => null);
+        if (outcome === false && active()) {
+          setError(t('bulk.arriving.busy'));
+        }
       } catch (failure) {
         if (active()) {
           setLoaded(true);

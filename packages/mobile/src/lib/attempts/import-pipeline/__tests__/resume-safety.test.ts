@@ -76,6 +76,14 @@ describe('a preset after a restart', () => {
     expect(clips.find(({ id }) => id !== other)).toMatchObject({ project: preset.climb, outcome: 'send' });
   });
 
+  it('still writes no result when none was given', async () => {
+    const world = await ended({ preset: { climb: preset.climb } });
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()?.preset).toEqual({ climb: preset.climb });
+    expect(await world.archive.reviewClips()).toMatchObject([{ project: preset.climb, outcome: null }]);
+  });
+
   it('leaves the climb and the label that they gave meanwhile', async () => {
     const world = await ended({ preset });
     const [{ id }] = await world.archive.reviewClips();

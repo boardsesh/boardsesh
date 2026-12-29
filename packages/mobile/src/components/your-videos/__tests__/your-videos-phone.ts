@@ -15,6 +15,18 @@ export const phone = {
   instagram: vi.fn(),
   postingSheet: vi.fn(),
   pick: vi.fn(),
+  /** The `video-import-wizard` flag and the pipeline behind it. */
+  isWizardOn: false,
+  run: null as unknown,
+  listeners: new Set<() => void>(),
+  start: vi.fn(async (_open: unknown, _options: unknown) => 'started' as string),
+  stop: vi.fn(),
+  answer: vi.fn(async (_reply: unknown) => {}),
+  open: vi.fn(async (_opening: unknown) => null),
+  gate: vi.fn(async () => ({ kind: 'link' }) as unknown),
+  track: vi.fn(),
+  reviewClips: vi.fn(async () => [] as unknown[]),
+  byIds: vi.fn(async (_ids: readonly string[]) => [] as unknown[]),
   query: vi.fn(),
   /** Pages that are still to come, when the library has more than `clips`. */
   pages: [] as unknown[][],

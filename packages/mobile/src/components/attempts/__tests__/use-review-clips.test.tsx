@@ -123,3 +123,10 @@ it('counts one import started, from where it was opened', async () => {
   await waitFor(() => expect(open).toHaveBeenCalled());
   expect(counted.mock.calls).toEqual([[{ name: 'Video Import Started', properties: { surface: 'logbook' } }]]);
 });
+
+it('says that another import is running', async () => {
+  start.mockResolvedValue(false);
+  const { result } = visit();
+  await waitFor(() => expect(result.current.error).toBe('bulk.arriving.busy'));
+  expect(result.current.isOpening).toBe(false);
+});

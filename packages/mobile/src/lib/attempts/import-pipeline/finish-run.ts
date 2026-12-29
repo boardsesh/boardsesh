@@ -43,10 +43,11 @@ async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: R
 type Answers = { project: string | null; outcome: ReviewClip['outcome'] };
 
 /**
- * The climb is known, so it goes on the videos the way a tap in the review would put it there. Only on the ones that
- * this run brought in, and a climb or a label that somebody gave one of them since stays.
+ * The climb is known, so it goes on the videos the way a tap in the review would put it there. `ids` are the ones that
+ * were picked for it: new ones, and ones that were here already and still wait in review. A climb or a label that
+ * somebody gave one of them stays. A video is sure only with a result, which a preset without `outcome` never gives.
  */
-async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { climb, outcome }: ClimbPreset) {
+async function applyPreset(record: RunRecord, ids: ReadonlySet<string>, { climb, outcome }: ClimbPreset) {
   const { archive } = record;
   const { db } = archive.catalog;
   const written = new Set<string>();
@@ -54,18 +55,20 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
   const needLook = new Set<string>();
   await archive.run(async () => {
     await archive.transaction(async () => {
-      for (const id of landed) {
+      for (const id of ids) {
         const answers = await db.getFirstAsync<Answers>(
           "SELECT project,outcome FROM review WHERE id=? AND state IN ('ready','missing')",
           [id],
         );
-        if (answers && answers.project === null) {
-          await editReview(db, id, { project: climb, outcome: answers.outcome ?? outcome });
+        if (!answers) {
+          continue;
+        }
+        const label = answers.outcome ?? (answers.project === null ? (outcome ?? null) : null);
+        if (answers.project === null) {
+          await editReview(db, id, { project: climb, outcome: label });
           written.add(id);
         }
-        if (answers) {
-          (answers.project === null || answers.outcome ? sure : needLook).add(id);
-        }
+        (label ? sure : needLook).add(id);
       }
     });
   });
@@ -85,6 +88,8 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
   const isOurs = record.takeTurn();
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
+  // They picked a repeat for that climb too. One that is filed already is not in review, and stays as it is.
+  const toSort = new Set([...landed, ...(record.now.preset ? idsOf(record.now.videos, 'repeat') : [])]);
   try {
     if (landed.size && from === 'cloud') {
       await fetchFromCloud(record, ports, landed);
@@ -92,18 +97,18 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (!isOurs()) {
       return;
     }
-    if (landed.size) {
+    if (toSort.size) {
       record.enter('matching');
-      record.count('matching', { done: 0, total: landed.size });
+      record.count('matching', { done: 0, total: toSort.size });
       const { session, now } = record;
       const found = now.preset
-        ? { match: await applyPreset(record, landed, now.preset), isReduced: false, isOffline: false }
+        ? { match: await applyPreset(record, toSort, now.preset), isReduced: false, isOffline: false }
         : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
       if (!isOurs() || !found) {
         return;
       }
       record.show(found);
-      record.count('matching', { done: landed.size, total: landed.size });
+      record.count('matching', { done: toSort.size, total: toSort.size });
     }
   } catch {
     if (!isOurs()) {
