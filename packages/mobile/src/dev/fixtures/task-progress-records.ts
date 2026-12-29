@@ -1,10 +1,11 @@
 import type { TaskActions, TaskRecord, TaskState } from '@boardsesh/long-tasks';
 
 // Fake tasks for the task-progress stories. Real records carry catalog keys; a
-// story has none for a title, so i18next draws the key it was given. Keep `.`
-// and `:` out of these: they would be read as key separators.
+// story has none for a title. Keep `.` and `:` out of these: they would be read
+// as key separators.
 
-const words = (text: string) => ({ namespace: 'common', key: text });
+// `defaultValue` is what gets drawn: without it the line would read "common:Finding holds".
+const words = (text: string) => ({ namespace: 'common', key: text, params: { defaultValue: text } });
 
 const noop = () => {};
 /** Everything an engine could offer. The row picks from it by state. */
