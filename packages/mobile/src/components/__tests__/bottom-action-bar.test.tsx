@@ -46,6 +46,13 @@ vi.mock('../BottomActionButton', () => ({
     return createElement('button', { 'data-variant': props.variant }, props.title);
   },
 }));
+const suggestedCalls = vi.hoisted(() => [] as { title: string; style?: unknown }[]);
+vi.mock('../SuggestedActionButton', () => ({
+  SuggestedActionButton: (props: { title: string; style?: unknown }) => {
+    suggestedCalls.push(props);
+    return createElement('button', { 'data-variant': 'suggested' }, props.title);
+  },
+}));
 vi.mock('../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
@@ -86,6 +93,7 @@ function rootStyle(container: HTMLElement): Record<string, unknown> {
 beforeEach(() => {
   buttonCalls.props.length = 0;
   sheetButtonTitles.length = 0;
+  suggestedCalls.length = 0;
   Object.assign(device, { fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34, insetReads: 0 });
 });
 
@@ -206,6 +214,30 @@ describe('BottomActionBar, a sheet footer', () => {
   it('keeps a note directly above the actions', () => {
     const { container } = renderBar({ placement: 'sheet', note: createElement('span', null, 'note'), actions: [save] });
     expect(container.querySelector('[data-testid="bottom-action-note"]')?.textContent).toBe('note');
+  });
+});
+
+describe('BottomActionBar, a suggested answer', () => {
+  const attempt = { title: 'Attempt', onPress: vi.fn() };
+  const send = { title: 'Send', onPress: vi.fn(), suggested: true };
+
+  it.each(['screen', 'sheet'] as const)(
+    'draws it dashed in a %s bar and leaves the other answer alone',
+    (placement) => {
+      const { container } = renderBar({ placement, layout: 'row', actions: [attempt, send] });
+      const variants = [...container.querySelectorAll('button')].map((button) => button.getAttribute('data-variant'));
+      expect(variants).toEqual(['filled', 'suggested']);
+      expect(flattenStyle(suggestedCalls.at(-1)?.style as never)).toMatchObject({
+        flex: 1,
+        height: BOTTOM_ACTION_HEIGHT,
+      });
+    },
+  );
+
+  it('is not filled even where it holds the primary slot, and keeps its width', () => {
+    const { container } = renderBar({ layout: 'row', emphasis: 'last', actions: [attempt, send] });
+    expect(container.querySelectorAll('[data-variant="filled"]')).toHaveLength(0);
+    expect(flattenStyle(suggestedCalls.at(-1)?.style as never).flex).toBe(2);
   });
 });
 

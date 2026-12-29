@@ -5,7 +5,9 @@ import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { scanWork } from '../../lib/background-work/shared-work';
 import { keepScanRunning } from '../../lib/attempts/keep-scan-running';
 import { scanRun } from '../../lib/attempts/scan-run';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { showScanDoneNotice } from '../../notifications/scan-done-notice';
+import { scanNoticeWords } from './scan-notice-words';
 
 const isScanning = () => scanRun.now() !== null;
 
@@ -14,6 +16,7 @@ const isScanning = () => scanRun.now() !== null;
  * on with the phone locked, and says when it is done if they are not in the app by then. iOS 26 and later only:
  * Android has no such check. The phone also stays awake while it runs, whatever screen is open: before iOS 26 a phone
  * that locks itself pauses the check. With the `long-tasks` flag off it only runs while its review is in front.
+ * With it on, `BackgroundPolicy` asks the system and says when it is done.
  */
 export function KeepScanRunning() {
   useKeepAwakeWhile(useSyncExternalStore(scanRun.subscribe, isScanning, isScanning), 'ending-scan');
@@ -21,7 +24,7 @@ export function KeepScanRunning() {
   const say = useRef(t);
   say.current = t;
   useEffect(() => {
-    if (Platform.OS !== 'ios') {
+    if (Platform.OS !== 'ios' || isLongTasksOn()) {
       return;
     }
     return keepScanRunning({
@@ -39,14 +42,8 @@ export function KeepScanRunning() {
         const t = say.current;
         return { title: t('bulk.cardTitle'), subtitle: t('bulk.cardLine', { checked, total }) };
       },
-      notify: ({ checked, likely }) => {
-        const t = say.current;
-        // The card waits for this before it lets the app go.
-        return showScanDoneNotice({
-          title: t('bulk.noticeChecked', { count: checked }),
-          ...(likely > 0 ? { body: t('bulk.watchSends', { count: likely }) } : {}),
-        });
-      },
+      // The card waits for this before it lets the app go.
+      notify: (end) => showScanDoneNotice(scanNoticeWords(say.current, end)),
     });
   }, []);
   return null;

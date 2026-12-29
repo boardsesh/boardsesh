@@ -54,6 +54,9 @@ Use instead:
 | campus (no feet)        | campus (anglicism — see below)        |
 | Rung (contribution level, "Rung 4") | échelon (masculine: _Échelon 4_, _l'échelon 5_) |
 | Taken back (points pill) | Retirés (the points: _12 points, retirés_) |
+| stop (a running task) | arrêter |
+| pause / resume (a task) | suspendre / reprendre (state: En pause) |
+| try again | réessayer |
 
 « Tentative » is not a go on a climb — keep it for non-climbing attempts (login attempts, retries, rate limits). A go on a climb is « un essai ».
 
