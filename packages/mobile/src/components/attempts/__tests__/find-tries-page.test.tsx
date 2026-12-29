@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ComponentProps, type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => true }));
 vi.mock('react-native', async () => ({
   ...(await import('../../video-post/__tests__/fake-native')).reactNative,
@@ -159,4 +160,15 @@ it('stops adding clips and stays in the editor', async () => {
   await tap('cancel');
   expect([screen.queryByTestId('editor') !== null, onReview.mock.calls.length]).toEqual([true, 0]);
   expect(longTasks.ids()).toEqual([]);
+});
+
+it('stays in the editor after a Cancel in the moment that all of them are added', async () => {
+  copy.mockImplementation(async (_archive, clip, wanted, _signal, onCopied) =>
+    wanted.forEach((part) => onCopied(part, clip as ReviewClip)),
+  );
+  render(<ReviewTurns {...props} suggestions={{ breaks: [] }} />);
+  await tap('copy');
+  expect(longTasks.get(COPY)?.state.is).toBe('done');
+  await tap('cancel');
+  expect([screen.queryByTestId('editor') !== null, onReview.mock.calls.length]).toEqual([true, 0]);
 });

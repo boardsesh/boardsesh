@@ -55,6 +55,26 @@ describe('the row of work that lives in its screen', () => {
     expect(phone.writes).toEqual([]);
   });
 
+  it('keeps the row of another screen that took over the same work', () => {
+    const { tasks, feed, leave } = open();
+    feed.tell(work());
+    // The same record to the millisecond, so only its actions tell the two apart.
+    const other = createScreenTaskFeed({ tasks, now: () => NOW, schedule: () => () => {}, goBackTo: () => {} });
+    const leaveOther = other.connect();
+    other.tell(work());
+    leave();
+    expect(tasks.get(ID)).toBeDefined();
+    leaveOther();
+    expect(tasks.get(ID)).toBeUndefined();
+  });
+
+  it('is in the list when it failed, and warns nowhere else', () => {
+    const { tasks, feed } = open();
+    const reason = { namespace: 'video', key: 'turns.failed' };
+    feed.tell(work({ state: { is: 'failed', reason, isRetryable: true } }));
+    expect([tasks.ids(), tasks.get(ID)?.ownsFailure]).toEqual([[ID], true]);
+  });
+
   it('saves nothing of one that failed: there is nothing to go on with after a restart', () => {
     const { feed, phone } = open();
     const reason = { namespace: 'video', key: 'turns.failed' };

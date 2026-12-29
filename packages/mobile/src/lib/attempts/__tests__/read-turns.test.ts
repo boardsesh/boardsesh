@@ -68,4 +68,14 @@ describe('Find tries with the app moving', () => {
     await expect(readTurns(archive, clip, new AbortController().signal)).rejects.toThrow('codec');
     expect([...rests, isPhoneNeeded()]).toEqual([true, true, false]);
   });
+
+  it('lets that check go on after a Cancel that the phone never answers', async () => {
+    native.reviewTurns.mockReturnValueOnce(new Promise(() => {}));
+    const stopping = new AbortController();
+    void readTurns(archive, clip, stopping.signal);
+    await vi.waitFor(() => expect(native.reviewTurns).toHaveBeenCalled());
+    expect(isPhoneNeeded()).toBe(true);
+    stopping.abort();
+    expect(isPhoneNeeded()).toBe(false);
+  });
 });

@@ -45,6 +45,12 @@ import { useShareComparison } from '../use-share-comparison';
 
 const saveVideo = vi.fn(async () => 'saved' as const);
 let finish = () => {};
+const composePair = vi.fn<ShareTools['composePair']>(
+  ({ seconds, width, height }) =>
+    new Promise((resolve) => {
+      finish = () => resolve({ uri: 'made', seconds, width, height, bytes: 10 });
+    }),
+);
 const tools: ShareTools = {
   canSaveVideo: () => true,
   takePicture: async (_view, width) => ({
@@ -52,10 +58,7 @@ const tools: ShareTools = {
     width,
     height: width === CANVAS.width ? CANVAS.height : MARK.withHandle,
   }),
-  composePair: ({ seconds, width, height }) =>
-    new Promise((resolve) => {
-      finish = () => resolve({ uri: 'made', seconds, width, height, bytes: 10 });
-    }),
+  composePair,
   kept: () => null,
   sizeOf: () => 10,
   keep: () => 'kept',
@@ -94,6 +97,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   app.isOn = true;
   saveVideo.mockClear();
+  composePair.mockClear();
   stills.mockReset().mockResolvedValue({ a: { uri: 'a.jpg' } });
 });
 afterEach(() => {
@@ -101,15 +105,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('takes the pictures before the players go, once, however often Share is tapped', async () => {
+it('starts the video at once, and shows the pictures when they come', async () => {
   const taking = Promise.withResolvers<TryStills>();
   stills.mockReturnValue(taking.promise);
   const result = show();
   await tapPhotos(result);
-  await tapPhotos(result);
-  expect([result.current.making, stills.mock.calls.length]).toEqual([null, 1]);
+  expect(result.current.making).toMatchObject({ go: 1 });
+  expect(result.current.making?.stills).toBeUndefined();
+  await act(async () => void result.current.onStanding({ words: { current: null }, mark: { current: null } }));
+  expect(composePair).toHaveBeenCalledOnce();
   await act(async () => taking.resolve({ a: { uri: 'a.jpg' } }));
   expect(result.current.making).toMatchObject({ go: 1, stills: { a: { uri: 'a.jpg' } } });
+  expect(composePair).toHaveBeenCalledOnce();
+});
+
+it('leaves out pictures that come after a Cancel', async () => {
+  const taking = Promise.withResolvers<TryStills>();
+  stills.mockReturnValue(taking.promise);
+  const result = show();
+  await tapPhotos(result);
+  act(() => result.current.stop());
+  await act(async () => taking.resolve({ a: { uri: 'a.jpg' } }));
+  expect(result.current.making).toBeNull();
 });
 
 it('shows that it is made before it is handed over', async () => {
@@ -131,11 +148,11 @@ it('hands nothing over after a Cancel in that moment', async () => {
   expect([result.current.making, saveVideo.mock.calls.length]).toEqual([null, 0]);
 });
 
-it('does neither with the flag off', async () => {
+it('waits for nothing at the end with the flag off', async () => {
   app.isOn = false;
   const result = show();
   await tapPhotos(result);
   expect(result.current.making).not.toBeNull();
   await makeIt(result);
-  expect([stills.mock.calls.length, result.current.making, saveVideo.mock.calls.length]).toEqual([0, null, 1]);
+  expect([result.current.making, saveVideo.mock.calls.length]).toEqual([null, 1]);
 });

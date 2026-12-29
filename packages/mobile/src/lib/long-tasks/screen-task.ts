@@ -34,7 +34,7 @@ export type ScreenTask = {
 };
 
 export type ScreenTaskIO = {
-  readonly tasks: Pick<LongTasks, 'upsert' | 'remove' | 'get' | 'owner' | 'subscribeOwner'>;
+  readonly tasks: Pick<LongTasks, 'upsert' | 'remove' | 'get' | 'actions' | 'owner' | 'subscribeOwner'>;
   readonly now: () => number;
   /** Runs `callback` once after a while. Returns what calls it off. */
   readonly schedule: (callback: () => void, delayMs: number) => () => void;
@@ -64,6 +64,8 @@ export function screenTaskRecord(task: ScreenTask, owner: string | null, times: 
     home,
     // It only finishes with the screen in front, which shows it.
     notifyOnDone: 'never',
+    // The row is only there while that screen is.
+    ownsFailure: true,
     ...times,
   };
 }
@@ -80,14 +82,15 @@ export function createScreenTaskFeed({ tasks, now, schedule, goBackTo }: ScreenT
   let latest: ScreenTask | null = null;
   /** Of the row at work. The account that started it keeps it. */
   let owner: string | null = null;
-  let written: { record: TaskRecord; actions: string } | null = null;
+  let written: { record: TaskRecord; actions: RowActions } | null = null;
   let writtenAt = 0;
   let callOff: (() => void) | null = null;
 
   const forget = () => {
     callOff?.();
     callOff = null;
-    if (written) {
+    // Another screen with the same work may have taken the row over. Its actions say whose it is now.
+    if (written && tasks.actions(written.record.id) === written.actions) {
       tasks.remove(written.record.id);
     }
     latest = null;
@@ -105,7 +108,7 @@ export function createScreenTaskFeed({ tasks, now, schedule, goBackTo }: ScreenT
       ...(home.path !== '' && { open: () => goBackTo(home) }),
     };
   };
-  const nameActions = (task: ScreenTask) => Object.keys(actionsOf(task)).join();
+  const namesOf = (actions: RowActions) => Object.keys(actions).join();
 
   const write = () => {
     callOff?.();
@@ -122,8 +125,9 @@ export function createScreenTaskFeed({ tasks, now, schedule, goBackTo }: ScreenT
     const hasMoved = JSON.stringify([before?.progress, before?.state]) !== JSON.stringify([progress, state]);
     writtenAt = now();
     const record = screenTaskRecord(latest, owner, taskTimes(before, state, writtenAt, hasMoved));
-    written = { record, actions: nameActions(latest) };
-    tasks.upsert(record, actionsOf(latest));
+    const actions = actionsOf(latest);
+    written = { record, actions };
+    tasks.upsert(record, actions);
   };
 
   /** What a climber sees of it, but for how far it is. */
@@ -140,7 +144,7 @@ export function createScreenTaskFeed({ tasks, now, schedule, goBackTo }: ScreenT
       }
       latest = task;
       const before = written;
-      if (!before || looksOf(before.record) !== looksOf(task) || before.actions !== nameActions(task)) {
+      if (!before || looksOf(before.record) !== looksOf(task) || namesOf(before.actions) !== namesOf(actionsOf(task))) {
         write();
         return;
       }

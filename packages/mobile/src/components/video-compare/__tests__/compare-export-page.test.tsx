@@ -9,6 +9,7 @@ import { native, resetNative } from '../../video-post/__tests__/fake-native';
 const { app } = vi.hoisted(() => ({
   app: { isOn: true, awake: [] as string[], said: [] as string[], images: [] as object[], stood: 0 },
 }));
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => app.isOn }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({

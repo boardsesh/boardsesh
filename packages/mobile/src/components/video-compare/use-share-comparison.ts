@@ -30,8 +30,16 @@ export type ShareDestination = 'photos' | 'reel' | 'more';
 /** Who shares it, as far as their profile is there: the handle for the mark and the name under their video. */
 export type SharedBy = { handle: string | null; name: string | null };
 
-type Video = { destination: ShareDestination; plan: ExportPlan; words: ExportWords; look: string; stills?: TryStills };
+type Video = {
+  destination: ShareDestination;
+  plan: ExportPlan;
+  words: ExportWords;
+  look: string;
+  taken?: Promise<TryStills>;
+};
 export type MakingVideo = Video & {
+  /** Set once they are read. The video is on its way already. */
+  stills?: TryStills;
   /** Changes with every go. */
   go: number;
   /** The file is there, and the page shows that before it goes on. */
@@ -71,8 +79,6 @@ export function useShareComparison({
   const [percent, setPercent] = useState(0);
   const running = useRef<AbortController | null>(null);
   const isHere = useRef(true);
-  /** Taking the pictures for the page. A second tap on Share has to wait. */
-  const isTaking = useRef(false);
   useEffect(() => {
     isHere.current = true;
     return () => {
@@ -112,6 +118,8 @@ export function useShareComparison({
   const make = useCallback((video: Video) => {
     setPercent(0);
     setMaking((last) => ({ ...video, go: (last?.go ?? 0) + 1 }));
+    const { taken } = video;
+    void taken?.then((stills) => setMaking((last) => (last?.taken === taken ? { ...last, stills } : last)));
   }, []);
 
   const handOver = useCallback(
@@ -163,7 +171,7 @@ export function useShareComparison({
   const pick = useCallback(
     async (destination: ShareDestination, { handle, name }: SharedBy) => {
       const pair = shown.current;
-      if (!pair || isTaking.current) {
+      if (!pair) {
         return;
       }
       pair.pause();
@@ -193,19 +201,7 @@ export function useShareComparison({
         await handOver(kept, destination);
         return;
       }
-      const video = { destination, plan, words, look };
-      if (!isLongTasksOn() || !pair.stills) {
-        make(video);
-        return;
-      }
-      // Now, because the players are gone as soon as it is being made.
-      isTaking.current = true;
-      const stills = await pair.stills().finally(() => {
-        isTaking.current = false;
-      });
-      if (isHere.current) {
-        make({ ...video, stills });
-      }
+      make({ destination, plan, words, look, taken: pair.stills?.() });
     },
     [shown, comparison, title, subtitle, names, fade, tools, say, handOver, make, t],
   );

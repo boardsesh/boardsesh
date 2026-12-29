@@ -76,8 +76,13 @@ async function copyPart(archive: Archive, clip: ReviewClip, sourceUri: string, p
     throw new VideoCutError('ERR_NO_SPACE', 'Not enough room for a clip');
   }
   const { startMs, endMs } = part;
-  const cut = await whileScanRests(() =>
-    cutVideo({ sourceUri, startSeconds: startMs / 1000, endSeconds: endMs / 1000, muted: false, maxBytes }, { signal }),
+  const cut = await whileScanRests(
+    () =>
+      cutVideo(
+        { sourceUri, startSeconds: startMs / 1000, endSeconds: endMs / 1000, muted: false, maxBytes },
+        { signal },
+      ),
+    signal,
   );
   const file = temporaryMovie(cut.uri, sourceUri);
   try {

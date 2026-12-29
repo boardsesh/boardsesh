@@ -7,7 +7,6 @@ import common from '../../../../../../shared/i18n/locales/en-US/common.json';
 import settings from '../../../../../../shared/i18n/locales/en-US/settings.json';
 import video from '../../../../../../shared/i18n/locales/en-US/video.json';
 import type { ScreenTask } from '../../screen-task';
-import { LOCAL_NATURE } from '../../background/local-nature';
 import { compareExportTask } from '../compare-export';
 import { fileImportTask, type FileImport, type ImportStep } from '../file-logbook-import';
 import { turnBatchTask, turnCopyTask, turnScanTask, type TurnScanWork } from '../find-tries';
@@ -150,8 +149,4 @@ describe('the photo of a Spraywall', () => {
       resetOf: 'old',
     });
   });
-});
-
-it('knows which of them read or write video', () => {
-  expect(LOCAL_NATURE).toEqual({ 'compare-export': 'media', 'reel-export': 'media', 'find-tries': 'media' });
 });

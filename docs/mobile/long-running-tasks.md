@@ -655,15 +655,19 @@ With the flag off the hook does nothing.
 
 - **All of them need the app open**, say `notifyOnDone: 'never'` and are in `MEMORY_ONLY_KINDS`. None is on the system card.
 - **A failed export has no row.** The dialog or the note in the editor says it, with today's way to try again.
-- **The three that read or write video** are listed as `media` in `background/local-nature.ts`, for the day they may go
-  on with the app away. Nothing reads that list yet.
-- **The check of how videos end rests** while any of the three runs (`attempts/scan-rests.ts`).
+- **A failed one doesn't warn on Home.** `ownsFailure` keeps it out of the summary, because the screen it lives in is
+  open and says it. It is in the activity sheet, with its way to try again.
+- **The Spraywall photo's row goes two seconds after the photo is up**: the wizard goes on for much longer.
+- **A row goes with the screen that wrote it last.** A second screen with the same work keeps it.
+- **The check of how videos end rests** while one of them reads or writes video (`attempts/scan-rests.ts`). It goes on
+  after a Cancel, and after half an hour, also when the phone never answers.
 
 ### The page
 
 `TaskPage` replaces the wait screen of the first three. Give it the record that `useScreenTask` returns as `standIn`, so
 the page has something to draw before the registry knows who is signed in. The way out is in the top bar and is the
-only button. A hero that shows a video frame goes in a `PostHogMaskView`.
+only button. A hero that shows a video frame goes in a `PostHogMaskView`. The comparison's two
+pictures are read when its players are ready, never at the tap on Share: the video that is made then needs the decoders.
 
 What comes next (the share sheet, Instagram, sorting the clips) would cover a track that never closed. `letTrackClose(signal)`
 waits 450 ms for it, and not at all with the flag off. A Cancel in that moment still counts, so look at the signal after it.
