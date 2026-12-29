@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import type { TaskRecord } from '@boardsesh/long-tasks';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -15,6 +16,9 @@ import { useSortingSource } from '../your-videos/use-sorting-source';
 import { useTurnParts } from './TurnTools';
 import { useTurnCuts } from './use-turn-cuts';
 import { useTurnReview, type TurnProps } from './use-turn-review';
+import { useTurnTask } from './use-turn-task';
+
+const FindTriesPage = lazy(() => import('./FindTriesPage'));
 
 type Session = ReturnType<typeof useTurnReview>;
 
@@ -23,14 +27,24 @@ export function ReviewTurns(props: TurnProps) {
   const { t } = useTranslation('video');
   const { back } = props;
   const session = useTurnReview(props);
+  const { t: common } = useTranslation('common');
+  // Null with the `long-tasks` flag off: then it is the page from before.
+  const task = useTurnTask(props, session);
   if (session.scanning) {
     const stop = () => {
       session.stop();
       back();
     };
+    if (task) {
+      return (
+        <Suspense fallback={null}>
+          <FindTriesPage {...props} record={task} heading={common('longTasks.findingTries')} onCancel={stop} />
+        </Suspense>
+      );
+    }
     return <Waiting words={t('turns.finding')} onStop={stop} onBack={back} />;
   }
-  return <TurnEditor {...props} session={session} />;
+  return <TurnEditor {...props} session={session} task={task} />;
 }
 
 type WaitingProps = {
@@ -66,8 +80,11 @@ function Waiting({ words, onStop, onBack }: WaitingProps) {
   );
 }
 
-function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnProps & { session: Session }) {
+type TurnEditorProps = TurnProps & { session: Session; task: TaskRecord | null };
+
+function TurnEditor({ archive, clip, focused, back, onReview, session, task }: TurnEditorProps) {
   const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
   const reduced = useReducedMotion();
   const { progress, suggestions, added, error, openedMs } = session;
   const durationMs = openedMs ?? clip.durationMs;
@@ -111,6 +128,19 @@ function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnPro
     onBack: back,
     onReview,
   });
+  if (progress && task) {
+    return (
+      <Suspense fallback={null}>
+        <FindTriesPage
+          archive={archive}
+          clip={clip}
+          record={task}
+          heading={common('longTasks.addingClips')}
+          onCancel={session.stop}
+        />
+      </Suspense>
+    );
+  }
   if (progress) {
     return <Waiting words={t('turns.copying', progress)} onStop={session.stop} onBack={null} />;
   }

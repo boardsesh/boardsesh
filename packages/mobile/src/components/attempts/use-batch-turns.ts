@@ -5,6 +5,8 @@ import { AppState } from 'react-native';
 import { isImporting } from '../../lib/attempts/import-job-state';
 import { readTurns } from '../../lib/attempts/read-ending';
 import type { ReviewClip } from '../../lib/attempts/review';
+import { turnBatchTask } from '../../lib/long-tasks/adapters/find-tries';
+import { useScreenTask } from '../../lib/long-tasks/use-screen-task';
 import type { TurnSuggestions } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { EndingScan, VerifiedOpening } from '../../lib/attempts/use-ending-scan';
@@ -177,6 +179,7 @@ export function useBatchTurns({ archive, inbox, endings, enabled, open }: Option
     remember({ ...first, seen: true });
     open(first.source, first.result);
   };
+  useScreenTask(turnBatchTask({ owner: archive.owner, progress: progress ?? null, isCooling: cooling, stop, start }));
   if (!candidates.length && !running) {
     return undefined;
   }

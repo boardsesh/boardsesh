@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
@@ -22,7 +22,10 @@ import {
   getAuroraFileErrorMessage,
   isRecord,
   totalImported,
+  auroraImportStepLabel,
 } from '../../lib/integrations/aurora-file-import';
+import type { ImportStep } from '../../lib/long-tasks/adapters/file-logbook-import';
+import { useFileImportTask } from '../../lib/logbook-import/use-file-import-task';
 import { circuitPlaylistSyncWarningKind } from '@boardsesh/shared-schema/sync-error-codes';
 import {
   AURORA_BOARDS,
@@ -76,7 +79,6 @@ type AuroraImportSession = {
   importStarted: boolean;
   canRetry: boolean;
 };
-type ImportStep = 'climbs' | 'resolving' | 'dedup' | 'ascents' | 'attempts' | 'circuits';
 type MoonBoardExportPreview = {
   username?: string;
   rows: number;
@@ -377,18 +379,6 @@ export function BoardAccountsSection() {
     [requestSync],
   );
 
-  const stepLabels = useMemo(
-    () => ({
-      climbs: t('aurora.import.steps.climbs'),
-      resolving: t('aurora.import.steps.resolving'),
-      dedup: t('aurora.import.steps.dedup'),
-      ascents: t('aurora.import.steps.ascents'),
-      attempts: t('aurora.import.steps.attempts'),
-      circuits: t('aurora.import.steps.circuits'),
-    }),
-    [t],
-  );
-
   const resetImport = useCallback(() => {
     importSession.current = null;
     setImportFileError(null);
@@ -545,6 +535,14 @@ export function BoardAccountsSection() {
     // The host is already presented when retry is tapped.
     selectAuroraFile(session);
   }, [selectAuroraFile]);
+
+  useFileImportTask({
+    brand: importBoard,
+    phase: importPhase,
+    step: importProgress?.step ?? null,
+    result: importResult,
+    fileError: importFileError,
+  });
 
   const handleImportConfirm = useCallback(() => {
     const session = importSession.current;
@@ -712,7 +710,6 @@ export function BoardAccountsSection() {
         boardName={importBoard ? boardTypeLabel(importBoard) : ''}
         preview={importPreview}
         progress={importProgress}
-        progressLabels={stepLabels}
         result={importResult}
         systemColors={systemColors}
         onCancel={resetImport}
@@ -1411,7 +1408,6 @@ type ImportDialogProps = {
   boardName: string;
   preview: AuroraExportPreview | null;
   progress: ImportProgress | null;
-  progressLabels: Record<ImportStep, string>;
   result: ImportResult | null;
   systemColors: ReturnType<typeof useTheme>['systemColors'];
   onCancel: () => void;
@@ -1428,7 +1424,6 @@ function ImportDialog({
   boardName,
   preview,
   progress,
-  progressLabels,
   result,
   systemColors,
   onCancel,
@@ -1497,7 +1492,7 @@ function ImportDialog({
             <View style={styles.importProgressBlock}>
               <ActivityIndicator />
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
-                {progress ? progressLabels[progress.step] : progressLabels.resolving}
+                {auroraImportStepLabel(t, progress?.step ?? 'resolving')}
                 {progress?.current != null && progress.total != null ? ` (${progress.current}/${progress.total})` : ''}
               </Text>
             </View>

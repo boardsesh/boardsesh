@@ -1654,6 +1654,11 @@
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",
     "findingHoldsOn": "Griffe auf {{wall}} werden gesucht",
     "findingHolds": "Griffe auf deiner Spraywall werden gesucht",
-    "dataExport": "Deine {{board}}-Daten werden vorbereitet"
+    "dataExport": "Deine {{board}}-Daten werden vorbereitet",
+    "compareExport": "Dein Video wird erstellt",
+    "reelExport": "Dein Video für Instagram wird erstellt",
+    "findingTries": "Pausen zwischen Versuchen werden gesucht",
+    "addingClips": "Deine Clips werden hinzugefügt",
+    "photoUpload": "Das Foto deiner Spraywall wird hochgeladen"
   }
 }

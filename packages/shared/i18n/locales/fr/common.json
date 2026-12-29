@@ -1654,6 +1654,11 @@
     "logbookImport": "Importation du carnet {{board}}",
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
     "findingHolds": "Recherche des prises sur le Spraywall",
-    "dataExport": "Préparation des données {{board}}"
+    "dataExport": "Préparation des données {{board}}",
+    "compareExport": "Création de la vidéo",
+    "reelExport": "Création de la vidéo pour Instagram",
+    "findingTries": "Recherche des pauses entre les essais",
+    "addingClips": "Ajout des extraits",
+    "photoUpload": "Transfert de la photo du Spraywall"
   }
 }

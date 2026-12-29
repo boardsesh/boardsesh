@@ -36,7 +36,14 @@ const text = (stored: unknown): stored is string => typeof stored === 'string' &
 const isKind = (stored: unknown): stored is TaskKind => text(stored) && Object.hasOwn(KNOWN_KINDS, stored);
 
 /** Their engine has nothing left after a relaunch, so a saved row would have nothing to go on with. */
-const MEMORY_ONLY_KINDS: ReadonlySet<TaskKind> = new Set<TaskKind>(['ending-scan']);
+const MEMORY_ONLY_KINDS: ReadonlySet<TaskKind> = new Set<TaskKind>([
+  'ending-scan',
+  'compare-export',
+  'reel-export',
+  'find-tries',
+  'file-logbook-import',
+  'spray-photo-upload',
+]);
 
 /** The states no engine holds after a relaunch. */
 export const isKeptState = ({ kind, state }: Pick<TaskRecord, 'kind' | 'state'>): boolean =>
