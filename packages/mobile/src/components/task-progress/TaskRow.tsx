@@ -1,36 +1,17 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { taskAnnouncementKey, type TaskRecord } from '@boardsesh/long-tasks';
 import { useTask, useTaskActions } from '../../lib/long-tasks/hooks';
 import { taskOpenTarget } from '../../lib/long-tasks/task-surfaces';
 import { useConfirm } from '../../providers/dialog-provider';
 import { TaskRowView } from './TaskRowView';
 import { useTaskWords } from './task-words';
+import { useTaskAnnouncements } from './use-task-announcements';
 
 export type TaskRowProps = {
   id: string;
   /** Stable between renders: it is handed what opens the task's screen. */
   onOpen?: (open: () => void) => void;
 };
-
-/** Speaks a row's new state or next quarter, and nothing on a plain tick. */
-function useTaskAnnouncements(record: TaskRecord | undefined) {
-  const words = useTaskWords();
-  const heard = useRef<{ id: string; key: string } | null>(null);
-  useEffect(() => {
-    if (!record) {
-      return;
-    }
-    const next = { id: record.id, key: taskAnnouncementKey(record) };
-    const before = heard.current;
-    heard.current = next;
-    // A row that just appeared, or that a list reused for another task, says nothing.
-    if (before && before.id === next.id && before.key !== next.key) {
-      AccessibilityInfo.announceForAccessibility(`${words.title(record)}. ${words.status(record)}`);
-    }
-  }, [record, words]);
-}
 
 /** One row of the registry. It reads its own task, so a tick draws this row alone. */
 export const TaskRow = memo(function TaskRow({ id, onOpen }: TaskRowProps) {
