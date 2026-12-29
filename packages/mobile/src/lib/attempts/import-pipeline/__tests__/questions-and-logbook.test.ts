@@ -265,19 +265,45 @@ describe('a logbook that is not known', () => {
     expect(world.run()?.phase).toBe('ready');
   });
 
-  it('is not sure while the server fails, also with a logbook on the phone, which is enough offline', async () => {
+  it('is not sure while the server fails, also with a logbook on the phone', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];
     pushBridge(bridge(world.archive, { readFeedPages: () => Promise.reject(new Error('502')) }));
     await world.pipeline.start(linking(['one']));
     await settle();
     await everyRetry();
-    expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'logbook' });
+    expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'logbook', isOffline: false });
     // Good to show, and nothing more.
     expect([world.run()?.match?.matches.size, world.run()?.match?.sure.size]).toEqual([1, 0]);
+  });
+
+  it('shows what the phone found offline, and is sure once it is back online', async () => {
+    const world = await aPhone();
+    world.app.ticks = [tick()];
     world.app.isOffline = true;
+    await world.pipeline.start(linking(['one']));
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'logbook', isOffline: true, isReduced: false });
+    expect(world.run()?.match?.matches.size).toBe(1);
+    expect([world.run()?.match?.sure.size, world.run()?.match?.needLook.size]).toEqual([0, 1]);
+    world.app.isOffline = false;
     await world.tell('network');
-    expect(world.run()?.phase).toBe('ready');
+    expect(world.run()).toMatchObject({ phase: 'ready', isOffline: false });
+    expect(world.run()?.match?.sure.size).toBe(1);
+  });
+
+  it('matches again when the signal came back while it was matching', async () => {
+    const world = await aPhone();
+    world.app.isOffline = true;
+    world.readTicks.mockImplementationOnce(async () => {
+      world.app.isOffline = false;
+      void world.tell('network');
+      return [tick()];
+    });
+    world.app.ticks = [tick()];
+    await world.pipeline.start(linking(['one']));
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'ready', isOffline: false });
   });
 });
 
