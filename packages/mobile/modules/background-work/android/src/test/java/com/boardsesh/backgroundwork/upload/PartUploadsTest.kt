@@ -2,8 +2,8 @@ package com.boardsesh.backgroundwork.upload
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -21,15 +21,15 @@ class PartUploadsTest {
     private inner class Phone : UploadHost, PartTransport {
         private val ledgers = File(folder.root, "ledgers-${System.nanoTime()}")
         var now = 1_000_000L
-        var isOnScreen = true
-        var takesJobs = true
-        val jobs = mutableSetOf<UploadNetwork>()
-        val runningJobs = mutableSetOf<UploadNetwork>()
-        val plans = mutableMapOf<UploadNetwork, Long?>()
+        /** What the clock on the wall is ahead. */
+        var clock = 1_700_000_000_000L
+        val system = FakeJobs()
+        val networks = UploadNetwork.entries.toMutableSet()
         val requests = linkedMapOf<Int, PartRequest>()
         val cancelled = mutableListOf<Int>()
         val told = mutableListOf<String>()
         var wakeIn: Long? = null
+        lateinit var jobs: UploadJobs<Int>
         lateinit var uploads: PartUploads
 
         init {
@@ -39,38 +39,53 @@ class PartUploadsTest {
         fun open() {
             requests.clear()
             wakeIn = null
+            jobs = UploadJobs(system)
             uploads = PartUploads(LedgerFiles(ledgers), this, this)
         }
 
-        /** The process ends, and with it what it sent. The jobs are the system's. */
+        /** The process ends, and with it what it sent. The system has its jobs run again. */
         fun kill() {
-            isOnScreen = false
-            runningJobs.clear()
+            system.isOnScreen = false
+            system.running.clear()
             open()
         }
 
         fun runJob(network: UploadNetwork = UploadNetwork.ANY) {
-            runningJobs += network
+            val id = system.waiting.keys.first { UploadJobs.networkOf(it) == network }
+            assertTrue(jobs.started(id, id, system.run(id)))
             uploads.lookAgain()
         }
 
-        override fun now() = now
-        override fun maySend(network: UploadNetwork) = isOnScreen || network in runningJobs
-        override fun plan(network: UploadNetwork, nextGoIn: Long?) {
-            plans[network] = nextGoIn
-            if (nextGoIn == null) {
-                jobs -= network
-                runningJobs -= network
-            } else if (takesJobs && maySend(network)) {
-                jobs += network
-            }
+        fun stopJob(isByClimber: Boolean = false) {
+            val id = system.running.first()
+            system.running -= id
+            if (jobs.stopped(id, isByClimber)) system.again(id)
+            uploads.jobStopped()
         }
-        override fun isCovered(network: UploadNetwork) = network in jobs
+
+        fun lookAgainIn(milliseconds: Long) {
+            now += milliseconds
+            uploads.lookAgain()
+        }
+
+        fun comeBack() {
+            system.isOnScreen = true
+            jobs.climberIsBack()
+            uploads.climberIsBack()
+        }
+
+        override fun now() = clock + now
+        override fun elapsed() = now
+        override fun maySend(network: UploadNetwork) = jobs.maySend(network)
+        override fun plan(network: UploadNetwork, nextGoIn: Long?) = jobs.plan(network, nextGoIn)
+        override fun isCovered(network: UploadNetwork) = jobs.isCovered(network)
         override fun wakeIn(milliseconds: Long) { wakeIn = milliseconds }
         override fun onChange(postId: String) { told += postId }
+        override fun hasNetwork(network: UploadNetwork) = network in networks
         override fun start(task: Int, request: PartRequest) { requests[task] = request }
         override fun cancel(task: Int) { if (requests.remove(task) != null) cancelled += task }
 
+        fun goesOnAlone(id: String = "post") = uploads.read(id, "alex")?.goesOnAlone
         val numbers get() = requests.values.map { it.number }
         fun ledger(id: String = "post", owner: String = "alex") = uploads.read(id, owner)?.ledger
 
@@ -80,7 +95,7 @@ class PartUploadsTest {
         ) = uploads.handOver(
             UploadHandover(
                 id, owner, "$id.mp4", bytes, PART, missing.map { HandedPart(it, "https://parts/$it?$links", it in lost) },
-                network, now + lasts, listOf(1000, 3000), words,
+                network, now() + lasts, listOf(1000, 3000), words,
             ),
         )
 
@@ -96,7 +111,7 @@ class PartUploadsTest {
         val phone = Phone()
         phone.handOver(listOf(1, 2, 3, 4), bytes = 3500)
         assertEquals(listOf(1, 2), phone.numbers)
-        assertEquals(true, phone.uploads.read("post", "alex")?.goesOnAlone)
+        assertEquals(true, phone.goesOnAlone())
         phone.answer(1, landed)
         assertEquals(listOf(2, 3), phone.numbers)
         assertNull(phone.ledger()!!.parts[0].url)
@@ -108,7 +123,7 @@ class PartUploadsTest {
         phone.answer(4, landed)
         assertTrue(phone.ledger()!!.isDone)
         assertTrue(phone.requests.isEmpty())
-        assertTrue("the job is over", phone.jobs.isEmpty())
+        assertTrue("the job is over", phone.system.isEmpty)
     }
 
     @Test
@@ -123,7 +138,7 @@ class PartUploadsTest {
         assertEquals("what landed is not sent again", listOf(2, 3), phone.numbers)
         listOf(2, 3, 4).forEach { phone.answer(it, landed) }
         assertTrue(phone.ledger()!!.isDone)
-        assertTrue(phone.runningJobs.isEmpty())
+        assertTrue(phone.system.isEmpty)
         phone.kill()
         assertTrue("and the next run of the app reads it", phone.ledger()!!.isDone)
     }
@@ -132,24 +147,75 @@ class PartUploadsTest {
     fun `a stopped job leaves the rest for the next one`() {
         val phone = Phone()
         phone.handOver(listOf(1, 2, 3, 4))
-        phone.isOnScreen = false
+        phone.system.isOnScreen = false
         phone.runJob()
-        phone.runningJobs.clear()
-        assertTrue(phone.uploads.jobStopped(UploadNetwork.ANY))
+        phone.stopJob()
+        assertEquals(true, phone.goesOnAlone())
         assertEquals(2, phone.cancelled.size)
         assertEquals(0, phone.ledger()!!.failedTries)
         phone.runJob()
         assertEquals(listOf(1, 2), phone.numbers)
         listOf(1, 2, 3, 4).forEach { phone.answer(it, landed) }
-        assertFalse(phone.uploads.jobStopped(UploadNetwork.ANY))
+        assertTrue(phone.system.isEmpty)
     }
 
     @Test
     fun `goes on by itself when a job stops with the app on screen`() {
         val phone = Phone()
         phone.handOver(listOf(1, 2))
-        assertTrue(phone.uploads.jobStopped(UploadNetwork.ANY))
+        phone.runJob()
+        phone.stopJob()
         assertEquals(listOf(1, 2), phone.numbers)
+        assertTrue("and nothing was started over", phone.cancelled.isEmpty())
+    }
+
+    @Test
+    fun `after Stop it needs the app, and gets a new job once they are back`() {
+        val phone = Phone()
+        phone.handOver(listOf(1, 2, 3, 4))
+        phone.system.isOnScreen = false
+        phone.runJob()
+        phone.told.clear()
+        phone.stopJob(isByClimber = true)
+        assertTrue(phone.requests.isEmpty())
+        assertTrue("no job the system knows nothing of", phone.system.isEmpty)
+        assertEquals(false, phone.goesOnAlone())
+        assertEquals("JavaScript hears of it", listOf("post"), phone.told)
+        phone.lookAgainIn(MINUTE)
+        assertTrue("and none before they are back", phone.system.isEmpty)
+        phone.comeBack()
+        assertEquals(listOf(1, 2), phone.numbers)
+        assertEquals(true, phone.goesOnAlone())
+        assertEquals(1, phone.system.waiting.size)
+    }
+
+    @Test
+    fun `a job for Wi-Fi also sends what may go over anything`() {
+        val phone = Phone()
+        phone.handOver(listOf(1), id = "wifi", network = UploadNetwork.UNMETERED)
+        phone.handOver(listOf(1), id = "any")
+        phone.kill()
+        phone.runJob(UploadNetwork.UNMETERED)
+        assertEquals(listOf("wifi", "any"), phone.requests.values.map { it.postId })
+        phone.stopJob()
+        assertTrue("and both end with it", phone.requests.isEmpty())
+    }
+
+    @Test
+    fun `several videos go up one after the other`() {
+        val phone = Phone()
+        listOf("one", "two", "three").forEach { id ->
+            phone.now += 1
+            phone.handOver(listOf(1, 2, 3, 4), id)
+        }
+        val sent = mutableListOf<String>()
+        while (phone.requests.isNotEmpty()) {
+            val request = phone.requests.values.first()
+            sent += request.postId
+            phone.answer(request.number, landed, request.postId)
+        }
+        assertEquals(listOf("one", "two", "three").flatMap { id -> List(4) { id } }, sent)
+        assertTrue(phone.system.isEmpty)
     }
 
     @Test
@@ -175,11 +241,26 @@ class PartUploadsTest {
         phone.handOver(listOf(1, 2), network = UploadNetwork.ANY)
         assertEquals(2, phone.cancelled.size)
         assertTrue(phone.requests.values.all { it.network == UploadNetwork.ANY })
-        assertEquals(setOf(UploadNetwork.ANY), phone.jobs)
+        assertEquals(setOf(UploadNetwork.ANY), phone.system.waiting.keys.map { UploadJobs.networkOf(it) }.toSet())
     }
 
     @Test
-    fun `without a network it looks again and counts nothing`() {
+    fun `without a network it looks again and writes nothing`() {
+        val phone = Phone()
+        phone.networks -= UploadNetwork.UNMETERED
+        phone.handOver(listOf(1), network = UploadNetwork.UNMETERED)
+        assertTrue("a job is there for when they are gone", phone.goesOnAlone() == true)
+        val before = phone.ledger()
+        phone.lookAgainIn(PartUploads.LOOK_FOR_NETWORK_EVERY_MS)
+        assertSame("nothing was started to find that out", before, phone.ledger())
+        assertEquals(PartUploads.LOOK_FOR_NETWORK_EVERY_MS, phone.wakeIn)
+        phone.networks += UploadNetwork.UNMETERED
+        phone.lookAgainIn(PartUploads.LOOK_FOR_NETWORK_EVERY_MS)
+        assertEquals(listOf(1), phone.numbers)
+    }
+
+    @Test
+    fun `a network that goes just then counts nothing either`() {
         val phone = Phone()
         phone.handOver(listOf(1), network = UploadNetwork.UNMETERED)
         phone.answer(1, PartAnswer.NoNetwork)
@@ -207,10 +288,25 @@ class PartUploadsTest {
         phone.answer(2, PartAnswer.Broken("SocketException"))
         assertEquals("the last pause repeats", phone.now + 3000, phone.ledger()!!.notBefore)
         assertEquals("SocketException", phone.ledger()!!.parts[1].lastTrouble)
-        phone.uploads.climberIsBack()
+        phone.comeBack()
         assertEquals(listOf(1, 2), phone.numbers)
         phone.answer(1, landed)
         assertEquals(0, phone.ledger()!!.failedTries)
+    }
+
+    @Test
+    fun `a changed clock or a restart of the phone is no pause`() {
+        val phone = Phone()
+        phone.handOver(listOf(1), lasts = 24 * 60 * MINUTE)
+        phone.answer(1, PartAnswer.Status(503))
+        phone.clock -= 5 * 60 * MINUTE
+        phone.lookAgainIn(1000)
+        assertEquals("the clock went back five hours", listOf(1), phone.numbers)
+        phone.answer(1, PartAnswer.Status(503))
+        phone.now = 10
+        phone.kill()
+        phone.runJob()
+        assertEquals("the phone counts from zero again", listOf(1), phone.numbers)
     }
 
     @Test
@@ -221,7 +317,7 @@ class PartUploadsTest {
         phone.answer(2, PartAnswer.Status(404))
         assertEquals(UploadTrouble.REFUSED, phone.ledger()!!.trouble)
         assertTrue(phone.requests.isEmpty())
-        assertTrue(phone.jobs.isEmpty())
+        assertTrue(phone.system.isEmpty)
         assertTrue("dead links are not kept", phone.ledger()!!.parts.all { it.url == null })
         phone.handOver(listOf(2, 3), links = "2")
         assertEquals(listOf(2, 3), phone.numbers)
@@ -238,7 +334,7 @@ class PartUploadsTest {
         phone.runJob()
         assertEquals(UploadTrouble.EXPIRED, phone.ledger()!!.trouble)
         assertTrue(phone.requests.isEmpty())
-        assertTrue(phone.runningJobs.isEmpty())
+        assertTrue(phone.system.isEmpty)
         assertEquals(listOf(1, 4), phone.ledger()!!.landed)
     }
 
@@ -262,7 +358,7 @@ class PartUploadsTest {
         assertEquals(listOf("theirs"), phone.requests.values.map { it.postId })
         phone.uploads.clear(null)
         assertTrue(phone.requests.isEmpty())
-        assertTrue(phone.jobs.isEmpty())
+        assertTrue(phone.system.isEmpty)
         phone.kill()
         assertTrue("nothing is left on the phone", phone.uploads.postIds.isEmpty())
     }
@@ -276,14 +372,14 @@ class PartUploadsTest {
         assertTrue(phone.requests.isEmpty())
         phone.uploads.ended("post", 1, task, landed)
         assertNull(phone.ledger())
-        assertTrue(phone.jobs.isEmpty())
+        assertTrue(phone.system.isEmpty)
     }
 
     @Test
     fun `without a job it still needs the app`() {
-        val phone = Phone().apply { takesJobs = false }
+        val phone = Phone().apply { system.takesJobs = false }
         phone.handOver(listOf(1, 2))
-        assertEquals(false, phone.uploads.read("post", "alex")?.goesOnAlone)
+        assertEquals(false, phone.goesOnAlone())
         assertEquals(listOf(1, 2), phone.numbers)
     }
 

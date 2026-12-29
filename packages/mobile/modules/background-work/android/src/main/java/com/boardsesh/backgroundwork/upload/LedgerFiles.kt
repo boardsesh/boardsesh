@@ -19,6 +19,9 @@ internal class LedgerFiles(private val root: File) {
             null
         } catch (_: IOException) {
             null
+        } catch (_: RuntimeException) {
+            // A word or a number that makes no sense here. Thrown on, it would end every job that reads this file.
+            null
         }
         if (ledger == null || file != fileOf(ledger.postId)) {
             file.delete()
