@@ -6,6 +6,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useDownloadActivity } from '../../sync/download-activity-store';
 import { offlineBoardName } from '../../offline/offline-board-name';
 import { useOfflineBoards, useSetting } from '../../settings';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { useAnySheetVisible } from '../../lib/sheet-visibility-store';
 import { publishBottomOverlayHeight, useConnectivityCardHeight } from '../../lib/connectivity-banner-inset-store';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -21,7 +22,7 @@ import { OfflineDownloadProgressBar } from '../board-discovery/OfflineDownloadPr
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 
 /** One root subscriber; byte updates never invalidate the navigator or lists. */
-export function OfflineDownloadPill() {
+function FloatingDownloadPill() {
   const activity = useDownloadActivity();
   const boards = useOfflineBoards();
   const [hidden, setHidden] = useSetting('offlineDownloadIndicatorHidden');
@@ -147,6 +148,14 @@ export function OfflineDownloadPill() {
       </View>
     </TabBarHideFollower>
   );
+}
+
+/**
+ * With `long-tasks` on a download shows on Home, in the Activity sheet and in My Boards, so nothing floats and no
+ * height is kept free for it. The flag holds for the whole launch, so this never changes sides.
+ */
+export function OfflineDownloadPill() {
+  return isLongTasksOn() ? null : <FloatingDownloadPill />;
 }
 
 const styles = StyleSheet.create({

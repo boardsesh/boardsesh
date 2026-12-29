@@ -4,8 +4,8 @@ import type { TFunction } from 'i18next';
 import type { DownloadNoticeWords } from '../../../notifications/download-done-notice';
 import { boardsWords, commonWords } from './server-job-words';
 
-// The words of a board on its way to the phone. Apart from the title they are the ones the pill and My Boards use, so
-// all of them say the same.
+// The words of a board on its way to the phone. Apart from the title they are the ones My Boards uses, so
+// both say the same.
 
 /** Null for a board nobody can name. */
 export const downloadTitle = (board: string | null): Words =>
