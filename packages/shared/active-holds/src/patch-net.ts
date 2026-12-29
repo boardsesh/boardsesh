@@ -1,7 +1,7 @@
 import { convolveRow, expand, type Convolution, type Volume } from './convolution';
 import type { Cell } from './grid';
 import type { PixelImage } from './features';
-import { lightModel, footModel } from './patch-model';
+import { lightModel, footModel, peakModel } from './patch-model';
 
 const SIDE = 15;
 type Model = typeof lightModel;
@@ -42,9 +42,11 @@ function sample({ width, height, data }: PixelImage, rgb: Float32Array, x: numbe
   }
 }
 
+const models = { glow: lightModel, point: lightModel, foot: footModel, peak: peakModel };
+
 /** Reuse one frame's working buffers for every shortlisted hold. */
-export function patchPredictor(image: PixelImage, layout: number, kind: 'point' | 'glow' | 'foot') {
-  const model = kind === 'foot' ? footModel : lightModel;
+export function patchPredictor(image: PixelImage, layout: number, kind: keyof typeof models) {
+  const model = models[kind];
   let layers = kernels.get(model);
   if (!layers) {
     layers = model.layers.map(expand);
@@ -63,9 +65,11 @@ export function patchPredictor(image: PixelImage, layout: number, kind: 'point' 
       }
     };
   });
-  const scale = { foot: 0.63, glow: 0.74, point: 0.44 }[kind] / 7;
+  const scale = kind === 'peak' ? null : { foot: 0.63, glow: 0.74, point: 0.44 }[kind] / 7;
   return ({ x, y, spacing }: Pick<Cell, 'x' | 'y' | 'spacing'>) => {
-    sample(image, input.pixels, x, y, spacing * scale);
+    // The peak crop always includes its brightest pixel, even at a large pitch.
+    const step = scale === null ? Math.max(1, Math.min(2.25, spacing / 38)) : spacing * scale;
+    sample(image, input.pixels, x, y, step);
     for (const apply of steps) {
       apply();
     }

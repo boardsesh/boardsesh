@@ -3,6 +3,7 @@ import type { PixelImage } from './features';
 import type { Cell } from './grid';
 import { layouts } from './patch-model';
 import { patchPredictor } from './patch-net';
+import { peakWindow } from './peak-window';
 
 const sigmoid = (logit: number) => 1 / (1 + Math.exp(-logit));
 
@@ -47,12 +48,14 @@ export function rescoreLights(
   const order = scores.map((_, index) => index);
   order.sort((a, b) => scores[b].score - scores[a].score);
   const predict = patchPredictor(image, profile, lighting);
-  // Only 24 scores reach the catalogue. Give the patch model twice as
-  // many candidates, including reflections it may want to discard.
+  // On MoonBoard reserve 16 of the 48 patch checks to distinguish LEDs
+  // from reflections at the resolution of the original frame.
+  const usePeaks = lighting === 'point' && layout.startsWith('moonboard-');
+  const limit = usePeaks ? 32 : 48;
   for (let i = 0; i < order.length; i++) {
     const index = order[i];
     const scan = scores[index];
-    if (i >= 48) {
+    if (i >= limit) {
       scan.score = 0;
       continue;
     }
@@ -63,6 +66,21 @@ export function rescoreLights(
     scan.score = sigmoid(0.35 * Math.log(prior / (1 - prior)) + 0.65 * (predict(cells[index]) - 0.5));
   }
 
+  if (usePeaks) {
+    const peak = patchPredictor(image, profile, 'peak');
+    const shortlist = order.slice(0, limit).sort((a, b) => scores[b].score - scores[a].score);
+    for (const index of shortlist.slice(0, 16)) {
+      const scan = scores[index];
+      // A single sharp pixel could disappear at the wider sampling step.
+      if (scan.score >= 0.99 || (scan.score >= 0.7 && pinpoint(image, cells[index]))) {
+        continue;
+      }
+      const prior = Math.max(0.000001, scan.score);
+      const strength = peak(peakWindow(image, cells[index]));
+      scan.score = sigmoid(0.65 * Math.log(prior / (1 - prior)) + 0.35 * (strength - 0.8));
+    }
+    return;
+  }
   if (!warmth) {
     return;
   }
