@@ -167,6 +167,11 @@ describe('personal climb filters sent with a bearer that no longer verifies', ()
     expect(await request('expired', PLAYLIST, { ...PLAYLIST_INPUT, view: { sortBy: 'name' } })).toMatchObject(
       everyClimb,
     );
+    // The viewer has no repeats, so an answered smart list is an empty one.
+    expect(await request('expired', SMART, { ...SMART_INPUT, view: { sortBy: 'name' } })).toMatchObject({
+      status: 200,
+      codes: undefined,
+    });
   });
 
   it('leaves a caller who sent no credential on the anonymous list', async () => {

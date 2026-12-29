@@ -13,8 +13,8 @@ type PersonalFilters = Partial<Record<(typeof USER_SPECIFIC_SEARCH_PARAMS)[numbe
  * Refuse personal filters from a caller whose credential did not verify.
  *
  * GraphQL HTTP reads an expired bearer as anonymous, so public operations keep
- * working. With nobody to filter for, a personal filter is then dropped, and the
- * app shows every climb under "Unsent". The 401 makes every shipped app refresh
+ * working. With nobody to filter for, a personal filter is then dropped (every
+ * climb under "Unsent") or matches nothing (no liked climbs). The 401 makes every shipped app refresh
  * its token and ask again. When the refresh can't get through, the app keeps the
  * session and shows its error state; only a refused refresh signs it out.
  *
