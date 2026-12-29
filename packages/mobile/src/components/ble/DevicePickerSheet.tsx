@@ -10,7 +10,8 @@ import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
 import type { BleBoardConfig } from '../../lib/ble/board-config-match';
-import { listPickerDevices, type PickerBoardTarget } from '../../lib/ble/picker-device-target';
+import { sortBySignal } from '../../lib/ble/drawn-picker-order';
+import { isPickerTarget, listPickerDevices, type PickerBoardTarget } from '../../lib/ble/picker-device-target';
 import { noListedBoardMatchesSelectedType } from '../../lib/ble/picker-resolution-stats';
 import type { DevicePickerSeen } from '../../lib/ble/picker-seen';
 import { useScanTipsDue } from '../../lib/ble/scan-tips';
@@ -21,15 +22,12 @@ import { Text } from '../Text';
 import { Button } from '../Button';
 import { DeviceCard } from './DeviceCard';
 import { ScanTips } from './ScanTips';
+import { useSteadyScanOrder } from './use-steady-scan-order';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 
 const SNAP_POINTS = MEDIUM_LARGE_SNAP_POINTS;
-
-function sortByRssi(devices: ReadonlyArray<DiscoveredDevice>): DiscoveredDevice[] {
-  return [...devices].sort((deviceA, deviceB) => deviceB.rssi - deviceA.rssi);
-}
 
 // "Kilter Board", "Tension Board", "MoonBoard": the product name a climber
 // knows, never the serial (#5658). The suffix is the one the board-account card
@@ -143,15 +141,17 @@ export function DevicePickerSheet({
     };
   }, [closing]);
 
-  // Sorted once per scan push, never per serial lookup: the scan cache refreshes
-  // RSSI in place between pushes, so re-sorting on a lookup could swap rows the
-  // climber is about to tap. Grouping keeps the sorted order, so a lookup moves
-  // a row only when its group changes, and the full list keeps its identity.
-  const devicesByRssi = useMemo(() => sortByRssi(devices), [devices]);
-  const { listedDevices, targetNotListed } = useMemo(
+  // Sorted per scan push, not per lookup: RSSI is refreshed in place between pushes.
+  const devicesByRssi = useMemo(() => sortBySignal(devices), [devices]);
+  const { listedDevices: sortedDevices, targetNotListed } = useMemo(
     () => listPickerDevices(devicesByRssi, resolvedBoards, targetBoard),
     [devicesByRssi, resolvedBoards, targetBoard],
   );
+  const isTargetBoard = useCallback(
+    (device: DiscoveredDevice) => isPickerTarget(device, resolvedBoards, targetBoard),
+    [resolvedBoards, targetBoard],
+  );
+  const listedDevices = useSteadyScanOrder(sortedDevices, visible, isTargetBoard);
 
   // Pre-compute once per devices update; name is stable for a given device
   // throughout a scan session so parsing per renderItem invocation is wasteful.

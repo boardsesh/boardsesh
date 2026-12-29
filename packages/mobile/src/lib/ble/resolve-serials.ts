@@ -114,10 +114,27 @@ export function useResolvedBleDeviceBoards(devices: ReadonlyArray<DiscoveredDevi
   const authTokenQuery = useAuthToken();
   const authToken = authTokenQuery.data;
   const { data } = useQuery({
-    queryKey: ['bleDeviceSerials', authToken ?? null, serialNumbers, advertisedTypeEntries],
+    queryKey: ['bleDeviceSerials', authToken ?? null, serialNumbers, advertisedTypeEntries] as const,
     queryFn: () => resolveBleSerialNumbers(serialNumbers, authToken ?? null, advertisedTypes),
     enabled: serialNumbers.length > 0 && authToken !== undefined,
     staleTime: 30_000,
+    // Every serial heard starts a new query. Without this, one more box in range
+    // took every name off the picker and regrouped its rows until the reply (#9475).
+    placeholderData: (previous, previousQuery) => {
+      if (!previousQuery) {
+        return undefined;
+      }
+      const [, previousToken, previousSerials, previousTypeEntries] = previousQuery.queryKey;
+      const previousTypes = new Map(previousTypeEntries);
+      // Only within one scan and one account, and only while each box still says
+      // it is the type it was looked up as: serials repeat across board types.
+      const stillHolds =
+        previousToken === (authToken ?? null) &&
+        previousSerials.every(
+          (serial) => serialNumbers.includes(serial) && previousTypes.get(serial) === advertisedTypes.get(serial),
+        );
+      return stillHolds ? previous : undefined;
+    },
   });
   return data ?? EMPTY_RESOLVED_BOARDS;
 }
