@@ -1082,6 +1082,7 @@
         "climber-answer": "In attesa della tua risposta",
         "server": "In attesa di Boardsesh",
         "storage": "In attesa di spazio sul telefono",
+        "app-open": "In attesa che tu apra Boardsesh",
         "paused-system": "In pausa",
         "paused-heat": "In pausa mentre il telefono si raffredda",
         "paused-user": "In pausa",
@@ -1151,6 +1152,31 @@
         "waiting_other": "{{label}}, {{count}} attività in attesa",
         "needsLook_one": "{{label}}, {{count}} attività da controllare",
         "needsLook_other": "{{label}}, {{count}} attività da controllare"
+      },
+      "tellMe": {
+        "ask": "Avvisami quando finisce",
+        "settings": "Attiva le notifiche in Impostazioni"
+      },
+      "notice": {
+        "channel": "Attività terminate",
+        "done": {
+          "posting": "Video pubblicati",
+          "download": "Download completato",
+          "import": "Importazione completata",
+          "export": "Esportazione completata",
+          "check": "Controllo completato",
+          "upload": "Caricamento completato",
+          "install": "Installazione completata"
+        },
+        "failed": {
+          "posting": "Impossibile completare la pubblicazione",
+          "download": "Impossibile completare il download",
+          "import": "Impossibile completare l’importazione",
+          "export": "Impossibile completare l’esportazione",
+          "check": "Impossibile completare il controllo",
+          "upload": "Impossibile completare il caricamento",
+          "install": "Impossibile completare l’installazione"
+        }
       }
     }
   },

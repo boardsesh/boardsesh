@@ -1082,6 +1082,7 @@
         "climber-answer": "En attente de ta réponse",
         "server": "En attente de Boardsesh",
         "storage": "En attente de place sur ton téléphone",
+        "app-open": "En attente de l’ouverture de Boardsesh",
         "paused-system": "En pause",
         "paused-heat": "En pause le temps que ton téléphone refroidisse",
         "paused-user": "En pause",
@@ -1151,6 +1152,31 @@
         "waiting_other": "{{label}}, {{count}} tâches en attente",
         "needsLook_one": "{{label}}, {{count}} tâche à vérifier",
         "needsLook_other": "{{label}}, {{count}} tâches à vérifier"
+      },
+      "tellMe": {
+        "ask": "Préviens-moi quand c’est fini",
+        "settings": "Active les notifications dans les réglages"
+      },
+      "notice": {
+        "channel": "Tâches terminées",
+        "done": {
+          "posting": "Vidéos publiées",
+          "download": "Téléchargement terminé",
+          "import": "Import terminé",
+          "export": "Export terminé",
+          "check": "Vérification terminée",
+          "upload": "Transfert terminé",
+          "install": "Installation terminée"
+        },
+        "failed": {
+          "posting": "Impossible de terminer la publication",
+          "download": "Impossible de terminer le téléchargement",
+          "import": "Impossible de terminer l’import",
+          "export": "Impossible de terminer l’export",
+          "check": "Impossible de terminer la vérification",
+          "upload": "Impossible de terminer le transfert",
+          "install": "Impossible de terminer l’installation"
+        }
       }
     }
   },

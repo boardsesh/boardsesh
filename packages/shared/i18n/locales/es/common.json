@@ -1407,6 +1407,7 @@
         "climber-answer": "Esperando tu respuesta",
         "server": "Esperando a Boardsesh",
         "storage": "Esperando espacio en tu teléfono",
+        "app-open": "Esperando a que abras Boardsesh",
         "paused-system": "En pausa",
         "paused-heat": "En pausa mientras se enfría tu teléfono",
         "paused-user": "En pausa",
@@ -1476,6 +1477,31 @@
         "waiting_other": "{{label}}, {{count}} tareas en espera",
         "needsLook_one": "{{label}}, {{count}} tarea para revisar",
         "needsLook_other": "{{label}}, {{count}} tareas para revisar"
+      },
+      "tellMe": {
+        "ask": "Avísame cuando termine",
+        "settings": "Activa las notificaciones en Ajustes"
+      },
+      "notice": {
+        "channel": "Tareas terminadas",
+        "done": {
+          "posting": "Vídeos publicados",
+          "download": "Descarga terminada",
+          "import": "Importación terminada",
+          "export": "Exportación terminada",
+          "check": "Revisión terminada",
+          "upload": "Subida terminada",
+          "install": "Instalación terminada"
+        },
+        "failed": {
+          "posting": "No se ha podido terminar la publicación",
+          "download": "No se ha podido terminar la descarga",
+          "import": "No se ha podido terminar la importación",
+          "export": "No se ha podido terminar la exportación",
+          "check": "No se ha podido terminar la revisión",
+          "upload": "No se ha podido terminar la subida",
+          "install": "No se ha podido terminar la instalación"
+        }
       }
     }
   },

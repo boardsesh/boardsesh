@@ -12,9 +12,9 @@ export type NotifyQuestion = {
 };
 
 /**
- * Which notification a task that ended gets, if any. Both need the climber away and permission given, and `never`
- * silences both: the server already sends a push for the work it watches. A failure has no floor. A task the climber
- * stopped says nothing.
+ * Which notification a task that ended gets, if any. Both need the climber away and permission given. `never`
+ * silences both, `failure-only` just the success: another notice says that one. A failure has no floor. A task the
+ * climber stopped says nothing.
  */
 export function shouldNotify({
   record,
@@ -28,5 +28,6 @@ export function shouldNotify({
   if (record.state.is === 'failed') {
     return 'failure';
   }
-  return record.state.is === 'done' && durationMs >= SUCCESS_NOTICE_FLOOR_MS ? 'success' : null;
+  const isNews = record.notifyOnDone === 'when-away' && durationMs >= SUCCESS_NOTICE_FLOOR_MS;
+  return record.state.is === 'done' && isNews ? 'success' : null;
 }

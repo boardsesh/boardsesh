@@ -1082,6 +1082,7 @@
         "climber-answer": "Waiting for your answer",
         "server": "Waiting for Boardsesh",
         "storage": "Waiting for space on your phone",
+        "app-open": "Waiting for you to open Boardsesh",
         "paused-system": "Paused",
         "paused-heat": "Paused while your phone cools down",
         "paused-user": "Paused",
@@ -1151,6 +1152,31 @@
         "waiting_other": "{{label}}, {{count}} tasks waiting",
         "needsLook_one": "{{label}}, {{count}} task needs a look",
         "needsLook_other": "{{label}}, {{count}} tasks need a look"
+      },
+      "tellMe": {
+        "ask": "Tell me when it’s done",
+        "settings": "Turn on notifications in Settings"
+      },
+      "notice": {
+        "channel": "Finished work",
+        "done": {
+          "posting": "Posted your videos",
+          "download": "Finished your download",
+          "import": "Finished your import",
+          "export": "Finished your export",
+          "check": "Finished your check",
+          "upload": "Finished your upload",
+          "install": "Finished your install"
+        },
+        "failed": {
+          "posting": "Could not finish posting",
+          "download": "Could not finish downloading",
+          "import": "Could not finish importing",
+          "export": "Could not finish exporting",
+          "check": "Could not finish checking",
+          "upload": "Could not finish uploading",
+          "install": "Could not finish installing"
+        }
       }
     }
   },

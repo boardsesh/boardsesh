@@ -1058,6 +1058,7 @@
         "climber-answer": "等待你回复",
         "server": "等待 Boardsesh",
         "storage": "等待手机腾出空间",
+        "app-open": "等待你打开 Boardsesh",
         "paused-system": "已暂停",
         "paused-heat": "手机降温中，已暂停",
         "paused-user": "已暂停",
@@ -1127,6 +1128,31 @@
         "waiting_other": "{{label}}，{{count}} 项任务等待中",
         "needsLook_one": "{{label}}，{{count}} 项任务需要查看",
         "needsLook_other": "{{label}}，{{count}} 项任务需要查看"
+      },
+      "tellMe": {
+        "ask": "完成后通知我",
+        "settings": "在“设置”中开启通知"
+      },
+      "notice": {
+        "channel": "已完成的任务",
+        "done": {
+          "posting": "视频已发布",
+          "download": "下载已完成",
+          "import": "导入已完成",
+          "export": "导出已完成",
+          "check": "检查已完成",
+          "upload": "上传已完成",
+          "install": "安装已完成"
+        },
+        "failed": {
+          "posting": "未能完成发布",
+          "download": "未能完成下载",
+          "import": "未能完成导入",
+          "export": "未能完成导出",
+          "check": "未能完成检查",
+          "upload": "未能完成上传",
+          "install": "未能完成安装"
+        }
       }
     }
   },

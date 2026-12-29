@@ -1082,6 +1082,7 @@
         "climber-answer": "Warten auf deine Antwort",
         "server": "Warten auf Boardsesh",
         "storage": "Warten auf Speicherplatz auf deinem Handy",
+        "app-open": "Warten, bis du Boardsesh öffnest",
         "paused-system": "Pausiert",
         "paused-heat": "Pausiert, bis dein Handy abgekühlt ist",
         "paused-user": "Pausiert",
@@ -1151,6 +1152,31 @@
         "waiting_other": "{{label}}, {{count}} Aufgaben warten",
         "needsLook_one": "{{label}}, {{count}} Aufgabe zum Ansehen",
         "needsLook_other": "{{label}}, {{count}} Aufgaben zum Ansehen"
+      },
+      "tellMe": {
+        "ask": "Sag mir Bescheid, wenn es fertig ist",
+        "settings": "Benachrichtigungen in den Einstellungen einschalten"
+      },
+      "notice": {
+        "channel": "Fertige Aufgaben",
+        "done": {
+          "posting": "Videos gepostet",
+          "download": "Download abgeschlossen",
+          "import": "Import abgeschlossen",
+          "export": "Export abgeschlossen",
+          "check": "Prüfung abgeschlossen",
+          "upload": "Upload abgeschlossen",
+          "install": "Installation abgeschlossen"
+        },
+        "failed": {
+          "posting": "Posten konnte nicht abgeschlossen werden",
+          "download": "Download konnte nicht abgeschlossen werden",
+          "import": "Import konnte nicht abgeschlossen werden",
+          "export": "Export konnte nicht abgeschlossen werden",
+          "check": "Prüfung konnte nicht abgeschlossen werden",
+          "upload": "Upload konnte nicht abgeschlossen werden",
+          "install": "Installation konnte nicht abgeschlossen werden"
+        }
       }
     }
   },
