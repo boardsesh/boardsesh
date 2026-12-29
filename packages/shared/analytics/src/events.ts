@@ -1672,10 +1672,10 @@ export const SHARED_EVENTS = {
   // 'manifest' | 'download' | 'import' | 'grades-download' | 'grades-import' |
   // 'board-removed' | 'abandoned', attempt, expected, reason, aborted,
   // errorMessage, transferCompleted?, keepAwake?, suspendedMs? (iOS only), backgroundHeld?,
-  // holdExpired?, offlineEngineEnabled }. `keepAwake` and `suspendedMs` (see Completed) are absent on the
-  // three 'abandoned-*' reasons, where no attempt ran. On 'aborted-background', `suspendedMs` is how long
-  // the phone was away before the transfer was found dead. `backgroundHeld: true` (Completed too): ran in
-  // the background under a hold. `holdExpired: true`: that hold ended and stopped it. Absent, never false.
+  // holdExpired?, deferredToForeground?, offlineEngineEnabled }. `keepAwake` and `suspendedMs` (see Completed) are
+  // absent on 'abandoned-*', where no attempt ran. On 'aborted-background', `suspendedMs` is how long the phone was
+  // away before the transfer was found dead. `backgroundHeld` (Completed too): ran in the background under a hold.
+  // `holdExpired`: the system ended it. `deferredToForeground`: the next step needs the app. Never both, never false.
   // `expected: true` is a transport/reachability failure — a phone in a tunnel,
   // not a defect — and is the normal case, not an alarm. These previously went
   // only to Sentry, where they could not be joined to the funnel.
@@ -1753,8 +1753,6 @@ export const SHARED_EVENTS = {
   // this one only adds `fraction` / `bytesDone` on the runs where we happen to
   // have them. Kept for that detail, not as a count of anything.
   OfflineBoardDownloadCancelled: 'Offline Board Download Cancelled',
-  // The root download pill opened My Boards. Props: { scopeKey, phase }.
-  OfflineDownloadIndicatorTapped: 'Offline Download Indicator Tapped',
   // One artifact transfer attempt (#4394). Failed or cancelled attempts may
   // have moved no bytes. Reusing a retained file emits nothing. Scope completion
   // can land in a later cycle without the original transfer's downloadMs.

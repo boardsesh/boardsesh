@@ -44,19 +44,6 @@ describe('what outlives a restart', () => {
     expect([back?.state, back?.title.key]).toEqual([noSpace, 'longTasks.renamed']);
   });
 
-  it('writes nothing in a launch with the flag off, but still reads and forgets', () => {
-    const phone = fakePhone();
-    launch(phone, 'alex').upsert(failed('one'));
-    phone.writes.length = 0;
-    const tasks = launch(phone, 'alex', () => false);
-    expect(tasks.ids()).toEqual(['one']);
-    tasks.upsert(failed('two'));
-    tasks.remove('one');
-    expect(phone.writes).toEqual([]);
-    tasks.forgetAccounts();
-    expect(phone.disk.size).toBe(0);
-  });
-
   it('drops the rows of a kind that its engine no longer knows, for good', () => {
     const phone = fakePhone();
     const before = launch(phone, 'alex');

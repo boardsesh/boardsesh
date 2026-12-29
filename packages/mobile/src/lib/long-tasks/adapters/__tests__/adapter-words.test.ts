@@ -3,7 +3,11 @@ import { expect, it } from 'vitest';
 import catalog from '../../../../../../shared/i18n/locales/en-US/video.json';
 import type { PostFailure } from '../../../video-post/video-post';
 import { POST_FAILURES } from '../../../video-post/video-post';
+import { importFailure } from '../../../attempts/import-failure';
+import { intakeProblems } from '../../../attempts/import-job-state';
+import { cloudDownloadWords, cloudWords } from '../cloud-download-words';
 import { endingScanWords } from '../ending-scan-words';
+import { importFailedWords, importWords, videoImportWords } from '../video-import-words';
 import { failedWords, videoPostWords, videoWords } from '../video-post-words';
 
 const read = (path: string): unknown =>
@@ -34,4 +38,26 @@ it('has the other words of both tasks, and none for a key it does not know', () 
   }
   expect(videoPostWords(t, videoWords('gone.key'))).toBeNull();
   expect(endingScanWords(t, videoWords('gone.key'))).toBeNull();
+});
+
+it.each([...intakeProblems, 'damaged' as const])('has a sentence for an import that ended with %s', (problem) => {
+  const failure = importFailure([{ problem }, { problem }]);
+  expect(failure && videoImportWords(t, importFailedWords(failure))).toEqual(expect.any(String));
+});
+
+it('has the other words of an import and of iCloud', () => {
+  for (const key of ['title', 'imported', 'repeats']) {
+    expect(videoImportWords(t, importWords(key, 2))).toContain('{{count}}');
+  }
+  for (const key of ['waiting', 'copying']) {
+    expect(videoImportWords(t, importWords(key))).toEqual(expect.any(String));
+  }
+  for (const key of ['started', 'failed', 'finished']) {
+    expect(cloudDownloadWords(t, cloudWords(key, 2))).toContain('{{count}}');
+  }
+  for (const key of ['gettingSome', 'full']) {
+    expect(cloudDownloadWords(t, cloudWords(key))).toEqual(expect.any(String));
+  }
+  expect(videoImportWords(t, cloudWords('full'))).toBeNull();
+  expect(cloudDownloadWords(t, importWords('full'))).toBeNull();
 });

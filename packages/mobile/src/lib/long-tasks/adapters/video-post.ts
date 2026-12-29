@@ -2,16 +2,20 @@
 // last. It reads what Your videos reads (`posting-now.ts`) and decides nothing.
 // docs/mobile/long-running-tasks.md has the states and the id.
 
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { postingWork } from '../../background-work/shared-work';
+import { climberAsked } from '../../video-post/climber-asked';
 import { cutGoesOnAway } from '../../video-post/cut-goes-on';
-import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
+import { cutDone, cutWaitsForApp, isCutting, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
+import { allGoOnAlone } from '../../video-post/post-queue';
 import { postsOwner } from '../../video-post/posts-at-work';
+import { postingPause } from '../../video-post/posting-pause';
 import { postingRun } from '../../video-post/use-posting-now';
 import { videoPostActions } from '../../video-post/use-video-posts';
 import { postViews, videoPosts } from '../../video-post/video-posts';
+import { halts } from '../background/halts';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { canRetry, endedRecord, failedPosts, postingRecord, type PostingPhone, type Told } from './video-post-record';
 import { videoWords } from './video-post-words';
@@ -28,23 +32,50 @@ export type VideoPostIO = {
   /** Everything else that can change what the row says. */
   subscribe: readonly ((listener: () => void) => () => void)[];
   actions: { tryAgain: (id: string) => unknown; discard: (id: string) => void };
+  /** Holds the queue where it is, with everything it has so far, and lets it go on. */
+  pause: { start: () => void; lift: () => void };
   now: () => number;
 };
+
+const isKeptRunning = () => postingWork.isOnCard() || postingWork.isBeginning();
+
+export const postingPhone = (): PostingPhone => ({
+  isKeptRunning: isKeptRunning(),
+  cutGoesOn: cutGoesOnAway(),
+  cutWaits: cutWaitsForApp(),
+  cutDone: cutDone(),
+  isIos: Platform.OS === 'ios',
+  // Never asked, or told no, is up to the system too.
+  halt: AppState.currentState === 'background' && !isKeptRunning() ? (halts.of(KIND) ?? 'system') : null,
+  // iOS sends what it has on its own, so a pause there would not be one.
+  canPause: Platform.OS === 'android',
+  isPaused: postingPause.isOn(),
+  isMakingCopy: isCutting(),
+  goesOnAlone: allGoOnAlone(videoPosts.getState().posts, videoPosts.getState()),
+});
 
 const theApp = (): VideoPostIO => ({
   tasks: longTasks,
   owner: postsOwner,
   views: postViews.all,
   run: postingRun,
-  phone: () => ({
-    isKeptRunning: postingWork.isOnCard() || postingWork.isBeginning(),
-    cutGoesOn: cutGoesOnAway(),
-    cutWaits: cutWaitsForApp(),
-    cutDone: cutDone(),
-    isIos: Platform.OS === 'ios',
-  }),
-  subscribe: [videoPosts.subscribe, subscribeCutting, subscribeCutDone, postingWork.onCardChange],
+  phone: postingPhone,
+  subscribe: [
+    videoPosts.subscribe,
+    subscribeCutting,
+    subscribeCutDone,
+    postingWork.onCardChange,
+    halts.subscribe,
+    postingPause.subscribe,
+  ],
   actions: videoPostActions,
+  pause: {
+    start: postingPause.start,
+    lift: () => {
+      postingPause.lift();
+      climberAsked();
+    },
+  },
   now: Date.now,
 });
 
@@ -88,7 +119,11 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
     const row = { id: rowId, owner: account, before, mark: told?.mark, at: io.now() };
     told = postingRecord(now, views, io.phone(), row);
     const { record } = told;
-    let does: RowActions = { stop };
+    const { isPaused } = io.phone();
+    let does: RowActions = {
+      stop,
+      ...(isPaused ? { resume: io.pause.lift } : record.canPause && { pause: io.pause.start }),
+    };
     if (record.state.is === 'failed') {
       does = { clear: clearFailed, askBeforeClear, ...(record.state.isRetryable && { retry }) };
     }

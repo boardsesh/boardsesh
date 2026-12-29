@@ -5,7 +5,7 @@
 //
 // Pure: no timers, no settings, no React. `download-keep-awake-store.ts` feeds
 // these from the sync engine's progress frames and the app state, and
-// `OfflineDownloadKeepAwake` applies the answer.
+// `KeepTasksAwake` applies the answer.
 
 import type { SyncProgress } from '@boardsesh/offline-sync';
 import type { OfflineDownloadTrigger } from '../settings';

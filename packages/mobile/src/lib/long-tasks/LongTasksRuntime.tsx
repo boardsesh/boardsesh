@@ -1,31 +1,35 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../../providers/auth-provider';
+import type { FeatureFlagKey } from '../../providers/feature-flag-catalog';
 import { useFeatureFlag, useFeatureFlagsFresh } from '../../providers/feature-flags-provider';
 import { subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { useFeatureFlagOverrides } from '../feature-flag-overrides';
-import { longTasksFlag } from './long-tasks-flag';
+import type { LaunchFlag } from '../launch-flag';
+import { nativeUploadFlag } from '../video-post/native-upload-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
+import { useTaskCompletionHaptic } from './use-task-completion-haptic';
+import { watchEndedTasks } from './watch-ended-tasks';
 
 /** Keeps the flag's answer for the next launch. Only a fresh one: a timeout or an old bag says nothing new. */
-function useKeepLongTasksFlag(): void {
-  const isEnabled = useFeatureFlag('long-tasks') === true;
+function useKeepLaunchFlag(key: FeatureFlagKey, flag: LaunchFlag): void {
+  const isEnabled = useFeatureFlag(key) === true;
   const isFresh = useFeatureFlagsFresh();
   const { overrides, loaded } = useFeatureFlagOverrides();
-  const override = overrides['long-tasks'];
+  const override = overrides[key];
   const pinned = typeof override === 'boolean' ? override : null;
   useEffect(() => {
     if (loaded) {
-      longTasksFlag.keepOverride(pinned);
+      flag.keepOverride(pinned);
     }
-  }, [loaded, pinned]);
+  }, [flag, loaded, pinned]);
   useEffect(() => {
     // While a tester has a switch set, the flag says what the switch says, not what PostHog does.
     if (loaded && pinned === null && isFresh) {
-      longTasksFlag.keepAnswer(isEnabled);
+      flag.keepAnswer(isEnabled);
     }
-  }, [loaded, pinned, isFresh, isEnabled]);
+  }, [flag, loaded, pinned, isFresh, isEnabled]);
 }
 
 /**
@@ -73,12 +77,14 @@ function useTaskOwner(): void {
 }
 
 /**
- * Keeps the flag for the next launch and the registry on the signed-in account. Mounted before the runtimes of the
- * engines. The account is named with the flag off too, because the adapters always run (`LongTaskAdapters`); nothing is
- * written to the phone then.
+ * Keeps the registry on the signed-in account, counts how the tasks end, and keeps the native uploader's flag for the
+ * next launch. Mounted before the runtimes of the engines.
  */
 export function LongTasksRuntime() {
-  useKeepLongTasksFlag();
+  useKeepLaunchFlag('native-video-upload', nativeUploadFlag);
+  // Before the owner is named, so no task is there before the watcher is.
+  useEffect(() => watchEndedTasks(), []);
   useTaskOwner();
+  useTaskCompletionHaptic();
   return null;
 }

@@ -582,7 +582,11 @@ Worker answers with 404.
 screen below adds to it.
 
 - The queue is one saved record per account and one copy of each video, in the app's documents
-  folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
+  folder. It sends one video at a time, in the order they were posted. The upload links are not
+  in that record. Only the native uploader's ledger keeps them, for as long as a part needs one.
+- **With `native-video-upload` on**, new videos go up through the phone's own uploader, also with the app closed. What
+  follows here is then only about getting a video ready, and about posts that started before. See
+  [the native uploader](../mobile/long-running-tasks.md#the-native-uploader).
 - The phone makes the video's id and asks `postClimbVideo` with it. The same request again answers
   which parts arrived, with fresh links. That one request covers a lost answer, an app that was
   closed and links that ran out. The server finishes the upload itself when the last part lands.
@@ -596,7 +600,7 @@ screen below adds to it.
   background: the upload pauses and carries on when the app is back on screen. Android 14 and later keep it
   running, see below.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
-  (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
+  (`BGContinuedProcessingTask`, `modules/background-work`, `lib/long-tasks/background/`). It asks only with
   the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
   something left (`climber-asked.ts`). Coming back means from another app or the lock screen: closing Control Center
   or a sheet of the phone's own is not. A cold start with posts that go on by themselves doesn't ask. The app counts as
@@ -616,7 +620,7 @@ screen below adds to it.
   - **A moment to save.** `onExpiring` comes right before `onExpired`, on both phones. Work can use it to write down
     how far it got, on the phone only: on Android the job's network is already gone. The task ends once every listener
     is done, and half a second after the stop at the latest. That number is unmeasured: it is a careful guess until the
-    real grace is timed on an iPhone. The app counts as no longer kept running from then on. Posts and the check don't
+    real grace is timed on an iPhone. The app counts as no longer kept running from then on, for each source on the card too (`isOnCard`). Posts and the check don't
     use it: their queues save as they go.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
@@ -645,7 +649,10 @@ screen below adds to it.
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
     The check, like posting, waits up to three seconds for its notification to reach the phone before it lets go.
     Cancel in the card stops both: neither asks again until the climber is back in the app.
-  - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
+  - One policy (`long-tasks/background/`) does all this for every long-running task, by the same rules. The card
+    then names the task that started last and counts the others ("Posting 3 videos and 1 more"), and on Android it has a
+    Pause button for posting. See [long-running tasks](../mobile/long-running-tasks.md#in-the-background).
+  - Below iOS 26, for posting below Android 14, and in a browser, the module says no and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `WorkJobService`). The app schedules it on the same taps, with the app on
   screen, and counts as kept running only once the system has started it, within five seconds; one that starts later
@@ -670,11 +677,31 @@ screen below adds to it.
   - **Why it stopped.** `onExpired` says `network` for a lost connection, `heat` when the phone is severely hot, `user`
     when Android says the climber stopped it, and `system` for everything else. The Stop in Android's task manager
     ends the whole app and says nothing.
+  - **Work on the phone itself** can have a foreground service (`WorkForegroundService`), on every Android version and
+    without a network. A source says so with `mode: 'local'`, and `localKind: 'media'` when it works on photos or videos.
+    Posting is a transfer, so it still runs under the job and still gets nothing below Android 14. Nothing uses the
+    service yet. The service runs while any source on the card is local, the job while any source transfers, and both
+    share one notification. One that is no longer needed goes only once the other runs, and the app hears `onExpired`
+    only when neither is left. So a lost network ends the job and not the local work beside it, and a post beside
+    local work goes on under the service (`WorkLedger.kt`). The service starts only with the app in front.
+  - **A yes is about the source's own kind of work.** The system can start the job and refuse the service, or the other
+    way round. `begin` and `isOnCard()` answer each source from its own one, and `onCardChange` tells when that changes.
+    So a cut beside an upload hears no when only the job runs, and its screen can say "Keep Boardsesh open until this
+    finishes." It stays on the card, so every source calls `end` when it is over, also after a no. An upload that goes
+    on under the service after losing its job counts as not kept running, to be on the safe side.
+  - **A second try.** What was refused or lost is asked for again when the app comes to the front, at most once in ten
+    seconds, and when the source calls `begin` again.
+  - **Six hours.** Android 15 and later stop the service after six hours a day with the app in the background; opening
+    the app starts the count again. Boardsesh stops the service itself on every version after six hours in one go, or
+    after ten minutes without an `update` from any source (`ServiceWatch.kt`): before Android 15 nothing else would
+    end it for work that hangs. The app gets half a second to save and hears `system`. Not so for the job, which the
+    system ends when it sees fit. Google Play needs a
+    [declaration](mobile-store-release.md#foreground-service-declaration) for the service.
   - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only
     calls `onAction`: the app decides what to do, and the job goes on until it does. Notices about work that ended
-    have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses either
-    yet.
-  - **No network, no job.** The system requires a network for this kind of job, so offline it never starts: the
+    have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses
+    that channel yet.
+  - **No network, no job.** For posting, the system requires a network for this kind of job, so offline it never starts: the
     app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
     videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep
     Boardsesh open." again, and the uploads pause as they do without the job. A cut that dies after that starts over
@@ -1747,6 +1774,33 @@ On a phone with Android 14 or later, notifications on:
 29. Turn on airplane mode, post a cropped video, press Home. No notification; the row says "Keep Boardsesh open."
 30. Post a cropped video, press Home, turn off Wi-Fi and data while it is made ready. The notification goes.
 31. In Settings › Notifications for Boardsesh, the category reads "Video posts".
+
+With `native-video-upload` on, after two starts of the app:
+
+32. iPhone: post three videos on Wi-Fi, lock the phone, wait ten minutes. Open Boardsesh: they went on, one after the other.
+33. iPhone: swipe Boardsesh away during an upload. Open it again: the video goes on where it was.
+34. Android 14 or later: swipe Boardsesh away during an upload. The notification stays and counts up. Open it: posted.
+35. On mobile data, choose Wait for Wi-Fi and press Home. The phone's own counter for Boardsesh shows no mobile data. Turn
+    Wi-Fi on without opening the app: it goes up.
+36. Discard a video from its row during an upload. The notification goes, and nothing more goes up.
+37. Sign out during an upload and sign in as somebody else. Nothing of the first video shows or goes up.
+38. Turn the flag off during an upload and start twice. That video still finishes, and the next goes the old way.
+39. Turn on airplane mode for five minutes during an upload with the app closed, ten on Android. Turn it off: the upload
+    goes on. On an iPhone that can take a while.
+40. iPhone: press Home during an upload and open large games until the system has closed Boardsesh. Don't open it. The video
+    still gets on the climb.
+41. iPhone: sign out during an upload. The app's `Application Support/video-upload` folder is empty.
+42. iPhone with less than 160 MB free: a large video fails with "phone full" before it starts. Make room, tap Try again.
+43. iPhone: restart it during an upload and don't unlock it for some minutes. Unlock it and open Boardsesh: it goes on.
+44. Android 14 and 16: the upload's notification is there at once, also when you press Home right after you tap Post.
+45. Android: leave Wi-Fi in the middle of an upload that may only use Wi-Fi. It stops at once, and goes on back on Wi-Fi.
+46. Android: tap Stop for Boardsesh in the task manager. The row then says it needs the app. Open it: it goes on.
+47. Android: restart the phone during an upload. After you unlock it, it goes on without the app being opened.
+48. Android 13 or earlier: close the app during an upload of more than ten minutes. It goes on after each ten minutes.
+49. iPhone on a hotspot, or on Wi-Fi with Low Data Mode on: post a video that may only use Wi-Fi. The row says it waits for
+    Wi-Fi. Go to other Wi-Fi, or turn Low Data Mode off: it goes up and the row says so.
+50. Post a video with a cut and press Home. The card is there while the copy is made. Then it goes, on Android
+    for the upload's own notification. When it is up there is one message at most.
 
 ### Picture quality and cost
 

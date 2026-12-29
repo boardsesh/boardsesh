@@ -1063,7 +1063,136 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "longTasks": {
+      "sheet": {
+        "title": "Activité",
+        "close": "Fermer"
+      },
+      "sections": {
+        "running": "En cours",
+        "waiting": "En attente",
+        "needs-look": "À vérifier",
+        "finished": "Terminées"
+      },
+      "status": {
+        "queued": "En attente de démarrage",
+        "wifi": "En attente du Wi-Fi",
+        "signal": "En attente de réseau",
+        "climber-answer": "En attente de ta réponse",
+        "server": "En attente de Boardsesh",
+        "storage": "En attente de place sur ton téléphone",
+        "app-open": "En attente de l’ouverture de Boardsesh",
+        "paused-system": "En pause",
+        "paused-heat": "En pause le temps que ton téléphone refroidisse",
+        "paused-user": "En pause",
+        "stopped": "Arrêtée",
+        "done": "Terminée",
+        "working": "En cours",
+        "count": "{{done}} sur {{total}}",
+        "ahead_one": "{{count}} devant toi",
+        "ahead_other": "{{count}} devant toi",
+        "percent": "{{percent}} %"
+      },
+      "capability": {
+        "keeps-going": "Continue même si tu quittes Boardsesh.",
+        "needs-app-open": "Garde Boardsesh ouvert jusqu’à la fin.",
+        "paused-system": "En pause. Ouvre Boardsesh pour terminer."
+      },
+      "actions": {
+        "stop": {
+          "posting": "Arrêter la publication",
+          "download": "Arrêter le téléchargement",
+          "import": "Arrêter l’import",
+          "export": "Arrêter l’export",
+          "check": "Arrêter la vérification",
+          "upload": "Arrêter le transfert",
+          "install": "Arrêter l’installation"
+        },
+        "pause": {
+          "posting": "Suspendre la publication",
+          "download": "Suspendre le téléchargement",
+          "import": "Suspendre l’import",
+          "export": "Suspendre l’export",
+          "check": "Suspendre la vérification",
+          "upload": "Suspendre le transfert",
+          "install": "Suspendre l’installation"
+        },
+        "resume": {
+          "posting": "Reprendre la publication",
+          "download": "Reprendre le téléchargement",
+          "import": "Reprendre l’import",
+          "export": "Reprendre l’export",
+          "check": "Reprendre la vérification",
+          "upload": "Reprendre le transfert",
+          "install": "Reprendre l’installation"
+        },
+        "retry": "Réessayer",
+        "clear": "Retirer"
+      },
+      "confirmStop": {
+        "title": "{{action}} ?",
+        "message": "Ce qui n’est pas terminé sera perdu.",
+        "keep": "Continuer"
+      },
+      "row": {
+        "runningNow": "En cours",
+        "andMore": "{{title}} et {{count}} de plus",
+        "needsLookDetail": "Touche pour voir pourquoi.",
+        "finished": "Terminé",
+        "stopped_one": "{{count}} tâche arrêtée",
+        "stopped_other": "{{count}} tâches arrêtées",
+        "needsLook_one": "{{count}} tâche à vérifier",
+        "needsLook_other": "{{count}} tâches à vérifier"
+      },
+      "tab": {
+        "running_one": "{{label}}, {{count}} tâche en cours",
+        "running_other": "{{label}}, {{count}} tâches en cours",
+        "waiting_one": "{{label}}, {{count}} tâche en attente",
+        "waiting_other": "{{label}}, {{count}} tâches en attente",
+        "needsLook_one": "{{label}}, {{count}} tâche à vérifier",
+        "needsLook_other": "{{label}}, {{count}} tâches à vérifier"
+      },
+      "tellMe": {
+        "ask": "Préviens-moi quand c’est fini",
+        "settings": "Active les notifications dans les réglages"
+      },
+      "notice": {
+        "channel": "Tâches terminées",
+        "done": {
+          "posting_one": "Vidéo publiée",
+          "posting_other": "{{count}} vidéos publiées",
+          "download_one": "Téléchargement terminé",
+          "download_other": "{{count}} téléchargements terminés",
+          "import_one": "Import terminé",
+          "import_other": "{{count}} imports terminés",
+          "export_one": "Export terminé",
+          "export_other": "{{count}} exports terminés",
+          "check_one": "Vérification terminée",
+          "check_other": "{{count}} vérifications terminées",
+          "upload_one": "Transfert terminé",
+          "upload_other": "{{count}} transferts terminés",
+          "install_one": "Installation terminée",
+          "install_other": "{{count}} installations terminées"
+        },
+        "failed": {
+          "posting_one": "Impossible de publier la vidéo",
+          "posting_other": "Impossible de publier {{count}} vidéos",
+          "download_one": "Impossible de terminer le téléchargement",
+          "download_other": "Impossible de terminer {{count}} téléchargements",
+          "import_one": "Impossible de terminer l’import",
+          "import_other": "Impossible de terminer {{count}} imports",
+          "export_one": "Impossible de terminer l’export",
+          "export_other": "Impossible de terminer {{count}} exports",
+          "check_one": "Impossible de terminer la vérification",
+          "check_other": "Impossible de terminer {{count}} vérifications",
+          "upload_one": "Impossible de terminer le transfert",
+          "upload_other": "Impossible de terminer {{count}} transferts",
+          "install_one": "Impossible de terminer l’installation",
+          "install_other": "Impossible de terminer {{count}} installations"
+        }
+      }
+    }
   },
   "lightControl": {
     "turnOffAll": "Tout éteindre",
@@ -1552,12 +1681,28 @@
     }
   },
   "backgroundWork": {
-    "channel": "En cours"
+    "channel": "En cours",
+    "andMore_one": "{{title}} et {{count}} autre",
+    "andMore_other": "{{title}} et {{count}} autres",
+    "count": "{{done}} sur {{total}}",
+    "percent": "{{percent}} %",
+    "signal": "En attente de réseau",
+    "pauseAll": "Tout suspendre",
+    "stopAll": "Tout arrêter"
   },
   "longTasks": {
     "logbookImport": "Importation du carnet {{board}}",
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
     "findingHolds": "Recherche des prises sur le Spraywall",
-    "dataExport": "Préparation des données {{board}}"
+    "dataExport": "Préparation des données {{board}}",
+    "compareExport": "Création de la vidéo",
+    "reelExport": "Création de la vidéo pour Instagram",
+    "findingTries": "Recherche des pauses entre les essais",
+    "addingClips": "Ajout des extraits",
+    "photoUpload": "Transfert de la photo du Spraywall",
+    "boardDownload": "Téléchargement de {{board}}",
+    "boardDownloadUnnamed": "Téléchargement de ta board",
+    "boardDownloaded": "Board téléchargée",
+    "boardDownloadedNamed": "{{board}} est disponible hors ligne"
   }
 }

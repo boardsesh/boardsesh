@@ -65,7 +65,6 @@ import { PersistentQueueBar } from './components/queue-control/persistent-queue-
 import { TabBarVisibilityController } from './components/navigation/TabBarVisibilityController';
 import { UserDrawerProvider } from './components/user-drawer/UserDrawerProvider';
 import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-sync-bridge';
-import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
 import { ensurePlayDrawerSectionsLoaded } from './lib/play-drawer-sections-preference';
@@ -99,7 +98,6 @@ import { AccessoryOnboardingTip } from './components/onboarding/AccessoryOnboard
 import { QueueRuntimes } from './components/queue-control/QueueRuntimes';
 import { RootRestTimerPillHost } from './components/queue-control/RestTimerPillHost';
 import { FoldHingeObserver } from './components/navigation/FoldHingeObserver';
-import { OfflineDownloadPill } from './components/offline/OfflineDownloadPill';
 import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner';
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
@@ -640,10 +638,6 @@ function RootLayout() {
                                                                           {/* Opens the Android nav bar's hide-on-scroll gate and shows the bar again on every route change. Null render. */}
                                                                           <TabBarVisibilityController />
                                                                           <OfflineSyncBridge />
-                                                                          {/* Holds the screen awake while a board download the
-                                                            climber started is running (#4310). Renders nothing
-                                                            and re-renders only when the lock changes hands. */}
-                                                                          <OfflineDownloadKeepAwake />
                                                                           <OwnedSprayWallsOfflinePin />
                                                                           {/* Headless runtimes that need the queue and Bluetooth providers (QueueRuntimes.tsx). */}
                                                                           <QueueRuntimes />
@@ -671,7 +665,6 @@ function RootLayout() {
                                                             it. Waits on the launch-ready context like
                                                             OnboardingGate, so it never paints over the splash. */}
                                                                           <ConnectivityBanner />
-                                                                          <OfflineDownloadPill />
                                                                           {integrationSmoke ? null : <OnboardingGate />}
                                                                           {/* The connect-step test's (#5654) always-mounted half:
                                                             binds its store to the signed-in account, records this

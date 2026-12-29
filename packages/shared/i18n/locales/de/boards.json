@@ -870,14 +870,8 @@
       "bootstrapGrades": "Schwierigkeitsgrade werden geladen…",
       "screenAwakeHint": "Dein Bildschirm bleibt während des Downloads an.",
       "pill": {
-        "board": "Board",
-        "done": "Offline verfügbar",
         "waiting": "Warten auf den Download…",
         "failed": "Download nicht abgeschlossen",
-        "percent": "{{percent}} %",
-        "more": "+{{count}} weitere",
-        "open": "Öffne Meine Boards für {{name}}",
-        "hide": "Downloadfortschritt ausblenden",
         "rows_one": "{{count}} Eintrag geladen",
         "rows_other": "{{count}} Einträge geladen"
       },

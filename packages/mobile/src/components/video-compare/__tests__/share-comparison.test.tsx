@@ -22,6 +22,7 @@ const { app } = vi.hoisted(() => ({
   },
 }));
 const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ TRACK_CLOSES_MS: 0, letTrackClose: async () => {} }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-native', () => ({
   AppState: {

@@ -59,7 +59,6 @@ export type AppSettings = VideoSettings & {
    */
   offlineUserStartedDownloads: string[];
   /** Hide the floating progress card until the next explicit download or retry. */
-  offlineDownloadIndicatorHidden: boolean;
   /**
    * When the server last said each archived spray wall was archived, keyed by
    * wall uuid (`rememberSprayWallArchive`). A downloaded wall opened with no

@@ -1,6 +1,6 @@
 // The check of how videos end that runs now, as the rest of the app sees it: how far it is and how it ended. The
 // check (`ending-scan-engine.ts`) says it here, so the system's card and the message at the end
-// (`keep-scan-running.ts`) need no screen. Numbers only: never a video, a path, a pose or a climb.
+// (`long-tasks/background/ending-scan-kind.ts`) need no screen. Numbers only: never a video, a path, a pose or a climb.
 
 /** How far the check is. Only a check that a tap started is ever here: there are no others. */
 export type ScanNow = { checked: number; total: number };

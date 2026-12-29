@@ -858,8 +858,10 @@ _Then, one short exclusive transaction at a time:_
   scope whose cursors are at or before the scoped watermarks but absent from the artifact. This keeps a
   later bootstrap from overlaying a newer artifact on top of rows that vanished from the exported scope.
   Still **unbatched**: cheap on a fresh scope, unbounded on a heal-over-partial (#4313) or a second size of
-  an already-downloaded layout, which is why it is reported separately as `importReconcileMs`.
-- **N row transactions** of `SNAPSHOT_IMPORT_BATCH_ROWS` (5,000) rows each. `board_climbs` is filtered by
+  an already-downloaded layout, which is why it is reported separately as `importReconcileMs`. It never starts with
+  the app in the background under a hold (see [what waits for the app](offline-sync.md#background-hold-letting-a-download-you-started-keep-going)).
+  With no local rows for the layout it is skipped there.
+- **N row transactions** of `SNAPSHOT_IMPORT_BATCH_ROWS` (5,000) rows each, or 500 in the background under a hold. `board_climbs` is filtered by
   the scope — `board_type = ? AND layout_id = ?`, plus (for size-scoped boards; MoonBoard is the one
   exception, `isSizeScopedBoard`) a `json_each` membership check against `compatible_size_ids`, mirroring
   the resolver's `boardClimbsScope` exactly; that is what the TEMP staging table holds, so the membership

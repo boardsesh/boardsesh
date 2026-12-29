@@ -254,15 +254,6 @@ describe('work on the server as tasks', () => {
     expect(tasks.actionNames(ID)).toBe('retry,clear');
   });
 
-  it('writes nothing with the flag off', () => {
-    const { answer, phone } = watching([kind], { maySave: () => false });
-    phone.writes.length = 0;
-    answer(ALL, { kilter: { is: 'running' } });
-    answer(ALL, { kilter: FAILED });
-    expect(phone.writes).toEqual([]);
-    expect([...phone.disk.keys()]).toEqual([]);
-  });
-
   it('asks the server nothing', () => {
     const { answer, queryClient } = watching([kind]);
     const fetching = vi.spyOn(queryClient, 'fetchQuery');

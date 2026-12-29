@@ -1,0 +1,145 @@
+// Android keeps the app running with a job for transfers and a service for local work. Either can be refused or lost
+// while the other runs, and each source hears about its own.
+
+import { describe, expect, it, vi } from 'vitest';
+import { shareWork, type KeeperState, type NativeWork, type WorkMode } from '../share-work';
+
+/** Android's side by hand: whether the task began, and how each of its two keepers is. */
+function fakeAndroid() {
+  const keepers: Record<WorkMode, KeeperState> = { transfer: 'none', local: 'none' };
+  const listeners = new Set<() => void>();
+  const answers: ((isBegun: boolean) => void)[] = [];
+  let expire: () => void = () => {};
+  const native = {
+    isAvailable: () => true,
+    begin: vi.fn<NativeWork['begin']>(() => new Promise<boolean>((resolve) => answers.push(resolve))),
+    update: vi.fn<NativeWork['update']>(),
+    end: vi.fn<NativeWork['end']>(),
+    retry: vi.fn<NativeWork['retry']>(),
+    keeperOf: (mode: WorkMode) => keepers[mode],
+    onKeeperChange: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    onExpired: (listener: (reason: 'system') => void) => {
+      expire = () => listener('system');
+      return () => {};
+    },
+    onExpiring: () => () => {},
+    onAction: () => () => {},
+  } satisfies NativeWork;
+  const set = (change: Partial<typeof keepers>) => {
+    Object.assign(keepers, change);
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    native,
+    set,
+    begins: (change: Partial<typeof keepers>) => {
+      Object.assign(keepers, change);
+      // One start answers everyone who asked.
+      answers.splice(0).forEach((answer) => answer(true));
+    },
+    expire: () => {
+      Object.assign(keepers, { transfer: 'none', local: 'none' });
+      expire();
+    },
+  };
+}
+
+const uploading = { title: 'Posting to Boardsesh', subtitle: 'Posting 1 of 2' };
+const cutting = { title: 'Saving your video', subtitle: '40%', mode: 'local', localKind: 'media' } as const;
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** A post that runs under its job, with a cut beside it. */
+async function posting() {
+  const android = fakeAndroid();
+  const shared = shareWork(android.native);
+  const post = shared.source('posting');
+  const cut = shared.source('cut');
+  const asked = post.begin(uploading);
+  android.begins({ transfer: 'running' });
+  await expect(asked).resolves.toBe(true);
+  return { ...android, post, cut };
+}
+
+describe('an answer for each source from what keeps its own kind of work', () => {
+  it('tells the upload yes and the cut no when they ask together and the service is refused', async () => {
+    const { native, begins, set } = fakeAndroid();
+    const shared = shareWork(native);
+    const post = shared.source('posting');
+    const cut = shared.source('cut');
+    const heard: string[] = [];
+    void post.begin(uploading).then((isKept) => heard.push(`posting ${isKept}`));
+    void cut.begin(cutting).then((isKept) => heard.push(`cut ${isKept}`));
+    begins({ transfer: 'running', local: 'starting' });
+    await settled();
+    // The upload need not wait for the service.
+    expect(heard).toEqual(['posting true']);
+    expect([post.isBeginning(), cut.isBeginning()]).toEqual([false, true]);
+    set({ local: 'none' });
+    await settled();
+    expect(heard).toEqual(['posting true', 'cut false']);
+    expect([post.isOnCard(), cut.isOnCard(), cut.isBeginning()]).toEqual([true, false, false]);
+  });
+
+  it('waits for the service when a cut joins a running upload', async () => {
+    const { native, set, cut } = await posting();
+    native.update.mockImplementationOnce(() => set({ local: 'starting' }));
+    const asked = cut.begin(cutting);
+    expect([cut.isBeginning(), cut.isOnCard(), native.retry.mock.calls.length]).toEqual([true, false, 0]);
+    set({ local: 'running' });
+    await expect(asked).resolves.toBe(true);
+    expect(cut.isOnCard()).toBe(true);
+  });
+
+  it('follows the service when it is lost, and when it is back after the climber opened the app', async () => {
+    const { set, post, cut } = await posting();
+    const asked = cut.begin(cutting);
+    set({ local: 'running' });
+    await asked;
+    const changed = vi.fn();
+    cut.onCardChange(changed);
+    set({ local: 'none' });
+    expect([cut.isOnCard(), post.isOnCard(), changed.mock.calls.length]).toEqual([false, true, 1]);
+    set({ local: 'running' });
+    expect([cut.isOnCard(), changed.mock.calls.length]).toEqual([true, 2]);
+    // The other way round: the network goes and the cut stays.
+    set({ transfer: 'none' });
+    expect([cut.isOnCard(), post.isOnCard()]).toEqual([true, false]);
+  });
+
+  it('keeps a refused cut on the card until it ends, and asks again when the climber does', async () => {
+    const { native, set, post, cut } = await posting();
+    await expect(cut.begin(cutting)).resolves.toBe(false);
+    expect(native.retry).toHaveBeenCalledTimes(1);
+    // Still what the task needs, so the app asks for the service again when the climber is back in it.
+    expect(native.update.mock.lastCall?.[0].needs).toEqual(['transfer', 'media']);
+    native.retry.mockImplementationOnce(() => set({ local: 'running' }));
+    await expect(cut.begin(cutting)).resolves.toBe(true);
+    post.end(true);
+    expect(native.end).not.toHaveBeenCalled();
+    cut.end(true);
+    expect(native.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the job while a download that turned into unpacking waits for the service', async () => {
+    const { native, set, post } = await posting();
+    await expect(post.begin({ ...uploading, mode: 'local' })).resolves.toBe(false);
+    expect([post.isOnCard(), native.end.mock.calls.length]).toEqual([false, 0]);
+    set({ local: 'running', transfer: 'none' });
+    expect(post.isOnCard()).toBe(true);
+  });
+
+  it('says no to a source that waits when it ends or the whole task does', async () => {
+    const { set, expire, cut } = await posting();
+    set({ local: 'starting' });
+    const left = cut.begin(cutting);
+    cut.end(false);
+    await expect(left).resolves.toBe(false);
+    const stopped = cut.begin(cutting);
+    expire();
+    await expect(stopped).resolves.toBe(false);
+    expect([cut.isBeginning(), cut.isOnCard()]).toEqual([false, false]);
+  });
+});

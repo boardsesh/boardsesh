@@ -1,15 +1,13 @@
 import { MaterialDesignIcon } from '../MaterialDesignIcon';
+import { HomeTabGlyph } from '../task-progress/HomeTabGlyph';
+import { homeTabImages } from '../task-progress/home-tab-icons';
+import { IDLE_HOME_TAB, type HomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import type { ComponentProps } from 'react';
+import { useCallback, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
-import {
-  TAB_BADGE_CONNECTED,
-  TAB_BADGE_LIVE,
-  tabBadgeColor,
-  type ProfileBadge,
-} from '../../components/navigation/tab-badge';
+import { TAB_BADGE_CONNECTED, TAB_BADGE_LIVE, tabBadgeColor } from '../../components/navigation/tab-badge';
 import { useTheme } from '../../providers/theme-provider';
 import { WALL_COLUMN_WIDTH } from '../../theme/size-class';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
@@ -25,6 +23,17 @@ const materialTabIcon =
   ({ focused, color, size }: TabIconProps) => (
     <MaterialDesignIcon name={focused ? active : inactive} color={color} size={size} />
   );
+
+const renderHomeGlyph = materialTabIcon('home', 'home-outline');
+
+/** The Home glyph with its ring. Its own component, so `renderIcon` holds between ticks and the ring's memo does. */
+function HomeTabIcon({ focused, color, size, indicator }: TabIconProps & { indicator: HomeTabStatus['indicator'] }) {
+  const renderIcon = useCallback(
+    (iconSize: number) => renderHomeGlyph({ focused, color, size: iconSize }),
+    [focused, color],
+  );
+  return <HomeTabGlyph indicator={indicator} size={size} renderIcon={renderIcon} />;
+}
 
 // HIG Tab bars: a selected tab shows the filled variant of its SF Symbol, an
 // unselected one the outline. Climbs keeps the plain magnifying glass, like
@@ -54,8 +63,8 @@ export type TabLayoutViewProps = {
   deviceLayout: { isTablet: boolean; isPad: boolean; widthClass: string };
   showRecordBadge: boolean;
   hasLiveSession: boolean;
-  /** A video of theirs is on its way or didn't make it. */
-  profileBadge: ProfileBadge;
+  /** Long tasks on the Home tab: a ring or a "!", and what a screen reader hears. */
+  homeTab?: HomeTabStatus;
   tabBarMinimizeBehavior: ComponentProps<typeof NativeTabs>['minimizeBehavior'];
   accessoryNativeProps: ComponentProps<typeof NativeTabs>['unstable_nativeProps'];
   prominentClimbsTab: boolean;
@@ -78,7 +87,7 @@ export function TabLayoutView({
   deviceLayout,
   showRecordBadge,
   hasLiveSession,
-  profileBadge,
+  homeTab = IDLE_HOME_TAB,
   tabBarMinimizeBehavior,
   accessoryNativeProps,
   prominentClimbsTab,
@@ -118,11 +127,17 @@ export function TabLayoutView({
     }
     return undefined;
   };
+  const homeImages = homeTabImages(homeTab.indicator);
+  const renderHomeTabIcon = (props: TabIconProps) => <HomeTabIcon {...props} indicator={homeTab.indicator} />;
   const tabScreens = [
     <Tabs.Screen
       key="home"
       name="home"
-      options={{ title: t('mobile.nav.home'), tabBarIcon: materialTabIcon('home', 'home-outline') }}
+      options={{
+        title: t('mobile.nav.home'),
+        tabBarIcon: renderHomeTabIcon,
+        tabBarAccessibilityLabel: homeTab.spoken,
+      }}
     />,
     <Tabs.Screen
       key="record"
@@ -153,7 +168,6 @@ export function TabLayoutView({
       options={{
         title: t('mobile.nav.profile'),
         tabBarIcon: materialTabIcon('account-circle', 'account-circle-outline'),
-        tabBarBadge: profileBadge ?? undefined,
       }}
     />,
     // Last, so Climbs is the rightmost tab here too, matching the native bar.
@@ -270,18 +284,19 @@ export function TabLayoutView({
       // navigator-level `badgeBackgroundColor` prop, which seeds
       // `options.badgeBackgroundColor` — applied to normal/focused/selected alike
       // (appearance.ios.js `createStandardAppearanceFromOptions`).
-      //
-      // It is a navigator-wide DEFAULT, so with a dot on Record too, Profile's (a video
-      // on its way, or one that failed) has Record's colour. A trigger's own colour only
-      // counts while its tab is selected.
-      badgeBackgroundColor={brandColors[tabBadgeColor(resolveTabBarBadge() ?? profileBadge)]}
+      badgeBackgroundColor={brandColors[tabBadgeColor(resolveTabBarBadge())]}
     >
       {accessory != null ? (
         <NativeTabs.BottomAccessory key="queue-bottom-accessory">{accessory}</NativeTabs.BottomAccessory>
       ) : null}
 
-      <NativeTabs.Trigger name="home">
-        <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.home} md="home" />
+      <NativeTabs.Trigger name="home" accessibilityLabel={homeTab.spoken}>
+        {/* The native bar draws pictures only, so progress is a pre-drawn icon per quarter. */}
+        {homeImages ? (
+          <NativeTabs.Trigger.Icon src={homeImages} renderingMode="template" md="home" />
+        ) : (
+          <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.home} md="home" />
+        )}
         <NativeTabs.Trigger.Label>{t('mobile.nav.home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
@@ -303,11 +318,6 @@ export function TabLayoutView({
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.profile} md="account_circle" />
         <NativeTabs.Trigger.Label>{t('mobile.nav.profile')}</NativeTabs.Trigger.Label>
-        {profileBadge ? (
-          <NativeTabs.Trigger.Badge selectedBackgroundColor={brandColors[tabBadgeColor(profileBadge)]}>
-            {' '}
-          </NativeTabs.Trigger.Badge>
-        ) : null}
       </NativeTabs.Trigger>
 
       {/* Last, so it is the rightmost tab, like Apple Music's Search tab (HIG Tab

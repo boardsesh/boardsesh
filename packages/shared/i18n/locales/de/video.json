@@ -84,8 +84,6 @@
     "photos": "In Fotos sichern",
     "reel": "Als Reel teilen",
     "more": "Mehr …",
-    "making": "Dein Video wird erstellt",
-    "makingNote": "{{mode}} · {{length}} · lass Boardsesh offen",
     "saved": "In Fotos gesichert",
     "tooLongTitle": "Zu lang zum Teilen",
     "tooLongBody": "Ein geteilter Vergleich darf bis zu 3 Minuten dauern. Wähl kürzere Videos.",
@@ -398,7 +396,6 @@
     "stickerName": "Name und Grad",
     "clipFailed": "Wir konnten das Video nicht für Instagram vorbereiten. Versuch es noch mal.",
     "making": "Dein Video wird erstellt, {{percent}} %. Lass Boardsesh offen.",
-    "makingSpoken": "Dein Video wird erstellt. Lass Boardsesh offen.",
     "drawFailed": "Deine Sticker haben es nicht auf das Video geschafft. Versuch es noch mal oder nimm sie runter.",
     "copyCaption": "Bildunterschrift kopieren",
     "captionCopied": "Bildunterschrift kopiert",
@@ -930,9 +927,6 @@
     "preview": "Von Anfang an",
     "previewHint": "Die Vorschau überspringt den Anfang. Prüfe den ganzen Clip, bevor du ihn auswählst.",
     "copy": "Ausgewählte Clips hinzufügen ({{number}})",
-    "copying": "Clip {{index}} von {{total}} wird hinzugefügt…",
-    "stop": "Stoppen",
-    "back": "Zurück zum Video",
     "retry": "Erneut versuchen",
     "failed": "Video konnte nicht geprüft werden. Prüfe, ob es auf diesem Gerät verfügbar ist, und versuch es erneut.",
     "cooling": "Lass dein Gerät abkühlen und versuch es erneut.",
@@ -1046,7 +1040,11 @@
       "unreadable_one": "{{count}} Video lässt sich nicht lesen.",
       "unreadable_other": "{{count}} Videos lassen sich nicht lesen.",
       "repeats_one": "{{count}} Video war schon hier.",
-      "repeats_other": "{{count}} Videos waren schon hier."
+      "repeats_other": "{{count}} Videos waren schon hier.",
+      "title_one": "{{count}} Video wird importiert",
+      "title_other": "{{count}} Videos werden importiert",
+      "imported_one": "{{count}} Video ist importiert",
+      "imported_other": "{{count}} Videos sind importiert"
     },
     "entry": {
       "match": "Wir ordnen sie deinen eingetragenen Bouldern zu",
@@ -1064,7 +1062,6 @@
     "logSend": "Eintragen",
     "openSaved": "Öffnet die Videos zu diesem Boulder",
     "cardTitle": "Deine Videos werden geprüft",
-    "cardLine": "{{checked}} von {{total}} geprüft",
     "noticeChecked_one": "{{count}} Video ist geprüft",
     "noticeChecked_other": "{{count}} Videos sind geprüft"
   },
@@ -1341,8 +1338,6 @@
     "again": "Nicht gepostet. Poste es noch mal.",
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
     "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert.",
-    "cardTitle": "Wird auf Boardsesh gepostet",
-    "cardLine": "{{line}} · {{percent}} %",
     "noticeUp": "Dein Video zu {{climbName}} ist online",
     "noticeFailed": "Ein Video wurde nicht gepostet"
   },

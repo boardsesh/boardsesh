@@ -870,14 +870,8 @@
       "bootstrapGrades": "Caricamento dei gradi…",
       "screenAwakeHint": "Lo schermo resta acceso durante il download.",
       "pill": {
-        "board": "Pannello",
-        "done": "Disponibile offline",
         "waiting": "In attesa di scaricare…",
         "failed": "Download non completato",
-        "percent": "{{percent}}%",
-        "more": "+{{count}} altri",
-        "open": "Apri I miei pannelli per {{name}}",
-        "hide": "Nascondi l'avanzamento del download",
         "rows_one": "{{count}} elemento caricato",
         "rows_other": "{{count}} elementi caricati"
       },

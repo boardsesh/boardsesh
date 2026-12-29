@@ -43,6 +43,7 @@ const post = (id: string, changes: Partial<VideoPost> = {}): VideoPost => ({
   landed: 9,
   asked: true,
   handedOver: false,
+  isSentNatively: false,
   startedOver: false,
   earlierIds: [],
   mobileData: 'unasked',

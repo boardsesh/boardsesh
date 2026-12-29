@@ -525,15 +525,23 @@ the suspension, not the background. While an OS task keeps the process running, 
 
 A **background hold** (`packages/shared/offline-sync/src/mutation-queue/background-guard.ts`) names the boards
 that may. Mobile sets it with `holdDownloadsInBackground(boards)` and ends it with `releaseBackgroundHold()`
-(`packages/mobile/src/offline/background-hold.ts`). **Nothing calls them yet**, so today every download still
-pauses in the background.
+(`packages/mobile/src/offline/background-hold.ts`).
+
+**One caller sets it:** `packages/mobile/src/lib/long-tasks/background/download-hold.ts`, and nothing else does.
+The boards it holds are the downloads on the system's card, for as long as that card is there
+and the app is away. [Long-running tasks](../mobile/long-running-tasks.md#board-downloads-and-the-syncs-hold) lists
+every way in and out. On a phone without such a card (before iOS 26 and before Android 14),
+every download pauses in the background.
 
 **Who may set one.** Only a download a person started, and only while the system task that keeps the process
 alive is running for it. Never automatic sync, a refresh, or a board that downloads because a setting says so.
 
 **When.** Set it before the app leaves the foreground if you can. With the app already in the background, set it
 only once the system task is confirmed running: it lets a cycle that was tearing down carry on, and with no task
-behind it that is the suspension crash again.
+behind it that is the suspension crash again. `trackAppAway` gives the order: listeners of `onAppAway` hear that the
+app left right before the engine does, so a hold set there is in place when the engine looks whether to stop. When the climber is
+back the engine hears it first. A hold that comes later has to wake the scheduler too (`wakeDownloads`), because the
+cycle ended when the app was left.
 
 **Who releases it.** The caller, on every way out: completion, expiry, service timeout, sign-out and board
 removal. `setSigningOut(true)` also clears it, so a missed release cannot outlive the account. Nothing clears it
@@ -555,6 +563,31 @@ What runs under a hold, with the app in the background:
 | Any other enabled board                                            | No. It is skipped, not the cycle. A transfer already in flight finishes and its file is kept.  |
 | The outbox                                                         | No. Queued ticks still wait for the foreground.                                                |
 
+**What waits for the app.** A hold can end with half a second's notice, so under one nothing starts that can't stop
+within that. These steps are not batched, and one can take seconds:
+
+| Step                                                                     | Under a hold in the background                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Reconcile, when the phone already has climbs of that layout              | Not started. The board's hold ends and it waits for the app.     |
+| Reconcile, when it has none                                              | Skipped: there is nothing to delete. A first download goes on.   |
+| Coverage reset of the user tables                                        | Not started. Every held board waits for the app.                 |
+| Hold index build                                                         | Skipped. The next cycle in front, or the first reader, builds it. |
+| Rows of an archived spray wall                                           | Not started. The cycle ends as `interrupted`.                    |
+| `quick_check`, counts, watermarks, the staging table                     | Run. They hold no transaction on the database and `interruptSync` ends them. |
+
+A step of the table that began in front goes on when the app is left with a hold. It stops in the middle, like a page, if
+that hold ends. The index build stops after the short chunk it is in.
+
+`VACUUM` and the truncating checkpoint only run from the climber's own storage actions, and migrations only at launch.
+There is no `ANALYZE`. So a second size of a layout, a repair and an import that broke off half way wait for the app.
+`isWaitingForForeground(scopeKey)` says so, and `setBackgroundHold` refuses that board until the app is back
+(`deferToForeground`). The row in Long tasks is "paused by the system" for now.
+
+An import commits at most `SNAPSHOT_IMPORT_HELD_BATCH_ROWS` (500) rows at a time while it is held, and 5,000 as ever in
+front. The size is read before each batch. This is the fallback behind the interrupt described below. The slowest phone
+measured writes 2,798 rows a second, so 180 ms instead of 1.8 seconds, but that was with the app in front. A held batch
+has not been measured yet and can be slower.
+
 A cycle that skipped a board ends as `interrupted`, so it does not move `lastSyncedAt`, and the next foreground
 picks the board up. Sign-out, an account wipe and removing the board all beat a hold. A transfer that fails
 under a hold is a real failure and spends its retry budget: the process was awake, so suspension did not kill it.
@@ -564,23 +597,28 @@ hold both are `isBackgrounded()`. The drainer reads `isBackgrounded()` directly.
 
 **When the task expires.** In this order:
 
-1. Drop the hold **synchronously** in the expiry handler. Every guard reads "stop" by the time the call returns,
-   and the teardown listeners have run. `setBackgrounded(true)` will not fire again, so the release has to.
+1. Drop the hold **synchronously** in the expiry handler, before anything else and with nothing awaited. Every guard
+   reads "stop" by the time the call returns, and the teardown listeners have run. `setBackgrounded(true)` will not
+   fire again, so the release has to.
 2. No new fetch, page or import transaction starts. A page on the wire is dropped and its cursor stays put.
-3. The transaction in progress commits or rolls back. An import stops before its next batch with
-   `SnapshotYieldedError`: no checkpoint, no retry budget spent, the downloaded file kept for the next cycle. At
-   most one short read can still follow. The last batch commits its checkpoints and marker together, so an
-   import that got that far stays imported.
+3. The transaction in progress rolls back. `stopWithHold` (`db/stop-with-hold.ts`) interrupts the statement that runs
+   (`interruptSync`), again every 25 ms until it is over, because SQLite ignores an interrupt while no statement has
+   begun. Nothing after it gets through but `ROLLBACK`, and no new `COMMIT`. Android may hold JS timers back while the
+   app is away, and then only the first interrupt is sent. A page's cursor and an
+   import's checkpoints are in that transaction, so the next cycle does the same rows again. An import ends with
+   `SnapshotYieldedError`: no retry budget spent, the downloaded file kept. The last batch commits its checkpoints and
+   marker together, so an import that got that far stays imported.
 4. Do **not** close the database.
 5. Tell the OS the task is done when `pullSync` settles.
 
 An import that started in the foreground with no hold runs on in the background, as it did before holds existed.
-Only a board that lost its hold in the background during this cycle stops mid-import. That is the moment the OS
+Only a board that lost its hold in the background during this cycle stops in the middle of a transaction. That is the moment the OS
 is known to be about to suspend.
 
 `Offline Board Download Completed` and `Offline Board Download Failed` carry `backgroundHeld: true` when the
-board ran in the background under a hold in that cycle, and Failed carries `holdExpired: true` when the end of
-the hold is what stopped it. Both are absent otherwise.
+board ran in the background under a hold in that cycle. Failed also says what ended the hold and so stopped it:
+`holdExpired: true` when the system ended the task, `deferredToForeground: true` when the engine let go itself because
+the next step waits for the app. Never both, and all of them are absent otherwise.
 
 ### Keeping the screen awake during a download (#4310)
 
@@ -589,8 +627,8 @@ iOS people who started one had it cut off by the phone locking (`aborted-backgro
 took 493 s against 44.5 s for a clean run. So the app holds the screen on while a download a person started is
 running. `expo-keep-awake` was already in the binary; this is JavaScript only.
 
-`OfflineDownloadKeepAwake` (`packages/mobile/src/components/offline-download-keep-awake.tsx`) is mounted at the
-root beside `OfflineSyncBridge`. It renders nothing and calls `useKeepAwakeWhile(active, 'offline-download')`.
+`KeepTasksAwake` (`packages/mobile/src/lib/long-tasks/keep-awake/`) is mounted in
+`QueueRuntimes`. It renders nothing and, for a board download, calls `useKeepAwakeWhile(active, 'offline-download')`.
 `active` is one boolean from `packages/mobile/src/offline/download-keep-awake-store.ts`, and the component
 re-renders only when it flips. All four of these have to hold (`shouldKeepScreenAwake` in
 `download-keep-awake.ts`):
@@ -1951,17 +1989,15 @@ indeterminate; page counts can still advance without a percentage.
 `download-activity-store` narrows engine frames to phase, rounded percentage,
 row counts, queue counts and lifecycle changes. My Boards reads that store and
 revision-only sync metadata; other rows stay memoized while one board advances.
-A root `OfflineDownloadPill` opens My Boards and reports queued scopes. The next
-waiting board appears immediately when the displayed board completes or is
-removed; the last completion remains visible for three seconds. It hides on board/play routes, during managed
-sheets (including dismissal), and in screenshot mode. Connectivity and download
-overlays publish independent measured heights so content and toasts clear both.
+Home, the Activity sheet and My Boards show a download; nothing floats over the
+app ([long-running tasks](../mobile/long-running-tasks.md)). The next waiting
+board appears immediately when the displayed board completes or is removed; the
+last completion remains visible for three seconds.
 
 A requested scope queued behind automatic work can hold the screen awake under
 the existing foreground, stale-progress and ten-minute limits. Automatic work
 alone does not acquire that lock. The row's hint appears only while the lock is
-active for a requested download. Indicator taps emit
-`Offline Download Indicator Tapped` with the scope and phase.
+active for a requested download.
 
 Progress frames include the pending scope keys, so automatic work and new taps
 are counted once and removals update the queue immediately. The activity store
@@ -1982,20 +2018,8 @@ delta sync, as described in `docs/data/board-snapshots.md`. Paged finishing has 
 denominator: it reports an indeterminate bar and the number of processed items
 instead of remaining at 98%. Completion is published only after committed tails.
 
-The floating download card has a Hide control in active, waiting, failed, and
-completed states. Hiding changes only `offlineDownloadIndicatorHidden`, a
-persisted preference; My Boards keeps its progress and the download continues.
-Progress frames, queued-board promotion, and reopening do not restore the card.
-A person starting or retrying a download clears the preference. An unfinished
-board that already imported a snapshot can also offer the existing faster-retry
-confirmation, preserving completed boards and the imported-watermark guard.
-
-
-Simulator evidence for the reported MoonBoard layout 5 / size 1 at 40°:
-
-| Before | After |
-| --- | --- |
-| ![Download remains at 98 percent during repeated grade paging](images/issue-6653-before.png) | ![Download shows live processed items and an accessible Hide control](images/issue-6653-after.png) |
+An unfinished board that already imported a snapshot can offer the existing
+faster-retry confirmation, preserving completed boards and the imported-watermark guard.
 
 An explicit faster retry yields an active crawl after its current committed page,
 then releases the scheduler so the queued verified-snapshot retry can begin. A

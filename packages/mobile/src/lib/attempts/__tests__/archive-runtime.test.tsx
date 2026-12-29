@@ -28,9 +28,7 @@ const phone = vi.hoisted(() => ({
   list: { changed: vi.fn(), save: vi.fn() },
   album: { changed: vi.fn(), sync: vi.fn() },
   send: vi.fn(),
-  awake: vi.fn(),
 }));
-vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: phone.awake }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
@@ -116,11 +114,8 @@ describe('archive account and cloud lifetimes', () => {
     const { asked, openVideo } = fakeOpenings();
     Object.assign(archive, { openVideo });
     const downloads = cloudDownloads(archive);
-    expect(phone.awake).toHaveBeenLastCalledWith(false, 'icloud-videos');
     act(() => downloads.add(['a', 'b', 'c']));
     expect(asked).toHaveLength(2);
-    // No screen has to be open for it.
-    expect(phone.awake).toHaveBeenLastCalledWith(true, 'icloud-videos');
     act(() => {
       phone.generation += 1;
       phone.authListeners.forEach((listener) => listener());

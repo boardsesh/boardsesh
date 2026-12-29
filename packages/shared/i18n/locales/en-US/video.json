@@ -84,8 +84,6 @@
     "photos": "Save to Photos",
     "reel": "Share to Reels",
     "more": "More…",
-    "making": "Making your video",
-    "makingNote": "{{mode}} · {{length}} · keep Boardsesh open",
     "saved": "Saved to Photos",
     "tooLongTitle": "Too long to share",
     "tooLongBody": "A shared comparison can last up to 3 minutes. Pick shorter videos.",
@@ -398,7 +396,6 @@
     "stickerName": "Name and grade",
     "clipFailed": "We couldn’t get the video ready for Instagram. Try again.",
     "making": "Making your video, {{percent}}%. Keep Boardsesh open.",
-    "makingSpoken": "Making your video. Keep Boardsesh open.",
     "drawFailed": "Your stickers didn’t make it onto the video. Try again, or take them off.",
     "copyCaption": "Copy caption",
     "captionCopied": "Caption copied",
@@ -930,9 +927,6 @@
     "preview": "From start",
     "previewHint": "This preview skips ahead. Check the whole clip before selecting it.",
     "copy": "Add selected clips ({{number}})",
-    "copying": "Adding clip {{index}} of {{total}}…",
-    "stop": "Stop",
-    "back": "Back to video",
     "retry": "Try again",
     "failed": "Couldn’t check this video. Make sure it’s available on this phone and try again.",
     "cooling": "Let your phone cool down before trying again.",
@@ -1046,7 +1040,11 @@
       "unreadable_one": "{{count}} video can’t be read.",
       "unreadable_other": "{{count}} videos can’t be read.",
       "repeats_one": "{{count}} video was already here.",
-      "repeats_other": "{{count}} videos were already here."
+      "repeats_other": "{{count}} videos were already here.",
+      "title_one": "Importing {{count}} video",
+      "title_other": "Importing {{count}} videos",
+      "imported_one": "{{count}} video imported",
+      "imported_other": "{{count}} videos imported"
     },
     "entry": {
       "match": "Match them to the climbs you logged",
@@ -1064,7 +1062,6 @@
     "logSend": "Log",
     "openSaved": "Opens the videos of this climb",
     "cardTitle": "Checking your videos",
-    "cardLine": "{{checked}} of {{total}} checked",
     "noticeChecked_one": "{{count}} video is checked",
     "noticeChecked_other": "{{count}} videos are checked"
   },
@@ -1341,8 +1338,6 @@
     "again": "Didn’t go up. Post it again.",
     "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
     "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet.",
-    "cardTitle": "Posting to Boardsesh",
-    "cardLine": "{{line}} · {{percent}}%",
     "noticeUp": "Your video is on {{climbName}}",
     "noticeFailed": "A video didn’t go up"
   },

@@ -7,8 +7,7 @@ import { needPhone, whileScanRests } from '../scan-rests';
 import { scanRun, type ScanEnd } from '../scan-run';
 import type { Archive } from '../use-archive';
 
-const { native, phone, flag } = vi.hoisted(() => ({
-  flag: { isOn: true },
+const { native, phone } = vi.hoisted(() => ({
   native: {
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
@@ -28,7 +27,6 @@ const { native, phone, flag } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', () => ({ AppState: phone }));
-vi.mock('../../long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
 
 const clip = (id: string, patch: Partial<ReviewClip> = {}): ReviewClip => ({
@@ -65,7 +63,6 @@ beforeEach(() => {
   native.reviewEnding.mockReset().mockResolvedValue({});
   isCurrent.mockReturnValue(true);
   phone.currentState = 'active';
-  flag.isOn = true;
   ends = [];
   stopHearing = scanRun.onEnded((end) => ends.push(end));
 });
@@ -164,6 +161,20 @@ describe('the check of how videos end', () => {
     expect(endingScan.state().run?.status).toBe('set-aside');
     endingScan.stop();
     expect(endingScan.state().run?.status).toBe('stopped');
+  });
+
+  it('goes on after a pause as the same run, and reads no checked video again', async () => {
+    native.reviewEnding.mockResolvedValueOnce(SEND);
+    held();
+    endingScan.look(archive, { clips });
+    void endingScan.start();
+    await vi.waitFor(() => expect(checkedIds()).toEqual(['a', 'b']));
+    const { id } = endingScan.state().run!;
+    endingScan.setAside();
+    expect(endingScan.state().run).toMatchObject({ id, status: 'set-aside', checked: 1, likely: 1 });
+    await endingScan.start();
+    expect(endingScan.state().run).toMatchObject({ id, status: 'done', checked: 2, likely: 1 });
+    expect(checkedIds()).toEqual(['a', 'b', 'b']);
   });
 
   it('asks the open review before it starts', async () => {
@@ -303,14 +314,5 @@ describe('making room for the camera, a cut or an export', () => {
     await expect(whileScanRests(() => Promise.reject(new Error('cut')))).rejects.toThrow('cut');
     await wait();
     expect(status()).toBe('done');
-  });
-
-  it('makes no room with the flag off, as before', () => {
-    flag.isOn = false;
-    held();
-    void endingScan.start();
-    const done = needPhone();
-    expect(status()).toBe('running');
-    done();
   });
 });

@@ -23,7 +23,7 @@ private let gpuInfoKey = "BoardseshBackgroundGpu"
 
 /// The card as JavaScript sends it, always whole (`NativeCard` in `src/index.ts`). What only Android has is left out:
 /// the system's card opens the app and nothing deeper, so there is nothing to do with `tapUrl`; and it takes no button,
-/// channel or bytes.
+/// channel or bytes. `needs` says what kind of work it is: the continued processing task covers every kind.
 struct CardRecord: Record {
     @Field var title: String = ""
     @Field var subtitle: String = ""

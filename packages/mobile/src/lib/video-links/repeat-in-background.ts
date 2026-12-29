@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { scanFraction } from '../attempts/keep-scan-running';
+import { scanFraction } from '../attempts/scan-fraction';
 import { sharedWork } from '../background-work/shared-work';
 import { compareBackground, foregroundBaseline } from './finish-comparison';
 import { describeSkips } from './finish-skips';

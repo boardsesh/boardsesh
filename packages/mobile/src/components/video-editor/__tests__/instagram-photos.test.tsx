@@ -7,6 +7,8 @@ import { act, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { VideoCutError } from '../../../../modules/video-cut/src';
 
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ TRACK_CLOSES_MS: 0, letTrackClose: async () => {} }));
+
 async function firstSend() {
   const next = vi.fn();
   const isSame = vi.fn(async () => true);

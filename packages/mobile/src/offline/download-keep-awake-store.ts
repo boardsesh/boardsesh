@@ -4,7 +4,7 @@
 //
 // The sync adapter feeds every progress frame in through `noteDownloadProgress`.
 // A frame costs a few comparisons here and reaches React only when the answer
-// flips: `OfflineDownloadKeepAwake` subscribes to one boolean, so a download
+// flips: `KeepTasksAwake` subscribes to one boolean, so a download
 // emitting two frames a second re-renders nothing. The rules themselves are the
 // pure functions in `download-keep-awake.ts`.
 
@@ -60,6 +60,7 @@ let isPruningDelisted = false;
 let tracking: KeepAwakeTracking = IDLE_KEEP_AWAKE_TRACKING;
 let isKeepAwakeActive = false;
 const listeners = new Set<() => void>();
+const askedListeners = new Set<() => void>();
 
 let isForeground = true;
 let appStateSubscription: NativeEventSubscription | null = null;
@@ -188,7 +189,6 @@ function userStarted(): Set<string> {
  * each one is a person asking again.
  */
 export function markUserStartedDownload(scopeKey: string): void {
-  setSetting('offlineDownloadIndicatorHidden', false);
   userStarted();
   heldMsByScope.delete(scopeKey);
   if (currentHold?.scopeKey === scopeKey) {
@@ -206,6 +206,15 @@ export function markUserStartedDownload(scopeKey: string): void {
     );
     evaluate();
   }
+  askedListeners.forEach(quietly);
+}
+
+/** Hears each time a person starts or retries a download, never one that goes on by itself. */
+export function onDownloadAsked(listener: () => void): () => void {
+  askedListeners.add(listener);
+  return () => {
+    askedListeners.delete(listener);
+  };
 }
 
 /**

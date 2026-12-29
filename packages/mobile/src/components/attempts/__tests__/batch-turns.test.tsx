@@ -5,6 +5,7 @@ import type { ReviewClip } from '../../../lib/attempts/review';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { matches, phone, reviewEnding, reviewTurns } from './ending-review-phone';
 import { phone as photosPhone } from '../../../lib/attempts/__tests__/ending-phone';
+import { longTasks } from '../../../lib/long-tasks/registry';
 import { useVideoReview } from '../use-video-review';
 
 const clip = (id: string, patch?: Partial<ReviewClip>): ReviewClip => ({
@@ -38,6 +39,7 @@ async function review(initial = [clip('one'), clip('two')], photos?: ReturnType<
     photos?.openVideo ??
     vi.fn(() => ({ opened: Promise.resolve({ durationMs: 30000, uri: 'file:///video' }), release }));
   const archive = {
+    owner: 'alex',
     links: photos?.archive.links,
     catalog: photos?.archive.catalog,
     run: (task: () => unknown) => task(),
@@ -363,4 +365,19 @@ it('rejects a stale source and closes an editor after an edit', async () => {
   expect(result.current.splitting).toBe(false);
   expect(result.current.turnSuggestions).toBeUndefined();
   expect(result.current.batchTurns).toMatchObject({ pending: 2, found: 0 });
+});
+
+it('has a row while it looks, which stops it', async () => {
+  longTasks.setOwner('alex');
+  const finish = delay();
+  const { result } = await review();
+  expect(longTasks.ids()).toEqual([]);
+  act(() => result.current.batchTurns?.start());
+  const row = longTasks.get('find-tries:batch');
+  expect(row?.progress).toEqual({ type: 'units', done: 0, total: 2, unit: 'videos' });
+  await act(async () => {
+    longTasks.actions('find-tries:batch').stop?.();
+    finish(empty);
+  });
+  expect(longTasks.ids()).toEqual([]);
 });

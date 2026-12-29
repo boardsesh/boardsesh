@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { drawnLength, trimLength, type VideoEdit } from '@boardsesh/video-edit';
 import type { VideoCutResult } from '../../../modules/video-cut/src';
+import { letTrackClose } from '../../lib/long-tasks/let-track-close';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
@@ -75,6 +76,8 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
   const wasHandedOver = useRef(false);
   /** How far the copy is. Null when none is being made, or for less than a moment. */
   const [percent, setPercent] = useState<number | null>(null);
+  /** It is there, and the page shows that before Instagram opens. */
+  const [isMade, setMade] = useState(false);
   const release = useCallback(() => {
     made.current?.release(wasHandedOver.current);
     made.current = null;
@@ -105,30 +108,38 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
       if (kind === 'whole') {
         return sourceUri;
       }
-      const make = async () => {
-        // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
-        const tell = (now: number | null) => {
-          if (!signal.aborted) {
-            setPercent(now);
-          }
-        };
+      let isSaid = false;
+      // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
+      const tell = (now: number | null) => {
+        if (!signal.aborted) {
+          isSaid ||= now !== null;
+          setPercent(now);
+        }
+      };
+      const checked = async () => {
         const { uri, seconds } = await tellHowFar(
           (onProgress) => (kind === 'cut' ? cutOut : draw)(sourceUri, edit, { signal, onProgress }),
           kind === 'cut' ? WORTH_SAYING_MS : 0,
           tell,
-        ).finally(() => tell(null));
-        return { uri, seconds, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
+        );
+        const copy = { uri, seconds, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
+        // A broken exporter must never hand off or release the archive or queue's own file.
+        if (copy.uri === sourceUri) {
+          throw new Error('Expected a separate copy for sharing');
+        }
+        const expectedMs = kind === 'drawn' ? drawnLength(edit) : trimLength(edit);
+        if (!matchesCutLength(copy.seconds * 1000, expectedMs)) {
+          copy.release(false);
+          throw new Error('The exported video length differs from the edit');
+        }
+        if (isSaid && !signal.aborted) {
+          setMade(true);
+          await letTrackClose(signal);
+        }
+        return copy;
       };
-      const copy = await make();
-      // A broken exporter must never hand off or release the archive or queue's own file.
-      if (copy.uri === sourceUri) {
-        throw new Error('Expected a separate copy for sharing');
-      }
-      const expectedMs = kind === 'drawn' ? drawnLength(edit) : trimLength(edit);
-      if (!matchesCutLength(copy.seconds * 1000, expectedMs)) {
-        copy.release(false);
-        throw new Error('The exported video length differs from the edit');
-      }
+      setMade(false);
+      const copy = await checked().finally(() => tell(null));
       // Both new and cached copies are checked at handoff, after any wait for unlock.
       if (signal.aborted) {
         copy.release(false);
@@ -143,5 +154,13 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
     wasHandedOver.current = true;
   }, []);
   const clearPercent = useCallback(() => setPercent(null), []);
-  return { clipFor, percent, clearPercent, markHandedOver, release, verifySource: isSame ? verifySource : undefined };
+  return {
+    clipFor,
+    percent,
+    isMade,
+    clearPercent,
+    markHandedOver,
+    release,
+    verifySource: isSame ? verifySource : undefined,
+  };
 }

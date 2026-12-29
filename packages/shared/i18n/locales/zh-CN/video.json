@@ -84,8 +84,6 @@
     "photos": "保存到照片",
     "reel": "分享到 Reels",
     "more": "更多…",
-    "making": "正在制作你的视频",
-    "makingNote": "{{mode}} · {{length}} · 请不要关闭 Boardsesh",
     "saved": "已保存到照片",
     "tooLongTitle": "太长，无法分享",
     "tooLongBody": "分享的对比最长 3 分钟。请选择更短的视频。",
@@ -398,7 +396,6 @@
     "stickerName": "名称和难度",
     "clipFailed": "没能为 Instagram 准备好视频，请重试。",
     "making": "正在制作你的视频，{{percent}}%。请不要关闭 Boardsesh。",
-    "makingSpoken": "正在制作你的视频。请不要关闭 Boardsesh。",
     "drawFailed": "没能把贴纸放到视频上。请重试，或把贴纸去掉。",
     "copyCaption": "复制配文",
     "captionCopied": "配文已复制",
@@ -930,9 +927,6 @@
     "preview": "从头播放",
     "previewHint": "预览会跳过开头。选择前，请先查看完整片段。",
     "copy": "添加所选片段（{{number}}）",
-    "copying": "正在添加第 {{index}} 段，共 {{total}} 段…",
-    "stop": "停止",
-    "back": "返回视频",
     "retry": "重试",
     "failed": "无法分析此视频。请确认这台手机上有该视频，然后重试。",
     "cooling": "请等手机降温后再试。",
@@ -1046,7 +1040,11 @@
       "unreadable_one": "{{count}} 个视频无法读取。",
       "unreadable_other": "{{count}} 个视频无法读取。",
       "repeats_one": "{{count}} 个视频之前已导入。",
-      "repeats_other": "{{count}} 个视频之前已导入。"
+      "repeats_other": "{{count}} 个视频之前已导入。",
+      "title_one": "正在导入 {{count}} 个视频",
+      "title_other": "正在导入 {{count}} 个视频",
+      "imported_one": "已导入 {{count}} 个视频",
+      "imported_other": "已导入 {{count}} 个视频"
     },
     "entry": {
       "match": "按你记录的线路自动匹配",
@@ -1064,7 +1062,6 @@
     "logSend": "记录",
     "openSaved": "打开这条线路的视频",
     "cardTitle": "正在检查你的视频",
-    "cardLine": "已检查 {{checked}}/{{total}}",
     "noticeChecked_one": "已检查 {{count}} 段视频",
     "noticeChecked_other": "已检查 {{count}} 段视频"
   },
@@ -1341,8 +1338,6 @@
     "again": "没有发布成功。请重新发布。",
     "onlyYou_one": "只有你能看到你的视频。它的记录还没有保存。",
     "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。",
-    "cardTitle": "正在发布到 Boardsesh",
-    "cardLine": "{{line}} · {{percent}}%",
     "noticeUp": "你的视频已发布到 {{climbName}}",
     "noticeFailed": "有一个视频未能发布"
   },

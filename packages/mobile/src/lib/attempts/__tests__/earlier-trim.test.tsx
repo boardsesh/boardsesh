@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
+import { endingScan } from '../ending-scan-engine';
 import type { Archive } from '../use-archive';
 import { reviewEnding, useEndingScan } from '../use-ending-scan';
 
@@ -16,6 +17,7 @@ vi.mock('../../../../modules/attempt-storage/src', () => ({
 }));
 afterEach(() => {
   cleanup();
+  endingScan.forget();
   scan.mockReset();
 });
 

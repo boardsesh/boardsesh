@@ -870,14 +870,8 @@
       "bootstrapGrades": "Cargando grados…",
       "screenAwakeHint": "La pantalla permanece encendida durante la descarga.",
       "pill": {
-        "board": "Plafón",
-        "done": "Disponible sin conexión",
         "waiting": "Esperando para descargar…",
         "failed": "La descarga no terminó",
-        "percent": "{{percent}} %",
-        "more": "+{{count}} más",
-        "open": "Abre Mis plafones para {{name}}",
-        "hide": "Ocultar el progreso de la descarga",
         "rows_one": "{{count}} elemento cargado",
         "rows_other": "{{count}} elementos cargados"
       },

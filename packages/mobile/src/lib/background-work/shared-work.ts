@@ -6,8 +6,11 @@ import { shareWork } from './share-work';
 
 export const sharedWork = shareWork(backgroundWork);
 
-/** Posting videos (`KeepPostsRunning`). */
+/** Posting videos (`long-tasks/background/video-post-kind.ts`). */
 export const postingWork = sharedWork.source('posting');
 
-/** Checking how videos end, iPhone only (`KeepScanRunning`). */
+/** Checking how videos end, iPhone only (`long-tasks/background/ending-scan-kind.ts`). */
 export const scanWork = sharedWork.source('scan');
+
+/** Making a board available offline, once the climber asked for it (`long-tasks/background/board-download-kind.ts`). */
+export const downloadWork = sharedWork.source('board-download');

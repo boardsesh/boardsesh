@@ -15,9 +15,12 @@ type BackgroundWorkPlugin = {
   INFERENCE_INFO_KEY: string;
   setInferenceEntitlement: (entitlements: Record<string, unknown>, inference: boolean) => Record<string, unknown>;
   JOB_SERVICE: string;
+  UPLOAD_JOB_SERVICE: string;
   ACTION_RECEIVER: string;
   JOB_PERMISSION: string;
   addWorkJob: (manifest: Manifest) => Manifest;
+  FOREGROUND_SERVICE: string;
+  addWorkForegroundService: (manifest: Manifest) => Manifest;
 };
 
 type Element = { $: Record<string, string> };
@@ -115,7 +118,7 @@ describe('background work native config', () => {
     ]);
   });
 
-  it('declares the Android job service and its permission once', () => {
+  it('declares the Android job services and their permission once', () => {
     expect(plugin.JOB_SERVICE).toBe('com.boardsesh.backgroundwork.WorkJobService');
     const manifest: Manifest = {
       manifest: {
@@ -138,6 +141,13 @@ describe('background work native config', () => {
           'android:exported': 'false',
         },
       },
+      {
+        $: {
+          'android:name': 'com.boardsesh.backgroundwork.upload.UploadJobService',
+          'android:permission': 'android.permission.BIND_JOB_SERVICE',
+          'android:exported': 'false',
+        },
+      },
     ]);
     expect(twice.manifest.application?.[0]?.receiver).toEqual([
       {
@@ -146,10 +156,40 @@ describe('background work native config', () => {
     ]);
   });
 
+  it('declares the foreground service with both kinds and their permissions once', () => {
+    const manifest: Manifest = {
+      manifest: {
+        'uses-permission': [{ $: { 'android:name': 'android.permission.FOREGROUND_SERVICE' } }],
+        application: [{ $: { 'android:name': '.MainApplication' } }],
+      },
+    };
+    const twice = plugin.addWorkForegroundService(plugin.addWorkForegroundService(manifest));
+    expect(twice.manifest['uses-permission']?.map(({ $ }) => $['android:name'])).toEqual([
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+      'android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING',
+      'android.permission.WAKE_LOCK',
+    ]);
+    expect(twice.manifest.application?.[0]?.service).toEqual([
+      {
+        $: {
+          'android:name': 'com.boardsesh.backgroundwork.WorkForegroundService',
+          'android:exported': 'false',
+          'android:foregroundServiceType': 'dataSync|mediaProcessing',
+        },
+      },
+    ]);
+  });
+
   // The names above are only words to the plugin. A renamed class would leave a job that never starts.
   it('names classes and identifiers that the native side has', () => {
     const module = new URL('../../../modules/background-work/', import.meta.url);
-    for (const name of [plugin.JOB_SERVICE, plugin.ACTION_RECEIVER]) {
+    for (const name of [
+      plugin.JOB_SERVICE,
+      plugin.UPLOAD_JOB_SERVICE,
+      plugin.FOREGROUND_SERVICE,
+      plugin.ACTION_RECEIVER,
+    ]) {
       const source = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
       expect(source).toContain(`class ${name.split('.').at(-1)} : `);
     }

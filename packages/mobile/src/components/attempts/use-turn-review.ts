@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { copyTurns } from '../../lib/attempts/copy-turns';
 import { readTurns, type TurnScan } from '../../lib/attempts/read-ending';
+import { letTrackClose } from '../../lib/long-tasks/let-track-close';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { turnKey, type TurnSuggestions } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -18,7 +19,8 @@ export type TurnProps = {
   onReview: () => void;
 };
 
-type Progress = { index: number; total: number };
+/** `isOver`: all of them are added, and the page shows that before it goes on. */
+type Progress = { index: number; total: number; isOver?: boolean };
 
 export function useTurnReview({ archive, clip, focused, onAdded, onReview, suggestions }: TurnProps) {
   const [result, setResult] = useState<TurnScan | undefined>(suggestions);
@@ -101,6 +103,11 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview, sugge
           setProgress({ index: Math.min(completed + 1, parts.length), total: parts.length });
         }
       });
+      if (!controller.signal.aborted) {
+        setProgress({ index: parts.length, total: parts.length, isOver: true });
+        await letTrackClose(controller.signal);
+      }
+      // Asked after that pause: Cancel is still there during it.
       if (!controller.signal.aborted && visible.current && archive.current()) {
         onReview();
       }

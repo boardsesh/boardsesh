@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import { acceptedReadings, readClips } from '../../../lib/attempts/review-groups';
+import { endingScan } from '../../../lib/attempts/ending-scan-engine';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { type Ending, type EndingScan, useEndingScan } from '../../../lib/attempts/use-ending-scan';
 import { ReviewEndings } from '../ReviewEndings';
@@ -39,7 +40,10 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  endingScan.forget();
+});
 
 const start = vi.fn();
 const scan = (patch: object = {}) =>

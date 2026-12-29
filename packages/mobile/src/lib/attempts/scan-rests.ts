@@ -30,11 +30,28 @@ export function needPhone(): () => void {
   };
 }
 
-export async function whileScanRests<Made>(work: () => Promise<Made>): Promise<Made> {
-  const done = needPhone();
+/** Longer than any cut, drawing or look at one video takes. After it the work is taken for one that never answers. */
+export const LONGEST_REST_MS = 30 * 60_000;
+
+/**
+ * The check waits while `work` goes on, but not on work that never answers: it goes on when `signal` is aborted, and
+ * after `LONGEST_REST_MS`. Only the wait ends then. What `work` promised still comes, so its caller can clean up.
+ */
+export async function whileScanRests<Made>(work: () => Promise<Made>, signal?: AbortSignal): Promise<Made> {
+  const letGo = needPhone();
+  const ceiling = setTimeout(letGo, LONGEST_REST_MS);
+  const over = () => {
+    clearTimeout(ceiling);
+    signal?.removeEventListener('abort', over);
+    letGo();
+  };
+  signal?.addEventListener('abort', over);
+  if (signal?.aborted) {
+    over();
+  }
   try {
     return await work();
   } finally {
-    done();
+    over();
   }
 }

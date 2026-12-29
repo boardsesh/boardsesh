@@ -62,7 +62,9 @@ import {
   getDownloadRequests,
   requestDownload,
   resetDownloadLifecycle,
+  getDownloadLifecycleOwner,
   setDownloadLifecycleOwner,
+  subscribeDownloadLifecycle,
   transitionDownload,
 } from '../download-lifecycle';
 
@@ -86,6 +88,30 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.useRealTimers());
+
+describe('who follows the requests', () => {
+  it('hears each change, the end of a request too, and when all of them are to be read again', () => {
+    const heard: (string | null)[] = [];
+    const leaveBroken = subscribeDownloadLifecycle(() => {
+      throw new Error('broken');
+    });
+    const leave = subscribeDownloadLifecycle((request) => heard.push(request && request.state));
+    const request = requestDownload(KILTER, 'toggle');
+    requestDownload(KILTER, 'toggle');
+    transitionDownload(request, 'started');
+    transitionDownload(request, 'started');
+    transitionDownload(request, 'completed');
+    setDownloadLifecycleOwner('climber-a');
+    setDownloadLifecycleOwner('climber-b');
+    expect(getDownloadLifecycleOwner()).toBe('climber-b');
+    resetDownloadLifecycle();
+    expect(getDownloadLifecycleOwner()).toBeNull();
+    leave();
+    leaveBroken();
+    requestDownload(TENSION, 'toggle');
+    expect(heard).toEqual(['requested', 'started', 'completed', null, null]);
+  });
+});
 
 describe('durable download requests', () => {
   it('records a requested scope before any engine attempt exists', () => {

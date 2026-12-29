@@ -1021,14 +1021,8 @@
       "bootstrapGrades": "正在加载难度等级…",
       "screenAwakeHint": "下载期间屏幕会保持亮起。",
       "pill": {
-        "board": "训练板",
-        "done": "可离线使用",
         "waiting": "等待下载…",
         "failed": "下载未完成",
-        "percent": "{{percent}}%",
-        "more": "还有 {{count}} 个",
-        "open": "打开“我的训练板”查看 {{name}}",
-        "hide": "隐藏下载进度",
         "rows_one": "已加载 {{count}} 项",
         "rows_other": "已加载 {{count}} 项"
       },

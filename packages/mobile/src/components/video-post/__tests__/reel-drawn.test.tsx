@@ -12,6 +12,7 @@ const { phone } = vi.hoisted(() => ({
     reported: 0,
   },
 }));
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ TRACK_CLOSES_MS: 0, letTrackClose: async () => {} }));
 vi.mock('../../../../modules/video-cut/src/pair', () => ({ canSaveVideo: () => false }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));

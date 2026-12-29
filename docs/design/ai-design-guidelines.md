@@ -381,7 +381,7 @@ In `packages/mobile/src/components/`, each with a story (`dev/stories/<id>`). Re
 - **`TextAction`**: a borderless accent text button that adds no height to its row; 44pt (Liquid Glass) / 48dp (Material) target.
 - **Card actions sit at the trailing edge, near the thumb** (`CardActionRow`): the primary last, a quieter one just before it. At large text, or when the labels don't fit, they stack full width with the primary on top.
 - **Sheet and modal actions live in the top bar** (`SheetTopBar` or `useHeaderActions`): way out leading, one primary trailing. Never put Done, Cancel or a primary button after the body text. The only other place is `BottomActionBar`, for a decision screen (equal answers, nothing to edit) or a quick repeated commit like logging an ascent, and only in allowlisted files. See [mobile-sheets-vs-routes.md](../mobile/mobile-sheets-vs-routes.md), "Where actions go".
-- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one.
+- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one. So is an offer that depends on a state and goes once it is taken, such as "Tell me when it's done" under the activity sheet's tasks.
 - **`ArtRow`**: a row leading with art (board, playlist, icon); `selected` takes `theme.selection`; presses dip in opacity, never scale.
 - **`StatusPill`**: something you can't tap; never shrinks or truncates.
 - **`EmptyState`**: `screen`, `section` or `quiet` (one footnote line plus a `TextAction`).
@@ -413,7 +413,7 @@ Allowed over the board, and nothing else:
 4. The reset-zoom button.
 
 Overlays mounted at the app root paint over the player on Android and the web, so they follow the same rule and stay off its
-buttons too (#9009). The connectivity banner, the queue bar tip, the download pill and the root rest pill leave while the player or Compare
+buttons too (#9009). The connectivity banner, the queue bar tip and the root rest pill leave while the player or Compare
 is up (`useRootOverlaysCoverPlayer`). Toasts and snackbars sit under the action row, over the first section's header, or over the
 climb's name when every section is hidden, where a two-line snackbar reaches into the top bar (`useFloatingMessageBottom`). Use that hook for a new one, not
 `floatingControlBottom`.

@@ -1,6 +1,5 @@
 import type { VideoTrim } from '@boardsesh/video-edit';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { canCheckEndings, endingScan } from './ending-scan-engine';
 import { viewScan, type Outcomes, type Readings, type ScanView } from './ending-scan-readings';
 import type { ScanIssue } from './read-ending';
@@ -73,8 +72,7 @@ function useSuggestedTrims(clips: readonly ReviewClip[], checked: ScanView['chec
 
 /**
  * Tells the check which videos the review has, and pauses it when the climber turns to one of them. Closing the review
- * does neither: the check goes on (`ending-scan-engine.ts`). With the `long-tasks` flag off nothing would show it then,
- * so there it ends with the review and what it found goes too.
+ * does neither: the check goes on (`ending-scan-engine.ts`).
  */
 function useTellScan(archive: Archive, clips: readonly ReviewClip[], outcomes: Outcomes | undefined, enabled: boolean) {
   /** The archive whose videos this review has seen. A review that opens has none yet, whatever is being checked. */
@@ -96,14 +94,6 @@ function useTellScan(archive: Archive, clips: readonly ReviewClip[], outcomes: O
     }
     wasEnabled.current = enabled;
   }, [archive, clips, enabled]);
-  useEffect(
-    () => () => {
-      if (!isLongTasksOn()) {
-        endingScan.forget();
-      }
-    },
-    [],
-  );
 }
 
 /** Hints of the check, for the review that shows them. No file paths, automatic answers, logbook writes or posting. */

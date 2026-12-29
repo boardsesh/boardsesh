@@ -1,4 +1,4 @@
-import type { Tier } from '@boardsesh/long-tasks';
+import type { TaskState, Tier } from '@boardsesh/long-tasks';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostStatus } from '../../../video-post/post-queue';
 import type { PostView } from '../../../video-post/post-views';
@@ -13,6 +13,7 @@ vi.mock('../../../video-post/use-video-posts', () => ({ videoPostActions: {} }))
 vi.mock('../../../video-post/video-posts', () => ({ postViews: {}, videoPosts: {} }));
 
 import { connectVideoPosts } from '../video-post';
+import type { PostingPhone } from '../video-post-record';
 
 const post = (id: string, status: PostStatus, percent = 0): PostView =>
   ({ id, status, percent, climb: { name: 'Slab day' } }) as unknown as PostView;
@@ -42,9 +43,20 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     };
   };
   const all = () => views;
-  const phone = { isKeptRunning: true, cutGoesOn: false, cutWaits: false, cutDone: 0, isIos: true };
+  const going: Pick<PostingPhone, 'halt' | 'canPause' | 'isPaused'> = { halt: null, canPause: false, isPaused: false };
+  const phone = {
+    isKeptRunning: true,
+    cutGoesOn: false,
+    cutWaits: false,
+    cutDone: 0,
+    isIos: true,
+    goesOnAlone: false,
+    isMakingCopy: false,
+    ...going,
+  };
   const tryAgain = vi.fn();
   const discard = vi.fn();
+  const pause = { start: vi.fn(), lift: vi.fn() };
   const clock = { at: NOW };
   const io = {
     owner: () => owner,
@@ -53,6 +65,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     phone: () => phone,
     subscribe: [subscribe],
     actions: { tryAgain, discard },
+    pause,
     now: () => clock.at,
   };
   const say = async (next: readonly PostView[], nextOwner = owner) => {
@@ -61,7 +74,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     listeners.forEach((listener) => listener());
     await Promise.resolve();
   };
-  return { io, clock, phone, say, tryAgain, discard, listeners };
+  return { io, clock, phone, say, tryAgain, discard, pause, listeners };
 }
 
 async function connected(views: readonly PostView[], phone: Partial<ReturnType<typeof fakeEngine>['phone']> = {}) {
@@ -148,6 +161,65 @@ describe('what they are posting as a task', () => {
     const up = [post('a', UPLOADING, 5)];
     expect((await connected(up, { isIos: false })).only()?.tier).toEqual({ is: 'keeps-going', via: 'system-transfer' });
     expect((await connected(up, { isKeptRunning: false })).only()?.tier).toEqual(OPEN);
+  });
+
+  it.each<[PostingPhone['halt'], TaskState]>([
+    ['system', { is: 'paused', by: 'system' }],
+    ['heat', { is: 'paused', by: 'heat' }],
+    ['user', { is: 'paused', by: 'user' }],
+    ['network', { is: 'waiting', reason: 'signal' }],
+    [null, { is: 'running' }],
+  ])('says why it stands still once the app is not kept running: %s', async (halt, state) => {
+    const waiting = [post('a', { kind: 'paused' }, 40), post('b', { kind: 'queued' })];
+    expect((await connected(waiting, { halt })).only()?.state).toEqual(state);
+    // iOS sends what it has on its own.
+    expect((await connected([post('a', UPLOADING, 40)], { halt })).only()?.state).toEqual({ is: 'running' });
+  });
+
+  it('can be paused where that is real, and goes on from there', async () => {
+    const { tasks, only, say, phone, pause, discard } = await connected([post('a', UPLOADING, 40)], { canPause: true });
+    expect(only()?.canPause).toBe(true);
+    expect(tasks.actionNames('video-post:a')).toBe('stop,pause');
+    tasks.actions('video-post:a').pause?.();
+    expect(pause.start).toHaveBeenCalledOnce();
+    phone.isPaused = true;
+    await say([post('a', { kind: 'paused' }, 40)]);
+    expect(only()?.state).toEqual({ is: 'paused', by: 'user' });
+    expect(tasks.actionNames('video-post:a')).toBe('stop,resume');
+    tasks.actions('video-post:a').resume?.();
+    expect(pause.lift).toHaveBeenCalledOnce();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('is paused only once the copy that was being made is done', async () => {
+    const paused = { canPause: true, isPaused: true, isMakingCopy: true };
+    const { only, say, phone, tasks } = await connected([post('a', { kind: 'preparing' })], paused);
+    expect(only()).toMatchObject({ state: { is: 'running' }, subtitle: words('sent.preparingAway') });
+    expect(tasks.actionNames('video-post:a')).toBe('stop,resume');
+    phone.isMakingCopy = false;
+    await say([post('a', { kind: 'paused' })]);
+    expect(only()?.state).toEqual({ is: 'paused', by: 'user' });
+  });
+
+  it('keeps going without the card and the app once the phone or the server has all of it', async () => {
+    const alone = { isKeptRunning: false, goesOnAlone: true };
+    const transfer: Tier = { is: 'keeps-going', via: 'system-transfer' };
+    const waits = [post('a', UPLOADING, 5), post('b', { kind: 'waiting-for-wifi' })];
+    expect((await connected(waits, alone)).only()?.tier).toEqual(transfer);
+    expect((await connected(waits, { ...alone, isKeptRunning: true })).only()?.tier).toEqual(transfer);
+    // One that still has to be made ready does need them.
+    expect((await connected([...waits, post('c', { kind: 'preparing' })], alone)).only()?.tier).toEqual(OPEN);
+  });
+
+  it('says it needs the app again after Stop in the task manager', async () => {
+    const { only, phone, say } = await connected([post('a', UPLOADING, 5)], {
+      isKeptRunning: false,
+      goesOnAlone: true,
+    });
+    expect(only()?.tier).toEqual({ is: 'keeps-going', via: 'system-transfer' });
+    phone.goesOnAlone = false;
+    await say([post('a', UPLOADING, 5)]);
+    expect(only()?.tier).toEqual(OPEN);
   });
 
   it('counts videos with a part of the one that goes up, and a part alone for one video', async () => {

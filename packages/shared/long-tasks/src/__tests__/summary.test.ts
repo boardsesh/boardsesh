@@ -16,13 +16,64 @@ describe('what the summary says', () => {
     expect(summarizeTasks(records)).toEqual({
       runningCount: 2,
       waitingCount: 1,
+      serverRunningCount: 0,
+      serverWaitingCount: 0,
       needsLookCount: 2,
+      stoppedCount: 0,
+      automaticNeedsLookCount: 0,
       worst: 'waiting',
       percent: 50,
     });
     expect(summarizeTasks(records.filter(({ id }) => id !== 'e')).worst).toBe('paused');
     const failed = task('g', { state: { is: 'failed', reason: words('x'), isRetryable: true } });
     expect(summarizeTasks([...records, failed])).toMatchObject({ needsLookCount: 3, worst: 'failed' });
+  });
+
+  it('leaves out what nobody asked for', () => {
+    const automatic = [
+      task('a', { origin: 'automatic', progress: fraction(0.1) }),
+      task('b', { origin: 'automatic', state: { is: 'waiting', reason: 'wifi' } }),
+      task('d', { origin: 'automatic', state: { is: 'done' } }),
+    ];
+    expect(summarizeTasks(automatic)).toEqual(summarizeTasks([]));
+    expect(summarizeTasks([...automatic, task('c', { progress: fraction(0.5) })])).toMatchObject({
+      runningCount: 1,
+      needsLookCount: 0,
+      worst: 'running',
+      percent: 50,
+    });
+  });
+
+  it('leaves out a failure that its own screen shows, and no other', () => {
+    const failed = { is: 'failed', reason: words('x'), isRetryable: true } as const;
+    const tier = { is: 'needs-app-open' } as const;
+    const shown = task('a', { tier, ownsFailure: true, state: failed });
+    expect(summarizeTasks([shown])).toEqual(summarizeTasks([]));
+    expect(summarizeTasks([task('b', { tier, state: failed })])).toMatchObject({ needsLookCount: 1, worst: 'failed' });
+    expect(summarizeTasks([task('c', { tier, ownsFailure: true })]).runningCount).toBe(1);
+  });
+
+  it.each([
+    { is: 'failed', reason: words('x'), isRetryable: true },
+    { is: 'stopped' },
+    { is: 'paused', by: 'system' },
+    { is: 'waiting', reason: 'climber-answer' },
+  ] as const)('counts automatic work that needs a look, and apart from their own: $is', (state) => {
+    const mine = task('mine');
+    const automatic = task('a', { origin: 'automatic', state });
+    expect(summarizeTasks([automatic])).toMatchObject({ needsLookCount: 1, automaticNeedsLookCount: 1, worst: null });
+    expect(summarizeTasks([mine, automatic])).toMatchObject({
+      runningCount: 1,
+      needsLookCount: 1,
+      automaticNeedsLookCount: 1,
+      worst: 'running',
+    });
+    // One of each: a tab that takes the automatic ones off still warns about theirs.
+    expect(summarizeTasks([automatic, task('b', { state })])).toMatchObject({
+      needsLookCount: 2,
+      automaticNeedsLookCount: 1,
+      worst: state.is,
+    });
   });
 
   it('has no percent when no task knows, and stops at 99', () => {
@@ -106,5 +157,38 @@ describe('how often the summary is told', () => {
     registry.upsert(task('one', { progress: fraction(0.5) }));
     clock.advance(SUMMARY_INTERVAL_MS);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('what was stopped', () => {
+  it('is counted apart, so only failures and system pauses warn', () => {
+    const summary = summarizeTasks([
+      task('a', { state: { is: 'stopped' } }),
+      task('b', { state: { is: 'paused', by: 'heat' } }),
+    ]);
+    expect(summary).toMatchObject({ needsLookCount: 2, stoppedCount: 1 });
+  });
+});
+
+describe('a job on the server', () => {
+  const server = { is: 'keeps-going', via: 'server' } as const;
+  const half = { type: 'fraction', fraction: 0.5 } as const;
+
+  it('is counted apart, and gives the only percent when nothing else is at work', () => {
+    const summary = summarizeTasks([task('a', { tier: server, progress: half })]);
+    expect(summary).toMatchObject({ runningCount: 1, serverRunningCount: 1, percent: 50 });
+  });
+
+  it('leaves the percent to the work on the phone, known or not', () => {
+    const remote = task('a', { tier: server, progress: half });
+    const onPhone = task('b', { progress: { type: 'fraction', fraction: 0.25 } });
+    expect(summarizeTasks([remote, onPhone]).percent).toBe(25);
+    expect(summarizeTasks([remote, task('c', { progress: { type: 'unknown' } })]).percent).toBeNull();
+  });
+
+  it('needs a look like any other when it fails', () => {
+    const failed = { is: 'failed', reason: { namespace: 'common', key: 'why' }, isRetryable: true } as const;
+    const summary = summarizeTasks([task('a', { tier: server, state: failed })]);
+    expect(summary).toMatchObject({ needsLookCount: 1, serverRunningCount: 0 });
   });
 });
