@@ -96,6 +96,8 @@ They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` c
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
+| `video-import` | `attempts/import-job.ts`                                                | `video-import:<start>-<count>`; Try again keeps that id  |
+| `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
 
 **`video-post`** is one row for everything the climber is posting, as in Your videos. A row that failed before a restart
 is taken over with its id, also when its first video is gone. One that went up leaves its row until the app closes.
@@ -141,6 +143,49 @@ list isn't there then.
 **Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
 `notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
 this changes, or the climber hears it twice.
+
+**`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
+import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
+only got a link. The engine holds the picked files themselves, so no row is saved.
+
+| The import                                              | State               | Actions                                    |
+| ------------------------------------------------------- | ------------------- | ------------------------------------------ |
+| copies                                                  | running             | `stop`: keeps what is in                   |
+| Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
+| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
+| over, every video in, or here already                   | done                | `clear`                                    |
+| Stop, here or in the review                             | stopped             | `clear`                                    |
+
+Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
+nothing: what is in stays, and the rest is still in their photos. The next import takes the place of the last row.
+
+**`cloud-download`** is a row of its own, not a phase of an import. An import copies what was picked, and when that is in
+iCloud, Photos fetches it inside the copy. This queue gets videos that are linked already, after **Get all** or **Get it
+now**, also with no import at all. Both can be on at once.
+
+| The queue                                         | State                | Actions          |
+| ------------------------------------------------- | -------------------- | ---------------- |
+| gets one, or looks for more                       | running              | `stop`           |
+| the phone hasn't said what it is connected to     | queued               | `stop`           |
+| on mobile data without a yes                      | waiting for Wi-Fi    | `stop`           |
+| no signal                                         | waiting for signal   | `stop`           |
+| nothing on its way, and the app is away           | paused by the system | `stop`           |
+| over, and some did not come                       | failed, with why     | `retry`, `clear` |
+| over, and they all came                           | done                 | `clear`          |
+| cancelled, in any place                           | stopped              | `clear`          |
+
+It has no number while **Get all** still looks for videos. `retry` never brings a yes to mobile data: the row then waits
+for Wi-Fi, and the question is in the list that its `home` opens.
+
+Both need the app open. Neither asks the system for time, and iOS cuts a download short once the app is out of sight.
+Both say `notifyOnDone: 'when-away'`, because no other notice covers them.
+
+**One video of these**, for a ring on its still: `useImportItemProgress(archive, id)` and `useCloudItemProgress(archive,
+id)` answer `{ look, progress }`, or null. A video of an import that isn't in yet has the id `importSlotId(slot)`, and
+after that the one of its clip. The pure half is `adapters/item-progress.ts`. No grid draws it yet.
+
+An engine that does one run at a time, keeps no times and forgets a run at its end can use `oneRow` (`one-row.ts`).
 
 ## Jobs on the server
 

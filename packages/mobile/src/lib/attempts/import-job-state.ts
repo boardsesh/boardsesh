@@ -68,16 +68,27 @@ export function showImport(next: ImportJob | null) {
   job = next;
   listeners.forEach((listener) => listener());
 }
-const subscribe = (listener: () => void) => {
+export const subscribeImport = (listener: () => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 };
 export const importJob = () => job;
+
+const completeListeners = new Set<(landed: number) => void>();
+/** Every video came in. The job is gone right after, as it is after Stop, so only this tells the two apart. */
+export const onImportComplete = (listener: (landed: number) => void) => {
+  completeListeners.add(listener);
+  return () => {
+    completeListeners.delete(listener);
+  };
+};
+export const tellImportComplete = (landed: number) => completeListeners.forEach((listener) => listener(landed));
+
 /** The import that belongs to this library, on any screen. */
 export function useImportJob(archive: ImportArchive | null) {
-  const current = useSyncExternalStore(subscribe, importJob, () => null);
+  const current = useSyncExternalStore(subscribeImport, importJob, () => null);
   return current && current.archive === archive ? current : null;
 }
 export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
