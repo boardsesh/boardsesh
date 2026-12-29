@@ -16,6 +16,7 @@ const { native } = vi.hoisted(() => ({
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
 
 import { readTurns } from '../read-ending';
+import { isPhoneNeeded } from '../scan-rests';
 
 const clip = { id: 'a', durationMs: 90_000 } as ReviewClip;
 const archive = { current: () => true, key: 'owner', uri: () => 'file:///movie.mp4' } as unknown as Archive;
@@ -52,5 +53,29 @@ describe('Find tries with the app moving', () => {
     native.reviewTurns.mockResolvedValueOnce({ ...reading, durationMs: clip.durationMs - 2 });
     const scan = await readTurns(archive, clip, new AbortController().signal);
     expect(scan?.breaks).toBe('failed');
+  });
+
+  it('makes the check of how videos end rest before it takes the reader, and lets it go on after', async () => {
+    const rests: boolean[] = [];
+    native.reserveEnding.mockImplementationOnce(() => {
+      rests.push(isPhoneNeeded());
+      return 'token';
+    });
+    native.reviewTurns.mockImplementationOnce(async () => {
+      rests.push(isPhoneNeeded());
+      throw new Error('codec');
+    });
+    await expect(readTurns(archive, clip, new AbortController().signal)).rejects.toThrow('codec');
+    expect([...rests, isPhoneNeeded()]).toEqual([true, true, false]);
+  });
+
+  it('lets that check go on after a Cancel that the phone never answers', async () => {
+    native.reviewTurns.mockReturnValueOnce(new Promise(() => {}));
+    const stopping = new AbortController();
+    void readTurns(archive, clip, stopping.signal);
+    await vi.waitFor(() => expect(native.reviewTurns).toHaveBeenCalled());
+    expect(isPhoneNeeded()).toBe(true);
+    stopping.abort();
+    expect(isPhoneNeeded()).toBe(false);
   });
 });

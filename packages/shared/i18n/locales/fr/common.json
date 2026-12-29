@@ -6,6 +6,9 @@
     "mustBeSignedIn": "Vous devez être connecté"
   },
   "mobile": {
+    "bottomActionBar": {
+      "suggested": "suggestion"
+    },
     "shortLink": {
       "title": "Lien partagé",
       "unavailable": "Ce lien n’est plus disponible."
@@ -1695,6 +1698,11 @@
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
     "findingHolds": "Recherche des prises sur le Spraywall",
     "dataExport": "Préparation des données {{board}}",
+    "compareExport": "Création de la vidéo",
+    "reelExport": "Création de la vidéo pour Instagram",
+    "findingTries": "Recherche des pauses entre les essais",
+    "addingClips": "Ajout des extraits",
+    "photoUpload": "Transfert de la photo du Spraywall",
     "boardDownload": "Téléchargement de {{board}}",
     "boardDownloadUnnamed": "Téléchargement de ta board",
     "boardDownloaded": "Board téléchargée",

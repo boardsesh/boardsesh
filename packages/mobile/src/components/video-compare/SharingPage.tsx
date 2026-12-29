@@ -3,8 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { announceQueued } from '../../lib/announce-queued';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
+import type { Comparison } from '../../lib/video-compare/comparison';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
+import { CompareExportPage } from './CompareExportPage';
 import { ComparePage } from './ComparePage';
 import type { CompareTopBarProps } from './CompareTopBar';
 import { CompareText } from './CompareText';
@@ -13,7 +16,8 @@ import type { StandingPictures } from './make-shared-video';
 import { ShareArt } from './ShareArt';
 import type { MakingVideo } from './use-share-comparison';
 
-type SharingPageProps = Omit<CompareTopBarProps, 'menu' | 'share'> & {
+export type SharingPageProps = Omit<CompareTopBarProps, 'menu' | 'share'> & {
+  comparison: Pick<Comparison, 'owner' | 'id' | 'videos'>;
   making: MakingVideo;
   percent: number;
   onStanding: (pictures: StandingPictures) => void;
@@ -21,7 +25,11 @@ type SharingPageProps = Omit<CompareTopBarProps, 'menu' | 'share'> & {
 };
 
 /** In place of the videos while one is made of them. */
-export function SharingPage({ making, percent, onStanding, onCancel, ...bar }: SharingPageProps) {
+export function SharingPage(props: SharingPageProps) {
+  return isLongTasksOn() ? <CompareExportPage {...props} /> : <MakingPage {...props} />;
+}
+
+function MakingPage({ comparison: _comparison, making, percent, onStanding, onCancel, ...bar }: SharingPageProps) {
   const { t } = useTranslation('video');
   const { plan, words, go } = making;
   // iOS stops the work when the phone locks.

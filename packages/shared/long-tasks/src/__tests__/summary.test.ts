@@ -44,6 +44,15 @@ describe('what the summary says', () => {
     });
   });
 
+  it('leaves out a failure that its own screen shows, and no other', () => {
+    const failed = { is: 'failed', reason: words('x'), isRetryable: true } as const;
+    const tier = { is: 'needs-app-open' } as const;
+    const shown = task('a', { tier, ownsFailure: true, state: failed });
+    expect(summarizeTasks([shown])).toEqual(summarizeTasks([]));
+    expect(summarizeTasks([task('b', { tier, state: failed })])).toMatchObject({ needsLookCount: 1, worst: 'failed' });
+    expect(summarizeTasks([task('c', { tier, ownsFailure: true })]).runningCount).toBe(1);
+  });
+
   it.each([
     { is: 'failed', reason: words('x'), isRetryable: true },
     { is: 'stopped' },
