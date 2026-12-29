@@ -41,7 +41,7 @@ import { RunGrid } from './RunGrid';
 import { useRefusalWords } from './use-done';
 import { useAskRunQuestion } from './use-run-questions';
 import { VideoStrip } from './VideoStrip';
-import { WorkingView } from './WorkingStep';
+import { useHoldUp, WorkingView } from './WorkingStep';
 
 // Every state of the import, on the real views. A spray wall photo stands in for each video.
 
@@ -107,6 +107,7 @@ function Working({ archive, run, task, notice, question }: WorkingProps) {
   const { t } = useTranslation('video');
   const ask = useAskRunQuestion();
   const record: TaskRecord = { ...importRunFacts(run, { ...around, ...task }), owner: 'story', updatedAt: 1 };
+  const holdUp = useHoldUp(record);
   const hasFailed = run.phase === 'failed';
   useEffect(() => {
     if (question) {
@@ -115,7 +116,7 @@ function Working({ archive, run, task, notice, question }: WorkingProps) {
   }, [ask, question]);
   return (
     <WorkingView
-      notice={notice ? t('wizard.working.running') : null}
+      notice={notice ? t('wizard.working.running') : holdUp}
       onStop={hasFailed ? null : noop}
       onRetry={hasFailed && task?.canRetry ? noop : null}
       onClose={noop}

@@ -1,7 +1,8 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useTaskActions } from '../../lib/long-tasks/hooks';
+import { useTask, useTaskActions } from '../../lib/long-tasks/hooks';
+import type { TaskRecord } from '@boardsesh/long-tasks';
 import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
 import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
 import { idsOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
@@ -12,6 +13,7 @@ import { spacing } from '../../theme/tokens';
 import { AppMenu } from '../AppMenu';
 import { SheetTopBar } from '../SheetTopBar';
 import { TaskPage } from '../task-progress/TaskPage';
+import { useTaskWords } from '../task-progress/task-words';
 import { Text } from '../Text';
 import { AttemptStill } from '../attempts/AttemptStill';
 import { reviewStill } from '../attempts/review-still';
@@ -73,6 +75,12 @@ export function WorkingView({ notice, onStop, onRetry, onClose, children }: View
   );
 }
 
+/** Why nothing happens at the moment, or why nothing came in. Null while it is at work. */
+export function useHoldUp(record: TaskRecord | undefined): string | null {
+  const words = useTaskWords();
+  return record && ['waiting', 'paused', 'failed'].includes(record.state.is) ? (words.status(record) ?? null) : null;
+}
+
 type Props = {
   archive: Archive;
   run: ImportRun;
@@ -121,11 +129,12 @@ export function WorkingStep({ archive, run, waiting, notice, onClose }: Props) {
     }
   };
   const { retry } = useTaskActions(runTaskId(run));
+  const holdUp = useHoldUp(useTask(runTaskId(run)));
   const hasFailed = run.phase === 'failed';
   const hero = useMemo(() => <RunGrid items={items} renderStill={renderStill} />, [items, renderStill]);
   return (
     <WorkingView
-      notice={notice}
+      notice={notice ?? holdUp}
       onStop={hasFailed ? null : () => void stop()}
       onRetry={hasFailed && retry ? retry : null}
       onClose={onClose}

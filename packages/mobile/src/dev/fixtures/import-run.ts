@@ -62,9 +62,9 @@ const filed = (video: Attempt, loggedAt: number, isDoubted = false) => {
 const FILED = [
   filed(attempt('video-0', 0, 'try', at(18, 21)), at(18, 28)),
   filed(attempt('video-1', 0, 'try', at(18, 24)), at(18, 28)),
-  filed(attempt('video-2', 0, 'send', at(18, 27)), at(18, 28)),
+  filed(attempt('video-2', 0, 'send', at(18, 27)), at(18, 28), true),
   filed(attempt('video-3', 1, 'try', at(18, 44)), at(18, 52)),
-  filed(attempt('video-4', 1, 'send', at(18, 50)), at(18, 52), true),
+  filed(attempt('video-4', 1, 'send', at(18, 50)), at(18, 52)),
   filed(attempt('video-5', 2, 'try', at(19, 2)), at(19, 9)),
   filed(attempt('video-6', 2, 'send', at(19, 8)), at(19, 9)),
 ];

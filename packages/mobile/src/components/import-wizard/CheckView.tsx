@@ -139,5 +139,5 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   answers: { gap: spacing[3], paddingHorizontal: spacing[4], paddingTop: spacing[4] },
   middle: { flexGrow: 1, justifyContent: 'center' },
-  source: { textAlign: 'center' },
+  source: { width: '100%', textAlign: 'center' },
 });

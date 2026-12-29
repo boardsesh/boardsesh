@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LibraryAccess } from '../../../modules/video-intake/src/library-contract';
 import { openAppSettings } from '../../lib/open-app-settings';
@@ -63,9 +63,11 @@ export function PickIntroView({ isOff, isBusy, problem, onSettings, onPick, onCl
           </Text>
         ) : null}
         {onSettings ? (
-          <InsetGroupedList separatorInset="gutter">
-            <InsetGroupedActionRow label={t('linked.openSettings')} onPress={onSettings} disabled={isBusy} />
-          </InsetGroupedList>
+          <View style={styles.settings}>
+            <InsetGroupedList separatorInset="gutter">
+              <InsetGroupedActionRow label={t('linked.openSettings')} onPress={onSettings} disabled={isBusy} />
+            </InsetGroupedList>
+          </View>
         ) : null}
       </ScrollView>
     </>
@@ -115,4 +117,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[8],
   },
   centred: { textAlign: 'center' },
+  settings: { alignSelf: 'stretch' },
 });
