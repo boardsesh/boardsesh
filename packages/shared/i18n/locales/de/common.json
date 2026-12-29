@@ -1139,6 +1139,8 @@
         "andMore": "{{title}} und {{count}} weitere",
         "needsLookDetail": "Tippe, um den Grund zu sehen.",
         "finished": "Fertig",
+        "stopped_one": "{{count}} Aufgabe gestoppt",
+        "stopped_other": "{{count}} Aufgaben gestoppt",
         "needsLook_one": "{{count}} Aufgabe zum Ansehen",
         "needsLook_other": "{{count}} Aufgaben zum Ansehen"
       },

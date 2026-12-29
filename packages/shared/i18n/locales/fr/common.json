@@ -1139,6 +1139,8 @@
         "andMore": "{{title}} et {{count}} de plus",
         "needsLookDetail": "Touche pour voir pourquoi.",
         "finished": "Terminé",
+        "stopped_one": "{{count}} tâche arrêtée",
+        "stopped_other": "{{count}} tâches arrêtées",
         "needsLook_one": "{{count}} tâche à vérifier",
         "needsLook_other": "{{count}} tâches à vérifier"
       },

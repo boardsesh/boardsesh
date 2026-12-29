@@ -73,14 +73,17 @@ Views render only: what a row says and which button it has come from pure functi
 - **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
   tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one. One
   that offers `askBeforeClear` is left for the climber.
-- **A row** has one button. Stop and Clear are also a trailing swipe, a hold menu and screen reader actions, so a failed
-  row is dismissed with a gesture they can see. Where an action offers `askBeforeClear`, Clear asks in a dialog and
+- **A row** has one button. Where the button does something else (Pause, Resume, Try again), Stop or Clear is also a
+  trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
 - **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
-  wins over progress. With the flag on, the Profile tab's posting dot is gone.
+  wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
+  the spoken count (it still warns when it fails); Home's row and the sheet show it. A task the climber stopped
+  themselves gets no "!" and no warning on Home, only "1 task stopped". With the flag on, the Profile tab's posting
+  dot is gone.
 - **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
   haptic plays when work the climber asked for finishes with the app in front.
 
@@ -377,8 +380,8 @@ What to get right:
 
 - **The title starts with a verb**: "Downloading Kilter Board Original 12 x 12", never the board's name alone. A row is
   read on its own, in the sheet, on Home and on the system card.
-- **A failed or stopped task offers `clear`.** It is the row's swipe and hold menu "Clear": without it the climber
-  cannot dismiss the row.
+- **A failed or stopped task offers `clear`.** It is the row's "Clear", on its button or its swipe: without it the
+  climber cannot dismiss the row.
 - **One success tap, not two.** The shared haptic taps when a `user` task turns `done` in front of the climber. An engine
   that already taps on success (as `components/video-post/use-reel-link-sheet.tsx` does when a link is added) sets
   `ownsSuccessTap: true` on its records.

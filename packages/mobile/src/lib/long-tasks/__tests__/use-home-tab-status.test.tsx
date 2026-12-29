@@ -73,6 +73,27 @@ describe('what draws again', () => {
     });
   });
 
+  it('is plain after their own Stop, with no closing ring', () => {
+    const { result } = renderStatus();
+    tick(() => longTasks.upsert(at('one', 0.6)));
+    tick(() => longTasks.upsert(task('one', { state: { is: 'stopped' } })));
+    expect(result.current).toEqual({ indicator: { kind: 'none' } });
+  });
+
+  it('ignores a server job, and speaks only what the phone is doing', () => {
+    const tier = { is: 'keeps-going', via: 'server' } as const;
+    const { result } = renderStatus();
+    tick(() => longTasks.upsert(task('server', { tier })));
+    expect(result.current).toEqual({ indicator: { kind: 'none' } });
+    tick(() => longTasks.upsert(at('phone', 0.3)));
+    expect(result.current).toEqual({
+      indicator: { kind: 'ring', step: 25 },
+      spoken: 'mobile.longTasks.tab.running|Home|1',
+    });
+    tick(() => longTasks.upsert(task('server', { tier, state: failed('x').state })));
+    expect(result.current.indicator).toEqual({ kind: 'attention' });
+  });
+
   it('counts what waits when nothing runs', () => {
     const { result } = renderStatus();
     tick(() => longTasks.upsert(task('one', { state: { is: 'waiting', reason: 'wifi' } })));

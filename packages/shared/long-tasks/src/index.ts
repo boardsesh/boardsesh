@@ -13,7 +13,7 @@ export {
 } from './background';
 export { shouldNotify, SUCCESS_NOTICE_FLOOR_MS, type NotifyQuestion } from './notify';
 export { taskSection, type TaskSection } from './sections';
-export type { TaskSummary } from './summary';
+export { EMPTY_SUMMARY, type TaskSummary } from './summary';
 export { createTaskRegistry, SUMMARY_INTERVAL_MS, type TaskRegistry, type TaskRegistryOptions } from './registry';
 export {
   taskActionObject,
@@ -37,6 +37,8 @@ export {
   homeRow,
   homeTabIndicator,
   ringStep,
+  warningCount,
+  tabCounts,
   taskListItems,
   type HomeRow,
   type HomeTabIndicator,

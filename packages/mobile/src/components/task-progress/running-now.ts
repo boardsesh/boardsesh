@@ -52,6 +52,15 @@ export function describeRunningNow(
         look: 'failed',
         progress: null,
       };
+    case 'stopped':
+      return {
+        kind: row.kind,
+        title: t('mobile.longTasks.row.stopped', { count: row.count }),
+        label: t('mobile.longTasks.status.stopped'),
+        count: row.count,
+        look: 'stopped',
+        progress: null,
+      };
     case 'active': {
       if (!lead) {
         return null;

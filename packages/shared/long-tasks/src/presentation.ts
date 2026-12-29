@@ -130,12 +130,12 @@ export function taskRowActions(record: TaskRecord, offered: TaskActions): TaskRo
 export type TaskDismissAction = 'stop' | 'clear';
 
 /**
- * The ways to get rid of a task that the row offers: its swipe, its hold menu and its screen reader actions. Taken
- * from the row's own two, so they never offer what the row wouldn't.
+ * What a row's swipe, hold menu and screen reader actions offer: Stop or Clear where its button doesn't already do
+ * that. A row whose one action is the button has no swipe.
  */
 export function taskDismissActions(record: TaskRecord, offered: TaskActions): readonly TaskDismissAction[] {
-  const { primary, secondary } = taskRowActions(record, offered);
-  return [primary, secondary].filter((name): name is TaskDismissAction => name === 'stop' || name === 'clear');
+  const { secondary } = taskRowActions(record, offered);
+  return secondary === 'stop' || secondary === 'clear' ? [secondary] : [];
 }
 
 export type TaskActionObject = 'posting' | 'download' | 'import' | 'export' | 'check' | 'upload' | 'install';

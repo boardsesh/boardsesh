@@ -1139,6 +1139,8 @@
         "andMore": "{{title}} and {{count}} more",
         "needsLookDetail": "Tap to see why.",
         "finished": "Finished",
+        "stopped_one": "{{count}} task stopped",
+        "stopped_other": "{{count}} tasks stopped",
         "needsLook_one": "{{count}} task needs a look",
         "needsLook_other": "{{count}} tasks need a look"
       },

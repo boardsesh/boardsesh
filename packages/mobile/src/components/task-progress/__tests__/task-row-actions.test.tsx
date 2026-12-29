@@ -65,7 +65,11 @@ vi.mock('../TaskRowArt', () => ({ TaskRowArt: () => null }));
 vi.mock('../ProgressTrack', () => ({ ProgressTrack: () => null }));
 vi.mock('../../Text', () => ({ Text: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../ChromeIconButton', () => ({ useChromeIconButtonSize: () => 44, ChromeIconButton: () => null }));
+vi.mock('../../ChromeIconButton', () => ({
+  useChromeIconButtonSize: () => 44,
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) =>
+    createElement('button', { 'data-testid': 'row-button', onClick: onPress }, accessibilityLabel),
+}));
 
 import { TaskRow } from '../TaskRow';
 
@@ -133,7 +137,7 @@ describe('getting rid of a failed row', () => {
 
   it('asks first when clearing would throw work away: no leaves the row, yes clears it', async () => {
     const clear = vi.fn();
-    ctrl.actions = { clear, askBeforeClear: () => ({ namespace: 'common', key: 'lose' }) };
+    ctrl.actions = { retry: vi.fn(), clear, askBeforeClear: () => ({ namespace: 'common', key: 'lose' }) };
     ctrl.confirm.mockResolvedValueOnce(false);
     const { getByTestId } = render(<TaskRow id={record.id} />);
     fireEvent.click(getByTestId('swipe-clear'));
@@ -143,5 +147,16 @@ describe('getting rid of a failed row', () => {
     fireEvent.click(getByTestId('swipe-clear'));
     await Promise.resolve();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it('has no swipe or menu when the button is the one action, and it still asks', async () => {
+    const clear = vi.fn();
+    ctrl.actions = { clear, askBeforeClear: () => ({ namespace: 'common', key: 'lose' }) };
+    const { container, getByTestId, queryByTestId } = render(<TaskRow id={record.id} />);
+    expect(queryByTestId('swipe-clear')).toBeNull();
+    expect(container.querySelector('[data-menu]')).toBeNull();
+    fireEvent.click(getByTestId('row-button'));
+    await Promise.resolve();
+    expect([ctrl.confirm.mock.calls.length, clear.mock.calls.length]).toEqual([1, 1]);
   });
 });
