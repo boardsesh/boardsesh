@@ -16,6 +16,8 @@ The phone ranks up to four small previews by detail. It checks the sharpest mome
 
 The [registration model](registration/README.md) predicts coordinates for patches of the selected layout. A single perspective transform must explain the patches across the board. Local contrast refines that transform, using only regions with installed holds. A competing row, column or staggered half step can veto automatic acceptance. The scanner and the editor then share the exact same still.
 
+When a distant board is hard to place, the phone can [look closer once](registration/README.md#distant-boards) on each unsuccessful frame. Compare recovered grids separately from the originals. Record how often the extra pass changes which moment wins, and how much time it adds on a phone. The closer view is temporary. A recovered grid opens over the full video frame for the climber to check.
+
 The model includes Kilter Original and Homewall, Tension Original and both Tension 2 layouts, MoonBoard layouts 2–7, Decoy Dungeon Trainer and Grasshopper 2020. Decoy Dungeon Trainer, Tension 2 Spray and Mini MoonBoard 2020 always ask the climber to check the rings. They had too few strong matches or too many disagreements in calibration. For the other layouts without trained profiles the phone can suggest an editable grid when it sees four panel edges and enough contrast at the selected holds. An edge match always needs review. The offline HTML lab below uses manual references.
 
 ## Try a photo offline
