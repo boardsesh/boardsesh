@@ -97,7 +97,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       record.count('matching', { done: 0, total: landed.size });
       const { session, now } = record;
       const found = now.preset
-        ? { match: await applyPreset(record, landed, now.preset), isReduced: false }
+        ? { match: await applyPreset(record, landed, now.preset), isReduced: false, isOffline: false }
         : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
       if (!isOurs() || !found) {
         return;
@@ -110,14 +110,17 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       return;
     }
     // The videos are in the library all the same, and wait there for a climb.
-    record.show({ match: unmatched({ isLogbookKnown: true, sure: new Set(), needLook: landed }) });
+    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook: landed });
+    record.show({ match, isReduced: false, isOffline: false });
   }
   if (record.cloud) {
     showCloud(record, record.cloud);
   }
   record.end();
-  if (record.now.isReduced && landed.size && bridgeFor(archive)) {
-    // It came while this was being matched without it.
+  const { isReduced, isOffline } = record.now;
+  const canBeKnown = (!isReduced || bridgeFor(archive) !== null) && (!isOffline || !ports.match.isOffline());
+  if ((isReduced || isOffline) && landed.size && canBeKnown) {
+    // What was missing came while this was being matched without it.
     void finishRun(record, ports, 'matching');
   }
 }

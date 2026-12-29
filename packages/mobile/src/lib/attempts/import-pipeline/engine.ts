@@ -12,7 +12,7 @@ import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
 import {
   idsOf,
-  isLive,
+  isBringingIn,
   isWorking,
   type ImportRun,
   type OpenPicked,
@@ -25,6 +25,9 @@ export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'o
 /** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
 export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
 
+/** After a restart no pick is open any more. */
+const nothingOpen = () => {};
+
 /** One import at a time, outside React. It goes on whatever screen the climber is on, as long as the app runs. */
 export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
@@ -33,11 +36,13 @@ export function createImportPipeline(ports: PipelinePorts) {
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
   let isClaiming = false;
+  /** While the picker is open: gives the run from before its place back. */
+  let closePicking: (() => void) | null = null;
   let resuming: Promise<ResumeOutcome> | null = null;
 
   const tell = () => {
     // First, so that nobody who hears about it starts another import.
-    if (live && isLive(live.now.phase) && !live.isRetired) {
+    if (live && isBringingIn(live.now.phase) && !live.isRetired) {
       claimImports(live.claim);
       isClaiming = true;
     } else if (isClaiming) {
@@ -131,6 +136,9 @@ export function createImportPipeline(ports: PipelinePorts) {
     // Backing out of the picker leaves the last run as it was.
     const before = live;
     const putBack = () => {
+      if (closePicking === putBack) {
+        closePicking = null;
+      }
       record.retire();
       if (live === record) {
         put(before?.archive.current() ? before : null);
@@ -139,6 +147,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         void resume();
       }
     };
+    closePicking = putBack;
     put(record);
     try {
       const outcome = await bringPicked(record, open, ports.roomLeft, {
@@ -183,14 +192,15 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
     const record = live;
     const { phase } = record.now;
-    if (phase === 'picking') {
-      // `start` puts back what was there before.
-      record.retire();
-    } else {
+    if (phase !== 'picking') {
       halt(record);
     }
     if (record.importing) {
       stopOwnImport(record.importing);
+    }
+    if (phase === 'picking') {
+      // The phone can take a while to close its picker, and nobody waits for that.
+      closePicking?.();
     }
   }
 
@@ -222,9 +232,10 @@ export function createImportPipeline(ports: PipelinePorts) {
       return reopen ? reopen(archive, assetIds) : null;
     };
     if (held.length) {
-      record.hold({ places: held, bytes: null, open: reopened(held), release: () => {} });
+      record.hold({ places: held, bytes: null, open: reopened(held), release: nothingOpen });
     }
-    if (reload.length && (await bringCopies(record, reload, reopened(reload), endsOf(record)))) {
+    const again = { places: reload, open: reopened(reload), release: nothingOpen };
+    if (reload.length && (await bringCopies(record, again, endsOf(record)))) {
       return 'resumed';
     }
     void carryOn(record);
@@ -278,7 +289,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     } else if (reply.about === 'copies') {
       const held = record.takeHeld(reply.answer === 'copy' ? 'unlanded' : 'left-out');
       if (held && reply.answer === 'copy') {
-        if (!(await bringCopies(record, held.places, held.open, endsOf(record)))) {
+        if (!(await bringCopies(record, held, endsOf(record)))) {
           await carryOn(record);
         }
         return;

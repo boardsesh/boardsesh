@@ -19,8 +19,8 @@ export const runPhases = [...workPhases, 'waiting', 'ready', 'needs-look', 'fail
 export type RunPhase = (typeof runPhases)[number];
 
 export const isWorking = (phase: RunPhase) => workPhases.some((one) => one === phase);
-/** It still goes on, by itself or once it has its answer. Nobody else brings in videos then. */
-export const isLive = (phase: RunPhase) => isWorking(phase) || phase === 'waiting';
+/** Nobody else brings in videos then. A run that matches or waits is in nobody's way, and can last for days. */
+export const isBringingIn = (phase: RunPhase) => isWorking(phase) && phase !== 'matching';
 
 /** Why a video was copied that nobody asked to copy. */
 export const copyCauses = ['access', 'room', 'cloud', 'unsupported'] as const;
@@ -65,7 +65,7 @@ export type PipelineAnswer =
 export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' };
 
 export type RunMatch = MatchResult & {
-  /** All of the logbook that can be read was. Without it nothing is `sure`, and the matches are only good to show. */
+  /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */
   isLogbookKnown: boolean;
   sure: ReadonlySet<string>;
   needLook: ReadonlySet<string>;
@@ -99,6 +99,11 @@ export type ImportRun = {
   match: RunMatch | null;
   /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
   isReduced: boolean;
+  /**
+   * `match` was made offline, so logs that were made or deleted on another device can be missing from it. It is good to
+   * show, and nothing is `sure`. The run waits for the signal and matches again.
+   */
+  isOffline: boolean;
   sessionId: string | null;
   preset: ClimbPreset | null;
 };

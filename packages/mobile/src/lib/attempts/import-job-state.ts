@@ -88,7 +88,7 @@ export const importJob = () => job;
 
 type Claim = { archive: Pick<ImportArchive, 'current'>; run: symbol };
 let claim: Claim | null = null;
-/** For as long as an import pipeline is at work, also between its copies, nobody else brings in videos. */
+/** While an import pipeline brings in videos, also between its copies, nobody else does. Not while it matches or waits. */
 export const claimImports = (next: Claim | null) => {
   claim = next;
 };

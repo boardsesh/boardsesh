@@ -6,7 +6,7 @@ import type { ReviewClip } from '../review';
 import type { ReviewSession } from '../review-session';
 import { backfillWallHistory } from '../wall-backfill';
 import { bridgeFor, type PipelineBridge } from './bridge';
-import { unmatched, type RunMatch } from './state';
+import { unmatched, type ImportRun, type RunMatch } from './state';
 
 /** A read that fails is tried again after each of these. Then the run waits for the signal, or for the app. */
 export const matchRetryMs = [1_000, 3_000, 10_000] as const;
@@ -74,9 +74,12 @@ async function askWall(archive: Archive, isWanted: () => boolean) {
 /**
  * Null when nobody wants it any more. A logbook that could not be read is not an empty one, so nothing is sure and
  * `isLogbookKnown` is false. The same without the app's providers (`isReduced`): they know which logs are being
- * deleted, and read the newest ones.
+ * deleted, and read the newest ones. And the same offline (`isOffline`), where only the server knows what changed on
+ * another device.
  */
-export async function matchRun(matching: Matching): Promise<{ match: RunMatch; isReduced: boolean } | null> {
+export async function matchRun(
+  matching: Matching,
+): Promise<(Pick<ImportRun, 'isReduced' | 'isOffline'> & { match: RunMatch }) | null> {
   const { archive, ports, ids, isWanted } = matching;
   if (!ports.isOffline()) {
     await askWall(archive, isWanted);
@@ -85,23 +88,24 @@ export async function matchRun(matching: Matching): Promise<{ match: RunMatch; i
     const clips = await archive.reviewClips().catch(() => null);
     const bridge = bridgeFor(archive);
     const isReduced = bridge === null;
+    const isOffline = ports.isOffline();
     const inputs = clips && isWanted() ? await loadMatchInputs(readersFor(matching, bridge, clips)) : null;
     if (!isWanted()) {
       break;
     }
-    const isKnown = !isReduced && inputs !== null && inputs.since !== Infinity && !inputs.failed?.length;
-    // Trying again doesn't bring the providers. The run hears it when they are here.
-    if (!isKnown && !isReduced && attempt < matchRetryMs.length) {
+    const isKnown = !isReduced && !isOffline && inputs !== null && inputs.since !== Infinity && !inputs.failed?.length;
+    // Trying again brings neither the providers nor the signal. The run hears it when they are here.
+    if (!isKnown && !isReduced && !isOffline && attempt < matchRetryMs.length) {
       await pause(matchRetryMs[attempt]);
       continue;
     }
     if (!clips || !inputs) {
-      return { match: unmatched({ isLogbookKnown: false, sure: new Set(), needLook: ids }), isReduced };
+      return { match: unmatched({ isLogbookKnown: false, sure: new Set(), needLook: ids }), isReduced, isOffline };
     }
     const match = matchClips(inputs, clips);
     const { sure, needLook } = divide(clips, ids, match);
     const known = isKnown ? { sure, needLook } : { sure: new Set<string>(), needLook: new Set([...sure, ...needLook]) };
-    return { match: { ...match, isLogbookKnown: isKnown, ...known }, isReduced };
+    return { match: { ...match, isLogbookKnown: isKnown, ...known }, isReduced, isOffline };
   }
   return null;
 }

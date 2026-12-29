@@ -83,6 +83,7 @@ export class RunRecord {
       waitingFor: null,
       match: null,
       isReduced: false,
+      isOffline: false,
       sessionId: opened?.id ?? null,
       preset: preset ?? null,
     };

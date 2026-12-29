@@ -1,5 +1,5 @@
 import { startImport } from '../import-job';
-import { importJob, subscribeImport, type ImportOwner, type Intake, type IntakeItem } from '../import-job-state';
+import { importJob, isImportBusy, subscribeImport, type ImportOwner, type IntakeItem } from '../import-job-state';
 import { mostCopies } from '../link-picked';
 import { answerLinks } from './link-answers';
 import type { HeldCopies, RunRecord } from './run-record';
@@ -120,14 +120,44 @@ export async function bringPicked(
   return outcome;
 }
 
+/** The review may be bringing in videos of its own, or have its picker open. Nobody else starts any meanwhile. */
+async function untilFree(record: RunRecord) {
+  while (isImportBusy() && !record.isRetired) {
+    const { leaveCopies } = record;
+    await new Promise<void>((resolve) => {
+      const go = () => {
+        stop();
+        record.leaveCopies = leaveCopies;
+        resolve();
+      };
+      const stop = subscribeImport(() => {
+        if (!isImportBusy()) {
+          go();
+        }
+      });
+      record.leaveCopies = () => {
+        leaveCopies?.();
+        go();
+      };
+    });
+  }
+}
+
 /** The copies at these places: after a yes, or by the phone's ids after a restart. False when none of them started. */
 export async function bringCopies(
   record: RunRecord,
-  places: readonly number[],
-  open: () => Promise<Intake | null>,
+  { places, open, release }: Pick<HeldCopies, 'places' | 'open' | 'release'>,
   ends: Ends,
 ) {
   const { archive, session } = record;
+  record.takeTurn();
+  // From here on the review can't start another one.
+  record.enter('copying');
+  await untilFree(record);
+  if (record.isRetired) {
+    release();
+    return true;
+  }
   record.takeTurn();
   record.enter('copying');
   record.count('copying', { done: 0, total: places.length });
@@ -136,6 +166,9 @@ export async function bringCopies(
     owner,
     onSettled: settleIn(record, places),
   }).catch(() => 'dismissed' as const);
+  if (outcome !== 'started') {
+    release();
+  }
   if (record.isRetired) {
     return true;
   }
