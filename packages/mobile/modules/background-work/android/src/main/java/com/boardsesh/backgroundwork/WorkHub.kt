@@ -1,5 +1,6 @@
 package com.boardsesh.backgroundwork
 
+import android.app.ActivityManager
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -16,12 +17,13 @@ import expo.modules.kotlin.Promise
 import java.lang.ref.WeakReference
 
 private const val TAG = "BackgroundWork"
-/** The system starts a user-initiated job at once when it can. One that hasn't started by then is taken back. */
+/** The system starts a job or a service at once when it can. One that hasn't started by then is taken back. */
 private const val START_TIMEOUT_MS = 5_000L
 /**
- * How long JavaScript has to save how far it got after the system stopped the job. The job is over by then (`onStopJob`
- * returns at once): its network is gone and the process may be frozen or ended, so listeners may only write to the phone.
- * Half a second, the same as on iOS, so work has one rule to follow. Unmeasured: how long the process really has.
+ * How long JavaScript has to save how far it got after the system stopped the last keeper. A job is over by then
+ * (`onStopJob` returns at once): its network is gone and the process may be frozen or ended, so listeners may only write
+ * to the phone. A service whose time is up must be gone within a few seconds. Half a second, the same as on iOS, so work
+ * has one rule to follow. Unmeasured: how long the process really has.
  */
 private const val FLUSH_WINDOW_MS = 500L
 /** Our jobs' own namespace, so their ids never meet the ids of WorkManager or expo-notifications. */
@@ -29,25 +31,23 @@ private const val JOB_NAMESPACE = "boardsesh.background-work"
 /** What any network can move soon, so a large post is not held back for a better one (`setMinimumNetworkChunkBytes`). */
 private const val SMALLEST_CHUNK_BYTES = 1L shl 20
 
-/** A job the system started, with what it needs to show its notification and to say it is done. */
-internal class RunningJob(val service: JobService, val params: JobParameters) {
-    /** What keeps JavaScript's timers going while it runs. Main thread only. */
-    var timers: JsTimers.Held? = null
-}
-
 /**
- * Where the module and the job service meet. There is one of each per process, and the system creates the service on
- * its own, so they find each other here. The ledger decides; this only carries out what it says, outside the lock.
+ * Where the module and the two services meet: the transfer job's and the foreground service. There is one of each per
+ * process, and the system creates the services on its own, so they find each other here. The ledger decides which of
+ * them runs and when one hands over to the other; this only carries out what it says, outside the lock.
  */
 internal object WorkHub {
     private val lock = Any()
     private val main = Handler(Looper.getMainLooper())
 
     /** Guarded by `lock`. Numbered from the clock: see `WorkLedger`. */
-    private val ledger = WorkLedger<RunningJob>(firstId = ((System.currentTimeMillis() / 1000) % 1_000_000_000).toInt())
+    private val ledger = WorkLedger<Running>(firstId = ((System.currentTimeMillis() / 1000) % 1_000_000_000).toInt())
 
-    /** Guarded by `lock`. Who waits for each job to start. */
+    /** Guarded by `lock`. Who waits for each task to start. */
     private val waiters = mutableMapOf<Int, MutableList<Promise>>()
+
+    /** What the work sends in all, below 0 while nobody knows yet. A job is told when it is scheduled. */
+    @Volatile private var totalBytes = WorkLedger.UNKNOWN_BYTES
     @Volatile private var module = WeakReference<BackgroundWorkModule>(null)
 
     val isRunning: Boolean
@@ -61,8 +61,17 @@ internal object WorkHub {
         if (module.get() === owner) module = WeakReference(null)
     }
 
+    /** The transfer job, which needs a network. */
     fun isAvailable(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && scheduler(context)?.canRunUserInitiatedJobs() == true
+
+    /**
+     * The foreground service, on every Android version. Not when the climber restricted the app's battery use:
+     * Android then limits what it may do in the background, and work must not be promised to go on.
+     */
+    fun isLocalAvailable(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
+            context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted != true
 
     /**
      * A job the system still holds from a process that died would start this app again only to be turned down. Not
@@ -74,31 +83,26 @@ internal object WorkHub {
         safely("leftovers") { scheduler(context)?.cancelAll() }
     }
 
-    /** `totalBytes` is what the job sends, below 0 while nobody knows yet. */
-    fun begin(context: Context, card: WorkCard, channel: String?, totalBytes: Long, promise: Promise) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return promise.resolve(0)
+    /** `totalBytes` is what the work sends, below 0 while nobody knows yet. */
+    fun begin(context: Context, card: WorkCard, needs: Set<WorkNeed>, channel: String?, totalBytes: Long, promise: Promise) {
+        this.totalBytes = totalBytes
+        // Before anything starts: a notification without its channel is not shown.
+        safely("channel") { WorkChannels.ensureProgress(context, channel) }
         // The promise joins the waiters in the same breath as the ledger moves, so no answer can slip between.
-        val (step, effects) = synchronized(lock) {
-            val begun = ledger.begin(card)
-            when (val asked = begun.first) {
-                is WorkLedger.Begin.Schedule -> waiters.getOrPut(asked.id) { mutableListOf() }.add(promise)
-                is WorkLedger.Begin.Wait -> waiters.getOrPut(asked.id) { mutableListOf() }.add(promise)
-                is WorkLedger.Begin.Running -> Unit
+        val (begin, effects) = synchronized(lock) {
+            ledger.begin(card, needs).also { (begun) ->
+                if (!begun.isRunning) waiters.getOrPut(begun.id) { mutableListOf() }.add(promise)
             }
-            begun
         }
         perform(context, effects)
-        when (step) {
-            is WorkLedger.Begin.Running -> promise.resolve(step.id)
-            is WorkLedger.Begin.Wait -> Unit
-            is WorkLedger.Begin.Schedule -> schedule(context, step.id, channel, totalBytes)
-        }
+        if (begin.isRunning) promise.resolve(begin.id)
     }
 
     /** `sentBytes` below 0 says nothing new about the bytes. */
-    fun update(context: Context, fraction: Double, card: WorkCard, totalBytes: Long, sentBytes: Long) {
+    fun update(context: Context, fraction: Double, card: WorkCard, needs: Set<WorkNeed>, totalBytes: Long, sentBytes: Long) {
+        if (sentBytes >= 0) this.totalBytes = totalBytes
         val effects = synchronized(lock) {
-            val shown = ledger.update(fraction, card)
+            val shown = ledger.update(fraction, card, needs)
             if (sentBytes < 0) shown else shown + ledger.transferred(totalBytes, sentBytes)
         }
         perform(context, effects)
@@ -111,8 +115,8 @@ internal object WorkHub {
     /** From `onStartJob`, on the main thread. */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun onStart(service: JobService, params: JobParameters): Boolean {
-        val start = synchronized(lock) { ledger.launched(params.jobId, RunningJob(service, params)) }
-        perform(service, start.effects)
+        val start = synchronized(lock) { ledger.launched(Keeper.JOB, params.jobId, RunningJob(service, params)) }
+        perform(service.applicationContext, start.effects)
         return start.keep
     }
 
@@ -121,7 +125,36 @@ internal object WorkHub {
     fun onStop(service: JobService, params: JobParameters) {
         val reason = StopReason.of(params.stopReason, isHot(service))
         // The application's context: it is used again after the service is gone.
-        perform(service.applicationContext, synchronized(lock) { ledger.expired(params.jobId, reason) })
+        perform(service.applicationContext, synchronized(lock) { ledger.expired(Keeper.JOB, params.jobId, reason) })
+    }
+
+    /**
+     * From `onStartCommand`, on the main thread. The service shows its notification first, whether or not anyone still
+     * waits for it: the system ends an app that starts a foreground service and doesn't. Only then does it count.
+     */
+    fun onServiceStart(service: WorkForegroundService, startId: Int, ticket: Int) {
+        val context = service.applicationContext
+        val shown = synchronized(lock) { ledger.shown }
+        val types = ServiceTypes.of(shown.needs, Build.VERSION.SDK_INT)
+        val running = RunningService(service, startId, types)
+        val isPromoted = service.promote(WorkNotification.build(service, shown), types)
+        val (start, isHeld) = synchronized(lock) {
+            val start = if (isPromoted) {
+                ledger.launched(Keeper.SERVICE, ticket, running)
+            } else {
+                WorkLedger.Start(keep = false, effects = ledger.refused(Keeper.SERVICE, ticket))
+            }
+            start to ledger.isHeld
+        }
+        if (start.keep) service.stayAwake()
+        perform(context, start.effects)
+        if (!start.keep) service.stop(startId, keepsCard = isHeld)
+    }
+
+    /** The service's time is up, or the system took it away. Nothing when the app ended it itself. */
+    fun onServiceStop(service: WorkForegroundService) {
+        val effects = synchronized(lock) { ledger.expired(Keeper.SERVICE, service.ticket, StopReason.SYSTEM) }
+        perform(service.applicationContext, effects)
     }
 
     /** JavaScript has saved how far it got, or its moment is up. */
@@ -129,7 +162,7 @@ internal object WorkHub {
         perform(context, synchronized(lock) { ledger.flushed(id) })
     }
 
-    /** A tap on the notification's button. JavaScript decides what it does; a job that ended meanwhile hears nothing. */
+    /** A tap on the notification's button. JavaScript decides what it does; a task that ended meanwhile hears nothing. */
     fun onAction(id: Int, kind: ActionKind) {
         if (synchronized(lock) { ledger.isRunning(id) }) module.get()?.tellAction(id, kind)
     }
@@ -141,29 +174,49 @@ internal object WorkHub {
         return power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
     }
 
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun schedule(context: Context, id: Int, channelName: String?, totalBytes: Long) {
-        val isScheduled = try {
-            WorkChannels.ensureProgress(context, channelName)
-            val builder = JobInfo.Builder(id, ComponentName(context, WorkJobService::class.java))
-                .setUserInitiated(true)
-                // Any network: whether mobile data may be spent is the queue's question, and it asks the climber.
-                // Without one the job does not start at all: the system requires a network for this kind of job.
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                // Nothing comes down that counts. While a video is made ready its size is not known yet.
-                .setEstimatedNetworkBytes(0, if (totalBytes >= 0) totalBytes else JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
-            if (totalBytes > 0) builder.setMinimumNetworkChunkBytes(minOf(totalBytes, SMALLEST_CHUNK_BYTES))
-            val job = builder.build()
-            scheduler(context)?.schedule(job) == JobScheduler.RESULT_SUCCESS
+    private fun ask(context: Context, keeper: Keeper, ticket: Int) {
+        val isAsked = try {
+            when (keeper) {
+                Keeper.JOB -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    isAvailable(context) && schedule(context, ticket)
+                Keeper.SERVICE -> (isLocalAvailable(context) && isInFront())
+                    .also { if (it) WorkForegroundService.start(context, ticket) }
+            }
         } catch (error: RuntimeException) {
-            // A SecurityException without the permission, an IllegalArgumentException without the service.
-            Log.w(TAG, "The job was not scheduled: ${error.javaClass.simpleName}")
+            // The job: a SecurityException without the permission, an IllegalArgumentException without the service.
+            // The service: a ForegroundServiceStartNotAllowedException when the app just left the screen.
+            Log.w(TAG, "The $keeper was not started: ${error.javaClass.simpleName}")
             false
         }
-        if (!isScheduled) {
-            return perform(context, synchronized(lock) { ledger.refused(id) })
+        if (!isAsked) {
+            return perform(context, synchronized(lock) { ledger.refused(keeper, ticket) })
         }
-        main.postDelayed({ perform(context, synchronized(lock) { ledger.timedOut(id) }) }, START_TIMEOUT_MS)
+        main.postDelayed({ perform(context, synchronized(lock) { ledger.timedOut(keeper, ticket) }) }, START_TIMEOUT_MS)
+    }
+
+    /**
+     * The app is on screen. Android 12 and later refuse a foreground service otherwise; older ones would allow it, but
+     * the work is the climber's to start, so the rule is the same everywhere. An app that only runs its board session's
+     * service counts as less than this.
+     */
+    private fun isInFront(): Boolean {
+        val process = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(process)
+        return process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun schedule(context: Context, ticket: Int): Boolean {
+        val bytes = totalBytes
+        val builder = JobInfo.Builder(ticket, ComponentName(context, WorkJobService::class.java))
+            .setUserInitiated(true)
+            // Any network: whether mobile data may be spent is the queue's question, and it asks the climber.
+            // Without one the job does not start at all: the system requires a network for this kind of job.
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            // Nothing comes down that counts. While a video is made ready its size is not known yet.
+            .setEstimatedNetworkBytes(0, if (bytes >= 0) bytes else JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
+        if (bytes > 0) builder.setMinimumNetworkChunkBytes(minOf(bytes, SMALLEST_CHUNK_BYTES))
+        return scheduler(context)?.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS
     }
 
     private fun scheduler(context: Context): JobScheduler? {
@@ -172,26 +225,30 @@ internal object WorkHub {
     }
 
     /** Outside the lock: the system calls back on the main thread while the module's calls come on their own. */
-    private fun perform(context: Context, effects: List<WorkLedger.Effect<RunningJob>>) {
+    private fun perform(context: Context, effects: List<WorkLedger.Effect<Running>>) {
         for (effect in effects) {
             when (effect) {
-                // A job that ended meanwhile takes no notification: the system throws, or worse, posts one that stays.
-                is WorkLedger.Effect.Show -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
-                    safely("notification") { WorkNotification.show(effect.job, effect.card, effect.units) }
+                is WorkLedger.Effect.Ask -> ask(context, effect.keeper, effect.ticket)
+                // One that ended meanwhile takes no notification: the system throws, or worse, posts one that stays.
+                is WorkLedger.Effect.Show -> if (isCurrent(effect.job)) {
+                    safely("notification") { show(context, effect.job, effect.shown, effect.isShared) }
                 }
-                is WorkLedger.Effect.Transfer -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
-                    safely("bytes") {
-                        effect.job.service.updateEstimatedNetworkBytes(effect.job.params, 0, effect.total)
-                        effect.job.service.updateTransferredNetworkBytes(effect.job.params, 0, effect.sent)
+                is WorkLedger.Effect.Transfer -> (effect.job as? RunningJob)?.takeIf(::isCurrent)?.let { job ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        safely("bytes") {
+                            job.service.updateEstimatedNetworkBytes(job.params, 0, effect.total)
+                            job.service.updateTransferredNetworkBytes(job.params, 0, effect.sent)
+                        }
                     }
                 }
                 is WorkLedger.Effect.Hold -> onMain { hold(effect.job) }
                 is WorkLedger.Effect.Finish -> {
-                    onMain { release(effect.job) }
-                    safely("finish") { effect.job.service.jobFinished(effect.job.params, false) }
+                    release(effect.job, effect.keepsCard)
+                    (effect.job as? RunningJob)?.let { job -> safely("finish") { job.service.jobFinished(job.params, false) } }
                 }
-                is WorkLedger.Effect.Release -> onMain { release(effect.job) }
-                is WorkLedger.Effect.Cancel -> scheduler(context)?.cancel(effect.id)
+                is WorkLedger.Effect.Release -> release(effect.job, effect.keepsCard)
+                // A service can't be taken back: it is turned away when it starts (`onServiceStart`).
+                is WorkLedger.Effect.Cancel -> if (effect.keeper == Keeper.JOB) scheduler(context)?.cancel(effect.ticket)
                 is WorkLedger.Effect.Answer -> {
                     val promises = synchronized(lock) { waiters.remove(effect.id).orEmpty() }
                     promises.forEach { it.resolve(if (effect.begun) effect.id else 0) }
@@ -205,24 +262,48 @@ internal object WorkHub {
         }
     }
 
-    private fun isCurrent(job: RunningJob): Boolean = synchronized(lock) { ledger.isCurrent(job) }
+    private fun isCurrent(job: Running): Boolean = synchronized(lock) { ledger.isCurrent(job) }
 
-    /** The system may have ended the job between the ledger's word and this call. */
+    /**
+     * The job and the service post under one id, so the climber sees one notification. The service posts new words the
+     * plain way: calling `startForeground` again from the background can be refused. Only another kind of service needs
+     * that call, so it waits for the app to be in front, and until then the service keeps the kinds it has.
+     */
+    private fun show(context: Context, job: Running, shown: WorkLedger.Shown, isShared: Boolean) {
+        val notification = WorkNotification.build(context, shown)
+        when (job) {
+            is RunningJob -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                WorkNotification.show(job, notification, isShared)
+            }
+            is RunningService -> {
+                val types = ServiceTypes.of(shown.needs, Build.VERSION.SDK_INT)
+                if (types != job.types && isInFront() && job.service.promote(notification, types)) {
+                    job.types = types
+                } else {
+                    WorkNotification.post(context, notification)
+                }
+            }
+        }
+    }
+
+    /** The system may have ended it between the ledger's word and this call. */
     private fun safely(what: String, work: () -> Unit) {
         try {
             work()
         } catch (error: RuntimeException) {
-            Log.w(TAG, "No $what for the job: ${error.javaClass.simpleName}")
+            Log.w(TAG, "No $what for the work: ${error.javaClass.simpleName}")
         }
     }
 
-    private fun hold(job: RunningJob) {
+    private fun hold(job: Running) {
         job.timers = module.get()?.reactContext()?.let(JsTimers::hold)
     }
 
-    private fun release(job: RunningJob) {
+    /** Lets JavaScript's timers stop, and ends the service. */
+    private fun release(job: Running, keepsCard: Boolean) = onMain {
         job.timers?.let(JsTimers::release)
         job.timers = null
+        if (job is RunningService) job.service.stop(job.startId, keepsCard)
     }
 
     private fun onMain(work: () -> Unit) {

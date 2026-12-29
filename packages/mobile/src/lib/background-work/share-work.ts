@@ -2,39 +2,68 @@
 // how videos end can both want it, so each is a source with a handle of its own here, and the one task covers
 // whatever is at work. Each source still decides by itself when to ask and when it is done
 // (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`); this only shares the card.
+//
+// Each source also says whether it transfers something or works on the phone itself (`mode`), and the native side hears
+// what everyone on the card needs together. Android keeps its foreground service while any source is local, and its
+// transfer job while any source transfers. So a source that joins or leaves, or a lost network, never ends the task
+// under the others (`WorkLedger.kt` holds the rule for handing over). iOS has one task for both.
 
 import type {
   ActionKind,
   CardTaps,
   ExpiredReason,
+  LocalKind,
   Transfer,
   WorkAction,
+  WorkMode,
+  WorkNeed,
   WorkRequest,
+  WorkUpdate,
   WorkWords,
 } from '../../../modules/background-work/src/index';
 import { cardProgress } from './card-progress';
 
-export type { ActionKind, CardTaps, ExpiredReason, Transfer, WorkAction, WorkRequest, WorkWords };
+export type {
+  ActionKind,
+  CardTaps,
+  ExpiredReason,
+  LocalKind,
+  Transfer,
+  WorkAction,
+  WorkMode,
+  WorkNeed,
+  WorkRequest,
+  WorkWords,
+};
 
 /** Your videos: where a tap on the card for posts and the check of their endings leads. */
 export const YOUR_VIDEOS_URL = 'com.boardsesh.app://my-attempts';
 
 /** What the native module offers (`modules/background-work/src/index.ts`). */
 export type NativeWork = {
-  isAvailable: () => boolean;
+  isAvailable: (mode?: WorkMode) => boolean;
   begin: (request: WorkRequest) => Promise<boolean>;
-  update: (card: { fraction: number; transfer?: Transfer } & Partial<WorkWords> & CardTaps) => void;
+  update: (card: WorkUpdate) => void;
   end: (succeeded: boolean) => void;
   onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => () => void;
   onExpired: (listener: (reason: ExpiredReason) => void) => () => void;
   onAction: (listener: (action: ActionKind) => void) => () => void;
 };
 
-/** One source's way to the shared task. The same calls as the module, so a source can't tell them apart. */
+/** What a source asks with: its own card, and what kind of work it is. The needs of all are worked out here. */
+export type SourceRequest = Omit<WorkRequest, 'needs'> & {
+  /** `transfer` when never named. Work that turns from one into the other asks again with the new one. */
+  mode?: WorkMode;
+  /** For local work: `data` when left out. */
+  localKind?: LocalKind;
+};
+
+/** One source's way to the shared task. */
 export type WorkHandle = {
-  isAvailable: () => boolean;
+  /** The phone can keep the app running for work of this mode, `transfer` when left out. */
+  isAvailable: (mode?: WorkMode) => boolean;
   /** True once the task runs with this source on its card. */
-  begin: (request: WorkRequest) => Promise<boolean>;
+  begin: (request: SourceRequest) => Promise<boolean>;
   /** A `tapUrl` or `action` that is left out stays; null takes it away. */
   update: (card: { fraction: number; transfer?: Transfer } & WorkWords & CardTaps) => void;
   /** This source is done. The task ends with the last one. */
@@ -53,7 +82,7 @@ export type WorkHandle = {
   onCardChange: (listener: () => void) => () => void;
 };
 
-type Card = WorkWords & CardTaps & { fraction: number; transfer?: Transfer };
+type Card = WorkWords & CardTaps & { fraction: number; transfer?: Transfer; need?: WorkNeed };
 
 /** One source alone says what it says. Two or more: the title of the one that asked first, and each line. */
 export function mergedWords(cards: readonly Card[]): WorkWords {
@@ -75,6 +104,15 @@ export function mergedTransfer(cards: readonly Card[]): Transfer | undefined {
     : sending.reduce((sum, { total: bytes }) => sum + (bytes ?? 0), 0);
   return { total, sent: sending.reduce((sum, { sent }) => sum + sent, 0) };
 }
+
+/** Work that doesn't say is a transfer, and local work that doesn't say what it is about is `data`. */
+export const needOf = (mode: WorkMode = 'transfer', localKind: LocalKind = 'data'): WorkNeed =>
+  mode === 'local' ? localKind : 'transfer';
+
+/** What the sources need together, each once. */
+export const mergedNeeds = (cards: readonly Card[]): WorkNeed[] => [
+  ...new Set(cards.map(({ need = 'transfer' }) => need)),
+];
 
 /**
  * Where a tap leads: to the first source that has a place to go. The button only when every source on the card has the
@@ -117,6 +155,8 @@ export function shareWork(native: NativeWork) {
   const progress = cardProgress();
   let phase: 'idle' | 'starting' | 'running' = 'idle';
   let starting: Promise<boolean> | null = null;
+  /** The last request to the system while the task starts, and what it asked for. */
+  let request: { answer: Promise<boolean>; needs: readonly WorkNeed[] } | null = null;
   /** How the last source to leave ended. The task ends that way: only those on the card when it ends count. */
   let lastSucceeded = true;
   /** Read through a call: an await can change it. */
@@ -129,6 +169,7 @@ export function shareWork(native: NativeWork) {
     return {
       fraction: progress.look(fractions()),
       transfer: mergedTransfer(all),
+      needs: mergedNeeds(all),
       ...mergedWords(all),
       ...mergedTaps(all),
     };
@@ -150,14 +191,37 @@ export function shareWork(native: NativeWork) {
     tellChange();
   };
 
-  const startTask = (channel: string | undefined) => {
-    phase = 'starting';
-    progress.reset();
-    const { title, subtitle, transfer, tapUrl, action } = card();
-    const asked = native.begin({ title, subtitle, channel, transfer, tapUrl, action }).then(
+  const askSystem = (channel: string | undefined) => {
+    const { title, subtitle, transfer, tapUrl, action, needs } = card();
+    const answer = native.begin({ title, subtitle, channel, transfer, tapUrl, action, needs }).then(
       (isBegun) => isBegun,
       () => false,
     );
+    request = { answer, needs };
+  };
+  /** A source that joins while the system still thinks may need what was not asked for: a job waits for a network. */
+  const askForMore = (channel: string | undefined) => {
+    if (request && mergedNeeds([...cards.values()]).some((need) => !request?.needs.includes(need))) {
+      askSystem(channel);
+    }
+  };
+  /** The answer to the last request counts: an earlier no can be followed by a yes. */
+  const lastAnswer = async (): Promise<boolean> => {
+    let isBegun = false;
+    for (let heard: typeof request = null; request && heard !== request;) {
+      heard = request;
+      isBegun = await heard.answer;
+    }
+    // At once: from here on nobody hears another request, so a source that joins now must not make one.
+    request = null;
+    return isBegun;
+  };
+
+  const startTask = (channel: string | undefined) => {
+    phase = 'starting';
+    progress.reset();
+    askSystem(channel);
+    const asked = lastAnswer();
     starting = asked;
     void asked.then((isBegun) => {
       starting = null;
@@ -198,11 +262,13 @@ export function shareWork(native: NativeWork) {
     source(name: string): WorkHandle {
       return {
         isAvailable: native.isAvailable,
-        async begin({ title, subtitle, channel, transfer, ...taps }) {
+        async begin({ title, subtitle, channel, transfer, mode, localKind, ...taps }) {
           const before = cards.get(name);
           const isNew = before === undefined;
           const { tapUrl = before?.tapUrl, action = before?.action } = taps;
-          cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: before?.fraction ?? 0 });
+          // Like those, the kind of work stays until the source names another.
+          const need = before && mode === undefined ? before.need : needOf(mode, localKind);
+          cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: before?.fraction ?? 0, need });
           if (phase === 'running') {
             // Joins the task that runs: no new request, and the card says so.
             if (isNew) {
@@ -214,6 +280,7 @@ export function shareWork(native: NativeWork) {
           }
           waiting.add(name);
           tellChange();
+          askForMore(channel);
           const isBegun = await (phase === 'starting' && starting ? starting : startTask(channel));
           return isBegun && isRunning() && cards.has(name);
         },
@@ -221,7 +288,7 @@ export function shareWork(native: NativeWork) {
           const before = cards.get(name);
           if (before) {
             const { tapUrl = before.tapUrl, action = before.action } = taps;
-            cards.set(name, { fraction, title, subtitle, transfer, tapUrl, action });
+            cards.set(name, { fraction, title, subtitle, transfer, tapUrl, action, need: before.need });
             show();
           }
         },

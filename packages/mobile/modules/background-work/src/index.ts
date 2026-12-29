@@ -2,9 +2,11 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { AppRegistry, Platform } from 'react-native';
 
 // Keeps the app running in the background for work the climber started, with a card or notification from the system
-// that shows how far it is. iOS 26 and later: a continued processing task, whose card the climber can stop. Android 14
-// and later: a user-initiated data transfer job, with a notification and a line in the task manager. In a browser,
-// below iOS 26 or Android 14, and in a binary from before this module, everything here says no and does nothing.
+// that shows how far it is. iOS 26 and later: a continued processing task for all work, whose card the climber can stop.
+// Android: work that transfers runs under a user-initiated data transfer job, from Android 14 on and with a network.
+// Work on the phone itself runs under a foreground service, on every version and without a network, for six hours a day
+// in the background. With both at work both run, under one notification (`WorkLedger.kt`). In a browser, below iOS 26,
+// for transfers below Android 14, and in a binary from before this module, everything here says no and does nothing.
 
 /** The card as the native side takes it, always whole. iOS reads the title and subtitle and leaves the rest. */
 type NativeCard = {
@@ -14,6 +16,7 @@ type NativeCard = {
   action: ActionKind | null;
   actionLabel: string | null;
   channel: string | null;
+  needs: readonly WorkNeed[];
   totalBytes: number;
   sentBytes: number;
 };
@@ -25,7 +28,10 @@ type NativeEvents = {
 };
 
 type BackgroundWorkNative = {
+  /** On Android: the transfer job. */
   isAvailable(): boolean;
+  /** Android only: the foreground service. */
+  isLocalAvailable?(): boolean;
   canUseGpu(): boolean;
   isRunning(): boolean;
   /** The task's number once the system has handed it over, 0 when it was refused or not handed over in time. */
@@ -43,6 +49,19 @@ export type WorkWords = { title: string; subtitle: string };
 
 /** Bytes the work sends: all of it, null while that is not known yet, and how much is sent. Android only. */
 export type Transfer = { total: number | null; sent: number };
+
+/**
+ * `transfer`: the work sends or fetches something. `local`: it runs on the phone itself and needs no network, such as
+ * unpacking a catalogue, cutting a video or running a model. Android runs each its own way; iOS and browsers make no
+ * difference between them.
+ */
+export type WorkMode = 'transfer' | 'local';
+
+/** What local work is about: photos and videos, or anything else. Android has a kind of service for each. */
+export type LocalKind = 'media' | 'data';
+
+/** What all the work under the card needs together: one of them for each piece of work. */
+export type WorkNeed = 'transfer' | LocalKind;
 
 export type ActionKind = 'pause' | 'stop';
 
@@ -68,6 +87,8 @@ export type WorkRequest = WorkWords &
     /** What Android's settings call this kind of notification: the same words for all work, not the task's own. */
     channel?: string;
     transfer?: Transfer;
+    /** `['transfer']` when left out. */
+    needs?: readonly WorkNeed[];
   };
 
 /**
@@ -79,7 +100,7 @@ export const DONE_CHANNEL_ID = 'boardsesh_work_done';
 /** The native side's word for a number of bytes nobody knows yet. */
 const UNKNOWN_BYTES = -1;
 
-/** The headless task that keeps JavaScript's timers going on Android while a job runs (`JsTimers.kt`). */
+/** The headless task that keeps JavaScript's timers going on Android while the work runs (`JsTimers.kt`). */
 const TIMERS_TASK = 'BoardseshBackgroundWork';
 
 function findNative(): BackgroundWorkNative | null {
@@ -105,7 +126,7 @@ const expiringListeners = new Set<(reason: ExpiredReason) => void | Promise<void
 const expiredListeners = new Set<(reason: ExpiredReason) => void>();
 const actionListeners = new Set<(action: ActionKind) => void>();
 /** What the card says and does now. An update that leaves something out keeps it. */
-let card: WorkWords & CardTaps = { title: '', subtitle: '' };
+let card: WorkWords & CardTaps & { needs: readonly WorkNeed[] } = { title: '', subtitle: '', needs: ['transfer'] };
 /**
  * The tasks the system said are stopped, by number. It can stop one on a queue of its own right after the handover,
  * so that this comes before `begin` has the number. Numbers only go up: smaller ones are dropped as larger ones come.
@@ -168,6 +189,7 @@ const nativeCard = (channel: string | undefined, transfer: Transfer | undefined)
   action: card.action?.kind ?? null,
   actionLabel: card.action?.label ?? null,
   channel: channel ?? null,
+  needs: card.needs,
   totalBytes: transfer?.total ?? UNKNOWN_BYTES,
   sentBytes: transfer?.sent ?? UNKNOWN_BYTES,
 });
@@ -200,8 +222,12 @@ native?.addListener('onExpired', ({ id, reason }) => {
   expiredListeners.forEach((listener) => listener(reason));
 });
 
-/** This phone can keep the app running for work the climber started. */
-export const isAvailable = (): boolean => ask((module) => module.isAvailable(), false);
+/** This phone can keep the app running for this kind of work, once the climber starts it. */
+export const isAvailable = (mode: WorkMode = 'transfer'): boolean =>
+  ask(
+    (module) => (mode === 'local' && module.isLocalAvailable ? module.isLocalAvailable() : module.isAvailable()),
+    false,
+  );
 
 /** The work that runs now may use the GPU in the background, for a video cut. iOS only; false while nothing runs. */
 export const canUseGpu = (): boolean => running && ask((module) => module.canUseGpu(), false);
@@ -209,7 +235,7 @@ export const canUseGpu = (): boolean => running && ask((module) => module.canUse
 /**
  * An on-phone video cut goes on in the background while this work runs. iOS stops a cut that has no GPU there. Android
  * has no such rule: media3 cuts on a thread of its own, with the application's context and an offscreen surface, so
- * it goes on for as long as the process does, and the job keeps the process. False while nothing runs.
+ * it goes on for as long as the process does, and the job or the service keeps the process. False while nothing runs.
  */
 export const keepsCutGoing = (): boolean => running && (Platform.OS === 'android' || canUseGpu());
 
@@ -218,16 +244,25 @@ export const isRunning = (): boolean => running;
 
 /**
  * Asks to keep the app running, from the climber's tap, with the app in front. True only once the system has handed
- * the task over or started the job; false when it says no, can't, doesn't in time (two seconds on iOS, five on
- * Android), or stopped it already. While one runs it only takes the new words.
+ * the task over or started the job or the service; false when it says no, can't, doesn't in time (two seconds on iOS, five on
+ * Android), or stopped it already. While one runs it takes the new words
+ * and needs, and Android tries again to start what it could not start before.
  */
-export async function begin({ title, subtitle, channel, transfer, tapUrl, action }: WorkRequest): Promise<boolean> {
-  if (!native || !isAvailable()) {
+export async function begin({
+  title,
+  subtitle,
+  channel,
+  transfer,
+  tapUrl,
+  action,
+  needs = ['transfer'],
+}: WorkRequest): Promise<boolean> {
+  if (!native || !needs.some((need) => isAvailable(need === 'transfer' ? 'transfer' : 'local'))) {
     return false;
   }
   beginning += 1;
   try {
-    card = { title, subtitle, tapUrl, action };
+    card = { title, subtitle, tapUrl, action, needs };
     const task = await native.begin(nativeCard(channel, transfer));
     // iOS may stop the task before its handover reaches JS. The remembered stops catch one that was heard first, and
     // asking the native side catches one that was not.
@@ -247,6 +282,14 @@ export async function begin({ title, subtitle, channel, transfer, tapUrl, action
   }
 }
 
+export type WorkUpdate = {
+  fraction: number;
+  transfer?: Transfer;
+  /** Work that joined or left can change what keeps the app running on Android. */
+  needs?: readonly WorkNeed[];
+} & Partial<WorkWords> &
+  CardTaps;
+
 /** How far it is, from 0 to 1. The card never goes back, whatever this says. What is left out stays as it is. */
 export function update({
   fraction,
@@ -254,12 +297,13 @@ export function update({
   subtitle = card.subtitle,
   tapUrl = card.tapUrl,
   action = card.action,
+  needs = card.needs,
   transfer,
-}: { fraction: number; transfer?: Transfer } & Partial<WorkWords> & CardTaps): void {
+}: WorkUpdate): void {
   if (!running) {
     return;
   }
-  card = { title, subtitle, tapUrl, action };
+  card = { title, subtitle, tapUrl, action, needs };
   ask((module) => module.update(fraction, nativeCard(undefined, transfer)), undefined);
 }
 
@@ -277,7 +321,7 @@ export function end(succeeded: boolean): void {
  * promise has settled, and half a second after the stop at the latest (`flushWindow` and `FLUSH_WINDOW_MS` on the
  * native side), done or not. That number is a careful guess: how long the phones really give is unmeasured.
  *
- * Only write to the phone here, never use the network: on Android the job and its network are already gone, and the
+ * Only write to the phone here, never use the network: on Android a job and its network are already gone, and the
  * phone may freeze or end the process at any time. `isRunning` is false from here on. `onExpired` follows.
  */
 export function onExpiring(listener: (reason: ExpiredReason) => void | Promise<void>): () => void {

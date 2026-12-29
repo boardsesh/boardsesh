@@ -16,7 +16,7 @@ function fakeNative() {
   const expiring = new Set<(reason: ExpiredReason) => void | Promise<void>>();
   const tapped = new Set<(action: ActionKind) => void>();
   const native = {
-    isAvailable: vi.fn(() => true),
+    isAvailable: vi.fn<NativeWork['isAvailable']>(() => true),
     begin: vi.fn<NativeWork['begin']>(
       () =>
         new Promise<boolean>((resolve) => {

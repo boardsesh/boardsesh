@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 type Told = { id: number; reason?: string; action?: string };
 type Native = {
   isAvailable: () => boolean;
+  isLocalAvailable?: () => boolean;
   canUseGpu: () => boolean;
   isRunning: () => boolean;
   begin: (request: Record<string, unknown>) => Promise<number>;
@@ -82,7 +83,7 @@ describe('keeping the app running', () => {
     const work = await load();
     const heard = vi.fn();
     work.onRunningChange(heard);
-    expect(work.isAvailable()).toBe(false);
+    expect([work.isAvailable(), work.isAvailable('local')]).toEqual([false, false]);
     await expect(work.begin({ title: 'Posting to Boardsesh', subtitle: 'Getting your video ready' })).resolves.toBe(
       false,
     );
@@ -257,6 +258,7 @@ describe('keeping the app running', () => {
       action: 'pause',
       actionLabel: 'Pause',
       channel: null,
+      needs: ['transfer'],
     };
     expect(native.begin).toHaveBeenCalledWith({ ...card, channel: 'In progress', totalBytes: -1, sentBytes: 0 });
     work.update({ fraction: 0.5, transfer: { total: 1000, sent: 400 } });
@@ -287,6 +289,35 @@ describe('keeping the app running', () => {
     phone.expire({ id: 1 });
     await vi.waitFor(() => expect(releasedAgain).toHaveBeenCalledTimes(1));
     expect(work.isRunning()).toBe(false);
+  });
+
+  it('runs local work on Android below 14, where a transfer still gets a no', async () => {
+    phone.os = 'android';
+    const native = { ...nativeOn(false, false), isLocalAvailable: () => true };
+    phone.native = native;
+    const work = await load();
+    expect([work.isAvailable(), work.isAvailable('transfer'), work.isAvailable('local')]).toEqual([false, false, true]);
+    await expect(work.begin({ title: 'a', subtitle: 'b' })).resolves.toBe(false);
+    expect(native.begin).not.toHaveBeenCalled();
+    await expect(work.begin({ title: 'a', subtitle: 'b', needs: ['data'] })).resolves.toBe(true);
+    expect(native.begin).toHaveBeenCalledWith(expect.objectContaining({ needs: ['data'] }));
+    // An update that says nothing about it keeps what the work needs.
+    work.update({ fraction: 0.2 });
+    work.update({ fraction: 0.3, needs: ['data', 'transfer'] });
+    work.update({ fraction: 0.4 });
+    expect(vi.mocked(native.update).mock.calls.map(([, { needs }]) => needs)).toEqual([
+      ['data'],
+      ['data', 'transfer'],
+      ['data', 'transfer'],
+    ]);
+  });
+
+  it('makes no difference between kinds of work on iOS', async () => {
+    const native = nativeOn(true);
+    phone.native = native;
+    const work = await load();
+    expect([work.isAvailable(), work.isAvailable('local')]).toEqual([true, true]);
+    await expect(work.begin({ title: 'a', subtitle: 'b', needs: ['media'] })).resolves.toBe(true);
   });
 
   it('lets the timers go at once when the job was over before the task reached JavaScript', async () => {

@@ -645,7 +645,7 @@ screen below adds to it.
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
     The check, like posting, waits up to three seconds for its notification to reach the phone before it lets go.
     Cancel in the card stops both: neither asks again until the climber is back in the app.
-  - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
+  - Below iOS 26, for posting below Android 14, and in a browser, the module says no and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `WorkJobService`). The app schedules it on the same taps, with the app on
   screen, and counts as kept running only once the system has started it, within five seconds; one that starts later
@@ -670,11 +670,22 @@ screen below adds to it.
   - **Why it stopped.** `onExpired` says `network` for a lost connection, `heat` when the phone is severely hot, `user`
     when Android says the climber stopped it, and `system` for everything else. The Stop in Android's task manager
     ends the whole app and says nothing.
+  - **Work on the phone itself** can have a foreground service (`WorkForegroundService`), on every Android version and
+    without a network. A source says so with `mode: 'local'`, and `localKind: 'media'` when it works on photos or videos.
+    Posting is a transfer, so it still runs under the job and still gets nothing below Android 14. Nothing uses the
+    service yet. The service runs while any source on the card is local, the job while any source transfers, and both
+    share one notification. One that is no longer needed goes only once the other runs, and the app hears `onExpired`
+    only when neither is left. So a lost network ends the job and not the local work beside it, and a post beside
+    local work goes on under the service (`WorkLedger.kt`). The service starts only with the app in front.
+  - **Six hours.** Android 15 and later stop the service after six hours a day with the app in the background; opening
+    the app starts the count again. The app gets half a second to save and hears `system`. Not so for the job, which the
+    system ends when it sees fit. Google Play needs a
+    [declaration](mobile-store-release.md#foreground-service-declaration) for the service.
   - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only
     calls `onAction`: the app decides what to do, and the job goes on until it does. Notices about work that ended
     have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses either
     yet.
-  - **No network, no job.** The system requires a network for this kind of job, so offline it never starts: the
+  - **No network, no job.** For posting, the system requires a network for this kind of job, so offline it never starts: the
     app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
     videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep
     Boardsesh open." again, and the uploads pause as they do without the job. A cut that dies after that starts over
