@@ -1180,6 +1180,91 @@ anchor is commit-addressed through the `build-*` tags, so it is correct wherever
 the build ran. These anchors preserve the existing JS-only OTA backport path
 after the shipped fingerprint moves on.
 
+### Foreground service declaration
+
+Google Play wants to know why an app uses each kind of foreground service, and a release owner has to say so in the
+Play Console. An Android build that names a new kind is refused until this is done: the tester upload fails with
+"You must let us know whether your app uses any Foreground Service permissions"
+([Android build runbook](android-sideload-build.md#play-store-aab--internal-and-open-testing)). Boardsesh names three
+kinds. `connectedDevice` (the board session) was declared before. The other two came with 3.0.0, for
+`WorkForegroundService` in `packages/mobile/modules/background-work`:
+
+| Permission                            | Used for                                               | Android versions                                     |
+| ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Cutting, exporting and checking the climber's videos   | 15 and later                                         |
+| `FOREGROUND_SERVICE_DATA_SYNC`        | Unpacking a downloaded board, and an upload beside it  | 14 and later, also beside the video work named above  |
+
+**Wait for the first feature that uses it.** The change that added the service starts it from nowhere, and Google asks
+for a video of a real feature. File the declaration when a build has a board download or a video export that runs under
+the service. Until then a build with these permissions can't go to the testing tracks by itself.
+
+1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
+   there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
+2. Under **Media processing** tick **Media transcoding**. Paste the text and the link to the first video.
+3. Under **Data sync** tick **Local processing: Other** and **Upload or download**. Paste the text and the link to the
+   second video.
+4. Save, send for review, then run the failed tester build again.
+
+Text for **Media processing**:
+
+> Climbers film their attempts and pick videos in Boardsesh to trim, compare or export. When the climber taps Save or
+> Export, the app converts the video on the phone: it cuts, resizes, draws the comparison and encodes a new file. This
+> takes from a few seconds to several minutes. A notification shows the progress the whole time, a tap on it opens the
+> app, and the climber can stop the work in the app or in Android's task manager. The service starts only from that
+> tap, with the app on screen, and stops as soon as the video is ready. If the work is delayed, the climber waits at the
+> wall for a video they asked for. If it is interrupted, the unfinished file is lost and the conversion starts from the
+> beginning.
+
+Text for **Data sync**:
+
+> Climbers train in places without a signal, so they can download a board's climbs to the phone. After the climber taps
+> Download, the app fetches the board's catalogue and unpacks its climbs into a local database.
+> Unpacking needs no network and takes up to several minutes. On Android 14 the same service covers converting a video
+> the climber asked for, because Android has no media processing type there. On Android 15 and later a video conversion
+> names data sync as well as media processing, so that a download or an upload the climber started beside it, such as
+> posting a video, is covered too. A notification shows the progress the whole time, a
+> tap on it opens the app, and the climber can stop the work in the app or in Android's task manager. The service
+> starts only from the climber's tap, with the app on screen, and stops as soon as the work is done. If it is delayed or
+> interrupted, the board is incomplete and the climber has no climbs when they lose the signal at the gym.
+
+Correct the texts first if the feature that shipped does something else: they must describe that build.
+
+The videos must show the climber's own tap and never automatic work. Use a release build on a phone with Android 15 or
+later and notifications on, start with `adb shell screenrecord --time-limit 180 /sdcard/declaration.mp4`, and upload each
+as an unlisted YouTube video:
+
+1. **Media processing.** Open Boardsesh. Open Your videos and pick a long video. Tap Export. Wait for the progress. Press
+   Home. Pull the shade down and hold on the moving notification for five seconds. Tap it. Show the finished video.
+2. **Data sync.** Open Boardsesh. Open a board that is not on the phone. Tap Download. Press Home. Pull the shade down
+   and hold on the moving notification for five seconds. Turn on airplane mode while it unpacks and show that it goes
+   on. Tap the notification. Show the finished board.
+
+**Six hours.** On Android 15 and later each of the two kinds runs for at most six hours a day with the app in the
+background. Opening the app starts the count again. When the time is up the app gets half a second to save and the service
+stops, so work that takes longer waits until the climber is back. The service names `dataSync` whatever it does, so
+that a transfer can join a video cut with the app in the background. So video work uses up the six hours of both kinds,
+and a board can't be unpacked in the background after six hours of video work that day. Boardsesh also stops the service
+itself after six hours in one go, and after ten minutes without a word from the work, on every Android version. The
+system's limit can be shortened to test it:
+
+```bash
+adb shell device_config put activity_manager media_processing_fgs_timeout_duration 60000
+adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
+# afterwards
+adb shell device_config delete activity_manager media_processing_fgs_timeout_duration
+adb shell device_config delete activity_manager data_sync_fgs_timeout_duration
+```
+
+**Battery.** The service holds a wake lock, or the phone would sleep in the middle of a cut. Android vitals counts an app
+as using too many when they add up to two hours a day, and more than 5% of sessions like that can cost visibility on
+Play. Look at **Android vitals → Excessive partial wake locks** (`Boardsesh:BackgroundWork`) after the first release that
+uses it.
+
+Google's rules: [foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types),
+[the time limit](https://developer.android.com/develop/background-work/services/fgs/timeout),
+[the declaration](https://support.google.com/googleplay/android-developer/answer/13392821) and
+[the policy](https://support.google.com/googleplay/android-developer/answer/16273414).
+
 ### Climb later introduction date
 
 Once, for the first store release in which favorites are called Climb later.
@@ -1216,6 +1301,8 @@ An account made on an older store version after release day is not told either.
    (Phased release: hold at 5%, above).
 7. For the first release with Climb later in place of favorites, move the
    [introduction date](#climb-later-introduction-date).
+8. For the first release whose foreground service does something, file the
+   [foreground service declaration](#foreground-service-declaration).
 
 ## Notes
 
