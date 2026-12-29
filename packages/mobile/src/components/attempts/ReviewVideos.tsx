@@ -55,10 +55,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const review = useVideoReview(intent, focused, onClose);
   const habits = useSortingHabits();
   const { clips, reading, chosen, place, busy, job, error, back, arrival } = review;
-  useKeepAwakeWhile(
-    focused && (isImporting(job) || !!review.endings?.running || !!review.batchTurns?.progress),
-    'video-import',
-  );
+  useKeepAwakeWhile(focused && (isImporting(job) || !!review.batchTurns?.progress), 'video-import');
   const isListShown = place.screen === 'list';
   const hasStatus = !!job && needsImportRow(job);
   // Neither videos nor any on their way: an import that brought none, or one that failed.
