@@ -41,6 +41,7 @@ import { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
 import { PlaylistCollapsedHeaderBar } from './PlaylistCollapsedHeaderBar';
 import { PlaylistDetailCover } from './PlaylistDetailCover';
 import { PlaylistHeaderButtons } from './PlaylistHeaderButtons';
+import { PlaylistMutedLine } from './PlaylistMutedLine';
 import { PlaylistPageHeader } from './PlaylistPageHeader';
 import { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 import { PlaylistPlayHeaderButton } from './PlaylistPlayHeaderButton';
@@ -456,8 +457,9 @@ export function PlaylistDetailPresentation({
       {...hero.coverGrade}
     />
   );
-  // "14 climbs · Saved by 12 climbers".
-  const countLine = hero.countLabel ?? t('detail.climbCount', { count: hero.climbCount });
+  // "14 climbs · Saved by 12 climbers", without the count while nobody knows it.
+  const knownCount = hero.climbCount === undefined ? undefined : t('detail.climbCount', { count: hero.climbCount });
+  const countLine = hero.countLabel ?? knownCount;
   const mutedLine = [countLine, hero.savedLabel].filter(Boolean).join(' · ');
 
   // ── Material 3 branch ───────────────────────────────────────────────────────
@@ -505,9 +507,7 @@ export function PlaylistDetailPresentation({
                         {renderEditDetailsCog(systemColors.label)}
                       </View>
                       {creatorSlot}
-                      <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.materialHeroMeta}>
-                        {mutedLine}
-                      </Text>
+                      <PlaylistMutedLine line={mutedLine} style={styles.materialHeroMeta} />
                     </View>
                     {hero.description || hero.subtitle ? (
                       <View style={styles.heroBelow}>
@@ -630,9 +630,7 @@ export function PlaylistDetailPresentation({
       </View>
       <View style={styles.heroMeta}>
         {glassCreatorSlot}
-        <Text variant="subheadline" color={systemColors.secondaryLabel}>
-          {glassMutedLine}
-        </Text>
+        <PlaylistMutedLine line={glassMutedLine} />
         {hero.description ? (
           <Text variant="footnote" numberOfLines={3} style={styles.heroDescription}>
             {hero.description}
