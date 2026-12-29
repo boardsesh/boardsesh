@@ -1061,6 +1061,7 @@
         "climber-answer": "等待你回复",
         "server": "等待 Boardsesh",
         "storage": "等待手机腾出空间",
+        "app-open": "等待你打开 Boardsesh",
         "paused-system": "已暂停",
         "paused-heat": "手机降温中，已暂停",
         "paused-user": "已暂停",
@@ -1130,6 +1131,45 @@
         "waiting_other": "{{label}}，{{count}} 项任务等待中",
         "needsLook_one": "{{label}}，{{count}} 项任务需要查看",
         "needsLook_other": "{{label}}，{{count}} 项任务需要查看"
+      },
+      "tellMe": {
+        "ask": "完成后通知我",
+        "settings": "在“设置”中开启通知"
+      },
+      "notice": {
+        "channel": "已完成的任务",
+        "done": {
+          "posting_one": "视频已发布",
+          "posting_other": "{{count}} 个视频已发布",
+          "download_one": "下载已完成",
+          "download_other": "{{count}} 项下载已完成",
+          "import_one": "导入已完成",
+          "import_other": "{{count}} 项导入已完成",
+          "export_one": "导出已完成",
+          "export_other": "{{count}} 项导出已完成",
+          "check_one": "检查已完成",
+          "check_other": "{{count}} 项检查已完成",
+          "upload_one": "上传已完成",
+          "upload_other": "{{count}} 项上传已完成",
+          "install_one": "安装已完成",
+          "install_other": "{{count}} 项安装已完成"
+        },
+        "failed": {
+          "posting_one": "视频未能发布",
+          "posting_other": "{{count}} 个视频未能发布",
+          "download_one": "下载未能完成",
+          "download_other": "{{count}} 项下载未能完成",
+          "import_one": "导入未能完成",
+          "import_other": "{{count}} 项导入未能完成",
+          "export_one": "导出未能完成",
+          "export_other": "{{count}} 项导出未能完成",
+          "check_one": "检查未能完成",
+          "check_other": "{{count}} 项检查未能完成",
+          "upload_one": "上传未能完成",
+          "upload_other": "{{count}} 项上传未能完成",
+          "install_one": "安装未能完成",
+          "install_other": "{{count}} 项安装未能完成"
+        }
       }
     }
   },

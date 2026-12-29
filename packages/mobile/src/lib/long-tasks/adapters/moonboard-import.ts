@@ -69,7 +69,8 @@ function jobOf(status: MoonBoardImportStatus, queryClient: QueryClient): ServerJ
 export const moonboardImportJobs: ServerJobKind = {
   kind: 'moonboard-import',
   // The server says it with the logbook arrival push (`logbook_import_arrived`), which MoonBoard's copy gets too.
-  notifyOnDone: 'never',
+  // Nothing says that it failed.
+  notifyOnDone: 'failure-only',
   reads: {
     // The server knows the newest request only, so a new one takes the row of the one before away.
     [MOONBOARD_IMPORT_STATUS_QUERY_KEY[0]]: ({ data, queryClient }) => {

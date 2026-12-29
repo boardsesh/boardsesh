@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+// The Home and Settings rows' data: nothing with the flag off, whatever is in the registry.
+import { renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_SUMMARY } from '@boardsesh/long-tasks';
+
+const flag = vi.hoisted(() => ({ isOn: true }));
+vi.mock('react-i18next', () => {
+  const t = (key: string) => key;
+  return { useTranslation: () => ({ t }) };
+});
+vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
+vi.mock('../../../lib/long-tasks/hooks', () => ({
+  useTask: () => undefined,
+  useTaskSummary: () => ({ ...EMPTY_SUMMARY, needsLookCount: 1, worst: 'failed' }),
+}));
+vi.mock('../../../lib/long-tasks/task-surfaces', () => ({ useLeadTaskId: () => '' }));
+vi.mock('../task-words', () => ({ useTaskWords: () => ({}) }));
+
+import { useRunningNow } from '../use-running-now';
+
+beforeEach(() => {
+  flag.isOn = true;
+});
+
+describe('the Running now rows', () => {
+  it('say what needs a look with the flag on', () => {
+    expect(renderHook(useRunningNow).result.current).toMatchObject({ kind: 'needs-look', count: 1 });
+  });
+
+  it('are not there with the flag off, with the same task in the registry', () => {
+    flag.isOn = false;
+    expect(renderHook(useRunningNow).result.current).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@
 import { movesByItself, type TaskKind, type TaskRecord } from '@boardsesh/long-tasks';
 import type { CardFace } from '../../background-work/share-work';
 import type { LongTasks } from '../registry';
+import type { CardKinds } from './card-kinds';
 import type { Halts } from './halts';
 import { keepKindRunning, type Keeper } from './keep-kind-running';
 import { createTaskCard, type Translate } from './task-card';
@@ -21,6 +22,7 @@ export type PolicyIO = {
   /** The card of every source together (`shared-work.ts`). */
   shared: { describeWith: (face: (() => CardFace | null) | null) => void };
   halts: Pick<Halts, 'set'>;
+  cardKinds: Pick<CardKinds, 'readWith'>;
   app: AppInFront;
   translate: () => Translate;
   now?: () => number;
@@ -65,6 +67,7 @@ export function runBackgroundPolicy({
   tasks,
   shared,
   halts,
+  cardKinds,
   app,
   translate,
   now = Date.now,
@@ -88,6 +91,7 @@ export function runBackgroundPolicy({
     now,
   });
   shared.describeWith(() => (engaged().length > 0 ? card.face() : null));
+  cardKinds.readWith((asked) => engaged().some(({ kind }) => kind === asked));
 
   // One look for everything that changes together: an engine says that it is done, its adapter tells the registry, and
   // the message about it goes out, in whatever order.
@@ -162,5 +166,6 @@ export function runBackgroundPolicy({
     leaves.forEach((leave) => leave());
     keepers.forEach((keeper) => keeper.stop());
     shared.describeWith(null);
+    cardKinds.readWith(null);
   };
 }

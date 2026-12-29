@@ -1085,6 +1085,7 @@
         "climber-answer": "Waiting for your answer",
         "server": "Waiting for Boardsesh",
         "storage": "Waiting for space on your phone",
+        "app-open": "Waiting for you to open Boardsesh",
         "paused-system": "Paused",
         "paused-heat": "Paused while your phone cools down",
         "paused-user": "Paused",
@@ -1154,6 +1155,45 @@
         "waiting_other": "{{label}}, {{count}} tasks waiting",
         "needsLook_one": "{{label}}, {{count}} task needs a look",
         "needsLook_other": "{{label}}, {{count}} tasks need a look"
+      },
+      "tellMe": {
+        "ask": "Tell me when it’s done",
+        "settings": "Turn on notifications in Settings"
+      },
+      "notice": {
+        "channel": "Finished work",
+        "done": {
+          "posting_one": "Posted your video",
+          "posting_other": "Posted {{count}} videos",
+          "download_one": "Finished your download",
+          "download_other": "Finished {{count}} downloads",
+          "import_one": "Finished your import",
+          "import_other": "Finished {{count}} imports",
+          "export_one": "Finished your export",
+          "export_other": "Finished {{count}} exports",
+          "check_one": "Finished your check",
+          "check_other": "Finished {{count}} checks",
+          "upload_one": "Finished your upload",
+          "upload_other": "Finished {{count}} uploads",
+          "install_one": "Finished your install",
+          "install_other": "Finished {{count}} installs"
+        },
+        "failed": {
+          "posting_one": "Could not post your video",
+          "posting_other": "Could not post {{count}} videos",
+          "download_one": "Could not finish downloading",
+          "download_other": "Could not finish {{count}} downloads",
+          "import_one": "Could not finish importing",
+          "import_other": "Could not finish {{count}} imports",
+          "export_one": "Could not finish exporting",
+          "export_other": "Could not finish {{count}} exports",
+          "check_one": "Could not finish checking",
+          "check_other": "Could not finish {{count}} checks",
+          "upload_one": "Could not finish uploading",
+          "upload_other": "Could not finish {{count}} uploads",
+          "install_one": "Could not finish installing",
+          "install_other": "Could not finish {{count}} installs"
+        }
       }
     }
   },

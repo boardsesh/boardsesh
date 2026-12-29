@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import {
   homeRow,
+  settingsRow,
   taskLook,
   type HomeRow,
   type TaskLook,
@@ -12,7 +13,7 @@ import { taskWaitingReason } from './task-state-look';
 import type { TaskWords } from './task-words';
 import type { TaskProgress } from './types';
 
-/** What the Home row and the Settings row say. */
+/** What the Home row says, and the Settings row for the same tasks. */
 export type RunningNow = {
   kind: Exclude<HomeRow['kind'], 'hidden'>;
   /** "Posting 3 videos and 2 more". */
@@ -84,4 +85,14 @@ export function describeRunningNow(
       };
     }
   }
+}
+
+/** The Settings row. `taskCount` is every task there is, automatic ones too: those alone say only "Activity". */
+export function describeSettingsRow(
+  summary: TaskSummary,
+  taskCount: number,
+  running: RunningNow | null,
+  t: TFunction,
+): Pick<RunningNow, 'label' | 'count'> | null {
+  return settingsRow(summary, taskCount).kind === 'activity' ? { label: t('mobile.longTasks.sheet.title') } : running;
 }
