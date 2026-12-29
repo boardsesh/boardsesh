@@ -46,6 +46,11 @@ protocol PartTransport: AnyObject {
 final class PartUploads {
     /// What stays free on the phone.
     static let leaveFree: Int64 = 100 * 1024 * 1024
+    /// Part files on the phone at once, of all uploads together: 64 MB next to the videos themselves. The next ones are
+    /// cut as these land. With the app closed iOS starts it again when it has sent all of these.
+    static let mostCut = 8
+    /// Fewer for the ones that wait for Wi-Fi: they can stand there for days, and one that may go now needs room too.
+    static let mostCutForWifi = 6
     /// JavaScript hears about bytes at most this often.
     static let tellEvery: TimeInterval = 0.25
     /// After a relaunch the system tells about requests that ended meanwhile. Only then is one it no longer has lost.
@@ -61,8 +66,12 @@ final class PartUploads {
     /// Bytes on their way, by upload and part. Lost with the process: a part counts for good once it landed.
     private var inTheAir: [String: [Int: Int64]] = [:]
     private var lastTold: [String: Double] = [:]
-    /// The uploads with parts to cut. While there are any, the app asks not to be suspended.
-    private var cutting: Set<String> = []
+    /// While parts are cut the app asks not to be suspended.
+    private var isCutting = false
+    /// Uploads whose last change isn't on the phone. Tried again at everything that happens.
+    private var unsaved: Set<String> = []
+    /// iOS started the app to tell what ended, and isn't done. A request it no longer has may just not be told yet.
+    var isSystemTelling = false
 
     /// Something changed about an upload.
     var onChange: (String) -> Void = { _ in }
@@ -89,23 +98,36 @@ final class PartUploads {
         guard !ledgers.isEmpty else { return }
         // Any question connects to the system's requests, and it tells what ended meanwhile.
         transport.live { _ in }
-        queue.asyncAfter(deadline: .now() + Self.relaunchGrace) { [weak self] in self?.reconcile() }
-        ledgers.keys.forEach(pump)
+        queue.asyncAfter(deadline: .now() + Self.relaunchGrace) { [weak self] in
+            guard let self, !self.isSystemTelling else { return }
+            self.reconcile()
+        }
+        pump()
+    }
+
+    /// iOS told everything that ended while the app was closed. `done` runs once what follows from it was begun.
+    func systemToldAll(_ done: @escaping () -> Void) {
+        isSystemTelling = false
+        reconcile(done)
     }
 
     /// Compares the ledgers with what the system really has.
-    func reconcile() {
+    func reconcile(_ done: @escaping () -> Void = {}) {
+        load()
         // Only what was on its way by now: one that begins during the question isn't in the answer.
         let asked = ledgers.mapValues(\.tasks)
         transport.live { [weak self] live in
             self?.queue.async {
                 guard let self else { return }
-                for (task, label) in live where self.ledgers[label.postId] == nil { self.transport.cancel(task) }
+                if self.isLoaded {
+                    for (task, label) in live where self.ledgers[label.postId] == nil { self.transport.cancel(task) }
+                }
                 for (postId, tasks) in asked {
                     let lost = tasks.filter { live[$0.value] != PartLabel(postId: postId, number: $0.key) }
                     if self.ledgers[postId]?.forget(lost) == true { self.keep(postId) }
-                    self.pump(postId)
                 }
+                self.pump()
+                done()
             }
         }
     }
@@ -124,13 +146,19 @@ final class PartUploads {
             try files.save(ledger)
             ledgers[postId] = ledger
         }
-        pump(postId)
+        unsaved.remove(postId)
+        pump()
     }
 
-    func ledger(_ postId: String, owner: String) -> (ledger: UploadLedger, inTheAir: Int64)? {
+    /// Goes on alone: the system has the rest of it, or has something and starts the app again to cut what comes next.
+    func read(_ postId: String, owner: String) -> (ledger: UploadLedger, inTheAir: Int64, goesOnAlone: Bool)? {
         load()
         guard let ledger = ledgers[postId], ledger.owner == owner else { return nil }
-        return (ledger, inTheAir[postId]?.values.reduce(0, +) ?? 0)
+        // iOS only starts the app when everything it has is sent. Behind parts that wait for Wi-Fi that can take days.
+        let isBehindWifi = ledger.network == .any && ledgers.values.contains { $0.network == .unmetered && $0.isSending }
+        let isNextCut = ledger.waiting.isEmpty || (partsWithSystem > 0 && !isBehindWifi)
+        let goesOnAlone = ledger.trouble == nil && isNextCut
+        return (ledger, inTheAir[postId]?.values.reduce(0, +) ?? 0, goesOnAlone)
     }
 
     var postIds: [String] {
@@ -143,9 +171,12 @@ final class PartUploads {
         let tasks = ledgers.removeValue(forKey: postId)?.parts.compactMap(\.task) ?? []
         inTheAir[postId] = nil
         lastTold[postId] = nil
+        unsaved.remove(postId)
         // The record first: closed in between, the next start finds requests without a ledger and stops them.
         files.remove(postId)
         tasks.forEach(transport.cancel)
+        // It made room for another.
+        pump()
     }
 
     func clear(keepOwner: String?) {
@@ -161,8 +192,8 @@ final class PartUploads {
             ledgers[postId] = ledger
             keep(postId)
             stopped.forEach(transport.cancel)
-            pump(postId)
         }
+        pump()
     }
 
     // MARK: From the transport, on `queue`
@@ -193,68 +224,124 @@ final class PartUploads {
         }
         onChange(label.postId)
         // A part that left made room for the next one, of this video or another.
-        ledgers.keys.forEach(pump)
+        pump()
     }
 
     // MARK: Cutting
 
     private func load() {
         guard !isLoaded else { return }
-        isLoaded = true
-        ledgers = Dictionary(files.load().map { ($0.postId, $0) }, uniquingKeysWith: { first, _ in first })
+        let found = files.load()
+        isLoaded = found.isWhole
+        for ledger in found.ledgers where ledgers[ledger.postId] == nil { ledgers[ledger.postId] = ledger }
     }
 
-    /// Not saved only costs a part sent twice, after the app was closed.
+    /**
+     * Nothing goes on without its ledger: a part that landed would leave its link on the phone. When it can't be saved
+     * the upload stops as on a full phone, which it nearly always is, and gives back the room of its parts. What is on
+     * the phone is then out of date, so `pump` saves it again at everything that happens.
+     */
     private func keep(_ postId: String) {
-        if let ledger = ledgers[postId] { try? files.save(ledger) }
+        guard var ledger = ledgers[postId], !save(ledger) else { return }
+        let tasks = ledger.trouble == nil && !ledger.isDone ? ledger.stop(.phoneFull) : []
+        ledgers[postId] = ledger
+        inTheAir[postId] = nil
+        files.removeParts(ledger)
+        tasks.forEach(transport.cancel)
+        _ = save(ledger)
+        onChange(postId)
     }
 
-    private func pump(_ postId: String) {
-        guard cutting.insert(postId).inserted else { return }
-        if cutting.count == 1 { onBusy(true) }
-        queue.async { [weak self] in self?.handOverNext(postId) }
-    }
-
-    private func rest(_ postId: String) {
-        cutting.remove(postId)
-        if cutting.isEmpty { onBusy(false) }
-    }
-
-    /// Cuts one part, hands it to the system, and comes back for the next.
-    private func handOverNext(_ postId: String) {
-        guard let ledger = ledgers[postId], let part = ledger.next, let url = part.url.flatMap(URL.init(string:)) else {
-            return rest(postId)
+    private func save(_ ledger: UploadLedger) -> Bool {
+        do {
+            try files.save(ledger)
+            unsaved.remove(ledger.postId)
+            return true
+        } catch {
+            unsaved.insert(ledger.postId)
+            return false
         }
-        if ledger.isExpired(at: clock()) { return stop(postId, .expired) }
+    }
+
+    private var partsWithSystem: Int { ledgers.values.reduce(0) { $0 + $1.parts.filter { $0.state == .sending }.count } }
+
+    /// How many more parts may be cut for this one now.
+    private func turnsLeft(_ ledger: UploadLedger) -> Int {
+        (ledger.network == .any ? Self.mostCut : Self.mostCutForWifi) - partsWithSystem
+    }
+
+    /// The one handed over first goes first, so one video is done before the next begins.
+    private var nextUpload: UploadLedger? {
+        ledgers.values.filter { $0.next != nil && turnsLeft($0) > 0 }
+            .min { ($0.expiresAt, $0.postId) < ($1.expiresAt, $1.postId) }
+    }
+
+    private func pump() {
+        unsaved.compactMap { ledgers[$0] }.forEach { _ = save($0) }
+        guard !isCutting, nextUpload != nil else { return }
+        isCutting = true
+        onBusy(true)
+        queue.async { [weak self] in self?.handOverNext() }
+    }
+
+    /// One part per turn on the queue, until none is left to cut.
+    private func handOverNext() {
+        if cutNext() { return queue.async { [weak self] in self?.handOverNext() } }
+        isCutting = false
+        onBusy(false)
+    }
+
+    /// Cuts one part and hands it to the system. False when there is nothing to do before something ends.
+    private func cutNext() -> Bool {
+        guard let ledger = nextUpload, let part = ledger.next else { return false }
+        let postId = ledger.postId
+        guard !ledger.isExpired(at: clock()), let url = part.url.flatMap(URL.init(string:)) else {
+            stop(postId, .expired)
+            return true
+        }
         if !files.isCut(ledger, part.number) {
-            guard freeBytes() - ledger.length(of: part.number) > Self.leaveFree else {
+            guard hasRoom(for: ledger) else {
                 // One that is on its way gives its room back when it lands.
-                return ledgers.values.contains(where: \.isSending) ? rest(postId) : stop(postId, .phoneFull)
+                if partsWithSystem > 0 { return false }
+                stop(postId, .phoneFull)
+                return true
             }
             do {
                 try files.cut(ledger, part.number)
             } catch {
-                return stop(postId, error as? UploadFileTrouble == .fileGone ? .fileGone : .phoneFull)
+                stop(postId, error as? UploadFileTrouble == .fileGone ? .fileGone : .phoneFull)
+                return true
             }
         }
-        let startsAt = max(ledger.notBefore, clock())
+        let now = clock()
+        let startsAt = max(ledger.notBefore, now)
+        let isFirst = partsWithSystem == 0
         let task = transport.start(PartRequest(
             label: PartLabel(postId: postId, number: part.number), file: files.partFile(ledger, part.number), url: url,
-            network: ledger.network,
-            startsAt: ledger.notBefore > clock() ? Date(timeIntervalSince1970: startsAt / 1000) : nil
+            network: ledger.network, startsAt: startsAt > now ? Date(timeIntervalSince1970: startsAt / 1000) : nil
         ))
         ledgers[postId]?.started(part.number, task: task, startsAt: startsAt)
         keep(postId)
-        if ledgers[postId]?.goesOnAlone == true { onChange(postId) }
-        queue.async { [weak self] in self?.handOverNext(postId) }
+        // From the first one on, all that wait go on without the app too.
+        if isFirst { ledgers.keys.forEach(onChange) } else if ledgers[postId]?.waiting.isEmpty == true { onChange(postId) }
+        return true
+    }
+
+    /// Room for all the parts it will have on the phone together, so it doesn't stop halfway.
+    private func hasRoom(for ledger: UploadLedger) -> Bool {
+        let ahead = ledger.waiting.prefix(turnsLeft(ledger)).map(\.number)
+        let needed = ahead.reduce(Int64(0)) { $0 + (files.isCut(ledger, $1) ? 0 : ledger.length(of: $1)) }
+        return freeBytes() - needed > Self.leaveFree
     }
 
     private func stop(_ postId: String, _ trouble: UploadLedger.Trouble) {
-        let tasks = ledgers[postId]?.stop(trouble) ?? []
+        guard var ledger = ledgers[postId] else { return }
+        let tasks = ledger.stop(trouble)
+        ledgers[postId] = ledger
         inTheAir[postId] = nil
         keep(postId)
+        if trouble == .phoneFull { files.removeParts(ledger) }
         tasks.forEach(transport.cancel)
         onChange(postId)
-        rest(postId)
     }
 }

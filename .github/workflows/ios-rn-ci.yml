@@ -169,6 +169,7 @@ jobs:
             packages/mobile/modules/background-work/ios/UploadFiles.swift \
             packages/mobile/modules/background-work/ios/PartUploads.swift \
             packages/mobile/modules/background-work/ios/UploadSession.swift \
+            packages/mobile/modules/background-work/ios/tests/UploadPhone.swift \
             packages/mobile/modules/background-work/ios/tests/PartUploadsTests.swift \
             -o "$RUNNER_TEMP/part-upload-tests"
           vp exec "$RUNNER_TEMP/part-upload-tests"

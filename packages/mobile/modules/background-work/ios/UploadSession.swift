@@ -39,14 +39,20 @@ final class UploadSession: NSObject, PartTransport, URLSessionDataDelegate {
     /// Connects to what the system still has.
     func connect() { _ = session }
 
-    func start(_ request: PartRequest) -> Int {
+    static func put(_ request: PartRequest) -> URLRequest {
         var put = URLRequest(url: request.url)
         put.httpMethod = "PUT"
         put.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        // Mobile data only. An iPhone's hotspot counts as Wi-Fi for the app's question too (`metered.ts`), and a part
-        // that waited for anything stricter would stand still without a word.
-        put.allowsCellularAccess = request.network == .any
-        let task = session.uploadTask(with: put, fromFile: request.file)
+        // "Wi-Fi only" is about what it costs: not over somebody's hotspot either, and not in Low Data Mode.
+        let isAny = request.network == .any
+        put.allowsCellularAccess = isAny
+        put.allowsExpensiveNetworkAccess = isAny
+        put.allowsConstrainedNetworkAccess = isAny
+        return put
+    }
+
+    func start(_ request: PartRequest) -> Int {
+        let task = session.uploadTask(with: Self.put(request), fromFile: request.file)
         task.taskDescription = request.label.text
         task.earliestBeginDate = request.startsAt
         tasks[task.taskIdentifier] = task
