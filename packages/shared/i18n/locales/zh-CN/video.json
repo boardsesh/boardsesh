@@ -1070,8 +1070,6 @@
       "checking": "正在查找完攀",
       "checkingCount": "正在查找完攀，{{done}}/{{total}}",
       "working": "正在处理你的视频",
-      "ready_one": "{{count}} 个视频已就绪",
-      "ready_other": "{{count}} 个视频已就绪",
       "onClimbs_one": "{{count}} 个视频已归入你的线路",
       "onClimbs_other": "{{count}} 个视频已归入你的线路",
       "needLookAlone_one": "{{count}} 个视频需要查看",

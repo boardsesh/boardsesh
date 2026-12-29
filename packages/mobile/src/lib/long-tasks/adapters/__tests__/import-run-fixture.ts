@@ -1,4 +1,10 @@
-import type { ImportRun, RunVideo, RunVideoState } from '../../../attempts/import-pipeline/state';
+import {
+  nothingFiled,
+  unmatched,
+  type ImportRun,
+  type RunVideo,
+  type RunVideoState,
+} from '../../../attempts/import-pipeline/state';
 import { NOW } from '../../__tests__/task-fixture';
 import type { RunSurroundings } from '../import-run-record';
 
@@ -30,20 +36,18 @@ export const runOf = (over: Partial<ImportRun> = {}): ImportRun => ({
   match: null,
   isReduced: false,
   isOffline: false,
+  filing: nothingFiled,
   sessionId: null,
   preset: null,
   ...over,
 });
 /** A match in which these need the climber. */
 export const matched = (needLook: number): ImportRun['match'] => ({
-  matches: new Map(),
-  recent: [],
-  logs: new Map(),
-  sends: [],
-  outcomes: new Map(),
-  isLogbookKnown: true,
-  sure: new Set(),
-  needLook: new Set(videos(needLook, 'landed').map(({ clipId }) => clipId!)),
+  ...unmatched({
+    isLogbookKnown: true,
+    sure: new Set(),
+    needLook: new Set(videos(needLook, 'landed').map(({ clipId }) => clipId!)),
+  }),
 });
 
 /** What the pipeline will do once it checks how videos end: this version of its types has no such phase yet. */

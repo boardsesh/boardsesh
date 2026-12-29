@@ -148,8 +148,11 @@ function fileThem(filed: CheckContext['filed'], saved: readonly ReadClip[]) {
     const time = clip.filmedMs ?? clip.addedAt;
     if (outcome === 'send') {
       const first = clip.filmedMs ?? 0;
+      const { isSendUnconfirmed, ...others } = before ?? {};
+      const isUnsure = clip.outcome !== 'send' && (before?.send === undefined || isSendUnconfirmed);
       after.set(project.tickUuid, {
-        ...before,
+        ...others,
+        ...(isUnsure && { isSendUnconfirmed: true }),
         send: Math.max(before?.send ?? time, time),
         firstSend: Math.min(before?.firstSend ?? before?.send ?? first, first),
       });

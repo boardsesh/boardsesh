@@ -1,10 +1,12 @@
+import { fileSure } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
+import { climbersWord } from './judge';
 import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
 import { writePreset } from './preset-write';
 import type { RunRecord } from './run-record';
-import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
+import { idsOf, idsToSort, isWorking, unmatched, type PipelineQuestion } from './state';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
 function showCloud(record: RunRecord, cloud: CloudWatch) {
@@ -25,12 +27,18 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
 }
 
 async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>) {
-  const clips = await record.archive.reviewClips();
+  const { archive } = record;
+  // What this run filed already is still to be fetched.
+  const saved = await archive.run(() => archive.catalog.byIds([...landed].filter((id) => record.isFiled(id))));
+  const clips = [
+    ...(await archive.reviewClips()),
+    ...saved.map(({ id, link }) => ({ id, link, missing: link !== 'here' })),
+  ];
   const linked = clips.flatMap(({ id, link, missing }) => (link && !missing && landed.has(id) ? [id] : []));
   if (!linked.length) {
     return;
   }
-  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(record.archive), record.now.id, () => {
+  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(archive), record.now.id, () => {
     if (record.cloud) {
       showCloud(record, record.cloud);
     }
@@ -39,20 +47,12 @@ async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: R
   await cloud.fetch(linked);
 }
 
-/** The climb is known, so nothing is matched. */
-async function matchPreset(record: RunRecord, ids: ReadonlySet<string>, preset: ClimbPreset) {
-  const { written, sure, needLook } = await writePreset(record.archive, ids, preset);
-  record.markPreset(written);
-  return unmatched({ isLogbookKnown: true, sure, needLook });
-}
-
 /** What a run does once nothing is copied any more. Called again whenever more came in or can be known. */
 export async function finishRun(record: RunRecord, ports: PipelinePorts, from: 'cloud' | 'matching') {
   const isOurs = record.takeTurn();
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
-  // They picked a repeat for that climb too. One that is filed already is not in review, and stays as it is.
-  const toSort = new Set([...landed, ...(record.now.preset ? idsOf(record.now.videos, 'repeat') : [])]);
+  const toSort = new Set(idsToSort(record.now));
   try {
     if (landed.size && from === 'cloud') {
       await fetchFromCloud(record, ports, landed);
@@ -64,14 +64,28 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       record.enter('matching');
       record.count('matching', { done: 0, total: toSort.size });
       const { session, now } = record;
-      // Each got the climb as it came in. This answers what is sure, and writes it where that had failed.
+      // Nothing is filed by what was known before.
+      record.judge = null;
+      const inReview = new Set([...toSort].filter((id) => !record.isFiled(id)));
+      if (now.preset) {
+        // Each got the climb as it came in. This writes it where that had failed.
+        record.markPreset((await writePreset(archive, inReview, now.preset)).written);
+      }
       const found = now.preset
-        ? { match: await matchPreset(record, toSort, now.preset), isReduced: false, isOffline: false }
-        : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
+        ? { judge: climbersWord, match: null, isReduced: false, isOffline: false }
+        : await matchRun({ archive, ports: ports.match, ids: inReview, session, isWanted: isOurs });
       if (!isOurs() || !found) {
         return;
       }
-      record.show(found);
+      const { judge, match, isReduced, isOffline } = found;
+      record.judge = judge;
+      record.show({ isReduced, isOffline, ...(match && { match }) });
+      if (judge) {
+        await fileSure(record, ports);
+      }
+      if (!isOurs()) {
+        return;
+      }
       record.count('matching', { done: toSort.size, total: toSort.size });
     }
   } catch {
@@ -79,7 +93,10 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       return;
     }
     // The videos are in the library all the same, and wait there for a climb.
-    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook: landed });
+    // What they answer there still counts.
+    record.judge ??= climbersWord;
+    const needLook = new Set([...toSort].filter((id) => !record.isFiled(id)));
+    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
   }
   if (record.cloud) {

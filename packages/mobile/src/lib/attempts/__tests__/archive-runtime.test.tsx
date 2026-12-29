@@ -141,11 +141,11 @@ describe('archive account and cloud lifetimes', () => {
       catalog: { db: { runAsync: async (sql: string) => void steps.push(sql) } },
       close: async () => void steps.push('close'),
     }));
-    const others = 'DELETE FROM import_runs WHERE login IS NOT ?';
+    const others = ['DELETE FROM import_runs WHERE login IS NOT ?', 'DELETE FROM import_run_filed WHERE filedAt<?'];
     const screen = render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     screen.unmount();
-    await waitFor(() => expect(steps).toEqual([others, 'close']));
+    await waitFor(() => expect(steps).toEqual([...others, 'close']));
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     const mark = loginMark.make();
@@ -155,7 +155,9 @@ describe('archive account and cloud lifetimes', () => {
       // At once, whatever becomes of the archive.
       expect(loginMark.current()).toBeNull();
     });
-    await waitFor(() => expect(steps).toEqual([others, 'close', others, 'DELETE FROM import_runs', 'close', others]));
+    await waitFor(() =>
+      expect(steps).toEqual([...others, 'close', ...others, 'DELETE FROM import_runs', 'close', ...others]),
+    );
     expect(loginMark.make()).not.toBe(mark);
   });
 

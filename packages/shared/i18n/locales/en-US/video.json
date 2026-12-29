@@ -1070,8 +1070,6 @@
       "checking": "Checking for sends",
       "checkingCount": "Checking for sends, {{done}} of {{total}}",
       "working": "Working on your videos",
-      "ready_one": "{{count}} video ready",
-      "ready_other": "{{count}} videos ready",
       "onClimbs_one": "{{count}} video is on your climbs",
       "onClimbs_other": "{{count}} videos are on your climbs",
       "needLookAlone_one": "{{count}} video needs a look",

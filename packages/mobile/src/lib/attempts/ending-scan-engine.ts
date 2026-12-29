@@ -79,6 +79,7 @@ function createEndingScan() {
   let videos = NO_VIDEOS;
   let active: Active | null = null;
   let runs = 0;
+  let beingRead: string | null = null;
   let stopHearingArchive: (() => void) | null = null;
   /** The review that is open says when a check can't start: while a video plays, or while it saves. */
   let isBlocked: (() => boolean) | null = null;
@@ -110,6 +111,7 @@ function createEndingScan() {
   const letGo = (): Active | null => {
     const ended = active;
     active = null;
+    beingRead = null;
     ended?.stopHearingApp();
     ended?.stopHearingWork();
     ended?.controller.abort();
@@ -197,7 +199,11 @@ function createEndingScan() {
         continue;
       }
       mine.pause = () => keep(clip, pausedReading(clip, 'interrupted', checked));
+      beingRead = clip.id;
       const reading = await readOnOneDevice((cancel) => readEnding(archive, clip, cancel), signal);
+      if (!signal.aborted) {
+        beingRead = null;
+      }
       mine.pause = undefined;
       if (!mayGoOn()) {
         break;
@@ -356,6 +362,8 @@ function createEndingScan() {
     },
     /** Whether this archive's videos are being checked now. */
     isRunning: (archive: Archive) => active !== null && state.archive === archive,
+    /** Its file is open for the check now, so nobody files or moves it meanwhile. */
+    isBeingRead: (videoId: string) => beingRead === videoId,
     /** A review is open. */
     hasReview: () => isBlocked !== null,
     /** Until the returned function is called, `start` asks first. */

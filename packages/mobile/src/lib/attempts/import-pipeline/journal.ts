@@ -1,17 +1,11 @@
 import type { Archive } from '../archive';
 import type { CatalogDb } from '../catalog';
+import { provenances } from '../filed-by';
 import { intakeProblems, type ImportProblem } from '../import-job-state';
 import { readProject } from '../types';
-import { loginMark } from './login-mark';
-import {
-  copyCauses,
-  provenances,
-  runPhases,
-  videoStates,
-  type ClimbPreset,
-  type ImportRun,
-  type RunVideo,
-} from './state';
+import { undoableMs } from './filings';
+import { loginMark, loginOf } from './login-mark';
+import { copyCauses, runPhases, videoStates, type ClimbPreset, type ImportRun, type RunVideo } from './state';
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
 export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'>;
@@ -57,12 +51,6 @@ const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: Ru
   provenance,
 ];
 
-/** Null when nothing of this login was ever written down. */
-const loginOf = ({ key }: Pick<Archive, 'key'>) => {
-  const mark = loginMark.current();
-  return mark && `${mark}/${key}`;
-};
-
 /**
  * For an account that signs out or makes way for another one. The videos that came in stay in its library. Works on an
  * archive that is retired already, after its last work and before it closes, whatever the flag says. It never rejects.
@@ -72,18 +60,19 @@ export async function dropRuns(archive: Pick<Archive, 'run' | 'catalog'>): Promi
   try {
     // Refused by now, and only after whatever was asked before is through.
     await archive.run(async () => {}).catch(() => {});
-    // The trigger takes the videos of the run along.
+    // The triggers take the videos of the run along, and the way back for what it filed.
     await archive.catalog.db.runAsync('DELETE FROM import_runs', []);
   } catch {
     // The file is closed or locked.
   }
 }
 
-/** For an archive that was just opened: whatever an earlier login left in it. It never rejects. */
+/** For an archive that was just opened: whatever an earlier login left in it, and Undo that ran out. It never rejects. */
 export async function dropOldRuns(archive: Pick<Archive, 'run' | 'catalog' | 'key'>): Promise<void> {
   try {
     await archive.run(async () => {
       await archive.catalog.db.runAsync('DELETE FROM import_runs WHERE login IS NOT ?', [loginOf(archive)]);
+      await archive.catalog.db.runAsync('DELETE FROM import_run_filed WHERE filedAt<?', [Date.now() - undoableMs]);
     });
   } catch {
     // The next start tries again, and nobody reads it meanwhile.
@@ -102,13 +91,16 @@ export class RunJournal {
     return archive.run(() => archive.transaction(() => task(archive.catalog.db))).catch(() => {});
   }
 
-  /** The run and its videos, all or nothing, instead of whatever was there. */
+  /** The run and its videos, all or nothing, instead of any other run. What this one filed stays written down. */
   save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun) {
     const login = `${loginMark.make()}/${this.archive.key}`;
     return this.write(async (db) => {
-      await db.runAsync('DELETE FROM import_runs', []);
+      await db.runAsync('DELETE FROM import_runs WHERE id<>?', [id]);
+      await db.runAsync('DELETE FROM import_run_videos WHERE run=?', [id]);
       await db.runAsync(
-        'INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)',
+        `INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET login=excluded.login,startedAt=excluded.startedAt,phase=excluded.phase,
+           picked=excluded.picked,sessionId=excluded.sessionId,preset=excluded.preset`,
         [id, login, startedAt, phase, picked, sessionId, preset && JSON.stringify(preset)],
       );
       for (const [place, video] of videos.entries()) {

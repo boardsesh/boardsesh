@@ -33,7 +33,13 @@ export function connectEndNotices({ kind, tasks, isAway, mayShow, show, told }: 
     // From when they started it: `startedAt` begins anew with the app.
     const { id, createdAt, updatedAt, endedAt = updatedAt } = record;
     const hasPermission = await mayShow();
-    const question = { record, wasAway: true, hasPermission, durationMs: endedAt - createdAt };
+    // Its record says `never`, which keeps the general message off. This is the one it has instead.
+    const question = {
+      record: { ...record, notifyOnDone: 'when-away' as const },
+      wasAway: true,
+      hasPermission,
+      durationMs: endedAt - createdAt,
+    };
     // They can be back by now, or have cleared it.
     if (shouldNotify(question) && isAway() && tasks.get(id) && !told.has(id) && (await show(record))) {
       told.add(id);

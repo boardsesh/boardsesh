@@ -9,9 +9,6 @@ import { isChecking, runProgress } from './import-run-phases';
 import { leftOverWords, runWords } from './import-run-words';
 import { importFailedWords, importWords } from './video-import-words';
 
-/** `filing` is there once the pipeline files sure videos by itself. Without it a video that is ready waits in review. */
-export type FiledRun = ImportRun & { readonly filing?: unknown };
-
 /** What the record needs next to the run itself. */
 export type RunSurroundings = {
   /** What an import goes through on this phone. */
@@ -85,7 +82,7 @@ function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
   }
 }
 
-function titleOf(run: FiledRun, state: TaskState): Words {
+function titleOf(run: ImportRun, state: TaskState): Words {
   const { videos, match, questions, picked } = run;
   // A repeat was here before, so it is never one of those that are ready.
   const landed = countOf(videos, 'landed');
@@ -94,7 +91,7 @@ function titleOf(run: FiledRun, state: TaskState): Words {
     if (landed === 0) {
       return importWords('repeats', countOf(videos, 'repeat'));
     }
-    return run.filing === undefined ? runWords('ready', { count: landed }) : runWords('onClimbs', { count: landed });
+    return runWords('onClimbs', { count: landed });
   }
   if (!isAsking) {
     return importWords('title', picked);
@@ -122,7 +119,7 @@ export function importStep(state: TaskState): ImportStep {
   return state.is === 'waiting' && state.reason === 'climber-answer' ? 'check' : 'working';
 }
 
-export function importRunFacts(run: FiledRun, around: RunSurroundings) {
+export function importRunFacts(run: ImportRun, around: RunSurroundings) {
   const state = stateOf(run, around);
   const isOver = importStep(state) === 'done';
   return {
@@ -144,7 +141,8 @@ export function importRunFacts(run: FiledRun, around: RunSurroundings) {
     confirmStop: false,
     // The review can't open by its path: `open` does that. This is only where the videos end up.
     home: { path: '/my-attempts' },
-    notifyOnDone: 'when-away',
+    // It has a message of its own (`import-run-notices.ts`), so the one that every task can get leaves it alone.
+    notifyOnDone: 'never',
     // From the journal, so a row that comes back after a restart keeps its place.
     createdAt: run.startedAt,
   } as const;

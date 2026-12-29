@@ -7,6 +7,8 @@ import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
+import { currentReadings, viewScan } from '../ending-scan-readings';
+import { endingScan } from '../ending-scan-engine';
 import { reserve } from '../import-job';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
@@ -48,5 +50,19 @@ export const importPipeline = createImportPipeline({
       return db ? readVideoTicksLocal(db, archive.owner) : null;
     },
     readSessionLogNames,
+  },
+  isBeingRead: endingScan.isBeingRead,
+  sendCheck: {
+    subscribe: endingScan.subscribe,
+    read: (archive, clips) => {
+      const { archive: owner, readings, requested } = endingScan.state();
+      if (owner !== archive || !readings.size) {
+        return {};
+      }
+      return {
+        readScan: (videos, outcomes) => viewScan({ clips: videos, readings, outcomes, requested, isRunning: false }),
+        playbackLengths: currentReadings(clips, readings).playbackLengths,
+      };
+    },
   },
 });

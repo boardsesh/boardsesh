@@ -8,9 +8,10 @@ import { Catalog, parseRow, storedClip } from './catalog';
 import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
 import { Album } from './album';
+import { filedByAfter } from './filed-by';
 import { Films, markFilm } from './films';
 import { Links } from './links';
-import { sameLinkedSource, VideoChanged } from './link-version';
+import { sameLinkedSource } from './link-version';
 import { openVideo, type OpenOptions } from './open-video';
 import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
@@ -20,6 +21,7 @@ import {
   editReview,
   fileReview,
   filedOutcomes,
+  lookAtTrimmed,
   reviewClips,
   reviewSummary,
   stageReview,
@@ -359,14 +361,7 @@ export class Archive {
 
   /** Accepted labels and trims land in the same transaction as the filing. */
   async finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewSave>) {
-    // Ask Photos outside the transaction. fileReview verifies the version again inside it.
-    const linked = ids.filter((id) => accepted?.get(id)?.trimRevision);
-    if (linked.length) {
-      const seen = await this.links.look(linked);
-      if (linked.some((id) => !seen.has(id))) {
-        throw new VideoChanged();
-      }
-    }
+    await lookAtTrimmed(this, ids, accepted);
     return this.change(ids, (id) => fileReview(this, id, accepted?.get(id)));
   }
 
@@ -407,7 +402,9 @@ export class Archive {
     }
     // Whoever saves a trim or a crop has seen the video as it is now.
     const isSeen = 'startMs' in patch || 'endMs' in patch || 'crop' in patch;
-    const clip = readClip({ ...storedClip(row), ...patch, id, ...(isSeen && { isResetByEdit: undefined }) });
+    const before = storedClip(row);
+    const seen = isSeen && { isResetByEdit: undefined };
+    const clip = readClip({ ...before, ...patch, id, ...seen, ...filedByAfter(before, patch) });
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
     if (row.checkFinishBeforePost && patch.outcome) {
       await this.catalog.db.runAsync('DELETE FROM post_finish_checks WHERE id=?', [id]);

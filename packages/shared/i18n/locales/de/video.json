@@ -1070,8 +1070,6 @@
       "checking": "Begehungen werden gesucht",
       "checkingCount": "Begehungen werden gesucht, {{done}} von {{total}}",
       "working": "Deine Videos werden bearbeitet",
-      "ready_one": "{{count}} Video ist bereit",
-      "ready_other": "{{count}} Videos sind bereit",
       "onClimbs_one": "{{count}} Video ist bei deinen Bouldern",
       "onClimbs_other": "{{count}} Videos sind bei deinen Bouldern",
       "needLookAlone_one": "{{count}} Video noch ansehen",

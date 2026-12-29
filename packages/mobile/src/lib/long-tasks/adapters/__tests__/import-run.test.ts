@@ -136,6 +136,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
         subscribe: scan.subscribe,
         start: async () => {},
         stop: () => {},
+        setAside: () => {},
         clearRun: () => {},
       },
       isKeptRunning: () => scan.isOnCard,
@@ -243,7 +244,7 @@ describe('one import is one row', () => {
     expect(only().id).toBe(id);
     world.bring([...world.app.onlyInCloud][0]);
     await settle();
-    expect(only()).toMatchObject({ id, createdAt, state: { is: 'done' }, title: { key: 'bulk.run.ready' } });
+    expect(only()).toMatchObject({ id, createdAt, state: { is: 'done' }, title: { key: 'bulk.run.onClimbs' } });
     expect(steps).toEqual(['getting', 'copying', 'fetching-cloud', 'matching', 'over']);
     // Never two, and never a gap.
     expect([...counts]).toEqual([1]);
@@ -395,9 +396,12 @@ describe('what the row can do', () => {
     await world.archive.updateReview(waiting, { project: tall, outcome: 'try' });
     await world.archive.finishReview(waiting);
     await world.tell('library');
-    await vi.advanceTimersByTimeAsync(300);
     await settle();
-    expect(only()).toMatchObject({ id, state: { is: 'done' }, title: { key: 'bulk.run.ready', params: { count: 2 } } });
+    expect(only()).toMatchObject({
+      id,
+      state: { is: 'done' },
+      title: { key: 'bulk.run.onClimbs', params: { count: 2 } },
+    });
     expect(names()).toBe('clear,open');
   });
 

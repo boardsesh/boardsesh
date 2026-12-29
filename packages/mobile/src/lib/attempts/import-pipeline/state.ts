@@ -1,17 +1,20 @@
 import type { LinkedVideo } from '../../../../modules/video-intake/src/library-contract';
 import type { Archive } from '../archive';
 import type { ImportProblem, Intake } from '../import-job-state';
+import type { CheckContext } from '../check-questions/types';
+import type { Provenance } from '../filed-by';
 import type { LinkAnswer, LinkQuestion } from '../link-picked';
 import type { MatchResult } from '../match-inputs';
 import type { ReviewSession } from '../review-session';
 import type { AttemptProject } from '../types';
+import { noContext } from './judge';
 
 /** What one import goes through, in this order. A phase without anything to do is skipped. */
 export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching'] as const;
 export type WorkPhase = (typeof workPhases)[number];
 /**
  * - `waiting`: everything that can be done is done. `waitingFor` says what it needs.
- * - `ready`: every video that came in has a climb and a label that nothing contradicts.
+ * - `ready`: every video that came in has a climb and a label that nothing contradicts, and is filed.
  * - `needs-look`: the climber has to look at some of them, or some did not come in.
  * - `failed`: nothing came in.
  */
@@ -34,9 +37,6 @@ export type ForcedCopies = Partial<Record<CopyCause, number>>;
  */
 export const videoStates = ['unlanded', 'held', 'landed', 'repeat', 'failed', 'lost', 'left-out'] as const;
 export type RunVideoState = (typeof videoStates)[number];
-/** Who decided on its climb and label, or to leave it out. Null until somebody did. */
-export const provenances = ['auto', 'log', 'user'] as const;
-export type Provenance = (typeof provenances)[number];
 export type RunVideo = {
   state: RunVideoState;
   /** Its id in the library, once it is in. */
@@ -46,6 +46,7 @@ export type RunVideo = {
   problem: ImportProblem | null;
   /** Why it gets a copy instead of a link. Null for a link, and when they chose copies. */
   cause: CopyCause | null;
+  /** Who decided on its climb and label. Null until somebody did, and after Undo. */
   provenance: Provenance | null;
 };
 
@@ -70,6 +71,9 @@ export type ClimbPreset = { climb: AttemptProject; outcome?: 'send' | 'try' };
 export type RunMatch = MatchResult & {
   /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */
   isLogbookKnown: boolean;
+  /** For the questions (`buildQueue`), so that they and what is filed go by the same. */
+  context: CheckContext;
+  /** Filed by this run, or about to be. */
   sure: ReadonlySet<string>;
   needLook: ReadonlySet<string>;
 };
@@ -80,10 +84,22 @@ export const unmatched = (found: Pick<RunMatch, 'isLogbookKnown' | 'sure' | 'nee
   logs: new Map(),
   sends: [],
   outcomes: new Map(),
+  context: noContext,
   ...found,
 });
 export type PhaseCount = { done: number; total: number };
 export type CountedPhase = Exclude<WorkPhase, 'picking'>;
+
+export type FilingCounts = {
+  /** In Your videos without a tap, and not taken back. */
+  autoFiled: number;
+  undone: number;
+  /** What the climber has to look at: `match.needLook`. */
+  needsLook: number;
+  /** Sure, and held back while the check of how videos end reads it. */
+  beingRead: number;
+};
+export const nothingFiled: FilingCounts = { autoFiled: 0, undone: 0, needsLook: 0, beingRead: 0 };
 
 export type ImportRun = {
   id: string;
@@ -97,8 +113,8 @@ export type ImportRun = {
   copies: ForcedCopies;
   /** Open questions, which hold nothing else up. */
   questions: readonly PipelineQuestion[];
-  /** Only while `phase` is `waiting`. */
-  waitingFor: 'answer' | 'logbook' | null;
+  /** Only while `phase` is `waiting`. `send-check`: it reads a sure video, which is filed right after. */
+  waitingFor: 'answer' | 'logbook' | 'send-check' | null;
   match: RunMatch | null;
   /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
   isReduced: boolean;
@@ -107,6 +123,7 @@ export type ImportRun = {
    * show, and nothing is `sure`. The run waits for the signal and matches again.
    */
   isOffline: boolean;
+  filing: FilingCounts;
   sessionId: string | null;
   preset: ClimbPreset | null;
 };
@@ -136,6 +153,14 @@ export const noProgress: ImportRun['progress'] = {
 
 export const idsOf = (videos: readonly RunVideo[], state: RunVideoState): string[] =>
   videos.flatMap((video) => (video.state === state && video.clipId !== null ? [video.clipId] : []));
+/**
+ * What a run finds a climb for. They picked a repeat for a preset's climb too. One that is filed already is not in
+ * review, and stays as it is.
+ */
+export const idsToSort = ({ videos, preset }: Pick<ImportRun, 'videos' | 'preset'>) => [
+  ...idsOf(videos, 'landed'),
+  ...(preset ? idsOf(videos, 'repeat') : []),
+];
 export const countOf = (videos: readonly RunVideo[], ...states: RunVideoState[]) =>
   videos.filter(({ state }) => states.includes(state)).length;
 
@@ -152,12 +177,15 @@ export function copiesIn(videos: readonly RunVideo[]): ForcedCopies {
 export const needsAccess = ({ state, cause }: RunVideo) => state === 'left-out' && cause === 'access';
 
 /** Where a run stands once nothing works on it. */
-export function endOf({ videos, questions, match }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
+export function endOf({ videos, questions, match, filing }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
   if (match && !match.isLogbookKnown) {
     return { phase: 'waiting', waitingFor: 'logbook' };
   }
   if (questions.length) {
     return { phase: 'waiting', waitingFor: 'answer' };
+  }
+  if (filing.beingRead) {
+    return { phase: 'waiting', waitingFor: 'send-check' };
   }
   if (!countOf(videos, 'landed', 'repeat')) {
     return { phase: 'failed', waitingFor: null };

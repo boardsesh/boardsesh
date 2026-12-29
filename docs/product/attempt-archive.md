@@ -140,12 +140,12 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 A run goes `picking` → `linking` → `copying` → `fetching-cloud` → `matching`, and ends in one of these:
 
-- `ready`: every video has a climb that the logbook found and a result, and nothing speaks against it.
+- `ready`: every video is sure and was filed (see [Auto-save and Undo](#auto-save-and-undo)).
 - `needs-look`: some don't, or did not come in. One broken video never fails the run.
-- `waiting`: a question is open, or not all of the logbook could be read. Everything that needs no answer is done by then.
+- `waiting`: a question is open, not all of the logbook could be read, or the check of how videos end is reading one that is sure. Everything that needs no answer is done by then.
 - `failed`, `stopped`: what is in stays in.
 
-It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and `matchClips`.
+It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and the matcher, and `sureVideos` alone says what is sure.
 
 **One import at a time.** The review and the pipeline share `import-job`. While a run brings in videos (picking to `fetching-cloud`), the review can't start an import, and while the review brings in videos a run can't start (`claimImports`, `isImportBusy`). A run that matches or waits blocks nobody. If it gets its yes to copies while the review is importing, its copies start once the review is through. Each start has an `ImportOwner` of its own. The pipeline only follows, stops and tries again the one it started itself.
 
@@ -157,11 +157,11 @@ It adds no second way to do the work. Copies go through `import-job`, links thro
 
 What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline, logs that were made or deleted on another device can be missing, so a match has `isOffline`: it is shown, nothing in it is `sure`, and the run matches again once the phone is back online.
 
-With `preset: { climb, outcome? }` matching is skipped. Each new video of the run, and each picked one that still waits in review, gets that climb, still in review. It is written as each video lands (`preset-write.ts`), so a run that is stopped, fails part-way or is cut short leaves none without it. The end of the run and a resume write it again, also for a stored run that is not taken up. A climb or a result that a video has already stays. `outcome` is written only when the caller has one: the check step reads a written result as the climber's own word, so without it each video is `needLook` and asks Attempt or Send. `provenance: 'user'` is about the climb, or on a `left-out` video, about leaving it out.
+With `preset: { climb, outcome? }` matching is skipped. Each new video of the run, and each picked one that still waits in review, gets that climb, still in review. It is written as each video lands (`preset-write.ts`), so a run that is stopped, fails part-way or is cut short leaves none without it. The end of the run and a resume write it again, also for a stored run that is not taken up. A climb or a result that a video has already stays. One with both is the climber's own answer, so it is filed. `outcome` is written only when the caller has one: the check step reads a written result as the climber's own word, so without it each video is `needLook` and asks Attempt or Send. `provenance: 'user'` is about the climb, or on a `left-out` video, about leaving it out.
 
-**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, where the climb came from). Both are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
+**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, who decided on its climb and result). `import_run_filed` has what Undo needs. All three are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
 
-**Signing out.** A run belongs to one sign-in, by a random mark on the phone (`login-mark.ts`). The mark is removed the moment the credentials change, and from then on no version of the app takes up that run. Its rows are deleted before the archive closes. When that fails, or the app ends first, they stay in that account's own archive, unread, until it is opened again, which deletes every run with another mark. If the phone can neither remove the mark nor delete the rows, and the app ends right then, the run can come back for the same account, never for another one.
+**Signing out.** A run belongs to one sign-in, by a random mark on the phone (`login-mark.ts`). The mark is removed the moment the credentials change, and from then on no version of the app takes up that run. Its rows are deleted before the archive closes, and with them Undo. When that fails, or the app ends first, they stay in that account's own archive, unread, until it is opened again, which deletes every run with another mark. If the phone can neither remove the mark nor delete the rows, and the app ends right then, the run can come back for the same account, never for another one.
 
 **After a restart** the run goes on once the app is in front, when it is under 7 days old and had not ended in `ready`, `failed` or `stopped`. When the climber opens the picker first, it waits, and comes back if they back out.
 
@@ -172,7 +172,7 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 - iCloud: whatever is still not on the phone is asked for again.
 - Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
 
-**Answers in the review** reach a run that needs a look too (`need-look-watch.ts`). 0.3 seconds after a change to one of its own videos it leaves out what was filed and matches the rest again, without going back to `matching`. Only a full match counts, so offline it only leaves out what was filed. After the last one it is `ready`.
+**Answers in the review** reach a run that needs a look too. After every change to the library the engine files what became sure (`fileAgain` in `engine.ts`) by the logbook it read, and leaves out what the climber filed or removed. After the last one it is `ready`.
 
 **What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens the review with the step to show (`working`, `check` or `done`), which today's review doesn't read yet.
 
@@ -511,6 +511,30 @@ Missing recordings can lead to the wrong proposal. The optional ending check can
 
 Undated videos sort last and have no automatic climb suggestion. They use the import date in the existing library after confirmation. The phone's metadata can reflect a re-export or an incorrect clock. Check the suggested times before saving. Climb matching uses timestamps without reading or uploading frames. It leaves the full tick history available for subsequent matches.
 
+### Auto-save and Undo
+
+An import files a video that is sure into Your videos without a tap (`auto-file.ts`). Nothing is ever logged or posted by itself.
+
+**What and when.** Sure is what `sureVideos` says ([Check questions](#check-questions)), and nothing else. It only counts with all of the logbook: not without the app's providers, not offline, and not after a read that failed. Then each sure video is filed the way Save does it, one at a time and in its own transaction, so a restart goes on where it stopped and files nothing twice. It looks again when the providers or the signal come, after an answer, and when the check of how videos end finds something. Filing some of what is sure never makes another video sure, so the order doesn't matter (`filing-order.test.ts`). A video that the check has open (`isBeingRead`) is passed over and filed once the check lets go. The others don't wait for it. A video that was skipped or left out of the questions is not filed.
+
+**Who decided.** A video that an import filed keeps `filedBy: { climb, label }` in the archive, next to its climb. It travels to personal storage with the video.
+
+| Word | Climb | Result |
+| --- | --- | --- |
+| `log` | matched to a log | an attempt log says it |
+| `auto` | not used | a send log, and only the filming time says which video is the send or came before it |
+| `user` | the climber chose it | the climber said it |
+
+Without `filedBy` the climber saved it. An edit of the climb or the result makes that part `user`, and so does a post for the result. A send counts as confirmed only when its result is `user`. When a later import brings an earlier video of the same log, and the only send on file is one that nobody confirmed, that video is asked about and not filed as an attempt.
+
+**Undo.** `filedForYou()` lists what the last import filed without a tap, with the reason and the time of the log. What the climber answered in full is filed too, but not listed. `undo(videoId)` and `undoAll()` work for 7 days, also after a restart. A new import ends it for the one before, and a sign-out ends it at once.
+
+Undo puts the video back in review as it was: climb and result (mostly none), filming time, the session it was imported from and the mark of a separate turn. The movie or the link never moves. From then on only the climber settles it (`review_put_back`): no log and no later import files it again until it has a climb and a result from after the Undo. It is asked about like any other.
+
+It refuses with a reason, and changes nothing, when the video was `posted`, `edited` or `deleted`, or when personal storage has it or is getting it (`stored`), because only a removal there takes it out. An edit in Photos and a copy that was made since count as `edited`. `not-filed` means that this import never filed it, that it was taken back already, or that it is too late. `undoAll` takes back the rest all the same. A post that is still uploading is not on the video yet, so Undo does not see it.
+
+`snapshot().filing` counts what was filed without a tap, taken back, needs a look and waits for the check. There are no events for it.
+
 ### Check questions
 
 The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
@@ -521,9 +545,9 @@ The Check step of the import wizard ([#9565](https://github.com/boardsesh/boards
 2. A log gives what the climber did not. Its climb is matched to a log (see **How matching works**), and the video is not from before `since`, the first log on hand. The label comes from that log, without `isDisputed`, `needsConfirmation` or a `check` hint from the finish check, and the log has to carry it by itself:
    - An attempt log makes every video of it that started by then an attempt.
    - A send or flash log makes a video the send only when the log never had another one, in review or filed.
-   - A send log makes a video an attempt only when it was filmed before the first send that is filed or that the climber pointed out.
+   - A send log makes a video an attempt only when it was filmed before the first send that is filed or that the climber pointed out. A send that was filed by its time alone does not count (`isSendUnconfirmed`).
 
-So several videos of one send log are all asked about until the climber points out the send. That holds in whatever order they are filed, because `filedOutcomes` tells of every video a log ever had. A climb that was only lit is never sure. While `since` is `Infinity` (no logbook to go by) only the first way is left, and when it is not known what was filed no log gives a label. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either, nor is one they skipped or left out.
+So several videos of one send log are all asked about until the climber points out the send. That holds in whatever order they are filed, because `filedOutcomes` tells of every video a log ever had. A climb that was only lit is never sure. While `since` is `Infinity` (no logbook to go by) only the first way is left, and when it is not known what was filed no log gives a label. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either, nor is one they skipped or left out, or one that Undo put back and that has no new answer.
 
 **The queue.** `buildQueue` puts every video in exactly one of `cards`, `sure`, `skipped`, `leftOut` (not for this import) and `unasked` (its file is out of reach). Questions about a pile of videos come first and are asked once per pile. The cards go by filming time, except that among the videos of one log the suggested send comes first: that one tap can settle the attempts before it. A video is on one card at a time. `nextQueue` takes an answer and returns what to write to each video, the videos after that, and the queue that is left. It works everything out again, because an answer can settle other cards: with a climb comes its log, and with the log a label. A card that is still there keeps its id. The pass keeps which cards were answered, so give `nextQueue` the newest pass and a second tap on a card does nothing. Skip leaves the videos unanswered and out of the rest of the pass.
 

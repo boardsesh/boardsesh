@@ -257,11 +257,11 @@ know is shown as work, with no count.
 `open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
 `step` when the review is open already. The review of today doesn't read it.
 
-The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
-"12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your
+climbs".
 
 A row that needs a look counts down as they file those videos in the review, and is done after the last one
-(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
+(`fileAgain` in the pipeline's `engine.ts`). Ready never counts a repeat, which was here before.
 
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
 number only, so one video ready has keys of its own (`oneReady…`).
@@ -291,8 +291,8 @@ message (`scan-done-notice.ts`) stays away, and the system's card waits until th
 
 `end-notices.ts` works for any kind that has no message of its own. An adapter connects it for its kind.
 
-**To do once the other branches are in.** A notifier for every task (#9590) has to leave this kind out or take over its
-message, with `needs-look`, or the climber hears it twice.
+**One message, not two.** The record says `never`, which keeps a notifier for every task (#9590) off this kind, and
+`end-notices.ts` reads its own records as `when-away`. That holds whichever of the two is in first.
 
 If the system card is asked for by the kind of a record, a `video-import` at its check has to ask for it too: there is no
 `ending-scan` row then.
