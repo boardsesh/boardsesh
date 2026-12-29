@@ -183,7 +183,7 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
 | copies                                                  | running             | `stop`: keeps what is in                   |
 | Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
-| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
 | Stop, here or in the review                             | stopped             | `clear`                                    |
@@ -405,6 +405,7 @@ or opens its `home` when it has none or the app has started again since (`notifi
 | `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
 | `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
 | `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
+| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
 
 **The app must be running, and must have heard.** Two limits follow:
 
@@ -460,7 +461,7 @@ the camera, the rest timer and Bluetooth have tags of their own, and the policy 
 ## Waiting for the app to be open
 
 A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
-Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. Use `paused` by the system
+Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
 only where they have to press Resume.
 
 ## Writing an adapter
