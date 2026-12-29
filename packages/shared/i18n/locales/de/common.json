@@ -1648,8 +1648,7 @@
     "percent": "{{percent}} %",
     "signal": "Wartet auf Netz",
     "pauseAll": "Alles pausieren",
-    "stopAll": "Alles stoppen",
-    "stopDownload": "Download stoppen"
+    "stopAll": "Alles stoppen"
   },
   "longTasks": {
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",

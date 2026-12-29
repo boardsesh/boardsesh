@@ -11,6 +11,7 @@ import {
   type TaskRecord,
   type Words,
 } from '@boardsesh/long-tasks';
+import { boardDownloadWords } from '../../lib/long-tasks/adapters/board-download-words';
 import { endingScanWords } from '../../lib/long-tasks/adapters/ending-scan-words';
 import { serverJobWords } from '../../lib/long-tasks/adapters/server-job-words';
 import { videoPostWords } from '../../lib/long-tasks/adapters/video-post-words';
@@ -23,7 +24,8 @@ function say(t: TFunction, words: Words, tVideo?: TFunction<'video'>): string {
   const own =
     tVideo && words.namespace === 'video'
       ? (videoPostWords(tVideo, words) ?? endingScanWords(tVideo, words))
-      : serverJobWords(t as unknown as TFunction<['common', 'settings', 'boards']>, words);
+      : (serverJobWords(t as unknown as TFunction<['common', 'settings', 'boards']>, words) ??
+        boardDownloadWords(t as unknown as TFunction<['video', 'common', 'boards']>, words));
   return own ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
 }
 

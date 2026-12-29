@@ -73,7 +73,7 @@ export function boardDownloadKind(notify: (board: string | null) => ReturnType<M
     work: downloadWork,
     words: boardDownloadWords,
     // It can't pause, and a stop loses nothing.
-    button: (tCommon, action) => (action === 'stop' ? tCommon('backgroundWork.stopDownload') : null),
+    button: (tCommon, action) => (action === 'stop' ? tCommon('mobile.longTasks.actions.stop.download') : null),
     // One that goes on after a relaunch asks for nothing until they tap or come back to the app.
     asked: onDownloadAsked,
     // No signal keeps the card that is there, and is no reason to ask for one.

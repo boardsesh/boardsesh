@@ -20,9 +20,12 @@ export function ringStep(percent: number): RingStep {
   return quarter as RingStep;
 }
 
-/** What to warn about: what needs a look, less what the climber stopped themselves. */
-export function warningCount({ needsLookCount, stoppedCount }: TaskSummary): number {
-  return needsLookCount - stoppedCount;
+/**
+ * What to warn about: what needs a look, less what the climber stopped themselves and less what nobody asked for.
+ * `stoppedCount` has only their own, so a stopped automatic task is taken off once.
+ */
+export function warningCount({ needsLookCount, stoppedCount, automaticNeedsLookCount }: TaskSummary): number {
+  return needsLookCount - stoppedCount - automaticNeedsLookCount;
 }
 
 /** The work the Home tab counts: what this phone is doing. A server job would hold the ring for days. */
@@ -54,7 +57,7 @@ export type HomeRow =
   | { readonly kind: 'stopped'; readonly count: number }
   | { readonly kind: 'finished' };
 
-/** The Home and Settings row. Hidden only with no task at all. */
+/** Home's row. Hidden with no task the climber asked for: automatic work never nags there. */
 export function homeRow(summary: TaskSummary): HomeRow {
   const atWork = summary.runningCount + summary.waitingCount;
   if (atWork > 0) {
@@ -72,6 +75,17 @@ export function homeRow(summary: TaskSummary): HomeRow {
     return { kind: 'stopped', count: summary.stoppedCount };
   }
   return summary.worst === null ? { kind: 'hidden' } : { kind: 'finished' };
+}
+
+/**
+ * The Settings row: Home's, but with nothing at work it also counts automatic work that needs a look. It is the way to
+ * the activity sheet when Home has no row, so a failure nobody asked for isn't out of reach.
+ */
+export function settingsRow(summary: TaskSummary): HomeRow {
+  const row = homeRow(summary);
+  return row.kind === 'active' || summary.automaticNeedsLookCount === 0
+    ? row
+    : { kind: 'needs-look', count: warningCount(summary) + summary.automaticNeedsLookCount };
 }
 
 /**

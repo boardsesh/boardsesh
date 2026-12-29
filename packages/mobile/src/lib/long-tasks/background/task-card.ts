@@ -29,7 +29,6 @@ export function taskUrl({ path, params = {} }: TaskRecord['home']): string {
 // i18n-keep common:backgroundWork.signal
 // i18n-keep common:backgroundWork.pauseAll
 // i18n-keep common:backgroundWork.stopAll
-// i18n-keep common:backgroundWork.stopDownload
 export type Translate = { t: CardT; tCommon: TFunction<'common'> };
 
 /** "Posting 3 videos and 2 more" */

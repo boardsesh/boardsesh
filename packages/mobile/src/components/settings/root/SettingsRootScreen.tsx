@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { settingsRow } from '@boardsesh/long-tasks';
 import { scopedRouter as router } from '../../../lib/routing/scoped-navigation';
 import { MoreForm } from '../../MoreForm';
 import { useActivitySheet } from '../../task-progress/ActivitySheet';
@@ -33,7 +34,7 @@ export function SettingsRootScreen() {
   const { isAuthenticated } = useAuth();
   const syncIssues = useSyncIssuesSection();
   // Null with the long-tasks flag off (`useRunningNow`).
-  const running = useRunningNow();
+  const running = useRunningNow(settingsRow);
   const { open: openActivity, sheet: activitySheet } = useActivitySheet();
   const activityLabel = running?.label;
   const activityCount = running?.count;

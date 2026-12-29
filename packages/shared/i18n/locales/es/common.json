@@ -1648,8 +1648,7 @@
     "percent": "{{percent}} %",
     "signal": "Esperando cobertura",
     "pauseAll": "Pausar todo",
-    "stopAll": "Detener todo",
-    "stopDownload": "Detener descarga"
+    "stopAll": "Detener todo"
   },
   "longTasks": {
     "logbookImport": "Importando tu logbook de {{board}}",

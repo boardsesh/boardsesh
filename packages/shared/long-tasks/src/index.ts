@@ -37,6 +37,7 @@ export {
   homeRow,
   homeTabIndicator,
   ringStep,
+  settingsRow,
   warningCount,
   tabCounts,
   taskListItems,

@@ -1648,8 +1648,7 @@
     "percent": "{{percent}} %",
     "signal": "En attente de réseau",
     "pauseAll": "Tout suspendre",
-    "stopAll": "Tout arrêter",
-    "stopDownload": "Arrêter le téléchargement"
+    "stopAll": "Tout arrêter"
   },
   "longTasks": {
     "logbookImport": "Importation du carnet {{board}}",
