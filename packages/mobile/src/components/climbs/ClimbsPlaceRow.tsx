@@ -88,11 +88,13 @@ const styles = StyleSheet.create({
     gap: spacing[1],
     minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: spacing[4],
+    // Keeps a second line clear of the filter chips above.
+    paddingVertical: spacing[3],
   },
   // Shrinks for the chevron but does not grow, so the chevron stays beside the name.
   label: { flexShrink: 1 },
   plain: {
     paddingHorizontal: spacing[4],
-    paddingVertical: spacing[2],
+    paddingVertical: spacing[3],
   },
 });
