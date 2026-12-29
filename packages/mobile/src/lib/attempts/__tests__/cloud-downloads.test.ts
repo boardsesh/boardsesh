@@ -211,6 +211,30 @@ describe('every video of a list', () => {
     expect(states()).toEqual(['a failed']);
   });
 
+  it('stops every list and every single one at once, and keeps what is in or failed', async () => {
+    downloads.add(['in', 'broken']);
+    latest('in').opens('file:///in.mov');
+    latest('broken').fails('gone');
+    downloads.add(['one', 'two', 'three']);
+    await flush();
+    downloads.gather('list', ['a', 'b'], false);
+    downloads.gather('other', ['c'], false);
+    await flush();
+    expect(states()).toEqual(['in done', 'broken failed', 'one fetching', 'two fetching', 'three waiting']);
+    const askedBefore = asked();
+    downloads.stopAll();
+    await flush();
+    expect(states()).toEqual(['in done', 'broken failed']);
+    expect(downloads.isGathering('list') || downloads.isGathering('other')).toBe(false);
+    expect(downloads.queue.isOpen()).toBe(false);
+    expect(latest('one').release).toHaveBeenCalledTimes(1);
+    expect(latest('two').release).toHaveBeenCalledTimes(1);
+    // Nobody asks about the rest of the lists, and the next one starts as usual.
+    expect(asked()).toEqual(askedBefore);
+    downloads.add(['next']);
+    expect(states()).toEqual(['next fetching']);
+  });
+
   it('stops with the account', async () => {
     downloads.gather('list', ['a', 'b'], false);
     await flush();
