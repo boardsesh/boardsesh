@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
 import { hash } from 'bcryptjs';
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { accountEmailProof, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import {
   accountEmailRequests,
@@ -13,16 +12,17 @@ import {
 } from '@boardsesh/db/schema/auth';
 import { accountEmailMessage, type AccountEmailNotice } from '@boardsesh/email';
 import { db } from '../../../db/client';
-import {
-  handleNativeAuthRegister,
-  handleNativeAuthCredentials,
-  __resetNativeAuthStateForTests,
-} from '../../../handlers/native-auth';
+import { __resetNativeAuthStateForTests } from '../../../handlers/native-auth';
 import { WEB_VERIFICATION_DELIVERY_PATH } from '@boardsesh/auth-protocol/account-email-client';
-import { accountEmailEndpoints } from '../../../handlers/account-email';
+import { address, fixture, optionalLogin, password, post } from './account-email-fixtures';
 import * as limits from '../../../utils/redis-rate-limiter';
 import { RateLimitError } from '../../../utils/rate-limiter';
-import { accountEmailSettings, issueAccountEmail, confirmAccountEmail } from '../requests';
+import {
+  accountEmailSettings,
+  accountEmailVerificationStatus,
+  issueAccountEmail,
+  confirmAccountEmail,
+} from '../requests';
 import { claimLegacyLink } from '../../current-store/command-context';
 
 const mail = vi.hoisted(() => vi.fn<(notice: AccountEmailNotice) => Promise<void>>());
@@ -30,33 +30,6 @@ vi.mock('@boardsesh/email', async (importActual) => ({
   ...(await importActual<typeof import('@boardsesh/email')>()),
   sendAccountEmail: mail,
 }));
-const password = 'chalkbag-password';
-const address = () => randomUUID() + '@example.com';
-let server: Server;
-let base: string;
-beforeAll(async () => {
-  server = createServer((request, response) => {
-    if (request.url === '/auth/native/register') {
-      void handleNativeAuthRegister(request, response);
-    } else if (request.url === '/auth/native/credentials') {
-      void handleNativeAuthCredentials(request, response);
-    } else {
-      const endpoint = accountEmailEndpoints.find(([path]) => path === request.url);
-      if (endpoint) {
-        void endpoint[1](request, response);
-      } else {
-        response.writeHead(404).end();
-      }
-    }
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const bound = server.address();
-  if (!bound || typeof bound === 'string') {
-    throw new Error('No test server');
-  }
-  base = 'http://127.0.0.1:' + bound.port;
-});
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 beforeEach(() => {
   __resetNativeAuthStateForTests();
   vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
@@ -68,16 +41,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function post(body: Record<string, unknown>, path = '/auth/account-email', bearer?: string) {
-  const res = await fetch(base + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
-    body: JSON.stringify(body),
-  });
-  const json: unknown = await res.json();
-  return { code: res.status, body: json };
-}
-
 function tokenFrom(notice?: AccountEmailNotice) {
   if (!notice || notice.purpose === 'alert') {
     throw new Error('Expected confirmation');
@@ -85,50 +48,14 @@ function tokenFrom(notice?: AccountEmailNotice) {
   return notice.token;
 }
 
-async function fixture(verified = false) {
-  const id = randomUUID();
-  const email = address();
-  const passwordHash = await hash(password, 4);
-  const [user] = await db.insert(users).values({ id, email, emailVerified: new Date() }).returning();
-  await db.insert(userCredentials).values({ userId: id, passwordHash });
-  if (verified) {
-    await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'confirmation'));
-  }
-  const change = (newEmail = address(), actorId?: string) =>
-    issueAccountEmail(db, {
-      purpose: 'change',
-      email,
-      locale: 'en',
-      newEmail,
-      actorId,
-      password: { userId: id, generation: 0, createdAt: user.createdAt, passwordHash },
-    });
-  return { id, email, change };
-}
-
 describe('account email ownership', () => {
-  async function optionalLogin() {
-    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
-    const { id, email } = await fixture();
-    const { code, body } = await post({ email, password }, '/auth/native/credentials');
-    if (code !== 200 || !body || typeof body !== 'object' || !('jwt' in body) || typeof body.jwt !== 'string') {
-      throw new Error('Expected an optional-mode session');
-    }
-    const bearer = body.jwt;
-    const request = (payload: Record<string, unknown>) => post(payload, '/auth/account-email', bearer);
-    return { id, email, request };
-  }
-
   it('lets the signed-in owner verify before enforcement and reuses the proof after activation', async () => {
     const { id, email, request } = await optionalLogin();
     const status = { action: 'verification-status' };
     const send = { action: 'verify-current', email, locale: 'es' };
-    expect((await request(status)).body).toEqual({ status: 'idle', email });
+    expect((await request(status)).body).toEqual({ status: 'idle', email, hasPassword: true });
     expect((await request({ action: 'status' })).body).toEqual({ status: 'disabled' });
     expect((await post({ action: 'resend', email })).body).toEqual({ status: 'disabled' });
-    expect((await request({ action: 'change', email, password, newEmail: address() })).body).toEqual({
-      status: 'disabled',
-    });
     expect(mail).not.toHaveBeenCalled();
     expect((await request(send)).body).toEqual({ status: 'sent' });
     expect(mail.mock.calls[0][0]).toMatchObject({ purpose: 'verify', recipient: email, locale: 'es' });
@@ -141,6 +68,79 @@ describe('account email ownership', () => {
     expect((await request(status)).body).toEqual({ status: 'confirmed', email });
     expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(200);
     expect(mail).toHaveBeenCalledOnce();
+  });
+
+  it('lets an unverified owner confirm only the replacement inbox before enforcement', async () => {
+    const { id, email, request } = await optionalLogin();
+    const newEmail = address();
+    const change = { action: 'change', email, password, newEmail, locale: 'it' };
+    const status = { action: 'verification-status' };
+    const current = { status: 'idle', email, hasPassword: true };
+    expect((await request(change)).body).toEqual({ status: 'sent' });
+    expect(mail.mock.calls[0][0]).toMatchObject({ purpose: 'change', recipient: newEmail, locale: 'it' });
+    expect((await request(status)).body).toEqual({ ...current, pendingEmail: newEmail });
+    expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(200);
+    expect((await request({ action: 'cancel' })).body).toEqual({ status: 'cancelled' });
+    const cancelled = tokenFrom(mail.mock.calls[0][0]);
+    expect((await post({ action: 'confirm', token: cancelled })).body).toEqual({ status: 'invalid' });
+    expect((await request(status)).body).toEqual(current);
+    expect((await request(change)).body).toEqual({ status: 'sent' });
+    const token = tokenFrom(mail.mock.calls[1][0]);
+    expect((await post({ action: 'confirm', token })).body).toEqual({ status: 'confirmed' });
+    expect((await request(status)).body).toEqual({ status: 'confirmed', email: newEmail });
+    expect(await accountEmailProof(db, id, newEmail)).toMatchObject({ source: 'change' });
+    expect((await request({ ...change, email: newEmail, newEmail: address() })).body).toEqual({ status: 'invalid' });
+    expect(mail).toHaveBeenCalledTimes(2);
+    expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(401);
+    expect(await post({ email: newEmail, password }, '/auth/native/credentials')).toMatchObject({
+      code: 200,
+      body: { userId: id },
+    });
+  });
+
+  it('requires a live matching session and the current password for voluntary changes', async () => {
+    const { email, request } = await optionalLogin();
+    const other = await fixture();
+    const change = { action: 'change', email, password, newEmail: address() };
+    expect((await post(change)).code).toBe(401);
+    expect((await post(change, '/auth/account-email', 'expired')).code).toBe(401);
+    expect((await request({ ...change, password: 'wrong' })).body).toEqual({ status: 'invalid' });
+    const limiter = vi.spyOn(limits, 'checkRateLimitRedis');
+    try {
+      expect((await request({ ...change, email: other.email })).body).toEqual({ status: 'invalid' });
+      expect(limiter.mock.calls.map(([, operation]) => operation)).toEqual(['account-email']);
+    } finally {
+      limiter.mockRestore();
+    }
+    expect((await request({ ...change, newEmail: other.email })).body).toEqual({ status: 'conflict' });
+    const [user] = await db.insert(users).values({ email: address() }).returning();
+    expect(await accountEmailVerificationStatus(db, user.id)).toEqual({
+      status: 'idle',
+      email: user.email,
+      hasPassword: false,
+    });
+    for (const mode of ['legacy', 'drain']) {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+      expect((await request(change)).body).toEqual({ status: 'disabled' });
+    }
+    expect(mail).not.toHaveBeenCalled();
+  });
+
+  it('rechecks voluntary eligibility if the old inbox is verified during a change', async () => {
+    const { id, email, request } = await optionalLogin();
+    const limiter = vi.spyOn(limits, 'checkRateLimitRedis').mockImplementation(async (_, operation) => {
+      if (operation === 'account-email-change') {
+        await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'confirmation'));
+      }
+    });
+    try {
+      const change = { action: 'change', email, password, newEmail: address() };
+      expect((await request(change)).body).toEqual({ status: 'invalid' });
+      expect((await request({ action: 'verification-status' })).body).toEqual({ status: 'confirmed', email });
+      expect(mail).not.toHaveBeenCalled();
+    } finally {
+      limiter.mockRestore();
+    }
   });
 
   it('requires a live session and only sends in optional and required modes', async () => {
