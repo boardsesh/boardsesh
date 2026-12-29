@@ -35,8 +35,9 @@ const COPY = {
     pause: 'Pause posting',
     resume: 'Resume download',
     retry: 'Try again',
-    clear: 'Clear',
-    watch: 'Watch',
+    clear: 'Clear video',
+    watch: 'Watch video',
+    resumeChecking: 'Resume checking',
   },
   de: {
     posting: 'Videos werden gepostet',
@@ -63,8 +64,9 @@ const COPY = {
     pause: 'Posten pausieren',
     resume: 'Download fortsetzen',
     retry: 'Erneut versuchen',
-    clear: 'Entfernen',
-    watch: 'Ansehen',
+    clear: 'Video entfernen',
+    watch: 'Video ansehen',
+    resumeChecking: 'Prüfung fortsetzen',
   },
 } as const;
 
@@ -80,7 +82,6 @@ export function taskStateRows(art: TaskStoryArt, language: TaskStoryLanguage = '
       state: 'running',
       progress: 0.6,
       art: art.still(0),
-      ring: true,
       action: action('pause', copy.pause),
     },
     {
@@ -99,7 +100,6 @@ export function taskStateRows(art: TaskStoryArt, language: TaskStoryLanguage = '
       state: 'waiting',
       progress: 0.25,
       art: art.still(1),
-      ring: true,
       action: action('stop', copy.stopPosting),
     },
     {
@@ -109,7 +109,7 @@ export function taskStateRows(art: TaskStoryArt, language: TaskStoryLanguage = '
       state: 'pausedSystem',
       progress: 0.5,
       art: art.still(2),
-      ring: true,
+      action: action('resume', copy.resumeChecking),
     },
     {
       id: 'user',
@@ -127,7 +127,6 @@ export function taskStateRows(art: TaskStoryArt, language: TaskStoryLanguage = '
       state: 'failed',
       progress: 0.7,
       art: art.still(3),
-      ring: true,
       action: action('retry', copy.retry),
     },
     {
@@ -137,7 +136,6 @@ export function taskStateRows(art: TaskStoryArt, language: TaskStoryLanguage = '
       state: 'done',
       progress: 1,
       art: art.still(4),
-      ring: true,
       action: action('clear', copy.clear),
     },
   ];

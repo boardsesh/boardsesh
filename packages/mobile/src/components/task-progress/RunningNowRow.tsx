@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Card } from '../Card';
+import { Icon } from '../Icon';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -26,7 +27,7 @@ export const RunningNowRow = memo(function RunningNowRow({
   progress,
   onPress,
 }: RunningNowRowProps) {
-  const { systemColors } = useTheme();
+  const { systemColors, brandColors } = useTheme();
   return (
     <View style={styles.frame}>
       <Card>
@@ -37,7 +38,12 @@ export const RunningNowRow = memo(function RunningNowRow({
           accessibilityLabel={detail ? `${title}. ${detail}` : title}
           style={styles.row}
         >
-          <ProgressRing size={28} state={state} progress={progress} accessibilityLabel={title} />
+          {state === 'failed' ? (
+            // Something needs a look: a different shape, not a red ring.
+            <Icon name="warning" size={24} color={brandColors.error} maxFontSizeMultiplier={1} />
+          ) : (
+            <ProgressRing size={28} state={state} progress={progress} accessibilityLabel={title} />
+          )}
           <View style={styles.text}>
             <Text variant="headline">{title}</Text>
             {detail ? (

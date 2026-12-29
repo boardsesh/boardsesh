@@ -1,5 +1,6 @@
+import type { AccessibilityValue } from 'react-native';
 import type { IconName } from '../icon-map';
-import type { ProgressTone, TaskState } from './types';
+import type { ProgressTone, TaskActionKind, TaskProgress, TaskState } from './types';
 
 export type TaskStateLook = {
   tone: ProgressTone;
@@ -21,7 +22,20 @@ export function taskStateLook(state: TaskState): TaskStateLook {
   return LOOKS[state];
 }
 
-/** Stop, pause and resume are glyph buttons; the rest say their words. */
-export function isIconAction(kind: 'stop' | 'pause' | 'resume' | 'retry' | 'clear' | 'open'): boolean {
-  return kind === 'stop' || kind === 'pause' || kind === 'resume';
+/** Every trailing action is one glyph button, so all bars end on the same line. */
+export const TASK_ACTION_ICONS: Record<TaskActionKind, IconName> = {
+  stop: 'stop.fill',
+  pause: 'pause',
+  resume: 'play.fill',
+  retry: 'refresh',
+  clear: 'close',
+  open: 'play.circle',
+};
+
+/** What a screen reader hears for a bar: the percent when there is one, and the status line. */
+export function progressAccessibilityValue(progress: TaskProgress, text: string | undefined): AccessibilityValue {
+  if (progress === null) {
+    return { text };
+  }
+  return { min: 0, max: 100, now: Math.round(Math.min(Math.max(progress, 0), 1) * 100), text };
 }

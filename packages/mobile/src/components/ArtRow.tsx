@@ -1,5 +1,13 @@
 import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+  type AccessibilityRole,
+  type AccessibilityValue,
+} from 'react-native';
 import { Text } from './Text';
 import { Icon } from './Icon';
 import { NavigationChevron } from './NavigationChevron';
@@ -67,6 +75,9 @@ export type ArtRowProps = {
   longPressAccessibilityLabel?: string;
   /** Without it, VoiceOver reads the row's text in order. */
   accessibilityLabel?: string;
+  /** For a row with no press, such as a task's progress. Memoise the value. */
+  accessibilityRole?: AccessibilityRole;
+  accessibilityValue?: AccessibilityValue;
   /**
    * More actions for screen readers, published after the long press: a ⋯
    * menu's rows, so VoiceOver reaches them from the row itself. Memoise it.
@@ -130,6 +141,8 @@ export const ArtRow = memo(function ArtRow({
   delayLongPress,
   longPressAccessibilityLabel,
   accessibilityLabel,
+  accessibilityRole,
+  accessibilityValue,
   accessibilityActions: extraAccessibilityActions,
   onAccessibilityAction,
   wrapTarget,
@@ -264,6 +277,8 @@ export const ArtRow = memo(function ArtRow({
       <View
         accessible
         accessibilityLabel={accessibilityLabel}
+        accessibilityRole={accessibilityRole}
+        accessibilityValue={accessibilityValue}
         accessibilityState={accessibilityState}
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={handleAccessibilityAction}

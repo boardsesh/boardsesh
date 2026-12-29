@@ -39,7 +39,8 @@ const PAGES: Record<Kind, Omit<TaskPageProps, 'hero'> & { title: string; stop: s
     title: 'New wall',
     stop: 'Stop scan',
     headline: 'Finding holds',
-    state: 'running',
+    // Still in line: no track, since there is no work to show yet.
+    state: 'queued',
     progress: null,
     number: '3 ahead of you',
     sentence: 'Keeps going if you leave Boardsesh.',
