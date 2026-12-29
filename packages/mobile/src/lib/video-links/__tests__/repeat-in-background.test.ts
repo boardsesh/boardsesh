@@ -33,6 +33,8 @@ vi.mock('../../../../modules/background-work/src/index', () => ({
   begin: mock.begin,
   update: mock.update,
   end: mock.end,
+  onExpiring: vi.fn(),
+  onAction: vi.fn(),
   onExpired: (expire: () => void) => {
     mock.expire = vi.fn(expire);
   },

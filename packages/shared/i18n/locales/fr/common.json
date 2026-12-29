@@ -1550,5 +1550,8 @@
       "failed": "Ça n'a pas été enregistré. Réessaie.",
       "notRemoved": "Le bloc est toujours enregistré. Réessaie."
     }
+  },
+  "backgroundWork": {
+    "channel": "En cours"
   }
 }

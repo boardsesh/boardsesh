@@ -3,31 +3,48 @@
 // whatever is at work. Each source still decides by itself when to ask and when it is done
 // (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`); this only shares the card.
 
+import type {
+  ActionKind,
+  CardTaps,
+  ExpiredReason,
+  Transfer,
+  WorkAction,
+  WorkRequest,
+  WorkWords,
+} from '../../../modules/background-work/src/index';
 import { cardProgress } from './card-progress';
 
-export type WorkWords = { title: string; subtitle: string };
-/** Bytes to send and sent, Android only. `total` is null while it is not known. */
-export type Transfer = { total: number | null; sent: number };
+export type { ActionKind, CardTaps, ExpiredReason, Transfer, WorkAction, WorkRequest, WorkWords };
+
+/** Your videos: where a tap on the card for posts and the check of their endings leads. */
+export const YOUR_VIDEOS_URL = 'com.boardsesh.app://my-attempts';
 
 /** What the native module offers (`modules/background-work/src/index.ts`). */
 export type NativeWork = {
   isAvailable: () => boolean;
-  begin: (request: WorkWords & { channel?: string; transfer?: Transfer }) => Promise<boolean>;
-  update: (card: { fraction: number; transfer?: Transfer } & Partial<WorkWords>) => void;
+  begin: (request: WorkRequest) => Promise<boolean>;
+  update: (card: { fraction: number; transfer?: Transfer } & Partial<WorkWords> & CardTaps) => void;
   end: (succeeded: boolean) => void;
-  onExpired: (listener: () => void) => () => void;
+  onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => () => void;
+  onExpired: (listener: (reason: ExpiredReason) => void) => () => void;
+  onAction: (listener: (action: ActionKind) => void) => () => void;
 };
 
 /** One source's way to the shared task. The same calls as the module, so a source can't tell them apart. */
 export type WorkHandle = {
   isAvailable: () => boolean;
   /** True once the task runs with this source on its card. */
-  begin: (request: WorkWords & { channel?: string; transfer?: Transfer }) => Promise<boolean>;
-  update: (card: { fraction: number; transfer?: Transfer } & WorkWords) => void;
+  begin: (request: WorkRequest) => Promise<boolean>;
+  /** A `tapUrl` or `action` that is left out stays; null takes it away. */
+  update: (card: { fraction: number; transfer?: Transfer } & WorkWords & CardTaps) => void;
   /** This source is done. The task ends with the last one. */
   end: (succeeded: boolean) => void;
   /** The system or the climber stopped the task while this source was on its card. */
-  onExpired: (listener: () => void) => () => void;
+  onExpired: (listener: (reason: ExpiredReason) => void) => () => void;
+  /** Right before that, with up to half a second to write to the phone how far this source got. */
+  onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => () => void;
+  /** The climber tapped the card's button while this source was on it. */
+  onAction: (listener: (action: ActionKind) => void) => () => void;
   /** The task runs and this source is on its card: the app is kept running for it. */
   isOnCard: () => boolean;
   /** This source asked and the system has not answered yet. */
@@ -36,7 +53,7 @@ export type WorkHandle = {
   onCardChange: (listener: () => void) => () => void;
 };
 
-type Card = WorkWords & { fraction: number; transfer?: Transfer };
+type Card = WorkWords & CardTaps & { fraction: number; transfer?: Transfer };
 
 /** One source alone says what it says. Two or more: the title of the one that asked first, and each line. */
 export function mergedWords(cards: readonly Card[]): WorkWords {
@@ -59,12 +76,43 @@ export function mergedTransfer(cards: readonly Card[]): Transfer | undefined {
   return { total, sent: sending.reduce((sum, { sent }) => sum + sent, 0) };
 }
 
+/**
+ * Where a tap leads: to the first source that has a place to go. The button only when every source on the card has the
+ * same one, because one tap reaches them all.
+ */
+export function mergedTaps(cards: readonly Card[]): { tapUrl: string | null; action: WorkAction | null } {
+  const action = cards[0]?.action ?? null;
+  return {
+    tapUrl: cards.find(({ tapUrl }) => tapUrl)?.tapUrl ?? null,
+    action: cards.every((card) => card.action?.kind === action?.kind) ? action : null,
+  };
+}
+
+/** One set of listeners for each source, by name. */
+function listenersByName<Told, Answer>() {
+  const all = new Map<string, Set<(told: Told) => Answer>>();
+  return {
+    add(name: string, listener: (told: Told) => Answer) {
+      const listeners = all.get(name) ?? new Set();
+      all.set(name, listeners);
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    tell: (names: Iterable<string>, told: Told): Answer[] =>
+      [...names].flatMap((name) => [...(all.get(name) ?? [])].map((listener) => listener(told))),
+  };
+}
+
 export function shareWork(native: NativeWork) {
   /** The sources on the card, in the order they asked. */
   const cards = new Map<string, Card>();
   /** The sources that asked and wait for the system's answer. */
   const waiting = new Set<string>();
-  const expiredListeners = new Map<string, Set<() => void>>();
+  const expiring = listenersByName<ExpiredReason, Promise<void>>();
+  const expired = listenersByName<ExpiredReason, void>();
+  const actions = listenersByName<ActionKind, void>();
   const changeListeners = new Set<() => void>();
   const progress = cardProgress();
   let phase: 'idle' | 'starting' | 'running' = 'idle';
@@ -78,7 +126,12 @@ export function shareWork(native: NativeWork) {
 
   const card = () => {
     const all = [...cards.values()];
-    return { fraction: progress.look(fractions()), transfer: mergedTransfer(all), ...mergedWords(all) };
+    return {
+      fraction: progress.look(fractions()),
+      transfer: mergedTransfer(all),
+      ...mergedWords(all),
+      ...mergedTaps(all),
+    };
   };
   const show = () => {
     if (phase === 'running' && cards.size > 0) {
@@ -100,8 +153,8 @@ export function shareWork(native: NativeWork) {
   const startTask = (channel: string | undefined) => {
     phase = 'starting';
     progress.reset();
-    const { title, subtitle, transfer } = card();
-    const asked = native.begin({ title, subtitle, channel, transfer }).then(
+    const { title, subtitle, transfer, tapUrl, action } = card();
+    const asked = native.begin({ title, subtitle, channel, transfer, tapUrl, action }).then(
       (isBegun) => isBegun,
       () => false,
     );
@@ -127,21 +180,29 @@ export function shareWork(native: NativeWork) {
     return asked;
   };
 
-  native.onExpired(() => {
+  native.onExpiring(async (reason) => {
+    await Promise.allSettled(expiring.tell(cards.keys(), reason));
+  });
+  native.onAction((action) => {
+    actions.tell(cards.keys(), action);
+  });
+  native.onExpired((reason) => {
     const told = [...cards.keys()];
     phase = 'idle';
     cards.clear();
     tellChange();
-    told.forEach((name) => expiredListeners.get(name)?.forEach((listener) => listener()));
+    expired.tell(told, reason);
   });
 
   return {
     source(name: string): WorkHandle {
       return {
         isAvailable: native.isAvailable,
-        async begin({ title, subtitle, channel, transfer }) {
-          const isNew = !cards.has(name);
-          cards.set(name, { title, subtitle, transfer, fraction: cards.get(name)?.fraction ?? 0 });
+        async begin({ title, subtitle, channel, transfer, ...taps }) {
+          const before = cards.get(name);
+          const isNew = before === undefined;
+          const { tapUrl = before?.tapUrl, action = before?.action } = taps;
+          cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: before?.fraction ?? 0 });
           if (phase === 'running') {
             // Joins the task that runs: no new request, and the card says so.
             if (isNew) {
@@ -156,9 +217,11 @@ export function shareWork(native: NativeWork) {
           const isBegun = await (phase === 'starting' && starting ? starting : startTask(channel));
           return isBegun && isRunning() && cards.has(name);
         },
-        update({ fraction, title, subtitle, transfer }) {
-          if (cards.has(name)) {
-            cards.set(name, { fraction, title, subtitle, transfer });
+        update({ fraction, title, subtitle, transfer, ...taps }) {
+          const before = cards.get(name);
+          if (before) {
+            const { tapUrl = before.tapUrl, action = before.action } = taps;
+            cards.set(name, { fraction, title, subtitle, transfer, tapUrl, action });
             show();
           }
         },
@@ -179,14 +242,10 @@ export function shareWork(native: NativeWork) {
           show();
           tellChange();
         },
-        onExpired(listener) {
-          const listeners = expiredListeners.get(name) ?? new Set();
-          expiredListeners.set(name, listeners);
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
+        onExpired: (listener) => expired.add(name, listener),
+        // Async, so one that throws at once doesn't keep the others from saving.
+        onExpiring: (listener) => expiring.add(name, async (reason) => listener(reason)),
+        onAction: (listener) => actions.add(name, listener),
         isOnCard: () => isRunning() && cards.has(name),
         isBeginning: () => waiting.has(name),
         onCardChange(listener) {

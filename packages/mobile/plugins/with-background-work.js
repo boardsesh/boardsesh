@@ -6,9 +6,9 @@ const {
   withInfoPlist,
 } = require('expo/config-plugins');
 
-// What modules/background-work needs to keep the app running while the climber's posts are made ready and go up: on
-// iOS 26 a BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job. Idempotent: re-running prebuild
-// sets the same keys to the same values.
+// What modules/background-work needs to keep the app running for long work the climber started: on iOS 26 a
+// BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job. Idempotent: re-running prebuild sets the
+// same keys to the same values.
 
 // The app's provisioning profile must include each capability enabled in app.config.ts.
 // Background GPU Access lets a cut continue when BGTaskScheduler offers the GPU and accepts the request.
@@ -24,7 +24,7 @@ const INFERENCE_INFO_KEY = 'BoardseshBackgroundInference';
 
 // The module registers one identifier per task under this wildcard, right before it submits the request. Apple's
 // wildcard form is the bundle id, a name, then `.*`. No UIBackgroundModes entry goes with it.
-const POSTING_IDENTIFIERS = '$(PRODUCT_BUNDLE_IDENTIFIER).posting.*';
+const WORK_IDENTIFIERS = '$(PRODUCT_BUNDLE_IDENTIFIER).work.*';
 
 /**
  * @param {Record<string, unknown>} entitlements
@@ -61,9 +61,9 @@ function setInfoPlist(infoPlist, gpu, inference = false) {
   const existing = Array.isArray(infoPlist.BGTaskSchedulerPermittedIdentifiers)
     ? infoPlist.BGTaskSchedulerPermittedIdentifiers
     : [];
-  infoPlist.BGTaskSchedulerPermittedIdentifiers = existing.includes(POSTING_IDENTIFIERS)
+  infoPlist.BGTaskSchedulerPermittedIdentifiers = existing.includes(WORK_IDENTIFIERS)
     ? existing
-    : [...existing, POSTING_IDENTIFIERS];
+    : [...existing, WORK_IDENTIFIERS];
   infoPlist[GPU_INFO_KEY] = gpu;
   infoPlist[INFERENCE_INFO_KEY] = inference;
   return infoPlist;
@@ -72,17 +72,19 @@ function setInfoPlist(infoPlist, gpu, inference = false) {
 // Android 14's user-initiated job: the service that the system binds, and the normal (install-time, no prompt)
 // permission to schedule it. The permission is here and not in app.config.ts's android.permissions so the whole of
 // it is in one place. Android 13 and older ignore both: the module never schedules there.
-const JOB_SERVICE = 'com.boardsesh.backgroundwork.PostingJobService';
+const JOB_SERVICE = 'com.boardsesh.backgroundwork.WorkJobService';
+// Hears a tap on the button of the job's notification.
+const ACTION_RECEIVER = 'com.boardsesh.backgroundwork.WorkActionReceiver';
 const JOB_PERMISSION = 'android.permission.RUN_USER_INITIATED_JOBS';
 const BIND_JOB_SERVICE = 'android.permission.BIND_JOB_SERVICE';
 
 /**
- * Adds the job service and the permission to the generated AndroidManifest.xml. Keyed on the names, so a second
+ * Adds the job service, the receiver for its notification's button and the permission to the generated AndroidManifest.xml. Keyed on the names, so a second
  * prebuild changes nothing.
  *
  * @param {import('@expo/config-plugins').AndroidConfig.Manifest.AndroidManifest} androidManifest
  */
-function addPostingJob(androidManifest) {
+function addWorkJob(androidManifest) {
   AndroidConfig.Permissions.ensurePermission(androidManifest, JOB_PERMISSION);
   const application = AndroidConfig.Manifest.getMainApplicationOrThrow(androidManifest);
   application.service = application.service ?? [];
@@ -91,6 +93,11 @@ function addPostingJob(androidManifest) {
     application.service.push({
       $: { 'android:name': JOB_SERVICE, 'android:permission': BIND_JOB_SERVICE, 'android:exported': 'false' },
     });
+  }
+  application.receiver = application.receiver ?? [];
+  if (!application.receiver.some((entry) => entry?.$?.['android:name'] === ACTION_RECEIVER)) {
+    // Not exported and without an intent filter: only this app's own pending intent reaches it, by its name.
+    application.receiver.push({ $: { 'android:name': ACTION_RECEIVER, 'android:exported': 'false' } });
   }
   return androidManifest;
 }
@@ -112,7 +119,7 @@ function withBackgroundWork(config, options) {
     return modConfig;
   });
   return withAndroidManifest(withIos, (modConfig) => {
-    modConfig.modResults = addPostingJob(modConfig.modResults);
+    modConfig.modResults = addWorkJob(modConfig.modResults);
     return modConfig;
   });
 }
@@ -120,12 +127,13 @@ function withBackgroundWork(config, options) {
 module.exports = createRunOncePlugin(withBackgroundWork, 'with-background-work', '1.0.0');
 module.exports.GPU_ENTITLEMENT = GPU_ENTITLEMENT;
 module.exports.GPU_INFO_KEY = GPU_INFO_KEY;
-module.exports.POSTING_IDENTIFIERS = POSTING_IDENTIFIERS;
+module.exports.WORK_IDENTIFIERS = WORK_IDENTIFIERS;
 module.exports.setGpuEntitlement = setGpuEntitlement;
 module.exports.INFERENCE_ENTITLEMENT = INFERENCE_ENTITLEMENT;
 module.exports.INFERENCE_INFO_KEY = INFERENCE_INFO_KEY;
 module.exports.setInferenceEntitlement = setInferenceEntitlement;
 module.exports.setInfoPlist = setInfoPlist;
 module.exports.JOB_SERVICE = JOB_SERVICE;
+module.exports.ACTION_RECEIVER = ACTION_RECEIVER;
 module.exports.JOB_PERMISSION = JOB_PERMISSION;
-module.exports.addPostingJob = addPostingJob;
+module.exports.addWorkJob = addWorkJob;

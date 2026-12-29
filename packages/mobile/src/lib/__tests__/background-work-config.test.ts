@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { ConfigContext } from 'expo/config';
 import { describe, expect, it } from 'vitest';
@@ -7,20 +8,24 @@ import createExpoConfig from '../../../app.config';
 type BackgroundWorkPlugin = {
   GPU_ENTITLEMENT: string;
   GPU_INFO_KEY: string;
-  POSTING_IDENTIFIERS: string;
+  WORK_IDENTIFIERS: string;
   setGpuEntitlement: (entitlements: Record<string, unknown>, gpu: boolean) => Record<string, unknown>;
   setInfoPlist: (infoPlist: Record<string, unknown>, gpu: boolean, inference?: boolean) => Record<string, unknown>;
   INFERENCE_ENTITLEMENT: string;
   INFERENCE_INFO_KEY: string;
   setInferenceEntitlement: (entitlements: Record<string, unknown>, inference: boolean) => Record<string, unknown>;
   JOB_SERVICE: string;
+  ACTION_RECEIVER: string;
   JOB_PERMISSION: string;
-  addPostingJob: (manifest: Manifest) => Manifest;
+  addWorkJob: (manifest: Manifest) => Manifest;
 };
 
 type Element = { $: Record<string, string> };
 type Manifest = {
-  manifest: { 'uses-permission'?: Element[]; application?: { $: Record<string, string>; service?: Element[] }[] };
+  manifest: {
+    'uses-permission'?: Element[];
+    application?: { $: Record<string, string>; service?: Element[]; receiver?: Element[] }[];
+  };
 };
 
 const plugin = createRequire(import.meta.url)('../../../plugins/with-background-work.js') as BackgroundWorkPlugin;
@@ -99,27 +104,27 @@ describe('background work native config', () => {
   });
 
   it('permits the wildcard identifiers once, beside any already there, with or without the GPU', () => {
-    expect(plugin.POSTING_IDENTIFIERS).toBe('$(PRODUCT_BUNDLE_IDENTIFIER).posting.*');
+    expect(plugin.WORK_IDENTIFIERS).toBe('$(PRODUCT_BUNDLE_IDENTIFIER).work.*');
     const infoPlist = plugin.setInfoPlist({ BGTaskSchedulerPermittedIdentifiers: ['com.other.refresh'] }, false);
     expect(plugin.setInfoPlist(infoPlist, false).BGTaskSchedulerPermittedIdentifiers).toEqual([
       'com.other.refresh',
-      '$(PRODUCT_BUNDLE_IDENTIFIER).posting.*',
+      '$(PRODUCT_BUNDLE_IDENTIFIER).work.*',
     ]);
     expect(plugin.setInfoPlist({}, true).BGTaskSchedulerPermittedIdentifiers).toEqual([
-      '$(PRODUCT_BUNDLE_IDENTIFIER).posting.*',
+      '$(PRODUCT_BUNDLE_IDENTIFIER).work.*',
     ]);
   });
 
   it('declares the Android job service and its permission once', () => {
-    expect(plugin.JOB_SERVICE).toBe('com.boardsesh.backgroundwork.PostingJobService');
+    expect(plugin.JOB_SERVICE).toBe('com.boardsesh.backgroundwork.WorkJobService');
     const manifest: Manifest = {
       manifest: {
         'uses-permission': [{ $: { 'android:name': 'android.permission.POST_NOTIFICATIONS' } }],
         application: [{ $: { 'android:name': '.MainApplication' }, service: [{ $: { 'android:name': 'other' } }] }],
       },
     };
-    const once = plugin.addPostingJob(manifest);
-    const twice = plugin.addPostingJob(once);
+    const once = plugin.addWorkJob(manifest);
+    const twice = plugin.addWorkJob(once);
     expect(twice.manifest['uses-permission']?.map(({ $ }) => $['android:name'])).toEqual([
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.RUN_USER_INITIATED_JOBS',
@@ -128,11 +133,26 @@ describe('background work native config', () => {
       { $: { 'android:name': 'other' } },
       {
         $: {
-          'android:name': 'com.boardsesh.backgroundwork.PostingJobService',
+          'android:name': 'com.boardsesh.backgroundwork.WorkJobService',
           'android:permission': 'android.permission.BIND_JOB_SERVICE',
           'android:exported': 'false',
         },
       },
     ]);
+    expect(twice.manifest.application?.[0]?.receiver).toEqual([
+      {
+        $: { 'android:name': 'com.boardsesh.backgroundwork.WorkActionReceiver', 'android:exported': 'false' },
+      },
+    ]);
+  });
+
+  // The names above are only words to the plugin. A renamed class would leave a job that never starts.
+  it('names classes and identifiers that the native side has', () => {
+    const module = new URL('../../../modules/background-work/', import.meta.url);
+    for (const name of [plugin.JOB_SERVICE, plugin.ACTION_RECEIVER]) {
+      const source = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
+      expect(source).toContain(`class ${name.split('.').at(-1)} : `);
+    }
+    expect(readFileSync(new URL('ios/BackgroundWorkModule.swift', module), 'utf8')).toContain('(base).work.');
   });
 });

@@ -28,6 +28,8 @@ internal class WorkProgress {
  *
  * A job is asked for (`begin`), the app schedules it, and the system starts it (`launched`, from `onStartJob`). It
  * ends in one of two ways: the app says it is done (`end`), or the system stops it (`expired`, from `onStopJob`).
+ * After a stop JavaScript has a moment to save how far it got (`TellExpiring`); it hears that the job is over once it
+ * says it has (`flushed`), or when that moment is up. The job itself is over at once, and a new one can be asked for.
  * Whoever asked hears yes only once the job has started, and no when it was refused, ended or not started in time
  * (`timedOut`). A job that starts after that, or that nobody here asked for, is turned down in `onStartJob`.
  *
@@ -38,7 +40,7 @@ internal class WorkProgress {
 internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     sealed interface Effect<out Job> {
         /** Post or replace the job's notification. Called in `onStartJob`, the system wants it within 10 seconds. */
-        data class Show<Job>(val job: Job, val title: String, val subtitle: String, val units: Int) : Effect<Job>
+        data class Show<Job>(val job: Job, val card: WorkCard, val units: Int) : Effect<Job>
 
         /** Keep JavaScript's timers going with the app in the background. */
         data class Hold<Job>(val job: Job) : Effect<Job>
@@ -46,7 +48,7 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         /** Tell the system the job is done, and let JavaScript's timers stop with the app in the background. */
         data class Finish<Job>(val job: Job) : Effect<Job>
 
-        /** The system stopped the job: only let JavaScript's timers stop. */
+        /** The system stopped the job already: only let JavaScript's timers stop. */
         data class Release<Job>(val job: Job) : Effect<Job>
 
         /** Take back a job that was scheduled and has not started. */
@@ -55,8 +57,14 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         /** Answer everyone waiting on this job: kept running or not. */
         data class Answer(val id: Int, val begun: Boolean) : Effect<Nothing>
 
+        /**
+         * Tell JavaScript that the system stopped this job, and call `flushed` when its moment is up. Time for a write
+         * on the phone and nothing over the network, which went with the job.
+         */
+        data class TellExpiring(val id: Int, val reason: StopReason) : Effect<Nothing>
+
         /** Tell JavaScript that this job no longer keeps the app running. */
-        data class TellExpired(val id: Int) : Effect<Nothing>
+        data class TellExpired(val id: Int, val reason: StopReason) : Effect<Nothing>
 
         /** Tell the system how many bytes the job sends in all (`UNKNOWN_BYTES` when nobody knows yet) and has sent. */
         data class Transfer<Job>(val job: Job, val total: Long, val sent: Long) : Effect<Job>
@@ -84,11 +92,14 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         data class Running<Job>(val id: Int, val job: Job) : Phase<Job>
     }
 
+    /** A job the system stopped, while JavaScript saves how far it got. */
+    private data class Stopped<Job>(val job: Job, val reason: StopReason)
+
     private var phase: Phase<Job> = Phase.Idle
+    private val stopped = mutableMapOf<Int, Stopped<Job>>()
     private var lastId = firstId
     private var progress = WorkProgress()
-    private var title = ""
-    private var subtitle = ""
+    private var card = WorkCard("", "")
     private var total = UNKNOWN_BYTES
     private var sent = 0L
 
@@ -100,10 +111,13 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     val isIdle: Boolean
         get() = phase == Phase.Idle
 
+    /** The number is the running job's. A tap on a notification can come after its job ended. */
+    fun isRunning(id: Int): Boolean = (phase as? Phase.Running<Job>)?.id == id
+
     /** `job` is the one that runs now. One that ended may still have a notification on its way. */
     fun isCurrent(job: Job): Boolean = (phase as? Phase.Running<Job>)?.job === job
 
-    fun begin(title: String, subtitle: String): Pair<Begin, List<Effect<Job>>> =
+    fun begin(card: WorkCard): Pair<Begin, List<Effect<Job>>> =
         when (val now = phase) {
             Phase.Idle -> {
                 lastId += 1
@@ -111,12 +125,11 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
                 progress = WorkProgress()
                 total = UNKNOWN_BYTES
                 sent = 0L
-                this.title = title
-                this.subtitle = subtitle
+                this.card = card
                 Begin.Schedule(lastId) to emptyList()
             }
-            is Phase.Scheduled -> Begin.Wait(now.id) to retitled(title, subtitle)
-            is Phase.Running -> Begin.Running(now.id) to retitled(title, subtitle)
+            is Phase.Scheduled -> Begin.Wait(now.id) to replaced(card)
+            is Phase.Running -> Begin.Running(now.id) to replaced(card)
         }
 
     /** The system would not take the job: the app is not in front, or it may not run such jobs. */
@@ -141,18 +154,18 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         phase = Phase.Running(id, job)
         // The notification first: the system wants it within 10 seconds of the start.
         val effects = listOf(
-            Effect.Show(job, title, subtitle, progress.completed),
+            Effect.Show(job, card, progress.completed),
             Effect.Hold(job),
             Effect.Answer(id, begun = true),
         )
         return Start(keep = true, effects = effects)
     }
 
-    fun update(fraction: Double, title: String?, subtitle: String?): List<Effect<Job>> {
+    fun update(fraction: Double, card: WorkCard): List<Effect<Job>> {
         if (phase == Phase.Idle) return emptyList()
-        val isRetitled = setWords(title ?: this.title, subtitle ?: this.subtitle)
+        val isReplaced = setCard(card)
         val isFurther = progress.advance(fraction) != null
-        return if (isRetitled || isFurther) shown() else emptyList()
+        return if (isReplaced || isFurther) shown() else emptyList()
     }
 
     /**
@@ -169,10 +182,13 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         return listOf(Effect.Transfer(now.job, nowTotal, nowSent))
     }
 
-    /** Done. Android has no word for how it went: the notification goes either way. */
+    /**
+     * Done. Android has no word for how it went: the notification goes either way. With nothing running it is the end
+     * of a job the system just stopped: JavaScript finished within its moment and waits for nothing more.
+     */
     fun end(): List<Effect<Job>> =
         when (val now = phase) {
-            Phase.Idle -> emptyList()
+            Phase.Idle -> stopped.values.map { Effect.Release(it.job) }.also { stopped.clear() }
             is Phase.Scheduled -> {
                 phase = Phase.Idle
                 listOf(Effect.Cancel(now.id), Effect.Answer(now.id, begun = false))
@@ -184,27 +200,32 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         }
 
     /** The system stopped the job (`onStopJob`). Not called when the climber taps Stop in the task manager. */
-    fun expired(id: Int): List<Effect<Job>> {
+    fun expired(id: Int, reason: StopReason): List<Effect<Job>> {
         val now = phase
         if (now !is Phase.Running || now.id != id) return emptyList()
         phase = Phase.Idle
-        return listOf(Effect.Release(now.job), Effect.TellExpired(id))
+        stopped[id] = Stopped(now.job, reason)
+        return listOf(Effect.TellExpiring(id, reason))
     }
 
-    private fun retitled(title: String, subtitle: String): List<Effect<Job>> =
-        if (setWords(title, subtitle)) shown() else emptyList()
+    /** JavaScript has saved how far it got, or its moment is up. Whichever comes second does nothing. */
+    fun flushed(id: Int): List<Effect<Job>> {
+        val (job, reason) = stopped.remove(id) ?: return emptyList()
+        return listOf(Effect.Release(job), Effect.TellExpired(id, reason))
+    }
 
-    /** True when the words changed. */
-    private fun setWords(title: String, subtitle: String): Boolean {
-        if (title == this.title && subtitle == this.subtitle) return false
-        this.title = title
-        this.subtitle = subtitle
+    private fun replaced(card: WorkCard): List<Effect<Job>> = if (setCard(card)) shown() else emptyList()
+
+    /** True when anything on the card changed. */
+    private fun setCard(card: WorkCard): Boolean {
+        if (card == this.card) return false
+        this.card = card
         return true
     }
 
     private fun shown(): List<Effect<Job>> {
         val now = phase as? Phase.Running<Job> ?: return emptyList()
-        return listOf(Effect.Show(now.job, title, subtitle, progress.completed))
+        return listOf(Effect.Show(now.job, card, progress.completed))
     }
 
     companion object {

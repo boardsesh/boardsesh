@@ -1550,5 +1550,8 @@
       "failed": "Nicht gespeichert. Versuch es noch mal.",
       "notRemoved": "Noch gespeichert. Versuch es noch mal."
     }
+  },
+  "backgroundWork": {
+    "channel": "Läuft gerade"
   }
 }

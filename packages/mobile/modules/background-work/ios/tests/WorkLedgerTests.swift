@@ -9,6 +9,7 @@ private enum Seen: Equatable {
     case progress(Int64)
     case complete(Bool)
     case answer(Int, Bool)
+    case expiring(Int)
     case expired(Int)
 }
 
@@ -26,6 +27,8 @@ private func seen(_ effects: [WorkLedger<FakeTask>.Effect], on task: FakeTask? =
             return .complete(succeeded)
         case .answer(let id, let begun):
             return .answer(id, begun)
+        case .tellExpiring(let id):
+            return .expiring(id)
         case .tellExpired(let id):
             return .expired(id)
         }
@@ -132,11 +135,42 @@ enum WorkLedgerTests {
         let task = FakeTask()
         _ = ledger.launched(id: 1, task: task)
         precondition(seen(ledger.expired(id: 7)).isEmpty, "another task")
-        precondition(seen(ledger.expired(id: 1), on: task) == [.complete(false), .expired(1)])
+        // JavaScript has a moment to save how far it got before the task is completed.
+        precondition(seen(ledger.expired(id: 1), on: task) == [.expiring(1)])
         precondition(!ledger.isRunning)
+        precondition(seen(ledger.expired(id: 1)).isEmpty, "stopped once")
+        precondition(seen(ledger.flushed(id: 7)).isEmpty, "another task")
+        precondition(seen(ledger.flushed(id: 1), on: task) == [.complete(false), .expired(1)])
+        precondition(seen(ledger.flushed(id: 1)).isEmpty, "the moment that runs out after JavaScript answered")
         precondition(seen(ledger.update(fraction: 0.9, title: nil, subtitle: nil)).isEmpty)
         precondition(seen(ledger.end(succeeded: true)).isEmpty, "already completed")
         precondition(seen(ledger.expired(id: 1)).isEmpty, "once")
+    }
+
+    static func endingWithinTheMoment() {
+        var ledger = WorkLedger<FakeTask>()
+        _ = ledger.begin(title: "Posting", subtitle: "Uploading")
+        let task = FakeTask()
+        _ = ledger.launched(id: 1, task: task)
+        _ = ledger.expired(id: 1)
+        // The work was done after all: the task ends the way it ended, and nothing more is said about it.
+        precondition(seen(ledger.end(succeeded: true), on: task) == [.complete(true)])
+        precondition(seen(ledger.flushed(id: 1)).isEmpty)
+    }
+
+    static func beginningWithinTheMoment() {
+        var ledger = WorkLedger<FakeTask>()
+        _ = ledger.begin(title: "Posting", subtitle: "Uploading")
+        let task = FakeTask()
+        _ = ledger.launched(id: 1, task: task)
+        _ = ledger.expired(id: 1)
+        let (next, _) = ledger.begin(title: "Posting", subtitle: "Uploading")
+        precondition(next == .submit(id: 2))
+        let other = FakeTask()
+        precondition(seen(ledger.launched(id: 2, task: other)) == [.answer(2, true)])
+        precondition(seen(ledger.flushed(id: 1), on: task) == [.complete(false), .expired(1)])
+        precondition(ledger.isRunning, "the new one is not touched")
+        precondition(seen(ledger.end(succeeded: false), on: other) == [.complete(false)])
     }
 
     static func expiringBeforeLaunch() {
@@ -156,6 +190,8 @@ enum WorkLedgerTests {
         refusedAndEndedEarly()
         timingOut()
         expiring()
+        endingWithinTheMoment()
+        beginningWithinTheMoment()
         expiringBeforeLaunch()
         print("Background work progress, handover, refusal, early end, time-out and expiry passed")
     }

@@ -50,8 +50,11 @@ function noticeWords(t: Say, notice: PostedNotice): string {
  */
 export function KeepPostsRunning() {
   const { t } = useTranslation('video');
+  const { t: tCommon } = useTranslation('common');
   const say = useRef(t);
   say.current = t;
+  const sayCommon = useRef(tCommon);
+  sayCommon.current = tCommon;
   useEffect(
     () =>
       keepPostsRunning({
@@ -78,8 +81,8 @@ export function KeepPostsRunning() {
           return { title: t('postingNow.cardTitle'), subtitle: cardLine(t, posting) };
         },
         channel: () => {
-          const t = say.current;
-          return t('postingNow.channel');
+          const tCommon = sayCommon.current;
+          return tCommon('backgroundWork.channel');
         },
         notify: (notice) => showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
       }),

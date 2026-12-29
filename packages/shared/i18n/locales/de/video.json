@@ -1339,7 +1339,6 @@
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
     "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert.",
     "cardTitle": "Wird auf Boardsesh gepostet",
-    "channel": "Video-Posts",
     "cardLine": "{{line}} · {{percent}} %",
     "noticeUp": "Dein Video zu {{climbName}} ist online",
     "noticeFailed": "Ein Video wurde nicht gepostet"

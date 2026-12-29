@@ -1522,5 +1522,8 @@
       "failed": "保存失败，请重试。",
       "notRemoved": "移除失败，线路仍在清单中。请重试。"
     }
+  },
+  "backgroundWork": {
+    "channel": "进行中"
   }
 }

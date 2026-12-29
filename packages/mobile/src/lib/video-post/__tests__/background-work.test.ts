@@ -205,7 +205,7 @@ describe('keeping the app running for the posts', () => {
     it_.holds([sending('a', 1000, 400)]);
     await it_.posts(run({ percent: 40 }));
     expect(it_.heardBytes).toEqual([
-      { total: null, sent: 0, channel: 'Video posts' },
+      { total: null, sent: 0, channel: 'In progress', tapUrl: 'com.boardsesh.app://my-attempts' },
       { total: 1000, sent: 0 },
       { total: 1000, sent: 400 },
     ]);
