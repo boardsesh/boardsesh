@@ -92,7 +92,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const endings = useEndingScan(
     archive,
     clips,
-    focused && !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
+    // Not `focused`: the check goes on when the climber leaves the review.
+    !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
     outcomes,
     isLocked,
   );
@@ -200,8 +201,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   });
   // A fresh single import opens directly in the player. Hand the scan to
   // the list so stop, retry and preview work exactly as in a batch.
+  const hasSingle = focused && isAlone;
   const checkSingle =
-    isAlone && endings?.enabled && endings.checked < endings.total
+    hasSingle && endings?.enabled && endings.checked < endings.total
       ? () => {
           if (!active() || isLocked()) {
             return;

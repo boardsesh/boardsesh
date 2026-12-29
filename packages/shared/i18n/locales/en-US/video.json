@@ -1315,6 +1315,8 @@
     "wider": "Zoom out"
   },
   "postingNow": {
+    "title_one": "Posting your video",
+    "title_other": "Posting {{count}} videos",
     "one": "Posting your video",
     "position": "Posting {{number}} of {{total}}",
     "wifi": "Waiting for Wi‑Fi",

@@ -1315,6 +1315,8 @@
     "wider": "Dézoomer"
   },
   "postingNow": {
+    "title_one": "Publication de ta vidéo",
+    "title_other": "Publication de {{count}} vidéos",
     "one": "Publication de ta vidéo",
     "position": "Publication {{number}} sur {{total}}",
     "wifi": "En attente du Wi‑Fi",

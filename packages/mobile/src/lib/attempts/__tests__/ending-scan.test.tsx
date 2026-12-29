@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
+import { endingScan } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
 import type { Archive } from '../use-archive';
 import { reviewEnding, useEndingScan } from '../use-ending-scan';
@@ -47,6 +48,7 @@ beforeEach(() => {
   current.mockReturnValue(true);
   native.reviewEnding.mockReset();
 });
+afterEach(endingScan.forget);
 afterEach(cleanup);
 
 describe('private ending scans', () => {
@@ -422,11 +424,11 @@ describe('private ending scans', () => {
     expect(result.current?.hints.size).toBe(0);
   });
 
-  it.each(['background', 'stop', 'new owner', 'blur', 'dismiss'])('ignores late returns on %s', async (cause) => {
+  it.each(['background', 'stop', 'new owner', 'blur'])('ignores late returns on %s', async (cause) => {
     const list = [clip('a'), clip('b')];
     const reading = Promise.withResolvers<{ anchorMs: number; rank: number }>();
     native.reviewEnding.mockReturnValueOnce(reading.promise);
-    const { result, rerender, unmount } = renderHook(({ enabled, owner }) => useEndingScan(owner, list, enabled), {
+    const { result, rerender } = renderHook(({ enabled, owner }) => useEndingScan(owner, list, enabled), {
       initialProps: { enabled: true, owner: archive },
     });
     let job: Promise<void> | undefined;
@@ -446,9 +448,6 @@ describe('private ending scans', () => {
       }
       if (cause === 'blur') {
         rerender({ enabled: false, owner: archive });
-      }
-      if (cause === 'dismiss') {
-        unmount();
       }
     });
     await act(async () => {

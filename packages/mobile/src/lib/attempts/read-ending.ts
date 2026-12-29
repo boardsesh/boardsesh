@@ -122,7 +122,7 @@ export function photosScanIssue(error: unknown) {
   return error.code === 'access' || error.code === 'gone' ? 'access' : 'open';
 }
 
-type FileReading = {
+export type FileReading = {
   raw: EndingReading;
   verified: boolean;
   durationMs: number;
@@ -130,7 +130,13 @@ type FileReading = {
   playbackMs?: number;
   issue?: 'verification';
 };
-type Skipped = { verified: false; issue: ScanIssue; raw?: undefined; durationMs?: undefined; playbackMs?: number };
+export type Skipped = {
+  verified: false;
+  issue: ScanIssue;
+  raw?: undefined;
+  durationMs?: undefined;
+  playbackMs?: number;
+};
 
 /** Keep only a reason that can be shown beside this clip. Never expose provider errors or paths. */
 export async function readEnding(

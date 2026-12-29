@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
+import { endingScan } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import { scanRun, type ScanEnd, type ScanNow } from '../scan-run';
@@ -93,6 +94,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  endingScan.forget();
   stopHearing.forEach((stop) => stop());
 });
 
@@ -338,14 +340,20 @@ describe('checking how videos end with the app away', () => {
     expect(seen.ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
   });
 
-  it('says that nothing runs when the review closes mid-check', () => {
-    native.reviewEnding.mockReturnValueOnce(new Promise(() => {}));
+  it('goes on when the review closes mid-check, and says how it ended', async () => {
+    const first = Promise.withResolvers<EndingReading>();
+    native.reviewEnding.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ anchorMs: 15_000, rank: 0.95 });
     const { result, unmount } = renderHook(() => useEndingScan(archive, clips, true));
+    let job: Promise<void> | undefined;
     act(() => {
-      void result.current?.start();
+      job = result.current?.start();
     });
     unmount();
+    expect(scanRun.now()).toEqual({ checked: 0, total: 2 });
+    expect(native.cancelEnding).not.toHaveBeenCalled();
+    first.resolve({});
+    await job;
     expect(scanRun.now()).toBeNull();
-    expect(seen.ends).toEqual([{ finished: false, checked: 0, likely: 0 }]);
+    expect(seen.ends).toEqual([{ finished: true, checked: 2, likely: 1 }]);
   });
 });
