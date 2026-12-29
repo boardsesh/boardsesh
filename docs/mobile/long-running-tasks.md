@@ -582,6 +582,7 @@ is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind
 `notifyOnDone: 'never'` and tells both ends through `notices`.** A board download tells only
 the good one, because the sync tries a failed one again. As a guard, `EndedTaskNotices` says nothing about a kind
 that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+It doesn't cover posts that the native uploader has: their card is gone before they are up. For those only `never` does.
 
 ### Asking for permission
 
