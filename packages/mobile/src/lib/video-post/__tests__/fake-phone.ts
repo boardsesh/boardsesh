@@ -7,6 +7,7 @@ import type { NewPost, PostEngine, PostEngineIO, PostResult, Trouble } from '../
 import type { UploadTicket, VideoPart } from '../post-upload';
 import type { PhoneState, VideoPost } from '../video-post';
 import { createPostViews } from '../post-views';
+import type { FakeUploader } from './fake-uploader';
 
 export const MB = 1024 * 1024;
 export const PART = 8 * MB;
@@ -110,6 +111,8 @@ type Options = {
   server?: FakeServer;
   systemCarriesOn?: boolean;
   phone?: Partial<PhoneState>;
+  /** The native side. It outlives the app, so give it to the next start too. */
+  uploader?: FakeUploader;
   /** Null until the test tells it. */
   silent?: boolean;
 };
@@ -119,6 +122,7 @@ export function startApp({
   disk = fakeDisk(),
   server = fakeServer(),
   systemCarriesOn = true,
+  uploader,
   ...options
 }: Options = {}) {
   let state: PhoneState = { online: true, metered: false, front: true, keptRunning: false, ...options.phone };
@@ -128,6 +132,7 @@ export function startApp({
   const app = {
     disk,
     server,
+    uploader,
     /** Parts under way right now. */
     sending,
     mostAtOnce: 0,
@@ -145,6 +150,7 @@ export function startApp({
     /** The phone closes the app: nothing it was doing goes on, and nothing gets to clean up. */
     close() {
       closed = true;
+      uploader?.appClosed();
       vi.clearAllTimers();
     },
   };
@@ -188,6 +194,7 @@ export function startApp({
     },
     systemCarriesOn,
     parts: {
+      native: uploader?.native,
       hasRoom: ({ id }, { number, length }) =>
         disk.parts.get(keyOf(id, number)) === length ||
         length <= disk.free - [...disk.parts.values()].reduce((sum, each) => sum + each, 0),
@@ -227,6 +234,7 @@ export function startApp({
           signal.addEventListener('abort', () => settle(() => reject(new Error('aborted'))));
         }),
       sweep(isWanted) {
+        uploader?.sweep((id) => isWanted(id, 0));
         for (const key of disk.parts.keys()) {
           const [, id = '', part] = /^(.+)-(\d+)$/.exec(key) ?? [];
           if (!isWanted(id, Number(part))) {
@@ -297,7 +305,7 @@ export function signedIn(options?: Options, owner = 'alex'): FakeApp {
 /** Closed by the phone, and opened again. */
 export function restart(app: FakeApp, options?: Options): FakeApp {
   app.close();
-  return signedIn({ disk: app.disk, server: app.server, ...options });
+  return signedIn({ disk: app.disk, server: app.server, uploader: app.uploader, ...options });
 }
 
 export const CLIMB = { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false };

@@ -4,6 +4,7 @@
 
 import { asOwner, NotSignedInYet } from './owner-server';
 import { parseVideoPosts, type UnreadPost } from './parse-video-post';
+import { newVideoPost } from './new-post';
 import { checkPost } from './post-check';
 import { PostNotQueued, type PostEngine, type PostEngineIO, type PostsState, type Trouble } from './post-engine-io';
 import {
@@ -17,17 +18,17 @@ import {
   stepPosts,
   takeBackAll,
   wakePosts,
+  wayUp,
   type PostEvent,
   type Posts,
 } from './post-queue';
 import { uploadPost, type UploadOutcome } from './post-upload';
 import { startWork, stopWork } from './posts-at-work';
+import { RETRY_AFTER } from './retry-policy';
 import { filesToKeep, toSave, uploadingIds } from './saved-posts';
 import { MAX_BYTES, type PhoneState, type PostStage, type VideoPost } from './video-post';
 
 const SECOND = 1_000;
-/** After this many goes in a row without a single part landing, the climber is told. */
-const RETRY_AFTER = [1, 3, 8, 20, 45, 60].map((seconds) => seconds * SECOND);
 /** A shorter pause than this is over before the climber has read about it. */
 const WORTH_SAYING = 3 * SECOND;
 const FIRST_CHECK_AFTER = 4 * SECOND;
@@ -66,7 +67,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     pausedWhileAway: new Set(),
   };
   // Each stays taken until its promise settles, also after a stop. That is what makes it one at a time.
-  let upload: { id: string; alone: boolean; stop: AbortController } | null = null;
+  let upload: { id: string; way: ReturnType<typeof wayUp>; stop: AbortController } | null = null;
   let errand: string | null = null;
   /** Called as soon as nothing is on its way to the server. */
   const whenAllIsStill = new Set<() => void>();
@@ -191,15 +192,14 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     const { id } = post;
     const stop = new AbortController();
     const { signal } = stop;
-    const alone = goesOnAlone(post, systemCarriesOn);
-    upload = { id, alone, stop };
+    upload = { id, way: wayUp(post, systemCarriesOn), stop };
     show({ sending: { id, allHandedOver: false } });
     void uploadPost(
       post,
-      { ask: server.post, isWhole, parts: io.parts, sleep },
+      { ask: server.post, isWhole, parts: io.parts, sleep, now: io.now },
       {
         signal,
-        goesOnAlone: alone,
+        goesOnAlone: goesOnAlone(post, systemCarriesOn),
         mayStillBeSending: leftWithSystem.has(id),
         holdNow() {
           const now = find(id);
@@ -208,6 +208,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         tell,
         onAllHandedOver: () => show({ sending: { id, allHandedOver: true } }),
         onSystemDone: () => leftWithSystem.delete(id),
+        isWatched: () => phone?.online === true && isRunningNow(phone),
       },
     )
       .catch((error: unknown): UploadOutcome => ({ kind: 'dropped', error, partsThere: 0 }))
@@ -395,19 +396,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   return {
     setOwner,
     async post(input) {
-      const {
-        id = io.makeId(),
-        uri,
-        climb,
-        boardUuid,
-        logUuid,
-        isBoundToLog,
-        edit,
-        clipMs,
-        isCut,
-        expectedOwner,
-        waitForWifi,
-      } = input;
+      const { id = io.makeId(), uri, expectedOwner } = input;
       const poster = owner;
       if (poster === null || (expectedOwner !== undefined && expectedOwner !== poster)) {
         throw new PostNotQueued('signed-out');
@@ -417,31 +406,8 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         throw new PostNotQueued(bytes ? 'too-large' : 'file-gone');
       }
       const file = io.files.nameFor(id, uri);
-      setPosts([
-        ...state.posts,
-        {
-          version: 1,
-          id,
-          owner: poster,
-          climb,
-          boardUuid,
-          logUuid,
-          isBoundToLog,
-          edit,
-          clipMs,
-          file,
-          bytes,
-          isCut,
-          stage: { kind: 'copying' },
-          percent: 0,
-          landed: 0,
-          asked: false,
-          handedOver: false,
-          startedOver: false,
-          earlierIds: [],
-          mobileData: waitForWifi ? 'wait' : 'unasked',
-        },
-      ]);
+      const isSentNatively = io.parts.native?.isOn() === true;
+      setPosts([...state.posts, newVideoPost(input, { id, owner: poster, file, bytes, isSentNatively })]);
       try {
         await io.files.keep(uri, poster, file);
       } catch {
@@ -481,7 +447,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       const post = find(id);
       // Told to wait for Wi-Fi, it may not stay with the system, which would finish it over mobile data.
       // Told not to, it can go there now.
-      if (post && upload?.id === id && upload.alone !== goesOnAlone(post, systemCarriesOn)) {
+      if (post && upload?.id === id && upload.way !== wayUp(post, systemCarriesOn)) {
         stopUpload();
       }
       pump();

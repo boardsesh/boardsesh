@@ -26,6 +26,7 @@ const post: VideoPost = {
   landed: 0,
   asked: false,
   handedOver: false,
+  isSentNatively: false,
   startedOver: false,
   earlierIds: [],
   mobileData: 'unasked',
