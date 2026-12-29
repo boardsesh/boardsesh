@@ -20,6 +20,8 @@ import { trackVideoImport } from '../../lib/track-video-import';
 import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
 import { useArrival } from './use-arrival';
+import { sameTurnSource, useBatchTurns } from './use-batch-turns';
+import type { TurnSuggestions } from '../../lib/attempts/turns';
 import { useReviewClips } from './use-review-clips';
 import { useSteadyOrder } from './use-steady-order';
 
@@ -31,7 +33,7 @@ type Watching = {
   /** After Undo trim, play from the start until the user leaves this video. */
   showOriginal?: boolean;
   /** Discard a draft if the owner or the source changes while it's open. */
-  splitting?: { owner: ReviewIntent['archive']; source: ReviewClip };
+  splitting?: { owner: ReviewIntent['archive']; source: ReviewClip; suggestions?: TurnSuggestions };
 };
 type Place =
   | { screen: 'list' }
@@ -86,20 +88,13 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const place = isGone ? list : asked;
   const isAlone = place.screen === 'play' && !!place.isAlone && clips.length === 1;
   const draft = place.screen === 'play' ? place.splitting : undefined;
-  const splitting =
-    draft?.owner === archive &&
-    clips.some(
-      (clip) =>
-        clip.id === draft.source.id &&
-        clip.version === draft.source.version &&
-        clip.sourceRevision === draft.source.sourceRevision &&
-        !clip.missing,
-    );
+  const splitting = draft?.owner === archive && clips.some((clip) => sameTurnSource(clip, draft.source));
   const endings = useEndingScan(
     archive,
     clips,
     focused && !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
     outcomes,
+    isLocked,
   );
   const defaults = endings?.defaults ?? outcomes;
   const hints = endings?.hints;
@@ -191,6 +186,18 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [watch, restartEnding, isLocked],
   );
   const showList = useCallback(() => go(list), [go]);
+  const batchTurns = useBatchTurns({
+    archive,
+    inbox,
+    endings,
+    enabled: focused && place.screen === 'list' && !isReading && !inbox.gate.step,
+    open: (source, suggestions) =>
+      go({
+        screen: 'play',
+        id: source.id,
+        splitting: { owner: archive, source, suggestions },
+      }),
+  });
   // A fresh single import opens directly in the player. Hand the scan to
   // the list so stop, retry and preview work exactly as in a batch.
   const checkSingle =
@@ -411,6 +418,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     trimmed: !!preview,
     showList,
     splitting,
+    batchTurns,
+    turnSuggestions: splitting ? draft.suggestions : undefined,
     findTurns: () => {
       if (place.screen === 'play' && reading && focused && active() && !isImporting(job) && !endings?.isRunning()) {
         go({ ...place, splitting: { owner: archive, source: reading.clip } });
@@ -462,7 +471,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
         return;
       }
       if (place.screen === 'play' && splitting) {
-        go({ ...place, splitting: undefined });
+        go(draft?.suggestions ? list : { ...place, splitting: undefined });
       } else if (place.screen === 'choose') {
         go(place.from);
       } else if (place.screen === 'play' && !isAlone) {

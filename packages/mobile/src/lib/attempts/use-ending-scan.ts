@@ -19,9 +19,14 @@ import type { Archive } from './use-archive';
 
 export { reviewEnding, type Ending } from './review-groups';
 
+/** Each verified Photos opening has its own identity, even at the same length.
+ * A fresh verification lets Find tries retry a previous timing mismatch. */
+export type VerifiedOpening = { durationMs: number };
+
 type Reading = {
   sourceRevision?: number;
   listedMs: number;
+  verifiedOpening?: VerifiedOpening;
   playbackMs?: number;
   state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
   issue?: ScanIssue;
@@ -47,6 +52,8 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
   const hints = new Map<string, Ending>();
   const openings = new Map<string, VideoTrim>();
   const playbackLengths = new Map<string, number>();
+  // The split editor needs the exact opening even when the difference is just rounding.
+  const verifiedOpenings = new Map<string, VerifiedOpening>();
   const visited = new Set<string>();
   const skipped = new Map<string, ScanIssue>();
   const awaitingRead = new Set<string>();
@@ -79,6 +86,9 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     if (reading.opening) {
       openings.set(clip.id, reading.opening);
     }
+    if (clip.link && reading.verifiedOpening) {
+      verifiedOpenings.set(clip.id, reading.verifiedOpening);
+    }
     if (reading.playbackMs !== undefined) {
       playbackLengths.set(clip.id, reading.playbackMs);
     }
@@ -90,7 +100,17 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
       interrupted.set(clip.id, reading.state);
     }
   }
-  return { hints, openings, playbackLengths, visited, skipped, interrupted, bystanders, awaitingRead };
+  return {
+    hints,
+    openings,
+    verifiedOpenings,
+    playbackLengths,
+    visited,
+    skipped,
+    interrupted,
+    bystanders,
+    awaitingRead,
+  };
 }
 
 /** Accept exactly the completed suggestions on screen. Answering a clip removes its
@@ -161,6 +181,7 @@ export function useEndingScan(
   clips: readonly ReviewClip[],
   enabled: boolean,
   outcomes?: ReadonlyMap<string, OutcomeSuggestion>,
+  isLocked?: () => boolean,
 ) {
   const [results, setResults] = useState<Results>();
   const [running, setRunning] = useState(false);
@@ -286,6 +307,7 @@ export function useEndingScan(
   const start = async () => {
     if (
       !enabled ||
+      isLocked?.() ||
       !attemptStorage?.reserveEnding ||
       !attemptStorage.reviewEnding ||
       !attemptStorage.cancelEnding ||
@@ -330,6 +352,7 @@ export function useEndingScan(
             awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
             playbackMs: checked.playbackLengths.get(clip.id),
+            verifiedOpening: checked.verifiedOpenings.get(clip.id),
             hint: previous,
           });
           setResults({ owner: archive, readings: new Map(readings) });
@@ -375,9 +398,11 @@ export function useEndingScan(
           reading?.raw && state === 'checked' && !bystander
             ? openingTrim(reading.raw, reading.durationMs, reading.openedMs)
             : undefined;
+        const openedMs = reading?.verified ? reading.openedMs : reading?.playbackMs;
         readings.set(clip.id, {
           sourceRevision: clip.sourceRevision,
           listedMs: clip.durationMs,
+          verifiedOpening: openedMs === undefined ? checked.verifiedOpenings.get(clip.id) : { durationMs: openedMs },
           playbackMs: reading?.playbackMs ?? (reading?.verified ? undefined : checked.playbackLengths.get(clip.id)),
           state,
           issue: reading?.issue,
@@ -422,6 +447,7 @@ export function useEndingScan(
     interrupted: !!paused,
     cooling: !!paused && checked.interrupted.get(paused.id) === 'cooling',
     trims,
+    ...(checked.verifiedOpenings.size && { verifiedOpenings: checked.verifiedOpenings }),
     ...(checked.playbackLengths.size && { playbackLengths: checked.playbackLengths }),
     hints,
     defaults,

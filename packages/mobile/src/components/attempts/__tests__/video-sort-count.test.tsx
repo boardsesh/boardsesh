@@ -23,6 +23,7 @@ const phone = vi.hoisted(() => {
   return { counted: vi.fn(), clips: [clip('a', 'tick', 'try'), clip('b', null, 'try'), clip('c', null, null)] };
 });
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: phone.counted }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
@@ -38,6 +39,7 @@ vi.mock('../use-review-clips', () => ({
     clips: phone.clips,
     setClips: () => {},
     loaded: true,
+    gate: { step: null },
     before: new Set(),
     job: null,
     run: (work: () => Promise<void>) => work(),

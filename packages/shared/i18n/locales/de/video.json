@@ -905,8 +905,14 @@
     "failed": "Das Video lässt sich nicht öffnen. Prüfe deine Verbindung und versuche es erneut."
   },
   "turns": {
+    "batch": "Versuche finden ({{number}})",
+    "longVideos": "„Versuche finden“ prüft Videos über einer Minute in voller Länge.",
+    "checkBreaks": "Schnitte prüfen ({{number}})",
+    "skipped": "Bei {{number}} hat die Prüfung nicht geklappt. Tippe erneut auf „Versuche finden“.",
+    "reopen": "Öffne ein Video und tippe auf ⋯ → Versuche finden, um es erneut zu prüfen.",
+    "noBreaks": "Keine eindeutigen Pausen in den langen Videos gefunden.",
     "find": "Versuche finden",
-    "finding": "Pausen zwischen den Versuchen werden gesucht…",
+    "finding": "Suche nach Pausen zwischen Versuchen… Lass Boardsesh geöffnet.",
     "none": "Keine klare Pause gefunden. Halte das Video dort an, wo du es trennen möchtest.",
     "found": "Prüfe, wo jeder Versuch beginnt und endet. Nur ausgewählte Clips werden kopiert.",
     "original": "Das Original bleibt bei deinen Videos zum Sortieren. Nichts wird veröffentlicht.",

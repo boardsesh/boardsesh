@@ -112,6 +112,7 @@ export function ReviewEndings({
   single,
   hasOpen,
   cloud = null,
+  turns,
   keepsRoom = false,
 }: {
   scan: EndingScan;
@@ -121,6 +122,7 @@ export function ReviewEndings({
   hasOpen: boolean;
   /** What there is to do about the videos in iCloud. */
   cloud?: CheckWords | null;
+  turns?: CheckWords;
   /** Keeps its height also when there is nothing left to say. */
   keepsRoom?: boolean;
 }) {
@@ -214,7 +216,13 @@ export function ReviewEndings({
     return <CheckPanel {...cloud} keepsRoom={keepsRoom} />;
   }
   const step = nextStep();
-  return <CheckPanel actions={step ? [step] : []} note={about()} keepsRoom={keepsRoom} />;
+  const actions = step ? [step] : [];
+  if (!running && turns) {
+    actions.push(...turns.actions);
+  }
+  // The two checks finish independently. Keep both results, including empty checks and retries.
+  const note = [about(), !running && turns?.note].filter(Boolean).join('\n');
+  return <CheckPanel actions={actions} note={note} keepsRoom={keepsRoom} />;
 }
 
 const ignore = () => {};

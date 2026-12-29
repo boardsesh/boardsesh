@@ -192,6 +192,7 @@ type ListProps = {
   scan?: EndingScan;
   from?: Archive;
   isCloudPutAway?: boolean;
+  batchTurns?: ComponentProps<typeof ReviewList>['batchTurns'];
 };
 const none = new Map<string, OutcomeSuggestion>();
 
@@ -203,6 +204,7 @@ function List({
   scan = untouchedScan,
   from = archive,
   isCloudPutAway,
+  batchTurns,
 }: ListProps) {
   const [videos, setVideos] = useState(start);
   const groups = useMemo(
@@ -222,6 +224,7 @@ function List({
       onFlip={flip}
       onChange={noop}
       endings={scan}
+      batchTurns={batchTurns}
       onWatchEnding={noop}
       Heading={StoryHeading}
       isCloudPutAway={isCloudPutAway}
@@ -353,36 +356,50 @@ const styles = StyleSheet.create({
   fill: { flex: 1, paddingBottom: spacing[2] },
 });
 
+const listStory = (name: string, props: ListProps = {}) => ({
+  name,
+  layout: 'fullscreen' as const,
+  render: () => (
+    <Review state={{ count: props.start?.filter((clip) => props.outcomes?.has(clip.id)).length ?? listed.count }}>
+      <List {...props} />
+    </Review>
+  ),
+});
+
+const longVideos = hinted.map((clip, index) => (index < 2 ? { ...clip, durationMs: 93000 + index * 30000 } : clip));
+
 const stories: StoryModule = {
   title: 'Your videos / Review videos',
   stories: {
-    list: {
-      name: 'A session, piled per climb, with some of it ready',
-      layout: 'fullscreen',
-      render: () => (
-        <Review>
-          <List />
-        </Review>
-      ),
-    },
-    'before-scan': {
-      name: 'Three without a log, and Find the sends',
-      layout: 'fullscreen',
-      render: () => (
-        <Review>
-          <List start={hinted} outcomes={logged} scan={scanOf(new Map(), 5, 0)} />
-        </Review>
-      ),
-    },
-    hints: {
-      name: 'The finish check beside logged and unlogged videos',
-      layout: 'fullscreen',
-      render: () => (
-        <Review>
-          <List start={hinted} outcomes={logged} scan={scanOf(endings, 5, 5)} />
-        </Review>
-      ),
-    },
+    list: listStory('A session, piled per climb, with some of it ready'),
+    'before-scan': listStory('Three without a log, and Find the sends', {
+      start: longVideos,
+      outcomes: logged,
+      scan: scanOf(new Map(), 5, 0),
+    }),
+    'long-videos': listStory('Two long videos with an optional check for breaks', {
+      start: longVideos,
+      outcomes: logged,
+      scan: scanOf(new Map(), 5, 0),
+      batchTurns: {
+        pending: 2,
+        found: 0,
+        reviewed: 0,
+        mismatched: 0,
+        failed: 0,
+        cooling: false,
+        disabled: false,
+        progress: undefined,
+        start: noop,
+        stop: noop,
+        review: noop,
+      },
+    }),
+    hints: listStory('The finish check beside logged and unlogged videos', {
+      start: hinted,
+      outcomes: logged,
+      scan: scanOf(endings, 5, 5),
+    }),
     'hints-fr': {
       name: 'Hints and trims in French, 375 wide',
       layout: 'fullscreen',
@@ -393,24 +410,16 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       render: () => <NarrowHints lng="de" />,
     },
-    'suggest-trims': {
-      name: 'Every video labelled, and Suggest trims',
-      layout: 'fullscreen',
-      render: () => (
-        <Review>
-          <List start={hinted.slice(0, 2)} outcomes={logged} scan={scanOf(new Map(), 2, 0)} />
-        </Review>
-      ),
-    },
-    'logged-send': {
-      name: 'One logged send, with an unsure finish check',
-      layout: 'fullscreen',
-      render: () => (
-        <Review>
-          <List start={hinted.slice(1, 2)} outcomes={logged} scan={scanOf(endings, 1, 1)} />
-        </Review>
-      ),
-    },
+    'suggest-trims': listStory('Every video labelled, and Suggest trims', {
+      start: hinted.slice(0, 2),
+      outcomes: logged,
+      scan: scanOf(new Map(), 2, 0),
+    }),
+    'logged-send': listStory('One logged send, with an unsure finish check', {
+      start: hinted.slice(1, 2),
+      outcomes: logged,
+      scan: scanOf(endings, 1, 1),
+    }),
     'nothing-ready': {
       name: 'Nothing to save yet',
       layout: 'fullscreen',

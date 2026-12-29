@@ -54,12 +54,11 @@ export function finishDurationMs(listed: number, video: OpenVideo) {
 }
 
 /** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
-async function readPhotos<T extends object>(
+async function readPhotos<T>(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
-  read: (token: string, uri: string) => Promise<T>,
-  heard?: (side: ReadSide) => void,
+  read: (uri: string, openedMs: number) => Promise<T | undefined>,
 ) {
   const { id, sourceRevision } = clip;
   if (signal.aborted || clip.link !== 'here' || !sourceRevision) {
@@ -84,7 +83,7 @@ async function readPhotos<T extends object>(
     if (durationMs === undefined) {
       return 'duration' as const;
     }
-    const raw = await scan(signal, (token) => read(token, video.uri), heard);
+    const raw = await read(video.uri, video.durationMs);
     if (!raw || signal.aborted || !archive.current()) {
       return undefined;
     }
@@ -152,12 +151,8 @@ export async function readEnding(
       if (!attemptStorage?.reviewOpenEnding) {
         return undefined;
       }
-      const result = await readPhotos(
-        archive,
-        clip,
-        signal,
-        (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri),
-        heard,
+      const result = await readPhotos(archive, clip, signal, (uri) =>
+        scan(signal, (token) => attemptStorage!.reviewOpenEnding!(token, uri), heard),
       );
       if (result === 'duration') {
         return { verified: false, issue: result };
@@ -186,7 +181,25 @@ export async function readEnding(
 }
 
 /** Only a verified Photos opening can replace the listing for the split editor and cutter. */
-export type TurnScan = { breaks: TurnResult; openedMs?: number };
+export type TurnScan = { breaks: TurnResult; openedMs?: number; issue?: 'duration' | 'interrupted' };
+
+function turnScan(
+  raw: Record<string, number> | undefined,
+  verified: boolean,
+  listedMs: number,
+  openedMs?: number,
+): TurnScan | undefined {
+  // A stopped scanner pauses the batch even if the source changed. Never
+  // carry a playback length or cues from an unverified Photos edit.
+  const playback = verified ? openedMs : undefined;
+  if (raw?.cooling === 1) {
+    return { breaks: 'cooling', openedMs: playback };
+  }
+  if (raw?.unavailable === 1) {
+    return { breaks: 'failed', issue: 'interrupted', openedMs: playback };
+  }
+  return verified ? { breaks: turnBreaks(raw, openedMs ?? listedMs), openedMs } : undefined;
+}
 
 /** Uses the same cancellation and live Photos lease as the finish reader.
  * A change of version invalidates every boundary, including manual edits.
@@ -196,6 +209,7 @@ export async function readTurns(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
+  longerThanMs = 0,
 ): Promise<TurnScan | undefined> {
   if (!attemptStorage?.reviewTurns || !archive.current() || signal.aborted || clip.missing) {
     return undefined;
@@ -205,20 +219,25 @@ export async function readTurns(
   }
   const read = (token: string, uri: string | null) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri);
   if (clip.link) {
-    const result = await readPhotos(archive, clip, signal, read);
-    if (result === 'duration' || !result?.verified) {
-      return undefined;
+    const result = await readPhotos<Record<string, number> | 'short'>(archive, clip, signal, async (uri, openedMs) =>
+      openedMs <= longerThanMs ? 'short' : scan(signal, (token) => read(token, uri)),
+    );
+    if (result === 'duration') {
+      return { breaks: 'failed', issue: 'duration' };
+    }
+    if (result?.raw === 'short') {
+      // A batch can learn the movie is short only after opening Photos.
+      return result.verified ? { breaks: [], openedMs: result.openedMs } : undefined;
     }
     // The final range must end where the movie does, even if Photos rounds down.
-    const { raw, openedMs } = result;
-    return { breaks: turnBreaks(raw, openedMs), openedMs };
+    return result && turnScan(result.raw, result.verified, clip.durationMs, result.openedMs);
   }
   const source = archive.uri(clip.id);
   if (!source) {
     return undefined;
   }
   const raw = await scan(signal, (token) => read(token, null));
-  return archive.current() && !signal.aborted && archive.uri(clip.id) === source
-    ? { breaks: turnBreaks(raw, clip.durationMs) }
+  return archive.current() && !signal.aborted
+    ? turnScan(raw, archive.uri(clip.id) === source, clip.durationMs)
     : undefined;
 }

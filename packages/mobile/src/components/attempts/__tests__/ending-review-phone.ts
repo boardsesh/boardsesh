@@ -1,12 +1,23 @@
 import { vi } from 'vitest';
 
-const { reviewEnding, matches } = vi.hoisted(() => ({ reviewEnding: vi.fn(), matches: vi.fn() }));
+const { reviewEnding, reviewTurns, matches } = vi.hoisted(() => ({
+  reviewEnding: vi.fn(),
+  reviewTurns: vi.fn(),
+  matches: vi.fn(),
+}));
+vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('../../../../modules/attempt-storage/src', () => ({
-  attemptStorage: { reserveEnding: () => 'token', cancelEnding: vi.fn(), reviewEnding },
+  attemptStorage: {
+    reserveEnding: () => 'token',
+    cancelEnding: vi.fn(),
+    reviewEnding,
+    reviewOpenEnding: reviewEnding,
+    reviewTurns,
+  },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../open-intake', () => ({
@@ -28,4 +39,4 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
 vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: matches }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn() }));
 
-export { matches, phone, reviewEnding };
+export { matches, phone, reviewEnding, reviewTurns };
