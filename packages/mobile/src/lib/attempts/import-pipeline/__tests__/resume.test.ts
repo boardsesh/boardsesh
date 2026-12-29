@@ -144,6 +144,28 @@ describe('after a restart', () => {
     expect(world.states()).toEqual(['landed', 'landed', 'lost']);
   });
 
+  it('opens held copies by their ids only after a yes, and leaves out one that is gone', async () => {
+    const ids = Array.from({ length: 51 }, (_, index) => `asset-${index}`);
+    const world = await aPhone();
+    await world.pipeline.start(picks(copies(51, { items: ids.map((assetId) => ({ assetId })) }).intake));
+    await settle();
+    const again = reopening(ids.slice(1));
+    world.restart({ reopen: again.reopen, access: async () => 'limited' });
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()?.questions).toMatchObject([{ about: 'copies', count: 51 }]);
+    expect(again.native.reopen).not.toHaveBeenCalled();
+    void world.pipeline.answer({ about: 'copies', answer: 'copy' });
+    await settle();
+    expect(again.native.reopen).toHaveBeenCalledExactlyOnceWith(ids);
+    await again.land(1);
+    expect(world.states()?.slice(0, 3)).toEqual(['unlanded', 'landed', 'unlanded']);
+    for (let place = 2; place < ids.length; place += 1) {
+      await again.land(place);
+    }
+    expect(world.states()).toEqual(['lost', ...ids.slice(1).map(() => 'landed')]);
+  });
+
   it('does not guess about a copy that landed just before the journal could say so', async () => {
     const world = await endedInCopies(without);
     world.db.prepare("UPDATE import_run_videos SET clip=NULL,state='unlanded'").run();
