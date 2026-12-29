@@ -8,7 +8,7 @@ import {
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 import { getBoardLayouts, getBoardSizesForLayoutId, QUANTUM_BOARD_FLAG } from '@boardsesh/board-config';
 import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
-import { automaticHolds, projectHolds, type Point } from '@boardsesh/active-holds';
+import { projectHolds } from '@boardsesh/active-holds';
 import { STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
 import { SUPPORTED_BOARDS, type UserBoard } from '@boardsesh/shared-schema';
 import * as details from '../../../db/queries/get-climb-local';
@@ -21,8 +21,7 @@ import {
   type ClimbFixture,
 } from '../../../db/queries/__tests__/search-climbs-local-fixtures';
 import { listLitHoldTargets, mirrorLitHolds, searchLitHolds, type LitHoldTarget } from '../lit-holds';
-import { cornerHolds } from '../corner-holds';
-import { scanLineUp } from '../scan-line-up';
+import { anchorsFor, readTestLights } from './lit-frame-fixture';
 import { projectOf } from '../which-climb-list';
 
 const phone = vi.hoisted(() => ({
@@ -246,73 +245,6 @@ function idsOn(target: LitHoldTarget, count = 3) {
   return [...new Set(target.geometry.holdTargets.map(({ id }) => id))].slice(0, count);
 }
 
-function anchorsFor(target: LitHoldTarget) {
-  const {
-    geometry,
-    board: {
-      config: { boardName, layoutId },
-    },
-  } = target;
-  const board = cornerHolds(geometry, boardName, layoutId).choices.map(([first]) => first);
-  const references = board.map(([x, y]) => geometry.holdTargets.find(({ cx, cy }) => cx === x && cy === y)!.id);
-  return { board, references };
-}
-
-// Render three emitters directly at the catalogue coordinates. Feed their
-// measured IDs (never the fixture IDs) into the real SQLite hold search.
-function readTestLights(target: LitHoldTarget, ids: number[]) {
-  const side = 820;
-  const frame = { width: side, height: side, data: new Uint8ClampedArray(side * side * 4) };
-  for (let i = 0; i < frame.data.length; i += 4) {
-    frame.data[i] = frame.data[i + 1] = frame.data[i + 2] = 95;
-    frame.data[i + 3] = 255;
-  }
-  function light([x, y]: Point, glow = false, faceRadius = 0) {
-    const centre = 4 * (side * Math.round(y) + Math.round(x));
-    if (!glow) {
-      frame.data.set([255, 255, 255, 255], centre);
-      return;
-    }
-    const radius = Math.max(4, Math.ceil(faceRadius));
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        const distance = Math.hypot(dx, dy);
-        if (faceRadius ? distance <= faceRadius : Math.abs(distance - 3) < 1) {
-          if (
-            Math.round(x) + dx < 0 ||
-            Math.round(x) + dx >= side ||
-            Math.round(y) + dy < 0 ||
-            Math.round(y) + dy >= side
-          ) {
-            continue;
-          }
-          frame.data.set([20, 245, 255, 255], centre + 4 * (dy * side + dx));
-        }
-      }
-    }
-  }
-  const map = target.geometry;
-  function point(id: number): Point {
-    const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
-    return [10 + (800 * cx) / map.boardWidth, 10 + (800 * cy) / map.boardHeight];
-  }
-  const { board, references: refs } = anchorsFor(target);
-  const boardName = target.board.config.boardName;
-  const projection = boardName === 'soill' ? projectHolds(side, side, refs.map(point), map, refs) : null;
-  for (const id of ids) {
-    const faceRadius = projection ? projection.find((cell) => cell.holdId === id)!.spacing * 0.35 : 0;
-    light(point(id), boardName === 'kilter' || boardName === 'soill', faceRadius);
-  }
-  const lineUp = {
-    board,
-    frame: refs.map((id): Point => {
-      const [x, y] = point(id);
-      return [x / side, y / side];
-    }),
-  };
-  return automaticHolds(scanLineUp(frame, target, lineUp));
-}
-
 describe('physical layouts for video import', () => {
   it.each(SUPPORTED_BOARDS.filter((name) => name !== 'spray'))(
     'matches an exact boulder on every released layout and size of %s',
@@ -452,6 +384,36 @@ describe('physical layouts for video import', () => {
     expect(reflected).not.toEqual(ids);
     expect(mirrorLitHolds(target, reflected ?? [])).toEqual(ids);
     expect(mirrorLitHolds(target, [9999999])).toBeNull();
+  });
+
+  it('finds a mirrored climb, keeps corrections on the filmed side and honours manual picks', async () => {
+    await download('tension', 10, 6);
+    const [target] = await listLitHoldTargets();
+    const filmed = idsOn(target, 100)
+      .filter((id) => (mirrorLitHolds(target, [id])?.[0] ?? id) > id)
+      .slice(0, 5);
+    expect(filmed).toHaveLength(5);
+    const mirrored = mirrorLitHolds(target, filmed)!;
+    const picks = filmed.slice(0, 4);
+    const signals = filmed.map((holdId, index) => ({ holdId, score: index === 4 ? 0.15 : 0.96 }));
+    const frames = [mirrored[0], mirrored[1], mirrored[2], mirrored[4]].map((id) => `p${id}r6`).join('');
+    await save('mirror-only', {
+      boardType: 'tension',
+      layoutId: 10,
+      compatibleSizeIds: [6],
+      requiredSetIds: target.board.config.setIds.split(',').map(Number),
+      frames,
+    });
+    const both = await searchLitHolds(target, picks, signals, 'both');
+    expect(both).toMatchObject([{ exact: false, missingIds: [filmed[4]], skippedIds: [filmed[3]] }]);
+    expect(projectOf(both[0])).toMatchObject({ climbUuid: 'mirror-only', isMirror: true });
+    expect(await searchLitHolds(target, picks, signals, 'filmed')).toEqual([]);
+    expect(await searchLitHolds(target, picks, signals, 'mirrored')).toEqual(both);
+    expect(await searchLitHolds(target, picks, undefined, 'mirrored')).toEqual([]);
+    expect(await searchLitHolds(target, picks.slice(0, 3), undefined, 'both')).toEqual([]);
+    expect(await searchLitHolds(target, picks.slice(0, 3), undefined, 'mirrored')).toMatchObject([
+      { skippedIds: [], missingIds: [filmed[4]], board: { isMirror: true } },
+    ]);
   });
 
   it('does not mirror Tension Spray', async () => {

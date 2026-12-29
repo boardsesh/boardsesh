@@ -1,7 +1,13 @@
 import { lightRanking, type LightSignal } from '@boardsesh/active-holds';
 import { effectiveStatsSql, type JoinAndWhere } from './search-climbs-local';
 
-export type LitCandidate = { uuid: string; frames: string; setAngle: number | null };
+export type LitCandidate = {
+  uuid: string;
+  frames: string;
+  setAngle: number | null;
+  sameHolds: number;
+  supportScore: number;
+};
 
 // Reward well-travelled climbs. Use log-sized bands so this also
 // works on SQLite builds without the optional math extension.
@@ -27,10 +33,10 @@ export function litHoldCandidates(
   // The complete p…r token keeps e.g. p1 distinct from p10.
   const overlaps = ranking?.anchors.map(() => '(instr(c.frames, ?) > 0)').join(' + ');
   const prefilter = overlaps ? `(${overlaps}) >= 3 AND` : '';
-  const order = ranking
-    ? `(shared = ? AND placements = shared) DESC,
-        (support - 0.8 * placements + ${popularityBonus}) DESC,`
-    : '';
+  const scores = ranking
+    ? `(shared = ? AND placements = shared) AS sameHolds,
+        (support - 0.8 * placements + ${popularityBonus}) AS supportScore`
+    : '0 AS sameHolds, 0 AS supportScore';
   // Validate every placement and role before limiting the results. Group
   // by position first so repeated roles cannot inflate the match count.
   const sql = `WITH positions AS (
@@ -51,8 +57,8 @@ export function litHoldCandidates(
     GROUP BY uuid
     HAVING min(valid) AND shared >= ?
   )
-  SELECT uuid, frames, setAngle FROM candidates
-  ORDER BY ${order} placements ASC, popularity DESC, uuid DESC
+  SELECT uuid, frames, setAngle, ${scores} FROM candidates
+  ORDER BY sameHolds DESC, supportScore DESC, placements ASC, popularity DESC, uuid DESC
   LIMIT 5`;
   const params = [
     JSON.stringify([...allowed].map(String)),
