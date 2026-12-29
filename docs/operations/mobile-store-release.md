@@ -1192,18 +1192,17 @@ kinds. `connectedDevice` (the board session) was declared before. The other two 
 | Permission                            | Used for                                               | Android versions                                     |
 | ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Cutting, exporting and checking the climber's videos   | 15 and later                                         |
-| `FOREGROUND_SERVICE_DATA_SYNC`        | Importing picked videos, unpacking a downloaded board, and an upload beside them | 14 and later, also beside the video work named above |
+| `FOREGROUND_SERVICE_DATA_SYNC`        | Unpacking a downloaded board, and an upload beside it  | 14 and later, also beside the video work named above  |
 
 **Wait for the first feature that uses it.** The change that added the service starts it from nowhere, and Google asks
-for a video of a real feature. File the declaration when a build has a video import, a board download or a video export
-that runs under the service. The import is wired to it, behind `video-import-wizard`: it can be filmed once a screen
-starts the import pipeline. Until then a build with these permissions can't go to the testing tracks by itself.
+for a video of a real feature. File the declaration when a build has a board download or a video export that runs under
+the service. Until then a build with these permissions can't go to the testing tracks by itself.
 
 1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
    there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
 2. Under **Media processing** tick **Media transcoding**. Paste the text and the link to the first video.
-3. Under **Data sync** tick **Local processing: Other** and **Upload or download**, and the option for import or export if
-   the form has one. Paste the text and the link to the second video, or the third if only the import has shipped.
+3. Under **Data sync** tick **Local processing: Other** and **Upload or download**. Paste the text and the link to the
+   second video.
 4. Save, send for review, then run the failed tester build again.
 
 Text for **Media processing**:
@@ -1218,11 +1217,6 @@ Text for **Media processing**:
 
 Text for **Data sync**:
 
-> Climbers pick up to 300 videos of their attempts to sort by climb. Videos that Android can't link are copied into the
-> app, up to 50 at a time without asking, which takes up to several minutes for long videos. The copying starts when the
-> climber has chosen the videos, with the app on screen, and the service stops as soon as they are in and sorted. If it
-> is interrupted, the climber has to pick the remaining videos again.
->
 > Climbers train in places without a signal, so they can download a board's climbs to the phone. After the climber taps
 > Download, the app fetches the board's catalogue and unpacks its climbs into a local database.
 > Unpacking needs no network and takes up to several minutes. On Android 14 the same service covers converting a video
@@ -1244,9 +1238,6 @@ as an unlisted YouTube video:
 2. **Data sync.** Open Boardsesh. Open a board that is not on the phone. Tap Download. Press Home. Pull the shade down
    and hold on the moving notification for five seconds. Turn on airplane mode while it unpacks and show that it goes
    on. Tap the notification. Show the finished board.
-3. **Data sync, import.** Open Boardsesh. Open Your videos and tap Import videos. Pick several long videos that are only
-   in the cloud, so that they are copied. Press Home. Pull the shade down and hold on the moving notification for five
-   seconds. Tap it. Show the imported videos.
 
 **Six hours.** On Android 15 and later each of the two kinds runs for at most six hours a day with the app in the
 background. Opening the app starts the count again. When the time is up the app gets half a second to save and the service
@@ -1273,6 +1264,24 @@ Google's rules: [foreground service types](https://developer.android.com/develop
 [the time limit](https://developer.android.com/develop/background-work/services/fgs/timeout),
 [the declaration](https://support.google.com/googleplay/android-developer/answer/13392821) and
 [the policy](https://support.google.com/googleplay/android-developer/answer/16273414).
+
+#### Video import and the declaration
+
+Copying picked videos into the app runs under the same service, as `dataSync` only
+([how it behaves](../product/attempt-archive.md#leaving-the-app-on-android)). It is behind `video-import-wizard`, and it
+can be filmed once a screen starts the import pipeline. When a build has it, add to the **Data sync** declaration above:
+
+- Tick the option for import or export too, if the form has one.
+- Text, before the rest:
+
+> Climbers pick videos of their attempts to sort by climb. Videos that Android can't link are copied into the app, which
+> takes up to several minutes for long videos. The copying starts when the climber has chosen the videos, with the app on
+> screen, and the service stops as soon as they are in and sorted. If it is interrupted, the climber has to pick the
+> remaining videos again.
+
+- Video: open Your videos and tap Import videos. Pick several long videos that are only in the cloud, so that they are
+  copied. Press Home. Pull the shade down and hold on the moving notification for five seconds. Tap it. Show the
+  imported videos.
 
 ### Climb later introduction date
 

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { importWork } from '../../background-work/shared-work';
-import { importJob, subscribeImport } from '../import-job-state';
+import { isImportBusy, subscribeImport } from '../import-job-state';
 import { keepImporting } from './keep-importing';
 import { importPipeline } from './pipeline';
 
@@ -19,7 +19,7 @@ export function useKeepImporting() {
     return keepImporting({
       work: importWork,
       run: { now: importPipeline.snapshot, subscribe: importPipeline.subscribe },
-      copies: { now: importJob, subscribe: subscribeImport },
+      copies: { now: importPipeline.copies, isBusy: isImportBusy, subscribe: subscribeImport },
       app: {
         isFront: () => AppState.currentState === 'active',
         subscribe: (listener) => {

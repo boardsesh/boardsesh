@@ -179,10 +179,11 @@ While a run copies videos, Android's foreground service keeps the app running (`
 
 - **It starts** when the first copy does, with the app in front, as `local` work about `data`: `dataSync`, which covers imports. Not for links, which take no time, and not for the copies that the review starts itself. A video that is only in Google Photos is copied too, so its download is covered. `fetching-cloud` has nothing to fetch on Android.
 - **It ends** as soon as nothing works on the run: ready, needs a look, waiting for an answer or the logbook, failed, stopped, another account, or another run. It stays through the matching that follows the copies, which takes seconds. A question that is open while videos are still being copied doesn't end it.
-- **When Android says no** (not in front, battery restricted, the six hours of the day used up) the copies go on while the app is open. It is asked once more after 1.5 seconds, because the picker may only just have closed, and then not before they are back in the app. The same after Android took it away.
-- **A copy that hangs** gives no sign of life after three minutes, and the service stops ten minutes later.
+- **When Android says no** (not in front, battery restricted, the six hours of the day used up) the copies go on while the app is open. It is asked once more after 1.5 seconds, because the picker may only just have closed, and then not before they are back in the app. While videos keep coming in with the app in front it is also asked again, at most once a minute and three times a run. The same after Android took it away, but not after the climber stopped it.
+- **Copies that wait for the review** to be through with its own hold no service until the first of them starts.
+- **A copy that hangs** gives no sign of life after three minutes, and the service stops ten minutes later. A video without a byte yet gets an hour: one from the cloud can come down as a whole first, without a word.
 
-`importTier()` (`import-tier.ts`) says whether they can leave: `foreground-service` only while the service really runs for the import, otherwise `needs-app-open`. Any "Keeps going if you leave Boardsesh" reads it. On an iPhone it is always `needs-app-open`.
+`importTier()` (`import-tier.ts`) says whether they can leave: `foreground-service` only while the service really runs for the import, otherwise `needs-app-open`. Any "Keeps going if you leave Boardsesh" reads it. The answer changes during a run, so whoever shows it has to follow `subscribeImportTier`: `needs-app-open` while picking and linking and for up to five seconds until Android answers, then `foreground-service`, then `needs-app-open` again. With notifications denied (Android 13 and later) the service runs and nobody sees its progress, so no words may promise a notification. On an iPhone it is always `needs-app-open`.
 
 ### Reviewing likely sends on iPhone
 

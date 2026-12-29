@@ -2,10 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First: it stands in for the phone's files, also in `import-job`.
 import { aPhone, copies, filmed, linking, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
 import { shareWork, type KeeperState, type NativeWork } from '../../../background-work/share-work';
-import { stopImport } from '../../import-job';
-import { importJob, subscribeImport, type IntakeProgress } from '../../import-job-state';
+import { startImport, stopImport } from '../../import-job';
+import { importJob, isImportBusy, subscribeImport, type IntakeProgress } from '../../import-job-state';
 import { mostCopies } from '../../link-picked';
-import { BEAT_MS, HUNG_MS, SECOND_TRY_MS, keepImporting } from '../keep-importing';
+import {
+  ASK_AGAIN_MS,
+  BEAT_MS,
+  FIRST_BYTES_MS,
+  HUNG_MS,
+  MOST_ASKED_AGAIN,
+  SECOND_TRY_MS,
+  keepImporting,
+} from '../keep-importing';
 import type { PipelinePorts } from '../ports';
 
 vi.mock('react-native', () => ({
@@ -61,9 +69,9 @@ function fakeAndroid() {
       await settle();
     },
     /** Six hours are up, or nothing was heard for ten minutes. */
-    timeOut: async () => {
+    timeOut: async (reason: 'system' | 'user' = 'system') => {
       service = 'none';
-      expire('system');
+      expire(reason);
       await settle();
     },
   };
@@ -79,7 +87,7 @@ async function anAndroid(over: Partial<PipelinePorts> = {}) {
   const stop = keepImporting({
     work,
     run: { now: world.pipeline.snapshot, subscribe: world.pipeline.subscribe },
-    copies: { now: importJob, subscribe: subscribeImport },
+    copies: { now: world.pipeline.copies, isBusy: isImportBusy, subscribe: subscribeImport },
     app: {
       isFront: () => app.isFront,
       subscribe: (listener) => {
@@ -183,7 +191,6 @@ describe('the service while videos are copied', () => {
 
   it('asks for nothing when the review copies videos of its own', async () => {
     const { archive, native } = await anAndroid();
-    const { startImport } = await import('../../import-job');
     await startImport(archive, async () => copies(2).intake);
     await settle();
     expect(importJob()?.phase).toBe('importing');
@@ -301,7 +308,7 @@ describe('the service never outlives the work', () => {
 });
 
 describe('without the service', () => {
-  it('keeps copying, tries once more in front, and then waits until they are back', async () => {
+  it('keeps copying, tries once more in front, and gets it when they are back', async () => {
     const world = await anAndroid();
     world.phone.says = 'no';
     const { intake, land } = copies(3);
@@ -312,7 +319,6 @@ describe('without the service', () => {
     expect(world.native.begin).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(SECOND_TRY_MS);
     expect(world.native.begin).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(10 * minute);
     await land(1);
     expect([world.native.begin.mock.calls.length, world.run()?.phase]).toEqual([2, 'copying']);
     expect(world.states()).toEqual(['landed', 'landed', 'unlanded']);
@@ -351,15 +357,139 @@ describe('without the service', () => {
     await go('back');
     expect([work.isOnCard(), native.begin.mock.calls.length]).toEqual([true, 2]);
   });
+
+  it('asks again after a time limit in front once more comes in, once a minute and three times at most', async () => {
+    const { timeOut, land, work, native } = await copying(9);
+    const begun = () => native.begin.mock.calls.length;
+    await timeOut();
+    await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS);
+    expect([begun(), work.isOnCard()]).toEqual([1, false]);
+    await land(0);
+    expect([begun(), work.isOnCard()]).toEqual([2, true]);
+    await timeOut();
+    await land(1);
+    expect(begun()).toBe(2);
+    for (let video = 2; video < 7; video += 1) {
+      await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS);
+      await land(video);
+      await timeOut();
+    }
+    expect(begun()).toBe(1 + MOST_ASKED_AGAIN);
+  });
+
+  it('does not ask again by itself after their own Stop', async () => {
+    const { timeOut, land, native, go } = await copying(3);
+    await timeOut('user');
+    await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS);
+    await land(0);
+    expect(native.begin).toHaveBeenCalledOnce();
+    await go('away');
+    await go('back');
+    expect(native.begin).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on without it when the request breaks', async () => {
+    const world = await anAndroid();
+    const begin = vi.spyOn(world.work, 'begin').mockRejectedValue(new Error('no bridge'));
+    const { intake, land } = copies(2);
+    await world.pipeline.start(picks(intake));
+    await settle();
+    await land(0);
+    expect([begin.mock.calls.length, world.run()?.phase, world.work.isOnCard()]).toEqual([1, 'copying', false]);
+    begin.mockRestore();
+    await vi.advanceTimersByTimeAsync(SECOND_TRY_MS);
+    expect(world.work.isOnCard()).toBe(true);
+  });
 });
 
-it('gives signs of life while a video arrives, and none once it hangs', async () => {
-  const { native } = await copying(1);
-  native.update.mockClear();
-  await vi.advanceTimersByTimeAsync(BEAT_MS);
-  expect(native.update).toHaveBeenCalledOnce();
-  await vi.advanceTimersByTimeAsync(HUNG_MS);
-  native.update.mockClear();
-  await vi.advanceTimersByTimeAsync(10 * minute);
-  expect(native.update).not.toHaveBeenCalled();
+describe('signs of life', () => {
+  /** One video that is on its way, with `bytes` of it here. */
+  async function loading(bytes: number | null) {
+    let move: (progress: IntakeProgress) => void = () => {};
+    const onProgress = (listener: typeof move) => {
+      move = listener;
+      return () => {};
+    };
+    const world = await anAndroid();
+    await world.pipeline.start(picks(copies(1, { onProgress }).intake));
+    await settle();
+    if (bytes !== null) {
+      move({ index: 0, fraction: null, bytes });
+    }
+    world.native.update.mockClear();
+    return world.native.update;
+  }
+
+  it('come while a video arrives, and stop once it hangs halfway', async () => {
+    const update = await loading(1000);
+    await vi.advanceTimersByTimeAsync(BEAT_MS);
+    expect(update).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(HUNG_MS);
+    update.mockClear();
+    await vi.advanceTimersByTimeAsync(10 * minute);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('go on while a video from the cloud has no byte yet, but not for ever', async () => {
+    const update = await loading(null);
+    await vi.advanceTimersByTimeAsync(30 * minute);
+    expect(update).toHaveBeenCalledTimes(30);
+    await vi.advanceTimersByTimeAsync(FIRST_BYTES_MS);
+    update.mockClear();
+    await vi.advanceTimersByTimeAsync(10 * minute);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('copies that wait for the review', () => {
+  const held = async () => {
+    const world = await anAndroid();
+    const link = linking(['one'], { rest: copies(mostCopies + 1).intake });
+    await world.pipeline.start(link);
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'waiting', questions: [{ about: 'copies' }] });
+    return world;
+  };
+
+  it('hold no service until the first of their own', async () => {
+    const world = await held();
+    const own = copies(1);
+    await startImport(world.archive, async () => own.intake);
+    void world.pipeline.answer({ about: 'copies', answer: 'copy' });
+    await settle();
+    expect([world.run()?.phase, world.native.begin.mock.calls.length]).toEqual(['copying', 0]);
+    await own.land(0);
+    expect([world.run()?.phase, world.isServiceRunning()]).toEqual(['copying', true]);
+  });
+
+  it('let go of the service that the run had until then', async () => {
+    const world = await anAndroid();
+    let isBusy = false;
+    let own = true;
+    const listeners = new Set<() => void>();
+    const { intake } = copies(2);
+    world.stop();
+    const stop = keepImporting({
+      work: world.work,
+      run: { now: world.pipeline.snapshot, subscribe: world.pipeline.subscribe },
+      copies: {
+        now: () => (own ? world.pipeline.copies() : null),
+        isBusy: () => isBusy,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+      app: { isFront: () => true, subscribe: () => () => {} },
+      words: () => ({ title: '', subtitle: '' }),
+      channel: () => '',
+    });
+    stops.push(stop);
+    await world.pipeline.start(picks(intake));
+    await settle();
+    expect(world.isServiceRunning()).toBe(true);
+    [own, isBusy] = [false, true];
+    listeners.forEach((listener) => listener());
+    expect(world.isServiceRunning()).toBe(false);
+  });
 });

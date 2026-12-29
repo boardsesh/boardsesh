@@ -1,5 +1,5 @@
 import { retryOwnImport, stopOwnImport } from '../import-job';
-import { claimImports, isImportBusy, subscribeImport } from '../import-job-state';
+import { claimImports, importJob, isImportBusy, subscribeImport } from '../import-job-state';
 import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
@@ -322,6 +322,11 @@ export function createImportPipeline(ports: PipelinePorts) {
     resume,
     answer,
     snapshot,
+    /** The copies that this run started last. Never those of the review or of another run. */
+    copies: () => {
+      const job = importJob();
+      return snapshot() && job?.owner && job.owner === live?.importing ? job : null;
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {

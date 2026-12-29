@@ -11,8 +11,13 @@ import { countOf, isWorking, type ImportRun } from './state';
 export type KeepImportingIO = {
   work: Pick<WorkHandle, 'isAvailable' | 'begin' | 'update' | 'end' | 'onExpired'>;
   run: { now: () => ImportRun | null; subscribe: (listener: () => void) => () => void };
-  /** The copies of whoever brings in videos now, for the part of each video that has arrived. */
-  copies: { now: () => ImportJob | null; subscribe: (listener: () => void) => () => void };
+  copies: {
+    /** The copies of this run, and of nobody else. */
+    now: () => ImportJob | null;
+    /** Somebody is bringing in videos, the run or the review. */
+    isBusy: () => boolean;
+    subscribe: (listener: () => void) => () => void;
+  };
   app: { isFront: () => boolean; subscribe: (listener: () => void) => () => void };
   /** Counts only. */
   words: (count: { done: number; total: number }) => WorkWords;
@@ -24,12 +29,19 @@ export type KeepImportingIO = {
 export const BEAT_MS = 60_000;
 /** Nothing came further for this long: no more signs of life, so that a copy that hangs doesn't hold the service. */
 export const HUNG_MS = 3 * 60_000;
+/**
+ * The same for a video that is on its way without a byte yet. One from the cloud can come down as a whole before the
+ * phone hands over the first, and says nothing meanwhile. Nothing else ends an opening that never answers.
+ */
+export const FIRST_BYTES_MS = 60 * 60_000;
+/** After Android took the service away or said no: how often it is asked again while videos come in, in front. */
+export const ASK_AGAIN_MS = 60_000;
+export const MOST_ASKED_AGAIN = 3;
 /** The picker has only just closed when the copies start, and Android may not count the app as in front yet. */
 export const SECOND_TRY_MS = 1_500;
 
-/** Copies of the pipeline are moving. Not while it waits for the review to be through with its own. */
-const isCopying = (run: ImportRun, job: ImportJob | null) =>
-  run.phase === 'copying' && job?.phase === 'importing' && job.owner !== undefined;
+const awaitsFirstBytes = (job: ImportJob | null) =>
+  job?.slots.some(({ state, received, fraction }) => state === 'loading' && !received && !fraction) ?? false;
 
 /** Starts following the pipeline. Returns the way to stop, which also lets the app go. */
 export function keepImporting({ work, run: runs, copies, app, words, channel }: KeepImportingIO): () => void {
@@ -39,9 +51,11 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
   let keptRun: string | null = null;
   /** That run was over before the system answered. */
   let isDropped = false;
-  /** The system stopped it or said no for this run: not again until they are back in the app. */
+  /** The system stopped it or said no for this run: not again until they are back in the app, or `mayAskAgain`. */
   let heldRun: string | null = null;
   let hasTriedTwice = false;
+  let askedAgain = 0;
+  let askedAt = 0;
   let secondTry: ReturnType<typeof setTimeout> | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   let wasFront = app.isFront();
@@ -60,23 +74,34 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
     }
   };
 
+  const isCopying = (run: ImportRun) => run.phase === 'copying' && copies.now()?.phase === 'importing';
+  /** Its copies wait until the review is through with its own. That can take as long as the climber likes. */
+  const isParked = (run: ImportRun) => run.phase === 'copying' && copies.now() === null && copies.isBusy();
+
   const countsOf = ({ videos, picked }: ImportRun) => ({ done: countOf(videos, 'landed', 'repeat'), total: picked });
   const cardOf = (run: ImportRun) => {
     const counts = countsOf(run);
-    const slots = isCopying(run, copies.now()) ? (copies.now()?.slots ?? []) : [];
+    const slots = isCopying(run) ? (copies.now()?.slots ?? []) : [];
     const arriving = slots.reduce((sum, { state, fraction }) => sum + (state === 'loading' ? (fraction ?? 0) : 0), 0);
     const fraction = counts.total ? Math.min(1, (counts.done + arriving) / counts.total) : 0;
     const progress = slots.map(({ index, state, received, fraction: part }) => [index, state, received, part]);
     return { card: { fraction, ...words(counts) }, moved: JSON.stringify([run.phase, run.progress, progress]) };
   };
+  /** Whether anything came further since the last look. */
+  const hasMoved = (moved: string) => {
+    if (moved === mark) {
+      return false;
+    }
+    mark = moved;
+    movedAt = Date.now();
+    return true;
+  };
+  const isAlive = () => Date.now() - movedAt < (awaitsFirstBytes(copies.now()) ? FIRST_BYTES_MS : HUNG_MS);
   const show = (run: ImportRun, isBeat = false) => {
     const { card, moved } = cardOf(run);
-    if (moved !== mark) {
-      mark = moved;
-      movedAt = Date.now();
-    }
+    hasMoved(moved);
     const key = `${Math.floor(card.fraction * 100)}|${card.title}|${card.subtitle}`;
-    if (key !== shown || (isBeat && Date.now() - movedAt < HUNG_MS)) {
+    if (key !== shown || (isBeat && isAlive())) {
       shown = key;
       work.update(card);
     }
@@ -94,16 +119,29 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
     }
   };
 
+  /** Videos still come in with the app in front, so the rest of the run can be covered again. */
+  const mayAskAgain = (run: ImportRun) => {
+    const isFurther = hasMoved(cardOf(run).moved);
+    if (!isFurther || secondTry !== null || askedAgain >= MOST_ASKED_AGAIN || Date.now() - askedAt < ASK_AGAIN_MS) {
+      return false;
+    }
+    askedAgain += 1;
+    return true;
+  };
+
   const start = (run: ImportRun) => {
     if (keptRun !== run.id) {
       hasTriedTwice = false;
+      askedAgain = 0;
     }
     stopTimers();
     phase = 'starting';
     keptRun = run.id;
     isDropped = false;
     shown = null;
-    movedAt = Date.now();
+    askedAt = Date.now();
+    hasMoved(cardOf(run).moved);
+    movedAt = askedAt;
     void work
       .begin({
         ...words(countsOf(run)),
@@ -113,6 +151,7 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
         // Not `media`: Google's kind for that is about converting videos, and this only copies them.
         localKind: 'data',
       })
+      .catch(() => false)
       .then((isBegun) => {
         if (isStopped) {
           return;
@@ -145,7 +184,7 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
     }
     wasFront = isFront;
     const run = runs.now();
-    const isKept = run !== null && run.id === keptRun && isWorking(run.phase);
+    const isKept = run !== null && run.id === keptRun && isWorking(run.phase) && !isParked(run);
     if (phase === 'starting') {
       if (!isKept && !isDropped) {
         isDropped = true;
@@ -163,7 +202,7 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
       work.end(run?.id === keptRun && run.phase !== 'failed' && run.phase !== 'stopped');
     }
     // Never from the background: Android refuses it there.
-    if (run && isCopying(run, copies.now()) && isFront && heldRun !== run.id && work.isAvailable('local')) {
+    if (run && isCopying(run) && isFront && work.isAvailable('local') && (heldRun !== run.id || mayAskAgain(run))) {
       start(run);
     }
   }
@@ -172,7 +211,11 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
     runs.subscribe(look),
     copies.subscribe(look),
     app.subscribe(look),
-    work.onExpired(() => {
+    work.onExpired((reason) => {
+      if (reason === 'user') {
+        // Their Stop counts until they leave the app and come back.
+        askedAgain = MOST_ASKED_AGAIN;
+      }
       // While it starts, `begin` answers no.
       if (phase === 'running') {
         phase = 'idle';

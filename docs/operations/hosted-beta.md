@@ -639,7 +639,7 @@ screen below adds to it.
     itself when to ask and when it is done. The task begins with the first of them and ends with the last. With both
     at work the card has the title of the one that asked first and both lines: "Posting 1 of 2 · 40% · 3 of 12
     checked". The card never goes back: when one joins or leaves, it keeps what it showed and shares the rest
-    between those still at work (`card-progress.ts` in `@boardsesh/long-tasks`). The task ends the way the last one to leave ended, so a check
+    between those still at work (`card-progress.ts`). The task ends the way the last one to leave ended, so a check
     that paused earlier does not make a later finished post end as not done. Posting counts as kept running only
     while it is on the card itself (`isOnCard`): a task held for the check alone changes nothing for uploads or the
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
@@ -672,12 +672,11 @@ screen below adds to it.
     ends the whole app and says nothing.
   - **Work on the phone itself** can have a foreground service (`WorkForegroundService`), on every Android version and
     without a network. A source says so with `mode: 'local'`, and `localKind: 'media'` when it works on photos or videos.
-    Posting is a transfer, so it still runs under the job and still gets nothing below Android 14. Its first user is the
-    import of videos ([attempt archive](../product/attempt-archive.md#leaving-the-app-on-android)). The service runs
-    while any source on the card is local, the job while any source transfers, and both share one notification. One that
-    is no longer needed goes only once the other runs, and the app hears `onExpired` only when neither is left. So a
-    lost network ends the job and not the local work beside it, and a post beside local work goes on under the service
-    (`WorkLedger.kt`). The service starts only with the app in front.
+    Posting is a transfer, so it still runs under the job and still gets nothing below Android 14. Only video import uses the
+    service yet. The service runs while any source on the card is local, the job while any source transfers, and both
+    share one notification. One that is no longer needed goes only once the other runs, and the app hears `onExpired`
+    only when neither is left. So a lost network ends the job and not the local work beside it, and a post beside
+    local work goes on under the service (`WorkLedger.kt`). The service starts only with the app in front.
   - **A yes is about the source's own kind of work.** The system can start the job and refuse the service, or the other
     way round. `begin` and `isOnCard()` answer each source from its own one, and `onCardChange` tells when that changes.
     So a cut beside an upload hears no when only the job runs, and its screen can say "Keep Boardsesh open until this
