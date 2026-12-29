@@ -145,3 +145,13 @@ describe('buildSettingsRootModel — rows', () => {
     expect(SETTINGS_ROOT_ROUTES.timers).toBe('/settings/timers');
   });
 });
+
+describe('buildSettingsRootModel — long tasks', () => {
+  it('leads with the Running now row only when there is one', () => {
+    expect(rowKeysBySection(makeInput())[0]?.[0]).toBe('app');
+    const onPress = vi.fn();
+    const input = makeInput({ activity: { label: 'Running now', value: '2', onPress } });
+    expect(rowKeysBySection(input)[0]).toEqual(['activity', ['activity']]);
+    expect(navRow(input, 'activity')).toMatchObject({ label: 'Running now', value: '2', onPress });
+  });
+});
