@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SUMMARY, summarizeTasks, type TaskSummary } from '../summary';
-import { homeRow, homeTabIndicator, leadTaskId, ringStep, taskListItems } from '../surfaces';
+import { homeRow, homeTabIndicator, leadTaskId, ringStep, settingsRow, taskListItems } from '../surfaces';
 import type { TaskRecord } from '../types';
 import { fraction, task } from './task-fixture';
 import type { TaskSection } from '../sections';
@@ -91,6 +91,23 @@ describe('work nobody asked for', () => {
     expect(homeTabIndicator(summarizeTasks([automatic]))).toEqual({ kind: 'none' });
     expect(homeRow(summarizeTasks([automatic, mine]))).toMatchObject({ kind: 'active', others: 0 });
     expect(homeTabIndicator(summarizeTasks([automatic, mine]))).toEqual({ kind: 'ring', step: null });
+  });
+});
+
+describe('the Settings row', () => {
+  const automatic = task('auto', { origin: 'automatic' });
+
+  it('leads to the sheet when only automatic work is there, which Home leaves out', () => {
+    const alone = summarizeTasks([automatic]);
+    expect(settingsRow(alone, 1)).toEqual({ kind: 'activity' });
+    expect(homeRow(alone)).toEqual({ kind: 'hidden' });
+  });
+
+  it('is the row on Home for anything the climber asked for, and gone with no task', () => {
+    const both = summarizeTasks([automatic, task('mine')]);
+    expect(settingsRow(both, 2)).toEqual(homeRow(both));
+    expect(settingsRow(summary({ worst: 'done' }), 1)).toEqual({ kind: 'finished' });
+    expect(settingsRow(EMPTY_SUMMARY, 0)).toEqual({ kind: 'hidden' });
   });
 });
 

@@ -77,7 +77,9 @@ Views render only: what a row says and which button it has come from pure functi
   trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
-- **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
+- **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
+  The one in Settings stays for automatic work alone and then says only "Activity", so the sheet can always be reached
+  (`homeRow`, `settingsRow`). Both hide with no task, and with the flag off.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
   wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
@@ -172,9 +174,8 @@ list isn't there then.
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
 
-**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
-`notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
-this changes, or the climber hears it twice.
+**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each
+([when a task ends while they are away](#when-a-task-ends-while-they-are-away)). The general one would say it twice.
 
 **`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
 import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
@@ -184,7 +185,7 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
 | copies                                                  | running             | `stop`: keeps what is in                   |
 | Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
-| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
 | Stop, here or in the review                             | stopped             | `clear`                                    |
@@ -284,8 +285,8 @@ has to send), so their row opens the screen that asks. Nothing has `stop`: only 
 account, and its screen asks before it does that.
 
 The server already says when a logbook is in (`logbook_import_arrived`) and when a photo is through
-(`spray_wall_detection_completed`), so those three say `notifyOnDone: 'never'`. Neither says that one failed, and `never`
-covers that too. Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
+(`spray_wall_detection_completed`). Neither says that one failed, so those three say `notifyOnDone: 'failure-only'`.
+Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
 
 ## In the background
 
@@ -370,6 +371,100 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 - Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
 - Set `canPause` only when `resume` really goes on from there.
 - Its engine must stop by itself when `isOnCard()` turns false with the app away. The policy stops no work.
+
+## When a task ends while they are away
+
+`EndedTaskNotices` (`packages/mobile/src/lib/long-tasks/notices/`) posts one message on the phone when a task ends with
+the app in the background. It is mounted once, in `QueueRuntimes`, and does nothing with the flag off. `shouldNotify` in
+`@boardsesh/long-tasks` is the only thing that decides:
+
+- **Away** is how things are when the task ends. Never with the app in front. The answer comes in that same call: iOS can
+  suspend the app at any wait, and the message would then show over the app once they are back. So what the phone allows is
+  read ahead, each time the app comes or goes (`notice-permission.ts`).
+- **It went well:** only after 30 seconds of work, and only for `when-away`.
+- **It failed:** always, for `when-away` and `failure-only`.
+- **Stopped, `never`, or `automatic`:** nothing.
+
+`watch-ended-tasks.ts` adds that it is said once. A task counts only when it was seen at work in this run of the app, so
+a row that came back after a restart is no news. After a message the task says nothing more until it is at work with the
+climber back in the app: an engine that tries again by itself stays quiet. A failure that the phone still shows is
+corrected. Going well after all is told once, however quick it was, in the place of the failure. Where a push tells that,
+or they saw it themselves, or the row is gone, the failure is only taken away.
+
+**Several that end within 2 seconds of each other are one message** (`ended-notices.ts`), when they ended the same way and
+are the same sort of work: "Finished 3 downloads". The first goes out at once as `long-task:<id>` and the next ones take
+its place. A tap on it opens the screen they share, or Settings, which has the Activity row.
+
+The title says what ended, by `taskActionObject` ("Finished your export", "Could not finish importing"), and the body is
+the row's own result or reason. Without a result it is the task's title, and for several it is all their titles. On Android it goes to the channel `boardsesh_work_done`. A tap runs the task's `open`,
+or opens its `home` when it has none or the app has started again since (`notifications/ended-task-tap.ts`).
+
+| Kind               | `notifyOnDone` | Who says that it went well                       | Who says that it failed            |
+| ------------------ | -------------- | ------------------------------------------------ | ---------------------------------- |
+| `video-post`       | `never`        | `posted-video-notice.ts`                         | the same notice                    |
+| `ending-scan`      | `never`        | `scan-done-notice.ts`                            | nobody: a check has no failed state |
+| `logbook-import`   | `failure-only` | the server's push `logbook_import_arrived`       | `EndedTaskNotices`                 |
+| `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
+| `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
+| `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
+| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
+
+**The app must be running, and must have heard.** Two limits follow:
+
+- `ServerJobsPoller` asks with the app in front only. So an end of a server job is told only when the answer comes in
+  just after they left. Usually they see it on the row when they are back. Telling them for certain takes a push from
+  the server, which does not exist for a failure or for an export.
+- The notices for posts and for the check go out where the system can keep the app running for them: iOS 26, and
+  Android 14 for posts. On an older phone the app stops with the screen and nothing is said, as before.
+
+**A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
+is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says
+`notifyOnDone: 'never'` and tells both ends through `notices`.** As a guard, `EndedTaskNotices` says nothing about a kind
+that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+
+### Asking for permission
+
+`TellMeRow` ("Tell me when it's done") is the only place in the long tasks that brings up the phone's question, and only
+on a tap. Nothing asks when a task starts or the app opens. It is under the tasks in the activity sheet and on a task's
+page:
+
+| Notifications are            | The row                                            |
+| ---------------------------- | -------------------------------------------------- |
+| not asked about yet          | "Tell me when it's done", which asks               |
+| refused                      | "Turn on notifications in Settings", which opens them |
+| on                           | gone                                               |
+| any, on Android 12 and older | never there: those phones have no such question    |
+
+It is only there while a task is at work that would tell them (`tells-when-done.ts`). That includes posts and the check
+where their own notice can go out, and the imports, whose push needs the same permission. It leaves out an export: the
+app could not keep that promise, for the first limit above.
+
+## Keeping the screen on
+
+Some work stops when the phone locks. With the flag on, `KeepTasksAwake` (`lib/long-tasks/keep-awake/`) is the one place
+that holds the screen on for tasks. `awake-sources.ts` says per kind what it needs, and a new kind doesn't compile
+without an answer. It holds with the app in front and lets go when the work pauses, stops or ends, in the background and
+when it unmounts. With the flag off each component below does it as before.
+
+| Kind                              | What it needs                                      | With the flag off               |
+| --------------------------------- | -------------------------------------------------- | ------------------------------- |
+| `ending-scan`                     | on while a check runs (tag `ending-scan`)          | `KeepScanRunning`               |
+| `video-post`                      | on while a copy is made, not while it is sent (`video-post`) | `VideoPostRuntime`    |
+| `cloud-download`                  | on while a video comes in (`icloud-videos`)        | `ArchiveRuntime`                |
+| `board-download`                  | on as `offline/download-keep-awake.ts` says: 10 minutes at most, and not after a minute without progress (`offline-download`) | `OfflineDownloadKeepAwake` |
+| `video-import`, `find-tries`      | their page holds it while it is in front (`video-import`, `review-turns`) | the same |
+| `compare-export`, `reel-export`   | their page holds it while it is open (`compare-share`, `reel`) | the same            |
+| `wled-install`                    | the installer holds it while it writes             | the same                        |
+| jobs on the server, `file-logbook-import`, `spray-photo-upload` | nothing, as before   | the same                        |
+
+The one difference with the flag on: the first three also let go in the background. The wall display, the play drawer,
+the camera, the rest timer and Bluetooth have tags of their own, and the policy never touches those.
+
+## Waiting for the app to be open
+
+A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
+Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
+only where they have to press Resume.
 
 ## Writing an adapter
 

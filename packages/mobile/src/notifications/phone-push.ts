@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { getAuthToken } from '../lib/auth-store';
 import { registerNotificationDevice } from './device-registration';
 
 /** Whether this phone lets the app send pushes. `ask` can still be asked for, `off` only changes in its settings. */
@@ -50,9 +51,11 @@ export function usePhonePush(isEnabled: boolean): { state: PhonePush; ask: () =>
     };
   }, [isEnabled]);
   const ask = useCallback(async () => {
+    // Signed out, there is no device to register and the phone asks nothing.
+    const isSignedIn = (await getAuthToken().catch(() => null)) !== null;
     await registerNotificationDevice(true);
     setState(await readPhonePush());
-    setHasAsked(true);
+    setHasAsked(isSignedIn);
   }, []);
   return { state: state === 'ask' && hasAsked ? 'off' : state, ask };
 }

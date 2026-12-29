@@ -26,6 +26,7 @@ describe('what the background policy goes by', () => {
     [{ is: 'waiting', reason: 'wifi' }, false],
     [{ is: 'waiting', reason: 'climber-answer' }, false],
     [{ is: 'waiting', reason: 'storage' }, false],
+    [{ is: 'waiting', reason: 'app-open' }, false],
     [{ is: 'paused', by: 'heat' }, false],
     [{ is: 'stopped' }, false],
     [{ is: 'done' }, false],

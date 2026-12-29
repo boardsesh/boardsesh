@@ -7,6 +7,7 @@ import {
   isAuthCredentialGenerationCurrent,
   subscribeAuthCredentialGenerationChanges,
 } from '../auth-store';
+import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
@@ -22,7 +23,10 @@ let closing = Promise.resolve();
 // At once and from the start of the app, so no import outlives its login, whatever becomes of the archive.
 subscribeAuthCredentialGenerationChanges(loginMark.forget);
 
-/** iOS stops the app with the screen, and the videos with it. Wherever they are in the app. */
+/**
+ * iOS stops the app with the screen, and the videos with it. Wherever they are in the app. With the `long-tasks` flag
+ * on `KeepTasksAwake` does this.
+ */
 function AwakeForCloud({ archive }: { archive: Archive }) {
   useKeepAwakeWhile(useIsCloudMoving(archive), 'icloud-videos');
   return null;
@@ -159,5 +163,5 @@ export function ArchiveRuntime() {
       }
     };
   }, [archive]);
-  return archive ? <AwakeForCloud archive={archive} /> : null;
+  return archive && !isLongTasksOn() ? <AwakeForCloud archive={archive} /> : null;
 }

@@ -1,10 +1,12 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useTaskIds } from '../../lib/long-tasks/hooks';
 import { clearFinishedTasks, useTaskListItems } from '../../lib/long-tasks/task-surfaces';
 import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import { ActivityList } from './ActivityList';
 import { TaskRow } from './TaskRow';
+import { TellMeRow } from './TellMeRow';
 
 const SNAP_POINTS = ['90%'];
 
@@ -26,6 +28,8 @@ export const ActivitySheet = memo(function ActivitySheet({
 }: ActivitySheetProps) {
   const { t } = useTranslation('common');
   const items = useTaskListItems();
+  const ids = useTaskIds();
+  const tellMe = useMemo(() => <TellMeRow ids={ids} />, [ids]);
   const renderTask = useCallback((id: string) => <TaskRow id={id} onOpen={onOpenTask} />, [onOpenTask]);
   const header = useMemo(
     () => (
@@ -48,7 +52,7 @@ export const ActivitySheet = memo(function ActivitySheet({
       onClose={onClose}
       onFullyDismissed={onDismissed}
     >
-      <ActivityList items={items} renderTask={renderTask} />
+      <ActivityList items={items} renderTask={renderTask} footer={tellMe} />
     </ModalSheet>
   );
 });
