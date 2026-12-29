@@ -1,4 +1,6 @@
 import { NO_NAME } from '../climb-name';
+import { prepareEndings } from './endings-schema';
+import { isUnseenSend } from './filed-by';
 import { IMPORT_RUNS } from './import-pipeline/schema';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
@@ -189,7 +191,9 @@ export function parseRow(row: ClipRow): Attempt {
   return {
     ...clip,
     climbName: row.foundName ?? clip.climbName,
-    ...(row.checkFinishBeforePost && clip.outcome === 'send' ? { checkFinishBeforePost: true } : {}),
+    ...((row.checkFinishBeforePost && clip.outcome === 'send') || isUnseenSend(clip)
+      ? { checkFinishBeforePost: true }
+      : {}),
     ...source,
     ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
     local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
@@ -250,6 +254,7 @@ export class Catalog {
     ${SOURCES}
     ${NAMES}
     ${IMPORT_RUNS}`);
+    await prepareEndings(this.db);
   }
 
   async setting(key: string) {

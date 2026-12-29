@@ -155,6 +155,28 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('a saved send', () => {
+  it.each([
+    ['asks for a look at one that only the clock says is a send', { checkFinishBeforePost: true as const }, true],
+    ['asks nothing about one that they said is a send', {}, false],
+  ])('%s', async (_, changes, isAsked) => {
+    const attempt = { ...video('a'), ...changes };
+    const archive = {
+      owner: 'alex',
+      attempt,
+      edit: defaultEdit(attempt.durationMs),
+      current: () => true,
+      saveCrop: () => {},
+      onQueued: () => {},
+    };
+    openPostVideo({ ...draft(), archive });
+    openScreen();
+    await settled();
+    expect(screen.getByRole('button', { name: 'Post' })).toBeTruthy();
+    expect(screen.queryByText('Check this is your send.') !== null).toBe(isAsked);
+  });
+});
+
 describe('Post', () => {
   it('names the climb in the bar and its grade under it, and who can watch next to the log', () => {
     open();

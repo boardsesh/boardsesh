@@ -100,6 +100,12 @@ describe('what is written down while a send is made ready', () => {
     expect(kept.size).toBe(0);
   });
 
+  it('still asks for a look at the end after a restart', () => {
+    const jobs = start();
+    jobs.add([job(savedSend(send({ checkFinishBeforePost: true }))).all]);
+    expect(markers()[0].send?.attempt.checkFinishBeforePost).toBe(true);
+  });
+
   it('has only what is known to be needed, whatever else an attempt or a log gets', () => {
     const approved = send({ secret: 'where', canEvict: true, transferPending: true });
     const log = Object.assign(approved.log, { secret: 'who' });

@@ -34,7 +34,7 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
   const hasList = clips.length > 0 && !review.arrival;
   // The intro and the frame before it have this title too, so it changes once: when the videos are here.
   const isImport = review.arrival !== null && review.arrival.step !== 'matching';
-  const isOff = busy || review.isReading || !!review.endings?.running || !count;
+  const isOff = busy || review.isReading || !count;
   return (
     <SheetTopBar
       title={isImport ? t('attempts.import') : t('bulk.title')}

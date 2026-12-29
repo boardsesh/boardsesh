@@ -66,6 +66,20 @@ describe('posts that are made ready', () => {
     expect(second.run).toHaveBeenCalledOnce();
   });
 
+  it('say which saved video they are about, until it is queued or went wrong', async () => {
+    const { jobs } = start();
+    const [first, second] = [job('a', { attemptId: 'one' }), job('b', { attemptId: 'two' })];
+    jobs.add([first.made, second.made]);
+    const posting = () => ['one', 'two', 'three'].filter((id) => jobs.isPosting(id));
+    expect(posting()).toEqual(['one', 'two']);
+    first.finish(null);
+    await settle();
+    expect(posting()).toEqual(['two']);
+    second.finish(FAILED);
+    await settle();
+    expect(posting()).toEqual([]);
+  });
+
   it('stay as failed with the reason, keep nothing after them waiting, and can go again', async () => {
     const { jobs, shown, report } = start();
     const [gone, broken, good] = [job('gone'), job('broken'), job('good')];

@@ -3,6 +3,7 @@ import { postFates } from '../climb-videos/post-fates';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
 import type { LinkedSource } from './link-version';
+import { isUnseenSend } from './filed-by';
 import { playableAttempts } from './playable-attempts';
 import { matchesPost, postLinks, type PostLink, type PublishedOn } from './post-links';
 import type { Attempt, AttemptEdit, AttemptProject, ProjectKey } from './types';
@@ -17,10 +18,17 @@ function onThatLog(attempt: Pick<Attempt, 'tickUuid'>, log: PublishedOn): Attemp
   return attempt.tickUuid === uuid ? {} : { tickUuid: uuid, sessionId: null, angle, isMirror };
 }
 
-type PublishedAttempt = Pick<Attempt, 'id' | 'tickUuid' | 'link'> & LinkedSource;
+type PublishedAttempt = Pick<Attempt, 'id' | 'tickUuid' | 'link'> &
+  Partial<Pick<Attempt, 'postId' | 'checkFinishBeforePost'>> &
+  LinkedSource;
 
 const write = (archive: Archive, attempt: PublishedAttempt, link: PostLink) =>
   archive.change([attempt.id], async (id) => {
+    const row = await archive.catalog.find(id);
+    if (!row) {
+      // It left the library meanwhile. There is nothing to note, and trying again brings it no closer.
+      return;
+    }
     if (link.source) {
       const [now] = await playableAttempts(archive, [id]);
       if (!now || !matchesPost(link, id, now)) {
@@ -28,8 +36,13 @@ const write = (archive: Archive, attempt: PublishedAttempt, link: PostLink) =>
       }
     }
     if (postLinks.get(id) === link) {
-      const { postId, log } = link;
-      await archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) });
+      const { postId, log, isSendSeen } = link;
+      const isAnswer = isSendSeen && isUnseenSend(JSON.parse(row.payload) as Pick<Attempt, 'outcome' | 'filedBy'>);
+      await archive.edit(id, {
+        postId,
+        ...(log && onThatLog(attempt, log)),
+        ...(isAnswer && { outcome: 'send' }),
+      });
     }
   });
 
@@ -47,7 +60,9 @@ export async function markPublished(
     return;
   }
   const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version);
-  const link = { owner: archive.owner, postId, log, source };
+  // One that needed a check only goes up from the page that asks for it. A post that moves is no answer.
+  const isSendSeen = attempt.checkFinishBeforePost && !attempt.postId;
+  const link: PostLink = { owner: archive.owner, postId, log, source, ...(isSendSeen && { isSendSeen }) };
   postLinks.keep(attempt.id, link);
   try {
     await write(archive, attempt, link);

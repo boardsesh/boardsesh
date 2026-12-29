@@ -5,18 +5,19 @@ import { listFiled, undoFiling, type FiledVideo, type UndoRefusal, type UndoResu
 export type UndoneAll = { undone: string[]; refused: { id: string; reason: UndoRefusal }[] };
 
 type Undoing = {
-  /** Null with the flag off, and while nobody is signed in. */
+  /** Null while nobody is signed in. */
   library: () => Archive | null;
+  isPosting: (videoId: string) => boolean;
   /** They are back in review. */
   onUndone: (ids: readonly string[]) => void;
 };
 
 /** What the last import filed without a tap, and the way back. It works after a restart too, with no run at work. */
-export function createUndo({ library, onUndone }: Undoing) {
+export function createUndo({ library, isPosting, onUndone }: Undoing) {
   const takeBack = async (archive: Archive, ids: readonly string[]): Promise<UndoneAll> => {
     const all: UndoneAll = { undone: [], refused: [] };
     for (const id of ids) {
-      const result = await undoFiling(archive, id);
+      const result = await undoFiling(archive, id, isPosting);
       if (result.isUndone) {
         all.undone.push(id);
       } else {
@@ -32,7 +33,7 @@ export function createUndo({ library, onUndone }: Undoing) {
   /** Empty when the library can't be read. */
   const filedForYou = async (): Promise<FiledVideo[]> => {
     const archive = library();
-    return archive ? listFiled(archive).catch(() => []) : [];
+    return archive ? listFiled(archive, isPosting).catch(() => []) : [];
   };
   return {
     filedForYou,

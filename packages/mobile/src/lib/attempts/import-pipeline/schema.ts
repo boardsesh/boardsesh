@@ -1,9 +1,10 @@
 /**
  * What the run filed by itself, and all that Undo needs: the row in review it came from (`review`) and what filing
  * made of it (`payload`), which tells whether anybody changed it since. `climb` and `label` say who decided on them.
- * It goes with its run. One that was taken back keeps its row, with the time.
+ * It goes with its run. One that was taken back keeps its row, with the time. `isDoubted`: a check of how it ends spoke
+ * against the label after it was filed.
  */
-const FILED = `CREATE TABLE IF NOT EXISTS import_run_filed (
+const FILED = `CREATE TABLE IF NOT EXISTS import_filings (
   run TEXT NOT NULL,
   id TEXT NOT NULL,
   climb TEXT NOT NULL,
@@ -13,10 +14,16 @@ const FILED = `CREATE TABLE IF NOT EXISTS import_run_filed (
   review TEXT NOT NULL,
   payload TEXT NOT NULL,
   undoneAt INTEGER,
+  isDoubted INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(run,id)
 );
-CREATE TRIGGER IF NOT EXISTS forget_import_run_filed AFTER DELETE ON import_runs
-  BEGIN DELETE FROM import_run_filed WHERE run=OLD.id; END;`;
+CREATE TRIGGER IF NOT EXISTS forget_import_filings AFTER DELETE ON import_runs
+  BEGIN DELETE FROM import_filings WHERE run=OLD.id; END;`;
+
+/** What the climber skipped, left out or answered in the questions of the run, as JSON (`pass-words.ts`). */
+const PASS = `CREATE TABLE IF NOT EXISTS import_run_pass (run TEXT PRIMARY KEY NOT NULL, pass TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS forget_import_run_pass AFTER DELETE ON import_runs
+  BEGIN DELETE FROM import_run_pass WHERE run=OLD.id; END;`;
 
 /**
  * The import that is running or still needs something, for after a restart (`journal.ts`). Additive
@@ -46,4 +53,5 @@ CREATE TABLE IF NOT EXISTS import_run_videos (
 );
 CREATE TRIGGER IF NOT EXISTS forget_import_run AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_videos WHERE run=OLD.id; END;
-${FILED}`;
+${FILED}
+${PASS}`;

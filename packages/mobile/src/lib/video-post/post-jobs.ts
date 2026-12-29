@@ -24,6 +24,8 @@ export type PostJob = Pick<PostView, 'climb' | 'logUuid' | 'edit' | 'clipMs' | '
   dispose: () => void;
   /** What it takes to go on after a restart. Null for one that can't. */
   saved: () => SavedSend | null;
+  /** The saved video it is made of. Missing for one that was picked for the post. */
+  attemptId?: string;
   /** Something went wrong before it could start. It waits for the climber to see that. */
   problem?: JobProblem;
 };
@@ -107,6 +109,8 @@ export type PostJobs = {
   giveUp: () => void;
   /** Takes all of them back, for good. */
   stop: () => void;
+  /** One of them is about this saved video and is made ready, or waits for its turn. */
+  isPosting: (attemptId: string) => boolean;
   /** The same list for as long as nothing in it changed. */
   views: () => readonly PostView[];
   subscribe: (listener: () => void) => () => void;
@@ -268,6 +272,10 @@ export function createPostJobs({ makeId, report, storage, isQueued, dropUncopied
       }
     },
     stop: () => drop(() => true),
+    isPosting: (attemptId) =>
+      entries.some(
+        ({ job, send, view }) => view.status.kind === 'preparing' && (job?.attemptId ?? send?.attempt.id) === attemptId,
+      ),
     views: () => views,
     subscribe(listener) {
       listeners.add(listener);
