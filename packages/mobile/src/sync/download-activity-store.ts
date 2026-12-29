@@ -16,6 +16,9 @@ let expiry: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 const STALE_MS = 60_000;
 const DONE_MS = 3_000;
+/** How often listeners hear that a download came further where nothing they show changed. */
+const QUIET_TICK_MS = 10_000;
+let toldAt = 0;
 
 export function getDownloadActivity(): DownloadActivity | null {
   return current;
@@ -24,6 +27,11 @@ export function getDownloadActivity(): DownloadActivity | null {
 /** Async work from an earlier signed-in session must not revive its indicator. */
 export function getDownloadActivityGeneration(): number {
   return generation;
+}
+
+/** The latest frame of one board, also while another one is the current download. */
+export function getScopeDownloadActivity(scopeKey: string): DownloadActivity | null {
+  return activitiesByScope.get(scopeKey) ?? null;
 }
 
 export function subscribeDownloadActivity(listener: () => void): () => void {
@@ -43,8 +51,12 @@ function publish(next: DownloadActivity | null): void {
     previous?.progress.rowsProcessed === next?.progress.rowsProcessed
   ) {
     current = previous;
-    return;
+    // On a bad network one percent can take minutes. A listener that draws reads the same object and draws nothing.
+    if (next?.status !== 'active' || Date.now() - toldAt < QUIET_TICK_MS) {
+      return;
+    }
   }
+  toldAt = Date.now();
   for (const listener of listeners) {
     listener();
   }

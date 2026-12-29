@@ -525,15 +525,23 @@ the suspension, not the background. While an OS task keeps the process running, 
 
 A **background hold** (`packages/shared/offline-sync/src/mutation-queue/background-guard.ts`) names the boards
 that may. Mobile sets it with `holdDownloadsInBackground(boards)` and ends it with `releaseBackgroundHold()`
-(`packages/mobile/src/offline/background-hold.ts`). **Nothing calls them yet**, so today every download still
-pauses in the background.
+(`packages/mobile/src/offline/background-hold.ts`).
+
+**One caller sets it:** `packages/mobile/src/lib/long-tasks/background/download-hold.ts`, and only with the
+`long-tasks` flag on. The boards it holds are the downloads on the system's card, for as long as that card is there
+and the app is away. [Long-running tasks](../mobile/long-running-tasks.md#board-downloads-and-the-syncs-hold) lists
+every way in and out. With the flag off, or on a phone without such a card (before iOS 26 and before Android 14),
+every download pauses in the background.
 
 **Who may set one.** Only a download a person started, and only while the system task that keeps the process
 alive is running for it. Never automatic sync, a refresh, or a board that downloads because a setting says so.
 
 **When.** Set it before the app leaves the foreground if you can. With the app already in the background, set it
 only once the system task is confirmed running: it lets a cycle that was tearing down carry on, and with no task
-behind it that is the suspension crash again.
+behind it that is the suspension crash again. `trackAppAway` gives the order: listeners of `onAppAway` hear that the
+app left right before the engine does, so a hold set there is in place when the engine looks whether to stop. When the climber is
+back the engine hears it first. A hold that comes later has to wake the scheduler too (`wakeDownloads`), because the
+cycle ended when the app was left.
 
 **Who releases it.** The caller, on every way out: completion, expiry, service timeout, sign-out and board
 removal. `setSigningOut(true)` also clears it, so a missed release cannot outlive the account. Nothing clears it

@@ -60,6 +60,7 @@ let isPruningDelisted = false;
 let tracking: KeepAwakeTracking = IDLE_KEEP_AWAKE_TRACKING;
 let isKeepAwakeActive = false;
 const listeners = new Set<() => void>();
+const askedListeners = new Set<() => void>();
 
 let isForeground = true;
 let appStateSubscription: NativeEventSubscription | null = null;
@@ -206,6 +207,15 @@ export function markUserStartedDownload(scopeKey: string): void {
     );
     evaluate();
   }
+  askedListeners.forEach(quietly);
+}
+
+/** Hears each time a person starts or retries a download, never one that goes on by itself. */
+export function onDownloadAsked(listener: () => void): () => void {
+  askedListeners.add(listener);
+  return () => {
+    askedListeners.delete(listener);
+  };
 }
 
 /**

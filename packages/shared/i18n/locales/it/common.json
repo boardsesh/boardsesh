@@ -1688,12 +1688,15 @@
     "percent": "{{percent}}%",
     "signal": "In attesa di segnale",
     "pauseAll": "Sospendi tutto",
-    "stopAll": "Interrompi tutto"
+    "stopAll": "Interrompi tutto",
+    "stopDownload": "Interrompi download"
   },
   "longTasks": {
     "logbookImport": "Stiamo importando il tuo diario {{board}}",
     "findingHoldsOn": "Stiamo cercando le prese su {{wall}}",
     "findingHolds": "Stiamo cercando le prese sulla tua Spraywall",
-    "dataExport": "Stiamo preparando i tuoi dati {{board}}"
+    "dataExport": "Stiamo preparando i tuoi dati {{board}}",
+    "boardDownload": "Stiamo scaricando {{board}}",
+    "boardDownloadUnnamed": "Stiamo scaricando il tuo pannello"
   }
 }

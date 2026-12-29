@@ -1688,12 +1688,15 @@
     "percent": "{{percent}} %",
     "signal": "Wartet auf Netz",
     "pauseAll": "Alles pausieren",
-    "stopAll": "Alles stoppen"
+    "stopAll": "Alles stoppen",
+    "stopDownload": "Download stoppen"
   },
   "longTasks": {
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",
     "findingHoldsOn": "Griffe auf {{wall}} werden gesucht",
     "findingHolds": "Griffe auf deiner Spraywall werden gesucht",
-    "dataExport": "Deine {{board}}-Daten werden vorbereitet"
+    "dataExport": "Deine {{board}}-Daten werden vorbereitet",
+    "boardDownload": "{{board}} wird heruntergeladen",
+    "boardDownloadUnnamed": "Dein Board wird heruntergeladen"
   }
 }
