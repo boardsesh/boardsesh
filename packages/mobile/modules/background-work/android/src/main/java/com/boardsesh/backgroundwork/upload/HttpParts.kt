@@ -45,6 +45,8 @@ internal class HttpParts(private val context: Context, private val jobNetwork: (
     private val threads = Executors.newCachedThreadPool { work -> Thread(work, "part-upload").apply { isDaemon = true } }
     private val calls = ConcurrentHashMap<Int, Call>()
 
+    override fun hasNetwork(network: UploadNetwork): Boolean = networkFor(network) != null
+
     override fun start(task: Int, request: PartRequest) {
         val call = Call()
         calls[task] = call

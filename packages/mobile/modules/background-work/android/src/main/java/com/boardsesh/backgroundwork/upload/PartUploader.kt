@@ -14,6 +14,7 @@ import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import com.boardsesh.backgroundwork.WorkCard
 import com.boardsesh.backgroundwork.WorkChannels
@@ -21,37 +22,41 @@ import com.boardsesh.backgroundwork.WorkHub
 import com.boardsesh.backgroundwork.WorkNotification
 import com.boardsesh.backgroundwork.WorkProgress
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TAG = "PartUpload"
-/** Our jobs' own namespace from Android 14 on. Before that the numbers have to be ours alone. */
+/** Our jobs' own namespace from Android 14 on. */
 private const val JOB_NAMESPACE = "boardsesh.part-uploads"
-private const val FIRST_JOB_ID = 945_500
-/** A job doesn't sit out a longer pause than this: it ends, and the system starts it again later. */
-private const val LONGEST_WAIT_MS = 60_000L
 /** Android takes only so many changes to a notification. */
 private const val SHOW_EVERY_MS = 1_000L
+/** The shortest that Android takes. */
+private const val SHORTEST_BACKOFF_MS = 10_000L
 
 /**
  * The app's one uploader, and what the phone lets it do. It outlives the module: the system can start the process for a
  * job with no JavaScript there.
  *
- * One job per kind of network. On Android 14 and later it is a user-initiated data transfer, which the system runs at
- * once and for as long as it takes. It takes one only while the app is on screen. Otherwise, and before Android 14, it
- * is an ordinary job, which gets about ten minutes at a time.
+ * One job per kind of network (`UploadJobs`). On Android 14 and later it is a user-initiated data transfer, which the
+ * system runs at once and for as long as it takes. It takes one only while the app is on screen. Otherwise, and before
+ * Android 14, it is an ordinary job, which gets about ten minutes at a time.
+ *
+ * The main thread only passes things on to `handler`: a ledger that is being written would hold it up.
  */
-internal class PartUploader private constructor(private val context: Context) : UploadHost {
-    private class Running(val service: JobService, val params: JobParameters)
+internal class PartUploader private constructor(private val context: Context) : UploadHost, JobSystem<PartUploader.Running> {
+    class Running(val service: JobService, val params: JobParameters)
 
     private val thread = HandlerThread("part-uploads").apply { start() }
     private val handler = Handler(thread.looper)
     private val lookAgain = Runnable { uploads.lookAgain() }
-    private val running = ConcurrentHashMap<UploadNetwork, Running>()
-    private val scheduled = ConcurrentHashMap.newKeySet<UploadNetwork>()
-    private val lastShown = ConcurrentHashMap<UploadNetwork, Long>()
+    private val isShowPlanned = AtomicBoolean()
+    private val showAll = Runnable {
+        isShowPlanned.set(false)
+        jobs.runningNetworks.forEach(::show)
+    }
+    private val jobs = UploadJobs(this)
     private val transport = HttpParts(context) { wanted ->
         // A job for Wi-Fi is good for both.
-        val job = running[wanted] ?: running[UploadNetwork.UNMETERED]
+        val job = jobs.running(wanted) ?: jobs.running(UploadNetwork.UNMETERED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) job?.params?.network else null
     }
     val uploads = PartUploads(LedgerFiles(File(context.noBackupFilesDir, "video-upload")), transport, this)
@@ -63,82 +68,57 @@ internal class PartUploader private constructor(private val context: Context) : 
         transport.uploads = uploads
     }
 
-    /** With the app on screen a new job can be a user-initiated one, whatever became of the last. */
     fun climberIsBack() {
-        scheduled.clear()
-        uploads.climberIsBack()
+        handler.post {
+            jobs.climberIsBack()
+            uploads.climberIsBack()
+        }
     }
 
     // From the job service, on the main thread
 
     fun onStart(service: JobService, params: JobParameters): Boolean {
-        val network = networkOf(params.jobId) ?: return false
-        scheduled.remove(network)
-        // The system wants the notification at once.
-        val card = uploads.card(network) ?: return false
-        running[network] = Running(service, params)
-        show(network, card)
+        val isUserInitiated =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && params.isUserInitiatedJob
+        if (!jobs.started(params.jobId, Running(service, params), isUserInitiated)) return false
+        // The system wants the notification at once. With nothing left to send, looking again ends the job.
+        handler.postAtFrontOfQueue(showAll)
         handler.post(lookAgain)
         return true
     }
 
-    fun onStop(params: JobParameters): Boolean {
-        val network = networkOf(params.jobId) ?: return false
-        running.remove(network)
-        val isUnfinished = uploads.jobStopped(network)
-        if (isUnfinished) scheduled.add(network)
-        return isUnfinished
+    fun onStop(params: JobParameters, isByClimber: Boolean): Boolean {
+        val runsAgain = jobs.stopped(params.jobId, isByClimber)
+        handler.post { uploads.jobStopped() }
+        return runsAgain
     }
 
     // UploadHost
 
     override fun now(): Long = System.currentTimeMillis()
-
-    override fun maySend(network: UploadNetwork): Boolean =
-        running.containsKey(network) || WorkHub.isRunning || isOnScreen()
-
-    override fun isCovered(network: UploadNetwork): Boolean = running.containsKey(network) || network in scheduled
-
-    override fun plan(network: UploadNetwork, nextGoIn: Long?) {
-        when {
-            nextGoIn == null -> {
-                finish(network, isUnfinished = false)
-                // Also one from an earlier process.
-                safely("cancel") { scheduler()?.cancel(idOf(network)) }
-                scheduled.remove(network)
-            }
-            nextGoIn > LONGEST_WAIT_MS && running.containsKey(network) -> finish(network, isUnfinished = true)
-            // Without a job and off screen, one that waits is left alone: a new one could only be worse.
-            !isCovered(network) && maySend(network) && schedule(network) -> scheduled.add(network)
-        }
-    }
+    override fun elapsed(): Long = SystemClock.elapsedRealtime()
+    override fun maySend(network: UploadNetwork): Boolean = jobs.maySend(network)
+    override fun isCovered(network: UploadNetwork): Boolean = jobs.isCovered(network)
+    override fun plan(network: UploadNetwork, nextGoIn: Long?) = jobs.plan(network, nextGoIn)
 
     override fun wakeIn(milliseconds: Long) {
         handler.removeCallbacks(lookAgain)
         handler.postDelayed(lookAgain, milliseconds)
     }
 
+    /** Called while the uploads are busy, so the notification is for later. */
     override fun onChange(postId: String) {
         tell?.invoke(postId)
-        for (network in running.keys) {
-            val now = now()
-            if (now - (lastShown[network] ?: 0) < SHOW_EVERY_MS) continue
-            uploads.card(network)?.let { show(network, it) }
+        if (jobs.runningNetworks.isNotEmpty() && isShowPlanned.compareAndSet(false, true)) {
+            handler.postDelayed(showAll, SHOW_EVERY_MS)
         }
     }
 
-    private fun finish(network: UploadNetwork, isUnfinished: Boolean) {
-        val job = running.remove(network) ?: return
-        if (isUnfinished) scheduled.add(network)
-        safely("finish") { job.service.jobFinished(job.params, isUnfinished) }
-    }
-
     /** Below Android 14 a job shows nothing: the system lets only later ones carry a notification. */
-    private fun show(network: UploadNetwork, card: Pair<UploadWords, Double>) {
+    private fun show(network: UploadNetwork) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        val job = running[network] ?: return
-        lastShown[network] = now()
-        val (words, fraction) = card
+        val job = jobs.running(network) ?: return
+        val (words, fraction) = uploads.card(network) ?: return
         safely("notification") {
             WorkChannels.ensureProgress(context, words.channel)
             val shown = WorkCard(words.title, words.subtitle, words.tapUrl)
@@ -146,26 +126,37 @@ internal class PartUploader private constructor(private val context: Context) : 
         }
     }
 
-    private fun schedule(network: UploadNetwork): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isOnScreen()) {
-            if (schedule(network, isUserInitiated = true)) return true
-        }
-        return schedule(network, isUserInitiated = false)
+    // JobSystem
+
+    override fun isAwake(): Boolean = WorkHub.isRunning || isOnScreen()
+
+    override fun takesUserInitiated(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isOnScreen()
+
+    override fun cancel(id: Int) {
+        safely("cancel") { scheduler()?.cancel(id) }
+    }
+
+    override fun finish(job: Running, runAgain: Boolean) {
+        safely("finish") { job.service.jobFinished(job.params, runAgain) }
     }
 
     // RECEIVE_BOOT_COMPLETED comes with expo-notifications; `isKept` looks before it is relied on.
     @SuppressLint("MissingPermission")
-    private fun schedule(network: UploadNetwork, isUserInitiated: Boolean): Boolean = safely("job") {
+    override fun schedule(id: Int, network: UploadNetwork, isUserInitiated: Boolean, startsIn: Long): Boolean = safely("job") {
         val service = ComponentName(context, UploadJobService::class.java)
         val type = if (network == UploadNetwork.ANY) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED
-        val job = JobInfo.Builder(idOf(network), service)
-            .setRequiredNetworkType(type)
-            .setBackoffCriteria(LONGEST_WAIT_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-            .setPersisted(isKept())
+        val job = JobInfo.Builder(id, service).setRequiredNetworkType(type).setPersisted(isKept())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             job.setEstimatedNetworkBytes(0, uploads.bytesLeft(network))
         }
-        if (isUserInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) job.setUserInitiated(true)
+        if (isUserInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            job.setUserInitiated(true).setBackoffCriteria(UploadJobs.LONGEST_WAIT_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+        } else {
+            // Only after the system itself stopped it, such as after its ten minutes. Then it goes on soon.
+            job.setBackoffCriteria(SHORTEST_BACKOFF_MS, JobInfo.BACKOFF_POLICY_LINEAR)
+            if (startsIn > 0) job.setMinimumLatency(startsIn)
+        }
         scheduler()?.schedule(job.build()) == JobScheduler.RESULT_SUCCESS
     }
 
@@ -191,9 +182,6 @@ internal class PartUploader private constructor(private val context: Context) : 
         Log.w(TAG, "No $what: ${error.javaClass.simpleName}")
         false
     }
-
-    private fun idOf(network: UploadNetwork) = FIRST_JOB_ID + network.ordinal
-    private fun networkOf(id: Int) = UploadNetwork.entries.getOrNull(id - FIRST_JOB_ID)
 
     companion object {
         @SuppressLint("StaticFieldLeak")

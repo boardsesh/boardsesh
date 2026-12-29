@@ -38,7 +38,7 @@ internal class UploadHandover(
     val partSize: Long,
     val parts: List<HandedPart>,
     val network: UploadNetwork,
-    /** Milliseconds since 1970, like every time in here. */
+    /** Milliseconds since 1970. */
     val expiresAt: Long,
     val retryAfter: List<Long>,
     val words: UploadWords,
@@ -91,7 +91,7 @@ internal data class PartLedger(
     val words: UploadWords,
     /** Goes in a row that broke off without a part landing. */
     val failedTries: Int = 0,
-    /** Nothing is tried again before this. */
+    /** Nothing is tried again before this, in milliseconds since the phone started: a changed clock is no pause. */
     val notBefore: Long = 0,
     val trouble: UploadTrouble? = null,
     val parts: List<LedgerPart>,
@@ -112,8 +112,11 @@ internal data class PartLedger(
     val next: LedgerPart?
         get() = if (trouble != null) null else parts.firstOrNull { it.state == PartState.WAITING && it.url != null }
 
+    /** How long the pause still is. No longer than the longest there is: after a restart the phone counts from zero. */
+    fun pauseLeft(elapsed: Long): Long = (notBefore - elapsed).takeIf { it in 0..(retryAfter.maxOrNull() ?: 0) } ?: 0
+
     /** The links ran out for what still has to start. What is on its way got in with a link that worked. */
-    fun isExpired(now: Long): Boolean = next != null && maxOf(now, notBefore) >= expiresAt
+    fun isExpired(now: Long, elapsed: Long): Boolean = next != null && now + pauseLeft(elapsed) >= expiresAt
 
     /** Whether a handover is about the same file, so what landed still counts. */
     fun isSameFile(handover: UploadHandover): Boolean = postId == handover.postId && owner == handover.owner &&
@@ -127,6 +130,8 @@ internal data class PartLedger(
     fun take(handover: UploadHandover): PartLedger {
         val missing = handover.parts.associateBy { it.number }
         val isOtherNetwork = handover.network != network
+        // The server asks for one this never had. It goes too, or the video would never be whole.
+        val new = missing.values.filter { part -> part.number > 0 && length(part.number) > 0 && parts.none { it.number == part.number } }
         return copy(
             network = handover.network,
             expiresAt = handover.expiresAt,
@@ -135,7 +140,7 @@ internal data class PartLedger(
             failedTries = 0,
             notBefore = 0,
             trouble = null,
-            parts = parts.map { part ->
+            parts = (parts.map { part ->
                 val wanted = missing[part.number]
                 when {
                     wanted == null -> part.finished(part.tag)
@@ -143,7 +148,7 @@ internal data class PartLedger(
                     part.state == PartState.SENDING && !isOtherNetwork -> part.copy(url = wanted.url)
                     else -> part.waiting().copy(url = wanted.url, tag = null)
                 }
-            },
+            } + new.map { LedgerPart(it.number, PartState.WAITING, it.url) }).sortedBy { it.number },
         )
     }
 
@@ -151,7 +156,7 @@ internal data class PartLedger(
         change(number) { it.copy(state = PartState.SENDING, task = task, tries = it.tries + 1) }
 
     /** Null when it changes nothing: an answer to a request that was given up on. */
-    fun ended(number: Int, task: Int, answer: PartAnswer, now: Long): PartLedger? {
+    fun ended(number: Int, task: Int, answer: PartAnswer, elapsed: Long): PartLedger? {
         val part = parts.firstOrNull { it.number == number && it.state != PartState.DONE } ?: return null
         if (answer is PartAnswer.Status && answer.code in 200..299) {
             // Whichever request it was: the server has the part.
@@ -163,9 +168,9 @@ internal data class PartLedger(
             is PartAnswer.Stopped -> after("stopped")
             is PartAnswer.NoNetwork -> after("no-network")
             is PartAnswer.FileGone -> after("file-gone").stop(UploadTrouble.FILE_GONE)
-            is PartAnswer.Broken -> after(answer.kind).backOff(now)
+            is PartAnswer.Broken -> after(answer.kind).backOff(elapsed)
             is PartAnswer.Status -> after("status-${answer.code}").let {
-                if (isRefusal(answer.code)) it.stop(UploadTrouble.REFUSED) else it.backOff(now)
+                if (isRefusal(answer.code)) it.stop(UploadTrouble.REFUSED) else it.backOff(elapsed)
             }
         }
     }
@@ -184,10 +189,10 @@ internal data class PartLedger(
     fun tryNow(): PartLedger = copy(failedTries = 0, notBefore = 0)
 
     /** Several parts that break off together are one go: only the first of them counts. */
-    private fun backOff(now: Long): PartLedger {
-        if (now < notBefore || retryAfter.isEmpty()) return this
+    private fun backOff(elapsed: Long): PartLedger {
+        if (pauseLeft(elapsed) > 0 || retryAfter.isEmpty()) return this
         val pause = retryAfter[minOf(failedTries, retryAfter.size - 1)]
-        return copy(failedTries = failedTries + 1, notBefore = now + pause)
+        return copy(failedTries = failedTries + 1, notBefore = elapsed + pause)
     }
 
     private fun change(number: Int, how: (LedgerPart) -> LedgerPart): PartLedger =

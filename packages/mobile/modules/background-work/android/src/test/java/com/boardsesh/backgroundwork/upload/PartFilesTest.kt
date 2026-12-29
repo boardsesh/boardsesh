@@ -43,7 +43,17 @@ class PartFilesTest {
         File(root, "broken.json").writeText("{")
         File(root, "newer.json").writeText("""{"version":2}""")
         File(root, "11aa-22.json.new").writeText("{")
-        assertTrue(LedgerFiles(root).load().isEmpty())
+        // Words and numbers that no version of this wrote.
+        val files = LedgerFiles(root)
+        for ((id, change) in listOf(
+            "aa-1" to ("\"waiting\"" to "\"resting\""), "aa-2" to ("\"expired\"" to "\"bored\""), "aa-3" to ("2500" to "\"many\""),
+        )) {
+            files.save(ledger.copy(postId = id, trouble = UploadTrouble.EXPIRED))
+            val file = File(root, "$id.json")
+            val saved = file.readText()
+            file.writeText(saved.replace(change.first, change.second).also { assertFalse(it == saved) })
+        }
+        assertTrue(files.load().isEmpty())
         assertEquals(0, root.list()!!.size)
     }
 
@@ -57,7 +67,9 @@ class PartFilesTest {
     @Test
     fun `only the app's own files are sent`() {
         val home = folder.newFolder("files")
-        assertEquals("videos/a.mp4", relativePath(home, File(home, "videos/a.mp4")))
+        // Where the app keeps a posted video (`kept-videos.ts`): `Paths.document`, which is this folder on Android.
+        assertEquals("video-posts/alex/a.mp4", relativePath(home, File(home, "video-posts/alex/a.mp4")))
+        assertNull("the cache folder is a sibling", relativePath(home, File(folder.newFolder("cache"), "a.mp4")))
         assertNull(relativePath(home, File(home, "../a.mp4")))
         assertNull(relativePath(home, File("/etc/hosts")))
         assertNull(relativePath(home, home))
