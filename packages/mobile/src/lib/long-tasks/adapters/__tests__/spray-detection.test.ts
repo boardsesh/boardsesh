@@ -58,7 +58,7 @@ describe('finding the holds in a photo', () => {
       progress: { type: 'unknown' },
       tier: { is: 'keeps-going', via: 'server' },
       home: { path: '/boards/spray/new', params: { wallUuid: 'wall', versionId: 'photo' } },
-      notifyOnDone: 'never',
+      notifyOnDone: 'failure-only',
     });
     expect(tasks.actionNames(ID)).toBe(actions);
   });

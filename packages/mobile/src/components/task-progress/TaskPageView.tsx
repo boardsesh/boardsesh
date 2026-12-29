@@ -13,10 +13,12 @@ export type TaskPageViewProps = {
   /** A video still, a wall photo or a board thumbnail. It fills the slot. */
   hero: ReactNode;
   record: TaskRecord;
+  /** Under the status: the row that offers to tell them when it is done. */
+  footer?: ReactNode;
 };
 
-/** One thing you wait on. No buttons in the body: Stop lives in the top bar. */
-export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPageViewProps) {
+/** One thing you wait on. No action on the task in the body: Stop lives in the top bar. */
+export const TaskPageView = memo(function TaskPageView({ hero, record, footer }: TaskPageViewProps) {
   const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const words = useTaskWords();
@@ -56,6 +58,7 @@ export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPag
           {words.capability(record)}
         </Text>
       </View>
+      {footer}
     </ScrollView>
   );
 });
