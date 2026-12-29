@@ -77,7 +77,9 @@ Views render only: what a row says and which button it has come from pure functi
   trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
-- **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
+- **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
+  The one in Settings stays for automatic work alone and then says only "Activity", so the sheet can always be reached
+  (`homeRow`, `settingsRow`). Both hide with no task, and with the flag off.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
   wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
