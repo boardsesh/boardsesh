@@ -16,6 +16,9 @@ export class HoldEndedError extends Error {
   }
 }
 
+/** How often a statement that is still there is interrupted again. */
+export const INTERRUPT_AGAIN_MS = 25;
+
 /**
  * Runs `task` on a connection that takes no statement but ROLLBACK once the hold
  * is lost, and interrupts the statement in flight. Rejects with the error from
@@ -31,6 +34,15 @@ export async function stopWithHold<Result>(
 ): Promise<Result> {
   // Kept, not read again: the app can be back before the task has unwound.
   let stopped: Error | null = null;
+  let interrupting: ReturnType<typeof setInterval> | undefined;
+  const stopInterrupting = (): void => clearInterval(interrupting);
+  const interrupt = (): void => {
+    try {
+      connection.interruptSync?.();
+    } catch {
+      // A connection that can't be interrupted runs its statement to the end.
+    }
+  };
   const stopIfLost = (): void => {
     if (!stopped && hasLostHold()) {
       stopped = stopWith();
@@ -45,7 +57,10 @@ export async function stopWithHold<Result>(
   // `never[]`: the array and the variadic form of each method pass through as they came.
   const guard = <Method extends (...args: never[]) => Promise<unknown>>(method: Method): Method =>
     (async (...args: never[]) => {
-      if (args[0] !== 'ROLLBACK') {
+      if (args[0] === 'ROLLBACK') {
+        // The statement in flight has settled, and this one must run to its end.
+        stopInterrupting();
+      } else {
         admit();
       }
       return method.apply(connection, args);
@@ -58,11 +73,17 @@ export async function stopWithHold<Result>(
   };
 
   const stopListening = onTeardown(() => {
+    const wasStopped = stopped !== null;
     stopIfLost();
-    if (stopped) {
-      // Its transaction rolls back. With no statement running this does nothing.
-      connection.interruptSync?.();
+    if (!stopped || wasStopped) {
+      return;
     }
+    // Its transaction rolls back. SQLite takes no notice while no statement is
+    // running, and one that was sent may not have begun: so again, until it is
+    // over. Android may hold JS timers back while the app is away, and then the
+    // first call is all there is.
+    interrupt();
+    interrupting = setInterval(interrupt, INTERRUPT_AGAIN_MS);
   });
   try {
     const result = await task(guarded);
@@ -72,6 +93,7 @@ export async function stopWithHold<Result>(
   } catch (error) {
     throw stopped ?? error;
   } finally {
+    stopInterrupting();
     stopListening();
   }
 }

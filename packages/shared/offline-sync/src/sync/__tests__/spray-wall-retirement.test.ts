@@ -346,6 +346,42 @@ describe('confirmed inaccessible spray walls', () => {
     await pullSync(db, queryClient, fetchPages(), { enabledBoards: [scopeKeys[0]] });
     expect(await wallCount()).toBe(0);
   });
+  it('stops half way through a wall when time runs out, and does it again in front', async () => {
+    await seed();
+    const sent: string[] = [];
+    const original = db.withExclusiveTransactionAsync.bind(db);
+    vi.spyOn(db, 'withExclusiveTransactionAsync').mockImplementation((task) =>
+      original((transaction) => {
+        const run = transaction.runAsync.bind(transaction);
+        return task(
+          Object.assign(Object.create(transaction) as typeof transaction, {
+            runAsync: (sql: string, ...params: never[]) => {
+              sent.push(sql);
+              if (sql.startsWith('DELETE FROM board_climbs')) {
+                // It began in front. The app is left with a hold, and the system ends it in the middle.
+                setBackgroundHold(new Set([scopeKeys[0]]));
+                setBackgrounded(true);
+                setBackgroundHold(null);
+              }
+              return run(sql, ...params);
+            },
+          }),
+        );
+      }),
+    );
+    const idle: unknown[] = [];
+    const options = { enabledBoards: [scopeKeys[0]], onProgress: (frame: unknown) => void idle.push(frame) };
+    await pullSync(db, queryClient, fetchPages(), options);
+    expect(sent.at(-1)).toMatch(/^DELETE FROM board_climbs/);
+    expect(idle.at(-1)).toMatchObject({ phase: 'idle', interrupted: true });
+    expect(await wallCount()).toBe(1);
+    expect(await db.getFirstAsync("SELECT 1 FROM board_climbs WHERE uuid = 'climb-4'")).not.toBeNull();
+
+    vi.restoreAllMocks();
+    setBackgrounded(false);
+    await pullSync(db, queryClient, fetchPages(), options);
+    expect(await wallCount()).toBe(0);
+  });
   it.each(['purge', 'background'] as const)('rolls back when %s lands after the writer lock', async (interrupt) => {
     await seed();
     const original = db.withExclusiveTransactionAsync.bind(db);

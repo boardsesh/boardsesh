@@ -116,13 +116,13 @@ export const SNAPSHOT_IMPORT_BATCH_ROWS = 5_000;
 
 /**
  * Rows per transaction while only a background hold keeps the import going. The
- * system then leaves half a second to stop, and the batch in hand has to be over
- * by then even where the statement can't be interrupted.
+ * system then leaves half a second to stop. The interrupt is what stops a batch
+ * (`stopWithHold`); this is the fallback, for a statement it doesn't reach.
  *
  * SIZING, from the same numbers: 500 rows is ~180 ms at the worst throughput ever
- * observed (2,798 rows/s), a third of that half second, and ~7 ms at the iOS
- * p50. It is ten times the commits, which cost no fsync under `synchronous =
- * NORMAL`, with nobody waiting on the lock or the screen.
+ * observed (2,798 rows/s), and ~7 ms at the iOS p50. Those were measured with the
+ * app IN FRONT: a held batch can take longer, and none has been measured yet. It is
+ * ten times the commits, which cost no fsync under `synchronous = NORMAL`.
  */
 export const SNAPSHOT_IMPORT_HELD_BATCH_ROWS = 500;
 

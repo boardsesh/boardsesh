@@ -20,6 +20,7 @@ describe('what the summary says', () => {
       serverWaitingCount: 0,
       needsLookCount: 2,
       stoppedCount: 0,
+      automaticNeedsLookCount: 0,
       worst: 'waiting',
       percent: 50,
     });
@@ -46,12 +47,22 @@ describe('what the summary says', () => {
   it.each([
     { is: 'failed', reason: words('x'), isRetryable: true },
     { is: 'stopped' },
+    { is: 'paused', by: 'system' },
     { is: 'waiting', reason: 'climber-answer' },
-  ] as const)('never hides automatic work that needs a look: $is', (state) => {
+  ] as const)('counts automatic work that needs a look, and apart from their own: $is', (state) => {
     const mine = task('mine');
-    expect(summarizeTasks([mine, task('a', { origin: 'automatic', state })])).toMatchObject({
+    const automatic = task('a', { origin: 'automatic', state });
+    expect(summarizeTasks([automatic])).toMatchObject({ needsLookCount: 1, automaticNeedsLookCount: 1, worst: null });
+    expect(summarizeTasks([mine, automatic])).toMatchObject({
       runningCount: 1,
       needsLookCount: 1,
+      automaticNeedsLookCount: 1,
+      worst: 'running',
+    });
+    // One of each: a tab that takes the automatic ones off still warns about theirs.
+    expect(summarizeTasks([automatic, task('b', { state })])).toMatchObject({
+      needsLookCount: 2,
+      automaticNeedsLookCount: 1,
       worst: state.is,
     });
   });

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   captureHoldMark,
   deferToForeground,
-  hasHoldExpired,
   hasLostHold,
   isBackgrounded,
+  holdEndTelemetry,
+  howHoldEnded,
   isHeldInBackground,
   isOutsideHold,
   isWaitingForForeground,
@@ -154,15 +155,15 @@ describe('hold marks', () => {
     const cycle = captureHoldMark();
     setBackgroundHold(new Set([HELD]));
     setBackgrounded(true);
-    expect([wasHeldInBackground(cycle, HELD), hasHoldExpired(cycle, HELD)]).toEqual([true, false]);
+    expect([wasHeldInBackground(cycle, HELD), howHoldEnded(cycle, HELD)]).toEqual([true, null]);
 
     setBackgroundHold(null);
     setBackgrounded(false);
-    expect([wasHeldInBackground(cycle, HELD), hasHoldExpired(cycle, HELD)]).toEqual([true, true]);
-    expect([wasHeldInBackground(cycle, OTHER), hasHoldExpired(cycle, OTHER)]).toEqual([false, false]);
+    expect([wasHeldInBackground(cycle, HELD), howHoldEnded(cycle, HELD)]).toEqual([true, 'expired']);
+    expect([wasHeldInBackground(cycle, OTHER), howHoldEnded(cycle, OTHER)]).toEqual([false, null]);
 
     const nextCycle = captureHoldMark();
-    expect([wasHeldInBackground(nextCycle, HELD), hasHoldExpired(nextCycle, HELD)]).toEqual([false, false]);
+    expect([wasHeldInBackground(nextCycle, HELD), howHoldEnded(nextCycle, HELD)]).toEqual([false, null]);
   });
 
   it('does not count a hold released in front of the climber as expired', () => {
@@ -174,7 +175,25 @@ describe('hold marks', () => {
     setBackgrounded(true);
 
     expect(wasHeldInBackground(cycle, HELD)).toBe(true);
-    expect(hasHoldExpired(cycle, HELD)).toBe(false);
+    expect(howHoldEnded(cycle, HELD)).toBeNull();
+  });
+
+  it('tells a board put off until the app is in front from one whose time ran out', () => {
+    const cycle = captureHoldMark();
+    setBackgroundHold(new Set([HELD, OTHER]));
+    setBackgrounded(true);
+    deferToForeground(HELD);
+    setBackgroundHold(null);
+    expect(holdEndTelemetry(cycle, HELD)).toEqual({ deferredToForeground: true });
+    expect(holdEndTelemetry(cycle, OTHER)).toEqual({ holdExpired: true });
+
+    // Back, away again with a new hold, and this time the system ends it: the last end is what counts.
+    setBackgrounded(false);
+    setBackgroundHold(new Set([HELD]));
+    setBackgrounded(true);
+    setBackgroundHold(null);
+    expect(holdEndTelemetry(cycle, HELD)).toEqual({ holdExpired: true });
+    expect(holdEndTelemetry(captureHoldMark(), HELD)).toEqual({});
   });
 });
 

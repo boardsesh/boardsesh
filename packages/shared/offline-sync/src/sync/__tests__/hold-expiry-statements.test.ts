@@ -18,6 +18,7 @@ import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { DELETIONS_COVERAGE_KEY } from '../deletions-coverage';
 import { pullSync, type SyncOptions } from '../pull-client';
+import { upsertDocuments } from '../pull-page';
 import {
   bootstrapScopeFromSnapshot,
   isBootstrapDone,
@@ -37,18 +38,38 @@ let db: OfflineDatabase;
 let sent: string[];
 let interrupted: number;
 /** Runs right before the statement it matches is sent, once. */
-let before: { pattern: Pick<RegExp, 'test'>; happens: () => void } | null;
+let before: { pattern: Pick<RegExp, 'test'>; happens: () => void; isRunning?: boolean } | null;
+/** The statement that runs until it is interrupted (`isRunning`). */
+let cutOff: (() => void) | null;
+/** What the transaction's own ROLLBACK said. */
+let rollbackErrors: string[];
+
+/** expo-sqlite 58: the wrapper's ROLLBACK may fail, and the task's error is still the one that is thrown. */
+async function asExpoDoes(transaction: SqlExecutor, task: (transaction: SqlExecutor) => Promise<void>) {
+  try {
+    await task(recorded(transaction));
+  } catch (error) {
+    await transaction.execAsync('ROLLBACK').catch((cleanupError: Error) => rollbackErrors.push(cleanupError.message));
+    // For the ROLLBACK of the double, which would throw its own error instead.
+    await transaction.execAsync('BEGIN');
+    throw error;
+  }
+}
 
 function recorded<Executor extends SqlExecutor>(connection: Executor): Executor {
   return new Proxy(connection, {
     get(target, name) {
       if (name === 'interruptSync') {
-        return () => void (interrupted += 1);
+        return () => {
+          interrupted += 1;
+          cutOff?.();
+          cutOff = null;
+        };
       }
       if (name === 'withExclusiveTransactionAsync') {
         return (task: (transaction: SqlExecutor) => Promise<void>) =>
           (target as unknown as OfflineDatabase).withExclusiveTransactionAsync((transaction) =>
-            task(recorded(transaction)),
+            asExpoDoes(transaction, task),
           );
       }
       const method: unknown = Reflect.get(target, name);
@@ -57,8 +78,19 @@ function recorded<Executor extends SqlExecutor>(connection: Executor): Executor 
         : (source: string, ...params: unknown[]) => {
             sent.push(source.replace(/\s+/g, ' ').trim());
             if (before?.pattern.test(source)) {
-              const { happens } = before;
+              const { happens, isRunning } = before;
               before = null;
+              if (isRunning) {
+                return new Promise((_resolve, reject) => {
+                  // As sqlite3_interrupt does: a write that is cut off takes its whole transaction with it.
+                  cutOff = () =>
+                    void target
+                      .execAsync('ROLLBACK')
+                      .catch(() => {})
+                      .then(() => reject(new Error('Error code 9: interrupted')));
+                  happens();
+                });
+              }
               happens();
             }
             return method.call(target, source, ...params) as unknown;
@@ -129,6 +161,8 @@ beforeEach(async () => {
   sent = [];
   interrupted = 0;
   before = null;
+  cutOff = null;
+  rollbackErrors = [];
   db = recorded(file);
 });
 afterEach(() => {
@@ -159,6 +193,42 @@ describe('when time runs out inside a transaction', () => {
     await runImport();
     expect(await count('board_climbs')).toBe(CLIMBS);
     expect(await isBootstrapDone(file, HELD)).toBe(true);
+  });
+
+  it('takes an interrupted batch for the end of the hold, not for a failure', async () => {
+    lockPhone();
+    before = { pattern: /INTO main\.board_climbs /, happens: timeIsUp, isRunning: true };
+    await expect(runImport()).rejects.toBeInstanceOf(SnapshotYieldedError);
+
+    // The batch's own ROLLBACK and the wrapper's both find no transaction. Neither hides the reason, nothing is retried.
+    expect(sentAfter(/INTO main\.board_climbs /)).toEqual(['ROLLBACK']);
+    expect(rollbackErrors).toEqual([expect.stringContaining('no transaction is active')]);
+    expect(await count('board_climbs')).toBe(0);
+    expect(await count("sync_meta WHERE key LIKE 'checkpoint:%'")).toBe(0);
+    expect(await isBootstrapDone(file, HELD)).toBe(false);
+
+    setBackgrounded(false);
+    await runImport();
+    expect(await count('board_climbs')).toBe(CLIMBS);
+  });
+
+  it('takes an interrupted page for one that was not written', async () => {
+    const afterUpsert = vi.fn(async () => {});
+    const documents = [{ uuid: 'one', board_type: 'kilter', layout_id: 1, name: 'one', sync_seq: 1 }];
+    const columns = ['uuid', 'board_type', 'layout_id', 'name', 'sync_seq'];
+    const page = { canWrite: () => true, scopeKey: HELD, afterUpsert, preserveNewerRows: false };
+    const write = () => upsertDocuments(db, 'board_climbs', documents, columns, [], undefined, page);
+    lockPhone();
+    before = { pattern: /INTO board_climbs/, happens: timeIsUp, isRunning: true };
+    expect(await write()).toBe(false);
+    expect(sentAfter(/INTO board_climbs/)).toEqual([]);
+    expect(rollbackErrors).toEqual([expect.stringContaining('no transaction is active')]);
+    // The cursor is written there.
+    expect(afterUpsert).not.toHaveBeenCalled();
+
+    setBackgrounded(false);
+    expect(await write()).toBe(true);
+    expect(await count('board_climbs')).toBe(1);
   });
 
   it('keeps an import whose last transaction is in', async () => {
