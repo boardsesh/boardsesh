@@ -5,7 +5,7 @@ import type { TaskActions, TaskRecord, TaskState } from '@boardsesh/long-tasks';
 // as key separators.
 
 // `defaultValue` is what gets drawn: without it the line would read "common:Finding holds".
-const words = (text: string) => ({ namespace: 'common', key: text, params: { defaultValue: text } });
+export const storyWords = (text: string) => ({ namespace: 'common', key: text, params: { defaultValue: text } });
 
 const noop = () => {};
 /** Everything an engine could offer. The row picks from it by state. */
@@ -16,7 +16,7 @@ export function storyTask(id: string, title: string, changes: Partial<TaskRecord
     id,
     kind: 'video-post',
     owner: 'story',
-    title: words(title),
+    title: storyWords(title),
     progress: { type: 'unknown' },
     state: { is: 'running' },
     tier: { is: 'keeps-going', via: 'system-card' },
@@ -34,7 +34,7 @@ export function storyTask(id: string, title: string, changes: Partial<TaskRecord
 
 const units = (done: number, total: number) => ({ type: 'units', done, total, unit: 'videos' }) as const;
 const fraction = (value: number) => ({ type: 'fraction', fraction: value }) as const;
-const failed: TaskState = { is: 'failed', reason: words('Could not make this video'), isRetryable: true };
+const failed: TaskState = { is: 'failed', reason: storyWords('Could not make this video'), isRetryable: true };
 
 /** The eight states, one task each. */
 export const STORY_TASKS: readonly TaskRecord[] = [
@@ -45,7 +45,7 @@ export const STORY_TASKS: readonly TaskRecord[] = [
   storyTask('known', 'Posting 3 videos', { progress: units(2, 3), canPause: true }),
   storyTask('unknown', 'Downloading Kilter Board Original 12 x 12', {
     kind: 'board-download',
-    subtitle: words('Unpacking climbs'),
+    subtitle: storyWords('Unpacking climbs'),
   }),
   storyTask('waiting', 'Importing 12 videos', {
     kind: 'video-import',

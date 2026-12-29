@@ -25,6 +25,7 @@ import { Text } from './Text';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { BottomActionButton } from './BottomActionButton';
+import { SuggestedActionButton } from './SuggestedActionButton';
 import type { IconName } from './icon-map';
 import { useTheme } from '../providers/theme-provider';
 import { useKeyboardHeight } from '../hooks/use-keyboard-height';
@@ -49,6 +50,12 @@ export type BottomAction = {
   icon?: IconName;
   accessibilityLabel?: string;
   testID?: string;
+  /**
+   * Our guess, waiting for a tap to confirm it: a dashed outline and no fill,
+   * whatever `emphasis` says, and a screen reader hears "suggested". Size still
+   * follows `emphasis`.
+   */
+  suggested?: boolean;
 };
 
 export type BottomActionBarProps = {
@@ -166,24 +173,33 @@ export const BottomActionBar = React.memo(function BottomActionBar({
         ]}
         testID="bottom-action-buttons"
       >
-        {drawnActions.map(({ action, index }) => (
-          <ActionButton
-            // By position, not label: Save's label follows the ascent type
-            // (Send, Flash), and a new key would remount the native button.
-            key={`action-${index}`}
-            testID={action.testID}
-            title={action.title}
-            onPress={action.onPress}
-            accessibilityLabel={action.accessibilityLabel}
-            disabled={action.disabled}
-            loading={action.loading}
-            icon={action.icon}
-            variant={primaryIndex !== null && index !== primaryIndex ? 'tonal' : 'filled'}
-            size="large"
-            maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}
-            style={resolveButtonStyle(index)}
-          />
-        ))}
+        {drawnActions.map(({ action, index }) => {
+          // By position, not label: Save's label follows the ascent type
+          // (Send, Flash), and a new key would remount the native button.
+          const key = `action-${index}`;
+          const shared = {
+            testID: action.testID,
+            title: action.title,
+            onPress: action.onPress,
+            accessibilityLabel: action.accessibilityLabel,
+            disabled: action.disabled,
+            loading: action.loading,
+            icon: action.icon,
+            style: resolveButtonStyle(index),
+          };
+          if (action.suggested) {
+            return <SuggestedActionButton key={key} {...shared} />;
+          }
+          return (
+            <ActionButton
+              key={key}
+              {...shared}
+              variant={primaryIndex !== null && index !== primaryIndex ? 'tonal' : 'filled'}
+              size="large"
+              maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}
+            />
+          );
+        })}
       </View>
     </>
   );

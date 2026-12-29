@@ -6,6 +6,9 @@
     "mustBeSignedIn": "Devi aver effettuato l'accesso"
   },
   "mobile": {
+    "bottomActionBar": {
+      "suggested": "suggerimento"
+    },
     "shortLink": {
       "title": "Link condiviso",
       "unavailable": "Questo link non è più disponibile."
