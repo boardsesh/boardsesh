@@ -18,6 +18,7 @@ import {
   type MoonBoardCatalogProblem,
   type MoonBoardCatalogHold,
 } from './catalog-helpers.js';
+import { catalogStatsRow, FoldedBenchmarks } from './catalog-stats.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
 import {
   aliasesWithoutVariants,
@@ -162,11 +163,13 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
   // target UUID) we keep the STRONGER problem (resolveIncumbentReplacement /
   // isBetterCatalogClimb: more total repeats across its graded angles, then
   // benchmark) instead of last-wins — otherwise a junk duplicate can
-  // clobber a real benchmark's ascent count and benchmark flag.
+  // clobber a real benchmark's ascent count and benchmark flag. A loser's
+  // benchmark angle survives where the winner has none (FoldedBenchmarks).
   const bestByUuid = new Map<string, MappedCatalogClimb>();
   const climbByUuid = new Map<string, CatalogClimbRow>();
   // Keyed by statsBatchKey — one entry per graded angle of a climb.
   const statsByUuidAngle = new Map<string, CatalogStatsRow>();
+  const foldedBenchmarks = new FoldedBenchmarks();
   const holdsByKey = new Map<string, CatalogHoldRow>();
   const aliasByUuid = new Map<string, CatalogAliasRow>();
   // `${layoutId}|${fingerprint}` → the uuid this batch already staged for those
@@ -389,6 +392,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     }
     const decision = resolveIncumbentReplacement(uuid, mapped, incumbent);
     args.onResolved?.(problem, uuid, mapped, decision.accept);
+    for (const stat of mapped.stats) {
+      foldedBenchmarks.offer(catalogStatsRow(uuid, stat, upstreamSyncedAt));
+    }
     if (!decision.accept) {
       continue;
     }
@@ -445,33 +451,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     }
 
     for (const stat of mapped.stats) {
-      statsByUuidAngle.set(statsBatchKey(uuid, stat.angle), {
-        boardType: 'moonboard',
-        climbUuid: uuid,
-        angle: stat.angle,
-        displayDifficulty: stat.difficultyId ?? null,
-        benchmarkDifficulty: stat.isBenchmark && stat.difficultyId !== undefined ? stat.difficultyId : null,
-        // MoonBoard's community-repeat count is this board's upstream source.
-        // Seed the total too (a fresh row has no Boardsesh ticks yet); the tick
-        // recompute later adds boardsesh_ascensionist_count on top of upstream.
-        upstreamAscensionistCount: stat.ascensionistCount,
-        ascensionistCount: stat.ascensionistCount,
-        // Sources difficulty_average from the community's userGrade instead of
-        // duplicating the setter's grade, so MoonBoard gets a genuine (if
-        // catalog-snapshot) crowd-mean-like signal. See userDifficultyId's
-        // doc comment in catalog-helpers.ts.
-        difficultyAverage: stat.userDifficultyId ?? stat.difficultyId ?? null,
-        qualityAverage: stat.qualityAverage,
-        // The manufacturer average also seeds upstream_quality_average (the
-        // blend's upstream term). On a fresh INSERT quality_average == this
-        // value because no Boardsesh votes exist yet; on conflict it re-blends.
-        upstreamQualityAverage: stat.qualityAverage,
-        qualityNormalized: true,
-        faUsername: null,
-        faAt: null,
-        // MoonBoard catalog import is this board's upstream stats source.
-        upstreamSyncedAt,
-      });
+      statsByUuidAngle.set(statsBatchKey(uuid, stat.angle), catalogStatsRow(uuid, stat, upstreamSyncedAt));
     }
 
     for (const hold of mapped.holds) {
@@ -487,7 +467,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
 
   return {
     climbs: [...climbByUuid.values()],
-    stats: [...statsByUuidAngle.values()],
+    stats: foldedBenchmarks.apply(statsByUuidAngle, new Set(climbByUuid.keys())),
     holds: [...holdsByKey.values()],
     aliases: [...aliasByUuid.values()],
     withdrawnClimbUuids: withdrawnClimbsToUnlist(withdrawnUuids, climbByUuid, existingIndex, climbRecord),
