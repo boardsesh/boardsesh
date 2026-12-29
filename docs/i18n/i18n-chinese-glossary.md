@@ -52,6 +52,8 @@ means a list of records and is misleading in ownership or merge confirmations.
 | Set angle | 设定角度 | The board angle at which a climb was set, distinct from the current climbing angle |
 | Multi-stage route | 连续线路 | One climb whose groups of lit holds change in sequence |
 | Imported Kilter circuit | 训练线路组 | A collection of several climbs, distinct from a multi-stage route |
+| Task (long-running work) | 任务 | An import, upload or download with its own progress row; the list of them is 活动 |
+| Needs a look | 需要查看 | A task that failed or paused and wants the climber |
 | Playlist | 线路清单 | An ordered, saved collection of climbs |
 | Volume (hold geometry) | 造型 | A large three-dimensional wall feature, sometimes carrying holds; not training volume |
 | Kiosk | 公共屏幕 | A shared gym display showing climbs and the queue; not necessarily a tablet |
