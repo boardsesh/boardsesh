@@ -13,10 +13,10 @@ import {
   type MarkLogbookArrivalSeenMutationVariables,
 } from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../graphql/client';
+import { LOGBOOK_IMPORTS_QUERY_KEY } from './logbook-import-query-keys';
 import { logbookImportsPollInterval } from './logbook-import-state';
 
-/** One cache entry for every reader of the import list (the Home card, the import screens). */
-export const LOGBOOK_IMPORTS_QUERY_KEY = ['logbookImports'] as const;
+export { LOGBOOK_IMPORTS_QUERY_KEY };
 export const logbookArrivalQueryKey = (boardType: string) => ['logbookArrival', boardType] as const;
 
 const IMPORTS_STALE_MS = 30_000;

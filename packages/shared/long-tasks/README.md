@@ -19,6 +19,9 @@ notification. It has no React, no storage and no platform calls: the clock and t
 - **The card.** `aggregateCard` names the task started last that hasn't ended, counts the others and gives a fraction that never goes
   back when tasks join or leave. A task with no tick for a minute leaves the mean but stays on the card. The last one
   is never left out. Automatic work never joins.
+- **In the background.** `movesByItself` says which states are worth keeping the app running for, `cardActionOf` which
+  button the card gets (Pause, or Stop where it loses nothing), and `haltedState` what a task is once the app is no
+  longer kept running. A task on the card gives a sign of life every `CARD_HEARTBEAT_MS`.
 - **Notifications.** `shouldNotify` says yes only when the climber was away and gave permission. Success also needs 30
   seconds of work, failure doesn't. `notifyOnDone: 'never'` and automatic work say nothing either way.
 - **Sections.** `taskSection` puts a task the system or heat paused, or one that waits for the climber's answer, under

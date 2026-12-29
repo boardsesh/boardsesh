@@ -1388,7 +1388,96 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "longTasks": {
+      "sheet": {
+        "title": "Actividad",
+        "close": "Cerrar"
+      },
+      "sections": {
+        "running": "En marcha",
+        "waiting": "En espera",
+        "needs-look": "Para revisar",
+        "finished": "Terminadas"
+      },
+      "status": {
+        "queued": "Esperando para empezar",
+        "wifi": "Esperando Wi-Fi",
+        "signal": "Esperando cobertura",
+        "climber-answer": "Esperando tu respuesta",
+        "server": "Esperando a Boardsesh",
+        "storage": "Esperando espacio en tu teléfono",
+        "paused-system": "En pausa",
+        "paused-heat": "En pausa mientras se enfría tu teléfono",
+        "paused-user": "En pausa",
+        "stopped": "Detenida",
+        "done": "Lista",
+        "working": "En ello",
+        "count": "{{done}} de {{total}}",
+        "ahead_one": "{{count}} por delante",
+        "ahead_other": "{{count}} por delante",
+        "percent": "{{percent}} %"
+      },
+      "capability": {
+        "keeps-going": "Sigue aunque salgas de Boardsesh.",
+        "needs-app-open": "Deja Boardsesh abierto hasta que termine.",
+        "paused-system": "En pausa. Abre Boardsesh para terminar."
+      },
+      "actions": {
+        "stop": {
+          "posting": "Detener publicación",
+          "download": "Detener descarga",
+          "import": "Detener importación",
+          "export": "Detener exportación",
+          "check": "Detener revisión",
+          "upload": "Detener subida",
+          "install": "Detener instalación"
+        },
+        "pause": {
+          "posting": "Pausar publicación",
+          "download": "Pausar descarga",
+          "import": "Pausar importación",
+          "export": "Pausar exportación",
+          "check": "Pausar revisión",
+          "upload": "Pausar subida",
+          "install": "Pausar instalación"
+        },
+        "resume": {
+          "posting": "Reanudar publicación",
+          "download": "Reanudar descarga",
+          "import": "Reanudar importación",
+          "export": "Reanudar exportación",
+          "check": "Reanudar revisión",
+          "upload": "Reanudar subida",
+          "install": "Reanudar instalación"
+        },
+        "retry": "Reintentar",
+        "clear": "Quitar"
+      },
+      "confirmStop": {
+        "title": "¿{{action}}?",
+        "message": "Perderás lo que no haya terminado.",
+        "keep": "Seguir"
+      },
+      "row": {
+        "runningNow": "En marcha ahora",
+        "andMore": "{{title}} y {{count}} más",
+        "needsLookDetail": "Toca para ver por qué.",
+        "finished": "Terminado",
+        "stopped_one": "{{count}} tarea detenida",
+        "stopped_other": "{{count}} tareas detenidas",
+        "needsLook_one": "{{count}} tarea para revisar",
+        "needsLook_other": "{{count}} tareas para revisar"
+      },
+      "tab": {
+        "running_one": "{{label}}, {{count}} tarea en marcha",
+        "running_other": "{{label}}, {{count}} tareas en marcha",
+        "waiting_one": "{{label}}, {{count}} tarea en espera",
+        "waiting_other": "{{label}}, {{count}} tareas en espera",
+        "needsLook_one": "{{label}}, {{count}} tarea para revisar",
+        "needsLook_other": "{{label}}, {{count}} tareas para revisar"
+      }
+    }
   },
   "lightControl": {
     "turnOffAll": "Apagar todas las luces",
@@ -1552,6 +1641,19 @@
     }
   },
   "backgroundWork": {
-    "channel": "En curso"
+    "channel": "En curso",
+    "andMore_one": "{{title}} y {{count}} más",
+    "andMore_other": "{{title}} y {{count}} más",
+    "count": "{{done}} de {{total}}",
+    "percent": "{{percent}} %",
+    "signal": "Esperando cobertura",
+    "pauseAll": "Pausar todo",
+    "stopAll": "Detener todo"
+  },
+  "longTasks": {
+    "logbookImport": "Importando tu logbook de {{board}}",
+    "findingHoldsOn": "Buscando presas en {{wall}}",
+    "findingHolds": "Buscando presas en tu Spraywall",
+    "dataExport": "Preparando tus datos de {{board}}"
   }
 }

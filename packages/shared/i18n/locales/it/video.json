@@ -1046,7 +1046,11 @@
       "unreadable_one": "{{count}} video non si può leggere.",
       "unreadable_other": "{{count}} video non si possono leggere.",
       "repeats_one": "{{count}} video era già qui.",
-      "repeats_other": "{{count}} video erano già qui."
+      "repeats_other": "{{count}} video erano già qui.",
+      "title_one": "Stiamo importando {{count}} video",
+      "title_other": "Stiamo importando {{count}} video",
+      "imported_one": "{{count}} video importato",
+      "imported_other": "{{count}} video importati"
     },
     "entry": {
       "match": "Li abbiniamo ai blocchi che hai registrato",

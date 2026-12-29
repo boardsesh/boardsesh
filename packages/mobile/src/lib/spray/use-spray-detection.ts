@@ -3,14 +3,12 @@ import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  GET_SPRAY_DETECTION,
-  REQUEST_SPRAY_DETECTION,
-  RETRY_SPRAY_DETECTION,
-} from '@boardsesh/graphql/operations/spray-detection';
+import { GET_SPRAY_DETECTION, REQUEST_SPRAY_DETECTION } from '@boardsesh/graphql/operations/spray-detection';
 import { isSprayDetectionPending, type SprayDetectionView } from '@boardsesh/shared-schema';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { getHttpClient } from '../graphql/client';
+import { retrySprayDetection } from './retry-spray-detection';
+import { sprayDetectionQueryKey } from './spray-detection-query-keys';
 
 /** The server owns the job. Remounting resumes it without uploading the photo again. */
 export function useSprayDetection(wallUuid: string, versionId: string) {
@@ -36,7 +34,7 @@ export function useSprayDetection(wallUuid: string, versionId: string) {
     const subscription = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
     return () => subscription.remove();
   }, []);
-  const queryKey = ['spray-wall-detection', wallUuid, versionId] as const;
+  const queryKey = sprayDetectionQueryKey(wallUuid, versionId);
   const query = useQuery({
     queryKey,
     enabled: foreground && focused && !offline,
@@ -77,13 +75,7 @@ export function useSprayDetection(wallUuid: string, versionId: string) {
         await query.refetch();
         return;
       }
-      const response = await getHttpClient().request<{ retrySprayWallDetection: SprayDetectionView }>(
-        RETRY_SPRAY_DETECTION,
-        { id: query.data.id },
-      );
-      queryClient.setQueryData(queryKey, response.retrySprayWallDetection);
-      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['sprayImportProgress'] });
+      await retrySprayDetection(queryClient, { id: query.data.id, wallUuid, versionId });
     },
   });
   return { query, retry, offline, pushReady };
