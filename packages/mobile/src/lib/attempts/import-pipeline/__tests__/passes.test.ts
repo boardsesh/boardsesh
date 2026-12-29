@@ -75,6 +75,7 @@ describe('videos that get access while the run is at work', () => {
     await bringAt(1);
     expect(world.run()).toMatchObject({ phase: 'ready', progress: { 'fetching-cloud': { done: 2, total: 2 } } });
     expect(matched(world)).toHaveLength(2);
+    expect(world.saved()).toHaveLength(2);
     // It was never done in between. What it files after that tells once more, in the same phase.
     expect(phases.slice(phases.indexOf('ready')).every((phase) => phase === 'ready')).toBe(true);
   });
@@ -95,6 +96,9 @@ describe('videos that get access while the run is at work', () => {
     await settle();
     expect(world.run()?.phase).toBe('ready');
     expect(matched(world).sort()).toEqual([clipAt(world, 0), clipAt(world, 1)].sort());
+    // The first pass leaves the filing to the second, or files its own. Nothing is left behind or filed twice.
+    expect(world.saved()).toHaveLength(2);
+    expect(world.run()?.filing).toMatchObject({ autoFiled: 2, needsLook: 0 });
   });
 });
 
