@@ -1,9 +1,11 @@
 import { mapPoint } from '@boardsesh/spray-wall-geometry';
 import { describe, expect, it, vi } from 'vitest';
 import { initialPlane, plausible, pooledPlane } from '../board-fit';
+import { contrastPatterns } from '../contrast-model';
+import { bytes } from '../convolution';
 import { rectifiedView } from '../rectified-view';
 import { alignmentMargin, refinePlane } from '../refine-plane';
-import { canSkipReview, locateBoard } from '../registration';
+import { canSkipReview, locateBoard, recoverContrast } from '../registration';
 import {
   predictBoard,
   predictPartialBoard,
@@ -82,10 +84,9 @@ describe('recovering a single board plane', () => {
   });
 });
 
-function pattern() {
+function pattern(kernel = registrationProfile('kilter-1')!.coefficients) {
   const width = 288;
   const pixels = new Uint8ClampedArray(width * width * 4);
-  const kernel = registrationProfile('kilter-1')!.coefficients;
   for (let y = 0; y < width; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
@@ -96,6 +97,49 @@ function pattern() {
   }
   return { data: pixels, width, height: width };
 }
+
+describe('rechecking local contrast after placement fails', () => {
+  const rough = { fit: identity, support: 0.3, count: 81 };
+  const alternate = new Int8Array(bytes(contrastPatterns['kilter-1'][0]).buffer);
+
+  it('ships two signed 72 by 72 patterns for each trained layout', () => {
+    expect(Object.keys(contrastPatterns)).toHaveLength(13);
+    for (const [scope, patterns] of Object.entries(contrastPatterns)) {
+      expect(registrationProfile(scope)).not.toBeNull();
+      expect(patterns).toHaveLength(2);
+      for (const encoded of patterns) {
+        const weights = new Int8Array(bytes(encoded).buffer);
+        expect(weights).toHaveLength(72 ** 2);
+        expect(weights.some((coefficient) => coefficient > 0)).toBe(true);
+        expect(weights.some((coefficient) => coefficient < 0)).toBe(true);
+      }
+    }
+  });
+
+  it('keeps a recovered grid editable and does not carry an earlier kit mask into a second scan', async () => {
+    const image = pattern(alternate);
+    expect(await recoverContrast(image, 'kilter-1', pause, installed.slice(0, 9), [rough])).toBeNull();
+    const result = await recoverContrast(image, 'kilter-1', pause, installed, [rough]);
+    expect(result?.confident).toBe(false);
+    const [x, y] = mapPoint(result!.fit, 0.5, 0.5);
+    expect(x).toBeCloseTo(0.5, 2);
+    expect(y).toBeCloseTo(0.5, 2);
+  });
+
+  it('cannot place a grid without a plane, a trained layout or visible contrast', async () => {
+    const image = pattern(alternate);
+    expect(await recoverContrast(image, 'kilter-1', pause, installed, [])).toBeNull();
+    expect(await recoverContrast(image, 'woods-1', pause, installed, [rough])).toBeNull();
+    image.data.fill(128);
+    expect(await recoverContrast(image, 'kilter-1', pause, installed, [rough])).toBeNull();
+  });
+
+  it('respects cancellation during the contrast retry', async () => {
+    const stop = vi.fn<() => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValue(new Error('Stopped'));
+    await expect(recoverContrast(pattern(alternate), 'kilter-1', stop, installed, [rough])).rejects.toThrow('Stopped');
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('on-device weights', () => {
   it('keeps a plausible grid editable for uncertain layouts and ambiguous shifts', () => {
