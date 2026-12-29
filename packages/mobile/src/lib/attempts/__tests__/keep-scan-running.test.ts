@@ -7,7 +7,7 @@ import { scanRun, type ScanEnd } from '../scan-run';
 function phone(notified?: () => void | Promise<void>) {
   const clock = { at: 0, ticks: new Set<() => void>() };
   const app = { state: 'active' as 'active' | 'inactive' | 'background', listeners: new Set<() => void>() };
-  const expired = new Set<() => void>();
+  const expired = new Set<Parameters<WorkHandle['onExpired']>[0]>();
   let answer: (isBegun: boolean) => void = () => {};
   const work = {
     isAvailable: vi.fn(() => true),
@@ -19,7 +19,7 @@ function phone(notified?: () => void | Promise<void>) {
     ),
     update: vi.fn<WorkHandle['update']>(),
     end: vi.fn<WorkHandle['end']>(),
-    onExpired: (listener: () => void) => {
+    onExpired: (listener: Parameters<WorkHandle['onExpired']>[0]) => {
       expired.add(listener);
       return () => expired.delete(listener);
     },
@@ -65,7 +65,7 @@ function phone(notified?: () => void | Promise<void>) {
       app.state = state;
       app.listeners.forEach((listener) => listener());
     },
-    expire: () => expired.forEach((listener) => listener()),
+    expire: () => expired.forEach((listener) => listener('system')),
   };
 }
 
@@ -152,7 +152,11 @@ describe('the card while the iPhone checks how videos end', () => {
   it('asks for the card when a tap starts a check, follows it and ends it as done', async () => {
     const { work, notify, answer, go, stop } = phone();
     const run = tap();
-    expect(work.begin).toHaveBeenCalledWith({ title: 'Checking your videos', subtitle: '0 of 12 checked' });
+    expect(work.begin).toHaveBeenCalledWith({
+      title: 'Checking your videos',
+      subtitle: '0 of 12 checked',
+      tapUrl: 'com.boardsesh.app://my-attempts',
+    });
     await answer(true);
     go('background');
     scanRun.progress(run, { checked: 3, total: 12 });

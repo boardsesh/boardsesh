@@ -2,6 +2,7 @@
 // the cut and the app.
 
 import type { Transfer, Upload } from '../background-card';
+import type { ExpiredReason } from '../../background-work/share-work';
 import type { KeepRunningIO } from '../background-work';
 import type { PostView } from '../post-views';
 import type { PostingNow } from '../posting-now';
@@ -28,7 +29,7 @@ export type Options = { isAvailable?: boolean; isFront?: boolean; says?: boolean
 /** A phone with the system's card, the run of posts and the app, all by hand. */
 export function phone({ isAvailable = true, isFront = true, says = true }: Options = {}) {
   const heard: string[] = [];
-  const heardBytes: (Transfer & { channel?: string })[] = [];
+  const heardBytes: (Transfer & { channel?: string; tapUrl?: string })[] = [];
   const listeners = {
     posting: new Set<() => void>(),
     app: new Set<() => void>(),
@@ -36,7 +37,7 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
     waits: new Set<() => void>(),
   };
   const done = new Set<(up: readonly PostView[]) => void>();
-  const expired = new Set<() => void>();
+  const expired = new Set<(reason: ExpiredReason) => void>();
   const asked = new Set<() => void>();
   const state = {
     posting: null as PostingNow | null,
@@ -54,9 +55,9 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
   const io: KeepRunningIO = {
     work: {
       isAvailable: () => isAvailable,
-      begin: async ({ subtitle, channel, transfer }) => {
+      begin: async ({ subtitle, channel, tapUrl, transfer }) => {
         heard.push(`begin ${subtitle}`);
-        heardBytes.push({ ...transfer, channel });
+        heardBytes.push({ ...transfer, channel, tapUrl });
         return state.says;
       },
       update: ({ fraction, subtitle, transfer }) => {
@@ -88,7 +89,7 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
       title: 'Posting to Boardsesh',
       subtitle: `${line} ${number} of ${total} ${percent ?? 0}`,
     }),
-    channel: () => 'Video posts',
+    channel: () => 'In progress',
     notify: (notice) => void heard.push(`notify ${JSON.stringify(notice)}`),
   };
   return {
@@ -137,7 +138,7 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
       listeners.cut.forEach((listener) => listener());
     },
     expire() {
-      expired.forEach((listener) => listener());
+      expired.forEach((listener) => listener('system'));
     },
     refuse() {
       state.says = false;

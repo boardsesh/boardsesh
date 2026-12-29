@@ -14,19 +14,21 @@ import {
   type Upload,
 } from './background-card';
 import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
+import { YOUR_VIDEOS_URL, type ExpiredReason, type WorkWords } from '../background-work/share-work';
 import type { PostView } from './post-views';
 import type { PostingNow } from './posting-now';
-
-export type WorkWords = { title: string; subtitle: string };
 
 export type KeepRunningIO = {
   work: {
     isAvailable: () => boolean;
-    /** `channel` names the kind of notification on Android. `transfer` is what is left to send; iOS takes neither. */
-    begin: (request: WorkWords & { channel: string; transfer: Transfer }) => Promise<boolean>;
+    /**
+     * `channel` names the kind of notification on Android, `tapUrl` is where a tap on it leads and `transfer` what is
+     * left to send. iOS takes none of them.
+     */
+    begin: (request: WorkWords & { channel: string; tapUrl: string; transfer: Transfer }) => Promise<boolean>;
     update: (card: { fraction: number; transfer: Transfer } & WorkWords) => void;
     end: (succeeded: boolean) => void;
-    onExpired: (listener: () => void) => () => void;
+    onExpired: (listener: (reason: ExpiredReason) => void) => () => void;
   };
   posting: {
     now: () => PostingNow | null;
@@ -52,7 +54,7 @@ export type KeepRunningIO = {
     subscribe: (listener: () => void) => () => void;
   };
   words: (posting: PostingNow) => WorkWords;
-  /** What Android's settings call this kind of notification. */
+  /** What Android's settings call this kind of notification: all work in progress, not only posts. */
   channel: () => string;
   /**
    * Only while the app is not in front, and only on a phone that can keep it running. Settles once the phone has the
@@ -157,7 +159,13 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     shown = card.fraction > 0 ? null : key;
     failedAtBegin = now.failed;
     void work
-      .begin({ title: card.title, subtitle: card.subtitle, channel: io.channel(), transfer: card.transfer })
+      .begin({
+        title: card.title,
+        subtitle: card.subtitle,
+        channel: io.channel(),
+        tapUrl: YOUR_VIDEOS_URL,
+        transfer: card.transfer,
+      })
       .then((isBegun) => {
         if (isStopped) {
           if (isBegun) {

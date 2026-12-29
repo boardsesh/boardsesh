@@ -1,10 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cardProgress } from '../card-progress';
-import { mergedTransfer, mergedWords, shareWork, type NativeWork } from '../share-work';
+import {
+  mergedTaps,
+  mergedTransfer,
+  mergedWords,
+  shareWork,
+  type ActionKind,
+  type ExpiredReason,
+  type NativeWork,
+} from '../share-work';
 
 function fakeNative() {
   let answer: (isBegun: boolean) => void = () => {};
-  const expired = new Set<() => void>();
+  const expired = new Set<(reason: ExpiredReason) => void>();
+  const expiring = new Set<(reason: ExpiredReason) => void | Promise<void>>();
+  const tapped = new Set<(action: ActionKind) => void>();
   const native = {
     isAvailable: vi.fn(() => true),
     begin: vi.fn<NativeWork['begin']>(
@@ -15,9 +25,17 @@ function fakeNative() {
     ),
     update: vi.fn<NativeWork['update']>(),
     end: vi.fn<NativeWork['end']>(),
-    onExpired: (listener: () => void) => {
+    onExpired: (listener: (reason: ExpiredReason) => void) => {
       expired.add(listener);
       return () => expired.delete(listener);
+    },
+    onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => {
+      expiring.add(listener);
+      return () => expiring.delete(listener);
+    },
+    onAction: (listener: (action: ActionKind) => void) => {
+      tapped.add(listener);
+      return () => tapped.delete(listener);
     },
   };
   return {
@@ -28,7 +46,10 @@ function fakeNative() {
         await Promise.resolve();
       }
     },
-    expire: () => expired.forEach((listener) => listener()),
+    expire: (reason: ExpiredReason = 'system') => expired.forEach((listener) => listener(reason)),
+    /** Settles once every source has saved how far it got. */
+    expiring: (reason: ExpiredReason) => Promise.all([...expiring].map(async (listener) => listener(reason))),
+    tap: (action: ActionKind) => tapped.forEach((listener) => listener(action)),
   };
 }
 
@@ -128,7 +149,7 @@ describe('one card for every kind of work', () => {
     const heard = vi.fn();
     postingWork.onCardChange(heard);
     await expect(
-      postingWork.begin({ ...posting, channel: 'Video posts', transfer: { total: null, sent: 0 } }),
+      postingWork.begin({ ...posting, channel: 'In progress', transfer: { total: null, sent: 0 } }),
     ).resolves.toBe(true);
     expect(native.begin).toHaveBeenCalledTimes(1);
     expect(postingWork.isOnCard()).toBe(true);
@@ -220,12 +241,97 @@ describe('one card for every kind of work', () => {
     const asked = shared.source('scan').begin(scanning);
     await answer(true);
     await asked;
-    expire();
-    expect(scanStopped).toHaveBeenCalledTimes(1);
+    expire('heat');
+    expect(scanStopped.mock.calls).toEqual([['heat']]);
     expect(postingStopped).not.toHaveBeenCalled();
     expect(shared.source('scan').isOnCard()).toBe(false);
     // A new request after that asks the system again.
     void shared.source('posting').begin(posting);
     expect(native.begin).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps where a tap leads and the button through updates that leave them out', async () => {
+    const { native, answer } = fakeNative();
+    const postingWork = shareWork(native).source('posting');
+    const pause = { kind: 'pause', label: 'Pause' } as const;
+    const asked = postingWork.begin({ ...posting, tapUrl: 'com.boardsesh.app://my-attempts', action: pause });
+    expect(native.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ tapUrl: 'com.boardsesh.app://my-attempts', action: pause }),
+    );
+    await answer(true);
+    await asked;
+    postingWork.update({ ...posting, fraction: 0.2 });
+    expect(native.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tapUrl: 'com.boardsesh.app://my-attempts', action: pause }),
+    );
+    postingWork.update({ ...posting, fraction: 0.3, action: null, tapUrl: 'com.boardsesh.app://you' });
+    expect(native.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tapUrl: 'com.boardsesh.app://you', action: null }),
+    );
+  });
+
+  it('no longer leads a tap to the place of a source that left', async () => {
+    const { native, answer } = fakeNative();
+    const shared = shareWork(native);
+    const asked = shared.source('posting').begin({ ...posting, tapUrl: 'com.boardsesh.app://my-attempts' });
+    await answer(true);
+    await asked;
+    await shared.source('scan').begin(scanning);
+    shared.source('posting').end(true);
+    expect(native.update).toHaveBeenLastCalledWith(expect.objectContaining({ tapUrl: null }));
+  });
+
+  it('leads a tap to the first source with a place to go, and shows a button only when all have the same', () => {
+    const stop = { kind: 'stop', label: 'Stop' } as const;
+    const plain = { ...scanning, fraction: 0 };
+    expect(mergedTaps([])).toEqual({ tapUrl: null, action: null });
+    expect(mergedTaps([plain, { ...posting, fraction: 0, tapUrl: 'a', action: stop }])).toEqual({
+      tapUrl: 'a',
+      action: null,
+    });
+    expect(mergedTaps([{ ...plain, action: stop }, plain]).action).toBeNull();
+    expect(
+      mergedTaps([
+        { ...plain, action: stop },
+        { ...plain, action: { ...stop, label: 'Halt' } },
+      ]).action,
+    ).toBe(stop);
+    expect(
+      mergedTaps([
+        { ...plain, action: stop },
+        { ...plain, action: { ...stop, kind: 'pause' } },
+      ]).action,
+    ).toBeNull();
+  });
+
+  it('waits for every source on the card to save before the app is let go, even when one fails', async () => {
+    const { native, answer, expiring, tap } = fakeNative();
+    const shared = shareWork(native);
+    const heard: string[] = [];
+    let saved = () => {};
+    shared.source('scan').onExpiring(() => {
+      throw new Error('disk');
+    });
+    shared.source('posting').onExpiring((reason) => {
+      heard.push(`posting saves: ${reason}`);
+      return new Promise<void>((resolve) => (saved = resolve));
+    });
+    shared.source('other').onExpiring(() => void heard.push('other'));
+    shared.source('posting').onAction((action) => heard.push(`posting: ${action}`));
+    shared.source('other').onAction(() => heard.push('other'));
+    const asked = shared.source('scan').begin(scanning);
+    void shared.source('posting').begin(posting);
+    await answer(true);
+    await asked;
+    tap('pause');
+    // A tap ends nothing: the source decides.
+    expect(native.end).not.toHaveBeenCalled();
+    const settled = vi.fn();
+    const all = expiring('network').then(settled);
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+    saved();
+    await all;
+    expect(heard).toEqual(['posting: pause', 'posting saves: network']);
   });
 });

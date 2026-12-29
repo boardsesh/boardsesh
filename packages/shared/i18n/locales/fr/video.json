@@ -1339,7 +1339,6 @@
     "onlyYou_one": "Il n’y a que toi qui peux voir ta vidéo. Son entrée n’est pas encore enregistrée.",
     "onlyYou_other": "Il n’y a que toi qui peux voir {{count}} vidéos. Leurs entrées ne sont pas encore enregistrées.",
     "cardTitle": "Publication sur Boardsesh",
-    "channel": "Publications de vidéos",
     "cardLine": "{{line}} · {{percent}} %",
     "noticeUp": "Ta vidéo est en ligne sur {{climbName}}",
     "noticeFailed": "Une vidéo n’a pas été publiée"

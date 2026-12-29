@@ -1550,5 +1550,8 @@
       "failed": "Non salvato. Riprova.",
       "notRemoved": "Il blocco è ancora salvato. Riprova."
     }
+  },
+  "backgroundWork": {
+    "channel": "In corso"
   }
 }

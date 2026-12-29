@@ -22,6 +22,8 @@ struct WorkProgress: Equatable {
 ///
 /// A task is asked for (`begin`), then the system hands it over (`launched`), and it ends in one of two ways: the app
 /// says it is done (`end`), or the system or the climber stops it (`expired`). Either can come before the handover.
+/// After a stop JavaScript has a moment to save how far it got (`tellExpiring`). The task is completed once it says it
+/// has (`flushed`), or when that moment is up. Meanwhile a new one can be asked for.
 /// Whoever asked hears yes only once the task is handed over, and no when it is refused, ended, stopped or not handed
 /// over in time (`timedOut`). A task handed over after that is completed at once, so no card stays behind.
 struct WorkLedger<Task: AnyObject> {
@@ -31,6 +33,8 @@ struct WorkLedger<Task: AnyObject> {
         case complete(Task, succeeded: Bool)
         /// Answer everyone waiting on this task: kept running or not.
         case answer(id: Int, begun: Bool)
+        /// Tell JS that this task was stopped, and call `flushed` when its moment is up.
+        case tellExpiring(id: Int)
         /// Tell JS that this task no longer keeps the app running.
         case tellExpired(id: Int)
     }
@@ -51,6 +55,8 @@ struct WorkLedger<Task: AnyObject> {
     }
 
     private var phase = Phase.idle
+    /// The tasks that were stopped, while JavaScript saves how far it got, by number. Not completed yet.
+    private var stopped: [Int: Task] = [:]
     private var lastId = 0
     private var progress = WorkProgress()
     private var title = ""
@@ -134,10 +140,12 @@ struct WorkLedger<Task: AnyObject> {
         return effects
     }
 
+    /// With nothing running it is the end of a task that was just stopped: JavaScript finished within its moment.
     mutating func end(succeeded: Bool) -> [Effect] {
         switch phase {
         case .idle:
-            return []
+            defer { stopped = [:] }
+            return stopped.values.map { .complete($0, succeeded: succeeded) }
         case .submitted(let id):
             endedEarly[id] = succeeded
             phase = .idle
@@ -155,7 +163,8 @@ struct WorkLedger<Task: AnyObject> {
         switch phase {
         case .running(let current, let task) where current == id:
             phase = .idle
-            return [.complete(task, succeeded: false), .tellExpired(id: id)]
+            stopped[id] = task
+            return [.tellExpiring(id: id)]
         case .submitted(let current) where current == id:
             endedEarly[id] = false
             phase = .idle
@@ -163,6 +172,12 @@ struct WorkLedger<Task: AnyObject> {
         default:
             return []
         }
+    }
+
+    /// JavaScript has saved how far it got, or its moment is up. Whichever comes second does nothing.
+    mutating func flushed(id: Int) -> [Effect] {
+        guard let task = stopped.removeValue(forKey: id) else { return [] }
+        return [.complete(task, succeeded: false), .tellExpired(id: id)]
     }
 
     private mutating func retitled(_ title: String, _ subtitle: String) -> [Effect] {

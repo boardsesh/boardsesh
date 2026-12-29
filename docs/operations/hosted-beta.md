@@ -611,7 +611,11 @@ screen below adds to it.
   wait there gets no new part until the phone says which network it is on (`holdForNextPart()`). Wi-Fi on which the
   app can't reach the server counts as no network too, so such a video gets no new part until the server answers again.
   - **Cancel in the card,** or iOS ending it, only stops keeping the app running. Nothing is taken back. The app
-    doesn't ask again until the climber has been back in it.
+    doesn't ask again until the climber has been back in it. iOS doesn't say which of the two it was, so `onExpired`
+    has the reason `system` for both.
+  - **A moment to save.** `onExpiring` comes right before `onExpired`, on both phones. Work can use it to write down
+    how far it got. The task ends once every listener is done, and one second after the stop at the latest. Posts and
+    the check don't use it: their queues save as they go.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
@@ -641,11 +645,13 @@ screen below adds to it.
     Cancel in the card stops both: neither asks again until the climber is back in the app.
   - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
-  (`modules/background-work/android`, `PostingJobService`). The app schedules it on the same taps, with the app on
+  (`modules/background-work/android`, `WorkJobService`). The app schedules it on the same taps, with the app on
   screen, and counts as kept running only once the system has started it, within five seconds; one that starts later
   is turned down. The job asks for any network: whether mobile data may be spent stays the queue's question. Its
   notification says the same as the iOS card, with a bar for how far the whole run is; it is low importance, under
-  its own channel, "Video posts" in the climber's language (id `boardsesh_posting`), and a tap opens Your videos. The
+  the channel for all work in progress, "In progress" in the climber's language (id `boardsesh_posting`, from when only
+  posts used it), and a tap opens Your videos (`tapUrl` in the request). On Android 16 the bar is the system's own
+  `ProgressStyle`; the app never asks for a place in the status bar. The
   notification goes when the job ends. The job tells the system how many bytes are left to send (none come down)
   and how many have gone, from the queue's own numbers: unknown while a video is still made ready, because its size
   isn't known yet. A job left over from a process that died is cancelled when the module starts, so it can't start
@@ -659,6 +665,13 @@ screen below adds to it.
     while the climber was away still starts over when they are back. While it waits for them nothing is made ready,
     so it counts as still (`cutWaitsForApp` in `cutting.ts`): the job and its notification end, the row says "Keep
     Boardsesh open." again, and the job may begin again once the climber is back in front. Nothing fails.
+  - **Why it stopped.** `onExpired` says `network` for a lost connection, `heat` when the phone is severely hot, `user`
+    when Android says the climber stopped it, and `system` for everything else. The Stop in Android's task manager
+    ends the whole app and says nothing.
+  - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only
+    calls `onAction`: the app decides what to do, and the job goes on until it does. Notices about work that ended
+    have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses either
+    yet.
   - **No network, no job.** The system requires a network for this kind of job, so offline it never starts: the
     app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
     videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep

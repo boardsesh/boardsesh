@@ -5,7 +5,7 @@
 // A check that stops, for heat, a Vision interruption or the climber's Stop, ends the card: nothing would move on it.
 
 import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
-import type { WorkHandle, WorkWords } from '../background-work/share-work';
+import { YOUR_VIDEOS_URL, type WorkHandle, type WorkWords } from '../background-work/share-work';
 import type { ScanEnd, ScanNow } from './scan-run';
 
 export type KeepScanIO = {
@@ -109,7 +109,7 @@ export function keepScanRunning(io: KeepScanIO): () => void {
     timing = { startedAt: at, firstChecked: now.checked, checked: now.checked, videoStartedAt: at };
     const { card, key } = cardOf(now);
     shown = card.fraction > 0 ? null : key;
-    void work.begin({ title: card.title, subtitle: card.subtitle }).then((isBegun) => {
+    void work.begin({ title: card.title, subtitle: card.subtitle, tapUrl: YOUR_VIDEOS_URL }).then((isBegun) => {
       if (isStopped) {
         if (isBegun) {
           work.end(false);

@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import expo.modules.kotlin.Promise
@@ -17,13 +18,19 @@ import java.lang.ref.WeakReference
 private const val TAG = "BackgroundWork"
 /** The system starts a user-initiated job at once when it can. One that hasn't started by then is taken back. */
 private const val START_TIMEOUT_MS = 5_000L
+/**
+ * How long JavaScript has to save how far it got after the system stopped the job. The job is over by then (`onStopJob`
+ * returns at once), so this leans on the process outliving it for a moment, as it does unless the phone needs the
+ * memory. The same as on iOS, so work has one rule to follow.
+ */
+private const val FLUSH_WINDOW_MS = 1_000L
 /** Our jobs' own namespace, so their ids never meet the ids of WorkManager or expo-notifications. */
 private const val JOB_NAMESPACE = "boardsesh.background-work"
 /** What any network can move soon, so a large post is not held back for a better one (`setMinimumNetworkChunkBytes`). */
 private const val SMALLEST_CHUNK_BYTES = 1L shl 20
 
 /** A job the system started, with what it needs to show its notification and to say it is done. */
-internal class PostingJob(val service: JobService, val params: JobParameters) {
+internal class RunningJob(val service: JobService, val params: JobParameters) {
     /** What keeps JavaScript's timers going while it runs. Main thread only. */
     var timers: JsTimers.Held? = null
 }
@@ -37,7 +44,7 @@ internal object WorkHub {
     private val main = Handler(Looper.getMainLooper())
 
     /** Guarded by `lock`. Numbered from the clock: see `WorkLedger`. */
-    private val ledger = WorkLedger<PostingJob>(firstId = ((System.currentTimeMillis() / 1000) % 1_000_000_000).toInt())
+    private val ledger = WorkLedger<RunningJob>(firstId = ((System.currentTimeMillis() / 1000) % 1_000_000_000).toInt())
 
     /** Guarded by `lock`. Who waits for each job to start. */
     private val waiters = mutableMapOf<Int, MutableList<Promise>>()
@@ -68,11 +75,11 @@ internal object WorkHub {
     }
 
     /** `totalBytes` is what the job sends, below 0 while nobody knows yet. */
-    fun begin(context: Context, title: String, subtitle: String, channel: String, totalBytes: Long, promise: Promise) {
+    fun begin(context: Context, card: WorkCard, channel: String?, totalBytes: Long, promise: Promise) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return promise.resolve(0)
         // The promise joins the waiters in the same breath as the ledger moves, so no answer can slip between.
         val (step, effects) = synchronized(lock) {
-            val begun = ledger.begin(title, subtitle)
+            val begun = ledger.begin(card)
             when (val asked = begun.first) {
                 is WorkLedger.Begin.Schedule -> waiters.getOrPut(asked.id) { mutableListOf() }.add(promise)
                 is WorkLedger.Begin.Wait -> waiters.getOrPut(asked.id) { mutableListOf() }.add(promise)
@@ -89,9 +96,9 @@ internal object WorkHub {
     }
 
     /** `sentBytes` below 0 says nothing new about the bytes. */
-    fun update(context: Context, fraction: Double, title: String?, subtitle: String?, totalBytes: Long, sentBytes: Long) {
+    fun update(context: Context, fraction: Double, card: WorkCard, totalBytes: Long, sentBytes: Long) {
         val effects = synchronized(lock) {
-            val shown = ledger.update(fraction, title, subtitle)
+            val shown = ledger.update(fraction, card)
             if (sentBytes < 0) shown else shown + ledger.transferred(totalBytes, sentBytes)
         }
         perform(context, effects)
@@ -104,21 +111,41 @@ internal object WorkHub {
     /** From `onStartJob`, on the main thread. */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun onStart(service: JobService, params: JobParameters): Boolean {
-        val start = synchronized(lock) { ledger.launched(params.jobId, PostingJob(service, params)) }
+        val start = synchronized(lock) { ledger.launched(params.jobId, RunningJob(service, params)) }
         perform(service, start.effects)
         return start.keep
     }
 
     /** From `onStopJob`, on the main thread. The system ends the job; it is not asked to run it again. */
-    fun onStop(context: Context, params: JobParameters) {
-        perform(context, synchronized(lock) { ledger.expired(params.jobId) })
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun onStop(service: JobService, params: JobParameters) {
+        val reason = StopReason.of(params.stopReason, isHot(service))
+        // The application's context: it is used again after the service is gone.
+        perform(service.applicationContext, synchronized(lock) { ledger.expired(params.jobId, reason) })
+    }
+
+    /** JavaScript has saved how far it got, or its moment is up. */
+    fun flushed(context: Context, id: Int) {
+        perform(context, synchronized(lock) { ledger.flushed(id) })
+    }
+
+    /** A tap on the notification's button. JavaScript decides what it does; a job that ended meanwhile hears nothing. */
+    fun onAction(id: Int, kind: ActionKind) {
+        if (synchronized(lock) { ledger.isRunning(id) }) module.get()?.tellAction(id, kind)
+    }
+
+    /** From this level on JobScheduler stops user-initiated jobs for heat. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun isHot(context: Context): Boolean {
+        val power = context.getSystemService(PowerManager::class.java) ?: return false
+        return power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun schedule(context: Context, id: Int, channelName: String, totalBytes: Long) {
+    private fun schedule(context: Context, id: Int, channelName: String?, totalBytes: Long) {
         val isScheduled = try {
-            PostingCard.ensureChannel(context, channelName)
-            val builder = JobInfo.Builder(id, ComponentName(context, PostingJobService::class.java))
+            WorkChannels.ensureProgress(context, channelName)
+            val builder = JobInfo.Builder(id, ComponentName(context, WorkJobService::class.java))
                 .setUserInitiated(true)
                 // Any network: whether mobile data may be spent is the queue's question, and it asks the climber.
                 // Without one the job does not start at all: the system requires a network for this kind of job.
@@ -145,12 +172,12 @@ internal object WorkHub {
     }
 
     /** Outside the lock: the system calls back on the main thread while the module's calls come on their own. */
-    private fun perform(context: Context, effects: List<WorkLedger.Effect<PostingJob>>) {
+    private fun perform(context: Context, effects: List<WorkLedger.Effect<RunningJob>>) {
         for (effect in effects) {
             when (effect) {
                 // A job that ended meanwhile takes no notification: the system throws, or worse, posts one that stays.
                 is WorkLedger.Effect.Show -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
-                    safely("notification") { PostingCard.show(effect.job, effect.title, effect.subtitle, effect.units) }
+                    safely("notification") { WorkNotification.show(effect.job, effect.card, effect.units) }
                 }
                 is WorkLedger.Effect.Transfer -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCurrent(effect.job)) {
                     safely("bytes") {
@@ -169,12 +196,16 @@ internal object WorkHub {
                     val promises = synchronized(lock) { waiters.remove(effect.id).orEmpty() }
                     promises.forEach { it.resolve(if (effect.begun) effect.id else 0) }
                 }
-                is WorkLedger.Effect.TellExpired -> module.get()?.tellExpired(effect.id)
+                is WorkLedger.Effect.TellExpiring -> {
+                    main.postDelayed({ flushed(context, effect.id) }, FLUSH_WINDOW_MS)
+                    module.get()?.tellExpiring(effect.id, effect.reason)
+                }
+                is WorkLedger.Effect.TellExpired -> module.get()?.tellExpired(effect.id, effect.reason)
             }
         }
     }
 
-    private fun isCurrent(job: PostingJob): Boolean = synchronized(lock) { ledger.isCurrent(job) }
+    private fun isCurrent(job: RunningJob): Boolean = synchronized(lock) { ledger.isCurrent(job) }
 
     /** The system may have ended the job between the ledger's word and this call. */
     private fun safely(what: String, work: () -> Unit) {
@@ -185,11 +216,11 @@ internal object WorkHub {
         }
     }
 
-    private fun hold(job: PostingJob) {
+    private fun hold(job: RunningJob) {
         job.timers = module.get()?.reactContext()?.let(JsTimers::hold)
     }
 
-    private fun release(job: PostingJob) {
+    private fun release(job: RunningJob) {
         job.timers?.let(JsTimers::release)
         job.timers = null
     }

@@ -1550,5 +1550,8 @@
       "failed": "No se guardó. Inténtalo de nuevo.",
       "notRemoved": "Sigue guardado. Inténtalo de nuevo."
     }
+  },
+  "backgroundWork": {
+    "channel": "En curso"
   }
 }

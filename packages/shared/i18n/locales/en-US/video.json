@@ -1339,7 +1339,6 @@
     "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
     "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet.",
     "cardTitle": "Posting to Boardsesh",
-    "channel": "Video posts",
     "cardLine": "{{line}} · {{percent}}%",
     "noticeUp": "Your video is on {{climbName}}",
     "noticeFailed": "A video didn’t go up"

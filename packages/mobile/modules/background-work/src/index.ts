@@ -6,23 +6,37 @@ import { AppRegistry, Platform } from 'react-native';
 // and later: a user-initiated data transfer job, with a notification and a line in the task manager. In a browser,
 // below iOS 26 or Android 14, and in a binary from before this module, everything here says no and does nothing.
 
+/** The card as the native side takes it, always whole. iOS reads the title and subtitle and leaves the rest. */
+type NativeCard = {
+  title: string;
+  subtitle: string;
+  tapUrl: string | null;
+  action: ActionKind | null;
+  actionLabel: string | null;
+  channel: string | null;
+  totalBytes: number;
+  sentBytes: number;
+};
+
+type NativeEvents = {
+  onExpiring: (stop: { id: number; reason: ExpiredReason }) => void;
+  onExpired: (stop: { id: number; reason: ExpiredReason }) => void;
+  onAction: (tap: { id: number; action: ActionKind }) => void;
+};
+
 type BackgroundWorkNative = {
   isAvailable(): boolean;
   canUseGpu(): boolean;
   isRunning(): boolean;
-  /**
-   * The task's number once the system has handed it over, 0 when it was refused or not handed over in time. Android
-   * also takes the notification channel's name and the bytes to send; iOS takes neither and refuses extra arguments.
-   */
-  begin(title: string, subtitle: string, ...onAndroid: [] | [channel: string, totalBytes: number]): Promise<number>;
-  update(
-    fraction: number,
-    title: string | null,
-    subtitle: string | null,
-    ...onAndroid: [] | [totalBytes: number, sentBytes: number]
-  ): void;
+  /** The task's number once the system has handed it over, 0 when it was refused or not handed over in time. */
+  begin(request: NativeCard): Promise<number>;
+  update(fraction: number, change: NativeCard): void;
   end(succeeded: boolean): void;
-  addListener(event: 'onExpired', listener: (expired: { id: number }) => void): { remove(): void };
+  /** The listeners of `onExpiring` are done: the native side need not wait any longer. */
+  flushed(id: number): void;
+  /** Android only. */
+  ensureDoneChannel?(name: string): void;
+  addListener<Name extends keyof NativeEvents>(event: Name, listener: NativeEvents[Name]): { remove(): void };
 };
 
 export type WorkWords = { title: string; subtitle: string };
@@ -30,15 +44,40 @@ export type WorkWords = { title: string; subtitle: string };
 /** Bytes the work sends: all of it, null while that is not known yet, and how much is sent. Android only. */
 export type Transfer = { total: number | null; sent: number };
 
-export type WorkRequest = WorkWords & {
-  /** What Android's settings call this kind of notification. */
-  channel?: string;
-  transfer?: Transfer;
+export type ActionKind = 'pause' | 'stop';
+
+/** The button on Android's notification, with its words in the climber's language. */
+export type WorkAction = { kind: ActionKind; label: string };
+
+/**
+ * Why the system no longer keeps the app running. `network` and `heat` come from Android only. iOS doesn't say why, so
+ * a Stop in its card is `system` too. Android's own Stop, in the task manager, ends the app without a word.
+ */
+export type ExpiredReason = 'system' | 'heat' | 'network' | 'user';
+
+/** What a tap on the card does. Android only: iOS opens the app from its card and has a Stop of its own there. */
+export type CardTaps = {
+  /** The deep link that a tap on the notification opens. Null opens the app where it was. */
+  tapUrl?: string | null;
+  /** One button. Tapping it only calls `onAction`: the work goes on until the app stops it. Null takes it away. */
+  action?: WorkAction | null;
 };
+
+export type WorkRequest = WorkWords &
+  CardTaps & {
+    /** What Android's settings call this kind of notification: the same words for all work, not the task's own. */
+    channel?: string;
+    transfer?: Transfer;
+  };
+
+/**
+ * Android's channel for notices about work that is done or failed, for `expo-notifications` (`trigger: { channelId }`).
+ * It exists once `ensureDoneChannel` was called.
+ */
+export const DONE_CHANNEL_ID = 'boardsesh_work_done';
 
 /** The native side's word for a number of bytes nobody knows yet. */
 const UNKNOWN_BYTES = -1;
-const totalOf = (transfer: Transfer | undefined) => transfer?.total ?? UNKNOWN_BYTES;
 
 /** The headless task that keeps JavaScript's timers going on Android while a job runs (`JsTimers.kt`). */
 const TIMERS_TASK = 'BoardseshBackgroundWork';
@@ -62,7 +101,11 @@ let currentTask: number | null = null;
 /** What the app saw last. The listeners hear every change of it. */
 let running = false;
 const runningListeners = new Set<() => void>();
-const expiredListeners = new Set<() => void>();
+const expiringListeners = new Set<(reason: ExpiredReason) => void | Promise<void>>();
+const expiredListeners = new Set<(reason: ExpiredReason) => void>();
+const actionListeners = new Set<(action: ActionKind) => void>();
+/** What the card says and does now. An update that leaves something out keeps it. */
+let card: WorkWords & CardTaps = { title: '', subtitle: '' };
 /**
  * The tasks the system said are stopped, by number. It can stop one on a queue of its own right after the handover,
  * so that this comes before `begin` has the number. Numbers only go up: smaller ones are dropped as larger ones come.
@@ -115,14 +158,38 @@ if (native && Platform.OS === 'android') {
   );
 }
 
-native?.addListener('onExpired', ({ id }) => {
+const nativeCard = (channel: string | undefined, transfer: Transfer | undefined): NativeCard => ({
+  title: card.title,
+  subtitle: card.subtitle,
+  tapUrl: card.tapUrl ?? null,
+  action: card.action?.kind ?? null,
+  actionLabel: card.action?.label ?? null,
+  channel: channel ?? null,
+  totalBytes: transfer?.total ?? UNKNOWN_BYTES,
+  sentBytes: transfer?.sent ?? UNKNOWN_BYTES,
+});
+
+native?.addListener('onExpiring', ({ id, reason }) => {
+  // One that JavaScript never heard was running, or an old one, has nothing to save.
+  const saving =
+    id === currentTask ? [...expiringListeners].map(async (listener) => listener(reason)) : ([] as Promise<void>[]);
+  void Promise.allSettled(saving).then(() => ask((module) => module.flushed(id), undefined));
+});
+
+native?.addListener('onAction', ({ id, action }) => {
+  if (id === currentTask) {
+    actionListeners.forEach((listener) => listener(action));
+  }
+});
+
+native?.addListener('onExpired', ({ id, reason }) => {
   stoppedTasks.add(id);
   // An old task that ended late says nothing about the one that runs now.
   if (id !== currentTask) {
     return;
   }
   setRunning(null);
-  expiredListeners.forEach((listener) => listener());
+  expiredListeners.forEach((listener) => listener(reason));
 });
 
 /** This phone can keep the app running for work the climber started. */
@@ -146,15 +213,14 @@ export const isRunning = (): boolean => running;
  * the task over or started the job; false when it says no, can't, doesn't in time (two seconds on iOS, five on
  * Android), or stopped it already. While one runs it only takes the new words.
  */
-export async function begin({ title, subtitle, channel, transfer }: WorkRequest): Promise<boolean> {
+export async function begin({ title, subtitle, channel, transfer, tapUrl, action }: WorkRequest): Promise<boolean> {
   if (!native || !isAvailable()) {
     return false;
   }
   beginning += 1;
   try {
-    const task = await (Platform.OS === 'android'
-      ? native.begin(title, subtitle, channel ?? title, totalOf(transfer))
-      : native.begin(title, subtitle));
+    card = { title, subtitle, tapUrl, action };
+    const task = await native.begin(nativeCard(channel, transfer));
     // iOS may stop the task before its handover reaches JS. The remembered stops catch one that was heard first, and
     // asking the native side catches one that was not.
     const isBegun =
@@ -173,23 +239,20 @@ export async function begin({ title, subtitle, channel, transfer }: WorkRequest)
   }
 }
 
-/** How far it is, from 0 to 1. The card never goes back, whatever this says. */
+/** How far it is, from 0 to 1. The card never goes back, whatever this says. What is left out stays as it is. */
 export function update({
   fraction,
-  title,
-  subtitle,
+  title = card.title,
+  subtitle = card.subtitle,
+  tapUrl = card.tapUrl,
+  action = card.action,
   transfer,
-}: { fraction: number; transfer?: Transfer } & Partial<WorkWords>): void {
+}: { fraction: number; transfer?: Transfer } & Partial<WorkWords> & CardTaps): void {
   if (!running) {
     return;
   }
-  ask(
-    (module) =>
-      Platform.OS === 'android'
-        ? module.update(fraction, title ?? null, subtitle ?? null, totalOf(transfer), transfer?.sent ?? UNKNOWN_BYTES)
-        : module.update(fraction, title ?? null, subtitle ?? null),
-    undefined,
-  );
+  card = { title, subtitle, tapUrl, action };
+  ask((module) => module.update(fraction, nativeCard(undefined, transfer)), undefined);
 }
 
 /** Done: the app is no longer kept running. Nothing that was posted is touched. */
@@ -200,8 +263,34 @@ export function end(succeeded: boolean): void {
   }
 }
 
+/**
+ * The system is about to let the app go: the moment to save how far the work got. The task ends once every listener's
+ * promise has settled, and one second after the stop at the latest (`flushWindow` and `FLUSH_WINDOW_MS` on the native
+ * side), done or not. So write what a later start needs and nothing more. `onExpired` follows. On Android the job is
+ * already over by then and only the process is left, which the phone may end sooner when it needs the memory.
+ */
+export function onExpiring(listener: (reason: ExpiredReason) => void | Promise<void>): () => void {
+  expiringListeners.add(listener);
+  return () => {
+    expiringListeners.delete(listener);
+  };
+}
+
+/** The climber tapped the button on Android's notification. The work goes on until the app stops it. */
+export function onAction(listener: (action: ActionKind) => void): () => void {
+  actionListeners.add(listener);
+  return () => {
+    actionListeners.delete(listener);
+  };
+}
+
+/** Makes Android's channel for notices about work that ended, or gives it this name. Nothing anywhere else. */
+export function ensureDoneChannel(name: string): void {
+  ask((module) => module.ensureDoneChannel?.(name), undefined);
+}
+
 /** The system stopped it, or the climber did in its card. The work itself goes on while the app is in front. */
-export function onExpired(listener: () => void): () => void {
+export function onExpired(listener: (reason: ExpiredReason) => void): () => void {
   expiredListeners.add(listener);
   return () => {
     expiredListeners.delete(listener);

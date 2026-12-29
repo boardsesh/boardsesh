@@ -1550,5 +1550,8 @@
       "failed": "That didn't save. Try again.",
       "notRemoved": "The climb is still saved. Try again."
     }
+  },
+  "backgroundWork": {
+    "channel": "In progress"
   }
 }

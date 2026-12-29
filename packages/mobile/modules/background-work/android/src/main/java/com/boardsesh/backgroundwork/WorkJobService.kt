@@ -5,13 +5,13 @@ import android.app.job.JobService
 import android.os.Build
 
 /**
- * The user-initiated data transfer job that keeps the app running while the climber's posts go up. It does no work of
- * its own: the upload queue runs in JavaScript as it does on screen, and this only keeps the process, its network and
- * JavaScript's timers going (`WorkHub`, `JsTimers`). Declared in the manifest by `plugins/with-background-work.js`.
+ * The user-initiated data transfer job that keeps the app running for work the climber started. It does no work of its
+ * own: that runs in JavaScript as it does on screen, and this only keeps the process, its network and JavaScript's
+ * timers going (`WorkHub`, `JsTimers`). Declared in the manifest by `plugins/with-background-work.js`.
  *
  * Both callbacks run on the main thread and return at once, as `JobService` requires.
  */
-class PostingJobService : JobService() {
+class WorkJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         // Only ever scheduled on Android 14 and later. Anything else is done at once.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
@@ -24,7 +24,7 @@ class PostingJobService : JobService() {
      * kills the process instead and never comes here.
      */
     override fun onStopJob(params: JobParameters): Boolean {
-        WorkHub.onStop(this, params)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) WorkHub.onStop(this, params)
         return false
     }
 }

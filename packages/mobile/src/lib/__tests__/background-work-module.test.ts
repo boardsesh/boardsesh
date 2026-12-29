@@ -1,28 +1,28 @@
 // The JS side of modules/background-work. A browser, iOS below 26, Android below 14 and binaries from before the
 // module must see no change at all: every call says no and nothing reaches a native side.
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+type Told = { id: number; reason?: string; action?: string };
 type Native = {
   isAvailable: () => boolean;
   canUseGpu: () => boolean;
   isRunning: () => boolean;
-  begin: (title: string, subtitle: string, ...onAndroid: [] | [string, number]) => Promise<number>;
-  update: (
-    fraction: number,
-    title: string | null,
-    subtitle: string | null,
-    ...onAndroid: [] | [number, number]
-  ) => void;
+  begin: (request: Record<string, unknown>) => Promise<number>;
+  update: (fraction: number, change: Record<string, unknown>) => void;
   end: (succeeded: boolean) => void;
-  addListener: (event: string, listener: (expired: { id: number }) => void) => { remove(): void };
+  flushed: (id: number) => void;
+  ensureDoneChannel?: (name: string) => void;
+  addListener: (event: string, listener: (told: Told) => void) => { remove(): void };
 };
 
 const phone = vi.hoisted(() => ({
   os: 'ios',
   native: null as Native | null,
   asked: [] as string[],
-  expire: null as ((expired: { id: number }) => void) | null,
+  listeners: new Map<string, (told: Told) => void>(),
+  expire: (told: Told) => phone.listeners.get('onExpired')?.(told),
   headless: new Map<string, () => (data: unknown) => Promise<void>>(),
 }));
 vi.mock('react-native', () => ({
@@ -51,8 +51,9 @@ const nativeOn = (canRun: boolean, gpu = true): Native => ({
   begin: vi.fn(async () => 1),
   update: vi.fn(),
   end: vi.fn(),
-  addListener: (_event, listener) => {
-    phone.expire = listener;
+  flushed: vi.fn(),
+  addListener: (event, listener) => {
+    phone.listeners.set(event, listener);
     return { remove: () => {} };
   },
 });
@@ -64,7 +65,7 @@ afterEach(() => {
   vi.resetModules();
   phone.native = null;
   phone.asked = [];
-  phone.expire = null;
+  phone.listeners.clear();
   phone.os = 'ios';
   phone.headless.clear();
 });
@@ -114,20 +115,25 @@ describe('keeping the app running', () => {
     expect(work.isAvailable()).toBe(true);
     expect(work.isRunning()).toBe(false);
     await expect(work.begin({ title: 'Posting to Boardsesh', subtitle: 'Uploading 1 of 3' })).resolves.toBe(true);
-    expect(native.begin).toHaveBeenCalledWith('Posting to Boardsesh', 'Uploading 1 of 3');
+    expect(native.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Posting to Boardsesh', subtitle: 'Uploading 1 of 3' }),
+    );
     expect([work.isRunning(), work.canUseGpu()]).toEqual([true, true]);
-    // iOS takes no bytes: its functions refuse extra arguments.
     work.update({ fraction: 0.4, subtitle: 'Uploading 1 of 3 · 40%', transfer: { total: 10, sent: 4 } });
-    expect(native.update).toHaveBeenCalledWith(0.4, null, 'Uploading 1 of 3 · 40%');
+    // The title it leaves out stays.
+    expect(native.update).toHaveBeenCalledWith(
+      0.4,
+      expect.objectContaining({ title: 'Posting to Boardsesh', subtitle: 'Uploading 1 of 3 · 40%' }),
+    );
     // An old task that ended late is not this one.
-    phone.expire?.({ id: 7 });
+    phone.expire({ id: 7 });
     expect([work.isRunning(), expired.mock.calls.length]).toEqual([true, 0]);
-    phone.expire?.({ id: 1 });
+    phone.expire({ id: 1, reason: 'system' });
     expect(work.isRunning()).toBe(false);
-    expect(expired).toHaveBeenCalledTimes(1);
+    expect(expired.mock.calls).toEqual([['system']]);
     expect(heard).toHaveBeenCalledTimes(2);
     // Said twice, it is still one stop.
-    phone.expire?.({ id: 1 });
+    phone.expire({ id: 1 });
     expect(expired).toHaveBeenCalledTimes(1);
     expect(heard).toHaveBeenCalledTimes(2);
     // Nothing more goes to a task that is over.
@@ -147,7 +153,7 @@ describe('keeping the app running', () => {
     work.onRunningChange(heard);
     work.onExpired(expired);
     const begun = work.begin({ title: 'a', subtitle: 'b' });
-    phone.expire?.({ id: 1 });
+    phone.expire({ id: 1 });
     handOver(1);
     await expect(begun).resolves.toBe(false);
     expect([work.isRunning(), work.canUseGpu()]).toEqual([false, false]);
@@ -175,7 +181,7 @@ describe('keeping the app running', () => {
     await expect(first).resolves.toBe(true);
     // While one runs, a new ask is answered with its number at once. The stop can overtake that answer.
     const again = work.begin({ title: 'a', subtitle: 'c' });
-    phone.expire?.({ id: 1 });
+    phone.expire({ id: 1 });
     answers.shift()?.(1);
     await expect(again).resolves.toBe(false);
     expect(work.isRunning()).toBe(false);
@@ -188,7 +194,7 @@ describe('keeping the app running', () => {
     const heard = vi.fn();
     work.onRunningChange(heard);
     native.begin = async () => {
-      phone.expire?.({ id: 3 });
+      phone.expire({ id: 3 });
       return 3;
     };
     native.isRunning = () => false;
@@ -238,16 +244,29 @@ describe('keeping the app running', () => {
       work.begin({
         title: 'Posting to Boardsesh',
         subtitle: 'Posting your video',
-        channel: 'Video posts',
+        channel: 'In progress',
+        tapUrl: 'com.boardsesh.app://my-attempts',
+        action: { kind: 'pause', label: 'Pause' },
         transfer: { total: null, sent: 0 },
       }),
     ).resolves.toBe(true);
-    expect(native.begin).toHaveBeenCalledWith('Posting to Boardsesh', 'Posting your video', 'Video posts', -1);
+    const card = {
+      title: 'Posting to Boardsesh',
+      subtitle: 'Posting your video',
+      tapUrl: 'com.boardsesh.app://my-attempts',
+      action: 'pause',
+      actionLabel: 'Pause',
+      channel: null,
+    };
+    expect(native.begin).toHaveBeenCalledWith({ ...card, channel: 'In progress', totalBytes: -1, sentBytes: 0 });
     work.update({ fraction: 0.5, transfer: { total: 1000, sent: 400 } });
-    work.update({ fraction: 0.6 });
+    work.update({ fraction: 0.6, action: null });
+    work.update({ fraction: 0.7, tapUrl: 'com.boardsesh.app://you' });
+    const withoutButton = { ...card, action: null, actionLabel: null, totalBytes: -1, sentBytes: -1 };
     expect(vi.mocked(native.update).mock.calls).toEqual([
-      [0.5, null, null, 1000, 400],
-      [0.6, null, null, -1, -1],
+      [0.5, { ...card, totalBytes: 1000, sentBytes: 400 }],
+      [0.6, withoutButton],
+      [0.7, { ...withoutButton, tapUrl: 'com.boardsesh.app://you' }],
     ]);
     // No GPU on Android, and none needed: the cut goes on while the job keeps the process.
     expect([work.isRunning(), work.canUseGpu(), work.keepsCutGoing()]).toEqual([true, false, true]);
@@ -265,7 +284,7 @@ describe('keeping the app running', () => {
     await work.begin({ title: 'a', subtitle: 'b' });
     const releasedAgain = vi.fn();
     void holdTimers?.()({}).then(releasedAgain);
-    phone.expire?.({ id: 1 });
+    phone.expire({ id: 1 });
     await vi.waitFor(() => expect(releasedAgain).toHaveBeenCalledTimes(1));
     expect(work.isRunning()).toBe(false);
   });
@@ -294,6 +313,80 @@ describe('keeping the app running', () => {
     const late = vi.fn();
     void holdTimers?.()({}).then(late);
     await vi.waitFor(() => expect(late).toHaveBeenCalledTimes(1));
+  });
+
+  it('lets every listener save before it tells the native side to go on, and only for the task that runs', async () => {
+    const native = nativeOn(true);
+    phone.native = native;
+    const work = await load();
+    const heard: string[] = [];
+    let saved = () => {};
+    work.onExpiring(() => {
+      throw new Error('disk');
+    });
+    work.onExpiring((reason) => {
+      heard.push(`saving: ${reason}`);
+      return new Promise<void>((resolve) => (saved = resolve));
+    });
+    work.onExpired((reason) => heard.push(`over: ${reason}`));
+    const expiring = phone.listeners.get('onExpiring');
+
+    // Stopped before JavaScript heard it was running: nothing to save, so the native side waits for nothing.
+    expiring?.({ id: 1, reason: 'system' });
+    await vi.waitFor(() => expect(native.flushed).toHaveBeenCalledWith(1));
+    expect(heard).toEqual([]);
+
+    native.begin = async () => 2;
+    await work.begin({ title: 'a', subtitle: 'b' });
+    expiring?.({ id: 2, reason: 'heat' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(native.flushed).toHaveBeenCalledTimes(1);
+    // Still running until the native side says it is over.
+    expect(work.isRunning()).toBe(true);
+    saved();
+    await vi.waitFor(() => expect(native.flushed).toHaveBeenLastCalledWith(2));
+    phone.expire({ id: 2, reason: 'heat' });
+    expect(heard).toEqual(['saving: heat', 'over: heat']);
+  });
+
+  it('only tells of a tap on the button of the task that runs, and ends nothing', async () => {
+    phone.os = 'android';
+    const native = nativeOn(true, false);
+    phone.native = native;
+    const work = await load();
+    const tapped = vi.fn();
+    const stopListening = work.onAction(tapped);
+    await work.begin({ title: 'a', subtitle: 'b', action: { kind: 'stop', label: 'Stop' } });
+    const tap = phone.listeners.get('onAction');
+    tap?.({ id: 7, action: 'stop' });
+    expect(tapped).not.toHaveBeenCalled();
+    tap?.({ id: 1, action: 'stop' });
+    expect(tapped.mock.calls).toEqual([['stop']]);
+    expect([work.isRunning(), vi.mocked(native.end).mock.calls.length]).toEqual([true, 0]);
+    stopListening();
+    tap?.({ id: 1, action: 'stop' });
+    expect(tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the channel for finished work where there is one, also with nothing running', async () => {
+    const without = await load();
+    without.ensureDoneChannel('Finished and failed');
+    vi.resetModules();
+    phone.os = 'android';
+    const native = { ...nativeOn(false, false), ensureDoneChannel: vi.fn() };
+    phone.native = native;
+    const work = await load();
+    work.ensureDoneChannel('Finished and failed');
+    expect(native.ensureDoneChannel).toHaveBeenCalledWith('Finished and failed');
+    // The native side makes the channel under this id.
+    const channels = readFileSync(
+      new URL(
+        '../../../modules/background-work/android/src/main/java/com/boardsesh/backgroundwork/WorkChannels.kt',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(channels).toContain(`"${work.DONE_CHANNEL_ID}"`);
   });
 
   it('registers no headless task on iOS, and keeps a cut going there only with the GPU', async () => {
