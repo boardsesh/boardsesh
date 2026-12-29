@@ -123,10 +123,10 @@ moment ago, and a copy that is made then goes on with the app away. Otherwise it
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |
-| running                                          | running              | `stop`            |
+| running                                          | running              | `pause`, `stop`   |
 | the phone is too hot                             | paused by heat       | `resume`, `stop`  |
 | the app was left without the card, Vision stopped, or it made room | paused by the system | `resume`, `stop`  |
-| the climber opened a video or chose a climb      | paused by the user   | `resume`, `stop`  |
+| the climber paused it, opened a video or chose a climb | paused by the user   | `resume`, `stop`  |
 | Stop                                             | stopped              | `retry`, `clear`  |
 | went through every video                         | done                 | `clear`           |
 
