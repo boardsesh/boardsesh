@@ -144,10 +144,22 @@ describe('poster sheet structure', () => {
     const kinds = sheetChildren(tree).map((child) =>
       typeof child.type === 'string' ? child.type : ((child.type as { name?: string }).name ?? 'component'),
     );
-    // The fixture has no logo, so: name, heading, pitch, QR, typed-URL block,
-    // footer block. A gym with a logo adds an <img> in front — the harness
+    // The fixture has no logo, so: name, heading, pitch, QR with its install
+    // line, typed-URL block, footer block. A gym with a logo adds an <img> in front — the harness
     // measures that case too, since the logo is 18 mm of the height budget.
-    expect(kinds).toEqual(['h1', 'p', 'p', 'GymPosterQr', 'div', 'div']);
+    expect(kinds).toEqual(['h1', 'p', 'p', 'div', 'div', 'div']);
+  });
+
+  it('tells a new climber to scan again, right under the code', async () => {
+    executeAuthenticatedGraphQL.mockResolvedValue({ gymBySlug: gymFixture({ slug: 'poster-rescan' }) });
+    const tree = (await renderPoster('poster-rescan')) as React.ReactElement;
+
+    const scanBlock = sheetChildren(tree).at(-3) as React.ReactElement<{ children: React.ReactNode }>;
+    const [code, line] = React.Children.toArray(scanBlock.props.children) as React.ReactElement<{
+      children?: unknown;
+    }>[];
+    expect((code.type as { name?: string }).name).toBe('GymPosterQr');
+    expect(line?.props.children).toBe('gymPage.poster.newToApp');
   });
 
   it('prints a clean, percent-encoded typed URL — no attribution params on the human line', async () => {

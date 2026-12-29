@@ -96,7 +96,8 @@
       "heading": "Get the app for this wall",
       "body": "Light up the boards at {{gymName}} from your phone and log every send.",
       "openInAppLead": "Already have the app?",
-      "openInApp": "Open in Boardsesh"
+      "openInApp": "Open in Boardsesh",
+      "newToApp": "New to Boardsesh? Get the app, then open this page again."
     },
     "noBoardsYet": "No boards listed here yet.",
     "explorePlaylists": "See what people are building",
@@ -143,7 +144,8 @@
       "compatibility": "Works with Kilter, Tension and MoonBoard.",
       "independence": "Boardsesh is an independent app. It is not affiliated with or endorsed by Aurora Climbing, Moon Climbing, or any board manufacturer.",
       "printAction": "Print this poster",
-      "backToGym": "Back to the gym page"
+      "backToGym": "Back to the gym page",
+      "newToApp": "New to Boardsesh? Get the app, then scan this code again."
     },
     "sprayWallsHeading": "Spraywalls",
     "sprayWallCount_one": "{{count}} Spraywall",
