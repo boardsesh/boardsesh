@@ -114,7 +114,7 @@ function stateOf({ phase, slots, landed, repeats }: ImportJob, goesOnLater: bool
     return { is: 'done', result };
   }
   return goesOnLater
-    ? { is: 'paused', by: 'system' }
+    ? { is: 'waiting', reason: 'app-open' }
     : { is: 'failed', reason: importFailedWords(failure), isRetryable: slots.some(canRetry) };
 }
 
@@ -122,7 +122,7 @@ function stateOf({ phase, slots, landed, repeats }: ImportJob, goesOnLater: bool
 export function videoImportFacts(job: ImportJob, goesOnLater: boolean, isIos: boolean) {
   const state = stateOf(job, goesOnLater);
   const isStill = job.phase === 'importing' && job.slots.some(({ state: at, slow }) => at !== 'failed' && slow);
-  const isOn = state.is === 'running' || state.is === 'paused';
+  const isOn = state.is === 'running' || state.is === 'waiting';
   return {
     kind: KIND,
     title: importWords('title', job.total),
@@ -168,7 +168,7 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
   };
 
   const actionsOf = (state: TaskState): RowActions => {
-    if (state.is === 'running' || state.is === 'paused') {
+    if (state.is === 'running' || state.is === 'waiting') {
       return { stop, open };
     }
     if (state.is === 'failed' && state.isRetryable) {

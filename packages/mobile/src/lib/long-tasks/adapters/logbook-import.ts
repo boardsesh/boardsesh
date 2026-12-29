@@ -59,7 +59,8 @@ function jobOf(row: LogbookImportStatus): ServerJob | null {
 export const logbookImportJobs: ServerJobKind = {
   kind: 'logbook-import',
   // The server says it with the logbook arrival push (`logbook_import_arrived`, docs/product/logbook-import-onboarding.md).
-  notifyOnDone: 'never',
+  // Nothing says that it failed.
+  notifyOnDone: 'failure-only',
   reads: {
     [LOGBOOK_IMPORTS_QUERY_KEY[0]]: ({ data }) => ({
       jobs: (data as readonly LogbookImportStatus[]).flatMap((row) => jobOf(row) ?? []),
