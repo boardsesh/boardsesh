@@ -1,15 +1,22 @@
 import type { Archive } from '../archive';
+import { newPass } from '../check-questions/queue';
+import type { CheckPass } from '../check-questions/types';
+import { isClimbers, weakest, type FiledBy } from '../filed-by';
 import type { ImportOwner, ImportProblem, Intake } from '../import-job-state';
 import type { SavedLink } from '../link-rows';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
+import type { Filings } from './filings';
+import type { Judge, Judged } from './judge';
 import { RunJournal, type StoredRun } from './journal';
 import {
   copiesIn,
   countOf,
   endOf,
+  isWorking,
   needsAccess,
   noProgress,
+  nothingFiled,
   type CountedPhase,
   type ImportRun,
   type PhaseCount,
@@ -62,6 +69,14 @@ export class RunRecord {
   cloud: CloudWatch | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
+  /** Null for as long as nothing may be filed: without a logbook that was read in full. */
+  judge: Judge | null = null;
+  /** What they skipped or left out of the questions. */
+  pass: CheckPass = newPass;
+  /** While it files, which it only does once at a time (`auto-file.ts`). */
+  filing: Promise<void> | null = null;
+  isFilingOwed = false;
+  private filings: Filings = new Map();
 
   constructor(
     readonly archive: Archive,
@@ -84,6 +99,7 @@ export class RunRecord {
       match: null,
       isReduced: false,
       isOffline: false,
+      filing: nothingFiled,
       sessionId: opened?.id ?? null,
       preset: preset ?? null,
     };
@@ -93,7 +109,7 @@ export class RunRecord {
   static from(
     archive: Archive,
     stored: StoredRun,
-    { videos, canGiveAccess }: { videos: readonly RunVideo[]; canGiveAccess: boolean },
+    { videos, canGiveAccess, filings }: { videos: readonly RunVideo[]; canGiveAccess: boolean; filings: Filings },
     onChange: () => void,
   ) {
     const { sessionId, preset } = stored;
@@ -101,6 +117,8 @@ export class RunRecord {
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
     record.isBegun = true;
     record.run = { ...record.run, ...stored, videos, copies: copiesIn(videos) };
+    record.filings = filings;
+    record.run = { ...record.run, filing: record.countFilings() };
     if (canGiveAccess) {
       record.askForAccess();
     }
@@ -137,6 +155,10 @@ export class RunRecord {
   /** In memory only. */
   show(patch: Partial<ImportRun>) {
     this.run = { ...this.run, ...patch, ...(patch.videos && { copies: copiesIn(patch.videos) }) };
+    const needsLook = this.run.match?.needLook.size ?? 0;
+    if (needsLook !== this.run.filing.needsLook) {
+      this.run = { ...this.run, filing: { ...this.run.filing, needsLook } };
+    }
     this.onChange();
   }
 
@@ -282,6 +304,60 @@ export class RunRecord {
     this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
     this.askForAccess();
+  }
+
+  private countFilings(beingRead = 0) {
+    const all = [...this.filings.values()];
+    const undone = all.filter(({ isUndone }) => isUndone).length;
+    const autoFiled = all.filter(({ by, isUndone }) => !isUndone && !isClimbers(by)).length;
+    return { autoFiled, undone, needsLook: this.run.match?.needLook.size ?? 0, beingRead };
+  }
+  isFiled(id: string) {
+    return this.filings.get(id)?.isUndone === false;
+  }
+  private setFiling(id: string, by: FiledBy, isUndone: boolean) {
+    this.filings = new Map(this.filings).set(id, { by, isUndone });
+    const place = this.run.videos.findIndex(({ clipId }) => clipId === id);
+    if (place >= 0) {
+      this.settle(place, { provenance: isUndone ? null : weakest(by) });
+    }
+  }
+  /** It is in the library, with the way back beside it. */
+  filed(id: string, by: FiledBy) {
+    this.setFiling(id, by, false);
+  }
+  /** What is sure now, of the videos of this run that are still in review (`mine`). Those that it filed stay sure. */
+  judged(
+    { match, context }: Judged,
+    { mine, sure, beingRead }: { mine: readonly string[]; sure: ReadonlySet<string>; beingRead: number },
+  ) {
+    const all = new Set([...[...this.filings.keys()].filter((id) => this.isFiled(id)), ...sure]);
+    const needLook = new Set(mine.filter((id) => !all.has(id)));
+    this.show({ match: { ...match, context, isLogbookKnown: true, sure: all, needLook } });
+    this.show({ filing: this.countFilings(beingRead) });
+  }
+  /** Back in review after Undo. */
+  tookBack(ids: readonly string[]) {
+    const mine = ids.filter((id) => this.filings.has(id));
+    for (const id of mine) {
+      const filing = this.filings.get(id);
+      if (filing) {
+        this.setFiling(id, filing.by, true);
+      }
+    }
+    const { match } = this.run;
+    if (match && mine.length) {
+      const sure = new Set([...match.sure].filter((id) => !mine.includes(id)));
+      this.show({ match: { ...match, sure, needLook: new Set([...match.needLook, ...mine]) } });
+    }
+    this.show({ filing: this.countFilings(this.run.filing.beingRead) });
+    this.endIfDone();
+  }
+  /** Where it stands can change after the work is done. */
+  endIfDone() {
+    if (!this.isOver && !isWorking(this.run.phase) && this.run.phase !== 'stopped') {
+      this.end();
+    }
   }
 
   replaceVideos(videos: readonly RunVideo[]) {

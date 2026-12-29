@@ -94,6 +94,25 @@ describe('the check of how videos end', () => {
     expect(checkedIds()).toEqual(['a', 'b']);
   });
 
+  it('says which video it has open, and none once it is through or stopped', async () => {
+    const open = () => ['a', 'b'].filter(endingScan.isBeingRead);
+    const first = held();
+    const second = held();
+    expect(open()).toEqual([]);
+    endingScan.look(archive, { clips });
+    const job = endingScan.start();
+    await vi.waitFor(() => expect(open()).toEqual(['a']));
+    first.resolve({});
+    await vi.waitFor(() => expect(open()).toEqual(['b']));
+    endingScan.stop();
+    expect(open()).toEqual([]);
+    second.resolve({});
+    await job;
+    held().resolve({});
+    await endingScan.start();
+    expect(open()).toEqual([]);
+  });
+
   it('does not tell anyone about a look that changed nothing', () => {
     held();
     endingScan.look(archive, { clips });

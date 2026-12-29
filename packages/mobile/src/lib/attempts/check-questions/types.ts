@@ -39,7 +39,10 @@ export type LogTakes = {
   status: LoggedTick['status'];
   /** No other video of it is in review or was ever filed. */
   isOnlyTake: boolean;
-  /** When the first send was filmed that is filed or that the climber pointed out. -Infinity when nobody knows. */
+  /**
+   * When the first send was filmed that is filed or that the climber pointed out. -Infinity when nobody knows. Missing
+   * while the climber confirmed none: a send that was filed on timing alone says nothing about a video from before it.
+   */
   firstSend?: number;
 };
 

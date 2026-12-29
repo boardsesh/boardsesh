@@ -2,6 +2,7 @@ import { coverTime, type VideoTrim } from '@boardsesh/video-edit';
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { foundName, linkOf, type CatalogDb } from './catalog';
+import type { FiledBy } from './filed-by';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
 import { bringAlong, isUndated, sessionItCameFrom } from './review-session';
@@ -31,6 +32,11 @@ export type ReviewClip = {
   sourceRevision?: number;
   /** Originals and separate turns need the climber's own answer, even after reopening the inbox. */
   needsConfirmation?: true;
+  /**
+   * The climber took it back after it was filed (`put-back.ts`). Neither a log nor what was said before that settles it
+   * any more, only an answer from after. Any climb and label that are written together take this away.
+   */
+  isPutBack?: true;
   durationMs: number;
   width: number;
   height: number;
@@ -47,9 +53,12 @@ export type ReviewSave = ReviewPatch & {
   playbackMs?: number;
   trimRevision?: number;
   checkFinishBeforePost?: true;
+  /** Left out when the climber saves it. */
+  filedBy?: FiledBy;
 };
-type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation'> & {
+type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation' | 'isPutBack'> & {
   isTurn?: number;
+  isPutBack?: number;
   project: string | null;
   link?: LinkState | null;
   copy?: string | null;
@@ -79,11 +88,14 @@ function checked(clip: ReviewClip): ReviewClip {
 }
 
 function decode(row: ReviewRow): ReviewClip {
-  const { link, copy, version, foundName: found, ...stored } = row;
+  const { link, copy, version, foundName: found, isPutBack, ...stored } = row;
   const project = row.project === null ? null : (JSON.parse(row.project) as AttemptProject);
   const clip = checked({ ...stored, project: project && found ? { ...project, climbName: found } : project });
   if (row.isTurn) {
     clip.needsConfirmation = true;
+  }
+  if (isPutBack) {
+    clip.isPutBack = true;
   }
   return link
     ? {
@@ -138,6 +150,8 @@ export type FiledLog = {
   firstSend?: number;
   /** There is an attempt too, whenever it was filmed. `attempts` only has those that can matter to the order. */
   hasTry?: true;
+  /** The climber never said that any of its sends is one. It was filed because no other video of the log was known. */
+  isSendUnconfirmed?: true;
 };
 
 /** Keep the latest send per log and dated attempts that could tie or follow a video still in review. */
@@ -148,15 +162,19 @@ export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, 
         AND NOT (${isUndated})))`,
     [],
   );
-  const logs = await db.getAllAsync<{ tick: string; firstSend: number | null; hasTry: number }>(
+  const logs = await db.getAllAsync<{ tick: string; firstSend: number | null; hasTry: number; isUnsure: number }>(
     `SELECT tick,MIN(CASE WHEN sent=1 THEN CASE WHEN ${isUndated} THEN 0 ELSE filmed END END) AS firstSend,
-      MIN(sent)=0 AS hasTry
+      MIN(sent)=0 AS hasTry,
+      MAX(sent=1 AND COALESCE(json_extract(payload,'$.filedBy.label'),'user')='user')=0 AS isUnsure
      FROM clips WHERE tick IS NOT NULL GROUP BY tick`,
     [],
   );
   const filed = new Map<string, Omit<FiledLog, 'attempts'> & { attempts?: Set<number> }>();
-  for (const { tick, firstSend, hasTry } of logs) {
-    filed.set(tick, { ...(firstSend !== null && { firstSend }), ...(hasTry && { hasTry: true }) });
+  for (const { tick, firstSend, hasTry, isUnsure } of logs) {
+    filed.set(tick, {
+      ...(firstSend !== null && { firstSend, ...(isUnsure && { isSendUnconfirmed: true }) }),
+      ...(hasTry && { hasTry: true }),
+    });
   }
   for (const { tick, filmed, sent } of rows) {
     const log = filed.get(tick) ?? {};
@@ -174,7 +192,8 @@ export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, 
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
     `SELECT ${columns},${linkOf('review')},(SELECT link FROM sources WHERE id=review.id) AS libraryLink,
-      EXISTS(SELECT 1 FROM review_turns WHERE id=review.id) AS isTurn,${foundName('project')}
+      EXISTS(SELECT 1 FROM review_turns WHERE id=review.id) AS isTurn,
+      EXISTS(SELECT 1 FROM review_put_back WHERE id=review.id) AS isPutBack,${foundName('project')}
      FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );
@@ -237,6 +256,21 @@ export async function editReview(db: CatalogDb, id: string, patch: ReviewPatch) 
   ]);
 }
 
+/** Asks Photos about the ones that get a trim, before the transaction. `fileReview` checks the version again inside it. */
+export async function lookAtTrimmed(
+  archive: Archive,
+  ids: readonly string[],
+  accepted?: ReadonlyMap<string, ReviewSave>,
+) {
+  const linked = ids.filter((id) => accepted?.get(id)?.trimRevision);
+  if (linked.length) {
+    const seen = await archive.links.look(linked);
+    if (linked.some((id) => !seen.has(id))) {
+      throw new VideoChanged();
+    }
+  }
+}
+
 /** Called inside the same transaction for every selected recording. The movie never moves. */
 export async function fileReview(archive: Archive, id: string, accepted?: ReviewSave) {
   const { catalog } = archive;
@@ -273,6 +307,7 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
     endMs: trim?.endMs ?? durationMs,
     coverMs: trim ? coverTime({ trim, coverAtMs: null }) : 0,
     postId: null,
+    ...(accepted?.filedBy && { filedBy: accepted.filedBy }),
   });
   await catalog.db.runAsync('DELETE FROM review WHERE id=?', [id]);
   await catalog.stage(attempt);

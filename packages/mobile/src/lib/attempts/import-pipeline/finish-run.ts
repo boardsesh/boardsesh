@@ -1,7 +1,9 @@
 import { notifyArchive } from '../changes';
 import { editReview, type ReviewClip } from '../review';
+import { fileSure } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
+import { climbersWord } from './judge';
 import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
 import type { RunRecord } from './run-record';
@@ -26,12 +28,18 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
 }
 
 async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>) {
-  const clips = await record.archive.reviewClips();
+  const { archive } = record;
+  // What this run filed already is still to be fetched.
+  const saved = await archive.run(() => archive.catalog.byIds([...landed].filter((id) => record.isFiled(id))));
+  const clips = [
+    ...(await archive.reviewClips()),
+    ...saved.map(({ id, link }) => ({ id, link, missing: link !== 'here' })),
+  ];
   const linked = clips.flatMap(({ id, link, missing }) => (link && !missing && landed.has(id) ? [id] : []));
   if (!linked.length) {
     return;
   }
-  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(record.archive), record.now.id, () => {
+  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(archive), record.now.id, () => {
     if (record.cloud) {
       showCloud(record, record.cloud);
     }
@@ -50,8 +58,6 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
   const { archive } = record;
   const { db } = archive.catalog;
   const written = new Set<string>();
-  const sure = new Set<string>();
-  const needLook = new Set<string>();
   await archive.run(async () => {
     await archive.transaction(async () => {
       for (const id of landed) {
@@ -62,9 +68,6 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
         if (answers && answers.project === null) {
           await editReview(db, id, { project: climb, outcome: answers.outcome ?? outcome });
           written.add(id);
-        }
-        if (answers) {
-          (answers.project === null || answers.outcome ? sure : needLook).add(id);
         }
       }
     });
@@ -77,7 +80,6 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
       ),
     );
   }
-  return unmatched({ isLogbookKnown: true, sure, needLook });
 }
 
 /** What a run does once nothing is copied any more. Called again whenever more came in or can be known. */
@@ -96,13 +98,27 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       record.enter('matching');
       record.count('matching', { done: 0, total: landed.size });
       const { session, now } = record;
+      // Nothing is filed by what was known before.
+      record.judge = null;
+      const inReview = new Set([...landed].filter((id) => !record.isFiled(id)));
+      if (now.preset) {
+        await applyPreset(record, landed, now.preset);
+      }
       const found = now.preset
-        ? { match: await applyPreset(record, landed, now.preset), isReduced: false, isOffline: false }
-        : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
+        ? { judge: climbersWord, match: null, isReduced: false, isOffline: false }
+        : await matchRun({ archive, ports: ports.match, ids: inReview, session, isWanted: isOurs });
       if (!isOurs() || !found) {
         return;
       }
-      record.show(found);
+      const { judge, match, isReduced, isOffline } = found;
+      record.judge = judge;
+      record.show({ isReduced, isOffline, ...(match && { match }) });
+      if (judge) {
+        await fileSure(record, ports);
+      }
+      if (!isOurs()) {
+        return;
+      }
       record.count('matching', { done: landed.size, total: landed.size });
     }
   } catch {
@@ -110,7 +126,8 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       return;
     }
     // The videos are in the library all the same, and wait there for a climb.
-    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook: landed });
+    const needLook = new Set([...landed].filter((id) => !record.isFiled(id)));
+    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
   }
   if (record.cloud) {

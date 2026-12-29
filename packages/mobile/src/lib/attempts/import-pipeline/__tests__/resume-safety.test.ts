@@ -71,9 +71,8 @@ describe('a preset after a restart', () => {
     await settle();
     expect(world.states()).toEqual(['landed', 'lost']);
     expect(world.run()?.match?.sure.has(other)).toBe(false);
-    const clips = await world.archive.reviewClips();
-    expect(clips.find(({ id }) => id === other)).toMatchObject({ project: null, outcome: null });
-    expect(clips.find(({ id }) => id !== other)).toMatchObject({ project: preset.climb, outcome: 'send' });
+    expect(await world.archive.reviewClips()).toMatchObject([{ id: other, project: null, outcome: null }]);
+    expect(world.saved()).toMatchObject([{ climbUuid: 'preset', outcome: 'send' }]);
   });
 
   it('leaves the climb and the label that they gave meanwhile', async () => {
@@ -89,7 +88,7 @@ describe('a preset after a restart', () => {
     world.restart();
     await world.pipeline.resume();
     await settle();
-    expect(await world.archive.reviewClips()).toMatchObject([{ project: preset.climb, outcome: 'try' }]);
+    expect(world.saved()).toMatchObject([{ id, climbUuid: 'preset', outcome: 'try' }]);
   });
 });
 

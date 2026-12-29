@@ -1,4 +1,5 @@
 import { parseCrop, type ClipCrop } from '@boardsesh/video-edit';
+import { readFiledBy, type FiledBy } from './filed-by';
 import type { LibraryItem } from './link-version';
 import type { ReviewSession } from './review-session';
 
@@ -49,6 +50,8 @@ export type Attempt = AttemptProject & {
   crop?: ClipCrop;
   /** An edit in their photos put the trim and the crop back to all of it, and they haven't looked at it since. */
   isResetByEdit?: true;
+  /** Who decided on its climb and label. An app from before it leaves it out, like the crop. */
+  filedBy?: FiledBy;
   /** Show this take before bulk posting. Only the importing phone knows about the prompt. */
   checkFinishBeforePost?: true;
   /** Plays without anything being fetched into Boardsesh. */
@@ -213,6 +216,7 @@ export function readClip(input: unknown): Clip {
       // One that can't be read is no reason to lose the video.
       const crop = parseCrop(clip.crop);
       const undated = readUndated(clip.undated);
+      const filedBy = readFiledBy(clip.filedBy);
       return {
         id,
         ...readProject(clip),
@@ -226,6 +230,7 @@ export function readClip(input: unknown): Clip {
         coverMs,
         ...(crop && { crop }),
         ...(clip.isResetByEdit === true && { isResetByEdit: true }),
+        ...(filedBy && { filedBy }),
         postId,
       };
     }

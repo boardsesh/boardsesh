@@ -63,16 +63,17 @@ describe('one import', () => {
     expect(world.storedRuns()).toMatchObject([{ phase: 'needs-look' }]);
   });
 
-  it('is ready when the logbook answers for all of them, and files nothing', async () => {
+  it('is ready when the logbook answers for all of them, and files them', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];
     await world.pipeline.start(linking(['one', 'two']));
     await settle();
     expect(world.run()).toMatchObject({ phase: 'ready', questions: [], match: { isLogbookKnown: true } });
     expect(world.run()?.match?.sure.size).toBe(2);
-    expect(await world.archive.reviewClips()).toMatchObject([
-      { project: null, outcome: null },
-      { project: null, outcome: null },
+    expect(await world.archive.reviewClips()).toEqual([]);
+    expect(world.saved()).toMatchObject([
+      { climbUuid: 'tall', outcome: 'try' },
+      { climbUuid: 'tall', outcome: 'try' },
     ]);
   });
 
@@ -82,7 +83,7 @@ describe('one import', () => {
     await world.pipeline.start(linking(['one', 'two']));
     await settle();
     expect(world.run()?.phase).toBe('needs-look');
-    expect(world.run()?.match?.needLook.size).toBe(1);
+    expect(world.run()?.match?.needLook.size).toBe(2);
   });
 
   it('goes on when a video fails, and takes it in when it is tried again', async () => {
@@ -218,14 +219,14 @@ describe('a climb that is known before', () => {
   };
   const preset = { climb, outcome: 'try' } as const;
 
-  it('skips the match and puts them on it', async () => {
+  it('skips the match and files them on it', async () => {
     const world = await aPhone();
     await world.pipeline.start(linking(['one', 'two']), { preset });
     await settle();
     expect(world.run()?.phase).toBe('ready');
     expect(world.readTicks).not.toHaveBeenCalled();
-    const onClimb = { project: climb, outcome: 'try' };
-    expect(await world.archive.reviewClips()).toMatchObject([onClimb, onClimb]);
+    const onClimb = { climbUuid: 'mine', angle: 35, outcome: 'try', filedBy: { climb: 'user', label: 'user' } };
+    expect(world.saved()).toMatchObject([onClimb, onClimb]);
     expect(world.storedVideos()).toMatchObject([{ provenance: 'user' }, { provenance: 'user' }]);
   });
 

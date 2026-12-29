@@ -4,12 +4,16 @@ import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
+import { fileSure } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
+import type { CheckPass } from '../check-questions/types';
+import { readFilings } from './filings';
 import { finishRun } from './finish-run';
 import { RunJournal } from './journal';
 import type { PipelinePorts } from './ports';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
+import { createUndo } from './undo';
 import {
   idsOf,
   isBringingIn,
@@ -94,8 +98,25 @@ export function createImportPipeline(ports: PipelinePorts) {
       put(null);
     } else if (live.now.waitingFor === 'logbook') {
       void carryOn(live, 'matching');
+    } else {
+      void fileAgain(live);
     }
   };
+
+  /** An answer, or what the check of the endings found, can have settled a video that waits. */
+  async function fileAgain(record: RunRecord) {
+    const { match, filing, phase } = record.now;
+    const isWaiting = !!match && match.needLook.size + filing.beingRead > 0;
+    // A run at work gets to it by itself, and one that is filing looks once more.
+    if (record.isRetired || !ports.isOn() || !(record.filing || (isWaiting && !isWorking(phase)))) {
+      return;
+    }
+    // What can't be read now is still there at the next change.
+    await fileSure(record, ports).catch(() => {});
+    if (live === record) {
+      record.endIfDone();
+    }
+  }
   function listen() {
     if (isListening) {
       return;
@@ -117,6 +138,7 @@ export function createImportPipeline(ports: PipelinePorts) {
       }
     });
     subscribeBridge(lookAgain);
+    ports.sendCheck.subscribe(() => live && void fileAgain(live));
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
@@ -210,6 +232,7 @@ export function createImportPipeline(ports: PipelinePorts) {
       return 'nothing';
     }
     const access = await ports.access().catch(() => null);
+    const filings = await readFilings(archive, stored.id);
     if (!archive.current()) {
       return 'nothing';
     }
@@ -220,7 +243,8 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
     const { reopen } = ports;
     const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
-    const record = RunRecord.from(archive, stored, { videos, canGiveAccess: access !== 'all' }, onChangeOf(stored.id));
+    const from = { videos, canGiveAccess: access !== 'all', filings };
+    const record = RunRecord.from(archive, stored, from, onChangeOf(stored.id));
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
     }
@@ -316,7 +340,27 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
   }
 
+  const undoing = createUndo({
+    library: () => (ports.isOn() ? ports.library() : null),
+    onUndone: (ids) => {
+      if (live) {
+        live.tookBack(ids);
+      } else {
+        // The app was closed since. The run comes back for the questions about them.
+        void resume();
+      }
+    },
+  });
+
   return {
+    ...undoing,
+    /** The pass of the questions, after every answer: a video they skipped or left out is not filed. */
+    setPass: (pass: CheckPass) => {
+      if (live) {
+        live.pass = pass;
+        void fileAgain(live);
+      }
+    },
     start,
     stop,
     resume,
