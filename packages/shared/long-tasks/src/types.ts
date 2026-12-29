@@ -98,6 +98,8 @@ export type TaskRecord = {
   readonly home: { readonly path: string; readonly params?: Readonly<Record<string, string>> };
   /** The engine taps the phone itself when this finishes, so the shared success tap stays quiet. */
   readonly ownsSuccessTap?: boolean;
+  /** Its own screen is open and says what went wrong, so no other screen warns about a failure. The list still has it. */
+  readonly ownsFailure?: boolean;
   /**
    * What `shouldNotify` may say with the climber away. `failure-only`: another notice, such as the server's push,
    * already says that it went well, but nothing says that it failed. `never` covers a failure too, for a task whose own

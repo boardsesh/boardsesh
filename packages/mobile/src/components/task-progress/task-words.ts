@@ -12,6 +12,7 @@ import {
   type Words,
 } from '@boardsesh/long-tasks';
 import { endingScanWords } from '../../lib/long-tasks/adapters/ending-scan-words';
+import { screenTaskWords } from '../../lib/long-tasks/adapters/screen-task-words';
 import { serverJobWords } from '../../lib/long-tasks/adapters/server-job-words';
 import { videoPostWords } from '../../lib/long-tasks/adapters/video-post-words';
 
@@ -24,7 +25,8 @@ function say(t: TFunction, words: Words, tVideo?: TFunction<'video'>): string {
     tVideo && words.namespace === 'video'
       ? (videoPostWords(tVideo, words) ?? endingScanWords(tVideo, words))
       : serverJobWords(t as unknown as TFunction<['common', 'settings', 'boards']>, words);
-  return own ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
+  const onScreen = own ?? screenTaskWords(t as unknown as TFunction<['common', 'settings', 'boards', 'video']>, words);
+  return onScreen ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
 }
 
 function sayPart(t: TFunction, part: StatusPart, tVideo?: TFunction<'video'>): string {

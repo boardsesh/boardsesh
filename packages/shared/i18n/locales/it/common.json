@@ -1694,6 +1694,11 @@
     "logbookImport": "Stiamo importando il tuo diario {{board}}",
     "findingHoldsOn": "Stiamo cercando le prese su {{wall}}",
     "findingHolds": "Stiamo cercando le prese sulla tua Spraywall",
-    "dataExport": "Stiamo preparando i tuoi dati {{board}}"
+    "dataExport": "Stiamo preparando i tuoi dati {{board}}",
+    "compareExport": "Stiamo creando il tuo video",
+    "reelExport": "Stiamo creando il tuo video per Instagram",
+    "findingTries": "Stiamo cercando le pause tra i tentativi",
+    "addingClips": "Stiamo aggiungendo le tue clip",
+    "photoUpload": "Stiamo caricando la foto della tua Spraywall"
   }
 }

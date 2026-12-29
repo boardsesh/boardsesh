@@ -51,6 +51,8 @@ type EditorStageProps = {
   notice?: ReactNode;
   /** A tap does this too. Nothing else on the page plays it, so a screen reader gets a button on the video. */
   onPlay: () => void;
+  /** The line that says how far it has played. Not on a page with a progress of its own. */
+  hasProgress?: boolean;
 } & StickerSightings;
 
 /** The copy for Instagram as it will be: upright, with the video in it and the stickers on it. */
@@ -78,6 +80,7 @@ function Stage({
   onPlay,
   onStickerShown,
   onStickerFailed,
+  hasProgress = true,
 }: EditorStageProps & { frame: Rect }) {
   const { t } = useTranslation('video');
   const cardId = cardOf(edit)?.id ?? null;
@@ -163,7 +166,9 @@ function Stage({
               onStickerFailed={onStickerFailed}
             />
           ) : null}
-          <StageProgress playhead={playhead} startMs={startMs - cardMs} endMs={edit.trim.endMs} />
+          {hasProgress ? (
+            <StageProgress playhead={playhead} startMs={startMs - cardMs} endMs={edit.trim.endMs} />
+          ) : null}
         </PostHogMaskView>
         {picked ? <StickerOutline id={picked.id} place={picked.content.place} stage={stage} /> : null}
       </View>

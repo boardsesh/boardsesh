@@ -1694,6 +1694,11 @@
     "logbookImport": "Importing your {{board}} logbook",
     "findingHoldsOn": "Finding holds on {{wall}}",
     "findingHolds": "Finding holds on your Spraywall",
-    "dataExport": "Getting your {{board}} data ready"
+    "dataExport": "Getting your {{board}} data ready",
+    "compareExport": "Making your video",
+    "reelExport": "Making your Instagram video",
+    "findingTries": "Looking for breaks between tries",
+    "addingClips": "Adding your clips",
+    "photoUpload": "Uploading your Spraywall photo"
   }
 }

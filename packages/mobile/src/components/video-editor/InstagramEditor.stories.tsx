@@ -28,12 +28,14 @@ const TARGET = videoPostTarget(
 /** The sticker that was used last time. */
 const STICKERS = [newSticker('board', { kind: 'board' })];
 
+const MAKING = { isSharing: true, percent: 42, problem: null, note: null };
+
 type EditorProps = StoryRenderControls &
-  Pick<InstagramEditorViewProps, 'opensOn'> & {
+  Pick<InstagramEditorViewProps, 'opensOn' | 'sharing'> & {
     savedClip?: { lengthMs: number; startMs?: number };
   };
 
-function Editor({ opensOn, onReady, onError, savedClip }: EditorProps) {
+function Editor({ opensOn, sharing, onReady, onError, savedClip }: EditorProps) {
   const { t } = useTranslation('video');
   const photos = useStoryPhotos(onError);
   const clipMs = savedClip?.lengthMs ?? CLIP_MS;
@@ -65,6 +67,7 @@ function Editor({ opensOn, onReady, onError, savedClip }: EditorProps) {
       tries={6}
       video={<StoryFootage photos={photos} shot={1} onDisplay={isThere} onError={onError} />}
       opensOn={opensOn}
+      sharing={sharing}
       onSheetPresented={isThere}
       onStickerShown={isThere}
       onStickerFailed={() => onError(new Error('A sticker was not drawn'))}
@@ -147,6 +150,7 @@ const stories: StoryModule = {
         <Editor {...controls} savedClip={{ lengthMs: 272_000, startMs: 86_100 }} />
       </NarrowPhone>
     )),
+    making: page('Making the copy', (controls) => <Editor {...controls} sharing={MAKING} />),
     add: editor('Add', { isAdding: true }),
     chosen: editor('A sticker is chosen', { chosen: 'board' }),
     narrow: editor('Ready to share at 375 points', undefined, true),
