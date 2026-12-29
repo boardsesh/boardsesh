@@ -209,7 +209,9 @@ export function createImportPipeline(ports: PipelinePorts) {
       return 'busy';
     }
     const { reopen } = ports;
-    const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
+    // With a limited selection, the phone says for each of them whether it is still in there.
+    const mayReload = reopen !== null && (access === 'all' || access === 'limited');
+    const { videos, reload, held } = planResume(stored, mayReload);
     const record = RunRecord.from(archive, stored, { videos, canGiveAccess: access !== 'all' }, onChangeOf(stored.id));
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));

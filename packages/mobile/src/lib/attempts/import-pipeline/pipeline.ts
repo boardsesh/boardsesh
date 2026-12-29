@@ -2,12 +2,14 @@ import { onlineManager } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { Paths } from 'expo-file-system';
 import { AppState } from 'react-native';
+import { videoIntake } from '../../../../modules/video-intake/src';
 import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { reserve } from '../import-job';
+import { reopenAssetsWith } from '../picked-copies';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
 import { createImportPipeline } from './engine';
@@ -37,9 +39,7 @@ export const importPipeline = createImportPipeline({
   roomLeft: () => Paths.availableDiskSpace - reserve,
   access: async () => (library ? library.access() : 'denied'),
   giveAccess: library ? async () => (await library.extend()).chosen : null,
-  // The phone's picker doesn't hand over ids yet, and nothing opens a video for copying by one. Until the native half
-  // is there, whatever had not landed when the app ended has to be picked again.
-  reopen: null,
+  reopen: reopenAssetsWith(videoIntake),
   cloud: cloudDownloads,
   match: {
     isOffline: () => !onlineManager.isOnline(),

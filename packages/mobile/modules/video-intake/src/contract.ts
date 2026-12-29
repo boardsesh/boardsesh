@@ -29,10 +29,26 @@ export type PickedVideoItem = {
   bytes?: number;
   takenMs?: number;
   durationMs?: number;
+  /**
+   * The library's own id, for `reopen`. Only on an iPhone, and only for a video that we may read there by now.
+   * Nobody is asked for access to get one. Keep it out of logs and crash reports.
+   */
+  assetId?: string;
 };
 
 /** In the order in which they were tapped. */
 export type VideoPick = { job: string; items: PickedVideoItem[] };
+
+/**
+ * - `access`: we may not read the library any more.
+ * - `gone`: it was deleted, or it left the limited selection. The phone doesn't tell these apart.
+ *
+ * One that is only in iCloud is no reason: `load` fetches it, and rejects with `offline` when it can't.
+ */
+export type NoReopenReason = 'access' | 'gone';
+export type ReopenedItem = { index: number } | { index: number; reason: NoReopenReason };
+/** One item for each id, in that order. */
+export type ReopenedVideos = { job: string; items: ReopenedItem[] };
 
 /** null is unknown. An iPhone never knows the bytes, and starts at about 0.01 before anything has moved. */
 export type VideoIntakeProgress = {
@@ -65,6 +81,12 @@ export type VideoIntake = {
    * day. Always null on an iPhone.
    */
   pending(owner: string): Promise<VideoPick | null>;
+  /**
+   * A job like the one of a pick, with the videos of an earlier one, by their `assetId`. Shows nothing, asks nothing,
+   * copies nothing yet, and works after a restart. Then `load`, `cancel` and `release` as usual. A video that goes
+   * away afterwards is `lost` in `load`. null where the phone can't: Android and iPhone binaries from before it.
+   */
+  reopen: ((assetIds: readonly string[]) => Promise<ReopenedVideos>) | null;
   /** At most four times a second for each item, and only when something moved. */
   addProgressListener(listener: (progress: VideoIntakeProgress) => void): { remove(): void };
 };

@@ -64,6 +64,28 @@ private final class SlowSource: @unchecked Sendable {
     }
 }
 
+/// Hands over what it is told to, like the phone's library.
+private final class Tap: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handlers: (moved: (Double) -> Void, piece: (Data) -> Void, ended: (Error?) -> Void)?
+    private var stops = 0
+    private let asked = DispatchSemaphore(value: 0)
+
+    func stream() -> MovieStream {
+        MovieStream(fileExtension: "mp4") { moved, piece, ended in
+            self.lock.withLock { self.handlers = (moved, piece, ended) }
+            self.asked.signal()
+            return { self.lock.withLock { self.stops += 1 } }
+        }
+    }
+
+    func waitUntilAsked() { precondition(asked.wait(timeout: .now() + 10) == .success, "never asked") }
+    func move(_ fraction: Double) { lock.withLock { handlers }?.moved(fraction) }
+    func give(_ text: String) { lock.withLock { handlers }?.piece(Data(text.utf8)) }
+    func end(_ error: Error? = nil) { lock.withLock { handlers }?.ended(error) }
+    var isStopped: Bool { lock.withLock { stops > 0 } }
+}
+
 @main
 enum VideoIntakeTests {
     private static let files = FileManager.default
@@ -343,6 +365,72 @@ enum VideoIntakeTests {
         loads.releaseAll()
     }
 
+    /// Videos of the library, which come in pieces and not from an item provider.
+    private static func streams(_ scratch: URL) throws {
+        let caches = scratch.appendingPathComponent("streams")
+        let intake = IntakeFiles(caches: caches, freeBytes: { _ in nil })
+        let steps = Steps()
+        let loads = IntakeLoads(files: intake, isOffline: { false }) { _, _, fraction in steps.add(fraction) }
+        let taps = [Tap(), Tap()]
+        let gone = StreamedSource(files: intake) { throw IntakeFailure.lost }
+        let job = loads.open(taps.map { tap in StreamedSource(files: intake) { tap.stream() } } + [gone])
+        let answers = Answers()
+
+        loads.load(job: job, index: 0, settle: answers.add)
+        taps[0].waitUntilAsked()
+        taps[0].move(0.5)
+        taps[0].give("first ")
+        taps[0].give("second")
+        precondition(answers.isEmpty && steps.all == [0.5], "\(steps.all)")
+        taps[0].end()
+        let loaded = video(answers.next())
+        precondition(try! String(contentsOf: loaded.url, encoding: .utf8) == "first second")
+        precondition(loaded.url.pathExtension == "mp4" && loaded.url.deletingLastPathComponent().lastPathComponent == job)
+        // Its own folder goes right after the answer.
+        Thread.sleep(forTimeInterval: 0.3)
+        precondition(contents(intake.root) == [job], "something was left behind")
+
+        // One that went away meanwhile. It holds up nothing else.
+        loads.load(job: job, index: 2, settle: answers.add)
+        precondition(failure(answers.next()) == .lost)
+
+        // Cut off, and complete the next time.
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("half")
+        taps[1].end(NSError(domain: PHPhotosErrorDomain, code: PHPhotosError.networkError.rawValue))
+        precondition(failure(answers.next()) == .offline)
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("whole")
+        taps[1].end()
+        precondition(video(answers.next()).bytes == 5)
+        precondition(!taps[1].isStopped)
+
+        // Stopped in the middle: the library is told, and late pieces go nowhere.
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("half")
+        loads.cancel(job: job)
+        precondition(failure(answers.next()) == .cancelled)
+        // The system passes a cancel on in its own time.
+        Thread.sleep(forTimeInterval: 0.3)
+        taps[1].give("late")
+        taps[1].end()
+        Thread.sleep(forTimeInterval: 0.3)
+        precondition(answers.isEmpty && taps[1].isStopped, "\(taps[1].isStopped)")
+        precondition(contents(intake.root) == [job], "\(contents(intake.root))")
+
+        // Nothing is asked for on a full phone.
+        let full = IntakeFiles(caches: caches, freeBytes: { _ in 499_999_999 })
+        let fullLoads = IntakeLoads(files: full) { _, _, _ in }
+        let fullJob = fullLoads.open([StreamedSource(files: full) { preconditionFailure("the reserve was used") }])
+        fullLoads.load(job: fullJob, index: 0, settle: answers.add)
+        precondition(failure(answers.next()) == .full)
+        loads.releaseAll()
+        precondition(contents(intake.root).isEmpty)
+    }
+
     static func main() throws {
         let scratch = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? files.removeItem(at: scratch) }
@@ -352,6 +440,7 @@ enum VideoIntakeTests {
         try loading(scratch)
         try cancelling(scratch)
         try progress(scratch)
-        print("Video intake throttle, errors, paths, loads, cancels and progress passed")
+        try streams(scratch)
+        print("Video intake throttle, errors, paths, loads, cancels, progress and streams passed")
     }
 }

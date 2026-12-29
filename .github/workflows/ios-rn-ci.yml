@@ -147,6 +147,7 @@ jobs:
             packages/mobile/modules/video-intake/ios/IntakeFailure.swift \
             packages/mobile/modules/video-intake/ios/IntakeFiles.swift \
             packages/mobile/modules/video-intake/ios/ProgressThrottle.swift \
+            packages/mobile/modules/video-intake/ios/IntakeSource.swift \
             packages/mobile/modules/video-intake/ios/IntakeLoads.swift \
             packages/mobile/modules/video-intake/ios/tests/VideoIntakeTests.swift \
             -o "$RUNNER_TEMP/video-intake-tests"
@@ -168,7 +169,9 @@ jobs:
             packages/mobile/modules/video-intake/ios/IntakeFailure.swift \
             packages/mobile/modules/video-intake/ios/IntakeFiles.swift \
             packages/mobile/modules/video-intake/ios/ProgressThrottle.swift \
+            packages/mobile/modules/video-intake/ios/IntakeSource.swift \
             packages/mobile/modules/video-intake/ios/LibraryVideos.swift \
+            packages/mobile/modules/video-intake/ios/LibraryCopies.swift \
             packages/mobile/modules/video-intake/ios/RealSpeed.swift \
             packages/mobile/modules/video-intake/ios/OpenVideos.swift \
             packages/mobile/modules/video-intake/ios/LibrarySaves.swift \

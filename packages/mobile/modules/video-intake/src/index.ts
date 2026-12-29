@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import {
   VideoIntakeError,
+  type ReopenedVideos,
   type VideoIntake,
   type VideoIntakeProgress,
   type VideoLoadErrorCode,
@@ -16,6 +17,8 @@ type VideoIntakeNativeModule = {
   cancel(job: string, index: number | null): Promise<void>;
   release(job: string): Promise<void>;
   pending(owner: string): Promise<VideoPick | null>;
+  /** Missing on Android, and in binaries from before it. */
+  reopen?(assetIds: readonly string[]): Promise<ReopenedVideos>;
   addListener(event: 'onVideoIntakeProgress', listener: (progress: VideoIntakeProgress) => void): { remove(): void };
 };
 
@@ -37,12 +40,14 @@ async function withCodesOnly<Answer, Code extends string>(
 }
 
 function overNative(native: VideoIntakeNativeModule): VideoIntake {
+  const reopen = native.reopen?.bind(native);
   return {
     pick: ({ owner, limit }) => withCodesOnly(native.pick(owner, limit), PICK_CODES, 'unavailable'),
     load: (job, index) => withCodesOnly(native.load(job, index), LOAD_CODES, 'unreadable'),
     cancel: (job, index) => withCodesOnly(native.cancel(job, index ?? null), PICK_CODES, 'unavailable'),
     release: (job) => withCodesOnly(native.release(job), PICK_CODES, 'unavailable'),
     pending: (owner) => withCodesOnly(native.pending(owner), PICK_CODES, 'unavailable'),
+    reopen: reopen ? (assetIds) => withCodesOnly(reopen(assetIds), PICK_CODES, 'unavailable') : null,
     addProgressListener: (listener) => native.addListener('onVideoIntakeProgress', listener),
   };
 }

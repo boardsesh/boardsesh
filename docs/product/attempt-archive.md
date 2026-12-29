@@ -166,12 +166,15 @@ With `preset: { climb, outcome }` matching is skipped and each new video of the 
 
 - Only a video that the journal names belongs to the run. One that landed just before the app ended, with no word of it in the journal, is `lost`: it is in the review all the same, and a new pick recognises it.
 - Linking: before the picker's answer is written, everything is `lost`.
-- Copying: what landed stays. The rest is copied again by asset id, with full access to Photos. Otherwise it is `lost`.
+- Copying: what landed stays. On an iPhone the rest is copied again by asset id, in the same order and under the same rules as the first time (`reopen` in `modules/video-intake`, `picked-copies.ts`). No picker opens and nobody is asked for access.
+  - The id is there when Boardsesh could already read that video in Photos as it was picked. Without access, or for a video outside the allowed selection, there is none, and the video is `lost`: pick it again.
+  - Access is looked at again. A video that was deleted or left the selection is `lost`, and the others go on. With access turned off all of them are.
+  - One that is only in iCloud is fetched. Without network it is `failed`, not `lost`, and can be tried again.
 - Questions: more than 50 copies are asked about again when they can still be copied. Access is asked for again unless they said no or gave access to everything meanwhile. "Not on mobile data" is asked again too.
 - iCloud: whatever is still not on the phone is asked for again.
 - Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
 
-Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
+`reopen` is null on Android, in a browser and in iPhone binaries from before it, so there copies that had not landed are `lost`. With access, most videos are linked and never copied, so this is for the few that the phone gives no link for. Nothing is copied while the app is closed.
 
 ### Reviewing likely sends on iPhone
 

@@ -100,6 +100,17 @@ describe('the picker that answers before it copies', () => {
     expect(shared.stop).toHaveBeenCalled();
   });
 
+  it('hands on the id that the phone has for a video', async () => {
+    native.pick.mockResolvedValue({ job: 'job', items: [{ index: 0 }, { index: 1, assetId: 'asset' }] });
+    expect((await openIntake('me', wanted))?.items.map(({ assetId }) => assetId)).toEqual([undefined, 'asset']);
+    library.access.mockResolvedValue('all');
+    links.take.mockResolvedValue([
+      { index: 0, saved: { id: 'new', isRepeat: false } },
+      { index: 1, reason: 'unsupported' },
+    ]);
+    expect((await openIntake('me', wanted, { kind: 'link' }))?.items).toMatchObject([{ assetId: 'asset' }]);
+  });
+
   it('counts the videos as soon as the picker closes, before it links or copies any', async () => {
     const onPicked = vi.fn();
     links.add.mockResolvedValue([]);

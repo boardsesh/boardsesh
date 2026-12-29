@@ -8,7 +8,11 @@ public final class VideoIntakeModule: Module {
     /// On the main thread only.
     private var jobs: Set<String> = []
 
-    private lazy var loads = IntakeLoads(files: IntakeFiles()) { [weak self] job, index, fraction in
+    private let files = IntakeFiles()
+    // The library answers on the thread that asks, and Expo's own is shared by every module.
+    private let work = DispatchQueue(label: "com.boardsesh.video-intake.work", qos: .userInitiated)
+
+    private lazy var loads = IntakeLoads(files: files) { [weak self] job, index, fraction in
         self?.sendEvent(progressEvent, ["job": job, "index": index, "fraction": fraction, "bytes": nil])
     }
 
@@ -51,6 +55,14 @@ public final class VideoIntakeModule: Module {
             nil
         }
 
+        AsyncFunction("reopen") { (ids: [String], promise: Promise) in
+            self.work.async {
+                let items = LibraryCopies.items(ids)
+                let job = self.loads.open(ids.map { LibraryCopies.source($0, files: self.files) })
+                promise.resolve(["job": job, "items": items] as [String: Any])
+            }
+        }
+
         OnDestroy {
             self.loads.releaseAll()
             let open = self.picker
@@ -77,12 +89,20 @@ public final class VideoIntakeModule: Module {
             self.picker = nil
             switch answer {
             case .chosen(let picked):
-                // An item provider knows no size, date or length before the file is there.
-                let items = picked.indices.map { ["index": $0] }
+                let ids = picked.map(\.id)
                 let job = self.loads.open(picked.map(\.provider))
                 self.jobs.insert(job)
-                PickedIds.shared.keep(picked.map(\.id), job: job)
-                promise.resolve(["job": job, "items": items] as [String: Any])
+                PickedIds.shared.keep(ids, job: job)
+                self.work.async {
+                    // The picker names every video, also those that we may not read.
+                    let readable = LibraryVideos.find(ids.compactMap { $0 })
+                    // An item provider knows no size, date or length before the file is there.
+                    let items = ids.enumerated().map { index, id -> [String: Any] in
+                        guard let id, readable[id] != nil else { return ["index": index] }
+                        return ["index": index, "assetId": id]
+                    }
+                    promise.resolve(["job": job, "items": items] as [String: Any])
+                }
             case .dismissed:
                 promise.resolve(nil)
             case .refused:

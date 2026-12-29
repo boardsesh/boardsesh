@@ -1,13 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { library } from '../../__tests__/linked-archive';
 import { stopImport } from '../../import-job';
+import { reopenAssetsWith } from '../../picked-copies';
 import { sessionItCameFrom } from '../../review-session';
 import { dropRuns, RunJournal } from '../journal';
 import type { PipelinePorts } from '../ports';
 import { resumableMs } from '../resume-plan';
-import { aPhone, copies, filmed, linking, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
+import {
+  aPhone,
+  copies,
+  filmed,
+  linking,
+  lookAtFile,
+  minute,
+  picks,
+  reopening as reopenedBy,
+  settle,
+  tick,
+} from './pipeline-phone';
 
+vi.mock('../../../../components/attempts/attempt-import', () => ({ discardCachedVideo: () => {} }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
@@ -19,6 +33,12 @@ afterEach(() => {
   stopImport();
   vi.useRealTimers();
 });
+
+/** The phone after a restart, over the app's own code. It can still give out `here`. */
+function reopening(here: readonly string[]) {
+  const phone = reopenedBy(here);
+  return { ...phone, reopen: reopenAssetsWith(phone.native) };
+}
 
 const without = [{}, {}, {}];
 const withAssets = without.map((_, index) => ({ assetId: `asset-${index}` }));
@@ -52,26 +72,31 @@ describe('after a restart', () => {
     });
   });
 
-  it('copies the rest again by the ids of the phone', async () => {
-    const again = copies(2);
-    const reopen = vi.fn(async () => again.intake);
-    const world = await endedInCopies(withAssets, { reopen });
-    expect(await world.pipeline.resume()).toBe('resumed');
-    await settle();
-    expect(reopen).toHaveBeenCalledExactlyOnceWith(world.archive, ['asset-1', 'asset-2']);
-    expect(world.run()?.phase).toBe('copying');
-    await again.land(0, { filmedMs: filmed + 1000 });
-    await again.land(1, { filmedMs: filmed + 2000 });
-    expect(world.run()?.phase).toBe('ready');
-    expect(world.storedVideos().map(({ state }) => state)).toEqual(['landed', 'landed', 'landed']);
-    const sessions = world.run()?.videos.map(({ clipId }) => sessionItCameFrom(clipId ?? ''));
-    expect(sessions).toEqual(['evening', 'evening', 'evening']);
-  });
+  it.each(['all', 'limited'] as const)(
+    'copies the rest again by the ids of the phone, with access: %s',
+    async (access) => {
+      const again = reopening(['asset-1', 'asset-2']);
+      const world = await endedInCopies(withAssets, { reopen: again.reopen, access: async () => access });
+      expect(await world.pipeline.resume()).toBe('resumed');
+      await settle();
+      expect(again.native.reopen).toHaveBeenCalledExactlyOnceWith(['asset-1', 'asset-2']);
+      expect(world.run()?.phase).toBe('copying');
+      await again.land(0, { filmedMs: filmed + 1000 });
+      await again.land(1, { filmedMs: filmed + 2000 });
+      expect(world.run()?.phase).toBe('ready');
+      expect(world.storedVideos().map(({ state }) => state)).toEqual(['landed', 'landed', 'landed']);
+      const sessions = world.run()?.videos.map(({ clipId }) => sessionItCameFrom(clipId ?? ''));
+      expect(sessions).toEqual(['evening', 'evening', 'evening']);
+    },
+  );
 
   it.each<[string, Partial<PipelinePorts>]>([
     ['this app has no way to', { reopen: null }],
-    ['Photos access is not full', { reopen: async () => copies(2).intake, access: async () => 'limited' }],
-    ['the phone does not have them', { reopen: async () => null }],
+    [
+      'Photos access was turned off',
+      { reopen: reopening(['asset-1', 'asset-2']).reopen, access: async () => 'denied' },
+    ],
+    ['the phone does not have them', { reopen: reopening([]).reopen }],
     ['the phone fails', { reopen: () => Promise.reject(new Error('no')) }],
   ])('says to pick copies again when %s', async (_, patch) => {
     const world = await endedInCopies(withAssets, patch);
@@ -82,6 +107,41 @@ describe('after a restart', () => {
     // What did come in is matched all the same.
     expect(world.run()?.phase).toBe('needs-look');
     expect(world.run()?.match?.sure.size).toBe(1);
+  });
+
+  it('copies what is still there in its own place, and says to pick the others again', async () => {
+    // Access went from everything to some of them, and the first of the two is not in the selection.
+    const again = reopening(['asset-2']);
+    const world = await endedInCopies(withAssets, { reopen: again.reopen, access: async () => 'limited' });
+    await world.pipeline.resume();
+    await settle();
+    expect(again.native.load.mock.calls).toEqual([['again', 1]]);
+    await again.land(1, { filmedMs: filmed + 2000 });
+    expect(world.states()).toEqual(['landed', 'lost', 'landed']);
+    expect(world.storedVideos().map(({ asset, state }) => [asset, state])).toEqual([
+      ['asset-0', 'landed'],
+      ['asset-1', 'lost'],
+      ['asset-2', 'landed'],
+    ]);
+    expect(world.run()?.phase).toBe('needs-look');
+  });
+
+  it('keeps the ids when it ends again in the middle, and does not ask for lost ones twice', async () => {
+    const first = reopening(['asset-1']);
+    const world = await endedInCopies(withAssets, { reopen: first.reopen });
+    await world.pipeline.resume();
+    await settle();
+    // An iCloud video that has no network yet can come later.
+    await first.fail(0, 'offline');
+    expect(world.states()).toEqual(['landed', 'failed', 'lost']);
+    const second = reopening(['asset-1', 'asset-2']);
+    world.restart({ reopen: second.reopen });
+    stopImport();
+    await world.pipeline.resume();
+    await settle();
+    expect(second.native.reopen).toHaveBeenCalledExactlyOnceWith(['asset-1']);
+    await second.land(0, { filmedMs: filmed + 1000 });
+    expect(world.states()).toEqual(['landed', 'landed', 'lost']);
   });
 
   it('does not guess about a copy that landed just before the journal could say so', async () => {
