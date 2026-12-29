@@ -99,6 +99,8 @@ export async function runSnapshotTransaction(
         db,
         { site, priority: 'background', deadlineMs, timeoutMs: OFFLINE_DB_BUSY_TIMEOUT_MS },
         async (remainingMs) => {
+          // Again once admitted: the hold may have ended while this waited in line.
+          assertImportMayContinue(guard);
           await applyBusyTimeout(txn, remainingMs);
           await txn.execAsync('BEGIN EXCLUSIVE');
           acquired = true;
