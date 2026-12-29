@@ -16,6 +16,10 @@ export function fakeNativeWork() {
     begin: vi.fn<NativeWork['begin']>(async () => phone.says),
     update: vi.fn<NativeWork['update']>(),
     end: vi.fn<NativeWork['end']>(),
+    // One keeper for every mode, running as soon as the request is answered with a yes.
+    keeperOf: () => 'running' as const,
+    onKeeperChange: () => () => {},
+    retry: vi.fn(),
     onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => add(expiring, listener),
     onExpired: (listener: (reason: ExpiredReason) => void) => add(expired, listener),
     onAction: (listener: (action: ActionKind) => void) => add(tapped, listener),
