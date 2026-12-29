@@ -30,7 +30,6 @@ const COPY = {
     done: 'Posted',
     downloading: 'Downloading · 42%',
     importingStatus: '3 of 12',
-    failed: "Didn't upload",
     stop: 'Stop download',
     stopPosting: 'Stop posting',
     pause: 'Pause posting',
@@ -59,7 +58,6 @@ const COPY = {
     done: 'Gepostet',
     downloading: 'Wird geladen · 42 %',
     importingStatus: '3 von 12',
-    failed: 'Nicht hochgeladen',
     stop: 'Download stoppen',
     stopPosting: 'Posten stoppen',
     pause: 'Posten pausieren',
@@ -163,7 +161,7 @@ export function activityRows(art: TaskStoryArt, language: TaskStoryLanguage = 'e
       },
     ],
     waiting: [byId('queued'), { ...byId('waiting'), status: copy.signal }],
-    attention: [{ ...byId('failed'), status: copy.failed }, byId('system')],
+    attention: [byId('failed'), byId('system')],
     finished: [byId('done')],
   };
 }

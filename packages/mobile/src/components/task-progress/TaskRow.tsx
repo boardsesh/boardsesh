@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
-import { ChromeIconButton } from '../ChromeIconButton';
+import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { Text } from '../Text';
@@ -26,7 +26,7 @@ export type TaskRowProps = {
   testID?: string;
 };
 
-/** From here a text action no longer fits beside the title, so it takes its own line. */
+/** From here nothing fits beside the title: the action takes its own line, or words break mid-way. */
 const STACKED_FONT_SCALE = 1.6;
 
 const ACTION_ICONS = { stop: 'stop.fill', pause: 'pause', resume: 'play.fill' } as const;
@@ -45,6 +45,7 @@ export const TaskRow = memo(function TaskRow({
   const { systemColors, brandColors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const look = taskStateLook(state);
+  const iconSlot = useChromeIconButtonSize('bare');
   const statusColor = state === 'failed' ? brandColors.error : systemColors.secondaryLabel;
 
   const actionElement = useMemo(() => {
@@ -65,7 +66,7 @@ export const TaskRow = memo(function TaskRow({
     }
     return <TextAction label={action.label} onPress={action.onPress} />;
   }, [action]);
-  const stacked = action !== undefined && !isIconAction(action.kind) && fontScale >= STACKED_FONT_SCALE;
+  const largeText = fontScale >= STACKED_FONT_SCALE;
 
   const artElement = useMemo(
     () => (
@@ -82,17 +83,22 @@ export const TaskRow = memo(function TaskRow({
       title={title}
       titleVariant="body"
       accessibilityLabel={`${title}. ${status}`}
-      accessory={stacked ? undefined : actionElement}
+      // A row with no action keeps an icon's width, so the bars end on one line.
+      accessory={largeText ? undefined : (actionElement ?? <View style={{ width: iconSlot }} />)}
       subtitle={
         <View style={styles.under}>
           <View style={styles.statusLine}>
-            {look.glyph ? <Icon name={look.glyph} size={13} color={statusColor} textVariant="subheadline" /> : null}
+            {look.glyph ? (
+              <View style={styles.glyph}>
+                <Icon name={look.glyph} size={13} color={statusColor} textVariant="subheadline" />
+              </View>
+            ) : null}
             <Text variant="subheadline" color={statusColor} style={styles.status}>
               {status}
             </Text>
           </View>
           <ProgressTrack progress={progress} tone={look.tone} accessibilityLabel={title} valueText={status} />
-          {stacked ? <View style={styles.stackedAction}>{actionElement}</View> : null}
+          {largeText && actionElement ? <View style={styles.stackedAction}>{actionElement}</View> : null}
         </View>
       }
     />
@@ -101,7 +107,8 @@ export const TaskRow = memo(function TaskRow({
 
 const styles = StyleSheet.create({
   under: { gap: spacing[1], alignSelf: 'stretch' },
-  statusLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[1] },
+  glyph: { paddingTop: 3 },
   status: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   stackedAction: { alignItems: 'flex-end', paddingTop: spacing[2] },
 });

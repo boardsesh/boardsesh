@@ -37,7 +37,7 @@ export const ActivityPill = memo(function ActivityPill({
       style={[
         styles.capsule,
         collapsed ? styles.collapsed : null,
-        { backgroundColor: systemColors.secondaryBackground, borderColor: systemColors.separator },
+        { backgroundColor: systemColors.tertiaryBackground, borderColor: systemColors.separator },
       ]}
     >
       <PressableSurface
