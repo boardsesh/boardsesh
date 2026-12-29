@@ -46,7 +46,15 @@ export type Progress =
       readonly phaseFraction: number | null;
     };
 
-export type WaitingReason = 'wifi' | 'signal' | 'climber-answer' | 'server' | 'storage' | 'ahead-in-line';
+export type WaitingReason =
+  | 'wifi'
+  | 'signal'
+  | 'climber-answer'
+  | 'server'
+  | 'storage'
+  | 'ahead-in-line'
+  /** It broke off with the app away and goes on by itself once the climber is back. Nothing for them to look at. */
+  | 'app-open';
 
 export type TaskState =
   | { readonly is: 'queued' }
@@ -90,8 +98,12 @@ export type TaskRecord = {
   readonly home: { readonly path: string; readonly params?: Readonly<Record<string, string>> };
   /** The engine taps the phone itself when this finishes, so the shared success tap stays quiet. */
   readonly ownsSuccessTap?: boolean;
-  /** `never` covers a failure too. */
-  readonly notifyOnDone: 'never' | 'when-away';
+  /**
+   * What `shouldNotify` may say with the climber away. `failure-only`: another notice, such as the server's push,
+   * already says that it went well, but nothing says that it failed. `never` covers a failure too, for a task whose own
+   * notice says both.
+   */
+  readonly notifyOnDone: 'never' | 'failure-only' | 'when-away';
   readonly createdAt: number;
   /** When this run first started working. A retry starts over. */
   readonly startedAt?: number;
