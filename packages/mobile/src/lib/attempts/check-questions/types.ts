@@ -107,6 +107,11 @@ export type QuestionType = {
   appliesTo: (video: CheckVideo, context: CheckContext) => boolean;
   question: (videos: readonly CheckVideo[], context: CheckContext) => CheckText;
   answers: (videos: readonly CheckVideo[], context: CheckContext) => readonly CheckAnswer[];
+  /**
+   * For a question about one video: the cards it competes with (`among`), and whether it goes before them because its
+   * answer can settle theirs. They trade places with each other only. Without this they go by filming time.
+   */
+  turn?: (video: CheckVideo) => { among: string; isFirst: boolean } | null;
   /** For each video of the card. */
   apply: (answer: CheckAnswer, video: CheckVideo) => CheckWrite;
 };

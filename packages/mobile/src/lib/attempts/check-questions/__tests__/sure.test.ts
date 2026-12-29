@@ -20,8 +20,41 @@ describe('the label of a send log', () => {
   it('asks about every take while nobody said which one is the send', () => {
     const queue = buildQueue(videos, context);
     expect(queue.sure).toEqual([]);
-    expect(cardIds(queue)).toEqual(['send-or-attempt:early', 'send-or-attempt:late']);
-    expect(queue.cards.map(({ answers }) => suggestedIn(answers))).toEqual(['try', 'send']);
+    expect(cardIds(queue)).toEqual(['send-or-attempt:late', 'send-or-attempt:early']);
+    expect(queue.cards.map(({ answers }) => suggestedIn(answers))).toEqual(['send', 'try']);
+  });
+
+  it('takes one tap on the first card for three videos of one log', () => {
+    const three = [film('a', 38), early, late];
+    const inReview = contextOf(three, { ticks: [log('c', 43)] });
+    const shown = buildQueue(three, inReview);
+    expect(cardIds(shown)).toEqual(['send-or-attempt:late', 'send-or-attempt:a', 'send-or-attempt:early']);
+    const answer = { cardId: shown.cards[0].id, answerId: 'send' };
+    const { queue } = nextQueue(shown, answer, three, inReview, newPass);
+    expect(queue).toMatchObject({ cards: [], sure: ['a', 'early', 'late'] });
+  });
+
+  it('moves the send only among the videos of its own log, and leaves the rest in filming order', () => {
+    const unlogged = { project: climb('other') };
+    const mixed = [
+      film('before', 30, unlogged),
+      early,
+      film('between', 41, unlogged),
+      late,
+      film('after', 50, unlogged),
+    ];
+    const later = [film('d1', 60), film('d2', 62)];
+    const all = [...mixed, ...later];
+    const inReview = contextOf(all, { ticks: [log('c', 43), log('d', 63)] });
+    expect(buildQueue(all, inReview).cards.flatMap(({ videoIds }) => videoIds)).toEqual([
+      'before',
+      'late',
+      'between',
+      'early',
+      'after',
+      'd2',
+      'd1',
+    ]);
   });
 
   it('still asks about the earlier take once the last one was an attempt, and calls it nothing', () => {

@@ -52,10 +52,10 @@ describe('an import of 12 videos with 8 logs', () => {
     const queue = buildQueue(videos, context);
     expect(cardIds(queue)).toEqual([
       'which-climb:no log 1',
-      'send-or-attempt:sent c 1',
       'send-or-attempt:sent c 2',
-      'send-or-attempt:flash before',
+      'send-or-attempt:sent c 1',
       'send-or-attempt:flash',
+      'send-or-attempt:flash before',
     ]);
     expect(queue.cards[0].videoIds).toEqual(['no log 1', 'no log 2']);
     expect(queue.sure).toEqual(['sent a', 'try b', 'sent e', 'sent f', 'try g', 'sent h']);

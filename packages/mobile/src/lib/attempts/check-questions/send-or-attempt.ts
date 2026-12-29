@@ -33,6 +33,11 @@ export const sendOrAttempt: QuestionType = {
       ...(suggested?.outcome === outcome ? { isSuggested: true, suggestedBy: suggested.by } : { isSuggested: false }),
     }));
   },
+  // Pointing out the send settles the attempts before it, so that one tap can be all that a log needs.
+  turn: (video) => {
+    const log = video.reading.project?.tickUuid;
+    return log ? { among: log, isFirst: suggestionFor(video)?.outcome === 'send' } : null;
+  },
   apply: ({ id }, { reading }) => ({
     kind: 'set-outcome',
     outcome: id === 'send' ? 'send' : 'try',

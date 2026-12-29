@@ -61,7 +61,10 @@ export function sureVideos(
     .map(({ reading }) => reading);
 }
 
-/** Questions about a group first, then those about one video, each in the order the videos were filmed. */
+/**
+ * Questions about a group first, then those about one video, each in the order the videos were filmed. Only where a
+ * type has a `turn` do its cards trade places.
+ */
 export function buildQueue(
   videos: readonly ReviewClip[],
   context: CheckContext,
@@ -85,11 +88,31 @@ export function buildQueue(
       asked[type.scope].set(id, { id, type, videos: [video] });
     }
   }
-  const cards = [...asked.group.values(), ...asked.video.values()].map((card) => cardOf(card, context));
+  const cards = [...asked.group.values(), ...inTurn([...asked.video.values()])].map((card) => cardOf(card, context));
   return { cards, ...places, pass };
 }
 
 type Asked = { id: string; type: QuestionType; videos: CheckVideo[] };
+
+/** Puts the cards that go first in the first of the places that they share with those they compete with. */
+function inTurn(cards: readonly Asked[]): Asked[] {
+  const places = new Map<string, { index: number; card: Asked; isFirst: boolean }[]>();
+  cards.forEach((card, index) => {
+    const turn = card.type.turn?.(card.videos[0]);
+    if (turn) {
+      const key = card.type.id + ':' + turn.among;
+      places.set(key, [...(places.get(key) ?? []), { index, card, isFirst: turn.isFirst }]);
+    }
+  });
+  const ordered = [...cards];
+  for (const shared of places.values()) {
+    const next = [...shared.filter(({ isFirst }) => isFirst), ...shared.filter(({ isFirst }) => !isFirst)];
+    shared.forEach(({ index }, place) => {
+      ordered[index] = next[place].card;
+    });
+  }
+  return ordered;
+}
 
 const cardOf = ({ id, type, videos }: Asked, context: CheckContext): CheckCard => ({
   id,
