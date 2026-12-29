@@ -18,9 +18,10 @@ import {
   type Readings,
   type Requested,
 } from './ending-scan-readings';
+import { newScanRun, type EndingScanRun, type ScanAsker, type ScanRunStatus } from './ending-scan-run';
 import type { ReviewClip } from './review';
 import { stopWhenAway } from './scan-away';
-import { readVideos, type ReadingTurn } from './scan-loop';
+import { readVideos, VisionStops, type ReadingTurn } from './scan-loop';
 import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
 import { scanRun } from './scan-run';
 import { whenPhoneIsFree } from './scan-waits';
@@ -30,30 +31,7 @@ import type { Archive } from './use-archive';
 
 export { REST_AFTER_MS } from './scan-waits';
 
-/**
- * How the run is doing. `set-aside`: the climber opened a video or did something else in the review. `interrupted`:
- * the app was left without the system keeping it running, Vision stopped, or the phone was needed for something else. All but `done` go on where they were.
- */
-export type ScanRunStatus = 'running' | 'cooling' | 'interrupted' | 'set-aside' | 'stopped' | 'done';
-
-/** Whose videos are checked. The review's check needs a tap. The one of an import starts by itself. */
-export type ScanAsker = 'review' | 'import';
-
-/** The last run, in numbers. Try again goes on with the same one. A check after a finished one is a new run. */
-export type EndingScanRun = {
-  id: string;
-  owner: string;
-  asker: ScanAsker;
-  status: ScanRunStatus;
-  checked: number;
-  total: number;
-  /** How many look like sends. */
-  likely: number;
-  startedAt: number;
-  /** When it last started or went on. */
-  resumedAt: number;
-  updatedAt: number;
-};
+export type { EndingScanRun, ScanAsker } from './ending-scan-run';
 
 export type EndingScanState = {
   archive: Archive | null;
@@ -85,9 +63,10 @@ export function createEndingScan() {
   let state = NOTHING;
   let videos = noVideos();
   let active: Active | null = null;
-  let runs = 0;
   /** Of an import: the climber has these open or had them, so they come last. */
   let last = new Set<string>();
+  /** Of an import too: nobody is asked before it tries a video again, so that has an end. */
+  let stops = new VisionStops();
   /** The import's check could not start or was set aside, and goes on once the review lets it. */
   let waitsForReview = false;
   let stopHearingArchive: (() => void) | null = null;
@@ -175,6 +154,7 @@ export function createEndingScan() {
     stopHearingArchive = null;
     videos = noVideos();
     last = new Set();
+    stops = new VisionStops();
     waitsForReview = false;
     lookup.forget();
     state = NOTHING;
@@ -191,6 +171,7 @@ export function createEndingScan() {
       view: () => viewOf(asker),
       // A tap is about the videos of that moment. An import checks whatever is in by the time it gets there.
       onlyThese: asker === 'review',
+      stops: asker === 'import' ? stops : null,
       onReading: (readingId) => show({ readingId }),
       keep: ({ id }, reading) => show({ readings: new Map(state.readings).set(id, reading), readingId: null }),
       onSettled: () => report(),
@@ -239,22 +220,6 @@ export function createEndingScan() {
     settle(askerNow());
   });
 
-  const newRun = (owner: string, asker: ScanAsker): EndingScanRun => {
-    const now = Date.now();
-    runs += 1;
-    const counts = { checked: 0, total: 0, likely: 0 };
-    return {
-      id: `${now}-${runs}`,
-      owner,
-      asker,
-      status: 'running',
-      ...counts,
-      startedAt: now,
-      resumedAt: now,
-      updatedAt: now,
-    };
-  };
-
   /**
    * For the review only from a tap: Find the sends, Suggest trims, Scan video or Try again, here or in the list of
    * tasks. Or to go on after making room. An import starts its own. `isByItself`: no tap came just before, so the
@@ -288,7 +253,7 @@ export function createEndingScan() {
         ? state.requested
         : new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]));
     const isSameRun = run && run.asker === asker && run.status !== 'done';
-    const current = isSameRun ? { ...run, resumedAt } : newRun(archive.owner, asker);
+    const current = isSameRun ? { ...run, resumedAt } : newScanRun(archive.owner, asker);
     const [next] = remaining;
     if (mustRest(asker) && next) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
@@ -423,6 +388,7 @@ export function createEndingScan() {
       }
       videos.import = null;
       last = new Set();
+      stops = new VisionStops();
       waitsForReview = false;
     },
     /** The climber's Stop. Save becomes available now, even if Photos or Vision takes longer to stop. */

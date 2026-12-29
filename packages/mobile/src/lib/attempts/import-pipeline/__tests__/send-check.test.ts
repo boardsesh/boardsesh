@@ -1,120 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../../modules/attempt-storage/src';
-import { phoneStorage } from '../../__tests__/linked-archive';
 import { notifyArchive } from '../../changes';
-import { createEndingScan } from '../../ending-scan-engine';
-import { stopImport } from '../../import-job';
 import { scanRun } from '../../scan-run';
-import { checkAgainMs, type CheckPorts } from '../send-check';
+import { checkAgainMs } from '../send-check';
 import { phasesOf } from '../state';
+import { anIPhone, closeCheckPhone, heat, openCheckPhone, reads } from './check-phone';
 import { aPhone, copies, filmed, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
 
-const appState = vi.hoisted(() => {
-  const listeners = new Set<(state: string) => void>();
-  return {
-    listeners,
-    currentState: 'active',
-    addEventListener: (_event: string, listener: (state: string) => void) => {
-      listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
-    },
-  };
-});
-vi.mock('react-native', () => ({ AppState: appState }));
+vi.mock('react-native', async () => ({ AppState: (await import('./app-state')).appState }));
 vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
 
 /** Contradicts a logged attempt, and supports a logged send. */
 const LIKE_A_SEND: EndingReading = { anchorMs: 8000, rank: 0.95 };
 
-const reads: { id: string; answer: (reading: EndingReading) => Promise<void> }[] = [];
-let isHot = false;
-beforeEach(() => {
-  vi.useFakeTimers({ now: filmed + 60 * minute });
-  reads.length = 0;
-  isHot = false;
-  appState.currentState = 'active';
-  phoneStorage.now = {
-    reserveEnding: () => 'token',
-    cancelEnding: vi.fn(),
-    endingNeedsCooling: () => isHot,
-    reviewEnding: (_token: string, _key: string, id: string) =>
-      new Promise((resolve) =>
-        reads.push({
-          id,
-          answer: async (reading) => {
-            resolve(reading);
-            await settle();
-          },
-        }),
-      ),
-  };
-});
-const scans: ReturnType<typeof createEndingScan>[] = [];
-afterEach(() => {
-  scans.splice(0).forEach((scan) => scan.forget());
-  stopImport();
-  vi.useRealTimers();
-});
-
-/** An iPhone, whose check and power mode the tests drive. */
-async function anIPhone() {
-  const power = { isLow: false, listeners: new Set<() => void>(), away: new Set<() => void>() };
-  const listenTo = (those: Set<() => void>) => (listener: () => void) => {
-    those.add(listener);
-    return () => {
-      those.delete(listener);
-    };
-  };
-  const aCheck = (): CheckPorts => {
-    const scan = createEndingScan();
-    scans.push(scan);
-    return {
-      scan,
-      isLowPower: async () => power.isLow,
-      subscribeLowPower: listenTo(power.listeners),
-      subscribeAway: listenTo(power.away),
-    };
-  };
-  const world = await aPhone({ check: aCheck() });
-  const clipIds = () => world.run()?.videos.map(({ clipId }) => clipId ?? '') ?? [];
-  return Object.assign(world, {
-    scan: () => scans[scans.length - 1],
-    clipIds,
-    check: () => world.run()?.check,
-    /** What is said about each video, in the order they were filmed. */
-    checks: () => clipIds().map((id) => world.run()?.check?.videos.get(id)),
-    go: async (state: 'active' | 'background') => {
-      world.app.isInFront = state === 'active';
-      appState.currentState = state;
-      appState.listeners.forEach((listener) => listener(state));
-      if (state === 'background') {
-        power.away.forEach((listener) => listener());
-        await settle();
-      } else {
-        await world.tell('front');
-      }
-    },
-    setLowPower: async (isLow: boolean) => {
-      power.isLow = isLow;
-      power.listeners.forEach((listener) => listener());
-      await settle();
-    },
-    /** The app starts again. */
-    relaunch: () => {
-      scans.splice(0).forEach((scan) => scan.forget());
-      reads.length = 0;
-      world.restart({ check: aCheck() });
-    },
-    /** Picks this many, and all of them land. */
-    bringIn: async (count: number, from = filmed) => {
-      const { intake, land } = copies(count);
-      await world.pipeline.start(picks(intake));
-      for (let index = 0; index < count; index += 1) {
-        await land(index, { filmedMs: from + index * 1000 });
-      }
-    },
-  });
-}
+beforeEach(openCheckPhone);
+afterEach(closeCheckPhone);
 
 describe('the check of an import', () => {
   it('starts by itself after the match is shown, and decides how the run ends', async () => {
@@ -217,12 +117,12 @@ describe('when it may read', () => {
 
   it('says that the phone cools down, and tries again after a while', async () => {
     const world = await anIPhone();
-    isHot = true;
+    heat.isHot = true;
     await world.bringIn(1);
     expect(world.run()).toMatchObject({ phase: 'checking', check: { hold: 'cooling' } });
     await vi.advanceTimersByTimeAsync(checkAgainMs);
     expect([world.check()?.hold, reads.length]).toEqual(['cooling', 0]);
-    isHot = false;
+    heat.isHot = false;
     await vi.advanceTimersByTimeAsync(checkAgainMs);
     expect([world.check()?.hold, reads.length]).toEqual([null, 1]);
     expect(scanRun.now()).toMatchObject({ isByItself: true });

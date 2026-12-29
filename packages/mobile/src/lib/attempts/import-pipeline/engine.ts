@@ -123,9 +123,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     });
     subscribeBridge(lookAgain);
     ports.check?.subscribeAway(() => {
-      if (live) {
-        live.isAfterTap = false;
-      }
+      live?.forgetTap();
     });
     ports.check?.subscribeLowPower(() => {
       const { check, phase } = live?.now ?? {};
@@ -151,6 +149,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     const record = new RunRecord(archive, { id, startedAt: Date.now() }, options, onChangeOf(id));
     // Backing out of the picker leaves the last run as it was.
     const before = live;
+    before?.forgetTap();
     const putBack = () => {
       if (closePicking === putBack) {
         closePicking = null;
@@ -294,7 +293,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!record?.archive.current() || !record.now.questions.some(({ about }) => about === reply.about)) {
       return;
     }
-    record.isAfterTap = true;
+    record.tapped();
     if (reply.about === 'mobile-data') {
       record.isDataRefused = reply.answer === 'wait';
       record.answered('mobile-data');
@@ -313,6 +312,9 @@ export function createImportPipeline(ports: PipelinePorts) {
       record.goWithoutAccess();
     } else {
       const chosen = await ports.giveAccess();
+      if (chosen.length) {
+        record.tapped();
+      }
       const saved = chosen.length ? await record.archive.links.add(chosen) : [];
       const added = saved.flatMap((one) => one ?? []);
       const { sessionId } = record.now;

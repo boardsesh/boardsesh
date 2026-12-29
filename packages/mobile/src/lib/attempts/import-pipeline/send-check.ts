@@ -6,6 +6,8 @@ import type { ImportCheck, PhaseCount, RunMatch, VideoCheck } from './state';
 
 /** How long a phone that is too hot, or whose Vision stopped, is left alone before the next try. */
 export const checkAgainMs = 60_000;
+/** After Vision stopped again on the same video. */
+const longestWaitMs = 4 * checkAgainMs;
 
 /** What the check of how videos end asks of the phone. Only iOS has one. */
 export type CheckPorts = {
@@ -50,7 +52,13 @@ export class SendCheck {
   private isStopped = false;
   private isStarting = false;
   private resolve: (() => void) | null = null;
-  private leaves: (() => void)[] = [];
+  private isClosed = false;
+  /** Until the run is over, whoever reads its videos: the climber can ask for more after the run ended. */
+  private readonly leaves: (() => void)[];
+  /** What was said last. */
+  private said: { readings: unknown; readingId: string | null } | null = null;
+  /** Vision's last stop, and how many there were without a video that was read in between. */
+  private stop = { ofRunAt: 0, done: 0, inARow: 0, againAt: 0 };
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -60,7 +68,36 @@ export class SendCheck {
     /** Whether a tap or a pick came just before. Asked once for each. */
     private readonly takeTap: () => boolean,
     private readonly onChange: () => void,
-  ) {}
+  ) {
+    this.leaves = [
+      phone.scan.subscribe(() => this.hear()),
+      app.subscribeFront(() => void this.start()),
+      app.subscribeLibrary(() => void this.readAgain().catch(() => {})),
+    ];
+  }
+
+  private hear() {
+    const { readings, readingId, archive } = this.phone.scan.state();
+    if (this.isClosed || !this.base) {
+      return;
+    }
+    if (archive !== this.archive) {
+      // It forgot these videos. What was said about them last stands.
+      this.leave();
+      return;
+    }
+    const isNew = this.said?.readings !== readings || this.said.readingId !== readingId;
+    if (this.resolve) {
+      this.decide();
+    } else if (isNew) {
+      this.tell();
+    }
+  }
+  private tell() {
+    const { readings, readingId } = this.phone.scan.state();
+    this.said = { readings, readingId };
+    this.onChange();
+  }
 
   /** Brings the match of these videos, and what was found about them before. */
   async look(ids: ReadonlySet<string>, match: RunMatch) {
@@ -73,9 +110,18 @@ export class SendCheck {
   private async read() {
     const { archive, base } = this;
     const clips = await archive.reviewClips();
-    if (base && archive.current()) {
+    // The run can be over by now, and another one can have brought its own.
+    if (base && !this.isClosed && archive.current()) {
       this.clips = clips.filter(({ id }) => this.ids.has(id));
       this.phone.scan.look(archive, { clips: byNeed(this.clips, base), outcomes: base.outcomes }, 'import');
+    }
+  }
+
+  /** An answer, an edit in Photos or a video that left the review. */
+  private async readAgain() {
+    await this.read();
+    if (!this.isClosed && this.base && !this.resolve) {
+      this.tell();
     }
   }
 
@@ -87,17 +133,13 @@ export class SendCheck {
   follow(): Promise<void> {
     this.leave();
     const { scan } = this.phone;
-    if (scan.state().run?.status === 'stopped') {
-      // Of an earlier check.
+    const { run } = scan.state();
+    if (run?.status === 'stopped' && run.asker === 'import') {
+      // Of an earlier check. One that the climber stopped in the review stays theirs.
       scan.clearRun();
     }
     return new Promise((resolve) => {
       this.resolve = resolve;
-      this.leaves = [
-        scan.subscribe(() => this.decide()),
-        this.app.subscribeFront(() => void this.start()),
-        this.app.subscribeLibrary(() => void this.read().catch(() => {})),
-      ];
       this.decide();
     });
   }
@@ -111,7 +153,7 @@ export class SendCheck {
       this.end();
     } else if (isRunning) {
       this.wait(null);
-    } else if (run?.status === 'stopped') {
+    } else if (run?.status === 'stopped' && run.asker === 'import') {
       this.isStopped = true;
       this.end();
     } else if (!this.app.isInFront()) {
@@ -121,11 +163,23 @@ export class SendCheck {
     } else if (run.status === 'cooling') {
       this.wait('cooling', checkAgainMs);
     } else if (run.status === 'interrupted') {
-      this.wait('busy', checkAgainMs);
+      this.wait('busy', this.untilNextTry(run.resumedAt));
     } else {
       // Set aside for the review, which says when it can go on.
       this.wait('busy');
     }
+  }
+
+  /** Twice as long after each stop in a row. The engine gives a video up after a few (`scan-loop.ts`). */
+  private untilNextTry(ofRunAt: number) {
+    const { done } = this.phone.scan.importView();
+    const { stop } = this;
+    if (stop.ofRunAt !== ofRunAt) {
+      const inARow = stop.done === done ? stop.inARow + 1 : 1;
+      const againAt = Date.now() + Math.min(longestWaitMs, checkAgainMs * 2 ** (inARow - 1));
+      this.stop = { ofRunAt, done, inARow, againAt };
+    }
+    return Math.max(0, this.stop.againAt - Date.now());
   }
 
   private wait(hold: ImportCheck['hold'], againAfterMs?: number) {
@@ -134,7 +188,7 @@ export class SendCheck {
     if (againAfterMs !== undefined) {
       this.timer = setTimeout(() => void this.start(), againAfterMs);
     }
-    this.onChange();
+    this.tell();
   }
 
   private async start() {
@@ -144,6 +198,8 @@ export class SendCheck {
     }
     this.isStarting = true;
     const isLow = await isLowPower().catch(() => false);
+    // So that the engine has nothing left to wait for, and starts for this run or not at all.
+    await scan.known();
     this.isStarting = false;
     if (!this.resolve || scan.state().isRunning) {
       return;
@@ -163,11 +219,9 @@ export class SendCheck {
     this.leave();
     this.wait(hold);
   }
-  /** Nothing is followed any more. Whoever waited goes on. */
+  /** Starts nothing any more. Whoever waited goes on. */
   private leave() {
     clearTimeout(this.timer);
-    this.leaves.forEach((stop) => stop());
-    this.leaves = [];
     const { resolve } = this;
     this.resolve = null;
     resolve?.();
@@ -178,7 +232,7 @@ export class SendCheck {
   }
 
   now(): ImportCheck {
-    const { checked, targets, hints } = this.phone.scan.importView();
+    const { checked, targets, hints, remaining } = this.phone.scan.importView();
     const { readingId } = this.phone.scan.state();
     const stateOf = (id: string): VideoCheck => {
       if (id === readingId) {
@@ -189,7 +243,21 @@ export class SendCheck {
       }
       return checked.skipped.has(id) ? 'skipped' : 'waiting';
     };
-    return { hold: this.hold, videos: new Map(targets.map(({ id }) => [id, stateOf(id)])), hints };
+    return {
+      // They can have read the rest from the review.
+      hold: remaining.length ? this.hold : null,
+      videos: new Map(targets.map(({ id }) => [id, stateOf(id)])),
+      hints,
+      withdrawn: this.withdrawn(),
+    };
+  }
+  private withdrawn(): ReadonlySet<string> {
+    const { base, clips, ids } = this;
+    if (!base?.isLogbookKnown) {
+      return new Set();
+    }
+    const now = this.match();
+    return new Set([...divide(clips, ids, base).sure].filter((id) => now?.needLook.has(id)));
   }
   count(): PhaseCount {
     const { done, targets } = this.phone.scan.importView();
@@ -207,6 +275,8 @@ export class SendCheck {
 
   /** Stops the check too. */
   close() {
+    this.isClosed = true;
+    this.leaves.forEach((stop) => stop());
     this.leave();
     this.phone.scan.dropImport(this.archive);
   }

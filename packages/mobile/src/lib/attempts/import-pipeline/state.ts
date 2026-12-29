@@ -95,7 +95,7 @@ export type ImportCheck = {
    * Why nothing is read now:
    * - `away`: it only starts with the app in front.
    * - `cooling`: the phone is too hot. It tries again by itself.
-   * - `busy`: something else needs the phone, such as the camera or the player of the review.
+   * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
    * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
    */
   hold: 'away' | 'cooling' | 'busy' | 'low-power' | null;
@@ -103,6 +103,12 @@ export type ImportCheck = {
   videos: ReadonlyMap<string, VideoCheck>;
   /** What it found, next to what the logbook says. */
   hints: ReadonlyMap<string, Ending>;
+  /**
+   * The logbook alone makes these sure, and a reading speaks against that. They are in `match.needLook` and not in
+   * `match.sure`, also when they were sure in an earlier snapshot. A later reading or the climber's answer takes them
+   * out again. Without the videos that left the review.
+   */
+  withdrawn: ReadonlySet<string>;
 };
 export type PhaseCount = { done: number; total: number };
 export type CountedPhase = Exclude<WorkPhase, 'picking'>;

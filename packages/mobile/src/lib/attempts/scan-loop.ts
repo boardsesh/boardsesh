@@ -14,11 +14,30 @@ export type ReadingTurn = {
   leaveVideo?: () => void;
 };
 
+const versionOf = ({ id, sourceRevision }: ReviewClip) => `${id}/${sourceRevision}`;
+
+/** How often Vision may stop in the middle of one video before that video is left alone. */
+export const VISION_TRIES = 3;
+
+/** Counts them per version of a video, over all the times that the check goes on. */
+export class VisionStops {
+  private readonly counts = new Map<string, number>();
+
+  /** Whether it was one too many. */
+  isLastOf(clip: ReviewClip) {
+    const count = (this.counts.get(versionOf(clip)) ?? 0) + 1;
+    this.counts.set(versionOf(clip), count);
+    return count >= VISION_TRIES;
+  }
+}
+
 type LoopIO = {
   /** What is known by now, and what is left in the order to read it. */
   view: () => ScanView;
   /** Only the videos that are left now. Otherwise also those that come in meanwhile. */
   onlyThese: boolean;
+  /** Null when a tap starts every try. */
+  stops: VisionStops | null;
   /** Null after one that says nothing. */
   onReading: (id: string | null) => void;
   /** The end of reading this one. */
@@ -26,13 +45,11 @@ type LoopIO = {
   onSettled: () => void;
 };
 
-const versionOf = ({ id, sourceRevision }: ReviewClip) => `${id}/${sourceRevision}`;
-
 /** Goes through the videos one at a time. Resolves with how the run ended, or null when somebody else ended it. */
 export async function readVideos(
   archive: Archive,
   mine: ReadingTurn,
-  { view, onlyThese, onReading, keep, onSettled }: LoopIO,
+  { view, onlyThese, stops, onReading, keep, onSettled }: LoopIO,
 ): Promise<'done' | 'cooling' | 'interrupted' | null> {
   const { signal } = mine.controller;
   const mayGoOn = () => !signal.aborted && archive.current() && mayScan();
@@ -63,12 +80,19 @@ export async function readVideos(
       continue;
     }
     tried.add(versionOf(current));
-    if (reading === 'cooling' || reading === 'moved') {
-      const status = reading === 'cooling' ? 'cooling' : 'interrupted';
-      keep(current, pausedReading(current, status, checked));
-      return status;
+    if (reading === 'cooling') {
+      keep(current, pausedReading(current, 'cooling', checked));
+      return 'cooling';
     }
-    const settled = settledReading(current, reading, checked);
+    let settled =
+      reading === 'moved' ? pausedReading(current, 'interrupted', checked) : settledReading(current, reading, checked);
+    if (settled.state === 'interrupted' && stops?.isLastOf(current)) {
+      // It was never read to the end, so it can't confirm what the logbook says. A tap still tries it again.
+      settled = { ...settled, state: 'skipped', issue: 'unknown', awaitingRead: true };
+    } else if (reading === 'moved') {
+      keep(current, settled);
+      return 'interrupted';
+    }
     keep(current, settled);
     // A pause has nothing new to say, so only this is kept. The next video doesn't wait for it.
     void keepReading(archive, current.id, settled);

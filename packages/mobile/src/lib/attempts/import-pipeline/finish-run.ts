@@ -8,6 +8,14 @@ import type { RunRecord } from './run-record';
 import { SendCheck } from './send-check';
 import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion, type RunMatch } from './state';
 
+/** Something changed about a run that had ended, so it can end another way now. */
+function endAgain(record: RunRecord) {
+  const { phase } = record.now;
+  if (!isWorking(phase) && phase !== 'checking' && phase !== 'stopped') {
+    record.end();
+  }
+}
+
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
 function showCloud(record: RunRecord, cloud: CloudWatch) {
   record.count('fetching-cloud', cloud.count());
@@ -21,9 +29,7 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
   const others = questions.filter(({ about }) => about !== 'mobile-data');
   const question: PipelineQuestion[] = held ? [{ about: 'mobile-data', count: held }] : [];
   record.show({ questions: [...others, ...question] });
-  if (!isWorking(phase) && phase !== 'checking' && phase !== 'stopped') {
-    record.end();
-  }
+  endAgain(record);
 }
 
 async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>) {
@@ -86,11 +92,7 @@ async function lookAtSends(record: RunRecord, ports: PipelinePorts, landed: Read
   if (!ports.check) {
     return null;
   }
-  const takeTap = () => {
-    const { isAfterTap } = record;
-    record.isAfterTap = false;
-    return isAfterTap;
-  };
+  const takeTap = () => record.takeTap();
   const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, takeTap, () => {
     if (!record.isRetired) {
       record.show({
@@ -98,6 +100,7 @@ async function lookAtSends(record: RunRecord, ports: PipelinePorts, landed: Read
         match: check.match(),
         progress: { ...record.now.progress, checking: check.count() },
       });
+      endAgain(record);
     }
   }));
   await check.look(landed, match);

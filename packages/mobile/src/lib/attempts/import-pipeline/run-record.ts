@@ -20,6 +20,9 @@ import {
   type StartOptions,
 } from './state';
 
+/** How long after a pick or an answer the check still starts because of it. */
+export const tapCountsMs = 5_000;
+
 const video = (state: RunVideo['state'], over: Partial<RunVideo> = {}): RunVideo => ({
   state,
   clipId: null,
@@ -62,8 +65,7 @@ export class RunRecord {
   held: HeldCopies | null = null;
   cloud: CloudWatch | null = null;
   check: SendCheck | null = null;
-  /** They picked or answered, and the app was in front since. Only then the system may be asked for its card. */
-  isAfterTap = false;
+  private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
 
@@ -163,13 +165,28 @@ export class RunRecord {
     }
   }
 
+  /** They picked or answered something for this run just now. */
+  tapped() {
+    this.tappedAt = Date.now();
+  }
+  /** The app was left since. */
+  forgetTap() {
+    this.tappedAt = null;
+  }
+  /** Whether that was a moment ago. Only then the system may be asked for its card, and once for each tap. */
+  takeTap() {
+    const { tappedAt } = this;
+    this.tappedAt = null;
+    return tappedAt !== null && Date.now() - tappedAt <= tapCountsMs;
+  }
+
   /** The picker closed with this many. */
   begin(picked: number) {
     if (this.isBegun || this.isOver || !picked) {
       return;
     }
     this.isBegun = true;
-    this.isAfterTap = true;
+    this.tapped();
     this.show({
       phase: 'linking',
       picked,
