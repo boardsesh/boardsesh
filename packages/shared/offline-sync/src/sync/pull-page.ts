@@ -36,6 +36,9 @@ export async function upsertDocuments(
   // commit overhead by 10 while giving the drainer no meaningful extra window —
   // it can interleave between pages either way.
   let committed = false;
+  // The COMMIT is the wrapper's and so outside the guard, on purpose. It follows
+  // the guard's last check directly, and it is one short write: the page and its
+  // cursor are both in, or neither is.
   try {
     await runPullWrite(
       db,

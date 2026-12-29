@@ -584,8 +584,9 @@ There is no `ANALYZE`. So a second size of a layout, a repair and an import that
 (`deferToForeground`). The row in Long tasks is "paused by the system" for now.
 
 An import commits at most `SNAPSHOT_IMPORT_HELD_BATCH_ROWS` (500) rows at a time while it is held, and 5,000 as ever in
-front. The slowest phone measured writes 2,798 rows a second, so that is 180 ms at worst instead of 1.8 seconds. The size
-is read before each batch.
+front. The size is read before each batch. This is the fallback behind the interrupt described below. The slowest phone
+measured writes 2,798 rows a second, so 180 ms instead of 1.8 seconds, but that was with the app in front. A held batch
+has not been measured yet and can be slower.
 
 A cycle that skipped a board ends as `interrupted`, so it does not move `lastSyncedAt`, and the next foreground
 picks the board up. Sign-out, an account wipe and removing the board all beat a hold. A transfer that fails
@@ -601,7 +602,9 @@ hold both are `isBackgrounded()`. The drainer reads `isBackgrounded()` directly.
    fire again, so the release has to.
 2. No new fetch, page or import transaction starts. A page on the wire is dropped and its cursor stays put.
 3. The transaction in progress rolls back. `stopWithHold` (`db/stop-with-hold.ts`) interrupts the statement that runs
-   (`interruptSync`) and lets nothing after it through but `ROLLBACK`, not even the `COMMIT`. A page's cursor and an
+   (`interruptSync`), again every 25 ms until it is over, because SQLite ignores an interrupt while no statement has
+   begun. Nothing after it gets through but `ROLLBACK`, and no new `COMMIT`. Android may hold JS timers back while the
+   app is away, and then only the first interrupt is sent. A page's cursor and an
    import's checkpoints are in that transaction, so the next cycle does the same rows again. An import ends with
    `SnapshotYieldedError`: no retry budget spent, the downloaded file kept. The last batch commits its checkpoints and
    marker together, so an import that got that far stays imported.
@@ -613,8 +616,9 @@ Only a board that lost its hold in the background during this cycle stops in the
 is known to be about to suspend.
 
 `Offline Board Download Completed` and `Offline Board Download Failed` carry `backgroundHeld: true` when the
-board ran in the background under a hold in that cycle, and Failed carries `holdExpired: true` when the end of
-the hold is what stopped it, also when it ended because the next step waits for the app. Both are absent otherwise.
+board ran in the background under a hold in that cycle. Failed also says what ended the hold and so stopped it:
+`holdExpired: true` when the system ended the task, `deferredToForeground: true` when the engine let go itself because
+the next step waits for the app. Never both, and all of them are absent otherwise.
 
 ### Keeping the screen awake during a download (#4310)
 

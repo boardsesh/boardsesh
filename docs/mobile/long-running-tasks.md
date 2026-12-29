@@ -335,7 +335,8 @@ Each kind has one source of its own on the shared card (`background-work/shared-
    More work that comes in meanwhile keeps the same card.
 
 `automatic` work never asks for the card and never joins it. `summarizeTasks` leaves it out as well,
-but for one that needs a look: work that failed is always counted, whoever started it. An automatic board download says
+but for one that needs a look: that is counted, whoever started it, and also apart in `automaticNeedsLookCount`. The
+activity sheet shows it. The Home tab takes it off, because a warning there is only about what the climber asked for. An automatic board download says
 "waiting for the server" instead of failed, because the sync tries it again.
 
 **What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started

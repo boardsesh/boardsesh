@@ -135,8 +135,9 @@ import {
 import {
   captureHoldMark,
   deferToForeground,
-  hasHoldExpired,
   hasLostHold,
+  holdEndTelemetry,
+  howHoldEnded,
   isHeldInBackground,
   isBackgrounded,
   isOutsideHold,
@@ -1579,10 +1580,9 @@ async function runBootstrapPhase(params: {
   /**
    * Did this board lose its hold while the app is in the background? The OS is
    * about to suspend, so an import must stop between batches. Never true for a
-   * board no hold covered this cycle: an import that started in the foreground
-   * runs on in the background, as it always has.
+   * board no hold covered this cycle: an import begun in front runs on, as ever.
    */
-  const holdLapsed = (scopeKey: string): boolean => shouldYield(scopeKey) && hasHoldExpired(holdMark, scopeKey);
+  const holdLapsed = (scopeKey: string): boolean => shouldYield(scopeKey) && howHoldEnded(holdMark, scopeKey) !== null;
 
   /**
    * The subset of `teardownVerdict` a WRITE must respect: a sign-out, a global
@@ -3418,7 +3418,7 @@ export function pullSync(
   let holdMark = captureHoldMark();
   const holdTelemetry = (scopeKey: string, reason?: SnapshotBootstrapFailureReason): BackgroundHoldTelemetry => ({
     ...(wasHeldInBackground(holdMark, scopeKey) ? { backgroundHeld: true } : {}),
-    ...(reason === 'aborted-background' && hasHoldExpired(holdMark, scopeKey) ? { holdExpired: true } : {}),
+    ...(reason === 'aborted-background' ? holdEndTelemetry(holdMark, scopeKey) : {}),
   });
   const cycleOptions = capturedOptions
     ? {

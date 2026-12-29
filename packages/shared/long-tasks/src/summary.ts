@@ -12,10 +12,16 @@ export type TaskSummary = {
    */
   readonly serverRunningCount: number;
   readonly serverWaitingCount: number;
+  /** Everything that needs a look, whoever started it. */
   readonly needsLookCount: number;
-  /** How many of those the climber stopped. No surface warns about these: it was their own tap. */
+  /** How many of the climber's own they stopped. No surface warns about these: it was their own tap. */
   readonly stoppedCount: number;
-  /** The state that most needs the climber, of all these tasks. Null with none. */
+  /**
+   * Those of `needsLookCount` that nobody asked for. The activity sheet shows them. The Home tab must not warn about
+   * them, so it takes them off: `needsLookCount - automaticNeedsLookCount`.
+   */
+  readonly automaticNeedsLookCount: number;
+  /** The state that most needs the climber, of the tasks they asked for. Null with none. */
   readonly worst: TaskState['is'] | null;
   /**
    * The mean of the running and waiting tasks that know how far they are, 99 at most. Null when none does. Server tasks
@@ -31,6 +37,7 @@ export const EMPTY_SUMMARY: TaskSummary = {
   serverWaitingCount: 0,
   needsLookCount: 0,
   stoppedCount: 0,
+  automaticNeedsLookCount: 0,
   worst: null,
   percent: null,
 };
@@ -49,18 +56,20 @@ const rankOf = (state: TaskState) =>
 
 /**
  * Automatic work isn't counted as something the climber has going, because nobody asked for it. One that needs a look is
- * counted all the same: work that fails must not do so unseen, whoever started it.
+ * counted all the same, and counted apart: work that fails must not do so unseen, but it is no warning about their own.
  */
 export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const counts = { running: 0, waiting: 0, 'needs-look': 0, finished: 0 };
   const server = { running: 0, waiting: 0 };
+  let automaticNeedsLookCount = 0;
   let worst: TaskState | null = null;
   let stoppedCount = 0;
   const local: (number | null)[] = [];
   const remote: (number | null)[] = [];
   for (const { state, progress, tier, origin } of records) {
     const section = taskSection(state);
-    if (origin === 'automatic' && section !== 'needs-look') {
+    if (origin === 'automatic') {
+      automaticNeedsLookCount += section === 'needs-look' ? 1 : 0;
       continue;
     }
     counts[section] += 1;
@@ -78,8 +87,9 @@ export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
     waitingCount: counts.waiting,
     serverRunningCount: server.running,
     serverWaitingCount: server.waiting,
-    needsLookCount: counts['needs-look'],
     stoppedCount,
+    needsLookCount: counts['needs-look'] + automaticNeedsLookCount,
+    automaticNeedsLookCount,
     worst: worst?.is ?? null,
     percent: meanPercent(local.length > 0 ? local : remote),
   };
