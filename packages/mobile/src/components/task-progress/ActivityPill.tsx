@@ -7,36 +7,27 @@ import { Icon } from '../Icon';
 import { LargeContentViewer } from '../LargeContentViewer';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
-import { ProgressRing } from './ProgressRing';
-import type { TaskProgress, TaskState } from './types';
 
 export type ActivityPillProps = {
+  /** "1 video didn't post", "2 things need a look". */
   title: string;
-  state: TaskState;
-  progress: TaskProgress;
-  /** Ring only. */
-  collapsed?: boolean;
+  /** Opens the Activity sheet. */
   onPress: () => void;
+  /** Hidden until the next new failure; the host owns that memory. */
   onHide: () => void;
   hideLabel: string;
 };
 
-/** Global surface candidate B: a hideable capsule floating above the MiniPlayer. */
-export const ActivityPill = memo(function ActivityPill({
-  title,
-  state,
-  progress,
-  collapsed = false,
-  onPress,
-  onHide,
-  hideLabel,
-}: ActivityPillProps) {
-  const { systemColors } = useTheme();
+/**
+ * Floats above the MiniPlayer only when a task stopped or failed. Running work
+ * never shows here: it lives in Home's "Running now" row.
+ */
+export const ActivityPill = memo(function ActivityPill({ title, onPress, onHide, hideLabel }: ActivityPillProps) {
+  const { systemColors, brandColors } = useTheme();
   return (
     <View
       style={[
         styles.capsule,
-        collapsed ? styles.collapsed : null,
         { backgroundColor: systemColors.tertiaryBackground, borderColor: systemColors.separator },
       ]}
     >
@@ -45,36 +36,32 @@ export const ActivityPill = memo(function ActivityPill({
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={title}
-        style={collapsed ? styles.ringOnly : styles.body}
+        style={styles.body}
       >
         <LargeContentViewer title={title} onActivate={onPress}>
           <View style={styles.bodyRow}>
-            <ProgressRing size={28} state={state} progress={progress} accessibilityLabel={title} />
-            {collapsed ? null : (
-              <Text
-                variant="subheadline"
-                emphasized
-                numberOfLines={2}
-                maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
-                style={styles.title}
-              >
-                {title}
-              </Text>
-            )}
+            <Icon name="warning" size={20} color={brandColors.error} maxFontSizeMultiplier={1} />
+            <Text
+              variant="subheadline"
+              emphasized
+              numberOfLines={2}
+              maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
+              style={styles.title}
+            >
+              {title}
+            </Text>
           </View>
         </LargeContentViewer>
       </PressableSurface>
-      {collapsed ? null : (
-        <PressableSurface
-          onPress={onHide}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={hideLabel}
-          style={styles.hide}
-        >
-          <Icon name="close" size={16} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
-        </PressableSurface>
-      )}
+      <PressableSurface
+        onPress={onHide}
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={hideLabel}
+        style={styles.hide}
+      >
+        <Icon name="close" size={16} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
+      </PressableSurface>
     </View>
   );
 });
@@ -88,12 +75,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: borderRadius.full,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingStart: spacing[3],
+    paddingStart: spacing[4],
     ...shadows.md,
   },
-  collapsed: { alignSelf: 'flex-end', width: 48, justifyContent: 'center', paddingStart: 0 },
   body: { flexShrink: 1, justifyContent: 'center', minHeight: 44 },
-  ringOnly: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   bodyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   hide: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

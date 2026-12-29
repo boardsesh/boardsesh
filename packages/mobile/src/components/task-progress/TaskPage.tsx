@@ -5,7 +5,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { ProgressTrack } from './ProgressTrack';
-import { taskStateLook } from './task-state-look';
+import { progressAccessibilityValue, taskStateLook } from './task-state-look';
 import type { TaskProgress, TaskState } from './types';
 
 export type TaskPageProps = {
@@ -28,20 +28,31 @@ export const TaskPage = memo(function TaskPage({ hero, headline, state, progress
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing[4] }]}>
       <View style={[styles.hero, { backgroundColor: systemColors.tertiaryFill }]}>{hero}</View>
       <View style={styles.status}>
-        <Text variant="title3" emphasized accessibilityRole="header" accessibilityLiveRegion="polite">
-          {headline}
-        </Text>
-        <ProgressTrack
-          progress={progress}
-          tone={taskStateLook(state).tone}
+        <View
+          accessible
+          accessibilityRole="progressbar"
           accessibilityLabel={headline}
-          valueText={number}
-        />
-        {number ? (
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.number}>
-            {number}
-          </Text>
-        ) : null}
+          accessibilityValue={progressAccessibilityValue(progress, number)}
+          accessibilityLiveRegion="polite"
+          style={styles.status}
+        >
+          <View style={styles.headline}>
+            <Text variant="title3" emphasized style={styles.title}>
+              {headline}
+            </Text>
+            {number ? (
+              <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.number}>
+                {number}
+              </Text>
+            ) : null}
+          </View>
+          <ProgressTrack
+            decorative
+            progress={progress}
+            tone={taskStateLook(state).tone}
+            accessibilityLabel={headline}
+          />
+        </View>
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {sentence}
         </Text>
@@ -62,5 +73,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   status: { gap: spacing[2] },
-  number: { textAlign: 'right', fontVariant: ['tabular-nums'] },
+  // Wraps rather than truncates: at the largest type the number takes the next line, still trailing.
+  headline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[3] },
+  title: { flexShrink: 1 },
+  number: { marginStart: 'auto', fontVariant: ['tabular-nums'] },
 });

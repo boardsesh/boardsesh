@@ -46,10 +46,9 @@ function Completion({ frozen, ...controls }: StoryRenderControls & { frozen: boo
             state={isDone ? 'done' : 'running'}
             progress={isDone ? 1 : tick / STEPS}
             art={art.still(0)}
-            ring
             action={
               isDone
-                ? { kind: 'open', label: 'Watch', onPress: noop }
+                ? { kind: 'open', label: 'Watch video', onPress: noop }
                 : { kind: 'pause', label: 'Pause posting', onPress: noop }
             }
           />

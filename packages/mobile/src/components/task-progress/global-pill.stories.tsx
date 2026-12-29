@@ -10,12 +10,12 @@ import { Text } from '../Text';
 import { GlobalPillStack } from '../../dev/fixtures/task-progress-pill-stack';
 
 /** The real tab bar and Home behind, with stand-ins for what floats above the bar. */
-function OnHome({ collapsed, ...controls }: StoryRenderControls & { collapsed: boolean }) {
+function OnHome({ failure, ...controls }: StoryRenderControls & { failure: string | null }) {
   const bottom = useStoryBottomInset();
   return (
     <View style={styles.fill}>
       <HomeStory {...controls} />
-      <GlobalPillStack collapsed={collapsed} bottom={bottom} />
+      <GlobalPillStack failure={failure} bottom={bottom} />
     </View>
   );
 }
@@ -45,25 +45,25 @@ function Narrow() {
             </View>
           ))}
         </View>
-        <GlobalPillStack collapsed={false} bottom={TAB_BAR} />
+        <GlobalPillStack failure="2 things need a look" bottom={TAB_BAR} />
       </View>
     </NarrowPhone>
   );
 }
 
-const onHome = (name: string, collapsed: boolean) => ({
+const onHome = (name: string, failure: string | null) => ({
   name,
   layout: 'fullscreen' as const,
   tab: 'home' as const,
   readiness: 'explicit' as const,
-  render: (controls: StoryRenderControls) => <OnHome {...controls} collapsed={collapsed} />,
+  render: (controls: StoryRenderControls) => <OnHome {...controls} failure={failure} />,
 });
 
 const stories: StoryModule = {
   title: 'Task progress / Global: pill',
   stories: {
-    expanded: onHome('Pill above the MiniPlayer', false),
-    collapsed: onHome('Collapsed to the ring', true),
+    failure: onHome('A video did not post', "1 video didn't post"),
+    none: onHome('Nothing failed: no pill', null),
     narrow: { name: '375 pt worst case', layout: 'fullscreen', render: () => <Narrow /> },
   },
 };

@@ -15,6 +15,7 @@ import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useTheme } from '../../providers/theme-provider';
 import { springs, timing } from '../../theme/animations';
 import { Icon } from '../Icon';
+import { useProgressRailColor } from './ProgressTrack';
 import { taskStateLook } from './task-state-look';
 import type { TaskProgress, TaskState } from './types';
 
@@ -45,6 +46,7 @@ export const ProgressRing = memo(function ProgressRing({
 }: ProgressRingProps) {
   const { systemColors, brandColors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const railColor = useProgressRailColor();
   const { glyph, tone } = taskStateLook(state);
   const stroke = size === 28 ? 3 : 2.5;
   const radius = (size - stroke) / 2;
@@ -115,14 +117,7 @@ export const ProgressRing = memo(function ProgressRing({
     >
       <Animated.View style={turnStyle}>
         <Svg width={size} height={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={systemColors.tertiaryFill}
-            strokeWidth={stroke}
-            fill="none"
-          />
+          <Circle cx={size / 2} cy={size / 2} r={radius} stroke={railColor} strokeWidth={stroke} fill="none" />
           {share > 0 ? (
             <AnimatedCircle
               cx={size / 2}
