@@ -59,21 +59,21 @@ const leave = () => {
   leaves = [];
 };
 
+const counts = { owner: OWNER, asker: 'review' as const, checked: 1, total: 3, likely: 0, startedAt: 1, resumedAt: 1 };
 /** The check of how videos end, which a test moves. */
 function fakeScan() {
   const listeners = new Set<() => void>();
-  let run: { id: string; status: ScanRunStatus } | null = null;
+  let run: { id: string; status: ScanRunStatus; updatedAt: number } | null = null;
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
   };
   return {
     isOnCard: false,
-    run: () =>
-      run && { ...run, owner: OWNER, checked: 1, total: 3, likely: 0, startedAt: 1, resumedAt: 1, updatedAt: 1 },
+    run: () => run && { ...run, ...counts },
     subscribe,
     say: (id: string, status: ScanRunStatus) => {
-      run = { id, status };
+      run = { id, status, updatedAt: 1 };
       listeners.forEach((listener) => listener());
     },
   };

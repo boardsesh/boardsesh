@@ -1014,7 +1014,7 @@
     "saveNone": "保存",
     "saveHint": "保存到「你的视频」",
     "saveNoneHint": "请先选择线路，再选“完攀”或“尝试”。",
-    "scanningSave": "检查结束后即可保存。",
+    "scanningSave": "正在检查的视频会留到下次保存。",
     "confirm": "确认",
     "change": "更改",
     "changeClimb": "更改线路",

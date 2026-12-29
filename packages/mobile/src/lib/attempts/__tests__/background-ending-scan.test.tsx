@@ -169,7 +169,7 @@ describe('checking how videos end with the app away', () => {
       initialProps: { owner: archive, enabled: true },
     });
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     const { archive: owner } = photos();
@@ -191,7 +191,7 @@ describe('checking how videos end with the app away', () => {
     openVideo.mockReturnValueOnce({ opened: pending.promise, release });
     const { result, rerender } = mount();
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     act(() => phone.go('background'));
@@ -246,7 +246,7 @@ describe('checking how videos end with the app away', () => {
       .mockResolvedValueOnce({ device: 1 } as EndingReading);
     const { result } = renderHook(() => useEndingScan(archive, clips, true));
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     expect(seen.progress.at(-1)).toEqual({ checked: 0, total: 2 });
@@ -268,7 +268,7 @@ describe('checking how videos end with the app away', () => {
     native.reviewEnding.mockReturnValueOnce(reading.promise);
     const { result } = renderHook(() => useEndingScan(archive, clips, true));
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     act(() => phone.go('background'));
@@ -293,7 +293,7 @@ describe('checking how videos end with the app away', () => {
     expect(native.reviewEnding).not.toHaveBeenCalled();
     phone.currentState = 'active';
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     act(() => phone.go('background'));
@@ -314,7 +314,7 @@ describe('checking how videos end with the app away', () => {
     native.reviewEnding.mockReturnValueOnce(reading.promise);
     const { result } = renderHook(() => useEndingScan(archive, clips, true));
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     act(() => work.set(false, true));
@@ -338,10 +338,10 @@ describe('checking how videos end with the app away', () => {
     expect(seen.ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
   });
 
-  it('says that nothing runs when the review closes mid-check', () => {
+  it('says that nothing runs when the review closes mid-check', async () => {
     native.reviewEnding.mockReturnValueOnce(new Promise(() => {}));
     const { result, unmount } = renderHook(() => useEndingScan(archive, clips, true));
-    act(() => {
+    await act(async () => {
       void result.current?.start();
     });
     unmount();

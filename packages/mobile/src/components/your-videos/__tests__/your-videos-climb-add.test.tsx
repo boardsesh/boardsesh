@@ -30,6 +30,7 @@ const aRun = (over: Partial<ImportRun> = {}): ImportRun => ({
   questions: [],
   waitingFor: null,
   match: null,
+  check: null,
   isReduced: false,
   isOffline: false,
   sessionId: null,

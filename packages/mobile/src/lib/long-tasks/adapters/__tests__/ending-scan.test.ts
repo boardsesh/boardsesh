@@ -12,6 +12,7 @@ import { connectEndingScan, endingScanRecord } from '../ending-scan';
 const run = (patch: Partial<EndingScanRun> = {}): EndingScanRun => ({
   id: '1',
   owner: 'alex',
+  asker: 'review',
   status: 'running',
   checked: 3,
   total: 12,
@@ -116,7 +117,7 @@ describe('the check of how videos end as a task', () => {
     tasks.actions('ending-scan:1').stop?.();
     expect(scan.stop).toHaveBeenCalledOnce();
     tasks.actions('ending-scan:1').pause?.();
-    expect(scan.setAside).toHaveBeenCalledOnce();
+    expect(scan.setAside).toHaveBeenCalledExactlyOnceWith({ isPause: true });
     say(run({ status: 'cooling' }));
     tasks.actions('ending-scan:1').resume?.();
     say(run({ status: 'stopped' }));

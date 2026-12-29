@@ -3,6 +3,7 @@ import type { ImportOwner, ImportProblem, Intake } from '../import-job-state';
 import type { SavedLink } from '../link-rows';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
+import type { SendCheck } from './send-check';
 import { RunJournal, type StoredRun } from './journal';
 import { writePreset } from './preset-write';
 import {
@@ -19,6 +20,9 @@ import {
   type RunVideo,
   type StartOptions,
 } from './state';
+
+/** How long after a pick or an answer the check still starts because of it. */
+export const tapCountsMs = 5_000;
 
 const video = (state: RunVideo['state'], over: Partial<RunVideo> = {}): RunVideo => ({
   state,
@@ -61,6 +65,8 @@ export class RunRecord {
   leaveCopies: (() => void) | null = null;
   held: HeldCopies | null = null;
   cloud: CloudWatch | null = null;
+  check: SendCheck | null = null;
+  private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
   /** The videos that the preset was written to, or is being written to. */
@@ -87,6 +93,7 @@ export class RunRecord {
       questions: [],
       waitingFor: null,
       match: null,
+      check: null,
       isReduced: false,
       isOffline: false,
       sessionId: opened?.id ?? null,
@@ -164,12 +171,28 @@ export class RunRecord {
     }
   }
 
+  /** They picked or answered something for this run just now. */
+  tapped() {
+    this.tappedAt = Date.now();
+  }
+  /** The app was left since. */
+  forgetTap() {
+    this.tappedAt = null;
+  }
+  /** Whether that was a moment ago. Only then the system may be asked for its card, and once for each tap. */
+  takeTap() {
+    const { tappedAt } = this;
+    this.tappedAt = null;
+    return tappedAt !== null && Date.now() - tappedAt <= tapCountsMs;
+  }
+
   /** The picker closed with this many. */
   begin(picked: number) {
     if (this.isBegun || this.isOver || !picked) {
       return;
     }
     this.isBegun = true;
+    this.tapped();
     this.show({
       phase: 'linking',
       picked,
@@ -361,6 +384,7 @@ export class RunRecord {
     this.leaveCopies?.();
     this.leaveCopies = null;
     this.cloud?.close();
+    this.check?.close();
     this.letGo();
   }
 }

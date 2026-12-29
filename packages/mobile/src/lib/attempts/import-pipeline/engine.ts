@@ -5,7 +5,7 @@ import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
 import { bringCopies, bringPicked } from './bring-in';
-import { finishRun } from './finish-run';
+import { canKnowMore, finishRun } from './finish-run';
 import { RunJournal } from './journal';
 import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
@@ -16,6 +16,7 @@ import {
   idsOf,
   isBringingIn,
   isWorking,
+  phasesOf,
   type ImportRun,
   type OpenPicked,
   type PipelineAnswer,
@@ -84,7 +85,7 @@ export function createImportPipeline(ports: PipelinePorts) {
   function halt(record: RunRecord) {
     record.cloud?.stop();
     record.retire();
-    record.enter('stopped', { questions: [], waitingFor: null });
+    record.enter('stopped', { questions: [], waitingFor: null, check: null });
   }
 
   /** Whatever it waited for can be here now. */
@@ -96,7 +97,11 @@ export function createImportPipeline(ports: PipelinePorts) {
       // Another login never sees it, not even that it was there. `ArchiveRuntime` drops its journal.
       live.retire();
       put(null);
-    } else if (live.now.waitingFor === 'logbook') {
+    } else if (
+      live.now.waitingFor === 'logbook' ||
+      (live.now.phase === 'checking' && live.now.match && canKnowMore(live, ports))
+    ) {
+      // The check goes on meanwhile.
       void carryOn(live, 'matching');
     }
   };
@@ -121,6 +126,15 @@ export function createImportPipeline(ports: PipelinePorts) {
       }
     });
     subscribeBridge(lookAgain);
+    ports.check?.subscribeAway(() => {
+      live?.forgetTap();
+    });
+    ports.check?.subscribeLowPower(() => {
+      const { check, phase } = live?.now ?? {};
+      if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
+        void carryOn(live, 'matching');
+      }
+    });
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
@@ -139,6 +153,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     const record = new RunRecord(archive, { id, startedAt: Date.now() }, options, onChangeOf(id));
     // Backing out of the picker leaves the last run as it was.
     const before = live;
+    before?.forgetTap();
     const putBack = () => {
       if (closePicking === putBack) {
         closePicking = null;
@@ -290,6 +305,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!record?.archive.current() || !record.now.questions.some(({ about }) => about === reply.about)) {
       return;
     }
+    record.tapped();
     if (reply.about === 'mobile-data') {
       record.isDataRefused = reply.answer === 'wait';
       record.answered('mobile-data');
@@ -308,6 +324,9 @@ export function createImportPipeline(ports: PipelinePorts) {
       record.goWithoutAccess();
     } else {
       const chosen = await ports.giveAccess();
+      if (chosen.length) {
+        record.tapped();
+      }
       const saved = chosen.length ? await record.archive.links.add(chosen) : [];
       const added = saved.flatMap((one) => one ?? []);
       const { sessionId } = record.now;
@@ -345,6 +364,10 @@ export function createImportPipeline(ports: PipelinePorts) {
     stop,
     resume,
     answer,
+    /** What an import goes through on this phone. */
+    phases: phasesOf(ports.check !== null),
+    /** The climber looks at this video now, so the check reads it after the others. */
+    opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

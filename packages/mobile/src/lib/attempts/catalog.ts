@@ -1,4 +1,5 @@
 import { NO_NAME } from '../climb-name';
+import { prepareEndings } from './endings-schema';
 import { IMPORT_RUNS } from './import-pipeline/schema';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
@@ -244,6 +245,7 @@ export class Catalog {
     ${SOURCES}
     ${NAMES}
     ${IMPORT_RUNS}`);
+    await prepareEndings(this.db);
   }
 
   async setting(key: string) {

@@ -1,7 +1,7 @@
 import type { Archive } from '../archive';
 import { loadMatchInputs, matchClips, type MatchInputReaders } from '../match-inputs';
 import { wallSnapshot } from '../match-wall';
-import { readClips } from '../review-groups';
+import { readClips, type Ending } from '../review-groups';
 import type { ReviewClip } from '../review';
 import type { ReviewSession } from '../review-session';
 import { backfillWallHistory } from '../wall-backfill';
@@ -52,11 +52,16 @@ function readersFor(
   } satisfies MatchInputReaders;
 }
 
-/** The logbook found the climb, it says what this take is, and nothing speaks against it. */
-function divide(clips: readonly ReviewClip[], ids: ReadonlySet<string>, match: ReturnType<typeof matchClips>) {
+/** The logbook found the climb, it says what this take is, and nothing speaks against it, also not what was checked. */
+export function divide(
+  clips: readonly ReviewClip[],
+  ids: ReadonlySet<string>,
+  match: Pick<RunMatch, 'matches' | 'outcomes'>,
+  hints?: ReadonlyMap<string, Ending>,
+) {
   const sure = new Set<string>();
   const needLook = new Set<string>();
-  for (const { clip, isReady, hint } of readClips(clips, match.matches, match.outcomes)) {
+  for (const { clip, isReady, hint } of readClips(clips, match.matches, match.outcomes, hints)) {
     if (ids.has(clip.id)) {
       (isReady && hint !== 'check' ? sure : needLook).add(clip.id);
     }

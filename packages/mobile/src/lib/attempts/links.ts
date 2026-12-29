@@ -9,6 +9,7 @@ import {
   type VideoLink,
   type VideoOpening,
 } from '../../../modules/video-intake/src/library';
+import { isSameVersion } from '../../../modules/video-intake/src/library-contract';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
 import { postLinks } from './post-links';
@@ -29,8 +30,9 @@ import {
   type SavedLink,
 } from './link-rows';
 import { LinkList } from './link-list';
-import { sameLinkedSource, type LinkedSource } from './link-version';
+import { ordered, sameLinkedSource, type LinkedSource } from './link-version';
 import { Stills } from './stills';
+import { forgetReadings } from './stored-endings';
 import type { Attempt } from './types';
 
 /** So that one question to the phone never takes long. */
@@ -57,6 +59,15 @@ function newsOf({ id, link }: LinkRow, look: LinkLook | undefined): LinkNews[] {
   }
 }
 
+/** The version of an edit that has no place in the archive, as text. Its row keeps the version from before it. */
+function unstorableEdit({ version }: LinkRow, look: LinkLook | undefined): string | null {
+  if (look?.state !== 'here' || !version) {
+    return null;
+  }
+  const now = look.video.version;
+  return canStore(now) || isSameVersion(version, now) ? null : JSON.stringify(ordered(now));
+}
+
 /**
  * The videos of an archive that stay in the phone's own library. Whatever the phone has to do for them happens
  * outside the archive's queue, so a slow library never holds up the rest.
@@ -75,6 +86,8 @@ export class Links {
   /** Links whose attempt was removed, on their way back to the phone. */
   private readonly dropped = new Set<VideoLink>();
   private saves = 0;
+  /** The unstorable edits whose readings were dropped, by video, so looking again writes nothing. */
+  private readonly droppedFor = new Map<string, string>();
 
   constructor(private readonly archive: Archive) {
     this.stills = new Stills(archive);
@@ -224,10 +237,12 @@ export class Links {
     const rows = await archive.run(() => linkRows(archive.catalog.db, ids));
     const { saves } = this;
     const news: LinkNews[] = [];
+    const edits = new Map<string, string | null>();
     for (let from = 0; from < rows.length; from += atOnce) {
       const asked = rows.slice(from, from + atOnce);
       const looks = await videoLibrary.look(asked.map(({ link }) => link));
       news.push(...asked.flatMap((row, index) => newsOf(row, looks[index])));
+      asked.forEach((row, index) => edits.set(row.id, unstorableEdit(row, looks[index])));
     }
     if (saves !== this.saves) {
       // The climber picked videos meanwhile, so what the phone said about them before that is old.
@@ -236,9 +251,32 @@ export class Links {
     const fresh = newsOnly(rows, news);
     if (fresh.length) {
       await archive.run(() => archive.transaction(() => applyNews(archive.catalog, fresh)));
+    }
+    const isForgotten = await this.forgetEdited(edits, news);
+    if (fresh.length || isForgotten) {
       notifyArchive();
     }
     return new Set(news.map(({ id }) => id));
+  }
+
+  /** What a check found is about the video from before the edit. Answers whether a review could be showing it. */
+  private async forgetEdited(edits: ReadonlyMap<string, string | null>, news: readonly LinkNews[]) {
+    // A version that can be stored starts over: the same edit after it counts again.
+    news.forEach(({ id, state }) => state === 'here' && this.droppedFor.delete(id));
+    const edited = [...edits].flatMap(([id, edit]) =>
+      edit !== null && this.droppedFor.get(id) !== edit ? [[id, edit] as const] : [],
+    );
+    if (!edited.length) {
+      return false;
+    }
+    const forgotten = await forgetReadings(
+      this.archive,
+      edited.map(([id]) => id),
+    );
+    if (forgotten) {
+      edited.forEach(([id, edit]) => this.droppedFor.set(id, edit));
+    }
+    return forgotten?.isShown ?? false;
   }
 
   /** The attempt the way it is now, after asking the phone about its video. One it can't tell about stays the same. */

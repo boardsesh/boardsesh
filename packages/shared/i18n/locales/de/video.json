@@ -1014,7 +1014,7 @@
     "saveNone": "Speichern",
     "saveHint": "Speichert sie unter „Deine Videos“",
     "saveNoneHint": "Wähl einen Boulder, dann Getoppt oder Versuch.",
-    "scanningSave": "Speichern geht wieder, sobald das fertig ist.",
+    "scanningSave": "Das Video, das gerade geprüft wird, wartet auf dein nächstes Speichern.",
     "confirm": "Bestätigen",
     "change": "Ändern",
     "changeClimb": "Ändert den Boulder",
