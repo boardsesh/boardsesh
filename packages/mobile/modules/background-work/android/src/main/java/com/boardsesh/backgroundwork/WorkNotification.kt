@@ -1,6 +1,7 @@
 package com.boardsesh.backgroundwork
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobService
 import android.content.Context
@@ -11,28 +12,43 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 
 /**
- * The job's notification: the title and line the app gives, with how far the run is. The system requires one for a
- * user-initiated job and removes it when the job ends. Never a prompt for notifications: with them off the system
- * still runs the job and lists it in the task manager, only the notification isn't shown.
+ * The one notification for work in progress: the title and line the app gives, with how far it is. The transfer job
+ * and the foreground service both need one, and both use this id, so it stays one when both run. The system removes it
+ * when they end. Never a prompt for notifications: with them off the work still goes on and the task manager lists the
+ * app, only the notification isn't shown.
  */
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 internal object WorkNotification {
     /** Apart from the board session's 4711 and expo-notifications' own. */
-    private const val NOTIFICATION_ID = 9453
+    const val ID = 9453
     private const val OPEN_REQUEST = 9453
     private const val ACTION_REQUEST = 9454
 
-    fun show(job: RunningJob, card: WorkCard, units: Int) {
-        val notification = build(job.service, job.params.jobId, card, units)
-        val policy = JobService.JOB_END_NOTIFICATION_POLICY_REMOVE
-        job.service.setNotification(job.params, NOTIFICATION_ID, notification, policy)
+    /** Android's own accent since 12, as the board session's notification has it, and its green before that. */
+    private const val ACCENT_BEFORE_12 = 0xFF3DA35D.toInt()
+
+    /** `isShared`: the service shows it too, so it stays when the job ends. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun show(job: RunningJob, notification: Notification, isShared: Boolean) {
+        val policy = if (isShared) JobService.JOB_END_NOTIFICATION_POLICY_DETACH else JobService.JOB_END_NOTIFICATION_POLICY_REMOVE
+        job.service.setNotification(job.params, ID, notification, policy)
     }
 
-    private fun build(context: Context, id: Int, card: WorkCard, units: Int): Notification {
-        val builder = Notification.Builder(context, WorkChannels.PROGRESS_ID)
+    /** Replaces the service's notification. Android keeps it tied to the service by its id. */
+    fun post(context: Context, notification: Notification) {
+        context.getSystemService(NotificationManager::class.java)?.notify(ID, notification)
+    }
+
+    /** For one that was posted just as the last keeper ended. */
+    fun cancel(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID)
+    }
+
+    fun build(context: Context, shown: WorkLedger.Shown): Notification {
+        val (id, card, units) = shown
+        val builder = builder(context)
             // The board session's mark and accent (modules/live-activity), so both read as Boardsesh.
             .setSmallIcon(R.drawable.ic_background_work_notification)
-            .setColor(context.getColor(android.R.color.system_accent1_400))
+            .setColor(accent(context))
             .setContentTitle(card.title)
             .setContentText(card.subtitle)
             .setOngoing(true)
@@ -41,6 +57,10 @@ internal object WorkNotification {
             .setCategory(Notification.CATEGORY_PROGRESS)
             // The line names how far it is, never a climb.
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android 12 and later otherwise hold a service's notification back for up to ten seconds.
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         // Null when the app has nothing to open with, which an installed app always has.
         open(context, card.tapUrl)?.let(builder::setContentIntent)
         card.action?.let { builder.addAction(button(context, id, it)) }
@@ -51,6 +71,18 @@ internal object WorkNotification {
         }
         return builder.build()
     }
+
+    private fun builder(context: Context): Notification.Builder =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, WorkChannels.PROGRESS_ID)
+        } else {
+            // No channels yet: the priority is what keeps it quiet.
+            @Suppress("DEPRECATION")
+            Notification.Builder(context).setPriority(Notification.PRIORITY_LOW)
+        }
+
+    private fun accent(context: Context): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getColor(android.R.color.system_accent1_400) else ACCENT_BEFORE_12
 
     private fun open(context: Context, tapUrl: String?): PendingIntent? {
         // This package only: the dev build and the store build answer the same scheme.

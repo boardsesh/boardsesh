@@ -8,12 +8,12 @@ import com.facebook.react.jstasks.HeadlessJsTaskContext
 import java.lang.ref.WeakReference
 
 /**
- * Keeps JavaScript's timers going with the app in the background, for as long as a job runs.
+ * Keeps JavaScript's timers going with the app in the background, for as long as the job or the service runs.
  *
  * React Native's `JavaTimerManager` stops firing timers once the activity pauses (`onHostPause`), unless a headless
  * JS task is active: its frame callback checks `isPaused && !isRunningTasks`, and `onHeadlessJsTaskStart` sets
- * `isRunningTasks`. The upload queue's retries and waits are timers, so a headless task is held open while the job
- * runs. Its JavaScript side (`modules/background-work/src/index.ts`) only waits; the job's end releases it here.
+ * `isRunningTasks`. The upload queue's retries and waits are timers, so a headless task is held open while either
+ * runs. Its JavaScript side (`modules/background-work/src/index.ts`) only waits; their end releases it here.
  */
 internal object JsTimers {
     /** Registered with `AppRegistry.registerHeadlessTask` in `src/index.ts`. */
@@ -26,7 +26,7 @@ internal object JsTimers {
     fun hold(context: ReactContext): Held? {
         if (!context.hasActiveReactInstance()) return null
         return try {
-            // Allowed in the foreground: the job starts while the app is on screen.
+            // Allowed in the foreground: both start while the app is on screen.
             val config = HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, true)
             Held(WeakReference(context), HeadlessJsTaskContext.getInstance(context).startTask(config))
         } catch (error: RuntimeException) {

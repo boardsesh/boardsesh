@@ -173,6 +173,10 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
           }
           return;
         }
+        if (!isBegun) {
+          // Others may be on the card. This one asks again once the climber is back, and holds nothing until then.
+          work.end(false);
+        }
         phase = isBegun ? 'running' : 'idle';
         isHeldBack = !isBegun;
         look();

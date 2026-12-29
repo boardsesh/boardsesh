@@ -113,10 +113,11 @@ describe('keeping the app running for the posts', () => {
     await it_.tap();
     await it_.posts(run({ percent: 5 }));
     await it_.posts(run({ percent: 6 }));
-    expect(it_.heard).toEqual(['begin posting 1 of 1 5']);
+    // It leaves the card, which others may still be on.
+    expect(it_.heard).toEqual(['begin posting 1 of 1 5', 'end not done']);
     await it_.front(false);
     await it_.front(true);
-    expect(it_.heard).toEqual(['begin posting 1 of 1 5', 'begin posting 1 of 1 6']);
+    expect(it_.heard).toEqual(['begin posting 1 of 1 5', 'end not done', 'begin posting 1 of 1 6', 'end not done']);
   });
 
   it('does not ask at a cold start with posts that go on by themselves, only once the climber does something', async () => {

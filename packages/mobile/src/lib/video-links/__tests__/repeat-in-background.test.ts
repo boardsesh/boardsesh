@@ -33,6 +33,9 @@ vi.mock('../../../../modules/background-work/src/index', () => ({
   begin: mock.begin,
   update: mock.update,
   end: mock.end,
+  keeperOf: () => 'running',
+  onKeeperChange: vi.fn(),
+  retry: vi.fn(),
   onExpiring: vi.fn(),
   onAction: vi.fn(),
   onExpired: (expire: () => void) => {
