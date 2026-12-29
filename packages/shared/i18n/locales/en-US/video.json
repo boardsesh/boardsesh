@@ -1013,7 +1013,7 @@
     "saveNone": "Save",
     "saveHint": "Saves them to Your videos",
     "saveNoneHint": "Pick a climb, then Send or Attempt.",
-    "scanningSave": "Save comes back when this stops.",
+    "scanningSave": "The video being checked waits for your next Save.",
     "confirm": "Confirm",
     "change": "Change",
     "changeClimb": "Changes the climb",

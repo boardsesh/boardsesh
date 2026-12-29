@@ -3,12 +3,16 @@ import type { Archive } from '../archive';
 import type { ImportProblem, Intake } from '../import-job-state';
 import type { LinkAnswer, LinkQuestion } from '../link-picked';
 import type { MatchResult } from '../match-inputs';
+import type { Ending } from '../review-groups';
 import type { ReviewSession } from '../review-session';
 import type { AttemptProject } from '../types';
 
 /** What one import goes through, in this order. A phase without anything to do is skipped. */
-export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching'] as const;
+export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching', 'checking'] as const;
 export type WorkPhase = (typeof workPhases)[number];
+/** The ones that this phone has. `canCheck`: it can look at how a video ends, which only iOS can. */
+export const phasesOf = (canCheck: boolean): readonly WorkPhase[] =>
+  canCheck ? workPhases : workPhases.filter((phase) => phase !== 'checking');
 /**
  * - `waiting`: everything that can be done is done. `waitingFor` says what it needs.
  * - `ready`: every video that came in has a climb and a label that nothing contradicts.
@@ -18,7 +22,11 @@ export type WorkPhase = (typeof workPhases)[number];
 export const runPhases = [...workPhases, 'waiting', 'ready', 'needs-look', 'failed', 'stopped'] as const;
 export type RunPhase = (typeof runPhases)[number];
 
-export const isWorking = (phase: RunPhase) => workPhases.some((one) => one === phase);
+/**
+ * It has to be left alone until it is through. Not while it checks: that can take many minutes and only refines the
+ * match, so a question can be answered then, and another import can be picked.
+ */
+export const isWorking = (phase: RunPhase) => phase !== 'checking' && workPhases.some((one) => one === phase);
 /** Nobody else brings in videos then. A run that matches or waits is in nobody's way, and can last for days. */
 export const isBringingIn = (phase: RunPhase) => isWorking(phase) && phase !== 'matching';
 
@@ -79,6 +87,30 @@ export const unmatched = (found: Pick<RunMatch, 'isLogbookKnown' | 'sure' | 'nee
   outcomes: new Map(),
   ...found,
 });
+
+export type VideoCheck = 'waiting' | 'reading' | 'checked' | 'skipped';
+/** The check of how the videos end. It only gives hints, and suggests trims that stay suggestions. */
+export type ImportCheck = {
+  /**
+   * Why nothing is read now:
+   * - `away`: it only starts with the app in front.
+   * - `cooling`: the phone is too hot. It tries again by itself.
+   * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
+   * - `paused`: the climber paused it in the list of tasks, and goes on there.
+   * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
+   */
+  hold: 'away' | 'cooling' | 'busy' | 'paused' | 'low-power' | null;
+  /** By their ids in the library. Without those that the climber answered. */
+  videos: ReadonlyMap<string, VideoCheck>;
+  /** What it found, next to what the logbook says. */
+  hints: ReadonlyMap<string, Ending>;
+  /**
+   * The logbook alone makes these sure, and a reading speaks against that. They are in `match.needLook` and not in
+   * `match.sure`, also when they were sure in an earlier snapshot. A later reading or the climber's answer takes them
+   * out again. Without the videos that left the review.
+   */
+  withdrawn: ReadonlySet<string>;
+};
 export type PhaseCount = { done: number; total: number };
 export type CountedPhase = Exclude<WorkPhase, 'picking'>;
 
@@ -96,7 +128,10 @@ export type ImportRun = {
   questions: readonly PipelineQuestion[];
   /** Only while `phase` is `waiting`. */
   waitingFor: 'answer' | 'logbook' | null;
+  /** From the logbook first. `sure` and `needLook` change with what the check finds. */
   match: RunMatch | null;
+  /** Null before it is known what there is to check, with a `preset`, and on a phone without the check. */
+  check: ImportCheck | null;
   /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
   isReduced: boolean;
   /**
@@ -129,6 +164,7 @@ export const noProgress: ImportRun['progress'] = {
   copying: none,
   'fetching-cloud': none,
   matching: none,
+  checking: none,
 };
 
 export const idsOf = (videos: readonly RunVideo[], state: RunVideoState): string[] =>

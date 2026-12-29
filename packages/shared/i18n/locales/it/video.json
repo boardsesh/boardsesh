@@ -1013,7 +1013,7 @@
     "saveNone": "Salva",
     "saveHint": "Li salva in «I tuoi video»",
     "saveNoneHint": "Scegli un blocco, poi Chiuso o Tentativo.",
-    "scanningSave": "Potrai salvare quando avrà finito.",
+    "scanningSave": "Il video che stiamo controllando aspetta il prossimo salvataggio.",
     "confirm": "Conferma",
     "change": "Cambia",
     "changeClimb": "Cambia il blocco",

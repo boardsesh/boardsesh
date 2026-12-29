@@ -1,12 +1,14 @@
 import { onlineManager } from '@tanstack/react-query';
+import { addLowPowerModeListener, isLowPowerModeEnabledAsync } from 'expo-battery';
 import { randomUUID } from 'expo-crypto';
 import { Paths } from 'expo-file-system';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
+import { canCheckEndings, endingScan } from '../ending-scan-engine';
 import { reserve } from '../import-job';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
@@ -14,6 +16,15 @@ import { createImportPipeline } from './engine';
 import { isImportWizardOn } from './flag';
 
 const library = videoLibrary;
+
+const onAppState = (wanted: 'active' | 'background') => (listener: () => void) => {
+  const subscription = AppState.addEventListener('change', (state) => {
+    if (state === wanted) {
+      listener();
+    }
+  });
+  return () => subscription.remove();
+};
 
 /**
  * The app's one import pipeline. A caller hands it the picker:
@@ -24,14 +35,7 @@ export const importPipeline = createImportPipeline({
   library: currentArchive,
   subscribeLibrary: subscribeArchive,
   isInFront: () => AppState.currentState === 'active',
-  subscribeFront: (onFront) => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        onFront();
-      }
-    });
-    return () => subscription.remove();
-  },
+  subscribeFront: onAppState('active'),
   subscribeNetwork: (listener) => onlineManager.subscribe(listener),
   newId: randomUUID,
   roomLeft: () => Paths.availableDiskSpace - reserve,
@@ -49,4 +53,17 @@ export const importPipeline = createImportPipeline({
     },
     readSessionLogNames,
   },
+  // Android has no check of how videos end yet.
+  check:
+    Platform.OS === 'ios' && canCheckEndings()
+      ? {
+          scan: endingScan,
+          isLowPower: isLowPowerModeEnabledAsync,
+          subscribeLowPower: (listener) => {
+            const subscription = addLowPowerModeListener(listener);
+            return () => subscription.remove();
+          },
+          subscribeAway: onAppState('background'),
+        }
+      : null,
 });

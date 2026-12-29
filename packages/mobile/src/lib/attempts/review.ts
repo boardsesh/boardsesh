@@ -40,7 +40,8 @@ export type ReviewClip = {
 };
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
-/** A trim is only applied when filing the accepted videos, never written to the inbox. */
+/** A trim is only applied when filing the accepted videos, never to the inbox: a suggested one waits beside it
+ * (`stored-endings.ts`). */
 export type ReviewSave = ReviewPatch & {
   trim?: VideoTrim;
   /** Actual normal-speed length even when the climber keeps the entire slow-motion recording. */

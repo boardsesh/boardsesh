@@ -1,7 +1,8 @@
 // Keeps the app running in the background while the iPhone checks how the climber's videos end, with the system's
 // card for it (iOS 26, `modules/background-work`), and says when it is done if they are not in the app by then. The
 // card is shared with posting (`background-work/share-work.ts`). Only for a check that a tap started: Find the sends,
-// Suggest trims, Scan video or Try again. Nothing starts a check by itself, so a cold start never asks for the card.
+// Suggest trims, Scan video, Try again, or a pick of videos to import. An import that goes on with its check by itself,
+// after a restart or a pause, never asks for the card (`isByItself`), so leaving the app pauses that one.
 // A check that stops, for heat, a Vision interruption or the climber's Stop, ends the card: nothing would move on it.
 
 import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
@@ -151,7 +152,7 @@ export function keepScanRunning(io: KeepScanIO): () => void {
       return;
     }
     // Never from the background: the system takes a request only from an app in front, after the climber's tap.
-    if (now !== null && front && !isHeldBack && work.isAvailable()) {
+    if (now !== null && !now.isByItself && front && !isHeldBack && work.isAvailable()) {
       start(now);
     }
   }

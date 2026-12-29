@@ -405,7 +405,7 @@ describe('private ending scans', () => {
       initialProps: [clip('a'), clip('b'), clip('c')],
     });
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     rerender([clip('a'), clip('b', 'try'), clip('c')]);
@@ -430,7 +430,7 @@ describe('private ending scans', () => {
       initialProps: { enabled: true, owner: archive },
     });
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     expect(native.reviewEnding).toHaveBeenCalledTimes(1);

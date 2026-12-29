@@ -1,7 +1,7 @@
 // Whether the check of how videos end may go on, and how it goes on with the app in the background. In front it
 // always may. Behind only while the system keeps the app running for the check (`modules/background-work`, iOS 26),
-// which it does for a check the climber started (`keep-scan-running.ts`). Without that, leaving the app stops the
-// check, as it always did, and the climber starts it again when they are back.
+// which it does for a check that starts right after a tap (`keep-scan-running.ts`). Without that, leaving the app stops
+// the check, as it always did. The climber starts it again when they are back, and an import goes on by itself.
 
 import { AppState } from 'react-native';
 import { scanWork } from '../background-work/shared-work';

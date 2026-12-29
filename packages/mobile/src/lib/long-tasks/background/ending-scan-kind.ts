@@ -1,3 +1,4 @@
+import { movesByItself } from '@boardsesh/long-tasks';
 import { scanRun, type ScanEnd } from '../../attempts/scan-run';
 import { scanWork } from '../../background-work/shared-work';
 import { endingScanWords } from '../adapters/ending-scan-words';
@@ -6,7 +7,7 @@ import type { BackgroundKind, Message } from './types';
 
 /**
  * The check of how videos end in the background, iPhone only. Every check starts with a tap, or goes on in front after
- * one. A check that stops, for heat, Vision or the climber, ends its place on the card: nothing would move on it.
+ * one. An import that goes on with its check by itself has no place on the card, so leaving the app pauses it. A check that stops, for heat, Vision or the climber, ends its place on the card: nothing would move on it.
  */
 export function endingScanKind(notify: (end: ScanEnd) => ReturnType<Message>): BackgroundKind {
   const { fraction, onStarted, subscribe } = followScan({ scan: scanRun, card: scanWork });
@@ -16,6 +17,7 @@ export function endingScanKind(notify: (end: ScanEnd) => ReturnType<Message>): B
     words: endingScanWords,
     button: (tCommon, action) => (action === 'pause' ? tCommon('mobile.longTasks.actions.pause.check') : null),
     asked: onStarted,
+    isMoving: ({ state }) => movesByItself(state) && !scanRun.now()?.isByItself,
     fraction,
     changes: [subscribe],
     notices: (say) =>
