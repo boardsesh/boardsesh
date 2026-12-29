@@ -145,6 +145,14 @@ describe('choosing the clearest frame', () => {
     best?.frame.still.release();
   });
 
+  it.each([false, true])('prefers a pair to an unlit frame only with history (%s)', async (allowPair) => {
+    phone.align.mockResolvedValue(guess).mockResolvedValueOnce({ ...guess, score: 0.95 });
+    phone.scan.mockReturnValue([]).mockReturnValueOnce([]).mockReturnValueOnce(lights(0.9, 0.87));
+    const best = await findBoardFrame(video, target, new AbortController().signal, undefined, allowPair);
+    expect(best?.frame).toBe(phone.scan.mock.calls[allowPair ? 1 : 0][0]);
+    best?.frame.still.release();
+  });
+
   it('shows the lit moment for review when only the unlit moments have a confident grid', async () => {
     phone.align
       .mockResolvedValue(guess)

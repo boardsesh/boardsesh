@@ -51,7 +51,7 @@ describe('an automatic alignment visit', () => {
     const view = renderHook(useAutoGrid, { initialProps });
     await waitFor(() => expect(find).toHaveBeenCalledOnce());
     expect(openVideo).toHaveBeenCalledExactlyOnceWith('one', { network: false });
-    expect(find).toHaveBeenCalledWith('file:///library.mov', target, firstSignal(), undefined);
+    expect(find).toHaveBeenCalledWith('file:///library.mov', target, firstSignal(), undefined, undefined);
     view.unmount();
     expect(firstSignal().aborted).toBe(true);
     expect(release).not.toHaveBeenCalled();
@@ -60,6 +60,25 @@ describe('an automatic alignment visit', () => {
     expect(release).toHaveBeenCalledOnce();
     expect(best.released).toHaveBeenCalledOnce();
     expect(lights.onScan).not.toHaveBeenCalled();
+  });
+
+  it('updates a pending frame comparison for late history and retains the displayed grid', async () => {
+    const pending = Promise.withResolvers<BoardFrame>();
+    const best = picture(7);
+    find.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(best);
+    const view = renderHook(useAutoGrid, { initialProps: options });
+    await waitFor(() => expect(find).toHaveBeenCalledOnce());
+    view.rerender({ ...options, lights: { ...lights, allowPair: true } });
+    expect(firstSignal().aborted).toBe(true);
+    await waitFor(() => expect(view.result.current.selected).toBe(best));
+    expect(find).toHaveBeenLastCalledWith(source.uri, target, expect.anything(), undefined, true);
+    const stale = picture();
+    await act(async () => pending.resolve(stale));
+    expect(stale.released).toHaveBeenCalledOnce();
+    view.rerender(options);
+    expect(view.result.current.selected).toBe(best);
+    expect(best.released).not.toHaveBeenCalled();
+    expect(lights.onScan).toHaveBeenCalledOnce();
   });
 
   it('cancels an unopened lease when the climber starts placing corners', async () => {
@@ -91,7 +110,7 @@ describe('an automatic alignment visit', () => {
     act(() => view.result.current.onRelease());
     await waitFor(() => expect(view.result.current.selected).toBe(pinned));
     expect(find).toHaveBeenCalledTimes(2);
-    expect(find).toHaveBeenLastCalledWith(source.uri, target, expect.anything(), 8);
+    expect(find).toHaveBeenLastCalledWith(source.uri, target, expect.anything(), 8, undefined);
     expect(lights.onScan).not.toHaveBeenCalled();
     view.unmount();
     expect(pinned.released).toHaveBeenCalledOnce();

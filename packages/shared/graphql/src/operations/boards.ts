@@ -125,7 +125,7 @@ export const BOARD_FIELDS = `
  * `BOARD_FIELDS` plus the numeric `boardId` the wall-presence feed is keyed on.
  * The recorded GetBoard and GetMyBoards requests omit this field.
  */
-const BOARD_FIELDS_WITH_BOARD_ID = `${BOARD_FIELDS}  boardId
+export const BOARD_FIELDS_WITH_BOARD_ID = `${BOARD_FIELDS}  boardId
 `;
 
 export const GET_BOARD = gql`

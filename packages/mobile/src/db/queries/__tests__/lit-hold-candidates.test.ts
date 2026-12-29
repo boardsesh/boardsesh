@@ -16,7 +16,7 @@ afterEach(() => db.close());
 
 const signals = [1, 2, 3, 4, 5].map((holdId, index) => ({ holdId, score: [0.95, 0.9, 0.8, 0.4, 0.2][index] }));
 
-async function read(boardName: 'moonboard' | 'woods') {
+async function read(boardName: 'moonboard' | 'woods', evidence = signals, history?: ReadonlyMap<string, number>) {
   const angleBound = boardName === 'woods';
   const filters = buildJoinAndWhere(
     makeInput({ boardName, angle: 40, boulders: true, crossAngleStats: angleBound }),
@@ -28,10 +28,32 @@ async function read(boardName: 'moonboard' | 'woods') {
     new Set([1, 2, 3, 4, 5, 6]),
     ['12', '13', '14'],
     { boardName, angleBound },
-    signals,
+    evidence,
+    history,
   );
   return (await db.getAllAsync<LitCandidate>(sql, params)).map(({ uuid }) => uuid);
 }
+
+it('boosts a logged dim match outside the first five without admitting two weak signals', async () => {
+  const boardType = 'moonboard';
+  for (let i = 0; i < 6; i++) {
+    await insertClimb(db, { uuid: 'line-' + i, boardType, frames: 'p1r12p2r13p3r14' });
+  }
+  await insertClimb(db, { uuid: 'two', boardType, frames: 'p1r12p2r13p4r14' });
+  const dim = [1, 2, 3].map((holdId) => ({ holdId, score: 0.5 }));
+  expect(await read(boardType, dim)).not.toContain('line-0');
+  expect(
+    await read(
+      boardType,
+      dim,
+      new Map([
+        ['line-0', 6],
+        ['two', 10],
+        ['line-5', 3],
+      ]),
+    ),
+  ).toEqual(['line-0', 'line-5']);
+});
 
 it('requires two marked holds and a third supporting signal, including for repeated roles', async () => {
   const boardType = 'moonboard';

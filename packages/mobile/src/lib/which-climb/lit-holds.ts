@@ -1,4 +1,4 @@
-import type { LightSignal } from '@boardsesh/active-holds';
+import { DEFAULT_THRESHOLD, type LightSignal } from '@boardsesh/active-holds';
 import {
   getBoardCapabilities,
   getLayoutById,
@@ -13,6 +13,7 @@ import { getClimbLocal } from '../../db/queries/get-climb-local';
 import { litHoldCandidates, type LitCandidate } from '../../db/queries/lit-hold-candidates';
 import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
 import { mergeLitSides } from './lit-sides';
+import type { LitHistory } from './lit-history';
 import { isCurrentWall, localCatalogue, litMirrorMap, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
 
@@ -50,12 +51,14 @@ export async function searchLitHolds(
   holdIds: readonly number[],
   signals?: readonly LightSignal[],
   side: LitOrientation = 'filmed',
+  history?: LitHistory,
 ): Promise<LitHoldMatch[]> {
   const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
   const allowed = positionsFor(target);
   const selected = new Set(holdIds);
-  if (selected.size < 3 || [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))) {
+  const pair = selected.size === 2 && !!history?.size;
+  if ((!pair && selected.size < 3) || [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))) {
     return [];
   }
   const catalogue = await localCatalogue(target.generation);
@@ -72,18 +75,25 @@ export async function searchLitHolds(
   // searches keep the exact filter, including picks beyond the first eight.
   const canRank =
     signals &&
-    signals.length >= 3 &&
+    signals.length >= (pair ? 2 : 3) &&
     new Set(signals.map(({ holdId }) => holdId)).size === signals.length &&
-    signals.slice(0, 3).every(({ holdId, score }) => selected.has(holdId) && score >= 0.05) &&
+    signals
+      .slice(0, pair ? 2 : 3)
+      .every(({ holdId, score }) => selected.has(holdId) && score >= (pair ? DEFAULT_THRESHOLD : 0.05)) &&
     signals.every(({ holdId, score }) => allowed.has(holdId) && score > 0 && score <= 1);
   const evidence = canRank ? signals : undefined;
+  if (pair && !evidence) {
+    return [];
+  }
+  const bonuses =
+    history?.size && evidence ? new Map([...history].map(([uuid, hint]) => [uuid, hint.bonus])) : undefined;
   const angleBound = getBoardCapabilities(boardName).angleBoundClimbs;
   // MoonBoard also has live-only roles. On other boards keep every product's
   // valid roles, e.g. both Original and Homewall use the Kilter catalogue.
   const roles = (
     boardName === 'moonboard' ? Object.values(STATE_TO_PRIMARY_CODE.moonboard) : Object.keys(HOLD_STATE_MAP[boardName])
   ).map(String);
-  function read(marked: ReadonlySet<number>, installed: ReadonlySet<number>, lights?: readonly LightSignal[]) {
+  async function read(marked: ReadonlySet<number>, installed: ReadonlySet<number>, lights?: readonly LightSignal[]) {
     const holdsFilter: HoldsFilter = {};
     if (!lights) {
       for (const id of [...marked].slice(0, 8)) {
@@ -94,8 +104,26 @@ export async function searchLitHolds(
       { ...board.config, boulders: true, holdsFilter, crossAngleStats: angleBound },
       viewerId,
     );
-    const { sql, params } = litHoldCandidates(filters, marked, installed, roles, { boardName, angleBound }, lights);
-    return db.getAllAsync<LitCandidate>(sql, params);
+    function candidates(shortlist?: ReadonlyMap<string, number>) {
+      const { sql, params } = litHoldCandidates(
+        filters,
+        marked,
+        installed,
+        roles,
+        { boardName, angleBound },
+        lights,
+        shortlist,
+      );
+      return db.getAllAsync<LitCandidate>(sql, params);
+    }
+    // Include the normal top five in the ranking even if the climber logged another climb.
+    // A pair alone must never reach the unrestricted query.
+    const regular = pair ? [] : await candidates();
+    if (!bonuses || !catalogue?.isCurrent()) {
+      return regular;
+    }
+    const contextual = await candidates(bonuses);
+    return [...regular, ...contextual];
   }
 
   const asFilmed = side === 'mirrored' ? [] : await read(selected, allowed, evidence);

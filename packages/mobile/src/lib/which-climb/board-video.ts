@@ -65,9 +65,9 @@ async function sharpestFirst(times: number[], read: ReadFrame, signal: AbortSign
 
 // Three lights can start a search. A fourth gives the scanner room for
 // a reflection. Beyond that, extra picks can also be noise.
-function visibleLights(frame: VideoGridFrame, target: LitHoldTarget, grid: BoardFrame['lineUp']) {
+function visibleLights(frame: VideoGridFrame, target: LitHoldTarget, grid: BoardFrame['lineUp'], allowPair: boolean) {
   try {
-    return Math.min(4, lightSearch(frameLights(frame, target, grid), false).selected.size);
+    return Math.min(4, lightSearch(frameLights(frame, target, grid), false, allowPair).selected.size);
   } catch {
     // A scan failure shouldn't cost the climber an editable grid.
     return 0;
@@ -79,6 +79,9 @@ type Alignment = Pick<BoardFrame, 'score' | 'confident'>;
 function preferMoment(guess: Alignment, lights: number, best: Alignment, bestLights: number) {
   // A clear grid can be unlit. Prefer a searchable moment first,
   // then a confident grid. Never promote a weak grid to automatic.
+  if (lights >= 3 !== bestLights >= 3) {
+    return lights >= 3;
+  }
   if (Boolean(lights) !== Boolean(bestLights)) {
     return lights > 0;
   }
@@ -95,6 +98,7 @@ export async function findBoardFrame(
   target: LitHoldTarget,
   signal: AbortSignal,
   pinned?: number,
+  allowPair = false,
 ): Promise<BoardFrame | null> {
   if (signal.aborted || (pinned !== undefined && (!Number.isFinite(pinned) || pinned < 0))) {
     return null;
@@ -128,7 +132,7 @@ export async function findBoardFrame(
           }
           let lights = 0;
           if (ordered.length > 1) {
-            lights = visibleLights(frame, target, guess.lineUp);
+            lights = visibleLights(frame, target, guess.lineUp, allowPair);
             // Let a scrub or Back queued during scoring cancel navigation.
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
             if (signal.aborted) {

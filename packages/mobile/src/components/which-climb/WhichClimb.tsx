@@ -105,6 +105,7 @@ export function WhichClimb({
   const {
     marked,
     scope,
+    history,
     open: openHolds,
     clear,
     close: closeHolds,
@@ -123,7 +124,7 @@ export function WhichClimb({
   // The button counted the climbs of any name. One that they typed before would leave some of those out.
   const holdSteps = steps && {
     ...steps,
-    lights: lights && { ...lights, active: isFocused && !isBusy },
+    lights: lights && { ...lights, active: isFocused && !isBusy, allowPair: !!history },
     onShow: (...found: Parameters<HoldSteps['onShow']>) => {
       setText('');
       steps.onShow(...found);
@@ -222,7 +223,13 @@ export function WhichClimb({
             {!isAsking && notice}
             {isFocused && (
               <Suspense fallback={<ActivityIndicator accessibilityLabel={t('share.loading')} />}>
-                <LightPicker {...scan} source={lightSource} renderClimb={renderClimb} disabled={isBusy || isAsking} />
+                <LightPicker
+                  {...scan}
+                  source={lightSource}
+                  history={history}
+                  renderClimb={renderClimb}
+                  disabled={isBusy || isAsking}
+                />
               </Suspense>
             )}
           </EditorLayer>

@@ -42,6 +42,8 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
   const result = answer?.request === request ? answer : undefined;
   const ready = !!source && !!uri && seconds > 0 && lights?.active !== false;
   const searching = ready && !covered && !grabbing && !hasMarks && !lights?.accepted && boardKey !== edited && !result;
+  // Update a pending frame comparison without replacing a grid already on screen.
+  const allowPair = pinned === undefined ? lights?.allowPair : undefined;
   const controller = useRef<AbortController | undefined>(undefined);
   const held = useRef<BoardFrame | null>(null);
   const latest = useRef(lights);
@@ -68,7 +70,7 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
     const choose = async () => {
       const { findBoardFrame } = await import('../../../lib/which-climb/board-video');
       const best = await readLightVideo(videoSource, signal, (path) =>
-        findBoardFrame(path, current.target, signal, pinned),
+        findBoardFrame(path, current.target, signal, pinned, allowPair),
       );
       if (!canReadVideo(videoSource, signal)) {
         best?.frame.still.release();
@@ -98,7 +100,7 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
       clearTimeout(timer);
       job.abort();
     };
-  }, [request, searching, pinned]);
+  }, [request, searching, pinned, allowPair]);
 
   const takeOver = useCallback(() => {
     controller.current?.abort();
