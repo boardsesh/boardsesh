@@ -23,16 +23,14 @@
 //   is no "No boards in range" line, and a climber on a home wall gets no
 //   "Looking" placeholder: only one with no board at all does.
 //
-// For its first few seconds (`holdScanLead`) the scan's answer is not drawn at
-// all: what a scan hears first is the box nearest the door, not the wall the
-// climber stands at.
+// For its first few seconds (`holdScanLead`) the scan's answer is not drawn: it
+// hears the box nearest the door first, not the wall the climber stands at.
 //
 // The scan's own states (asking for Bluetooth, Bluetooth off or refused, a tap
 // to scan, serials it could not look up) are a notice drawn above whatever
 // leads, so the gym of the board you're on still shows when the scan waits for
-// a tap (the `picker-auto-scan-kill` switch) or cannot run at all. Once the
-// climber has said Not now to the Bluetooth card it is one line with Allow
-// Bluetooth from then on, never gone: a board can't be lit without Bluetooth.
+// a tap (`picker-auto-scan-kill`) or cannot run at all. After Not now the
+// Bluetooth card stays one line with Allow Bluetooth, never gone.
 //
 // The board you're on shows once on the whole screen: Your boards and Near you
 // leave out every board the top lists (`pickerTopBoardUuids`).
@@ -57,7 +55,7 @@ export type AtGymSource = 'scan' | 'active_board';
 export type PickerScanNotice =
   /** Bluetooth not allowed yet: the Continue card, which asks, with Not now. */
   | { kind: 'permission_card' }
-  /** Bluetooth not allowed yet, after Not now on the card: a line and Allow Bluetooth, which asks. */
+  /** Not allowed yet, after Not now on the card or a Don't allow: a line and Allow Bluetooth, which asks. */
   | { kind: 'permission_line' }
   /** Bluetooth refused for good: a line and Open Settings. */
   | { kind: 'blocked_denied' }
@@ -293,6 +291,8 @@ function noticeForIdlePhase(
       return null;
     case 'needs_permission':
       return bluetoothNotNow ? { kind: 'permission_line' } : { kind: 'permission_card' };
+    case 'permission_refused':
+      return { kind: 'permission_line' };
     case 'blocked_denied':
       return { kind: 'blocked_denied' };
     case 'blocked_off':

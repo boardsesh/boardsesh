@@ -14,6 +14,12 @@ vi.mock('react-native', async () => {
   return {
     Platform: harness.platform,
     PermissionsAndroid: harness.permissionsAndroid,
+    TurboModuleRegistry: {
+      get: (name: string) =>
+        name === 'PermissionsAndroid'
+          ? { shouldShowRequestPermissionRationale: harness.shouldShowRequestPermissionRationale }
+          : null,
+    },
   };
 });
 
@@ -199,6 +205,49 @@ describe('requestBleRuntimePermissionStatus', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #9018: the second "Don't allow" takes as long as any dialog, and Android
+  // shows no third one.
+  describe('after an earlier "Don’t allow"', () => {
+    const answerAfterDialog = async (answer: 'denied' | 'never_ask_again') => {
+      vi.useFakeTimers();
+      try {
+        reactNativePermissionHarness.permissionsAndroid.requestMultiple.mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              setTimeout(() => {
+                if (answer === 'never_ask_again') {
+                  // As Android does: after the last dialog the read turns false,
+                  // so only a read made before asking can see the first no.
+                  reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockResolvedValue(false);
+                }
+                resolve({ BLUETOOTH_SCAN: answer, BLUETOOTH_CONNECT: answer });
+              }, 1_200);
+            }),
+        );
+        const statusPromise = requestBleRuntimePermissionStatus();
+        await vi.advanceTimersByTimeAsync(1_200);
+        return await statusPromise;
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    it('is blocked as soon as the second one is answered', async () => {
+      reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockResolvedValue(true);
+      await expect(answerAfterDialog('never_ask_again')).resolves.toBe('blocked');
+    });
+
+    it('is still denied when the second dialog is closed with back', async () => {
+      reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockResolvedValue(true);
+      await expect(answerAfterDialog('denied')).resolves.toBe('denied');
+    });
+
+    it('falls back to the timing rule when the earlier answer cannot be read', async () => {
+      reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockRejectedValue(new Error('no activity'));
+      await expect(answerAfterDialog('never_ask_again')).resolves.toBe('denied');
+    });
   });
 
   it('is denied, not blocked, when the request itself throws', async () => {

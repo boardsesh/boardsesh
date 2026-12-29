@@ -188,9 +188,9 @@ describe('resolvePickerScan', () => {
       autoStart: false,
     },
     {
-      name: 'asks again after an Android "Don’t allow" in the dialog',
+      name: 'says what is missing after an Android "Don’t allow" in the dialog',
       inputs: { scanStatus: 'unavailable', unavailableReason: 'permission_denied' },
-      phase: 'needs_permission',
+      phase: 'permission_refused',
       autoStart: false,
     },
     {
@@ -232,6 +232,7 @@ describe('resolvePickerScan', () => {
         'done',
         'hidden',
         'needs_permission',
+        'permission_refused',
         'scanning',
         'tap_to_scan',
         'unreachable',

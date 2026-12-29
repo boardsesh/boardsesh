@@ -22,6 +22,8 @@ export const reactNativePermissionHarness = {
     request: vi.fn(),
     check: vi.fn(),
   },
+  /** Behind `TurboModuleRegistry.get('PermissionsAndroid')`: true once a permission was denied and can be asked again. */
+  shouldShowRequestPermissionRationale: vi.fn(),
 };
 
 export function resetReactNativePermissionHarness(): void {
@@ -33,4 +35,5 @@ export function resetReactNativePermissionHarness(): void {
   });
   reactNativePermissionHarness.permissionsAndroid.request.mockResolvedValue('granted');
   reactNativePermissionHarness.permissionsAndroid.check.mockResolvedValue(false);
+  reactNativePermissionHarness.shouldShowRequestPermissionRationale.mockResolvedValue(false);
 }
