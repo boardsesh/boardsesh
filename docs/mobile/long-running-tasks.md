@@ -184,7 +184,8 @@ list isn't there then.
   waits until the account in the registry is the one that owns the local database. A stopped row stays while the board
   is off.
 
-The pill in My boards and the spinner on the switch read the same store.
+There is no floating pill: a download shows on Home, in the sheet and in My boards. The bar and the spinner in My boards
+read the same store.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 

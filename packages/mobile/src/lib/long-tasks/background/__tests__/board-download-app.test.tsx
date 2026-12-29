@@ -149,7 +149,7 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-it('draws the pill only for what it shows, also in a long percent', async () => {
+it('draws My boards only for what it shows, also in a long percent', async () => {
   // Before the app is there: the adapter keeps the clock it starts with.
   const startedAt = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
