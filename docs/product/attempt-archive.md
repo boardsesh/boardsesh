@@ -188,17 +188,38 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 
 **Answers in the review** reach a run that needs a look too. After every change to the library the engine files what became sure (`fileAgain` in `engine.ts`) by the logbook it read, and leaves out what the climber filed or removed. After the last one it is `ready`.
 
-**What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens the review with the step to show (`working`, `check` or `done`), which today's review doesn't read yet.
+**What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens [the wizard](#the-import-wizard) on the step it names (`working`, `check` or `done`).
 
 Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
+
+### The import wizard
+
+With `video-import-wizard` on, `/review-videos` shows the wizard (`components/import-wizard/`) and not today's review. With the flag off none of it is loaded. The screens only show what the pipeline knows and pass taps on. What they decide themselves is in `lib/attempts/import-wizard/`, without React.
+
+| Step    | When it shows                                            | What it has                                                                                                      |
+| ------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Pick    | from Import until the picker closes                      | the first time one page about what happens, then the phone's own picker                                          |
+| Working | while the run is at work, or waits for something         | a ring on the picture of each video, the phase, one line on whether the app has to stay open                     |
+| Check   | the run ended, or they asked for it, and there are cards | one [question](#check-questions) at a time, with the video above it, or beside it from 700 points wide           |
+| Done    | there is nothing to ask, or they asked everything        | how many are saved, what was filed and why, Undo, and what to do next: post, log, check more, or see Your videos |
+
+- **`wizardStep` picks the step** from the run, the number of cards and what the climber asked for. A run that goes on in the background never takes a question away, and Undo on Done never throws them back to Check.
+- **Closing stops nothing**, so the button is ✕ and not Cancel. Stop is in the page's menu, asks first, and keeps what is in. A second Import opens the run that is at work and says so. One that only waits for an answer makes room for the new one.
+- **Whether it keeps going** comes from the tier in the task record, never from the platform.
+- **Mobile data, copies and Photos access** are asked in a dialog, one at a time (`use-run-questions.ts`), only while the wizard is the screen in front.
+- **An answer** is on screen at once and written behind it: first the video, then `importPipeline.setPass`, so the run looks at both. A write that fails brings the card back. A second tap within 400 ms does nothing. The run files its own videos. The screen files the answered ones that no run does: those that waited since an earlier import, and those of a run that was stopped.
+- **Which videos it is about.** After Import, and from the message or the row of a run, only the videos of that run. From "need a look" in Your videos, everything that waits.
+- **Done is honest about the rest.** Videos that never came in are counted there, with Try again when that can help. Videos of an earlier import that the logbook settles are saved only on a tap.
+- **Post** opens the [page of saved sends](#posting-saved-sends-together), so a send that was filed without a tap still gets "Check this is your send" there. **Log** adds one send to the logbook for each tap.
+- **Undo** answers on the page, and refusals in a dialog. A toast would be behind the cover on an iPhone.
 
 ### One climb through the pipeline
 
 With `video-import-wizard` on, a climb's page in Your videos says **Add videos to this climb** and starts a run with `preset: { climb }` and no result (`use-climb-add.ts`). There is no limit of 10: the picker's own limits apply. Videos without a log don't take the board session.
 
-- The videos are not filed. They wait in review with the climb on them. While there are any, the climb page has the **Sort videos (N)** row: N counts this climb's, and it opens a review of those only (`ReviewIntent.hidden` names the others, so videos imported or split inside that review still show). On a climb page opened from a session, that row takes the place of the session's while this climb has videos waiting. The wizard's screens will replace this.
+- The videos are not filed. They wait in review with the climb on them. While there are any, the climb page has the **Sort videos (N)** row: N counts this climb's, and it opens a review of those only (`ReviewIntent.hidden` names the others, so videos imported or split inside that review still show). On a climb page opened from a session, that row takes the place of the session's while this climb has videos waiting. With the wizard on, the row says how many need a look and opens the Check step.
 - The page stays usable and the climber can leave; that doesn't stop the run. What the run says is **under** the list (`ImportStatusLines.tsx`), so nothing moves a row from under a finger.
-- A question of a run (copies, Photos access, mobile data) shows there only as "N videos are waiting for your answer". **Answer** asks it in a dialog, the one the rest of the app uses, so nothing is copied and no mobile data is used by a stray tap. No screen of the pipeline asks yet, so an open question is only visible on the page of the climb that started the run.
+- A question of a run (copies, Photos access, mobile data) shows there only as "N videos are waiting for your answer". **Answer** asks it in a dialog, the one the rest of the app uses, so nothing is copied and no mobile data is used by a stray tap. The wizard asks the same questions in the same dialogs.
 - While another import runs, the button says so. Without the pipeline (no library, or the flag read as off) it does the old import.
 - When a run that the page saw at work is over, it says how many videos were added and still ask Send or Attempt, how many did not come in, what was here already and what is on another climb. Videos the climber chose to leave out don't count as missed: the run keeps that as `provenance: 'user'` on them. Coming back after it ended says nothing.
 
@@ -568,7 +589,7 @@ It refuses with a reason, and changes nothing, when the video was `posted`, `edi
 
 ### Check questions
 
-The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
+The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
 
 **Sure.** `sureVideos` is the only definition of a video that needs no card. There are two ways to it.
 
