@@ -4,7 +4,7 @@ import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlag, useFeatureFlagsFresh } from '../../providers/feature-flags-provider';
 import { subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { useFeatureFlagOverrides } from '../feature-flag-overrides';
-import { isLongTasksOn, longTasksFlag } from './long-tasks-flag';
+import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
 
@@ -36,7 +36,7 @@ function useKeepLongTasksFlag(): void {
 function useTaskOwner(): void {
   const { isAuthenticated, isLoading } = useAuth();
   useEffect(() => {
-    if (isLoading || !isLongTasksOn()) {
+    if (isLoading) {
       return;
     }
     if (!isAuthenticated) {
@@ -74,7 +74,8 @@ function useTaskOwner(): void {
 
 /**
  * Keeps the flag for the next launch and the registry on the signed-in account. Mounted before the runtimes of the
- * engines. With the flag off the registry stays as it is, empty.
+ * engines. The account is named with the flag off too, because the adapters always run (`LongTaskAdapters`); nothing is
+ * written to the phone then.
  */
 export function LongTasksRuntime() {
   useKeepLongTasksFlag();

@@ -35,8 +35,12 @@ const finite = (stored: unknown): stored is number => typeof stored === 'number'
 const text = (stored: unknown): stored is string => typeof stored === 'string' && stored !== '';
 const isKind = (stored: unknown): stored is TaskKind => text(stored) && Object.hasOwn(KNOWN_KINDS, stored);
 
+/** Their engine has nothing left after a relaunch, so a saved row would have nothing to go on with. */
+const MEMORY_ONLY_KINDS: ReadonlySet<TaskKind> = new Set<TaskKind>(['ending-scan']);
+
 /** The states no engine holds after a relaunch. */
-export const isKeptState = ({ state }: TaskRecord): boolean => state.is === 'failed' || state.is === 'stopped';
+export const isKeptState = ({ kind, state }: Pick<TaskRecord, 'kind' | 'state'>): boolean =>
+  (state.is === 'failed' || state.is === 'stopped') && !MEMORY_ONLY_KINDS.has(kind);
 
 const endOf = ({ endedAt, updatedAt }: TaskRecord): number => endedAt ?? updatedAt;
 

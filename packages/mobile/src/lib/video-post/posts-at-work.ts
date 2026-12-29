@@ -35,6 +35,9 @@ export function stopWork(setOwner: PostsAtWork['setOwner']): void {
   }
 }
 
+/** Whose videos the queue has. Null while it has nobody's. */
+export const postsOwner = (): string | null => atWork?.owner ?? null;
+
 /** Runs `change` with nothing on its way, and has the queue read its list again. Not for `keep`, whose videos stay. */
 export function whilePostsRest(change: () => void, keep: string | null = null): void {
   const resting = atWork?.owner === keep ? null : atWork;

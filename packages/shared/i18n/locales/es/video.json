@@ -1316,6 +1316,8 @@
     "wider": "Reducir"
   },
   "postingNow": {
+    "title_one": "Publicando tu vídeo",
+    "title_other": "Publicando {{count}} vídeos",
     "one": "Publicando tu vídeo",
     "position": "Publicando {{number}} de {{total}}",
     "wifi": "Esperando al wifi",

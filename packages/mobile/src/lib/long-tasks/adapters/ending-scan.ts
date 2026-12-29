@@ -1,0 +1,130 @@
+// The check of how videos end as a long-running task: one row per run (`attempts/ending-scan-engine.ts`). What it found
+// is in memory only, so there is nothing to go on with after a restart and no row is saved (`saved-tasks.ts`).
+// docs/mobile/long-running-tasks.md has the states and the id.
+
+import type { TaskRecord, TaskState, Words } from '@boardsesh/long-tasks';
+import { showReview } from '../../../components/attempts/open-review';
+import { endingScan, type EndingScanRun, type EndingScanState } from '../../attempts/ending-scan-engine';
+import { scanWork } from '../../background-work/shared-work';
+import { longTasks, type LongTasks, type RowActions } from '../registry';
+
+const KIND = 'ending-scan';
+
+export type EndingScanIO = {
+  tasks: LongTasks;
+  scan: {
+    state: () => Pick<EndingScanState, 'run'>;
+    subscribe: (listener: () => void) => () => void;
+    start: () => Promise<void>;
+    stop: () => void;
+    clearRun: () => void;
+  };
+  /** The system keeps the app running for the check, or was asked to a moment ago. Not whether it could. */
+  isKeptRunning: () => boolean;
+  onCardChange: (listener: () => void) => () => void;
+  /** The review of the videos that are checked. */
+  open: () => void;
+};
+
+const theApp = (): EndingScanIO => ({
+  tasks: longTasks,
+  scan: endingScan,
+  isKeptRunning: () => scanWork.isOnCard() || scanWork.isBeginning(),
+  onCardChange: scanWork.onCardChange,
+  open: () => {
+    const { archive } = endingScan.state();
+    if (archive) {
+      showReview(archive, endingScan.hasReview());
+    }
+  },
+});
+
+const words = (key: string, count?: number): Words => ({
+  namespace: 'video',
+  key,
+  ...(count !== undefined && { params: { count } }),
+});
+
+function stateOf({ status, checked }: EndingScanRun): TaskState {
+  switch (status) {
+    case 'running':
+      return { is: 'running' };
+    case 'cooling':
+      return { is: 'paused', by: 'heat' };
+    case 'interrupted':
+      return { is: 'paused', by: 'system' };
+    case 'set-aside':
+      return { is: 'paused', by: 'user' };
+    case 'stopped':
+      return { is: 'stopped' };
+    case 'done':
+      return { is: 'done', result: words('bulk.noticeChecked', checked) };
+  }
+}
+
+export const scanTaskId = ({ id }: Pick<EndingScanRun, 'id'>) => `${KIND}:${id}`;
+
+export function endingScanRecord(run: EndingScanRun, isKeptRunning: boolean): TaskRecord {
+  const { owner, status, checked, total, likely, startedAt, updatedAt } = run;
+  const hasEnded = status === 'stopped' || status === 'done';
+  return {
+    id: scanTaskId(run),
+    kind: KIND,
+    owner,
+    title: words('bulk.cardTitle'),
+    ...(status === 'done' && likely > 0 && { subtitle: words('bulk.watchSends', likely) }),
+    progress: { type: 'units', done: checked, total, unit: 'videos' },
+    state: stateOf(run),
+    tier: isKeptRunning ? { is: 'keeps-going', via: 'system-card' } : { is: 'needs-app-open' },
+    origin: 'user',
+    canStop: !hasEnded,
+    // The check has no pause of its own, only Stop and a way to go on.
+    canPause: false,
+    // What it found so far stays.
+    confirmStop: false,
+    // The review can't open by its path: `open` does that. This is only where the videos are.
+    home: { path: '/my-attempts' },
+    // The app already says it (`notifications/scan-done-notice.ts`).
+    notifyOnDone: 'never',
+    createdAt: startedAt,
+    startedAt: run.resumedAt,
+    updatedAt,
+    ...(hasEnded && { endedAt: updatedAt }),
+  };
+}
+
+export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
+  const { tasks, scan, open } = io;
+  let toldId: string | null = null;
+
+  const goOn = () => void scan.start();
+  const stop = () => scan.stop();
+  const clear = () => scan.clearRun();
+  const actionsOf = ({ status }: EndingScanRun): RowActions => {
+    switch (status) {
+      case 'running':
+        return { stop, open };
+      case 'stopped':
+        return { retry: goOn, clear, open };
+      case 'done':
+        return { clear, open };
+      default:
+        return { stop, resume: goOn, open };
+    }
+  };
+
+  const look = () => {
+    const { run } = scan.state();
+    const id = run && run.owner === tasks.owner() ? scanTaskId(run) : null;
+    if (toldId !== null && toldId !== id) {
+      tasks.remove(toldId);
+    }
+    toldId = id;
+    if (run && id !== null) {
+      tasks.upsert(endingScanRecord(run, io.isKeptRunning()), actionsOf(run));
+    }
+  };
+  look();
+  const leave = [scan.subscribe(look), io.onCardChange(look), tasks.subscribeOwner(look)];
+  return () => leave.forEach((stopHearing) => stopHearing());
+}

@@ -1316,6 +1316,8 @@
     "wider": "Riduci"
   },
   "postingNow": {
+    "title_one": "Pubblicazione del tuo video",
+    "title_other": "Pubblicazione di {{count}} video",
     "one": "Pubblicazione del tuo video",
     "position": "Pubblicazione {{number}} di {{total}}",
     "wifi": "In attesa del Wi‑Fi",

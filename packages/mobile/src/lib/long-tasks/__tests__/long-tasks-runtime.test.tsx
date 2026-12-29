@@ -121,11 +121,12 @@ it('names nobody for a token without an account', async () => {
   expect(setOwner.mock.calls).toEqual([[null]]);
 });
 
-it('leaves the registry alone in a launch with the flag off', async () => {
+it('names the account in a launch with the flag off too, because the adapters always run', async () => {
+  readTaskOwner.mockResolvedValue(as('alex'));
   Object.assign(app, { isOn: false, auth: signedIn });
   render(<LongTasksRuntime />);
   await settled();
-  expect([setOwner.mock.calls, readTaskOwner.mock.calls]).toEqual([[], []]);
+  expect(setOwner.mock.calls).toEqual([['alex']]);
 });
 
 it('keeps only a fresh answer', () => {

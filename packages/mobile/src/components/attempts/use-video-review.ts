@@ -13,6 +13,7 @@ import {
 import { canBeInCloud } from '../../lib/attempts/cloud-video';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
@@ -92,7 +93,12 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const endings = useEndingScan(
     archive,
     clips,
-    focused && !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
+    // The check goes on when the climber leaves the review, once there is a list of tasks to see it in.
+    (focused || isLongTasksOn()) &&
+      !splitting &&
+      (place.screen === 'list' || isAlone) &&
+      !inbox.busy &&
+      !isImporting(job),
     outcomes,
     isLocked,
   );
@@ -200,8 +206,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   });
   // A fresh single import opens directly in the player. Hand the scan to
   // the list so stop, retry and preview work exactly as in a batch.
+  const hasSingle = focused && isAlone;
   const checkSingle =
-    isAlone && endings?.enabled && endings.checked < endings.total
+    hasSingle && endings?.enabled && endings.checked < endings.total
       ? () => {
           if (!active() || isLocked()) {
             return;

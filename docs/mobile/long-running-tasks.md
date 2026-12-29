@@ -5,7 +5,8 @@ engine. This is the one place that knows about all of them, so one screen can li
 going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long-tasks/README.md)): states, progress,
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
-No engine is connected and no screen reads it yet. Both come behind the `long-tasks` flag.
+Posting videos and the check of how videos end are connected ([the adapters](#the-adapters)). No screen reads it yet: that
+comes behind the `long-tasks` flag.
 
 ## What a task record is
 
@@ -37,7 +38,8 @@ sooner or later say something else.
   `device` for nobody's.
 - It is written when a task becomes failed or stopped, when what such a row says changes (another reason, another
   title), and when it leaves that state or is removed. Never on a tick.
-- Nothing is written in a launch with the flag off. Reading, and forgetting an account, always work.
+- Nothing is written in a launch with the flag off. Reading, and forgetting an account, always work. The adapters run
+  either way (`LongTaskAdapters`), and so does the owner, so the rows are in memory with nothing showing them.
 - At most 50 rows per owner, the newest ones, for 7 days.
 - A list of another version, a kind this version doesn't know and a row it can't read are dropped. The other rows stay.
 - A row that comes back has one action, `clear`. An adapter that can do more says so with `adopt`.
@@ -84,6 +86,61 @@ PostHog. See [feature flags](../operations/feature-flags.md#mobile-flags).
 A list reads the ids, and each memoized row reads its own task. Don't read tasks in the list: every tick would draw all
 of it. The functions from `useTaskActions` stay the same and call the engine's newest ones when pressed.
 
+## The adapters
+
+They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` connects them once, after
+`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls.
+
+| Kind          | Source engine                                                            | Id                                                       |
+| ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
+| `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
+
+**`video-post`** is one row for everything the climber is posting, as in Your videos. A row that failed before a restart
+is taken over with its id, also when its first video is gone. One that went up leaves its row until the app closes.
+`updatedAt` moves only when a video, a copy or the state does, so the system card can tell a stuck upload.
+
+| The run says                                       | State                               | Actions                                          |
+| -------------------------------------------------- | ----------------------------------- | ------------------------------------------------ |
+| getting ready, or posting (also between two tries) | running                             | `stop`: takes back every video on its way        |
+| a copy waits for the climber to be back            | paused by the system                | `stop`                                           |
+| asks about mobile data                             | waiting for the climber's answer    | `stop`                                           |
+| waits for Wi-Fi, or for signal                     | waiting for Wi-Fi, or for signal    | `stop`                                           |
+| nothing on its way, some failed                    | failed, with the reason of the post | `retry` when one can be, `clear` (asks first)    |
+| over, and at least one went up                     | done                                | `clear`                                          |
+| over, and they took them all back                  | stopped                             | `clear`                                          |
+
+The failed ones gone, in either place, takes a failed row away. A video that waits for a yes to the rules has no Try again:
+it goes on by itself after that yes. The task keeps going only while posting is on the system's card, or asked for it a
+moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open.
+
+**`ending-scan`** is one row per check. What it found is in memory only, so no row is saved
+(`MEMORY_ONLY_KINDS` in `saved-tasks.ts`). It makes room for the camera and for a cut, a drawn copy or a comparison
+(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check ends with its review.
+
+| The check                                        | State                | Actions           |
+| ------------------------------------------------ | -------------------- | ----------------- |
+| running                                          | running              | `stop`            |
+| the phone is too hot                             | paused by heat       | `resume`, `stop`  |
+| the app was left without the card, Vision stopped, or it made room | paused by the system | `resume`, `stop`  |
+| the climber opened a video or chose a climb      | paused by the user   | `resume`, `stop`  |
+| Stop                                             | stopped              | `retry`, `clear`  |
+| went through every video                         | done                 | `clear`           |
+
+Every scan row also has `open`. `resume` and `retry` do nothing while the review is open on a video, as the button in its
+list isn't there then.
+
+**Two actions only this app has** (`RowActions` in `registry.ts`):
+
+- `open` goes to the task's screen when a path can't. The review of a scan closes itself unless `openReview` opened it.
+  Use it before `home`.
+- `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
+  the app. Without it, `clear` takes the row away and nothing more.
+
+**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
+`notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
+this changes, or the climber hears it twice.
+
 ## Writing an adapter
 
 Say there is an engine that packs a file. It has one job per id, tells its listeners when something changes, and keeps
@@ -91,7 +148,6 @@ running jobs in its own storage. It forgets the ones that failed.
 
 ```ts
 import type { TaskRecord } from '@boardsesh/long-tasks';
-import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks } from './registry';
 import { packing, type PackJob } from '../packing/engine';
 
@@ -132,9 +188,6 @@ const tell = (job: PackJob) => {
 };
 
 export function connectPacking(): () => void {
-  if (!isLongTasksOn()) {
-    return () => {};
-  }
   const tellAll = () => {
     packing.jobs().forEach(tell);
     // Failed in an earlier run: the engine forgot the job, but it can start it again from its id.
@@ -166,6 +219,7 @@ What to get right:
   call it.
 - **Every upsert brings the actions that fit the state.** Without any, the old ones stay. They replace what was there,
   so a failed task needs its own `clear`; `adopt` adds to what is there.
-- **Set `updatedAt` to the time of the tick.** The system card tells a slow task from a stuck one by it.
+- **Set `updatedAt` to the time of the last progress**, not of the last look. The system card tells a slow task from a stuck
+  one by it.
 - **Check a change with `applyTransition` when the engine can't be sure of its order.** The registry doesn't check.
 - **Remove a done task** when its engine forgets it. Done rows aren't saved.

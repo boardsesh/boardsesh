@@ -2,8 +2,10 @@ import {
   createTaskRegistry,
   type TaskActions,
   type TaskKind,
+  type TaskRecord,
   type TaskRegistry,
   type TaskRegistryOptions,
+  type Words,
 } from '@boardsesh/long-tasks';
 import { isLongTasksOn } from './long-tasks-flag';
 import { OWNERLESS_KINDS } from './ownerless-kinds';
@@ -14,9 +16,17 @@ import { createTaskStorage, type TaskStorage } from './task-storage';
 // docs/mobile/long-running-tasks.md has the rules and how an adapter uses this.
 
 type Listener = () => void;
-export type ActionName = keyof TaskActions;
 
-const ACTION_NAMES: readonly ActionName[] = ['stop', 'pause', 'resume', 'retry', 'clear'];
+/** What a row in this app can do, next to what every task can. */
+export type RowActions = TaskActions & {
+  /** Opens the task's screen, where a path alone can't. It wins over the record's `home`. */
+  readonly open?: () => void;
+  /** `clear` throws away work that is nowhere else: ask this first. Without it, clearing takes the row away only. */
+  readonly askBeforeClear?: () => Words;
+};
+export type ActionName = keyof RowActions;
+
+const ACTION_NAMES: readonly ActionName[] = ['stop', 'pause', 'resume', 'retry', 'clear', 'open', 'askBeforeClear'];
 
 function createSignal() {
   const listeners = new Set<Listener>();
@@ -37,12 +47,16 @@ export type LongTasksOptions = TaskRegistryOptions & {
   readonly maySave: () => boolean;
 };
 
-export type LongTasks = Omit<TaskRegistry, 'reset'> & {
+export type LongTasks = Omit<TaskRegistry, 'reset' | 'upsert' | 'actions'> & {
+  /** Adds a task or takes over what changed. Actions stay as they were when none are given. */
+  readonly upsert: (record: TaskRecord, actions?: RowActions) => void;
+  /** Read when the climber presses, not when the row is drawn. */
+  readonly actions: (id: string) => RowActions;
   /**
    * Gives a task that is already here its engine's functions, next to those it has. For a row that came back after a
    * restart, which can only be cleared until its adapter does this. False when there is no such task.
    */
-  readonly adopt: (id: string, actions: TaskActions) => boolean;
+  readonly adopt: (id: string, actions: RowActions) => boolean;
   /**
    * Drops the rows of this kind that came back after a restart and that nobody knows: not in `claimedIds`, and not
    * upserted or adopted since. For an adapter whose engine keeps its own tasks, once that engine has loaded them and
@@ -72,8 +86,10 @@ export function createLongTasks({ storage, maySave, ...options }: LongTasksOptio
   let owner: string | null = null;
   let isDeviceRestored = false;
 
+  /** The registry keeps the object it was given, with what only this app adds. */
+  const actionsOf = (id: string): RowActions => registry.actions(id);
   const actionNames = (id: string) => {
-    const actions = registry.actions(id);
+    const actions = actionsOf(id);
     return ACTION_NAMES.filter((name) => actions[name] !== undefined).join(',');
   };
 
@@ -172,6 +188,7 @@ export function createLongTasks({ storage, maySave, ...options }: LongTasksOptio
       [...unclaimedIds].filter((id) => registry.get(id)?.kind === kind && !claimed.has(id)).forEach(remove);
     },
     remove,
+    actions: actionsOf,
     actionNames,
     subscribeActions: actionSignal.subscribe,
     owner: () => owner,

@@ -26,6 +26,14 @@ export function openReview(
     router.push('/review-videos');
   }
 }
+/** Opens the review, or goes back to the one that is open under other screens: there is only ever one. */
+export function showReview(archive: Archive, isOpen: boolean) {
+  if (isOpen) {
+    router.dismissTo('/review-videos');
+  } else {
+    openReview(archive, 'resume', 'library');
+  }
+}
 export const reviewIntent = () => pending;
 export function clearIntent(intent: ReviewIntent | null) {
   if (pending === intent) {

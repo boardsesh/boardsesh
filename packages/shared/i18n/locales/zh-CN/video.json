@@ -1316,6 +1316,8 @@
     "wider": "缩小"
   },
   "postingNow": {
+    "title_one": "正在发布你的视频",
+    "title_other": "正在发布 {{count}} 个视频",
     "one": "正在发布你的视频",
     "position": "正在发布第 {{number}} 个，共 {{total}} 个",
     "wifi": "正在等待 Wi‑Fi",

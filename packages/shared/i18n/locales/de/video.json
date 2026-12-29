@@ -1316,6 +1316,8 @@
     "wider": "Verkleinern"
   },
   "postingNow": {
+    "title_one": "Dein Video wird gepostet",
+    "title_other": "{{count}} Videos werden gepostet",
     "one": "Dein Video wird gepostet",
     "position": "{{number}} von {{total}} wird gepostet",
     "wifi": "Wartet auf WLAN",
