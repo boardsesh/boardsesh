@@ -1753,8 +1753,6 @@ export const SHARED_EVENTS = {
   // this one only adds `fraction` / `bytesDone` on the runs where we happen to
   // have them. Kept for that detail, not as a count of anything.
   OfflineBoardDownloadCancelled: 'Offline Board Download Cancelled',
-  // The root download pill opened My Boards. Props: { scopeKey, phase }.
-  OfflineDownloadIndicatorTapped: 'Offline Download Indicator Tapped',
   // One artifact transfer attempt (#4394). Failed or cancelled attempts may
   // have moved no bytes. Reusing a retained file emits nothing. Scope completion
   // can land in a later cycle without the original transfer's downloadMs.

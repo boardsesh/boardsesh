@@ -98,7 +98,6 @@ import { AccessoryOnboardingTip } from './components/onboarding/AccessoryOnboard
 import { QueueRuntimes } from './components/queue-control/QueueRuntimes';
 import { RootRestTimerPillHost } from './components/queue-control/RestTimerPillHost';
 import { FoldHingeObserver } from './components/navigation/FoldHingeObserver';
-import { OfflineDownloadPill } from './components/offline/OfflineDownloadPill';
 import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner';
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
@@ -666,7 +665,6 @@ function RootLayout() {
                                                             it. Waits on the launch-ready context like
                                                             OnboardingGate, so it never paints over the splash. */}
                                                                           <ConnectivityBanner />
-                                                                          <OfflineDownloadPill />
                                                                           {integrationSmoke ? null : <OnboardingGate />}
                                                                           {/* The connect-step test's (#5654) always-mounted half:
                                                             binds its store to the signed-in account, records this

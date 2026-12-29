@@ -184,7 +184,7 @@ list isn't there then.
   waits until the account in the registry is the one that owns the local database. A stopped row stays while the board
   is off.
 
-There is no floating pill: a download shows on Home, in the sheet and in My boards. The bar and the spinner in My boards
+A download shows on Home, in the sheet and in My boards. The bar and the spinner in My boards
 read the same store.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
@@ -383,7 +383,7 @@ Don't call `holdDownloadsInBackground` from anywhere else. `download-hold.test.t
 the engine's own guard and write queue.
 
 On a bad network one percent can take minutes. So `subscribeDownloadTicks` also tells, every ten seconds, that bytes came
-in. Only the adapter and the kind ask for that. The pill and the switch never hear it.
+in. Only the adapter and the kind ask for that. The switch never hears it.
 
 For the card, a download gives the bar a number where the row has none: it goes on a little with every page and never
 reaches the end. On Android the kind also says how many bytes there are while it downloads (`transfer`), and nothing

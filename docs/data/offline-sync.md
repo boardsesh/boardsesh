@@ -1989,21 +1989,15 @@ indeterminate; page counts can still advance without a percentage.
 `download-activity-store` narrows engine frames to phase, rounded percentage,
 row counts, queue counts and lifecycle changes. My Boards reads that store and
 revision-only sync metadata; other rows stay memoized while one board advances.
-With the `long-tasks` flag off, a root `OfflineDownloadPill` opens My Boards and
-reports queued scopes. With it on, the pill isn't there and reserves no height,
-and its tap event isn't sent: Home and the Activity sheet show the download
-([long-running tasks](../mobile/long-running-tasks.md)). The rest of this section
-on the pill is about the flag off. The next
-waiting board appears immediately when the displayed board completes or is
-removed; the last completion remains visible for three seconds. It hides on board/play routes, during managed
-sheets (including dismissal), and in screenshot mode. Connectivity and download
-overlays publish independent measured heights so content and toasts clear both.
+Home, the Activity sheet and My Boards show a download; nothing floats over the
+app ([long-running tasks](../mobile/long-running-tasks.md)). The next waiting
+board appears immediately when the displayed board completes or is removed; the
+last completion remains visible for three seconds.
 
 A requested scope queued behind automatic work can hold the screen awake under
 the existing foreground, stale-progress and ten-minute limits. Automatic work
 alone does not acquire that lock. The row's hint appears only while the lock is
-active for a requested download. Indicator taps emit
-`Offline Download Indicator Tapped` with the scope and phase.
+active for a requested download.
 
 Progress frames include the pending scope keys, so automatic work and new taps
 are counted once and removals update the queue immediately. The activity store
@@ -2024,20 +2018,8 @@ delta sync, as described in `docs/data/board-snapshots.md`. Paged finishing has 
 denominator: it reports an indeterminate bar and the number of processed items
 instead of remaining at 98%. Completion is published only after committed tails.
 
-The floating download card (only with `long-tasks` off) has a Hide control in active, waiting, failed, and
-completed states. Hiding changes only `offlineDownloadIndicatorHidden`, a
-persisted preference; My Boards keeps its progress and the download continues.
-Progress frames, queued-board promotion, and reopening do not restore the card.
-A person starting or retrying a download clears the preference. An unfinished
-board that already imported a snapshot can also offer the existing faster-retry
-confirmation, preserving completed boards and the imported-watermark guard.
-
-
-Simulator evidence for the reported MoonBoard layout 5 / size 1 at 40°:
-
-| Before | After |
-| --- | --- |
-| ![Download remains at 98 percent during repeated grade paging](images/issue-6653-before.png) | ![Download shows live processed items and an accessible Hide control](images/issue-6653-after.png) |
+An unfinished board that already imported a snapshot can offer the existing
+faster-retry confirmation, preserving completed boards and the imported-watermark guard.
 
 An explicit faster retry yields an active crawl after its current committed page,
 then releases the scheduler so the queued verified-snapshot retry can begin. A

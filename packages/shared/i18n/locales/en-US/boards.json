@@ -870,14 +870,8 @@
       "bootstrapGrades": "Loading grades…",
       "screenAwakeHint": "Your screen stays on while this downloads.",
       "pill": {
-        "board": "Board",
-        "done": "Available offline",
         "waiting": "Waiting to download…",
         "failed": "Download didn't finish",
-        "percent": "{{percent}}%",
-        "more": "+{{count}} more",
-        "open": "Open My Boards for {{name}}",
-        "hide": "Hide download progress",
         "rows_one": "{{count}} item loaded",
         "rows_other": "{{count}} items loaded"
       },

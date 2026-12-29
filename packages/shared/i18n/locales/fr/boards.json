@@ -870,14 +870,8 @@
       "bootstrapGrades": "Chargement des cotations…",
       "screenAwakeHint": "Ton écran reste allumé pendant le téléchargement.",
       "pill": {
-        "board": "Board",
-        "done": "Disponible hors ligne",
         "waiting": "En attente du téléchargement…",
         "failed": "Le téléchargement n’a pas abouti",
-        "percent": "{{percent}} %",
-        "more": "+{{count}} de plus",
-        "open": "Ouvre Mes boards pour {{name}}",
-        "hide": "Masquer la progression du téléchargement",
         "rows_one": "{{count}} élément chargé",
         "rows_other": "{{count}} éléments chargés"
       },
