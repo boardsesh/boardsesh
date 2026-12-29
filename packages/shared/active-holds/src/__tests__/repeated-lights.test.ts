@@ -33,6 +33,18 @@ it('needs two other distinct moments and two readings at the marking threshold',
   }
 });
 
+it('accepts readings exactly 250 ms apart only if both reach 0.70', () => {
+  const support = (atSeconds: number, score: number) => ({
+    atSeconds,
+    signals: [...moment(atSeconds, common, 4).signals, { holdId: 4, score }],
+  });
+  const early = support(1.25, 0.7);
+  const late = support(1.5, 0.7);
+  expect(confirmRepeatedLights(chosen, [early, late])[4]).toEqual({ holdId: 4, score: 0.7 });
+  expect(confirmRepeatedLights(chosen, [early, support(1.5, 0.69)])).toBe(chosen.signals);
+  expect(confirmRepeatedLights(chosen, [support(1.25, 0.69), late])).toBe(chosen.signals);
+});
+
 it('requires four shared lights and two thirds of each pattern, including between the two supporting frames', () => {
   const different = moment(3, [...common, 4, 5, 6]);
   expect(confirmRepeatedLights(chosen, [first, different])).toBe(chosen.signals);

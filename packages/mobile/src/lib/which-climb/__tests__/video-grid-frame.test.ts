@@ -244,14 +244,21 @@ describe('choosing the clearest frame', () => {
     expect(phone.releasePlayer).toHaveBeenCalledOnce();
   });
 
-  it('uses only the moment the climber picked even when the system decodes a nearby frame', async () => {
+  it.each([
+    ['Original', target],
+    ['Homewall', homewall],
+  ] as const)('scans only the pinned %s moment even when the system decodes a nearby frame', async (_, board) => {
+    const pinned = lights(0.9, 0.9, 0.9, 0.9, 0.01);
     phone.generate.mockResolvedValue([{ ...phone.still, actualTime: 3.004 }]);
     phone.align.mockResolvedValue({ ...guess, confident: false });
-    const best = await findBoardFrame(video, target, new AbortController().signal, 3);
+    phone.scan.mockReturnValueOnce(pinned);
+    const best = await findBoardFrame(video, board, new AbortController().signal, 3);
     expect(phone.generate).toHaveBeenCalledExactlyOnceWith([3], expect.anything());
     expect(phone.scan).not.toHaveBeenCalled();
     expect(best).toMatchObject({ lineUp, atSeconds: 3, confident: false });
-    best?.frame.still.release();
+    expect(frameLights(best!.frame, board, best!.lineUp)).toEqual(pinned);
+    expect(phone.scan).toHaveBeenCalledOnce();
+    best!.frame.still.release();
   });
 
   it('can still suggest a grid when the opening frame is unreadable and another is impossible', async () => {
