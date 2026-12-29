@@ -77,7 +77,8 @@ vi.mock('../../../lib/instagram-share', () => ({
   hasInstagramShareModule: () => true,
   isInstagramAvailable: async () => app.hasInstagram,
   isReelVideoAvailable: async () => app.hasInstagram,
-  openReelVideo: async (sent: object) => {
+  openReelVideo: async (sent: object, _signal?: AbortSignal, verify?: () => Promise<void>) => {
+    await verify?.();
     app.opened.push(sent);
     return app.handoff();
   },

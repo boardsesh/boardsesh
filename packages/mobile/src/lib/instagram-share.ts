@@ -105,19 +105,37 @@ export async function isReelVideoAvailable(): Promise<boolean> {
 
 /**
  * Opens Instagram's Reels editor with a video. 'opened' doesn't mean posted.
- * Rejects only when the editor is there but the handoff fails, for example
- * because the video or sticker can't be read.
+ * The optional check can reject a stale copy after the asynchronous availability check.
  */
 export async function openReelVideo(
   { videoUri, stickerUri, caption }: ReelVideo,
   signal?: AbortSignal,
+  verifySource?: () => Promise<void>,
 ): Promise<'opened' | 'unavailable'> {
   if (!native?.openReel || !instagramAppId || !(await isInstagramAvailable('reel'))) {
     return 'unavailable';
   }
-  // The editor can close or the screen can lock again while the phone checks for Instagram.
-  if (signal?.aborted || AppState.currentState !== 'active') {
+  // Either check can outlast the editor or another screen lock.
+  const active = () => !signal?.aborted && AppState.currentState === 'active';
+  if (!active()) {
     return 'unavailable';
+  }
+  if (verifySource) {
+    // A trip to Photos can begin and end while the archive is checking the old metadata.
+    let interrupted = false;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        interrupted = true;
+      }
+    });
+    try {
+      await verifySource();
+    } finally {
+      subscription.remove();
+    }
+    if (interrupted || !active()) {
+      return 'unavailable';
+    }
   }
   await native.openReel(instagramAppId, videoUri, stickerUri ?? null, caption || null);
   return 'opened';

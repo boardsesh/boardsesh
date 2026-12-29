@@ -1,12 +1,11 @@
 import { cleanEdit, parseVideoEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import type { ApprovedPlace } from '../../components/video-post/use-place-to-post';
 import type { LogOfPost } from '../../components/video-post/use-log-to-post';
-import { sameLinkedSource, VideoChanged } from '../attempts/link-version';
+import { VideoChanged } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
 import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
-import { realClimbName } from '../climb-name';
 import { LogNotSaved } from './log-not-saved';
 import { isBeingSaved } from './log-to-post';
 import { openLinkedSend } from './open-linked-send';
@@ -17,6 +16,7 @@ import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
 import type { ClimbVideoBoard } from './climb-video-requests';
 import { eligibleSend } from './eligible-send';
+import { isSameFile, sameVideo } from './same-video';
 
 /**
  * Each video has a log and a board of its own. The log also says who can watch it, so both are approved together
@@ -27,31 +27,7 @@ export type ApprovedSend = ApprovedPlace & { attempt: Attempt; edit: VideoEdit }
 export type SendToPost = Omit<ApprovedSend, 'board'> & { board: Pick<ClimbVideoBoard, 'uuid'> | null };
 export type QueuedSend = SendToPost & { on: LogOfPost; postId: string };
 
-export { eligibleSend };
-
-/** A repaired link can point at a different video with the same version metadata. */
-export const isSameFile = (before: Attempt, after: Attempt) =>
-  before.link ? sameLinkedSource(before, after) : !after.link && before.bytes === after.bytes;
-
-/** Another climb, trim or file is another video. What they approved has its crop with it. */
-export function sameVideo(before: Attempt, after: Attempt) {
-  return (
-    before.id === after.id &&
-    before.boardName === after.boardName &&
-    before.climbUuid === after.climbUuid &&
-    // A name that was missing can be found while they look at it.
-    (!realClimbName(before.climbName) || before.climbName === after.climbName) &&
-    before.layoutId === after.layoutId &&
-    before.recordedAt === after.recordedAt &&
-    isSameFile(before, after) &&
-    before.durationMs === after.durationMs &&
-    before.startMs === after.startMs &&
-    before.endMs === after.endMs &&
-    before.coverMs === after.coverMs &&
-    before.width === after.width &&
-    before.height === after.height
-  );
-}
+export { eligibleSend, isSameFile, sameVideo };
 
 /** Filed under another log since than the one they approved, other people could watch. That needs fresh consent. */
 export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' | 'log'>, now: Attempt) {

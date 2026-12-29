@@ -27,6 +27,36 @@ async function finishCopyInBackground() {
 }
 
 describe('sharing selected videos one at a time', () => {
+  it('asks for a fresh preview and still offers Skip if the send changed while locked', async () => {
+    const onNext = vi.fn();
+    const isSame = vi.fn(async () => true);
+    await open({ ...privateSend, isSame }, { position: '1 of 3', onNext });
+    await finishCopyInBackground();
+    isSame.mockResolvedValue(false);
+    appGoes('active');
+    await act(async () => {});
+    expect(says(/reopen this video/i)).toBe(true);
+    expect(app.opened).toEqual([]);
+    expect(kept).not.toHaveBeenCalled();
+    expect(openedThere).not.toHaveBeenCalled();
+    await tap('Skip');
+    expect(onNext).toHaveBeenCalledOnce();
+  });
+
+  it('leaves Next video available if a cached Reel no longer matches the preview', async () => {
+    const onNext = vi.fn();
+    const isSame = vi.fn(async () => true);
+    await open({ ...privateSend, isSame }, { position: '1 of 3', onNext });
+    await share();
+    isSame.mockResolvedValue(false);
+    await tap('Open Instagram again');
+    expect(says(/reopen this video/i)).toBe(true);
+    expect(app.opened).toHaveLength(1);
+    expect(openedThere).toHaveBeenCalledOnce();
+    await tap('Next video');
+    expect(onNext).toHaveBeenCalledOnce();
+  });
+
   it('requires a fresh Share if another page covered the editor while a Reel waited', async () => {
     const { again } = await open(privateSend, { position: '1 of 3', onNext: vi.fn() });
     await finishCopyInBackground();

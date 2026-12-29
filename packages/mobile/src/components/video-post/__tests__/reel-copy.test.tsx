@@ -51,7 +51,8 @@ vi.mock('../../../lib/instagram-share', () => ({
   hasInstagramShareModule: () => true,
   isInstagramAvailable: async () => true,
   isReelVideoAvailable: async () => true,
-  openReelVideo: async ({ videoUri }: { videoUri: string }) => {
+  openReelVideo: async ({ videoUri }: { videoUri: string }, _signal?: AbortSignal, verify?: () => Promise<void>) => {
+    await verify?.();
     phone.opened.push(videoUri);
     return phone.opening ? phone.opening() : 'opened';
   },
@@ -179,9 +180,42 @@ describe('a copy that is not what they approved', () => {
   });
 
   it('never shares the replacement when they changed the video in their photos', async () => {
-    const { share } = await open(TRIMMED, { isLent: true, isSame: async () => false });
+    const { share, now } = await open(TRIMMED, { isLent: true, isSame: async () => false });
     await share();
     expect([phone.cuts, phone.opened]).toEqual([[], []]);
+    expect(now().failure).toBe('changed');
+  });
+
+  it('checks again after unlocking, before handing over the finished export', async () => {
+    const isSame = vi.fn(async () => true);
+    const { share, now } = await open(TRIMMED, { isLent: true, isPosted: false, isSame });
+    await share();
+    appGoes('background');
+    await act(async () => lastCut().done());
+    expect(phone.opened).toEqual([]);
+    isSame.mockResolvedValue(false);
+    appGoes('active');
+    await act(async () => {});
+    expect(now().failure).toBe('changed');
+    expect(phone.opened).toEqual([]);
+    expect(phone.released).toEqual([['cut-1.mp4', false]]);
+    expect(phone.reported).toBe(0);
+  });
+
+  it('refuses a cached Reel on Open again if the source can no longer be verified', async () => {
+    const isSame = vi.fn(async () => true);
+    const onOpened = vi.fn();
+    const { share, now } = await open(TRIMMED, { isLent: true, isPosted: false, isSame, onOpened });
+    await share();
+    await act(async () => lastCut().done());
+    isSame.mockRejectedValue(new Error('Library unavailable'));
+    await share();
+    expect(now().failure).toBe('changed');
+    expect(onOpened).toHaveBeenCalledOnce();
+    expect(phone.cuts).toHaveLength(1);
+    expect(phone.opened).toEqual(['cut-1.mp4']);
+    expect(phone.released).toEqual([['cut-1.mp4', true]]);
+    expect(phone.reported).toBe(0);
   });
 });
 

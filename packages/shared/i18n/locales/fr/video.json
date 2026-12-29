@@ -190,6 +190,7 @@
     "note": "Pas de bouton Télécharger ? Certains reels ne l’ont pas, et il n’apparaît que dans l’app Instagram. Aucune des deux vidéos n’est mise en ligne.",
     "unreadable": "On n’arrive pas à lire cette vidéo. Choisis-en une autre.",
     "failed": "Ça n’a pas marché. Vérifie ta connexion et l’espace libre sur ce téléphone, puis choisis à nouveau.",
+    "checkAgain": "Reviens en arrière et rouvre cette vidéo pour la vérifier avant de la partager.",
     "unopened": "Instagram ne s’est pas ouvert. Réessaie."
   },
   "share": {

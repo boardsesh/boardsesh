@@ -11,11 +11,11 @@ import { openReelVideo } from '../../lib/instagram-share';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { reelObstacle, reelPlan, type ReelObstacle } from '../../lib/video-post/reel-plan';
 import type { InstagramSource } from '../video-editor/instagram-source';
-import { useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
+import { ReelSourceChanged, useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
 import { useReelHandoff, waitForReelHandoff } from './use-reel-handoff';
 
 /** `drawing` is a copy that didn't get its stickers. It never goes to Instagram as if it had. */
-export type ReelFailure = 'clip' | 'drawing' | 'phone-full' | 'instagram';
+export type ReelFailure = 'clip' | 'drawing' | 'phone-full' | 'instagram' | 'changed';
 
 export type ReelShare = {
   /** Why it can't go from here, or null when it can. */
@@ -73,7 +73,7 @@ export function useReelShare(source: ReelShareSource): ReelShare {
   const [isSharing, setSharing] = useState(false);
   const [failed, setFailed] = useState<{ edit: VideoEdit; failure: ReelFailure } | null>(null);
   const [hasOpened, setOpened] = useState(false);
-  const { clipFor, percent, clearPercent, markHandedOver, release } = useReelClip({
+  const { clipFor, percent, clearPercent, markHandedOver, release, verifySource } = useReelClip({
     uri,
     isLent,
     isSame,
@@ -114,26 +114,28 @@ export function useReelShare(source: ReelShareSource): ReelShare {
           reportHandledError(error, { tags: { source: 'integration', op } });
         }
       };
-      let videoUri: string;
+      let opening = false;
       try {
-        videoUri = await clipFor(clip, edit, signal);
-      } catch (error) {
-        report(error, 'reel-clip');
-        return failureOf(error, clip);
-      }
-      try {
+        const videoUri = await clipFor(clip, edit, signal);
+        opening = true;
         await waitForReelHandoff(signal);
         if (signal.aborted) {
           return null;
         }
-        const outcome = await openReelVideo({ videoUri, caption }, signal);
+        const outcome = await openReelVideo({ videoUri, caption }, signal, verifySource);
         return outcome === 'opened' ? null : 'instagram';
       } catch (error) {
-        report(error, 'reel-open');
-        return 'instagram';
+        if (error instanceof ReelSourceChanged) {
+          if (!signal.aborted) {
+            release();
+          }
+          return 'changed';
+        }
+        report(error, opening ? 'reel-open' : 'reel-clip');
+        return opening ? 'instagram' : failureOf(error, clip);
       }
     },
-    [clipFor, clip, edit, caption, isPosted],
+    [clipFor, clip, edit, caption, isPosted, release, verifySource],
   );
   const share = useCallback(() => {
     if (!isFocused || flight.current || obstacle !== null || !isAuthCredentialGenerationCurrent(generation)) {

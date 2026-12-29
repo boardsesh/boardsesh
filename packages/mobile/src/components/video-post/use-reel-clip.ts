@@ -36,6 +36,7 @@ type ReelClipSource = Pick<InstagramSource, 'uri' | 'isLent' | 'isSame'> & {
 };
 /** `drawn` has the stickers and the layout in it, `cut` only the part that is kept, and `whole` is the file as it is. */
 export type ReelClipKind = 'drawn' | 'cut' | 'whole';
+export class ReelSourceChanged extends Error {}
 type Made = { kind: ReelClipKind; edit: VideoEdit; uri: string; release: (handedOver: boolean) => void };
 
 /** Tells how far `make` is, in whole percents, from `fromMs` on. Never tells a thing about one that is over by then. */
@@ -79,6 +80,11 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
     made.current = null;
     wasHandedOver.current = false;
   }, []);
+  const verifySource = useCallback(async () => {
+    if (isSame && !(await isSame().catch(() => false))) {
+      throw new ReelSourceChanged();
+    }
+  }, [isSame]);
 
   const clipFor = useCallback(
     async (wanted: ReelClipKind, edit: VideoEdit, signal: AbortSignal): Promise<string> => {
@@ -90,8 +96,10 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
       }
       // The phone cleared the cache while they were in Instagram, or they want another one now.
       release();
-      const unchanged = () => (isSame ? isSame().catch(() => false) : true);
-      if (keptVideos.sizeOf(sourceUri) === null || !(await unchanged()) || signal.aborted) {
+      if (isSame) {
+        await verifySource();
+      }
+      if (keptVideos.sizeOf(sourceUri) === null || signal.aborted) {
         throw new Error('The approved video is unavailable');
       }
       if (kind === 'whole') {
@@ -121,10 +129,7 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
         copy.release(false);
         throw new Error('The exported video length differs from the edit');
       }
-      if (!(await unchanged())) {
-        copy.release(false);
-        throw new Error('The video changed during export');
-      }
+      // Both new and cached copies are checked at handoff, after any wait for unlock.
       if (signal.aborted) {
         copy.release(false);
         throw new Error('The screen is gone');
@@ -132,11 +137,11 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
       made.current = { kind, edit, ...copy };
       return copy.uri;
     },
-    [sourceUri, isLent, isSame, generation, draw, release],
+    [sourceUri, isLent, isSame, generation, draw, release, verifySource],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;
   }, []);
   const clearPercent = useCallback(() => setPercent(null), []);
-  return { clipFor, percent, clearPercent, markHandedOver, release };
+  return { clipFor, percent, clearPercent, markHandedOver, release, verifySource: isSame ? verifySource : undefined };
 }

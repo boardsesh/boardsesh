@@ -5,7 +5,12 @@ const { linked, native, extra, permission, platform } = vi.hoisted(() => ({
   native: { open: vi.fn(), openReelWithCaption: vi.fn(), openReel: vi.fn(), save: vi.fn(), isAvailable: vi.fn() },
   extra: { instagramAppId: '123456789' },
   permission: vi.fn(),
-  platform: { OS: 'ios', Version: 26, currentState: 'active' },
+  platform: {
+    OS: 'ios',
+    Version: 26,
+    currentState: 'active',
+    addEventListener: vi.fn((_event: 'change', _changed: (state: string) => void) => ({ remove: vi.fn() })),
+  },
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra } } }));
 vi.mock('expo-modules-core', () => ({
@@ -199,6 +204,54 @@ describe('Instagram sharing bridge', () => {
       expect(native.openReel).not.toHaveBeenCalled();
     },
   );
+
+  it('checks the saved clip after Instagram answers and before the native call', async () => {
+    const { openReelVideo } = await import('../instagram-share');
+    const verify = vi.fn(async () => {
+      throw new Error('Changed video');
+    });
+    const opening = openReelVideo({ videoUri }, undefined, verify);
+    expect(native.isAvailable).toHaveBeenCalledOnce();
+    expect(verify).not.toHaveBeenCalled();
+    await expect(opening).rejects.toThrow('Changed video');
+    expect(native.openReel).not.toHaveBeenCalled();
+    expect(platform.addEventListener.mock.results[0].value.remove).toHaveBeenCalledOnce();
+  });
+
+  it('discards a check interrupted by a trip to Photos even after returning', async () => {
+    const { openReelVideo } = await import('../instagram-share');
+    const checking = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const opening = openReelVideo({ videoUri }, undefined, () => {
+      started.resolve();
+      return checking.promise;
+    });
+    await started.promise;
+    const changed = platform.addEventListener.mock.calls[0][1];
+    changed('inactive');
+    changed('background');
+    changed('active');
+    checking.resolve();
+    expect(await opening).toBe('unavailable');
+    expect(native.openReel).not.toHaveBeenCalled();
+    expect(platform.addEventListener.mock.results[0].value.remove).toHaveBeenCalledOnce();
+    expect(await openReelVideo({ videoUri }, undefined, async () => {})).toBe('opened');
+    expect(native.openReel).toHaveBeenCalledOnce();
+  });
+
+  it.each(['cancel', 'lock'])('stops if they %s while checking the saved video', async (action) => {
+    const { openReelVideo } = await import('../instagram-share');
+    const controller = new AbortController();
+    const verify = async () => {
+      if (action === 'cancel') {
+        controller.abort();
+      } else {
+        platform.currentState = 'inactive';
+      }
+    };
+    expect(await openReelVideo({ videoUri }, controller.signal, verify)).toBe('unavailable');
+    expect(native.openReel).not.toHaveBeenCalled();
+  });
 
   it('keeps the sticker paths working on builds that cannot send a video alone', async () => {
     linked.canOpenReel = false;

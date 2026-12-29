@@ -362,6 +362,8 @@ When your saved clip runs longer than a minute, the Instagram editor starts with
 
 In **Your videos**, select several sends and choose **⋯ → Share to Instagram**. Each opens in the order you tapped it, including separate videos of the same climb. **Skip** moves past a video. **Share** opens just that Reel in Instagram. Back in Boardsesh, copy the caption or tap **Next video**. Closing ends the selection's review. Nothing posts to Boardsesh. The existing sharing event records the Reels destination without identifying the video or climb.
 
+Boardsesh checks your saved video again before opening Instagram, even after you unlock your phone or tap **Open Instagram again**. If the recording, result, climb, trim or crop changed, go back and reopen the video to review it. You can still skip to the next send. A newer edit in your library takes priority over an older Reel.
+
 The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 
 ### Choosing a climb

@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LONGEST_MS, type VideoLayout } from '@boardsesh/video-edit';
-import { cropPatch, trimPatch } from '../../lib/attempts/clip-edit';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import type { InstagramSequence, InstagramSource } from '../video-editor/instagram-source';
 import InstagramScreen from '../video-editor/InstagramScreen';
+import { archiveReel } from './archive-reel';
 import { dropVideoDraft, type ClipDraft } from './open-post-video';
 import { OpeningClip } from './OpeningClip';
 import { useOpenedSend, type OpenedSend } from './use-opened-send';
@@ -135,21 +134,9 @@ function OpeningReel({ onClose, sequence, opening }: OpeningReelProps) {
 
 const nothing = () => {};
 
-/** All of it, with bars, is only for Instagram. */
-const cropped = (layout: VideoLayout | null) => (layout?.fit === 'fit' ? {} : cropPatch(layout));
-
-function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSource {
+function sourceOf(archive: Archive, opened: OpenedSend): InstagramSource {
+  const { attempt, draft } = opened;
   const { target, video, bytes, archive: lent } = draft;
-  const isSame = lent.linked?.isSame;
-  // Instagram opens a longer one at its last minute only, and what they pick in that is just for Instagram.
-  const isCutToFit = attempt.endMs - attempt.startMs > LONGEST_MS;
-  const keep = async ({ trim, layout }: Parameters<NonNullable<InstagramSource['onTrimCrop']>>[0]) => {
-    const patch = { ...(trim && !isCutToFit && trimPatch(trim)), ...(layout !== undefined && cropped(layout)) };
-    // Both were picked on this video. After an edit in their photos they say nothing.
-    if (Object.keys(patch).length > 0 && (!isSame || (await isSame())) && archive.current()) {
-      await archive.update(attempt.id, patch);
-    }
-  };
   return {
     target,
     uri: video.uri,
@@ -160,11 +147,10 @@ function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSo
     edit: lent.edit,
     savedTrim: lent.savedTrim,
     isLent: true,
-    isSame,
+    ...archiveReel(archive, opened),
     isSend: attempt.outcome === 'send',
     checkFinishBeforePost: attempt.checkFinishBeforePost,
     isPosted: false,
-    onTrimCrop: (changed) => void keep(changed).catch(nothing),
     onOpened: nothing,
     release: nothing,
   };

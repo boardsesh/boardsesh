@@ -190,6 +190,7 @@
     "note": "No Download there? Not every reel has it, and only the Instagram app shows it. Neither video is uploaded.",
     "unreadable": "We can’t read that video. Pick another.",
     "failed": "That didn’t work. Check your signal and the free space on this phone, then pick again.",
+    "checkAgain": "Go back and reopen this video to check it before sharing.",
     "unopened": "Instagram didn’t open. Try again."
   },
   "share": {
