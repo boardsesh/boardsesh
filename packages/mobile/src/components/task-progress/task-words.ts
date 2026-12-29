@@ -11,18 +11,26 @@ import {
   type TaskRecord,
   type Words,
 } from '@boardsesh/long-tasks';
+import { cloudDownloadWords } from '../../lib/long-tasks/adapters/cloud-download-words';
 import { endingScanWords } from '../../lib/long-tasks/adapters/ending-scan-words';
 import { serverJobWords } from '../../lib/long-tasks/adapters/server-job-words';
+import { videoImportWords } from '../../lib/long-tasks/adapters/video-import-words';
 import { videoPostWords } from '../../lib/long-tasks/adapters/video-post-words';
 
 /**
  * A record's words are keys, so they follow the language of the moment. The adapters' own are read by their literal
  * `t('…')` calls (`adapters/*-words.ts`); any other by namespace and key.
  */
+function sayVideo(t: TFunction<'video'>, words: Words): string | null {
+  return (
+    videoPostWords(t, words) ?? endingScanWords(t, words) ?? videoImportWords(t, words) ?? cloudDownloadWords(t, words)
+  );
+}
+
 function say(t: TFunction, words: Words, tVideo?: TFunction<'video'>): string {
   const own =
     tVideo && words.namespace === 'video'
-      ? (videoPostWords(tVideo, words) ?? endingScanWords(tVideo, words))
+      ? sayVideo(tVideo, words)
       : serverJobWords(t as unknown as TFunction<['common', 'settings', 'boards']>, words);
   return own ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
 }
