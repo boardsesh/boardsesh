@@ -34,6 +34,8 @@ export type SettingsRootModelInput = {
    * here, so it stays first on the root.
    */
   syncIssues: SyncIssuesSectionInput | null;
+  /** The "Running now" row for long tasks, or `null` with none. */
+  activity?: { label: string; value?: string; onPress: () => void } | null;
   visible: Record<SettingsRootConditionalPage, boolean>;
   /** The setting a row's page holds, drawn trailing. Missing means no value. */
   values: Partial<Record<SettingsRootPage, string>>;
@@ -53,7 +55,7 @@ function isConditionalPage(page: SettingsRootPage): page is SettingsRootConditio
  * A group whose pages are all hidden leaves no empty group behind.
  */
 export function buildSettingsRootModel(input: SettingsRootModelInput): MoreFormModel {
-  const { t, syncIssues, visible, values, onOpen } = input;
+  const { t, syncIssues, activity, visible, values, onOpen } = input;
   const isVisible = (page: SettingsRootPage) => !isConditionalPage(page) || visible[page];
   const pageRow = (page: SettingsRootPage): MoreNavRow => ({
     kind: 'nav',
@@ -70,6 +72,10 @@ export function buildSettingsRootModel(input: SettingsRootModelInput): MoreFormM
   // matters and invisible otherwise.
   if (syncIssues) {
     sections.push(buildSyncIssuesSection(t, syncIssues));
+  }
+
+  if (activity) {
+    sections.push({ key: 'activity', rows: [{ kind: 'nav', key: 'activity', icon: 'activity', ...activity }] });
   }
 
   for (const group of SETTINGS_ROOT_ORDER) {

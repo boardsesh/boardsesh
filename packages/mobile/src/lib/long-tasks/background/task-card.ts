@@ -27,8 +27,6 @@ export function taskUrl({ path, params = {} }: TaskRecord['home']): string {
 // i18n-keep common:backgroundWork.count
 // i18n-keep common:backgroundWork.percent
 // i18n-keep common:backgroundWork.signal
-// i18n-keep common:backgroundWork.pausePosting
-// i18n-keep common:backgroundWork.pauseCheck
 // i18n-keep common:backgroundWork.pauseAll
 // i18n-keep common:backgroundWork.stopAll
 export type Translate = { t: TFunction<'video'>; tCommon: TFunction<'common'> };

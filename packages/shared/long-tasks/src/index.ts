@@ -13,5 +13,36 @@ export {
 } from './background';
 export { shouldNotify, SUCCESS_NOTICE_FLOOR_MS, type NotifyQuestion } from './notify';
 export { taskSection, type TaskSection } from './sections';
-export type { TaskSummary } from './summary';
+export { EMPTY_SUMMARY, type TaskSummary } from './summary';
 export { createTaskRegistry, SUMMARY_INTERVAL_MS, type TaskRegistry, type TaskRegistryOptions } from './registry';
+export {
+  taskActionObject,
+  taskAnnouncementKey,
+  taskCapability,
+  taskDismissActions,
+  type TaskDismissAction,
+  taskLook,
+  taskPercent,
+  taskRowActions,
+  taskStatusParts,
+  type StatusCopy,
+  type StatusPart,
+  type TaskActionName,
+  type TaskActionObject,
+  type TaskCapability,
+  type TaskLook,
+  type TaskRowActions,
+} from './presentation';
+export {
+  homeRow,
+  homeTabIndicator,
+  ringStep,
+  warningCount,
+  tabCounts,
+  taskListItems,
+  type HomeRow,
+  type HomeTabIndicator,
+  type RingStep,
+  type TaskListItem,
+  leadTaskId,
+} from './surfaces';

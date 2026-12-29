@@ -1039,6 +1039,95 @@
       "hideCard": "隐藏此卡片",
       "settingTitle": "显示支持邀请",
       "settingFooter": "在账户页显示支持 Boardsesh，每月第一周在首页显示卡片。"
+    },
+    "longTasks": {
+      "sheet": {
+        "title": "活动",
+        "close": "关闭"
+      },
+      "sections": {
+        "running": "进行中",
+        "waiting": "等待中",
+        "needs-look": "需要查看",
+        "finished": "已完成"
+      },
+      "status": {
+        "queued": "等待开始",
+        "wifi": "等待 Wi-Fi",
+        "signal": "等待信号",
+        "climber-answer": "等待你回复",
+        "server": "等待 Boardsesh",
+        "storage": "等待手机腾出空间",
+        "paused-system": "已暂停",
+        "paused-heat": "手机降温中，已暂停",
+        "paused-user": "已暂停",
+        "stopped": "已停止",
+        "done": "已完成",
+        "working": "处理中",
+        "count": "{{done}}/{{total}}",
+        "ahead_one": "前面还有 {{count}} 个",
+        "ahead_other": "前面还有 {{count}} 个",
+        "percent": "{{percent}}%"
+      },
+      "capability": {
+        "keeps-going": "离开 Boardsesh 后仍会继续。",
+        "needs-app-open": "完成前请保持 Boardsesh 打开。",
+        "paused-system": "已暂停。打开 Boardsesh 继续完成。"
+      },
+      "actions": {
+        "stop": {
+          "posting": "停止发布",
+          "download": "停止下载",
+          "import": "停止导入",
+          "export": "停止导出",
+          "check": "停止检查",
+          "upload": "停止上传",
+          "install": "停止安装"
+        },
+        "pause": {
+          "posting": "暂停发布",
+          "download": "暂停下载",
+          "import": "暂停导入",
+          "export": "暂停导出",
+          "check": "暂停检查",
+          "upload": "暂停上传",
+          "install": "暂停安装"
+        },
+        "resume": {
+          "posting": "继续发布",
+          "download": "继续下载",
+          "import": "继续导入",
+          "export": "继续导出",
+          "check": "继续检查",
+          "upload": "继续上传",
+          "install": "继续安装"
+        },
+        "retry": "重试",
+        "clear": "清除"
+      },
+      "confirmStop": {
+        "title": "{{action}}？",
+        "message": "未完成的部分会丢失。",
+        "keep": "继续进行"
+      },
+      "row": {
+        "runningNow": "正在进行",
+        "andMore": "{{title}} 等另外 {{count}} 项",
+        "needsLookDetail": "点按查看原因。",
+        "finished": "已完成",
+        "stopped_one": "{{count}} 项任务已停止",
+        "stopped_other": "{{count}} 项任务已停止",
+        "needsLook_one": "{{count}} 项任务需要查看",
+        "needsLook_other": "{{count}} 项任务需要查看"
+      },
+      "tab": {
+        "running_one": "{{label}}，{{count}} 项任务进行中",
+        "running_other": "{{label}}，{{count}} 项任务进行中",
+        "waiting_one": "{{label}}，{{count}} 项任务等待中",
+        "waiting_other": "{{label}}，{{count}} 项任务等待中",
+        "needsLook_one": "{{label}}，{{count}} 项任务需要查看",
+        "needsLook_other": "{{label}}，{{count}} 项任务需要查看"
+      }
     }
   },
   "lightControl": {
@@ -1530,8 +1619,6 @@
     "count": "{{done}}/{{total}}",
     "percent": "{{percent}}%",
     "signal": "正在等待网络",
-    "pausePosting": "暂停发布",
-    "pauseCheck": "暂停检查",
     "pauseAll": "全部暂停",
     "stopAll": "全部停止"
   },

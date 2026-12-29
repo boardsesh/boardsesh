@@ -7,6 +7,7 @@ import { useFeatureFlagOverrides } from '../feature-flag-overrides';
 import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
+import { useTaskCompletionHaptic } from './use-task-completion-haptic';
 
 /** Keeps the flag's answer for the next launch. Only a fresh one: a timeout or an old bag says nothing new. */
 function useKeepLongTasksFlag(): void {
@@ -80,5 +81,6 @@ function useTaskOwner(): void {
 export function LongTasksRuntime() {
   useKeepLongTasksFlag();
   useTaskOwner();
+  useTaskCompletionHaptic();
   return null;
 }

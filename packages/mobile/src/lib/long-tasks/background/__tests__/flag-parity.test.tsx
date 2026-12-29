@@ -149,7 +149,7 @@ describe('with the flag on', () => {
 
   it('halts the row for the reason that Android gives', async () => {
     await post(true, 'android');
-    expect(system.native.begin.mock.lastCall?.[0].action?.label).toBe('backgroundWork.pausePosting');
+    expect(system.native.begin.mock.lastCall?.[0].action?.label).toBe('mobile.longTasks.actions.pause.posting');
     expect(postingPhone()).toMatchObject({ halt: null, canPause: true });
     await go('background');
     system.expiring('network');

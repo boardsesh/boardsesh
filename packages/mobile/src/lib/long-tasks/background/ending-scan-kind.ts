@@ -14,7 +14,7 @@ export function endingScanKind(notify: (end: ScanEnd) => ReturnType<Message>): B
     kind: 'ending-scan',
     work: scanWork,
     words: endingScanWords,
-    button: (tCommon, action) => (action === 'pause' ? tCommon('backgroundWork.pauseCheck') : null),
+    button: (tCommon, action) => (action === 'pause' ? tCommon('mobile.longTasks.actions.pause.check') : null),
     asked: onStarted,
     fraction,
     changes: [subscribe],

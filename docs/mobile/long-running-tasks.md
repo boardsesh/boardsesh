@@ -7,7 +7,8 @@ the system card, when to notify. The app's half is `packages/mobile/src/lib/long
 
 Posting videos, the check of how videos end and the work the server does
 ([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
-the first two also share [one background policy](#in-the-background). No screen reads the registry yet.
+the first two also share [one background policy](#in-the-background), and the screens show the registry's tasks
+([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing.
 
 ## What a task record is
 
@@ -64,6 +65,32 @@ A signed-in climber never sees another account's row. Three things hold that up:
 Nobody's rows stay through all of this. The rules every local read follows are in
 [offline reads](../data/offline-reads.md#the-auth-scoping-contract).
 
+## Where tasks show
+
+Views render only: what a row says and which button it has come from pure functions in `@boardsesh/long-tasks`
+(`presentation.ts`, `surfaces.ts`). The components are in `packages/mobile/src/components/task-progress/`.
+
+- **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
+  tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one. One
+  that offers `askBeforeClear` is left for the climber.
+- **A row** has one button. Where the button does something else (Pause, Resume, Try again), Stop or Clear is also a
+  trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
+  waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
+  the row does nothing and the sheet stays.
+- **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
+- **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
+  (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
+  wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
+  the spoken count (it still warns when it fails); Home's row and the sheet show it. A task the climber stopped
+  themselves gets no "!" and no warning on Home, only "1 task stopped". With the flag on, the Profile tab's posting
+  dot is gone.
+- **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
+  haptic plays when work the climber asked for finishes with the app in front.
+- **Automatic work** (`origin: 'automatic'`) is not in the summary: it never counts, warns or draws the tab's ring, and
+  never leads the Home row. In the sheet it comes last in its section.
+
+A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
+
 ## The flag
 
 `isLongTasksOn()` is the only way to ask. It reads the kept value at the first question and gives that answer until
@@ -90,7 +117,8 @@ of it. The functions from `useTaskActions` stay the same and call the engine's n
 ## The adapters
 
 They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` connects them once, after
-`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls.
+`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls;
+`task-progress/task-words.ts` asks those first, so a new one is added there.
 
 | Kind          | Source engine                                                            | Id                                                       |
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
@@ -279,7 +307,8 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 `ending-scan-kind.ts` are the two there are.
 
 - Give it a source of its own: `sharedWork.source('<kind>')`.
-- Give it a `button`: a verb with what it is about, short enough for a notification, in every language.
+- Give it a `button`: a verb with what it is about, short enough for a notification. Use the row's own key
+  (`mobile.longTasks.actions.pause.<object>`), so the card and the row say the same words.
 - Leave `asked` out only when nothing but a tap ever starts the work.
 - Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
 - Set `canPause` only when `resume` really goes on from there.
@@ -352,6 +381,13 @@ export function connectPacking(): () => void {
 
 What to get right:
 
+- **The title starts with a verb**: "Downloading Kilter Board Original 12 x 12", never the board's name alone. A row is
+  read on its own, in the sheet, on Home and on the system card.
+- **A failed or stopped task offers `clear`.** It is the row's "Clear", on its button or its swipe: without it the
+  climber cannot dismiss the row.
+- **One success tap, not two.** The shared haptic taps when a `user` task turns `done` in front of the climber. An engine
+  that already taps on success (as `components/video-post/use-reel-link-sheet.tsx` does when a link is added) sets
+  `ownsSuccessTap: true` on its records.
 - **The id is the same after a restart**, and starts with the kind. That is how a job finds the row it left behind.
 - **Tell everything again when the owner changes** (`subscribeOwner`). What came before the account was known was
   refused.

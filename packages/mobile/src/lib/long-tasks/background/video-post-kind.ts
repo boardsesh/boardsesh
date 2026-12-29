@@ -19,7 +19,7 @@ export function videoPostKind(notify: (notice: PostedNotice) => ReturnType<Messa
     work: postingWork,
     words: videoPostWords,
     // A stop takes the videos back, so there is only a pause.
-    button: (tCommon, action) => (action === 'pause' ? tCommon('backgroundWork.pausePosting') : null),
+    button: (tCommon, action) => (action === 'pause' ? tCommon('mobile.longTasks.actions.pause.posting') : null),
     // Paused, and still here: the copy that was being made is all that goes on.
     line: (t) => (postingPause.isOn() ? t('sent.preparingAway') : null),
     // A tap on Post or Try again also ends a pause: a new video would wait behind the paused ones.
