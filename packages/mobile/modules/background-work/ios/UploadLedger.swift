@@ -102,8 +102,7 @@ struct UploadLedger: Codable, Equatable {
     var landed: [Int] { parts.filter { $0.state == .done }.map(\.number) }
     var isDone: Bool { parts.allSatisfy { $0.state == .done } }
     var isSending: Bool { parts.contains { $0.state == .sending } }
-    /// The system has everything that is left.
-    var goesOnAlone: Bool { trouble == nil && !parts.contains { $0.state == .waiting } }
+    var waiting: [Part] { parts.filter { $0.state == .waiting } }
 
     /// Whether a handover is about the same file, so what landed still counts.
     func isSameFile(as handover: UploadHandover) -> Bool {
@@ -139,6 +138,11 @@ struct UploadLedger: Codable, Equatable {
                 parts[index].tag = nil
             }
         }
+        // The server asks for one this never had. It goes too, or the video would never be whole.
+        let known = Set(parts.map(\.number))
+        parts += missing.values.filter { !known.contains($0.number) && $0.number > 0 && length(of: $0.number) > 0 }
+            .map { Part(number: $0.number, state: .waiting, url: $0.url) }
+        parts.sort { $0.number < $1.number }
         network = handover.network
         expiresAt = handover.expiresAt
         retryAfter = handover.retryAfter

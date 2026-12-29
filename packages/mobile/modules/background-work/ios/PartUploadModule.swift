@@ -31,8 +31,10 @@ final class PartUploader {
         )
         session.uploads = uploads
         session.onEventsDone = { [weak self] in
-            self?.areEventsDone = true
-            self?.answerSystem()
+            self?.uploads.systemToldAll {
+                self?.areEventsDone = true
+                self?.answerSystem()
+            }
         }
         uploads.onChange = { [weak self] postId in self?.tell(postId) }
         uploads.onBusy = { [weak self] isBusy in self?.stayAwake(isBusy) }
@@ -46,6 +48,7 @@ final class PartUploader {
         guard identifier == sessionId else { return false }
         queue.async {
             self.systemWaits.append(done)
+            self.uploads.isSystemTelling = true
             self.session.connect()
         }
         return true
@@ -157,13 +160,13 @@ public final class PartUploadModule: Module {
         }
 
         Function("read") { (postId: String, owner: String) -> [String: Any]? in
-            PartUploader.shared.sync { $0.ledger(postId, owner: owner) }.map { found in
+            PartUploader.shared.sync { $0.read(postId, owner: owner) }.map { found in
                 var state: [String: Any] = [
                     "landed": found.ledger.landed,
                     "inTheAir": Double(found.inTheAir),
                     "network": found.ledger.network.rawValue,
                     "failedTries": found.ledger.failedTries,
-                    "goesOnAlone": found.ledger.goesOnAlone,
+                    "goesOnAlone": found.goesOnAlone,
                 ]
                 state["trouble"] = found.ledger.trouble?.rawValue
                 return state
