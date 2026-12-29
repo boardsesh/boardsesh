@@ -25,6 +25,10 @@ let holdClock = 0;
 const coverageEndedAt = new Map<string, number>();
 /** When each board last lost its hold while the app was in the background. */
 const holdExpiredAt = new Map<string, number>();
+/** Boards that lost their hold since the app left. Their work stops inside a transaction, not after it. */
+const lostSinceLeaving = new Set<string>();
+/** Boards whose next step may only run with the app in front. No hold covers them until it is back. */
+const foregroundOnly = new Set<string>();
 
 /**
  * Fired the instant a teardown transition happens — sign-out starts, a local
@@ -70,6 +74,10 @@ function markCoverageEnded(scopeKeys: Iterable<string>): void {
 export function setBackgrounded(value: boolean): void {
   const wasBackgrounded = isAppBackgrounded;
   isAppBackgrounded = value;
+  if (value !== wasBackgrounded) {
+    lostSinceLeaving.clear();
+    foregroundOnly.clear();
+  }
   if (value && !wasBackgrounded) {
     notifyTeardown();
   }
@@ -117,7 +125,8 @@ export function endHoldForSignOut(): void {
 function replaceHold(scopeKeys: ReadonlySet<string> | null): boolean {
   const previous = heldScopeKeys;
   // A copy: a caller editing its own set must not change the hold unannounced.
-  heldScopeKeys = scopeKeys && scopeKeys.size > 0 ? new Set(scopeKeys) : null;
+  const allowed = [...(scopeKeys ?? [])].filter((scopeKey) => !foregroundOnly.has(scopeKey));
+  heldScopeKeys = allowed.length > 0 ? new Set(allowed) : null;
   if (!isAppBackgrounded || !previous) {
     return false;
   }
@@ -128,8 +137,47 @@ function replaceHold(scopeKeys: ReadonlySet<string> | null): boolean {
   markCoverageEnded(dropped);
   for (const scopeKey of dropped) {
     holdExpiredAt.set(scopeKey, holdClock);
+    lostSinceLeaving.add(scopeKey);
   }
   return true;
+}
+
+/**
+ * Is the engine running in the background only because of a hold? Then the system
+ * can end it with half a second's notice, so nothing may start that can't stop
+ * within that: no unbatched delete, no index build.
+ */
+export function isHeldInBackground(): boolean {
+  return isAppBackgrounded && heldScopeKeys !== null;
+}
+
+/**
+ * The next step of this board (of every held one without a key) must wait for the
+ * app. Ends its hold, and refuses a new one until the app is back, so nothing
+ * tries again and the platform can say so. Does nothing without a hold.
+ */
+export function deferToForeground(scopeKey?: string): void {
+  if (!isAppBackgrounded || !heldScopeKeys) {
+    return;
+  }
+  for (const heldKey of scopeKey === undefined ? heldScopeKeys : [scopeKey]) {
+    foregroundOnly.add(heldKey);
+  }
+  setBackgroundHold(heldScopeKeys);
+}
+
+/** Does this board wait for the app to be in front? */
+export function isWaitingForForeground(scopeKey: string): boolean {
+  return foregroundOnly.has(scopeKey);
+}
+
+/**
+ * Did this work run under a hold that has ended, with the app still away? Without
+ * a key: work the whole cycle needs. Never true for work no hold covered, which
+ * finishes the transaction it is in as it always has.
+ */
+export function hasLostHold(scopeKey?: string): boolean {
+  return shouldYield(scopeKey) && (scopeKey === undefined ? lostSinceLeaving.size > 0 : lostSinceLeaving.has(scopeKey));
 }
 
 /**
@@ -178,6 +226,8 @@ export function hasHoldExpired(mark: number, scopeKey: string): boolean {
 export function resetBackgroundGuardForTests(): void {
   isAppBackgrounded = false;
   heldScopeKeys = null;
+  lostSinceLeaving.clear();
+  foregroundOnly.clear();
   teardownListeners.clear();
   holdClock = 0;
   coverageEndedAt.clear();

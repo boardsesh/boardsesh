@@ -4,6 +4,7 @@ import { applyBusyTimeout, OFFLINE_DB_BUSY_TIMEOUT_MS } from '../db/pragmas';
 import { runCoordinatedWrite } from '../db/write-coordinator';
 import { OFFLINE_BACKGROUND_WRITE_BUDGET_MS } from '../db/write-retry';
 import { isDatabaseLockedError } from '../db/lock-errors';
+import { stopWithHold } from '../db/stop-with-hold';
 
 /**
  * Backoff before re-attempting a batch's `BEGIN EXCLUSIVE` that lost the lock
@@ -125,6 +126,63 @@ export async function runSnapshotTransaction(
         throw error;
       }
       await sleep(delayMs);
+    }
+  }
+}
+
+/**
+ * Runs an import on a private connection with the artifact attached. `task`
+ * starts in autocommit and drives its own transactions.
+ *
+ * Once the import's hold ends the connection takes no statement but ROLLBACK:
+ * not the empty BEGIN below, and not the DETACH. Closing the connection, which
+ * follows, detaches the artifact.
+ */
+export async function withImportConnection(
+  artifact: { db: OfflineDatabase; filePath: string; alias: string; guard: SnapshotImportGuard },
+  task: (txn: SqlExecutor) => Promise<void>,
+): Promise<void> {
+  const { db, filePath, alias, guard } = artifact;
+  let yielded: SnapshotYieldedError | null = null;
+  let isDone = false;
+  const stopWith = (): Error => (yielded = new SnapshotYieldedError());
+  try {
+    await db.withExclusiveTransactionAsync((connection) =>
+      stopWithHold(
+        connection,
+        () => guard.holdLapsed?.() ?? false,
+        async (txn) => {
+          // Close the wrapper's empty deferred transaction, so ATTACH is legal.
+          // Whatever happens next, hand it an empty one to close again: its
+          // ROLLBACK would otherwise fail and could mask the real error, which
+          // the caller dispatches on. The `.catch` covers one still open.
+          await txn.execAsync('COMMIT');
+          try {
+            await txn.execAsync(`ATTACH DATABASE '${filePath.replace(/'/g, "''")}' AS ${alias}`);
+            await task(txn);
+            isDone = true;
+            await txn.execAsync('BEGIN');
+          } catch (error) {
+            await txn.execAsync('BEGIN').catch(() => {});
+            throw error;
+          }
+        },
+        stopWith,
+      ),
+    );
+  } catch (error) {
+    if (!yielded) {
+      throw error;
+    }
+    // The last transaction had committed when the hold ended: nothing is owed.
+    if (!isDone) {
+      throw yielded;
+    }
+  } finally {
+    // On expo the connection's teardown already detached. This covers a database
+    // that runs the task on the connection it has, such as the in-memory double.
+    if (!yielded) {
+      await db.execAsync(`DETACH DATABASE ${alias}`).catch(() => {});
     }
   }
 }

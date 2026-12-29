@@ -356,13 +356,10 @@ describe('when the hold ends in the background', () => {
           setBackgroundHold(null);
           if (returns) {
             // After the import's next guard read, before the phase handles it.
-            const rollback = db.execAsync.bind(db);
-            vi.spyOn(db, 'execAsync').mockImplementation(async (sql: string) => {
-              if (sql.startsWith('DETACH')) {
-                setBackgrounded(false);
-              }
-              return rollback(sql);
-            });
+            const open = db.withExclusiveTransactionAsync.bind(db);
+            vi.spyOn(db, 'withExclusiveTransactionAsync').mockImplementation((task) =>
+              open(task).finally(() => setBackgrounded(false)),
+            );
           }
         }
       },
