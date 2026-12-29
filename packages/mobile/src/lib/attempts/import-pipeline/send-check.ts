@@ -16,7 +16,16 @@ const longestWaitMs = 4 * checkAgainMs;
 export type CheckPorts = {
   scan: Pick<
     typeof endingScan,
-    'state' | 'subscribe' | 'look' | 'known' | 'importView' | 'start' | 'clearRun' | 'dropImport' | 'putLast'
+    | 'state'
+    | 'subscribe'
+    | 'look'
+    | 'known'
+    | 'importView'
+    | 'start'
+    | 'clearRun'
+    | 'dropImport'
+    | 'putLast'
+    | 'onImportGoesOn'
   >;
   isLowPower: () => Promise<boolean>;
   subscribeLowPower: (listener: () => void) => () => void;
@@ -74,7 +83,11 @@ export class SendCheck {
     private readonly takeTap: () => boolean,
     private readonly onChange: () => void,
   ) {
-    this.leaves = [phone.scan.subscribe(() => this.hear()), app.subscribeFront(() => void this.start())];
+    this.leaves = [
+      phone.scan.subscribe(() => this.hear()),
+      phone.scan.onImportGoesOn(() => void this.goOn()),
+      app.subscribeFront(() => void this.start()),
+    ];
   }
 
   private hear() {
@@ -148,6 +161,12 @@ export class SendCheck {
     });
   }
 
+  /** The climber paused it in the list of tasks, and goes on there. */
+  private isPaused() {
+    const { run } = this.phone.scan.state();
+    return run?.asker === 'import' && run.status === 'set-aside' && run.isPaused === true;
+  }
+
   private decide() {
     if (!this.resolve) {
       return;
@@ -160,6 +179,8 @@ export class SendCheck {
     } else if (run?.status === 'stopped' && run.asker === 'import') {
       this.isStopped = true;
       this.end();
+    } else if (this.isPaused()) {
+      this.wait('paused');
     } else if (!this.app.isInFront()) {
       this.wait('away');
     } else if (run?.asker !== 'import' || run.status === 'done') {
@@ -197,7 +218,7 @@ export class SendCheck {
 
   private async start() {
     const { scan, isLowPower } = this.phone;
-    if (this.isStarting || !this.resolve || scan.state().isRunning) {
+    if (this.isStarting || !this.resolve || scan.state().isRunning || this.isPaused()) {
       return;
     }
     this.isStarting = true;
@@ -205,7 +226,7 @@ export class SendCheck {
     // So that the engine has nothing left to wait for, and starts for this run or not at all.
     await scan.known();
     this.isStarting = false;
-    if (!this.resolve || scan.state().isRunning) {
+    if (!this.resolve || scan.state().isRunning || this.isPaused()) {
       return;
     }
     if (isLow) {
@@ -216,6 +237,20 @@ export class SendCheck {
       // Until it runs. The review that is open can refuse it, and lets it go on later.
       this.wait('busy');
       void scan.start('import', { isByItself: !this.takeTap() });
+    }
+  }
+
+  /** It made room for something else, and that is over. The same is asked as before any other start. */
+  private async goOn() {
+    if (this.resolve) {
+      await this.start();
+      return;
+    }
+    // The run had ended, and a tap started this check.
+    const { scan, isLowPower } = this.phone;
+    const isLow = await isLowPower().catch(() => false);
+    if (!isLow && !this.isClosed && scan.state().run?.status !== 'stopped') {
+      void scan.start('import', { isByItself: true });
     }
   }
 

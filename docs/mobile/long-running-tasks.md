@@ -299,11 +299,11 @@ know is shown as work, with no count.
 `open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
 `step` when the review is open already. The review of today doesn't read it.
 
-The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your
-climbs".
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
+"12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
 
 A row that needs a look counts down as they file those videos in the review, and is done after the last one
-(`fileAgain` in the pipeline's `engine.ts`). Ready never counts a repeat, which was here before.
+(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
 
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
 number only, so one video ready has keys of its own (`oneReady…`).
@@ -433,7 +433,8 @@ go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwi
 task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
 card it is "Pause all". The words come from the kind's `button`, and a kind without a word for it has no button.
 
-A paused ending check is set aside: going on reads no checked video again. Posting is paused by letting the upload queue
+A paused ending check is set aside: going on reads no checked video again. One that belongs to an import stays paused too,
+until **Resume**. When an import goes on with its check by itself, that check has no place on the card. Posting is paused by letting the upload queue
 think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
 card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
 to the app, or doing something with a post, lifts the pause.

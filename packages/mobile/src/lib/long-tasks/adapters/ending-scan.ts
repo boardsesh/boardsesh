@@ -25,7 +25,7 @@ export type EndingScanIO = {
     start: (asker: ScanAsker) => Promise<void>;
     stop: () => void;
     /** Stands still where it is until `start`, which reads no checked video again. */
-    setAside: () => void;
+    setAside: (how: { isPause: boolean }) => void;
     clearRun: () => void;
   };
   /** The system keeps the app running for the check, or was asked to a moment ago. Not whether it could. */
@@ -106,7 +106,7 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
   let toldId: string | null = null;
 
   const stop = () => scan.stop();
-  const pause = () => scan.setAside();
+  const pause = () => scan.setAside({ isPause: true });
   const clear = () => scan.clearRun();
   const actionsOf = ({ status, asker }: EndingScanRun): RowActions => {
     const goOn = () => void scan.start(asker);

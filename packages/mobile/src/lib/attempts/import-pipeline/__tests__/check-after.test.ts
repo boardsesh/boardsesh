@@ -4,7 +4,9 @@ import type { EndingReading } from '../../../../../modules/attempt-storage/src';
 import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
 import { copies, filmed, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
 import { VISION_TRIES } from '../../scan-loop';
+import { needPhone } from '../../scan-rests';
 import { scanRun } from '../../scan-run';
+import { REST_AFTER_MS } from '../../scan-waits';
 import { tapCountsMs } from '../run-record';
 import { checkAgainMs } from '../send-check';
 
@@ -204,5 +206,96 @@ describe('the card of iOS', () => {
     expect(await world.pipeline.start(async () => null)).toBe('dismissed');
     await world.setLowPower(false);
     expect(scanRun.now()).toMatchObject({ isByItself: true });
+  });
+});
+
+describe('after it made room for something else', () => {
+  it('does not go on after the camera in Low Power Mode, and does once that is off', async () => {
+    const world = await anIPhone();
+    await world.bringIn(1);
+    const closeCamera = needPhone();
+    await settle();
+    expect(world.check()?.hold).toBe('busy');
+    await world.setLowPower(true);
+    closeCamera();
+    await vi.advanceTimersByTimeAsync(REST_AFTER_MS);
+    expect(reads).toHaveLength(1);
+    expect(world.run()).toMatchObject({ phase: 'needs-look', check: { hold: 'low-power' } });
+    await world.setLowPower(false);
+    await vi.advanceTimersByTimeAsync(checkAgainMs);
+    expect(reads).toHaveLength(2);
+  });
+
+  it('does not go on in Low Power Mode when the run had ended and Try again was reading', async () => {
+    const world = await anIPhone();
+    await world.bringIn(1);
+    world.scan().stop();
+    await settle();
+    void world.scan().start('import');
+    await settle();
+    const closeCamera = needPhone();
+    await world.setLowPower(true);
+    closeCamera();
+    await vi.advanceTimersByTimeAsync(REST_AFTER_MS);
+    expect(reads).toHaveLength(2);
+    // Without it the same check goes on.
+    await world.setLowPower(false);
+    needPhone()();
+    await vi.advanceTimersByTimeAsync(REST_AFTER_MS);
+    void world.scan().start('import');
+    await settle();
+    needPhone()();
+    await vi.advanceTimersByTimeAsync(REST_AFTER_MS);
+    expect(world.scan().state().isRunning).toBe(true);
+  });
+
+  it('does not go on in Low Power Mode when the review closes its player', async () => {
+    const world = await anIPhone();
+    await world.bringIn(1);
+    const detach = world.scan().guard(() => true);
+    world.scan().setAside();
+    await world.setLowPower(true);
+    detach();
+    await settle();
+    expect(reads).toHaveLength(1);
+    expect(world.check()?.hold).toBe('low-power');
+  });
+
+  it('stays stopped when the climber stopped it while the review had the player open', async () => {
+    const world = await anIPhone();
+    await world.bringIn(1);
+    const detach = world.scan().guard(() => true);
+    world.scan().setAside();
+    world.scan().stop();
+    // Gone from the list of tasks too.
+    world.scan().clearRun();
+    detach();
+    await settle();
+    expect(reads).toHaveLength(1);
+  });
+});
+
+describe('a pause in the list of tasks', () => {
+  it('holds until they go on there, also when the app comes back or the review closes', async () => {
+    const world = await anIPhone();
+    await world.bringIn(2);
+    const detach = world.scan().guard(() => false);
+    world.scan().setAside({ isPause: true });
+    expect(world.check()?.hold).toBe('paused');
+    detach();
+    await world.go('background');
+    await world.go('active');
+    await world.tell('library');
+    await vi.advanceTimersByTimeAsync(10 * checkAgainMs);
+    expect(reads).toHaveLength(1);
+    expect(world.run()).toMatchObject({ phase: 'checking', check: { hold: 'paused' } });
+    void world.scan().start('import');
+    await settle();
+    expect(world.checks()).toEqual(['reading', 'waiting']);
+    // A pause of long ago holds nothing any more.
+    await world.go('background');
+    await world.go('active');
+    expect(reads).toHaveLength(3);
+    expect(world.scan().state().isRunning).toBe(true);
   });
 });

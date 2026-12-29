@@ -69,6 +69,8 @@ export function createEndingScan() {
   let stops = new VisionStops();
   /** The import's check could not start or was set aside, and goes on once the review lets it. */
   let waitsForReview = false;
+  /** How an import goes on by itself. It has more to ask first than the engine knows. */
+  let goOnImport: (() => void) | null = null;
   let stopHearingArchive: (() => void) | null = null;
   /** The review that is open says when a check can't start: while a video plays, or while it saves. */
   let isBlocked: (() => boolean) | null = null;
@@ -134,13 +136,21 @@ export function createEndingScan() {
     stopWaiting = null;
   };
 
+  const goOnByItself = (asker: ScanAsker) => {
+    if (asker === 'import' && goOnImport) {
+      goOnImport();
+    } else {
+      void start(asker, { isByItself: asker === 'import' });
+    }
+  };
+
   const goOnWhenFree = (asker: ScanAsker) => {
     noLongerWaits();
     stopWaiting = whenPhoneIsFree(
       () => mustRest(asker),
       () => {
         stopWaiting = null;
-        void start(asker, { isByItself: asker === 'import' });
+        goOnByItself(asker);
       },
     );
   };
@@ -253,7 +263,7 @@ export function createEndingScan() {
         ? state.requested
         : new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]));
     const isSameRun = run && run.asker === asker && run.status !== 'done';
-    const current = isSameRun ? { ...run, resumedAt } : newScanRun(archive.owner, asker);
+    const current = isSameRun ? { ...run, isPaused: false, resumedAt } : newScanRun(archive.owner, asker);
     const [next] = remaining;
     if (mustRest(asker) && next) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
@@ -295,7 +305,7 @@ export function createEndingScan() {
   const freeForImport = () => {
     if (waitsForReview && !isBlocked?.()) {
       waitsForReview = false;
-      void start('import', { isByItself: true });
+      goOnByItself('import');
     }
   };
 
@@ -367,6 +377,15 @@ export function createEndingScan() {
     start,
     /** What is known about the videos of the import, and which are still to be read, the next one first. */
     importView: () => viewOf('import'),
+    /** Called in place of a start whenever the import's check would go on by itself, until the returned function is. */
+    onImportGoesOn(goOn: () => void): () => void {
+      goOnImport = goOn;
+      return () => {
+        if (goOnImport === goOn) {
+          goOnImport = null;
+        }
+      };
+    },
     /** When everything that is stored about the videos is here. */
     known: async () => lookup.settled(),
     /** The climber has this one open, so an import reads it after all the others. */
@@ -394,15 +413,23 @@ export function createEndingScan() {
     /** The climber's Stop. Save becomes available now, even if Photos or Vision takes longer to stop. */
     stop: (): void => {
       noLongerWaits();
+      if (askerNow() === 'import') {
+        waitsForReview = false;
+      }
       if (active) {
         pauseAs('stopped');
       } else if (state.run && state.run.status !== 'done') {
         show({ run: { ...state.run, status: 'stopped', updatedAt: Date.now() } });
       }
     },
-    /** The climber went on to something in the review that the check can't run beside. */
-    setAside: () => {
-      waitsForReview ||= askerNow() === 'import' && (active !== null || stopWaiting !== null);
+    /** The climber went on to something in the review that the check can't run beside, or paused it (`isPause`). */
+    setAside: ({ isPause = false } = {}) => {
+      if (isPause) {
+        waitsForReview = false;
+        state = { ...state, run: state.run && { ...state.run, isPaused: true } };
+      } else {
+        waitsForReview ||= askerNow() === 'import' && (active !== null || stopWaiting !== null);
+      }
       noLongerWaits();
       pauseAs('set-aside');
     },

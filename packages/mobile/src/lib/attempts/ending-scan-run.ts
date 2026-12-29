@@ -16,6 +16,8 @@ export type EndingScanRun = {
   owner: string;
   asker: ScanAsker;
   status: ScanRunStatus;
+  /** Set aside with Pause in the list of tasks, so only a tap goes on with it. */
+  isPaused?: boolean;
   checked: number;
   total: number;
   /** How many look like sends. */

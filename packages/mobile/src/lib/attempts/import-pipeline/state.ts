@@ -104,9 +104,10 @@ export type ImportCheck = {
    * - `away`: it only starts with the app in front.
    * - `cooling`: the phone is too hot. It tries again by itself.
    * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
+   * - `paused`: the climber paused it in the list of tasks, and goes on there.
    * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
    */
-  hold: 'away' | 'cooling' | 'busy' | 'low-power' | null;
+  hold: 'away' | 'cooling' | 'busy' | 'paused' | 'low-power' | null;
   /** By their ids in the library. Without those that the climber answered. */
   videos: ReadonlyMap<string, VideoCheck>;
   /** What it found, next to what the logbook says. */
