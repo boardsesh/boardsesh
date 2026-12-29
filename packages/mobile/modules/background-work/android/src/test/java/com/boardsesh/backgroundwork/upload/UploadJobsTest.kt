@@ -16,7 +16,8 @@ class UploadJobsTest {
 
     private fun start(): Int {
         val id = system.waiting.keys.first()
-        assertTrue(jobs.started(id, id, system.run(id)))
+        system.run(id)
+        assertTrue(jobs.started(id, id))
         return id
     }
 
@@ -36,7 +37,7 @@ class UploadJobsTest {
         val id = start()
         jobs.plan(any, null)
         jobs.plan(wifi, null)
-        assertEquals(listOf(id to false), system.finished)
+        assertEquals(listOf(id), system.finished)
         assertTrue(system.isEmpty)
         assertFalse(jobs.isCovered(any) || jobs.isCovered(wifi))
     }
@@ -98,7 +99,7 @@ class UploadJobsTest {
         jobs.plan(any, UploadJobs.LONGEST_WAIT_MS)
         assertTrue("it sits out a short one", first in system.running)
         jobs.plan(any, LONG)
-        assertEquals("the system adds no wait of its own", listOf(first to false), system.finished)
+        assertEquals("the system adds no wait of its own", listOf(first), system.finished)
         assertEquals(LONG, system.waiting.values.single().startsIn)
         assertTrue(jobs.isCovered(any))
 
@@ -113,13 +114,19 @@ class UploadJobsTest {
     }
 
     @Test
-    fun `a user-initiated one is started again by the system, which takes no time for it`() {
+    fun `a pause ends a user-initiated job too, and many of them add nothing`() {
         jobs.plan(any, 0)
-        val id = start()
-        jobs.plan(any, LONG)
-        assertEquals(listOf(id to true), system.finished)
-        assertEquals(setOf(id), system.waiting.keys)
-        assertTrue(jobs.isCovered(any))
+        assertTrue(system.waiting.values.single().isUserInitiated)
+        repeat(10) { round ->
+            val id = start()
+            jobs.plan(any, LONG)
+            assertEquals("each one is over", round + 1, system.finished.size)
+            val (next, asked) = system.waiting.entries.single()
+            assertTrue("and another begins", next != id)
+            assertEquals("after our own pause and no longer", LONG, asked.startsIn)
+            assertFalse("which only an ordinary one can wait for", asked.isUserInitiated)
+            assertTrue(jobs.isCovered(any))
+        }
     }
 
     @Test
@@ -128,7 +135,8 @@ class UploadJobsTest {
         jobs.plan(any, LONG)
         jobs.plan(wifi, 0)
         val running = system.waiting.keys.last()
-        assertTrue(jobs.started(running, running, system.run(running)))
+        system.run(running)
+        assertTrue(jobs.started(running, running))
         system.knowsUserInitiated = true
         jobs.climberIsBack()
         jobs.plan(any, 0)
@@ -149,7 +157,7 @@ class UploadJobsTest {
         jobs = UploadJobs(system)
         jobs.plan(wifi, null)
         assertTrue(system.isEmpty)
-        assertFalse("none of ours", jobs.started(1, 1, isUserInitiated = false))
+        assertFalse("none of ours", jobs.started(1, 1))
         assertNull(jobs.running(any))
     }
 

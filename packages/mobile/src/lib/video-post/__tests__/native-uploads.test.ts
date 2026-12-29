@@ -82,7 +82,7 @@ it('hands over the kept video with everything the phone needs without the app', 
 
 it('reads for the account of the post, and says null for a trouble there is none of', () => {
   native.read.mockReturnValueOnce({ landed: [1], inTheAir: 0, network: 'any', failedTries: 0, goesOnAlone: true });
-  expect(nativeUploads.read(post)).toMatchObject({ landed: [1], trouble: null });
+  expect(nativeUploads.read(post)).toMatchObject({ landed: [1], trouble: null, waitsFor: null });
   expect(native.read).toHaveBeenCalledWith('one', 'alex');
   expect(nativeUploads.read(post)).toBeNull();
 });

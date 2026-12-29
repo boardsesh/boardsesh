@@ -78,9 +78,7 @@ internal class PartUploader private constructor(private val context: Context) : 
     // From the job service, on the main thread
 
     fun onStart(service: JobService, params: JobParameters): Boolean {
-        val isUserInitiated =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && params.isUserInitiatedJob
-        if (!jobs.started(params.jobId, Running(service, params), isUserInitiated)) return false
+        if (!jobs.started(params.jobId, Running(service, params))) return false
         // The system wants the notification at once. With nothing left to send, looking again ends the job.
         handler.postAtFrontOfQueue(showAll)
         handler.post(lookAgain)
@@ -137,8 +135,8 @@ internal class PartUploader private constructor(private val context: Context) : 
         safely("cancel") { scheduler()?.cancel(id) }
     }
 
-    override fun finish(job: Running, runAgain: Boolean) {
-        safely("finish") { job.service.jobFinished(job.params, runAgain) }
+    override fun finish(job: Running) {
+        safely("finish") { job.service.jobFinished(job.params, false) }
     }
 
     // RECEIVE_BOOT_COMPLETED comes with expo-notifications; `isKept` looks before it is relied on.
@@ -147,15 +145,16 @@ internal class PartUploader private constructor(private val context: Context) : 
         val service = ComponentName(context, UploadJobService::class.java)
         val type = if (network == UploadNetwork.ANY) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED
         val job = JobInfo.Builder(id, service).setRequiredNetworkType(type).setPersisted(isKept())
+            // Only after the system itself stopped it: its ten minutes were over, or the network went. Then it goes on
+            // soon, also after many of those.
+            .setBackoffCriteria(SHORTEST_BACKOFF_MS, JobInfo.BACKOFF_POLICY_LINEAR)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             job.setEstimatedNetworkBytes(0, uploads.bytesLeft(network))
         }
         if (isUserInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            job.setUserInitiated(true).setBackoffCriteria(UploadJobs.LONGEST_WAIT_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-        } else {
-            // Only after the system itself stopped it, such as after its ten minutes. Then it goes on soon.
-            job.setBackoffCriteria(SHORTEST_BACKOFF_MS, JobInfo.BACKOFF_POLICY_LINEAR)
-            if (startsIn > 0) job.setMinimumLatency(startsIn)
+            job.setUserInitiated(true)
+        } else if (startsIn > 0) {
+            job.setMinimumLatency(startsIn)
         }
         scheduler()?.schedule(job.build()) == JobScheduler.RESULT_SUCCESS
     }

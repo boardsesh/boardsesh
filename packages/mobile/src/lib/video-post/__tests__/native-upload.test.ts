@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { networkFor } from '../native-upload';
 import { allGoOnAlone } from '../post-queue';
+import { postingNow } from '../posting-now';
 import {
   connectionLost,
   fakeServer,
@@ -47,7 +48,7 @@ describe('a video the native side sends', () => {
     expect(uploader.handovers).toHaveLength(1);
     expect(uploader.handovers[0]).toMatchObject({ id, partSize: PART, network: 'any' });
     expect(uploader.handovers[0]?.expiresAt).toBe(Date.now() + 24 * HOUR - 10 * 60_000);
-    expect(app.engine.getState().withNative).toEqual(new Map([[id, { goesOnAlone: true }]]));
+    expect(app.engine.getState().withNative).toEqual(new Map([[id, { goesOnAlone: true, waitsFor: null }]]));
     expect(app.view(id)?.status).toMatchObject({ kind: 'uploading', safeToLeave: true });
     expect([app.sending.size, app.disk.parts.size]).toEqual([0, 0]);
     uploader.send(id, 1);
@@ -342,6 +343,22 @@ describe('mobile data', () => {
     await settle();
     expect(uploader.handovers.map(({ network }) => network)).toEqual(['unmetered', 'any']);
     expect(app.status(id)).toBe('uploading');
+  });
+
+  it('says what only the phone knows: on a hotspot nothing goes up, and one can be behind another', async () => {
+    const { app, uploader } = phoneWith();
+    const id = await postOne(app, 200 * MB);
+    const now = () => postingNow(app.views.all(), 0);
+    expect(app.status(id)).toBe('uploading');
+    uploader.change(id, { waitsFor: 'wifi' });
+    expect(app.status(id)).toBe('waiting-for-wifi');
+    expect(now()).toMatchObject({ line: 'wifi', waiting: 1 });
+    expect(goesOn(app)).toBe(true);
+    uploader.change(id, { waitsFor: 'room' });
+    expect(app.status(id)).toBe('queued');
+    uploader.change(id, { waitsFor: null });
+    expect(app.status(id)).toBe('uploading');
+    expect(now()).toMatchObject({ line: 'posting', waiting: 0 });
   });
 
   it('stops at once after "Wait for Wi-Fi", also when the server does not answer', async () => {

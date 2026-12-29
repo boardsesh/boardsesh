@@ -30,11 +30,11 @@ class PartFilesTest {
         val files = LedgerFiles(File(folder.root, "ledgers"))
         val waiting = ledger.started(2, 7).ended(2, 7, PartAnswer.Status(503), 100)!!
         files.save(waiting.started(3, 8))
-        assertEquals(listOf(waiting.started(3, 8).forgetTasks()), files.load())
+        assertEquals(listOf(waiting.started(3, 8).forgetTasks()), files.load().ledgers)
         files.save(waiting.stop(UploadTrouble.EXPIRED))
-        assertEquals(listOf(waiting.stop(UploadTrouble.EXPIRED)), files.load())
+        assertEquals(listOf(waiting.stop(UploadTrouble.EXPIRED)), files.load().ledgers)
         files.remove(ledger.postId)
-        assertTrue(files.load().isEmpty())
+        assertTrue(files.load().ledgers.isEmpty())
     }
 
     @Test
@@ -53,8 +53,26 @@ class PartFilesTest {
             val saved = file.readText()
             file.writeText(saved.replace(change.first, change.second).also { assertFalse(it == saved) })
         }
-        assertTrue(files.load().isEmpty())
+        assertTrue(files.load().ledgers.isEmpty())
         assertEquals(0, root.list()!!.size)
+    }
+
+    @Test
+    fun `keeps one that the phone won't open now`() {
+        val root = folder.newFolder("ledgers")
+        val files = LedgerFiles(root)
+        files.save(ledger)
+        val file = File(root, "${ledger.postId}.json")
+        file.setReadable(false)
+        val found = files.load()
+        assertTrue(found.ledgers.isEmpty())
+        assertFalse(found.isWhole)
+        file.setReadable(true)
+        assertEquals(listOf(ledger), files.load().ledgers)
+        assertTrue(files.load().isWhole)
+        file.setReadable(false)
+        files.removeAll()
+        assertFalse("unless everything has to go", file.exists())
     }
 
     @Test

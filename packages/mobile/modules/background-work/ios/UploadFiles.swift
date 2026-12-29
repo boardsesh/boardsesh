@@ -6,6 +6,8 @@ enum UploadFileTrouble: Error, Equatable {
     case notWritten
     /// Not one of the app's own files, or an id that is no id.
     case notOurs
+    /// The phone was restarted and not unlocked yet, so nobody knows what is there.
+    case locked
 }
 
 /**
@@ -64,6 +66,11 @@ struct UploadFiles {
 
     func remove(_ postId: String) {
         if let folder = try? folder(of: postId) { try? files.removeItem(at: folder) }
+    }
+
+    /// Everything, also what can't be read now.
+    func removeAll() {
+        try? files.removeItem(at: root)
     }
 
     func partFile(_ ledger: UploadLedger, _ number: Int) -> URL {
