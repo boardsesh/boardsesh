@@ -297,9 +297,9 @@ export const CLAUDE_SEARCH_SETTER_PATH_PREFIXES = withLocaleForms(['/setter/']);
 export const CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS = ['/view/', '/list/'] as const;
 export const CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES = ['/list'] as const;
 
-/** Perplexity's later directory crawl needs a narrower token-specific extension. */
+/** Perplexity's directory and singular gym-page crawl are cost-controlled (#9293). */
 export const PERPLEXITY_SEARCH_RESTRICTED_PATHS = withLocaleForms(['/gyms']);
-export const PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES = withLocaleForms(['/b/']);
+export const PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES = withLocaleForms(['/b/', '/gym/']);
 
 /** RFC 9309 wildcards share the same route roots and segment boundaries as enforcement. */
 export const CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS = [
