@@ -163,9 +163,16 @@ export function wakePosts(posts: Posts, isWhole: (post: VideoPost) => boolean): 
 /** What keeps a post from going up now. */
 export type Hold = 'signal' | 'mobile-data-question' | 'wifi' | 'away';
 
-/** Whether iOS may finish this one alone. It would do that over mobile data too, so not after "Wait for Wi-Fi". */
-export const goesOnAlone = ({ mobileData }: VideoPost, systemCarriesOn: boolean) =>
-  systemCarriesOn && mobileData !== 'wait';
+/**
+ * Whether the phone may finish this one without the app. The native uploader waits for Wi-Fi by itself. What JavaScript
+ * hands to iOS goes over mobile data too, so not after "Wait for Wi-Fi".
+ */
+export const goesOnAlone = ({ mobileData, isSentNatively }: VideoPost, systemCarriesOn: boolean) =>
+  isSentNatively || (systemCarriesOn && mobileData !== 'wait');
+
+/** What an upload under way was started with. When this changes, it has to start again. */
+export const wayUp = (post: VideoPost, systemCarriesOn: boolean) =>
+  post.isSentNatively ? `native, ${post.mobileData}` : goesOnAlone(post, systemCarriesOn);
 
 /**
  * The app runs, on screen or kept running by the system in the background. Either way it can send the parts itself

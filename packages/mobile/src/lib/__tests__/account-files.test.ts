@@ -3,7 +3,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { lists, account } = vi.hoisted(() => ({
+const { lists, account, stopNativeUploads } = vi.hoisted(() => ({
+  stopNativeUploads: vi.fn(),
   lists: new Map<string, string>(),
   account: { token: async (): Promise<string | null> => null },
 }));
@@ -18,6 +19,11 @@ vi.mock('react-native-mmkv', () => ({
     remove: (key: string) => lists.delete(key),
     getAllKeys: () => [...lists.keys()],
   }),
+}));
+vi.mock('../video-post/native-uploads', () => ({
+  nativeUploads: {},
+  sweepNativeUploads: () => {},
+  stopNativeUploads,
 }));
 vi.mock('../auth-store', () => ({ getAuthToken: () => account.token() }));
 
@@ -63,6 +69,7 @@ const comparedFiles = () => [...files].filter((uri) => uri.startsWith('cache/com
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 beforeEach(async () => {
+  stopNativeUploads.mockClear();
   emptyPhone();
   lists.clear();
   account.token = async () => null;
@@ -169,5 +176,23 @@ describe('a late clean-up of the account before', () => {
     await settle();
     expect([...preferences]).toEqual([['boardsesh_comparison:newer', newer]]);
     expect(comparedFiles()).toEqual(['cache/compared-videos/a.mov', 'cache/compared-videos/b.mov']);
+  });
+});
+
+describe('what the native uploader still sends', () => {
+  it('stops for every way an account leaves, also when its videos stay', () => {
+    clearAccountFiles();
+    clearAccountFiles({ keepVideos: true });
+    clearAccountFiles({ signedIn: 'kim' });
+    expect(stopNativeUploads.mock.calls).toEqual([[null], [null], ['kim']]);
+  });
+
+  it('stops for anybody else once an account is known to be here', async () => {
+    signIn('kim');
+    await clearVideosOfOthers('kim');
+    expect(stopNativeUploads.mock.calls).toEqual([['kim']]);
+    stopNativeUploads.mockClear();
+    await clearVideosOfOthers('alex');
+    expect(stopNativeUploads).not.toHaveBeenCalled();
   });
 });
