@@ -146,7 +146,7 @@ A run goes `picking` → `linking` → `copying` → `fetching-cloud` → `match
 
 It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and `matchClips`.
 
-**One import at a time.** The review and the pipeline share `import-job`. While a run works or waits, the review can't start an import, and while the review brings in videos a run can't start (`claimImports`, `isImportBusy`). Each start has an `ImportOwner` of its own. The pipeline only follows, stops and tries again the one it started itself.
+**One import at a time.** The review and the pipeline share `import-job`. While a run brings in videos (picking to `fetching-cloud`), the review can't start an import, and while the review brings in videos a run can't start (`claimImports`, `isImportBusy`). A run that matches or waits blocks nobody. If it gets its yes to copies while the review is importing, its copies start once the review is through. Each start has an `ImportOwner` of its own. The pipeline only follows, stops and tries again the one it started itself.
 
 **Questions.** They hold up nothing else.
 
@@ -154,7 +154,7 @@ It adds no second way to do the work. Copies go through `import-job`, links thro
 - Without room for copies, or after a no to them, videos that Boardsesh may not open ask for access.
 - Videos that are only in iCloud ask about mobile data.
 
-What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline the feed is not asked for, and the logbook on the phone is enough.
+What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline, logs that were made or deleted on another device can be missing, so a match has `isOffline`: it is shown, nothing in it is `sure`, and the run matches again once the phone is back online.
 
 With `preset: { climb, outcome }` matching is skipped and each new video of the run gets that climb and result, still in review. A climb or a result that a video has already stays.
 

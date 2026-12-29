@@ -89,6 +89,93 @@ describe('an import of the review', () => {
     expect(await startImport(world.archive, open)).toBe('started');
   });
 
+  it('can start while a run waits, also after a restart, and changes nothing about it', async () => {
+    const world = await aPhone();
+    const items = Array.from({ length: 51 }, (_, place) => ({ assetId: `asset-${place}` }));
+    await world.pipeline.start(picks(copies(51, { items }).intake));
+    await settle();
+    expect(world.run()?.phase).toBe('waiting');
+    for (const when of ['before', 'after']) {
+      if (when === 'after') {
+        world.restart({ reopen: async () => copies(51).intake });
+        await world.pipeline.resume();
+        await settle();
+      }
+      const before = [world.run(), world.storedRuns(), world.storedVideos()];
+      expect(before[0]).toMatchObject({ phase: 'waiting', questions: [{ about: 'copies', count: 51 }] });
+      const others = copies(2);
+      expect(await review(world, others.intake)).toBe('started');
+      await others.land(0, { filmedMs: filmed + (when === 'after' ? 9 : 5) * minute });
+      await others.fail(1, 'offline');
+      expect([world.run(), world.storedRuns(), world.storedVideos()]).toEqual(before);
+      stopImport();
+    }
+  });
+
+  it('is waited for when a run gets its yes meanwhile, and nothing else comes in between', async () => {
+    const world = await aPhone();
+    const own = copies(51);
+    await world.pipeline.start(picks(own.intake));
+    await settle();
+    const others = copies(1);
+    await review(world, others.intake);
+    const answering = world.pipeline.answer({ about: 'copies', answer: 'copy' });
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'copying', questions: [] });
+    await others.land(0, { filmedMs: filmed + 90 * minute });
+    await answering;
+    expect(await startImport(world.archive, async () => copies(1).intake)).toBe(false);
+    await own.land(0);
+    expect(world.states()?.slice(0, 2)).toEqual(['landed', 'unlanded']);
+    expect(own.intake.release).not.toHaveBeenCalled();
+  });
+
+  it.each(['the run is stopped', 'the library is gone'])('gives the pick back when %s before its turn', async (why) => {
+    const world = await aPhone();
+    const own = copies(51);
+    await world.pipeline.start(picks(own.intake));
+    await settle();
+    const others = copies(1);
+    await review(world, others.intake);
+    const answering = world.pipeline.answer({ about: 'copies', answer: 'copy' });
+    await settle();
+    if (why === 'the run is stopped') {
+      world.pipeline.stop();
+      expect(world.run()?.phase).toBe('stopped');
+      expect(importJob()?.phase).toBe('importing');
+    } else {
+      vi.spyOn(world.archive, 'current').mockReturnValue(false);
+      stopImport();
+    }
+    await answering;
+    expect(own.intake.release).toHaveBeenCalledOnce();
+  });
+
+  it('can start as soon as a run is stopped, also while the phone still closes its picker', async () => {
+    const { world } = await endedShort();
+    const before = world.run();
+    let close = () => {};
+    const starting = world.pipeline.start(
+      () =>
+        new Promise((resolve) => {
+          close = () => resolve(null);
+        }),
+    );
+    await settle();
+    expect(await startImport(world.archive, async () => null)).toBe(false);
+    const heard = vi.fn();
+    world.pipeline.subscribe(heard);
+    world.pipeline.stop();
+    expect(heard).toHaveBeenCalled();
+    expect(world.run()).toEqual(before);
+    const others = copies(1);
+    expect(await review(world, others.intake)).toBe('started');
+    close();
+    expect(await starting).toBe('dismissed');
+    expect(world.run()).toEqual(before);
+    expect(importJob()?.phase).toBe('importing');
+  });
+
   it('keeps a run from starting until it is through', async () => {
     const world = await aPhone();
     const others = copies(1);
