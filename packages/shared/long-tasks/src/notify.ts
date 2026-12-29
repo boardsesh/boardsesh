@@ -9,18 +9,21 @@ export type NotifyQuestion = {
   readonly wasAway: boolean;
   readonly hasPermission: boolean;
   readonly durationMs: number;
+  /** The phone still says that this task failed, so that it went well after all is news however quick it was. */
+  readonly isFailureUp?: boolean;
 };
 
 /**
- * Which notification a task that ended gets, if any. Both need the climber away and permission given, and `never`
- * silences both: the server already sends a push for the work it watches. A failure has no floor. A task the climber
- * stopped says nothing.
+ * Which notification a task that ended gets, if any. Both need the climber away and permission given. `never`
+ * silences both, `failure-only` just the success: another notice says that one. A failure has no floor. A task the
+ * climber stopped says nothing.
  */
 export function shouldNotify({
   record,
   wasAway,
   hasPermission,
   durationMs,
+  isFailureUp = false,
 }: NotifyQuestion): 'success' | 'failure' | null {
   if (!wasAway || !hasPermission || record.origin === 'automatic' || record.notifyOnDone === 'never') {
     return null;
@@ -28,5 +31,6 @@ export function shouldNotify({
   if (record.state.is === 'failed') {
     return 'failure';
   }
-  return record.state.is === 'done' && durationMs >= SUCCESS_NOTICE_FLOOR_MS ? 'success' : null;
+  const isNews = record.notifyOnDone === 'when-away' && (isFailureUp || durationMs >= SUCCESS_NOTICE_FLOOR_MS);
+  return record.state.is === 'done' && isNews ? 'success' : null;
 }

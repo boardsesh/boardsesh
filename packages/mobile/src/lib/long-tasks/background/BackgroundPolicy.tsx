@@ -8,6 +8,7 @@ import { showScanDoneNotice } from '../../../notifications/scan-done-notice';
 import { sharedWork } from '../../background-work/shared-work';
 import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
+import { cardKinds } from './card-kinds';
 import { endingScanKind } from './ending-scan-kind';
 import { halts } from './halts';
 import { runBackgroundPolicy } from './policy';
@@ -46,6 +47,7 @@ export function BackgroundPolicy() {
       tasks: longTasks,
       shared: sharedWork,
       halts,
+      cardKinds,
       app: phoneApp,
       translate: () => say.current,
     });

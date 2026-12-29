@@ -54,7 +54,7 @@ export type HomeRow =
   | { readonly kind: 'stopped'; readonly count: number }
   | { readonly kind: 'finished' };
 
-/** The Home and Settings row. Hidden only with no task at all. */
+/** Home's row. Hidden with nothing that the climber asked for. */
 export function homeRow(summary: TaskSummary): HomeRow {
   const atWork = summary.runningCount + summary.waitingCount;
   if (atWork > 0) {
@@ -72,6 +72,18 @@ export function homeRow(summary: TaskSummary): HomeRow {
     return { kind: 'stopped', count: summary.stoppedCount };
   }
   return summary.worst === null ? { kind: 'hidden' } : { kind: 'finished' };
+}
+
+export type SettingsRow = HomeRow | { readonly kind: 'activity' };
+
+/**
+ * The Settings row: Home's, and a quiet way to the sheet when only automatic work is there. That is not worth a row on
+ * Home, but without this one nothing would lead to it. The summary leaves automatic work out, so `taskCount` counts
+ * every task there is.
+ */
+export function settingsRow(summary: TaskSummary, taskCount: number): SettingsRow {
+  const row = homeRow(summary);
+  return row.kind === 'hidden' && taskCount > 0 ? { kind: 'activity' } : row;
 }
 
 /**
