@@ -31,7 +31,7 @@ import type { Archive } from './use-archive';
 
 export { REST_AFTER_MS } from './scan-waits';
 
-export type { EndingScanRun, ScanAsker } from './ending-scan-run';
+export type { EndingScanRun, ScanAsker, ScanRunStatus } from './ending-scan-run';
 
 export type EndingScanState = {
   archive: Archive | null;
