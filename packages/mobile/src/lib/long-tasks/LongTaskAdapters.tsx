@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { connectBoardDownloads } from './adapters/board-download';
 import { dataExportJobs } from './adapters/data-export';
 import { connectEndingScan } from './adapters/ending-scan';
 import { logbookImportJobs } from './adapters/logbook-import';
@@ -19,7 +20,12 @@ const SERVER_JOBS = [logbookImportJobs, moonboardImportJobs, sprayDetectionJobs,
 export function LongTaskAdapters() {
   const queryClient = useQueryClient();
   useEffect(() => {
-    const leave = [connectVideoPosts(), connectEndingScan(), connectServerJobs(queryClient, SERVER_JOBS)];
+    const leave = [
+      connectVideoPosts(),
+      connectEndingScan(),
+      connectBoardDownloads(),
+      connectServerJobs(queryClient, SERVER_JOBS),
+    ];
     return () => leave.forEach((disconnect) => disconnect());
   }, [queryClient]);
   return <ServerJobsPoller />;

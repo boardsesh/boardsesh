@@ -2,9 +2,9 @@ import { useCallback, useEffect } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { offlineBoardKeyForBoard } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useDownloadActivity } from '../../sync/download-activity-store';
+import { offlineBoardName } from '../../offline/offline-board-name';
 import { useOfflineBoards, useSetting } from '../../settings';
 import { useAnySheetVisible } from '../../lib/sheet-visibility-store';
 import { publishBottomOverlayHeight, useConnectivityCardHeight } from '../../lib/connectivity-banner-inset-store';
@@ -19,8 +19,6 @@ import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { OfflineDownloadProgressBar } from '../board-discovery/OfflineDownloadProgressBar';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
-
-const BOARD_NAMES: Record<string, string> = { kilter: 'Kilter', tension: 'Tension', moonboard: 'MoonBoard' };
 
 /** One root subscriber; byte updates never invalidate the navigator or lists. */
 export function OfflineDownloadPill() {
@@ -70,10 +68,7 @@ export function OfflineDownloadPill() {
     return null;
   }
   const frame = activity.progress;
-  const boardName =
-    boards.find((board) => offlineBoardKeyForBoard(board) === frame.scopeKey)?.name ??
-    BOARD_NAMES[frame.scopeKey.split(':')[0]] ??
-    t('mobile.offline.pill.board');
+  const boardName = offlineBoardName(frame.scopeKey, boards) ?? t('mobile.offline.pill.board');
   const resolvePhaseLabel = () => {
     if (activity.status === 'done') {
       return t('mobile.offline.pill.done');

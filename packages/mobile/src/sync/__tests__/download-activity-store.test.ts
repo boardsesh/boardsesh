@@ -4,6 +4,7 @@ import {
   completeDownloadActivity,
   forgetDownloadActivity,
   getDownloadActivity,
+  getScopeDownloadActivity,
   noteDownloadActivity,
   queueDownloadActivity,
   resetDownloadActivity,
@@ -57,6 +58,21 @@ describe('download activity store', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     noteDownloadActivity(frame({ queuedScopes: 2 }));
     expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it('says every ten seconds that bytes came in, without a new object to draw', () => {
+    noteDownloadActivity(frame());
+    const first = getDownloadActivity();
+    const listener = vi.fn();
+    const unsubscribe = subscribeDownloadActivity(listener);
+    for (let second = 1; second <= 20; second += 1) {
+      vi.advanceTimersByTime(1_000);
+      noteDownloadActivity(frame({ fraction: 0.4001, wireBytesDone: 400 + second }));
+    }
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(getDownloadActivity()).toBe(first);
+    expect(getScopeDownloadActivity(scopeKey)?.progress.wireBytesDone).toBe(420);
     unsubscribe();
   });
 

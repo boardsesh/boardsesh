@@ -1648,12 +1648,15 @@
     "percent": "{{percent}}%",
     "signal": "Waiting for signal",
     "pauseAll": "Pause all",
-    "stopAll": "Stop all"
+    "stopAll": "Stop all",
+    "stopDownload": "Stop download"
   },
   "longTasks": {
     "logbookImport": "Importing your {{board}} logbook",
     "findingHoldsOn": "Finding holds on {{wall}}",
     "findingHolds": "Finding holds on your Spraywall",
-    "dataExport": "Getting your {{board}} data ready"
+    "dataExport": "Getting your {{board}} data ready",
+    "boardDownload": "Downloading {{board}}",
+    "boardDownloadUnnamed": "Downloading your board"
   }
 }
