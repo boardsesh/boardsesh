@@ -12,7 +12,16 @@ const app = vi.hoisted(() => ({
   resume: vi.fn(async () => 'nothing'),
   readNames: vi.fn(),
   keep: vi.fn(),
+  keepImporting: vi.fn(),
+  letGo: vi.fn(),
+  platform: { OS: 'android' },
 }));
+vi.mock('react-native', () => ({
+  Platform: app.platform,
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../keep-importing', () => ({ keepImporting: app.keepImporting }));
 vi.mock('../../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => app.deleted }));
 // Another function on each render, as in the app.
 vi.mock('../../../graphql/hooks/use-session-artwork-request', () => ({
@@ -46,6 +55,8 @@ const draw = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(app, { isOn: true, archive, deleted: new Set() });
+  app.platform.OS = 'android';
+  app.keepImporting.mockReturnValue(app.letGo);
 });
 afterEach(cleanup);
 
@@ -91,5 +102,21 @@ it('only keeps the flag for the next launch while it is off', () => {
   app.isOn = false;
   draw();
   expect(app.keep).toHaveBeenCalledWith('video-import-wizard', expect.anything());
-  expect([app.resume.mock.calls, bridgeFor(archive)]).toEqual([[], null]);
+  expect([app.resume.mock.calls, bridgeFor(archive), app.keepImporting.mock.calls]).toEqual([[], null, []]);
+});
+
+it('keeps an import going on Android, and lets the app go with the last account', () => {
+  const { again } = draw();
+  again();
+  expect(app.keepImporting).toHaveBeenCalledOnce();
+  app.archive = null;
+  again();
+  expect(app.letGo).toHaveBeenCalledOnce();
+});
+
+it('asks for nothing on an iPhone', () => {
+  app.platform.OS = 'ios';
+  draw();
+  expect(app.resume).toHaveBeenCalledOnce();
+  expect(app.keepImporting).not.toHaveBeenCalled();
 });

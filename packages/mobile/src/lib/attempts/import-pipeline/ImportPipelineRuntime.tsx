@@ -15,12 +15,14 @@ import { sessionLogNamesKey } from '../use-log-names';
 import { pushBridge } from './bridge';
 import { importWizardFlag, isImportWizardOn } from './flag';
 import { importPipeline } from './pipeline';
+import { useKeepImporting } from './use-keep-importing';
 
 /** The newest logs, as many as the first page of the logbook. */
 const newestLogs = 20;
 
 /** Hands the pipeline what only the providers know, and takes up what the last launch left. */
 function ConnectPipeline({ archive }: { archive: Archive }) {
+  useKeepImporting();
   const deletedTicks = usePendingLogbookDeletes();
   const { data: board } = useActiveBoard();
   const binding = useContext(BoardPresenceClientContext);

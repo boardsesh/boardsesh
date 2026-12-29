@@ -173,6 +173,17 @@ With `preset: { climb, outcome }` matching is skipped and each new video of the 
 
 Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
 
+#### Leaving the app on Android
+
+While a run copies videos, Android's foreground service keeps the app running (`keep-importing.ts`, over the shared card in `background-work/share-work.ts`), so the import goes on with the app in the background. The notification has counts only: "Importing 12 videos", "7 of 12".
+
+- **It starts** when the first copy does, with the app in front, as `local` work about `data`: `dataSync`, which covers imports. Not for links, which take no time, and not for the copies that the review starts itself. A video that is only in Google Photos is copied too, so its download is covered. `fetching-cloud` has nothing to fetch on Android.
+- **It ends** as soon as nothing works on the run: ready, needs a look, waiting for an answer or the logbook, failed, stopped, another account, or another run. It stays through the matching that follows the copies, which takes seconds. A question that is open while videos are still being copied doesn't end it.
+- **When Android says no** (not in front, battery restricted, the six hours of the day used up) the copies go on while the app is open. It is asked once more after 1.5 seconds, because the picker may only just have closed, and then not before they are back in the app. The same after Android took it away.
+- **A copy that hangs** gives no sign of life after three minutes, and the service stops ten minutes later.
+
+`importTier()` (`import-tier.ts`) says whether they can leave: `foreground-service` only while the service really runs for the import, otherwise `needs-app-open`. Any "Keeps going if you leave Boardsesh" reads it. On an iPhone it is always `needs-app-open`.
+
 ### Reviewing likely sends on iPhone
 
 On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Closing the review stops the check and clears what it found. With the [`long-tasks` flag](../mobile/long-running-tasks.md#the-flag) on it goes on in the app instead, and the list shows how far it is when the review opens again. It then waits while the camera is open or a video is cut, drawn or joined, and goes on about a second after that, with the app in front. Opening a video, choosing a climb or importing more from the list pauses it, and **Stop** stops it. Leaving the app pauses it too, unless iOS keeps it running ([with the phone locked](#with-the-phone-locked)). **Try again** goes on from there. The scan and replay times stay in memory only. Saving a logged send marked **Check the finish** also keeps a local reminder to look at the video before posting.
