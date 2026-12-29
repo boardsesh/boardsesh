@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // GlassSurface's Material branch defaults to `shadows.sm` (elevation 2). A
@@ -55,4 +55,37 @@ describe('background GlassSurface fills stay flat and non-interactive (#4209)', 
       expect(backgroundGlassSurfaceOpeningTag(filePath)).toMatch(/pointerEvents="none"/);
     });
   }
+});
+
+// #8805: the spray editor's menu drew its fill behind its buttons, but the
+// fill's default elevation put it first in Android's touch order. React Native
+// draws in child order and Android dispatches touches by elevation, so every
+// row was visible and none could be tapped. A childless GlassSurface is always
+// a fill behind sibling content, so each one must opt out in one of two ways:
+// `level="level0"` (still absorbs taps on the gaps between controls) or
+// `pointerEvents="none"` (lets them through).
+const COMPONENTS_DIR = join(__dirname, '../components');
+
+function childlessGlassSurfaceTags(source: string): string[] {
+  return [...source.matchAll(/<GlassSurface\b(?:=>|[^>])*?\/>/g)].map((match) => match[0]);
+}
+
+describe('a GlassSurface fill never takes taps meant for the controls over it (#8805)', () => {
+  const fills = readdirSync(COMPONENTS_DIR, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.tsx') && !path.includes('__tests__'))
+    .flatMap((path) =>
+      childlessGlassSurfaceTags(readFileSync(join(COMPONENTS_DIR, path), 'utf8')).map((tag) => ({ path, tag })),
+    );
+
+  it('finds the spray editor menu, banner and inspector fills', () => {
+    const paths = fills.map(({ path }) => path);
+    expect(paths).toContain(join('outline-editor', 'SprayCountCapsule.tsx'));
+    expect(paths).toContain(join('outline-editor', 'SprayEditorBanner.tsx'));
+    expect(paths).toContain(join('outline-editor', 'SprayHoldInspector.tsx'));
+  });
+
+  it('every childless fill is flat or takes no touches', () => {
+    const blocking = fills.filter(({ tag }) => !/level="level0"|pointerEvents="none"/.test(tag));
+    expect(blocking).toEqual([]);
+  });
 });

@@ -193,7 +193,15 @@ export const SprayEditorMenu = React.memo(function SprayEditorMenu({
   const maybeRows = includeMaybeRows && canReviewMaybes && counts.maybes > 0;
   return (
     <View style={[styles.menu, style]}>
-      <GlassSurface glassEffectStyle="regular" borderRadius={borderRadius.xl} style={StyleSheet.absoluteFill} />
+      {/* Flat: the default elevation puts this fill above its sibling buttons in
+          Android's touch order, and it swallows every tap (#8805). It still takes
+          touches, so a tap between the buttons never reaches the wall behind. */}
+      <GlassSurface
+        glassEffectStyle="regular"
+        level="level0"
+        borderRadius={borderRadius.xl}
+        style={StyleSheet.absoluteFill}
+      />
       <Button
         title={t('sprayEditor.preview.open')}
         variant="text"

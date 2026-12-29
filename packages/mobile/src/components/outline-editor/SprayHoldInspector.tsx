@@ -152,7 +152,13 @@ export const SprayHoldInspector = React.memo(function SprayHoldInspector({
   };
   return (
     <View style={[styles.card, style]}>
-      <GlassSurface glassEffectStyle="regular" borderRadius={borderRadius.xl} style={StyleSheet.absoluteFill} />
+      {/* Flat, so it can't take taps meant for the buttons over it: see SprayEditorMenu. */}
+      <GlassSurface
+        glassEffectStyle="regular"
+        level="level0"
+        borderRadius={borderRadius.xl}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.header}>
         <View
           style={[
