@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router';
-import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BoardName, UserDataExportFormat, UserDataExportStatus } from '@boardsesh/shared-schema';
 import {
-  GET_USER_DATA_EXPORT,
   GET_USER_DATA_EXPORT_DOWNLOAD,
   REQUEST_USER_DATA_EXPORT,
   type GetUserDataExportDownloadResponse,
-  type GetUserDataExportResponse,
-  type GetUserDataExportVariables,
   type RequestUserDataExportResponse,
   type UserDataExportDownloadVariables,
   type UserDataExportVariables,
@@ -18,21 +15,15 @@ import { useIsAppBackgrounded } from '../../app-visibility';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../auth-store';
 import { openUserDataExportDownload } from '../../user-data-export-download';
 import { UserDataExportActionError } from '../../user-data-export-action';
+import { fetchUserDataExport, requireCurrentSession, USER_DATA_EXPORT_POLL_MS } from '../../user-data-export-status';
 import { getHttpClient } from '../client';
+import { userDataExportQueryKey } from './user-data-export-query-keys';
 
 export { UserDataExportActionError } from '../../user-data-export-action';
 
-export const USER_DATA_EXPORT_POLL_MS = 5_000;
 export const USER_DATA_EXPORT_POLL_LIMIT_MS = 5 * 60_000;
 
-export function userDataExportQueryKey(
-  userId: string,
-  credentialGeneration: number,
-  boardType: BoardName,
-  period: string | null = null,
-) {
-  return ['userDataExport', userId, credentialGeneration, boardType, period] as const;
-}
+export { USER_DATA_EXPORT_POLL_MS, userDataExportQueryKey };
 
 type ExportActionScope = {
   userId: string;
@@ -40,15 +31,6 @@ type ExportActionScope = {
   credentialGeneration: number;
   scope: string;
 };
-
-function requireCurrentSession(credentialGeneration: number): void {
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
-    throw new UserDataExportActionError('session_changed');
-  }
-  if (!onlineManager.isOnline()) {
-    throw new UserDataExportActionError('offline');
-  }
-}
 
 /** Account-scoped metadata only. Signed download URLs never enter query/mutation data. */
 export function useUserDataExport(userId: string, boardType: BoardName) {
@@ -96,12 +78,7 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
           return cachedStatus;
         }
       }
-      const response = await getHttpClient().request<GetUserDataExportResponse, GetUserDataExportVariables>(
-        GET_USER_DATA_EXPORT,
-        period ? { boardType, period } : { boardType },
-      );
-      requireCurrentSession(credentialGeneration);
-      return response.userDataExport;
+      return fetchUserDataExport(credentialGeneration, boardType, period);
     },
     enabled: active && !pollLimitReached,
     networkMode: 'online',

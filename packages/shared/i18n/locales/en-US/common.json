@@ -1553,5 +1553,11 @@
   },
   "backgroundWork": {
     "channel": "In progress"
+  },
+  "longTasks": {
+    "logbookImport": "Importing your {{board}} logbook",
+    "findingHoldsOn": "Finding holds on {{wall}}",
+    "findingHolds": "Finding holds on your Spraywall",
+    "dataExport": "Getting your {{board}} data ready"
   }
 }

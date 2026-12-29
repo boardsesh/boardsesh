@@ -1553,5 +1553,11 @@
   },
   "backgroundWork": {
     "channel": "En cours"
+  },
+  "longTasks": {
+    "logbookImport": "Importation du carnet {{board}}",
+    "findingHoldsOn": "Recherche des prises sur {{wall}}",
+    "findingHolds": "Recherche des prises sur le Spraywall",
+    "dataExport": "Préparation des données {{board}}"
   }
 }
