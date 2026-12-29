@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { TaskRecord } from '@boardsesh/long-tasks';
-import type { AppRowActions } from '../../../lib/long-tasks/task-surfaces';
+import type { RowActions } from '../../../lib/long-tasks/registry';
 
 const ctrl = vi.hoisted(() => ({
   record: undefined as TaskRecord | undefined,
-  actions: {} as AppRowActions,
+  actions: {} as RowActions,
   confirm: vi.fn(async () => true),
   push: vi.fn(),
   row: {} as { onPress?: () => void; accessibilityActions?: readonly { name: string }[] },
@@ -131,7 +131,7 @@ describe('getting rid of a failed row', () => {
     expect(ctrl.confirm).not.toHaveBeenCalled();
   });
 
-  it('asks first when clearing would throw work away', async () => {
+  it('asks first when clearing would throw work away: no leaves the row, yes clears it', async () => {
     const clear = vi.fn();
     ctrl.actions = { clear, askBeforeClear: () => ({ namespace: 'common', key: 'lose' }) };
     ctrl.confirm.mockResolvedValueOnce(false);

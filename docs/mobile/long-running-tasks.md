@@ -71,9 +71,11 @@ Views render only: what a row says and which button it has come from pure functi
 (`presentation.ts`, `surfaces.ts`). The components are in `packages/mobile/src/components/task-progress/`.
 
 - **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
-  tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one.
+  tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one. One
+  that offers `askBeforeClear` is left for the climber.
 - **A row** has one button. Stop and Clear are also a trailing swipe, a hold menu and screen reader actions, so a failed
-  row is dismissed with a gesture they can see. A tap runs the engine's `open` action, else opens `home`; with neither,
+  row is dismissed with a gesture they can see. Where an action offers `askBeforeClear`, Clear asks in a dialog and
+  waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
 - **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
@@ -110,7 +112,8 @@ of it. The functions from `useTaskActions` stay the same and call the engine's n
 ## The adapters
 
 They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` connects them once, after
-`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls.
+`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls;
+`task-progress/task-words.ts` asks those first, so a new one is added there.
 
 | Kind          | Source engine                                                            | Id                                                       |
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
