@@ -1002,6 +1002,12 @@ jobs:
           vp run check:i18n
           vp run check:i18n:orphans
 
+      # Vitest --changed misses catalogs read through fs. Other events run the full suite.
+      - name: Check i18n catalog keys and placeholders
+        id: i18n-catalogs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' && needs.changes.outputs.i18nCatalogs == 'true' }}
+        run: vp test run --project i18n catalog-completeness.test.ts --reporter=agent
+
       # Deliberately not `--changed`-filtered: these suites read their inputs
       # (_headers/_redirects, the Dockerfiles, build-expo-web-export.sh,
       # create-service-docker-context.mjs, production-deploy.yml) via fs at run
@@ -1535,8 +1541,7 @@ jobs:
 
   test-default:
     needs: [changes]
-    # i18nCatalogs: a catalog-only PR (pure JSON) must still run the
-    # catalog-completeness parity test, which lives in this job.
+    # Keep tests that import the changed catalogs. The guards job checks parity separately.
     if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.i18nCatalogs == 'true'
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
     # A PR that touches a package almost everything imports (shared-schema,

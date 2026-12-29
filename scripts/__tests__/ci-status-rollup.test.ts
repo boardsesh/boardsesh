@@ -27,8 +27,15 @@ import { jobBlocks } from './helpers/workflow-yaml';
 const workflowSource = readFileSync('.github/workflows/ci.yml', 'utf8');
 const jobs = jobBlocks(workflowSource);
 
-type WorkflowStep = { id?: string; if?: string; run?: string; 'continue-on-error'?: boolean | string };
+type WorkflowStep = {
+  id?: string;
+  if?: string;
+  run?: string;
+  with?: { filters?: string };
+  'continue-on-error'?: boolean | string;
+};
 type WorkflowJob = {
+  outputs?: Record<string, string>;
   needs?: string | string[];
   if?: string;
   steps?: WorkflowStep[];
@@ -88,6 +95,20 @@ describe('ci-status is a complete roll-up', () => {
     expect(largeFilesStep?.run).toContain('scripts/check-large-files.mjs');
     expect(conditionExpression(largeFilesStep?.if)).toBe("!cancelled()&&steps.install.outcome=='success'");
     expect(largeFilesStep?.['continue-on-error'] ?? false).toBe(false);
+  });
+
+  it('checks catalog parity on JSON-only changes without Vitest changed-file selection', () => {
+    const { changes, guards } = (parse(workflowSource) as Workflow).jobs;
+    const filters = changes.steps?.find((step) => step.id === 'filter')?.with?.filters;
+    expect(parse(filters ?? '')?.i18nCatalogs).toContain('packages/shared/i18n/locales/**');
+    expect(changes.outputs?.i18nCatalogs).toContain('steps.filter.outputs.i18nCatalogs');
+
+    const step = guards.steps?.find((step) => step.id === 'i18n-catalogs');
+    expect(conditionExpression(step?.if)).toBe(
+      "!cancelled()&&steps.install.outcome=='success'&&github.event_name=='pull_request'&&needs.changes.outputs.i18nCatalogs=='true'",
+    );
+    expect(step?.['continue-on-error'] ?? false).toBe(false);
+    expect(step?.run?.trim()).toBe('vp test run --project i18n catalog-completeness.test.ts --reporter=agent');
   });
 
   it('runs both filesystem contracts in the required guards job without changed-file selection', () => {
