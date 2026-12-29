@@ -196,7 +196,9 @@ list isn't there then.
   waits until the account in the registry is the one that owns the local database. A stopped row stays while the board
   is off.
 
-The pill in My boards and the spinner on the switch read the same store and look the same with the flag on.
+With the flag on there is no floating pill: `OfflineDownloadPill` draws nothing and keeps no height free at the bottom, so
+a download shows on Home, in the sheet and in My boards. With it off the pill is as before. The bar and the spinner in
+My boards read the same store and look the same either way.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 

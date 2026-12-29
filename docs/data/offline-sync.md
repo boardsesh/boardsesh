@@ -1989,7 +1989,11 @@ indeterminate; page counts can still advance without a percentage.
 `download-activity-store` narrows engine frames to phase, rounded percentage,
 row counts, queue counts and lifecycle changes. My Boards reads that store and
 revision-only sync metadata; other rows stay memoized while one board advances.
-A root `OfflineDownloadPill` opens My Boards and reports queued scopes. The next
+With the `long-tasks` flag off, a root `OfflineDownloadPill` opens My Boards and
+reports queued scopes. With it on, the pill isn't there and reserves no height,
+and its tap event isn't sent: Home and the Activity sheet show the download
+([long-running tasks](../mobile/long-running-tasks.md)). The rest of this section
+on the pill is about the flag off. The next
 waiting board appears immediately when the displayed board completes or is
 removed; the last completion remains visible for three seconds. It hides on board/play routes, during managed
 sheets (including dismissal), and in screenshot mode. Connectivity and download
@@ -2020,7 +2024,7 @@ delta sync, as described in `docs/data/board-snapshots.md`. Paged finishing has 
 denominator: it reports an indeterminate bar and the number of processed items
 instead of remaining at 98%. Completion is published only after committed tails.
 
-The floating download card has a Hide control in active, waiting, failed, and
+The floating download card (only with `long-tasks` off) has a Hide control in active, waiting, failed, and
 completed states. Hiding changes only `offlineDownloadIndicatorHidden`, a
 persisted preference; My Boards keeps its progress and the download continues.
 Progress frames, queued-board promotion, and reopening do not restore the card.

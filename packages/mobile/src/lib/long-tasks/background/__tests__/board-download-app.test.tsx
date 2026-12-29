@@ -160,12 +160,12 @@ describe('with the flag off', () => {
     await go('background');
     expect(system.native.begin).not.toHaveBeenCalled();
     expect([shouldYield(), shouldYield(KILTER)]).toEqual([true, true]);
-    // The pill reads this, and says the same with the flag on.
+    // The floating pill, which is only there with the flag off, and My boards read this.
     expect(getDownloadActivity()).toMatchObject({ status: 'active', progress: { fraction: 0.4 } });
   });
 });
 
-it.each([false, true])('draws the pill only for what it shows, also in a long percent (flag %s)', async (isOn) => {
+it.each([false, true])('draws My boards only for what it shows, also in a long percent (flag %s)', async (isOn) => {
   // Before the app is there: the adapter keeps the clock it starts with.
   const startedAt = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
