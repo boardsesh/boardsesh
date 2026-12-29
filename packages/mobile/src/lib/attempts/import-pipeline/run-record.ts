@@ -65,6 +65,8 @@ export class RunRecord {
   isDataRefused = false;
   /** The videos that the preset was written to, or is being written to. */
   private readonly presetOn = new Set<string>();
+  /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
+  isPassOwed = false;
 
   constructor(
     readonly archive: Archive,

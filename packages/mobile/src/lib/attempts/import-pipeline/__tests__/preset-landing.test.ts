@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First: it stands in for the phone's files, also in `import-job`.
 import { aPhone, copies, filmed, lookAtFile, minute, picks, settle } from './pipeline-phone';
+import { here } from '../../__tests__/linked-archive';
+import { linked } from '../../__tests__/linked-phone';
 import { stopImport } from '../../import-job';
+import type { PipelineOpening } from '../state';
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
@@ -92,6 +95,36 @@ describe('every video that came in ends on the preset climb', () => {
     lost.mockRestore();
     world.restart();
     expect(await world.pipeline.resume()).toBe('nothing');
+    expect(await world.archive.reviewClips()).toMatchObject([onClimb]);
+  });
+
+  it.each(['while the run is at work', 'after it was stopped'])('when Photos access brings it %s', async (when) => {
+    const video = linked('late', {}, filmed);
+    let close = () => {};
+    const world = await aPhone({
+      giveAccess: () =>
+        new Promise((resolve) => {
+          close = () => {
+            here(video);
+            resolve([video]);
+          };
+        }),
+    });
+    world.app.room = 0;
+    const withoutAccess = async ({ ask, onPicked }: PipelineOpening) => {
+      onPicked(1);
+      await ask({ about: 'access', count: 1, bytes: 100 });
+      return copies(0).intake;
+    };
+    await world.pipeline.start(withoutAccess, { preset });
+    await settle();
+    void world.pipeline.answer({ about: 'photos-access', answer: 'give-access' });
+    await settle();
+    if (when === 'after it was stopped') {
+      world.pipeline.stop();
+    }
+    close();
+    await settle();
     expect(await world.archive.reviewClips()).toMatchObject([onClimb]);
   });
 });

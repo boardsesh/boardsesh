@@ -2,6 +2,7 @@ import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
 import { pickHomeNotice, type HomeNoticeDecision } from '../../lib/home-notices';
 import type { HomeLogbookCardState } from '../../lib/logbook-import/logbook-import-state';
 import { AppStorePrompt } from '../AppStorePrompt';
+import { HomeRunningNow } from '../task-progress/HomeRunningNow';
 import { HomeLogbookImportCard, useHomeLogbookImportNotice } from '../logbook-arrival/HomeLogbookImportCard';
 import { HomeSupportCard, useHomeSupportNotice, type HomeSupportNotice } from './HomeSupportCard';
 import { HomeYearRecapCard } from './HomeYearRecapCard';
@@ -18,7 +19,13 @@ export function HomeNotices() {
   const logbookImport = useHomeLogbookImportNotice();
   const yearRecap = useHomeYearRecapNotice();
   const support = useHomeSupportNotice();
-  return <HomeNoticesView logbookImport={logbookImport} yearRecap={yearRecap} support={support} />;
+  return (
+    <>
+      {/* Above the one-at-a-time notices: work in progress never waits its turn. */}
+      <HomeRunningNow />
+      <HomeNoticesView logbookImport={logbookImport} yearRecap={yearRecap} support={support} />
+    </>
+  );
 }
 
 export type HomeNoticesViewProps = {

@@ -7,6 +7,7 @@ import { goneVideos } from '../../lib/climb-videos/gone-videos';
 import { keepListsInStep } from '../../lib/climb-videos/keep-lists-in-step';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { reportHandledError } from '../../lib/error-reporting';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { useIsCutting } from '../../lib/video-post/use-posting-now';
 import { videoPosts } from '../../lib/video-post/video-posts';
 import { useAuth } from '../../providers/auth-provider';
@@ -36,7 +37,9 @@ export function VideoPostRuntime() {
   const client = useQueryClient();
   useEffect(() => keepListsInStep(videoPosts, goneVideos, () => refreshVideoLists(client)), [client]);
   // Making a copy stops when the phone locks, and the screen they posted from is gone by then.
-  useKeepAwakeWhile(useIsCutting(), 'video-post');
+  // With the `long-tasks` flag on `KeepTasksAwake` does this.
+  const isCutting = useIsCutting();
+  useKeepAwakeWhile(isCutting && !isLongTasksOn(), 'video-post');
   return owner === null ? null : (
     <>
       <PostedToast owner={owner} />

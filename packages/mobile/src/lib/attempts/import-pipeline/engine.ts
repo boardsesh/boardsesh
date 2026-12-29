@@ -315,12 +315,24 @@ export function createImportPipeline(ports: PipelinePorts) {
         // They are in, also when the run was stopped meanwhile.
         added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
       }
-      if (live !== record) {
+      if (live !== record || record.isRetired) {
+        // The run is over, but these came in for its climb all the same.
+        const { preset } = record.now;
+        if (preset) {
+          await writePreset(
+            record.archive,
+            added.map(({ id }) => id),
+            preset,
+          );
+        }
         return;
       }
       record.addLinked(added);
     }
-    if (!isWorking(record.now.phase)) {
+    if (isWorking(record.now.phase)) {
+      // What works on it began without this. It isn't overtaken, because it can be a long way on.
+      record.isPassOwed = true;
+    } else {
       await carryOn(record);
     }
   }

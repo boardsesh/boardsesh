@@ -16,6 +16,9 @@
 // WHO MAY HOLD: a download a person started, for as long as the system task that
 // keeps the process alive is running. Never automatic sync.
 
+/** `expired`: whoever set the hold took it away, because the system ended the task. `deferred`: `deferToForeground` did. */
+export type HoldEnd = 'expired' | 'deferred';
+
 let isAppBackgrounded = false;
 let heldScopeKeys: ReadonlySet<string> | null = null;
 
@@ -23,8 +26,12 @@ let heldScopeKeys: ReadonlySet<string> | null = null;
 let holdClock = 0;
 /** When each board last stopped running in the background under a hold. */
 const coverageEndedAt = new Map<string, number>();
-/** When each board last lost its hold while the app was in the background. */
-const holdExpiredAt = new Map<string, number>();
+/** When each board last lost its hold with the app in the background, and who ended it. */
+const holdEnded = new Map<string, { at: number; by: HoldEnd }>();
+/** Boards that lost their hold since the app left. Their work stops inside a transaction, not after it. */
+const lostSinceLeaving = new Set<string>();
+/** Boards whose next step may only run with the app in front. No hold covers them until it is back. */
+const foregroundOnly = new Set<string>();
 
 /**
  * Fired the instant a teardown transition happens — sign-out starts, a local
@@ -70,6 +77,10 @@ function markCoverageEnded(scopeKeys: Iterable<string>): void {
 export function setBackgrounded(value: boolean): void {
   const wasBackgrounded = isAppBackgrounded;
   isAppBackgrounded = value;
+  if (value !== wasBackgrounded) {
+    lostSinceLeaving.clear();
+    foregroundOnly.clear();
+  }
   if (value && !wasBackgrounded) {
     notifyTeardown();
   }
@@ -117,7 +128,8 @@ export function endHoldForSignOut(): void {
 function replaceHold(scopeKeys: ReadonlySet<string> | null): boolean {
   const previous = heldScopeKeys;
   // A copy: a caller editing its own set must not change the hold unannounced.
-  heldScopeKeys = scopeKeys && scopeKeys.size > 0 ? new Set(scopeKeys) : null;
+  const allowed = [...(scopeKeys ?? [])].filter((scopeKey) => !foregroundOnly.has(scopeKey));
+  heldScopeKeys = allowed.length > 0 ? new Set(allowed) : null;
   if (!isAppBackgrounded || !previous) {
     return false;
   }
@@ -127,9 +139,49 @@ function replaceHold(scopeKeys: ReadonlySet<string> | null): boolean {
   }
   markCoverageEnded(dropped);
   for (const scopeKey of dropped) {
-    holdExpiredAt.set(scopeKey, holdClock);
+    // Only `deferToForeground` puts a held board in this set, and then drops it here.
+    holdEnded.set(scopeKey, { at: holdClock, by: foregroundOnly.has(scopeKey) ? 'deferred' : 'expired' });
+    lostSinceLeaving.add(scopeKey);
   }
   return true;
+}
+
+/**
+ * Is the engine running in the background only because of a hold? Then the system
+ * can end it with half a second's notice, so nothing may start that can't stop
+ * within that: no unbatched delete, no index build.
+ */
+export function isHeldInBackground(): boolean {
+  return isAppBackgrounded && heldScopeKeys !== null;
+}
+
+/**
+ * The next step of this board (of every held one without a key) must wait for the
+ * app. Ends its hold, and refuses a new one until the app is back, so nothing
+ * tries again and the platform can say so. Does nothing without a hold.
+ */
+export function deferToForeground(scopeKey?: string): void {
+  if (!isAppBackgrounded || !heldScopeKeys) {
+    return;
+  }
+  for (const heldKey of scopeKey === undefined ? heldScopeKeys : [scopeKey]) {
+    foregroundOnly.add(heldKey);
+  }
+  setBackgroundHold(heldScopeKeys);
+}
+
+/** Does this board wait for the app to be in front? */
+export function isWaitingForForeground(scopeKey: string): boolean {
+  return foregroundOnly.has(scopeKey);
+}
+
+/**
+ * Did this work run under a hold that has ended, with the app still away? Without
+ * a key: work the whole cycle needs. Never true for work no hold covered, which
+ * finishes the transaction it is in as it always has.
+ */
+export function hasLostHold(scopeKey?: string): boolean {
+  return shouldYield(scopeKey) && (scopeKey === undefined ? lostSinceLeaving.size > 0 : lostSinceLeaving.has(scopeKey));
 }
 
 /**
@@ -156,8 +208,10 @@ export function isOutsideHold(scopeKey: string): boolean {
 export type BackgroundHoldTelemetry = {
   /** This cycle ran in the background under a hold on this board. */
   backgroundHeld?: true;
-  /** That hold ended with the app still in the background, and this report is the stop. */
+  /** The system ended that hold with the app still in the background, and this report is the stop. */
   holdExpired?: true;
+  /** The engine ended it itself, because the next step waits for the app in front. Never with `holdExpired`. */
+  deferredToForeground?: true;
 };
 
 /** A point in time to compare holds against. Take one when a cycle starts. */
@@ -170,16 +224,28 @@ export function wasHeldInBackground(mark: number, scopeKey: string): boolean {
   return (isAppBackgrounded && heldScopeKeys?.has(scopeKey) === true) || (coverageEndedAt.get(scopeKey) ?? 0) > mark;
 }
 
-/** Did this board lose its hold in the background since the mark? Stays true after the app returns. */
-export function hasHoldExpired(mark: number, scopeKey: string): boolean {
-  return (holdExpiredAt.get(scopeKey) ?? 0) > mark;
+/** How did this board last lose its hold in the background since the mark? Null if it didn't. Kept after the app returns. */
+export function howHoldEnded(mark: number, scopeKey: string): HoldEnd | null {
+  const end = holdEnded.get(scopeKey);
+  return end && end.at > mark ? end.by : null;
+}
+
+/** That, as the report of the stop carries it. */
+export function holdEndTelemetry(mark: number, scopeKey: string): BackgroundHoldTelemetry {
+  const end = howHoldEnded(mark, scopeKey);
+  if (end === null) {
+    return {};
+  }
+  return end === 'expired' ? { holdExpired: true } : { deferredToForeground: true };
 }
 
 export function resetBackgroundGuardForTests(): void {
   isAppBackgrounded = false;
   heldScopeKeys = null;
+  lostSinceLeaving.clear();
+  foregroundOnly.clear();
   teardownListeners.clear();
   holdClock = 0;
   coverageEndedAt.clear();
-  holdExpiredAt.clear();
+  holdEnded.clear();
 }

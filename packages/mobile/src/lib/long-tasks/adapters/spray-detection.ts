@@ -110,7 +110,8 @@ function findingOf(progress: SprayWallImportProgress): Finding | null {
 export const sprayDetectionJobs: ServerJobKind = {
   kind: 'spray-detection',
   // The server says it with a push and a notice when it is through (`spray_wall_detection_completed`).
-  notifyOnDone: 'never',
+  // Nothing says that it failed.
+  notifyOnDone: 'failure-only',
   // A list of walls that comes in later has the name.
   alsoFrom: ['myBoards', 'mySprayWalls'],
   reads: {

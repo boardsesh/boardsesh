@@ -31,13 +31,17 @@ const sortTime = ({ state, startedAt, createdAt }: TaskRecord) =>
   state.is === 'running' ? (startedAt ?? createdAt) : createdAt;
 
 /**
- * Running first by when each started, then the other sections, oldest first. The id settles a tie, so a tick never
+ * Running first by when each started, then the other sections, oldest first. In each section what the climber asked for
+ * comes before automatic work, so a surface that names the first task names one of theirs. The id settles a tie, so a tick never
  * moves a row.
  */
 export function compareTasks(first: TaskRecord, second: TaskRecord): number {
   const bySection = SECTION_ORDER.indexOf(taskSection(first.state)) - SECTION_ORDER.indexOf(taskSection(second.state));
   if (bySection !== 0) {
     return bySection;
+  }
+  if (first.origin !== second.origin) {
+    return first.origin === 'user' ? -1 : 1;
   }
   const byTime = sortTime(first) - sortTime(second);
   if (byTime !== 0) {

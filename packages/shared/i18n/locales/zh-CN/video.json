@@ -1055,7 +1055,11 @@
       "unreadable_one": "{{count}} 个视频无法读取。",
       "unreadable_other": "{{count}} 个视频无法读取。",
       "repeats_one": "{{count}} 个视频之前已导入。",
-      "repeats_other": "{{count}} 个视频之前已导入。"
+      "repeats_other": "{{count}} 个视频之前已导入。",
+      "title_one": "正在导入 {{count}} 个视频",
+      "title_other": "正在导入 {{count}} 个视频",
+      "imported_one": "已导入 {{count}} 个视频",
+      "imported_other": "已导入 {{count}} 个视频"
     },
     "entry": {
       "match": "按你记录的线路自动匹配",

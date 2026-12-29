@@ -8,6 +8,10 @@ const { climber, form } = vi.hoisted(() => ({
   form: { model: null as MoreFormModel | null },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../../../task-progress/ActivitySheet', () => ({
+  useActivitySheet: () => ({ open: () => {}, sheet: null }),
+}));
+vi.mock('../../../task-progress/use-settings-activity', () => ({ useSettingsActivity: () => null }));
 vi.mock('../../../MoreForm', () => ({
   MoreForm: ({ model }: { model: MoreFormModel }) => {
     form.model = model;

@@ -31,6 +31,8 @@ export interface SqlExecutor {
   getFirstAsync<T>(source: string, ...params: SqlValue[]): Promise<T | null>;
   getAllAsync<T>(source: string, params: SqlValue[]): Promise<T[]>;
   getAllAsync<T>(source: string, ...params: SqlValue[]): Promise<T[]>;
+  /** Ends the statement running on this connection. Optional: the test database runs each one to its end. */
+  interruptSync?(): void;
 }
 
 export interface OfflineDatabase extends SqlExecutor {
