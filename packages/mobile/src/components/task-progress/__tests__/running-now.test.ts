@@ -46,6 +46,18 @@ describe('the Running now row', () => {
     });
   });
 
+  it.each(['server', 'storage'] as const)('gives the ring what a waiting lead waits on: %s', (reason) => {
+    const waiting: TaskRecord = { ...lead, state: { is: 'waiting', reason } };
+    const row = describeRunningNow(summary({ waitingCount: 1, worst: 'waiting' }), waiting, words, t);
+    expect(row).toMatchObject({ look: 'waiting', waitingFor: reason });
+  });
+
+  it('gives no reason while something is running', () => {
+    const waiting: TaskRecord = { ...lead, state: { is: 'waiting', reason: 'server' } };
+    const row = describeRunningNow(summary({ runningCount: 1, waitingCount: 1, worst: 'waiting' }), waiting, words, t);
+    expect(row).toMatchObject({ look: 'running', waitingFor: undefined });
+  });
+
   it('says what needs a look beside what runs', () => {
     const row = describeRunningNow(summary({ runningCount: 1, needsLookCount: 1, worst: 'failed' }), lead, words, t);
     expect(row?.title).toBe('common:posting');

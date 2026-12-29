@@ -12,17 +12,25 @@ export type Pictured = Pick<
 
 // One temporary decoder for the visible rows. Drop queued work when a list cell is recycled.
 let queue = Promise.resolve();
-const cache = new WeakMap<Archive, Map<string, VideoThumbnail>>();
-/** A whole import, so scrolling back up never decodes again. Each still is at most 192 pixels wide. */
+type Frames = WeakMap<Archive, Map<string, VideoThumbnail>>;
+const cache: Frames = new WeakMap();
+/** Those for a whole page. Apart, because one takes about as much memory as all of the others. */
+const largeCache: Frames = new WeakMap();
+/** In pixels, in a list. */
+const LISTED_SIDE = 192;
+/** A whole import, so scrolling back up never decodes again. */
 const KEPT = 50;
-function remember(archive: Archive, key: string, frame: VideoThumbnail) {
-  const frames = cache.get(archive) ?? new Map<string, VideoThumbnail>();
+/** One page shows at a time. */
+const KEPT_LARGE = 1;
+function remember(archive: Archive, key: string, frame: VideoThumbnail, isLarge: boolean) {
+  const kept = isLarge ? largeCache : cache;
+  const frames = kept.get(archive) ?? new Map<string, VideoThumbnail>();
   frames.set(key, frame);
   const oldest = frames.keys().next().value;
-  if (frames.size > KEPT && oldest !== undefined) {
+  if (frames.size > (isLarge ? KEPT_LARGE : KEPT) && oldest !== undefined) {
     frames.delete(oldest);
   }
-  cache.set(archive, frames);
+  kept.set(archive, frames);
 }
 
 /** The picture that is stored for a linked video, which also shows while the video itself is out of reach. */
@@ -74,15 +82,19 @@ export function useAttemptPicture(
   archive: Archive,
   attempt: Pictured,
   mayDecode = true,
+  longestSide = LISTED_SIDE,
 ): { key: string; source: { uri: string } | VideoThumbnail | null } {
   const { id, coverMs, durationMs, link } = attempt;
   const local = attempt.local && (link === undefined || !!attempt.isKept);
   const linkStill = useLinkStill(archive, attempt);
-  const key = [id, coverMs, attempt.libraryItem?.copyRevision].join(':');
+  const listed = [id, coverMs, attempt.libraryItem?.copyRevision].join(':');
+  const isLarge = longestSide > LISTED_SIDE;
+  const key = isLarge ? `${listed}:${longestSide}` : listed;
+  const kept = isLarge ? largeCache : cache;
   const [read, setRead] = useState<{ archive: Archive; key: string; frame: VideoThumbnail }>();
   useEffect(() => {
     let current = true;
-    if (local && mayDecode && !cache.get(archive)?.has(key)) {
+    if (local && mayDecode && !kept.get(archive)?.has(key)) {
       queue = queue
         .then(async () => {
           if (!current || !archive.current()) {
@@ -93,14 +105,17 @@ export function useAttemptPicture(
             return;
           }
           const frame =
-            cache.get(archive)?.get(key) ??
+            kept.get(archive)?.get(key) ??
             (await openForStill(uri, async (player) => {
               const at = Math.max(0, Math.min(coverMs, durationMs - 40)) / 1000;
-              const [image] = await player.generateThumbnailsAsync([at], { maxWidth: 192, maxHeight: 192 });
+              const [image] = await player.generateThumbnailsAsync([at], {
+                maxWidth: longestSide,
+                maxHeight: longestSide,
+              });
               return image;
             }));
           if (frame && current && archive.current()) {
-            remember(archive, key, frame);
+            remember(archive, key, frame, isLarge);
             setRead({ archive, key, frame });
           }
         })
@@ -109,8 +124,10 @@ export function useAttemptPicture(
     return () => {
       current = false;
     };
-  }, [archive, id, key, coverMs, durationMs, local, mayDecode]);
-  const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
+  }, [archive, id, key, coverMs, durationMs, local, mayDecode, longestSide, isLarge, kept]);
+  // The one from the list, until the larger one is there.
+  const known = kept.get(archive)?.get(key) ?? cache.get(archive)?.get(listed);
+  const frame = read?.archive === archive && key === read.key ? read.frame : known;
   if (linkStill !== null) {
     return { key, source: { uri: linkStill } };
   }

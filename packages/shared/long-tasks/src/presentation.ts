@@ -68,6 +68,23 @@ function runningParts(record: TaskRecord): readonly StatusPart[] {
   return parts.length > 0 ? parts : copy('working');
 }
 
+/** A page's line for the step a task is at. */
+export type TaskPhaseLine = {
+  /** The current phase's words, else the subtitle. */
+  readonly words: Words | undefined;
+  /** Only while running: otherwise the line keeps its room and says nothing. */
+  readonly isShown: boolean;
+};
+
+/** Null for a task with no phases and no subtitle: its page has no such line. */
+export function taskPhaseLine(record: TaskRecord): TaskPhaseLine | null {
+  if (record.progress.type !== 'phases' && !record.subtitle) {
+    return null;
+  }
+  const words = phaseWords(record);
+  return { words, isShown: record.state.is === 'running' && words !== undefined };
+}
+
 /** The one status line, in parts to join with a middle dot. */
 export function taskStatusParts(record: TaskRecord): readonly StatusPart[] {
   const { state } = record;
