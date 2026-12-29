@@ -79,6 +79,9 @@ These are already used consistently in the catalogs — keep using them so we do
 | campus (no feet)        | Campus (kept in English) |
 | Rung (contribution level, "Rung 4") | peldaño (masculine: _Peldaño 4_, _el peldaño 5_) |
 | Taken back (points pill) | Retirados (the points: _12 puntos, retirados_) |
+| stop (a running task) | detener |
+| pause / resume (a task) | pausar / reanudar |
+| try again | reintentar |
 
 Kept in English by convention: **layout**, **set / sets**, **logbook**, **setter**, **beta**, **playlist / playlists**.
 

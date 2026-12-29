@@ -132,7 +132,14 @@ export async function stageTurn(archive: Archive, clip: ReviewClip, turn: Review
   }
 }
 
-export type FiledLog = { send?: number; attempts?: ReadonlySet<number> };
+export type FiledLog = {
+  send?: number;
+  attempts?: ReadonlySet<number>;
+  /** The earliest send. 0 when one of them has no filming time, so nothing can be said to come before it. */
+  firstSend?: number;
+  /** There is an attempt too, whenever it was filmed. `attempts` only has those that can matter to the order. */
+  hasTry?: true;
+};
 
 /** Keep the latest send per log and dated attempts that could tie or follow a video still in review. */
 export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, FiledLog>> {
@@ -142,7 +149,16 @@ export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, 
         AND NOT (${isUndated})))`,
     [],
   );
-  const filed = new Map<string, { send?: number; attempts?: Set<number> }>();
+  const logs = await db.getAllAsync<{ tick: string; firstSend: number | null; hasTry: number }>(
+    `SELECT tick,MIN(CASE WHEN sent=1 THEN CASE WHEN ${isUndated} THEN 0 ELSE filmed END END) AS firstSend,
+      MIN(sent)=0 AS hasTry
+     FROM clips WHERE tick IS NOT NULL GROUP BY tick`,
+    [],
+  );
+  const filed = new Map<string, Omit<FiledLog, 'attempts'> & { attempts?: Set<number> }>();
+  for (const { tick, firstSend, hasTry } of logs) {
+    filed.set(tick, { ...(firstSend !== null && { firstSend }), ...(hasTry && { hasTry: true }) });
+  }
   for (const { tick, filmed, sent } of rows) {
     const log = filed.get(tick) ?? {};
     if (sent) {

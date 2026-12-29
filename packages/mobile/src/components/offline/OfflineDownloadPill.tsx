@@ -2,10 +2,11 @@ import { useCallback, useEffect } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { offlineBoardKeyForBoard } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useDownloadActivity } from '../../sync/download-activity-store';
+import { offlineBoardName } from '../../offline/offline-board-name';
 import { useOfflineBoards, useSetting } from '../../settings';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { useAnySheetVisible } from '../../lib/sheet-visibility-store';
 import { publishBottomOverlayHeight, useConnectivityCardHeight } from '../../lib/connectivity-banner-inset-store';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -20,10 +21,8 @@ import { Icon } from '../Icon';
 import { OfflineDownloadProgressBar } from '../board-discovery/OfflineDownloadProgressBar';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 
-const BOARD_NAMES: Record<string, string> = { kilter: 'Kilter', tension: 'Tension', moonboard: 'MoonBoard' };
-
 /** One root subscriber; byte updates never invalidate the navigator or lists. */
-export function OfflineDownloadPill() {
+function FloatingDownloadPill() {
   const activity = useDownloadActivity();
   const boards = useOfflineBoards();
   const [hidden, setHidden] = useSetting('offlineDownloadIndicatorHidden');
@@ -70,10 +69,7 @@ export function OfflineDownloadPill() {
     return null;
   }
   const frame = activity.progress;
-  const boardName =
-    boards.find((board) => offlineBoardKeyForBoard(board) === frame.scopeKey)?.name ??
-    BOARD_NAMES[frame.scopeKey.split(':')[0]] ??
-    t('mobile.offline.pill.board');
+  const boardName = offlineBoardName(frame.scopeKey, boards) ?? t('mobile.offline.pill.board');
   const resolvePhaseLabel = () => {
     if (activity.status === 'done') {
       return t('mobile.offline.pill.done');
@@ -152,6 +148,14 @@ export function OfflineDownloadPill() {
       </View>
     </TabBarHideFollower>
   );
+}
+
+/**
+ * With `long-tasks` on a download shows on Home, in the Activity sheet and in My Boards, so nothing floats and no
+ * height is kept free for it. The flag holds for the whole launch, so this never changes sides.
+ */
+export function OfflineDownloadPill() {
+  return isLongTasksOn() ? null : <FloatingDownloadPill />;
 }
 
 const styles = StyleSheet.create({

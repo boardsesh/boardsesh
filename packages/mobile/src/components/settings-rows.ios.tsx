@@ -111,6 +111,7 @@ const IOS_SF_SYMBOL: Record<MoreIconName, SystemImageName> = {
   timers: 'timer',
   videos: 'video',
   // Sparkles for features not everyone has yet.
+  activity: 'arrow.triangle.2.circlepath',
   earlyAccess: 'sparkles',
   // `hammer` drew larger than the other glyphs in the column.
   developer: 'wrench.and.screwdriver',

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, type RenderResult } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-const { account, heard, queue } = vi.hoisted(() => ({
+const { account, flag, heard, queue } = vi.hoisted(() => ({
+  flag: { isOn: false },
   account: { isAuthenticated: true, userId: undefined as string | undefined, isAwake: false },
   heard: [] as string[],
   queue: {
@@ -33,6 +34,7 @@ vi.mock('../../../hooks/use-keep-awake-while', () => ({
     account.isAwake = isOn;
   },
 }));
+vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../ResumePosts', () => ({ ResumePosts: ({ owner }: { owner: string }) => ` and leftovers of ${owner}` }));
 vi.mock('../PostedToast', () => ({ PostedToast: ({ owner }: { owner: string }) => `toasts for ${owner}` }));
 vi.mock('../KeepPostsRunning', () => ({ KeepPostsRunning: () => null }));
@@ -55,6 +57,7 @@ const queueHas = (stages: Record<string, string>) =>
   });
 
 beforeEach(() => {
+  flag.isOn = false;
   heard.length = 0;
   Object.assign(queue, { state: { posts: [] }, views: [] });
   account.isAuthenticated = true;
@@ -120,6 +123,18 @@ describe('VideoPostRuntime', () => {
       cut.resolve();
       await cutting;
     });
+    expect(account.isAwake).toBe(false);
+  });
+
+  it('leaves the screen to the policy of every long task with the flag on', async () => {
+    flag.isOn = true;
+    render(runtime());
+    await act(() =>
+      whileCutting(async () => {
+        await Promise.resolve();
+        expect(account.isAwake).toBe(false);
+      }),
+    );
     expect(account.isAwake).toBe(false);
   });
 });

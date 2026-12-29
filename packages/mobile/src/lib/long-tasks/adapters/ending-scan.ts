@@ -23,6 +23,8 @@ export type EndingScanIO = {
     subscribe: (listener: () => void) => () => void;
     start: (asker: ScanAsker) => Promise<void>;
     stop: () => void;
+    /** Stands still where it is until `start`, which reads no checked video again. */
+    setAside: (how: { isPause: boolean }) => void;
     clearRun: () => void;
   };
   /** The system keeps the app running for the check, or was asked to a moment ago. Not whether it could. */
@@ -84,8 +86,7 @@ export function endingScanRecord(run: EndingScanRun, isKeptRunning: boolean): Ta
     tier: isKeptRunning ? { is: 'keeps-going', via: 'system-card' } : { is: 'needs-app-open' },
     origin: 'user',
     canStop: !hasEnded,
-    // The check has no pause of its own, only Stop and a way to go on.
-    canPause: false,
+    canPause: status === 'running',
     // What it found so far stays.
     confirmStop: false,
     // The review can't open by its path: `open` does that. This is only where the videos are.
@@ -104,12 +105,13 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
   let toldId: string | null = null;
 
   const stop = () => scan.stop();
+  const pause = () => scan.setAside({ isPause: true });
   const clear = () => scan.clearRun();
   const actionsOf = ({ status, asker }: EndingScanRun): RowActions => {
     const goOn = () => void scan.start(asker);
     switch (status) {
       case 'running':
-        return { stop, open };
+        return { stop, pause, open };
       case 'stopped':
         return { retry: goOn, clear, open };
       case 'done':

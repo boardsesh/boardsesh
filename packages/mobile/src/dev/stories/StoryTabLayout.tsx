@@ -74,6 +74,7 @@ export function StoryTabLayout() {
         showRecordBadge={false}
         hasLiveSession={false}
         profileBadge={profileBadge}
+        homeTab={story?.homeTab}
         tabBarMinimizeBehavior={resolveTabBarMinimizeBehavior()}
         accessoryNativeProps={undefined}
         prominentClimbsTab={liquidGlassTabBar && !deviceLayout.isPad && parseInt(String(Platform.Version), 10) >= 27}

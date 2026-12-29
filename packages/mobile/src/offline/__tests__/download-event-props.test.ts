@@ -13,6 +13,10 @@ describe('download event props', () => {
       backgroundHeld: true,
       holdExpired: true,
     });
+    expect(backgroundHoldProps({ backgroundHeld: true, deferredToForeground: true })).toEqual({
+      backgroundHeld: true,
+      deferredToForeground: true,
+    });
   });
 
   it('adds no key at all for a download without a hold', () => {

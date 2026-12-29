@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { SidebarDestinations } from './SidebarDestinations';
+import { HomeTabGlyph } from '../task-progress/HomeTabGlyph';
+import { useHomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 import { GlassSurface } from '../GlassSurface';
 import { PressableSurface } from '../PressableSurface';
 import { SidebarWallCell } from './SidebarWallCell';
@@ -69,6 +71,11 @@ const SidebarItem = memo(function SidebarItem({
   const handleHoverOut = useCallback(() => setIsHovered(false), []);
   const handleFocus = useCallback(() => setIsFocused(true), []);
   const handleBlur = useCallback(() => setIsFocused(false), []);
+  const tasks = useHomeTabStatus(destination.label, destination.segment === 'home');
+  const renderGlyph = useCallback(
+    (size: number) => <Icon name={destination.icon} size={size} color={tint} />,
+    [destination.icon, tint],
+  );
 
   return (
     <PressableSurface
@@ -80,7 +87,7 @@ const SidebarItem = memo(function SidebarItem({
       feedback="scale"
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
-      accessibilityLabel={destination.label}
+      accessibilityLabel={tasks.spoken ?? destination.label}
       // Locale-independent handle for the App Store screenshot flow
       // (.maestro/app-store-ipad.yaml): it taps `id: ipad-sidebar-<segment>` and
       // then waits for `selected: true` as proof the navigation took effect.
@@ -88,7 +95,7 @@ const SidebarItem = memo(function SidebarItem({
       style={styles.item}
     >
       <View style={[styles.iconPill, active ? { backgroundColor: systemColors.fill } : null]}>
-        <Icon name={destination.icon} size={SIDEBAR_NAV_ICON_SIZE} color={tint} />
+        <HomeTabGlyph indicator={tasks.indicator} size={SIDEBAR_NAV_ICON_SIZE} renderIcon={renderGlyph} />
       </View>
       <Text variant="caption2" color={tint} numberOfLines={2} style={styles.label}>
         {destination.label}

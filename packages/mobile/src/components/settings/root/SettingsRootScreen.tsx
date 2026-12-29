@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { scopedRouter as router } from '../../../lib/routing/scoped-navigation';
 import { MoreForm } from '../../MoreForm';
+import { useActivitySheet } from '../../task-progress/ActivitySheet';
+import { useSettingsActivity } from '../../task-progress/use-settings-activity';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useEffectiveBoardRenderSettings } from '../../../hooks/use-native-climb-render';
 import { renderedBoardLookOption } from '../../../lib/board-render/board-look-options';
@@ -30,6 +32,10 @@ export function SettingsRootScreen() {
   // document but must still be able to reach Sign out.
   const { isAuthenticated } = useAuth();
   const syncIssues = useSyncIssuesSection();
+  const activity = useSettingsActivity();
+  const { open: openActivity, sheet: activitySheet } = useActivitySheet();
+  const activityLabel = activity?.label;
+  const activityCount = activity?.count;
   const { gradeFormat } = useGradeFormat();
   const { settings: boardRenderSettings, loaded: boardRenderSettingsLoaded } = useBoardRenderSettings();
   const { allowed: showDeveloper } = useDeveloperSettingsAccess();
@@ -66,6 +72,16 @@ export function SettingsRootScreen() {
       buildSettingsRootModel({
         t,
         syncIssues,
+        activity: activityLabel
+          ? {
+              label: activityLabel,
+              value: activityCount === undefined ? undefined : String(activityCount),
+              onPress: () => {
+                hapticLight();
+                openActivity();
+              },
+            }
+          : null,
         visible: {
           account: isAuthenticated,
           videos: showVideos,
@@ -86,6 +102,9 @@ export function SettingsRootScreen() {
     [
       t,
       syncIssues,
+      activityLabel,
+      activityCount,
+      openActivity,
       isAuthenticated,
       showVideos,
       showQaPreviews,
@@ -97,5 +116,10 @@ export function SettingsRootScreen() {
     ],
   );
 
-  return <MoreForm model={model} />;
+  return (
+    <>
+      <MoreForm model={model} />
+      {activitySheet}
+    </>
+  );
 }

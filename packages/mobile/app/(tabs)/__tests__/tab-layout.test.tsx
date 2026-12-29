@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render } from '@testing-library/react';
-import { Children, createElement, isValidElement, useEffect, type ReactNode } from 'react';
+import { createElement, useEffect, type ReactNode } from 'react';
 
 type MaterialScreenOptions = {
   lazy?: boolean;
@@ -23,6 +23,8 @@ const cfg = vi.hoisted(() => ({
   nativeAccessoryActive: true,
   hasCurrentClimb: false,
   posting: null as 'posting' | 'failed' | null,
+  longTasks: false,
+  homeTab: { indicator: { kind: 'none' } } as import('../../../src/lib/long-tasks/use-home-tab-status').HomeTabStatus,
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   // Whether the device can render real iOS 26 glass chrome. The native tab bar
   // mounts for the Liquid Glass variant on every iPhone; glass capability only adds
@@ -108,6 +110,18 @@ vi.mock('../../../src/lib/ble/bluetooth-status-store', () => ({
 }));
 
 vi.mock('../../../src/lib/video-post/use-posting-now', () => ({ usePostingState: () => cfg.posting }));
+
+vi.mock('../../../src/lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => cfg.longTasks }));
+vi.mock('../../../src/lib/long-tasks/use-home-tab-status', () => ({
+  IDLE_HOME_TAB: { indicator: { kind: 'none' } },
+  useHomeTabStatus: () => cfg.homeTab,
+}));
+vi.mock('../../../src/components/task-progress/HomeTabGlyph', () => ({
+  HomeTabGlyph: ({ renderIcon, size }: { renderIcon: (size: number) => ReactNode; size: number }) => renderIcon(size),
+}));
+vi.mock('../../../src/components/task-progress/home-tab-icons', () => ({
+  homeTabImages: ({ kind }: { kind: string }) => (kind === 'none' ? null : { default: 1, selected: 2 }),
+}));
 
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: cfg.sessionId }),
@@ -264,105 +278,7 @@ vi.mock('@react-native-vector-icons/material-design-icons', () => ({
   },
 }));
 
-vi.mock('expo-router/native-tabs', () => {
-  const Trigger = Object.assign(
-    ({
-      name,
-      hidden,
-      role,
-      prominent,
-      disableAutomaticSearchActivation,
-      children,
-    }: {
-      name: string;
-      hidden?: boolean;
-      role?: string;
-      prominent?: boolean;
-      disableAutomaticSearchActivation?: boolean;
-      children?: ReactNode;
-    }) =>
-      // Model NativeTabs: a `hidden` trigger declares the route but is not a tab.
-      hidden
-        ? null
-        : createElement(
-            'section',
-            {
-              'data-trigger': name,
-              'data-tab-role': role,
-              'data-prominent': String(prominent ?? false),
-              'data-search-activation-disabled': disableAutomaticSearchActivation,
-            },
-            children,
-          ),
-    {
-      Icon: ({ sf }: { sf?: unknown }) => createElement('span', { 'data-icon': 'true', 'data-sf': JSON.stringify(sf) }),
-      Label: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-      Badge: ({ children, selectedBackgroundColor }: { children?: ReactNode; selectedBackgroundColor?: string }) =>
-        createElement(
-          'span',
-          { 'data-badge': 'true', 'data-selected-background-color': selectedBackgroundColor ?? '' },
-          children,
-        ),
-    },
-  );
-
-  const NativeTabs = Object.assign(
-    ({
-      children,
-      disableTransparentOnScrollEdge,
-      minimizeBehavior,
-      iconColor,
-      labelStyle,
-      tintColor,
-      badgeBackgroundColor,
-      unstable_nativeProps,
-      sidebarAdaptable,
-    }: {
-      children?: ReactNode;
-      sidebarAdaptable?: boolean;
-      disableTransparentOnScrollEdge?: boolean;
-      minimizeBehavior?: string;
-      iconColor?: unknown;
-      labelStyle?: unknown;
-      tintColor?: unknown;
-      badgeBackgroundColor?: string;
-      unstable_nativeProps?: { ios?: { bottomAccessoryHidden?: boolean } };
-    }) => {
-      // Expo validates every declared screen before hiding any tab items. A
-      // hidden trigger still registers a route and must not duplicate its name.
-      const triggers = Children.toArray(children).filter(
-        (child) => isValidElement<{ name: string; hidden?: boolean }>(child) && child.type === Trigger,
-      );
-      const names = triggers.map((child) => (isValidElement<{ name: string }>(child) ? child.props.name : ''));
-      if (new Set(names).size !== names.length) {
-        throw new Error(`Screen names must be unique: ${names.join(',')}`);
-      }
-      return createElement(
-        'nav',
-        {
-          'data-tabs': 'true',
-          'data-disable-transparent-on-scroll-edge': String(disableTransparentOnScrollEdge),
-          'data-registered-trigger-names': JSON.stringify(names),
-          'data-sidebar-adaptable': String(sidebarAdaptable ?? false),
-          'data-minimize-behavior': minimizeBehavior ?? '',
-          'data-icon-color': JSON.stringify(iconColor),
-          'data-label-style': JSON.stringify(labelStyle),
-          'data-tint-color': typeof tintColor === 'string' ? tintColor : '',
-          'data-badge-background-color': badgeBackgroundColor ?? '',
-          'data-bottom-accessory-hidden': String(unstable_nativeProps?.ios?.bottomAccessoryHidden ?? false),
-        },
-        children,
-      );
-    },
-    {
-      BottomAccessory: ({ children }: { children?: ReactNode }) =>
-        createElement('div', { 'data-bottom-accessory': 'true' }, children),
-      Trigger,
-    },
-  );
-
-  return { NativeTabs };
-});
+vi.mock('expo-router/native-tabs', async () => (await import('../../../test/native-tabs-stub')).nativeTabsStub());
 
 import TabLayout, { unstable_settings } from '../_layout';
 import { TabLayoutView } from '../../../src/components/navigation/TabLayoutView';
@@ -386,6 +302,8 @@ describe('TabLayout', () => {
     cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
     cfg.posting = null;
+    cfg.longTasks = false;
+    cfg.homeTab = { indicator: { kind: 'none' } };
     cfg.sessionId = null;
     cfg.nativeAccessoryActive = true;
     cfg.hasCurrentClimb = false;
@@ -407,6 +325,23 @@ describe('TabLayout', () => {
     cfg.windowInsets = { left: 0, right: 0 };
     resetNativeTabContentInsetForTests();
     cfg.materialScreens = [];
+  });
+
+  it('draws a running task as a picture on the Home tab and says so', () => {
+    cfg.homeTab = { indicator: { kind: 'ring', step: 50 }, spoken: 'Home, 2 tasks running' };
+    const { container } = render(<TabLayout />);
+    const home = container.querySelector('[data-trigger="home"]');
+    expect(home?.getAttribute('data-spoken')).toBe('Home, 2 tasks running');
+    expect(home?.querySelector('[data-icon]')?.getAttribute('data-src')).toBe('{"default":1,"selected":2}');
+  });
+
+  it('leaves posting to the Home tab once long tasks are on', () => {
+    cfg.posting = 'failed';
+    const profileDots = () =>
+      render(<TabLayout />).container.querySelectorAll('[data-trigger="profile"] [data-badge]').length;
+    expect(profileDots()).toBe(1);
+    cfg.longTasks = true;
+    expect(profileDots()).toBe(0);
   });
 
   it.each([
