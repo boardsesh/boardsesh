@@ -1,6 +1,6 @@
 import { ensureMutationQueueTable, runMigrations } from '@boardsesh/offline-sync';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { litHoldCandidates, type LitCandidate } from '../lit-hold-candidates';
 import { buildJoinAndWhere } from '../search-climbs-local';
 import { insertClimb, insertStat, LOCAL_OWNER, makeInput } from './search-climbs-local-fixtures';
@@ -80,4 +80,56 @@ it('uses off-angle Woods popularity before truncating the suggested climbs', asy
     await insertStat(db, { boardType, climbUuid: uuid, angle, ascensionistCount: i === 0 ? 400 : 2 });
   }
   expect(await read(boardType)).toEqual(['line-0', 'line-7', 'line-6', 'line-5', 'line-4']);
+});
+
+describe('catalogue fallback for extra lights', () => {
+  const boardType = 'moonboard';
+  const positions = Array.from({ length: 14 }, (_, index) => index + 1);
+  const save = (uuid: string, ids: number[]) =>
+    insertClimb(db, { uuid, boardType, frames: ids.map((id) => `p${id}r12`).join('') });
+
+  async function scan(picks: number, lastScore = 0.7, history?: ReadonlyMap<string, number>) {
+    const marked = positions.slice(0, picks);
+    const readings = marked.map((holdId) => ({ holdId, score: holdId === picks ? lastScore : 0.95 }));
+    const { sql, params } = litHoldCandidates(
+      buildJoinAndWhere(makeInput({ boardName: boardType, angle: 40, boulders: true }), LOCAL_OWNER),
+      new Set(marked),
+      new Set(positions),
+      ['12'],
+      { boardName: boardType, angleBound: false },
+      readings,
+      history,
+    );
+    return (await db.getAllAsync<LitCandidate>(sql, params)).map(({ uuid, fallback }) => [uuid, fallback]);
+  }
+
+  it('requires five distinct matches, three of the strongest five and at least half the marks', async () => {
+    await save('five', [1, 2, 3, 6, 7]);
+    await save('two anchors', [1, 2, 6, 7, 8]);
+    await save('repeated', [1, 2, 3, 6, 6]);
+    await save('unavailable', [1, 2, 3, 6, 7, 15]);
+    expect(await scan(7)).toEqual([['five', 0]]);
+    expect(await scan(8)).toEqual([['five', 1]]);
+    expect(await scan(10)).toEqual([['five', 1]]);
+    expect(await scan(11)).toEqual([]);
+  });
+
+  it('keeps weak marks and the separate recording history query on their usual limits', async () => {
+    await save('five', [1, 2, 3, 6, 7]);
+    expect(await scan(8, 0.69)).toEqual([]);
+    const history = new Map([['five', 10]]);
+    expect(await scan(8, 0.9, history)).toEqual([['five', 0]]);
+    expect(await scan(9, 0.9, history)).toEqual([]);
+  });
+
+  it('keeps regular results ahead of higher scoring alternatives before limiting to five', async () => {
+    await save('regular', [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    for (let index = 0; index < 6; index++) {
+      await save('backup-' + index, [1, 2, 3, 4, 5]);
+    }
+    const rows = await scan(8);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toEqual(['regular', 0]);
+    expect(rows.slice(1).every(([, fallback]) => fallback === 1)).toBe(true);
+  });
 });
