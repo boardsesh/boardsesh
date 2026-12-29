@@ -1699,6 +1699,10 @@
     "reelExport": "Making your Instagram video",
     "findingTries": "Looking for breaks between tries",
     "addingClips": "Adding your clips",
-    "photoUpload": "Uploading your Spraywall photo"
+    "photoUpload": "Uploading your Spraywall photo",
+    "boardDownload": "Downloading {{board}}",
+    "boardDownloadUnnamed": "Downloading your board",
+    "boardDownloaded": "Downloaded your board",
+    "boardDownloadedNamed": "{{board}} is available offline"
   }
 }

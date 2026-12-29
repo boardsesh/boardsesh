@@ -1699,6 +1699,10 @@
     "reelExport": "Creando tu vídeo para Instagram",
     "findingTries": "Buscando pausas entre intentos",
     "addingClips": "Añadiendo tus clips",
-    "photoUpload": "Subiendo la foto de tu Spraywall"
+    "photoUpload": "Subiendo la foto de tu Spraywall",
+    "boardDownload": "Descargando {{board}}",
+    "boardDownloadUnnamed": "Descargando tu plafón",
+    "boardDownloaded": "Plafón descargado",
+    "boardDownloadedNamed": "{{board}} está disponible sin conexión"
   }
 }

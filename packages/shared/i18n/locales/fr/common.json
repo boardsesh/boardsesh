@@ -1699,6 +1699,10 @@
     "reelExport": "Création de la vidéo pour Instagram",
     "findingTries": "Recherche des pauses entre les essais",
     "addingClips": "Ajout des extraits",
-    "photoUpload": "Transfert de la photo du Spraywall"
+    "photoUpload": "Transfert de la photo du Spraywall",
+    "boardDownload": "Téléchargement de {{board}}",
+    "boardDownloadUnnamed": "Téléchargement de ta board",
+    "boardDownloaded": "Board téléchargée",
+    "boardDownloadedNamed": "{{board}} est disponible hors ligne"
   }
 }

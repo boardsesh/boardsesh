@@ -1699,6 +1699,10 @@
     "reelExport": "Stiamo creando il tuo video per Instagram",
     "findingTries": "Stiamo cercando le pause tra i tentativi",
     "addingClips": "Stiamo aggiungendo le tue clip",
-    "photoUpload": "Stiamo caricando la foto della tua Spraywall"
+    "photoUpload": "Stiamo caricando la foto della tua Spraywall",
+    "boardDownload": "Stiamo scaricando {{board}}",
+    "boardDownloadUnnamed": "Stiamo scaricando il tuo pannello",
+    "boardDownloaded": "Pannello scaricato",
+    "boardDownloadedNamed": "{{board}} è disponibile offline"
   }
 }

@@ -20,6 +20,7 @@ describe('what the summary says', () => {
       serverWaitingCount: 0,
       needsLookCount: 2,
       stoppedCount: 0,
+      automaticNeedsLookCount: 0,
       worst: 'waiting',
       percent: 50,
     });
@@ -31,7 +32,8 @@ describe('what the summary says', () => {
   it('leaves out what nobody asked for', () => {
     const automatic = [
       task('a', { origin: 'automatic', progress: fraction(0.1) }),
-      task('b', { origin: 'automatic', state: { is: 'failed', reason: words('x'), isRetryable: true } }),
+      task('b', { origin: 'automatic', state: { is: 'waiting', reason: 'wifi' } }),
+      task('d', { origin: 'automatic', state: { is: 'done' } }),
     ];
     expect(summarizeTasks(automatic)).toEqual(summarizeTasks([]));
     expect(summarizeTasks([...automatic, task('c', { progress: fraction(0.5) })])).toMatchObject({
@@ -49,6 +51,29 @@ describe('what the summary says', () => {
     expect(summarizeTasks([shown])).toEqual(summarizeTasks([]));
     expect(summarizeTasks([task('b', { tier, state: failed })])).toMatchObject({ needsLookCount: 1, worst: 'failed' });
     expect(summarizeTasks([task('c', { tier, ownsFailure: true })]).runningCount).toBe(1);
+  });
+
+  it.each([
+    { is: 'failed', reason: words('x'), isRetryable: true },
+    { is: 'stopped' },
+    { is: 'paused', by: 'system' },
+    { is: 'waiting', reason: 'climber-answer' },
+  ] as const)('counts automatic work that needs a look, and apart from their own: $is', (state) => {
+    const mine = task('mine');
+    const automatic = task('a', { origin: 'automatic', state });
+    expect(summarizeTasks([automatic])).toMatchObject({ needsLookCount: 1, automaticNeedsLookCount: 1, worst: null });
+    expect(summarizeTasks([mine, automatic])).toMatchObject({
+      runningCount: 1,
+      needsLookCount: 1,
+      automaticNeedsLookCount: 1,
+      worst: 'running',
+    });
+    // One of each: a tab that takes the automatic ones off still warns about theirs.
+    expect(summarizeTasks([automatic, task('b', { state })])).toMatchObject({
+      needsLookCount: 2,
+      automaticNeedsLookCount: 1,
+      worst: state.is,
+    });
   });
 
   it('has no percent when no task knows, and stops at 99', () => {

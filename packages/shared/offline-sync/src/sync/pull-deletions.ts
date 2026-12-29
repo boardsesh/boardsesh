@@ -8,7 +8,8 @@ import { DELETIONS_CHECKPOINT_KEY, getCheckpoint, setCheckpoint } from './checkp
 import { runPullWrite } from './pull-write';
 import { applyCompositeTombstone } from './composite-tombstone';
 import { removeClimbFromHoldIndex } from '../holds-index/hold-index';
-import { shouldYield } from '../mutation-queue/background-guard';
+import { hasLostHold, shouldYield } from '../mutation-queue/background-guard';
+import { HoldEndedError, stopWithHold } from '../db/stop-with-hold';
 import { hasPurgeLanded, isSigningOut, type PurgeToken } from '../mutation-queue/drainer';
 import type { BoardScopeKey, InvalidateKeys } from './invalidate-keys';
 import type { InvalidationBatch } from './invalidation-batch';
@@ -125,165 +126,168 @@ export async function processDeletions(
     try {
       await runPullWrite(
         db,
-        async (transaction) => {
-          // A retried attempt starts from a rollback: nothing it found was deleted.
-          pageInvalidations.length = 0;
-          pageDeletedRows.clear();
-          // Expo opens this wrapper with deferred BEGIN: entering the callback is
-          // NOT writer-lock ownership — `beginImmediateWrite` inside runPullWrite is
-          // what takes it, before the first statement below rather than because of
-          // it. Re-writing the page's current cursor (or creating the epoch cursor on
-          // page one) then runs with the writer lock already held, so it still
-          // waits behind a purge and the guard after it still rolls this write back
-          // if the purge won.
-          // If we won, a purge cannot finish until this transaction commits or
-          // rolls back. This closes the queue gap where a stale page could otherwise
-          // commit after a wipe that landed between callback entry and first DELETE.
-          await setCheckpoint(transaction, checkpointKey, cursor ?? epochCursor);
-          if (isSigningOut() || hasPurgeLanded(purgeToken) || shouldYield()) {
-            throw new DeletionPageAbortedError();
-          }
-
-          for (const deletion of result.deletions) {
-            const config = TABLE_CONFIGS[deletion.tableName];
-            if (!config) {
-              continue;
+        (connection) =>
+          stopWithHold(connection, hasLostHold, async (transaction) => {
+            // A retried attempt starts from a rollback: nothing it found was deleted.
+            pageInvalidations.length = 0;
+            pageDeletedRows.clear();
+            // Expo opens this wrapper with deferred BEGIN: entering the callback is
+            // NOT writer-lock ownership — `beginImmediateWrite` inside runPullWrite is
+            // what takes it, before the first statement below rather than because of
+            // it. Re-writing the page's current cursor (or creating the epoch cursor on
+            // page one) then runs with the writer lock already held, so it still
+            // waits behind a purge and the guard after it still rolls this write back
+            // if the purge won.
+            // If we won, a purge cannot finish until this transaction commits or
+            // rolls back. This closes the queue gap where a stale page could otherwise
+            // commit after a wipe that landed between callback entry and first DELETE.
+            await setCheckpoint(transaction, checkpointKey, cursor ?? epochCursor);
+            if (isSigningOut() || hasPurgeLanded(purgeToken) || shouldYield()) {
+              throw new DeletionPageAbortedError();
             }
 
-            const pkColumns = config.primaryKeyColumns;
-
-            // Resurrection guard: a tombstone must not delete a row NEWER than the
-            // deletion (delete-then-re-add on another device — the re-added row and
-            // the stale tombstone can arrive in the same pull). Rows the tombstone
-            // post-dates are deleted; ties delete too (same-transaction recreate),
-            // which converges because deletions are applied BEFORE the table pulls.
-            const hasUpdatedAt = config.localColumns.includes('updated_at');
-            const guardClause = hasUpdatedAt ? ' AND (updated_at IS NULL OR updated_at <= ?)' : '';
-            const guardParams = hasUpdatedAt ? [deletion.deletedAt] : [];
-            let rowsDeleted = 0;
-            // Set for a deleted climb: the one board whose lists lost a row.
-            let changedBoard: BoardScopeKey | undefined;
-
-            if (pkColumns.length === 1) {
-              // Read what the platform will need once the row is gone. Only the
-              // single-key branch: `captureOnDelete` exists for `spray_walls`,
-              // whose key is one column, and a composite-key table would need the
-              // same split the DELETE below does — add it there when one asks.
-              let captured: Record<string, unknown> | null = null;
-              // A climb leaves the device-derived holds index with it (below). Its
-              // postings are per (board, layout), so read those now, before the row
-              // is gone.
-              const deletedClimb =
-                deletion.tableName === 'board_climbs'
-                  ? await transaction.getFirstAsync<{ board_type: string | null; layout_id: number | null }>(
-                      'SELECT board_type, layout_id FROM board_climbs WHERE uuid = ?',
-                      [deletion.recordId],
-                    )
-                  : null;
-              if (config.captureOnDelete && config.captureOnDelete.length > 0) {
-                captured = await transaction.getFirstAsync<Record<string, unknown>>(
-                  `SELECT ${config.captureOnDelete.join(', ')} FROM ${deletion.tableName} WHERE ${pkColumns[0]} = ?`,
-                  [deletion.recordId],
-                );
-              }
-              const deleteResult = await transaction.runAsync(
-                `DELETE FROM ${deletion.tableName} WHERE ${pkColumns[0]} = ?${guardClause}`,
-                [deletion.recordId, ...guardParams],
-              );
-              rowsDeleted = deleteResult?.changes ?? 0;
-              if (deletedClimb?.board_type && deletedClimb.layout_id !== null) {
-                changedBoard = { boardType: deletedClimb.board_type, layoutId: deletedClimb.layout_id };
-              }
-              // Local cascade: the server's whole-playlist delete cascades
-              // playlist_climbs in Postgres but deliberately emits NO child
-              // tombstones (see 0144's NULL-parent guard), and the local SQLite has
-              // no FK cascade — without this, a deleted playlist's climb rows would
-              // accumulate as invisible orphans forever. Gated on the parent delete
-              // actually removing a row so a resurrection-guarded (stale) playlist
-              // tombstone doesn't strip a live playlist's climbs.
-              if (deletion.tableName === 'playlists' && (deleteResult?.changes ?? 0) > 0) {
-                await transaction.runAsync(`DELETE FROM playlist_climbs WHERE playlist_uuid = ?`, [deletion.recordId]);
-              }
-              // Same local cascade for the device-derived holds index: nothing on
-              // the server tombstones it, because the server never sent it. Gated
-              // the same way, so a resurrection-guarded tombstone keeps a live
-              // climb indexed.
-              if (deletedClimb?.board_type && deletedClimb.layout_id !== null && (deleteResult?.changes ?? 0) > 0) {
-                await removeClimbFromHoldIndex(transaction, {
-                  uuid: deletion.recordId,
-                  boardType: deletedClimb.board_type,
-                  layoutId: deletedClimb.layout_id,
-                });
-              }
-              // Only when the row really went: a resurrection-guarded tombstone
-              // leaves a live row behind, and deleting its photograph would blank
-              // a wall the device still has.
-              if (captured && (deleteResult?.changes ?? 0) > 0) {
-                const rows = pageDeletedRows.get(deletion.tableName) ?? [];
-                rows.push(captured);
-                pageDeletedRows.set(deletion.tableName, rows);
-              }
-            } else {
-              // Backend encodes composite PKs as exactly N colon-separated segments
-              // matching primaryKeyColumns order (e.g. "kilter:uuid:40" for
-              // board_climb_stats with PK [board_type, climb_uuid, angle]). The split
-              // must produce exactly pkColumns.length parts — if not, skip the deletion
-              // rather than silently deleting the wrong row.
-              const recordIdParts = deletion.recordId.split(':');
-              if (recordIdParts.length !== pkColumns.length) {
-                console.warn(
-                  `[Sync] Skipping deletion: expected ${pkColumns.length} PK parts for ${deletion.tableName}, got ${recordIdParts.length} from "${deletion.recordId}"`,
-                );
+            for (const deletion of result.deletions) {
+              const config = TABLE_CONFIGS[deletion.tableName];
+              if (!config) {
                 continue;
               }
-              const key = { keyParts: recordIdParts, keyColumns: pkColumns, guardClause, guardParams };
-              rowsDeleted = await applyCompositeTombstone(transaction, deletion, key);
-              // A stats or grade row hangs off a climb, and the server deletes them
-              // ahead of it, so the climb is normally still here to say which board
-              // this was. Without it a deleted wall climb with one ascent would
-              // refresh every board's lists through its stats tombstone. Only read
-              // for a row that was really removed: most of these name boards the
-              // device never held.
-              const climbUuid = recordIdParts[pkColumns.indexOf('climb_uuid')];
-              if (config.isPerBoard && rowsDeleted > 0 && climbUuid !== undefined) {
-                const climb = await transaction.getFirstAsync<{ board_type: string | null; layout_id: number | null }>(
-                  'SELECT board_type, layout_id FROM board_climbs WHERE uuid = ?',
-                  [climbUuid],
+
+              const pkColumns = config.primaryKeyColumns;
+
+              // Resurrection guard: a tombstone must not delete a row NEWER than the
+              // deletion (delete-then-re-add on another device — the re-added row and
+              // the stale tombstone can arrive in the same pull). Rows the tombstone
+              // post-dates are deleted; ties delete too (same-transaction recreate),
+              // which converges because deletions are applied BEFORE the table pulls.
+              const hasUpdatedAt = config.localColumns.includes('updated_at');
+              const guardClause = hasUpdatedAt ? ' AND (updated_at IS NULL OR updated_at <= ?)' : '';
+              const guardParams = hasUpdatedAt ? [deletion.deletedAt] : [];
+              let rowsDeleted = 0;
+              // Set for a deleted climb: the one board whose lists lost a row.
+              let changedBoard: BoardScopeKey | undefined;
+
+              if (pkColumns.length === 1) {
+                // Read what the platform will need once the row is gone. Only the
+                // single-key branch: `captureOnDelete` exists for `spray_walls`,
+                // whose key is one column, and a composite-key table would need the
+                // same split the DELETE below does — add it there when one asks.
+                let captured: Record<string, unknown> | null = null;
+                // A climb leaves the device-derived holds index with it (below). Its
+                // postings are per (board, layout), so read those now, before the row
+                // is gone.
+                const deletedClimb =
+                  deletion.tableName === 'board_climbs'
+                    ? await transaction.getFirstAsync<{ board_type: string | null; layout_id: number | null }>(
+                        'SELECT board_type, layout_id FROM board_climbs WHERE uuid = ?',
+                        [deletion.recordId],
+                      )
+                    : null;
+                if (config.captureOnDelete && config.captureOnDelete.length > 0) {
+                  captured = await transaction.getFirstAsync<Record<string, unknown>>(
+                    `SELECT ${config.captureOnDelete.join(', ')} FROM ${deletion.tableName} WHERE ${pkColumns[0]} = ?`,
+                    [deletion.recordId],
+                  );
+                }
+                const deleteResult = await transaction.runAsync(
+                  `DELETE FROM ${deletion.tableName} WHERE ${pkColumns[0]} = ?${guardClause}`,
+                  [deletion.recordId, ...guardParams],
                 );
-                if (climb?.board_type && climb.layout_id !== null) {
-                  changedBoard = { boardType: climb.board_type, layoutId: climb.layout_id };
+                rowsDeleted = deleteResult?.changes ?? 0;
+                if (deletedClimb?.board_type && deletedClimb.layout_id !== null) {
+                  changedBoard = { boardType: deletedClimb.board_type, layoutId: deletedClimb.layout_id };
+                }
+                // Local cascade: the server's whole-playlist delete cascades
+                // playlist_climbs in Postgres but deliberately emits NO child
+                // tombstones (see 0144's NULL-parent guard), and the local SQLite has
+                // no FK cascade — without this, a deleted playlist's climb rows would
+                // accumulate as invisible orphans forever. Gated on the parent delete
+                // actually removing a row so a resurrection-guarded (stale) playlist
+                // tombstone doesn't strip a live playlist's climbs.
+                if (deletion.tableName === 'playlists' && (deleteResult?.changes ?? 0) > 0) {
+                  await transaction.runAsync(`DELETE FROM playlist_climbs WHERE playlist_uuid = ?`, [
+                    deletion.recordId,
+                  ]);
+                }
+                // Same local cascade for the device-derived holds index: nothing on
+                // the server tombstones it, because the server never sent it. Gated
+                // the same way, so a resurrection-guarded tombstone keeps a live
+                // climb indexed.
+                if (deletedClimb?.board_type && deletedClimb.layout_id !== null && (deleteResult?.changes ?? 0) > 0) {
+                  await removeClimbFromHoldIndex(transaction, {
+                    uuid: deletion.recordId,
+                    boardType: deletedClimb.board_type,
+                    layoutId: deletedClimb.layout_id,
+                  });
+                }
+                // Only when the row really went: a resurrection-guarded tombstone
+                // leaves a live row behind, and deleting its photograph would blank
+                // a wall the device still has.
+                if (captured && (deleteResult?.changes ?? 0) > 0) {
+                  const rows = pageDeletedRows.get(deletion.tableName) ?? [];
+                  rows.push(captured);
+                  pageDeletedRows.set(deletion.tableName, rows);
+                }
+              } else {
+                // Backend encodes composite PKs as exactly N colon-separated segments
+                // matching primaryKeyColumns order (e.g. "kilter:uuid:40" for
+                // board_climb_stats with PK [board_type, climb_uuid, angle]). The split
+                // must produce exactly pkColumns.length parts — if not, skip the deletion
+                // rather than silently deleting the wrong row.
+                const recordIdParts = deletion.recordId.split(':');
+                if (recordIdParts.length !== pkColumns.length) {
+                  console.warn(
+                    `[Sync] Skipping deletion: expected ${pkColumns.length} PK parts for ${deletion.tableName}, got ${recordIdParts.length} from "${deletion.recordId}"`,
+                  );
+                  continue;
+                }
+                const key = { keyParts: recordIdParts, keyColumns: pkColumns, guardClause, guardParams };
+                rowsDeleted = await applyCompositeTombstone(transaction, deletion, key);
+                // A stats or grade row hangs off a climb, and the server deletes them
+                // ahead of it, so the climb is normally still here to say which board
+                // this was. Without it a deleted wall climb with one ascent would
+                // refresh every board's lists through its stats tombstone. Only read
+                // for a row that was really removed: most of these name boards the
+                // device never held.
+                const climbUuid = recordIdParts[pkColumns.indexOf('climb_uuid')];
+                if (config.isPerBoard && rowsDeleted > 0 && climbUuid !== undefined) {
+                  const climb = await transaction.getFirstAsync<{
+                    board_type: string | null;
+                    layout_id: number | null;
+                  }>('SELECT board_type, layout_id FROM board_climbs WHERE uuid = ?', [climbUuid]);
+                  if (climb?.board_type && climb.layout_id !== null) {
+                    changedBoard = { boardType: climb.board_type, layoutId: climb.layout_id };
+                  }
                 }
               }
+
+              // Board tombstones go to every device, for every board (#6302), in
+              // volume: a fresh install replays thousands of stats rows for boards it
+              // never held. One that removes nothing here says nothing, where it used
+              // to refetch every climb list on screen. The price is a board that is
+              // not downloaded: its lists come from the network, and a climb deleted
+              // there now stays until the list goes stale, like any other change made
+              // on the server. A user-table tombstone always counts. Those are the
+              // climber's own rows, few, and can be on screen from the network without
+              // ever having been pulled into SQLite.
+              if (config.isPerBoard && rowsDeleted === 0) {
+                continue;
+              }
+              pageInvalidations.push({ keys: config.invalidateKeys, board: changedBoard });
             }
 
-            // Board tombstones go to every device, for every board (#6302), in
-            // volume: a fresh install replays thousands of stats rows for boards it
-            // never held. One that removes nothing here says nothing, where it used
-            // to refetch every climb list on screen. The price is a board that is
-            // not downloaded: its lists come from the network, and a climb deleted
-            // there now stays until the list goes stale, like any other change made
-            // on the server. A user-table tombstone always counts. Those are the
-            // climber's own rows, few, and can be on screen from the network without
-            // ever having been pulled into SQLite.
-            if (config.isPerBoard && rowsDeleted === 0) {
-              continue;
+            // A purge/background transition may start while we hold the writer lock.
+            // Roll back before publishing the page cursor so the purge can take the
+            // lock next; if it starts after this guard, it necessarily runs after our
+            // commit and clears this cursor itself.
+            if (isSigningOut() || hasPurgeLanded(purgeToken) || shouldYield()) {
+              throw new DeletionPageAbortedError();
             }
-            pageInvalidations.push({ keys: config.invalidateKeys, board: changedBoard });
-          }
-
-          // A purge/background transition may start while we hold the writer lock.
-          // Roll back before publishing the page cursor so the purge can take the
-          // lock next; if it starts after this guard, it necessarily runs after our
-          // commit and clears this cursor itself.
-          if (isSigningOut() || hasPurgeLanded(purgeToken) || shouldYield()) {
-            throw new DeletionPageAbortedError();
-          }
-          await setCheckpoint(transaction, checkpointKey, result.cursor);
-        },
+            await setCheckpoint(transaction, checkpointKey, result.cursor);
+          }),
         { site: 'deletions-page' },
       );
     } catch (error) {
-      if (error instanceof DeletionPageAbortedError) {
+      if (error instanceof DeletionPageAbortedError || error instanceof HoldEndedError) {
         return { reachedTail: false };
       }
       throw error;
