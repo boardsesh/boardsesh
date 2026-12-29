@@ -115,7 +115,8 @@ import {
 } from './deletions-coverage';
 import { classifySqliteLockError } from '../db/lock-errors';
 import { runGuardedPullWrite, runPullWrite } from './pull-write';
-import { writePullDocuments } from './document-writer';
+import { HoldEndedError, stopWithHold } from '../db/stop-with-hold';
+import { upsertDocuments } from './pull-page';
 export { toSqliteValue } from './document-writer';
 import { ensureHoldIndex, clearLayoutHoldIndex, type HoldRowParser } from '../holds-index/hold-index';
 // Re-exported: the export job and the package index have always imported it from here.
@@ -133,7 +134,11 @@ import {
 } from '../mutation-queue/drainer';
 import {
   captureHoldMark,
-  hasHoldExpired,
+  deferToForeground,
+  hasLostHold,
+  holdEndTelemetry,
+  howHoldEnded,
+  isHeldInBackground,
   isBackgrounded,
   isOutsideHold,
   shouldYield,
@@ -790,60 +795,6 @@ export function listSyncPullDocuments(): SyncPullDocument[] {
   ];
 }
 
-async function upsertDocuments(
-  db: OfflineDatabase,
-  tableName: string,
-  documents: Record<string, unknown>[],
-  allowedColumns: readonly string[],
-  /**
-   * Fields the resolver emits on purpose and this table does not store — see
-   * `TableSyncConfig.transientColumns`. Skipped like any other unknown column,
-   * but WITHOUT a drift report: they are the contract, not a drift from it.
-   */
-  transientColumns: readonly string[],
-  onSchemaDrift?: SchemaDriftReporter,
-  page?: {
-    canWrite: () => boolean;
-    afterUpsert: (transaction: SqlExecutor) => Promise<void>;
-    preserveNewerRows: boolean;
-  },
-): Promise<boolean> {
-  if (documents.length === 0) {
-    return true;
-  }
-
-  // One exclusive transaction per page (≤ PAGE_LIMIT rows): a big board pull is
-  // thousands of pages, and a per-50-row transaction multiplied every page's
-  // commit overhead by 10 while giving the drainer no meaningful extra window —
-  // it can interleave between pages either way.
-  let committed = false;
-  await runPullWrite(
-    db,
-    async (transaction) => {
-      // A retried attempt re-runs this whole body, and the rollback of the failed one
-      // means none of its rows are there — so reset rather than carry the last
-      // attempt's verdict into this one.
-      committed = false;
-      if (page && !page.canWrite()) {
-        return;
-      }
-      await writePullDocuments(
-        transaction,
-        tableName,
-        documents,
-        allowedColumns,
-        transientColumns,
-        page?.preserveNewerRows ?? false,
-        onSchemaDrift,
-      );
-      await page?.afterUpsert(transaction);
-      committed = true;
-    },
-    { site: 'pull-page' },
-  );
-  return committed;
-}
-
 function assertSyncPageProgress(result: SyncResult, cursor: SyncCursorInput | undefined): void {
   if (result.documents.length === 0) {
     if (result.hasMore) {
@@ -1110,6 +1061,7 @@ async function syncTable(
         onSchemaDrift,
         {
           canWrite,
+          scopeKey: boardScope?.scopeKey,
           preserveNewerRows:
             !!refresh ||
             !!pageSupplement ||
@@ -1628,10 +1580,9 @@ async function runBootstrapPhase(params: {
   /**
    * Did this board lose its hold while the app is in the background? The OS is
    * about to suspend, so an import must stop between batches. Never true for a
-   * board no hold covered this cycle: an import that started in the foreground
-   * runs on in the background, as it always has.
+   * board no hold covered this cycle: an import begun in front runs on, as ever.
    */
-  const holdLapsed = (scopeKey: string): boolean => shouldYield(scopeKey) && hasHoldExpired(holdMark, scopeKey);
+  const holdLapsed = (scopeKey: string): boolean => shouldYield(scopeKey) && howHoldEnded(holdMark, scopeKey) !== null;
 
   /**
    * The subset of `teardownVerdict` a WRITE must respect: a sign-out, a global
@@ -3362,6 +3313,12 @@ async function enforceDeletionsCoverage(
   if (isSigningOut() || shouldYield() || hasPurgeLanded(purgeToken)) {
     return;
   }
+  // One transaction over every user table. The system can end a held app faster
+  // than that rolls back, so all of it waits: the cycle stops here.
+  if (isHeldInBackground()) {
+    deferToForeground();
+    throw new HoldEndedError();
+  }
 
   const pendingMutations = await getPendingCount(db);
   // The STAMP is read fresh — it claims coverage as of the wipe itself, which is
@@ -3461,7 +3418,7 @@ export function pullSync(
   let holdMark = captureHoldMark();
   const holdTelemetry = (scopeKey: string, reason?: SnapshotBootstrapFailureReason): BackgroundHoldTelemetry => ({
     ...(wasHeldInBackground(holdMark, scopeKey) ? { backgroundHeld: true } : {}),
-    ...(reason === 'aborted-background' && hasHoldExpired(holdMark, scopeKey) ? { holdExpired: true } : {}),
+    ...(reason === 'aborted-background' ? holdEndTelemetry(holdMark, scopeKey) : {}),
   });
   const cycleOptions = capturedOptions
     ? {
@@ -3673,7 +3630,14 @@ async function performPullSync(
     // phase, so the reset and the rebuild that follows belong to the same cycle.
     // See deletions-coverage.ts for the invariant and for exactly what the reset
     // does (and does not) clear.
-    await enforceDeletionsCoverage(db, invalidations, graphqlFetch, purgeToken, options);
+    try {
+      await enforceDeletionsCoverage(db, invalidations, graphqlFetch, purgeToken, options);
+    } catch (error) {
+      if (error instanceof HoldEndedError) {
+        return reportInterruptedCycle();
+      }
+      throw error;
+    }
     // The phase can spend a probe and a multi-table wipe; the bootstrap phase below
     // starts downloading before the deletions phase's own cycleAborted(), so check
     // here rather than let a teardown that landed during it kick off a download.
@@ -4440,13 +4404,15 @@ async function performPullSync(
         if (cycleAborted()) {
           return reportInterruptedCycle();
         }
-        if (scopeStopped(boardScope) || retiredWalls.has(boardScope.scopeKey)) {
+        // An index build isn't worth the system's time: the board is complete
+        // without it, and the next cycle in front builds it.
+        if (scopeStopped(boardScope) || retiredWalls.has(boardScope.scopeKey) || isHeldInBackground()) {
           continue;
         }
         try {
           await ensureHoldIndex(db, boardScope, {
             parseHoldRows: holdIndex.parseHoldRows,
-            shouldContinue: () => !cycleAborted() && !scopeStopped(boardScope),
+            shouldContinue: () => !cycleAborted() && !scopeStopped(boardScope) && !isHeldInBackground(),
             // A snapshot import's reconcile step deletes local climbs with no
             // tombstone, which is the one way a hold row can lose its climb.
             sweepOrphans: bootstrapTimings.get(boardScope.scopeKey)?.importMs !== undefined,
@@ -4469,7 +4435,8 @@ async function performPullSync(
     // Retirement belongs to a successfully completed cycle: even an unrelated
     // scope failure defers these removals until a later cycle reaches every tail.
     if (allPullsReachedTail && retiredWalls.size > 0) {
-      if (cycleAborted()) {
+      // Whole boards deleted in one transaction: never while the app is away.
+      if (cycleAborted() || isHeldInBackground()) {
         return reportInterruptedCycle();
       }
       const candidates = [...retiredWalls.values()].filter(({ scope }) => !scopePurged(scope));
@@ -4497,29 +4464,35 @@ async function performPullSync(
         assertRetirementActive();
         await runPullWrite(
           db,
-          async (transaction) => {
-            deletedRows.length = 0;
-            deletedScopes.length = 0;
-            assertRetirementActive();
-            for (const { scope, row } of candidates) {
-              const current = await transaction.getFirstAsync<Record<string, unknown>>(
-                'SELECT * FROM spray_walls WHERE layout_id = ?',
-                [scope.layoutId],
-              );
-              assertRetirementActive();
-              // Both snapshots use SELECT * through the same SQLite driver. Compare
-              // the whole row: sync_seq is a stable ID, not an update generation.
-              // Any mismatch conservatively keeps a newer or differently shaped row.
-              if (!current || JSON.stringify(current) !== JSON.stringify(row)) {
-                continue;
-              }
-              await removeBoardScopeRows(transaction, scope, scope.scopeKey, []);
-              deletedRows.push(row);
-              deletedScopes.push(scope);
-              assertRetirementActive();
-            }
-            assertRetirementActive();
-          },
+          (connection) =>
+            stopWithHold(
+              connection,
+              hasLostHold,
+              async (transaction) => {
+                deletedRows.length = 0;
+                deletedScopes.length = 0;
+                assertRetirementActive();
+                for (const { scope, row } of candidates) {
+                  const current = await transaction.getFirstAsync<Record<string, unknown>>(
+                    'SELECT * FROM spray_walls WHERE layout_id = ?',
+                    [scope.layoutId],
+                  );
+                  assertRetirementActive();
+                  // Both snapshots use SELECT * through the same SQLite driver. Compare
+                  // the whole row: sync_seq is a stable ID, not an update generation.
+                  // Any mismatch conservatively keeps a newer or differently shaped row.
+                  if (!current || JSON.stringify(current) !== JSON.stringify(row)) {
+                    continue;
+                  }
+                  await removeBoardScopeRows(transaction, scope, scope.scopeKey, []);
+                  deletedRows.push(row);
+                  deletedScopes.push(scope);
+                  assertRetirementActive();
+                }
+                assertRetirementActive();
+              },
+              () => new SprayWallRetirementInterruptedError('Spray wall retirement lost its hold'),
+            ),
           { site: 'spray-wall-retirement' },
         );
         if (deletedRows.length > 0) {

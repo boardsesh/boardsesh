@@ -8,7 +8,7 @@ import {
 } from '@boardsesh/long-tasks';
 import type { TFunction } from 'i18next';
 import type { CardFace } from '../../background-work/share-work';
-import type { BackgroundKind } from './types';
+import type { BackgroundKind, CardT } from './types';
 
 /** The app's own links, as in `YOUR_VIDEOS_URL`. */
 const SCHEME = 'com.boardsesh.app://';
@@ -29,7 +29,7 @@ export function taskUrl({ path, params = {} }: TaskRecord['home']): string {
 // i18n-keep common:backgroundWork.signal
 // i18n-keep common:backgroundWork.pauseAll
 // i18n-keep common:backgroundWork.stopAll
-export type Translate = { t: TFunction<'video'>; tCommon: TFunction<'common'> };
+export type Translate = { t: CardT; tCommon: TFunction<'common'> };
 
 /** "Posting 3 videos and 2 more" */
 function titleOf({ t, tCommon }: Translate, words: BackgroundKind['words'], lead: TaskRecord, count: number) {
@@ -100,7 +100,7 @@ export function createTaskCard({ onCard, tasks, translate, now }: TaskCardIO) {
       const entries = onCard();
       const kinds = new Map(entries.map(({ record, kind }) => [record.id, kind]));
       const records = entries.map(({ record, kind }): TaskRecord =>
-        kind.fraction ? { ...record, progress: { type: 'fraction', fraction: kind.fraction() } } : record,
+        kind.fraction ? { ...record, progress: { type: 'fraction', fraction: kind.fraction(record) } } : record,
       );
       const next = aggregateCard(records, aggregate, {
         now: now(),

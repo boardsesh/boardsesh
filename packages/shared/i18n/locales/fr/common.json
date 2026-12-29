@@ -1694,6 +1694,10 @@
     "logbookImport": "Importation du carnet {{board}}",
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
     "findingHolds": "Recherche des prises sur le Spraywall",
-    "dataExport": "Préparation des données {{board}}"
+    "dataExport": "Préparation des données {{board}}",
+    "boardDownload": "Téléchargement de {{board}}",
+    "boardDownloadUnnamed": "Téléchargement de ta board",
+    "boardDownloaded": "Board téléchargée",
+    "boardDownloadedNamed": "{{board}} est disponible hors ligne"
   }
 }
