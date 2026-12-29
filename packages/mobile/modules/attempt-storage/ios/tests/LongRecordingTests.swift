@@ -28,6 +28,68 @@ enum LongRecordingTests {
         }
     }
 
+    // One low hip at 2 Hz, several at 8 Hz. A replay needs a deliberate
+    // answer even when the ranker is confident about that second look.
+    private static func fastLanding() throws {
+        func sample(_ time: Double, _ change: String = "") -> PoseFrame {
+            let absent = PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+            if change == "previous visit" && time <= 1 { return pose(time, start: 3, release: 5) }
+            if change == "another person" && time == 23.125 {
+                return PoseFrame(t: time, people: 2, left: nil, right: nil, torso: nil)
+            }
+            if change == "retry" && time == 26.125 { return pose(time, start: 12, release: 27) }
+            if change == "early retry" && (25.375...25.5).contains(time) {
+                return pose(time, start: time, release: time)
+            }
+            if change == "one-handed retry" && (26...27.5).contains(time) {
+                let retry = pose(time, start: 12, release: 27.5)
+                return PoseFrame(t: time, people: 1, left: retry.left, right: nil, torso: retry.torso)
+            }
+            if change == "occupied ending" && time == 61.125 { return pose(time, start: 12, release: 25) }
+            guard (8...25.625).contains(time) else { return absent }
+            let frame = pose(time, start: 10, release: 25)
+            if change == "one hand" || (change == "lost pair" && time != 25) {
+                return PoseFrame(t: time, people: 1, left: frame.left, right: nil, torso: frame.torso)
+            }
+            return frame
+        }
+        for score in [0.3, 0.99] {
+            let review = try replay(duration: 75, detailScore: score) { sample($0) }
+            precondition(review == ["anchorMs": 25000, "matchReview": 0])
+        }
+        for score: Double? in [nil, 0.299, .nan, 1.1] {
+            let skipped = try replay(duration: 75, detailScore: score) { sample($0) }
+            precondition(skipped.isEmpty)
+        }
+        for change in ["previous visit", "another person", "retry", "early retry", "one-handed retry",
+                       "occupied ending", "one hand", "lost pair"] {
+            let skipped = try replay(duration: 75, detailScore: 0.95) { sample($0, change) }
+            precondition(skipped.isEmpty, change)
+        }
+        let earlier = ["anchorMs": 62000.0]
+        let existing = try replay(duration: 75, ranked: earlier, detailScore: 0.95) { sample($0) }
+        precondition(existing == earlier)
+        let opening = try replay(duration: 75, firstMotion: 8, detailScore: 0.95) { sample($0) }
+        precondition(opening == ["setupStartMs": 6000, "setupDurationMs": 75000])
+
+        let lead = stride(from: 0.0, to: 56, by: 0.5).map { sample($0) }
+        let tail = stride(from: 56.0, to: 75, by: 0.125).map { sample($0) }
+        for change in ["gap", "different release", "lost pair", "missing"] {
+            var reads = 0
+            let skipped = try AttemptTrim.suggest([:], ending: tail, duration: 75, detail: { lower, upper in
+                reads += 1
+                precondition(lower == 10.5 && upper == 29.5)
+                if change == "missing" { return nil }
+                let frames = stride(from: lower, to: upper, by: 0.125)
+                    .filter { change != "gap" || !(17...18).contains($0) }
+                    .map { sample($0, change) }
+                let release = change == "different release" ? 23.875 : 25.0
+                return AttemptTrim.Detail(frames: frames, release: release, score: 0.95)
+            }) { lead }
+            precondition(skipped.isEmpty && reads == 1, change)
+        }
+    }
+
     private static func competingEfforts() throws {
         for (later, ranked) in [(355.0, [String: Double]()),
                                 (415.0, ["rank": 0.9, "anchorMs": 415000]),
@@ -321,6 +383,7 @@ enum LongRecordingTests {
         try stillOpeningBeforeLanding()
         try shortVisitBeforeClimb()
         try savingsUseWholeRecording()
+        try fastLanding()
         try competingEfforts()
         try splitBoundary()
         let start = 209.0
