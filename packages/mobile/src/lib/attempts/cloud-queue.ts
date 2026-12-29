@@ -122,6 +122,11 @@ export class CloudQueue {
     };
   }
 
+  /** More can still join this run, so nobody knows how many there will be. */
+  isOpen() {
+    return this.keepers > 0;
+  }
+
   isFull() {
     return [...this.items.values()].some((item) => item.state === 'failed' && item.code === 'full');
   }
@@ -170,7 +175,7 @@ export class CloudQueue {
   }
 
   private isRunning() {
-    return this.keepers > 0 || [...this.items.values()].some(isUnsettled);
+    return this.isOpen() || [...this.items.values()].some(isUnsettled);
   }
 
   private holdOf(id: string): CloudHold {

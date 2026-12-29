@@ -20,6 +20,9 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- The Spraywall hold editor's menu works on Android again: keep all maybes, hide them, preview or start over ([#9548](https://github.com/boardsesh/boardsesh/pull/9548))
+  Cancel works again on Android while you trace or join holds
+- 17 missing MoonBoard Masters 2017 and 2019 benchmarks at 25° now show up, and repeat counts on 31 more benchmarks catch up ([#9561](https://github.com/boardsesh/boardsesh/pull/9561))
 - Buttons are easier to hit on Android: the mini player, climb rows, top bars, stars, grades and tries all have bigger tap areas. ([#9550](https://github.com/boardsesh/boardsesh/pull/9550))
 - Interrupted board downloads can pick up where they left off. ([#9552](https://github.com/boardsesh/boardsesh/pull/9552))
   Favorites and sends are more reliable while boards update.

@@ -78,6 +78,8 @@ export class RunRecord {
   private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
+  /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
+  isPassOwed = false;
   /** Null for as long as nothing may be filed: without a logbook that was read in full. */
   judge: Judge | null = null;
   basis: Basis | null = null;
