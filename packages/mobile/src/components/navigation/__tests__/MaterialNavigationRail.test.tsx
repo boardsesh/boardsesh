@@ -84,6 +84,13 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', {}, children),
 }));
 
+vi.mock('../../task-progress/HomeTabGlyph', () => ({
+  HomeTabGlyph: ({ renderIcon, size }: { renderIcon: (size: number) => ReactNode; size: number }) => renderIcon(size),
+}));
+vi.mock('../../../lib/long-tasks/use-home-tab-status', () => ({
+  useHomeTabStatus: () => ({ indicator: { kind: 'none' } }),
+}));
+
 vi.mock('../SidebarWallCell', () => ({
   SidebarWallCell: () => createElement('aside', { 'data-wall-cell': 'true' }),
 }));

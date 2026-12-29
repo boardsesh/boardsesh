@@ -11,3 +11,6 @@ export const postingWork = sharedWork.source('posting');
 
 /** Checking how videos end, iPhone only (`KeepScanRunning`). */
 export const scanWork = sharedWork.source('scan');
+
+/** Making a board available offline, once the climber asked for it (`long-tasks/background/board-download-kind.ts`). */
+export const downloadWork = sharedWork.source('board-download');

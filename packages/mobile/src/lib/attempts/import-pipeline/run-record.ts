@@ -64,6 +64,8 @@ export class RunRecord {
   cloud: CloudWatch | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
+  /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
+  isPassOwed = false;
 
   constructor(
     readonly archive: Archive,

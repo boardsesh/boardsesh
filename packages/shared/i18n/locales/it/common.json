@@ -1063,7 +1063,136 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "longTasks": {
+      "sheet": {
+        "title": "Attività",
+        "close": "Chiudi"
+      },
+      "sections": {
+        "running": "In corso",
+        "waiting": "In attesa",
+        "needs-look": "Da controllare",
+        "finished": "Terminate"
+      },
+      "status": {
+        "queued": "In attesa di iniziare",
+        "wifi": "In attesa del Wi-Fi",
+        "signal": "In attesa di segnale",
+        "climber-answer": "In attesa della tua risposta",
+        "server": "In attesa di Boardsesh",
+        "storage": "In attesa di spazio sul telefono",
+        "app-open": "In attesa che tu apra Boardsesh",
+        "paused-system": "In pausa",
+        "paused-heat": "In pausa mentre il telefono si raffredda",
+        "paused-user": "In pausa",
+        "stopped": "Interrotta",
+        "done": "Fatto",
+        "working": "In corso",
+        "count": "{{done}} di {{total}}",
+        "ahead_one": "{{count}} prima di te",
+        "ahead_other": "{{count}} prima di te",
+        "percent": "{{percent}}%"
+      },
+      "capability": {
+        "keeps-going": "Continua anche se esci da Boardsesh.",
+        "needs-app-open": "Tieni aperto Boardsesh finché non finisce.",
+        "paused-system": "In pausa. Apri Boardsesh per finire."
+      },
+      "actions": {
+        "stop": {
+          "posting": "Interrompi la pubblicazione",
+          "download": "Interrompi il download",
+          "import": "Interrompi l’importazione",
+          "export": "Interrompi l’esportazione",
+          "check": "Interrompi il controllo",
+          "upload": "Interrompi il caricamento",
+          "install": "Interrompi l’installazione"
+        },
+        "pause": {
+          "posting": "Sospendi la pubblicazione",
+          "download": "Sospendi il download",
+          "import": "Sospendi l’importazione",
+          "export": "Sospendi l’esportazione",
+          "check": "Sospendi il controllo",
+          "upload": "Sospendi il caricamento",
+          "install": "Sospendi l’installazione"
+        },
+        "resume": {
+          "posting": "Riprendi la pubblicazione",
+          "download": "Riprendi il download",
+          "import": "Riprendi l’importazione",
+          "export": "Riprendi l’esportazione",
+          "check": "Riprendi il controllo",
+          "upload": "Riprendi il caricamento",
+          "install": "Riprendi l’installazione"
+        },
+        "retry": "Riprova",
+        "clear": "Rimuovi"
+      },
+      "confirmStop": {
+        "title": "{{action}}?",
+        "message": "Perdi quello che non è finito.",
+        "keep": "Continua"
+      },
+      "row": {
+        "runningNow": "In corso ora",
+        "andMore": "{{title}} e altri {{count}}",
+        "needsLookDetail": "Tocca per vedere perché.",
+        "finished": "Terminato",
+        "stopped_one": "{{count}} attività interrotta",
+        "stopped_other": "{{count}} attività interrotte",
+        "needsLook_one": "{{count}} attività da controllare",
+        "needsLook_other": "{{count}} attività da controllare"
+      },
+      "tab": {
+        "running_one": "{{label}}, {{count}} attività in corso",
+        "running_other": "{{label}}, {{count}} attività in corso",
+        "waiting_one": "{{label}}, {{count}} attività in attesa",
+        "waiting_other": "{{label}}, {{count}} attività in attesa",
+        "needsLook_one": "{{label}}, {{count}} attività da controllare",
+        "needsLook_other": "{{label}}, {{count}} attività da controllare"
+      },
+      "tellMe": {
+        "ask": "Avvisami quando finisce",
+        "settings": "Attiva le notifiche in Impostazioni"
+      },
+      "notice": {
+        "channel": "Attività terminate",
+        "done": {
+          "posting_one": "Video pubblicato",
+          "posting_other": "{{count}} video pubblicati",
+          "download_one": "Download completato",
+          "download_other": "{{count}} download completati",
+          "import_one": "Importazione completata",
+          "import_other": "{{count}} importazioni completate",
+          "export_one": "Esportazione completata",
+          "export_other": "{{count}} esportazioni completate",
+          "check_one": "Controllo completato",
+          "check_other": "{{count}} controlli completati",
+          "upload_one": "Caricamento completato",
+          "upload_other": "{{count}} caricamenti completati",
+          "install_one": "Installazione completata",
+          "install_other": "{{count}} installazioni completate"
+        },
+        "failed": {
+          "posting_one": "Impossibile pubblicare il video",
+          "posting_other": "Impossibile pubblicare {{count}} video",
+          "download_one": "Impossibile completare il download",
+          "download_other": "Impossibile completare {{count}} download",
+          "import_one": "Impossibile completare l’importazione",
+          "import_other": "Impossibile completare {{count}} importazioni",
+          "export_one": "Impossibile completare l’esportazione",
+          "export_other": "Impossibile completare {{count}} esportazioni",
+          "check_one": "Impossibile completare il controllo",
+          "check_other": "Impossibile completare {{count}} controlli",
+          "upload_one": "Impossibile completare il caricamento",
+          "upload_other": "Impossibile completare {{count}} caricamenti",
+          "install_one": "Impossibile completare l’installazione",
+          "install_other": "Impossibile completare {{count}} installazioni"
+        }
+      }
+    }
   },
   "lightControl": {
     "turnOffAll": "Spegni tutte le luci",
@@ -1552,12 +1681,23 @@
     }
   },
   "backgroundWork": {
-    "channel": "In corso"
+    "channel": "In corso",
+    "andMore_one": "{{title}} e {{count}} altra attività",
+    "andMore_other": "{{title}} e altre {{count}} attività",
+    "count": "{{done}} di {{total}}",
+    "percent": "{{percent}}%",
+    "signal": "In attesa di segnale",
+    "pauseAll": "Sospendi tutto",
+    "stopAll": "Interrompi tutto"
   },
   "longTasks": {
     "logbookImport": "Stiamo importando il tuo diario {{board}}",
     "findingHoldsOn": "Stiamo cercando le prese su {{wall}}",
     "findingHolds": "Stiamo cercando le prese sulla tua Spraywall",
-    "dataExport": "Stiamo preparando i tuoi dati {{board}}"
+    "dataExport": "Stiamo preparando i tuoi dati {{board}}",
+    "boardDownload": "Stiamo scaricando {{board}}",
+    "boardDownloadUnnamed": "Stiamo scaricando il tuo pannello",
+    "boardDownloaded": "Pannello scaricato",
+    "boardDownloadedNamed": "{{board}} è disponibile offline"
   }
 }

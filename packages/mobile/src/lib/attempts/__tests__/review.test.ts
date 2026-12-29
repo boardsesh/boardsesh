@@ -130,12 +130,33 @@ describe('Bulk import inbox', () => {
     expect(attempts.map(({ id }) => id)).toEqual(ids);
     expect(attempts[9]).toMatchObject({ outcome: 'send', attemptNumber: 10, tickUuid: 'local-tick' });
     expect(attempts[0]).toMatchObject({ outcome: 'try', attemptNumber: 1, recordedAt: when });
-    expect(await archive.filedOutcomes()).toEqual(new Map([['local-tick', { send: attempts[9].recordedAt }]]));
+    expect(await archive.filedOutcomes()).toEqual(
+      new Map([['local-tick', { send: attempts[9].recordedAt, firstSend: attempts[9].recordedAt, hasTry: true }]]),
+    );
     expect(files.size).toBe(11);
     expect(ids.map((id) => archive.uri(id))).toEqual(paths);
     expect(await pendingUploads(catalog)).toHaveLength(10);
     await expect(archive.discardReview(ids[0])).rejects.toThrow();
     expect(archive.uri(ids[0])).toBe(paths[0]);
+    await archive.close();
+  });
+
+  it('knows of every take of a log that is filed, also from before the inbox and without a filming time', async () => {
+    const { archive } = await phone();
+    const file = async (tickUuid: string, outcome: 'try' | 'send', recordedAt?: number) => {
+      const { id } = await archive.importForReview({ ...video, recordedAt });
+      await archive.updateReview([id], { project: { ...project, tickUuid }, outcome });
+      await archive.finishReview([id]);
+    };
+    await file('tried', 'try', when);
+    await file('undated', 'send');
+    await file('twice', 'send', when);
+    await file('twice', 'send', when + 9000);
+    await archive.importForReview({ ...video, recordedAt: when + 10_000 });
+    const filed = await archive.filedOutcomes();
+    expect(filed.get('tried')).toEqual({ hasTry: true });
+    expect(filed.get('undated')).toMatchObject({ firstSend: 0 });
+    expect(filed.get('twice')).toEqual({ send: when + 9000, firstSend: when });
     await archive.close();
   });
 

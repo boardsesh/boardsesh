@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { library } from '../../__tests__/linked-archive';
+import { here, library } from '../../__tests__/linked-archive';
+import { linked } from '../../__tests__/linked-phone';
 import { stopImport } from '../../import-job';
 import { releaseJobsWith, reopenAssetsWith } from '../../picked-copies';
 import { sessionItCameFrom } from '../../review-session';
@@ -174,6 +175,28 @@ describe('after a restart', () => {
     // Its own copies are in a job that the next start has to know.
     await restart();
     expect(calls).toEqual(['release again', 'reopen']);
+  });
+
+  it('matches a video that gets access while the others are copied again', async () => {
+    const video = linked('given', {}, filmed + 2000);
+    const again = reopening(['asset-1']);
+    const world = await endedInCopies(withAssets, {
+      reopen: again.reopen,
+      access: async () => 'limited',
+      giveAccess: async () => [video],
+    });
+    world.db.prepare("UPDATE import_run_videos SET state='left-out',cause='access' WHERE place=2").run();
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'copying', questions: [{ about: 'photos-access', count: 1 }] });
+    here(video);
+    void world.pipeline.answer({ about: 'photos-access', answer: 'give-access' });
+    await settle();
+    expect(world.run()?.phase).toBe('copying');
+    expect(world.states()).toEqual(['landed', 'unlanded', 'landed']);
+    await again.land(0, { filmedMs: filmed + 1000 });
+    expect(world.run()?.phase).toBe('ready');
+    expect(world.run()?.match?.sure.size).toBe(3);
   });
 
   it('opens held copies by their ids only after a yes, and leaves out one that is gone', async () => {

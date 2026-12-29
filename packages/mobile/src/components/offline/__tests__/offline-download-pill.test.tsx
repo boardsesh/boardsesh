@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   pathname: '/you',
   coversPlayer: false,
   hidden: false,
+  longTasks: false,
   boards: [{ boardType: 'kilter', layoutId: 8, sizeId: 1, name: 'Garage wall' }],
 }));
 const spies = vi.hoisted(() => ({ push: vi.fn(), track: vi.fn(), publishHeight: vi.fn() }));
@@ -65,6 +66,7 @@ vi.mock('../../../settings', async () => {
     },
   };
 });
+vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => state.longTasks }));
 vi.mock('../../../lib/analytics', () => ({ track: spies.track }));
 vi.mock('../../../lib/connectivity-banner-inset-store', () => ({
   publishBottomOverlayHeight: spies.publishHeight,
@@ -132,6 +134,7 @@ beforeEach(() => {
   state.pathname = '/you';
   state.coversPlayer = false;
   state.hidden = false;
+  state.longTasks = false;
   state.activity = activity();
   publishSheetVisibility(false);
 });
@@ -237,6 +240,23 @@ describe('OfflineDownloadPill', () => {
 
     expect(screen.getByRole('button', { name: /^Open My Boards/ })).toBeTruthy();
   });
+});
+
+describe('with long-tasks on', () => {
+  it.each(['active', 'waiting', 'failed', 'done'] as const)(
+    'floats nothing and keeps no height free for a %s download',
+    (status) => {
+      state.longTasks = true;
+      state.activity = activity({}, status);
+      const { container, rerender } = render(<ReadyPill />);
+      state.activity = activity({ fraction: 0.9 }, status);
+      rerender(<ReadyPill />);
+
+      expect(container.innerHTML).toBe('');
+      expect(spies.publishHeight).not.toHaveBeenCalled();
+      expect(spies.track).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('download progress dismissal', () => {

@@ -169,6 +169,12 @@ export class CloudDownloads {
     this.cancel(...ids.filter((id) => isUnsettled(items.get(id))));
   }
 
+  /** Everything on its way, whichever list or page asked for it. What is in or failed stays as it is. */
+  stopAll() {
+    [...this.gatherings.keys()].forEach((scope) => this.stopGathering(scope));
+    this.cancel(...[...this.queue.current().items].flatMap(([id, item]) => (isUnsettled(item) ? [id] : [])));
+  }
+
   /** They said yes to mobile data for this batch, also for those of it that are still being looked for. */
   allowData(scope: string, ids: readonly string[]) {
     const gathering = this.gatherings.get(scope);

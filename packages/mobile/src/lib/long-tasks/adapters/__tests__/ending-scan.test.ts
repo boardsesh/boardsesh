@@ -51,6 +51,7 @@ function fakeScan(first: EndingScanRun | null) {
     },
     start: vi.fn(async () => {}),
     stop: vi.fn(),
+    setAside: vi.fn(),
     clearRun: vi.fn(),
   };
   const say = (next: EndingScanRun | null) => {
@@ -63,7 +64,7 @@ function fakeScan(first: EndingScanRun | null) {
 describe('the check of how videos end as a task', () => {
   const checkedWords = { namespace: 'video', key: 'bulk.noticeChecked', params: { count: 3 } };
   const table: [ScanRunStatus, TaskState, string][] = [
-    ['running', { is: 'running' }, 'stop,open'],
+    ['running', { is: 'running' }, 'stop,pause,open'],
     ['cooling', { is: 'paused', by: 'heat' }, 'stop,resume,open'],
     ['interrupted', { is: 'paused', by: 'system' }, 'stop,resume,open'],
     ['set-aside', { is: 'paused', by: 'user' }, 'stop,resume,open'],
@@ -79,7 +80,7 @@ describe('the check of how videos end as a task', () => {
       progress: { type: 'units', done: 3, total: 12, unit: 'videos' },
       tier: { is: 'keeps-going', via: 'system-card' },
       canStop: actions.startsWith('stop'),
-      canPause: false,
+      canPause: status === 'running',
       confirmStop: false,
       home: { path: '/my-attempts' },
       notifyOnDone: 'never',
@@ -114,6 +115,8 @@ describe('the check of how videos end as a task', () => {
     connectEndingScan({ tasks, scan, ...card(true) });
     tasks.actions('ending-scan:1').stop?.();
     expect(scan.stop).toHaveBeenCalledOnce();
+    tasks.actions('ending-scan:1').pause?.();
+    expect(scan.setAside).toHaveBeenCalledOnce();
     say(run({ status: 'cooling' }));
     tasks.actions('ending-scan:1').resume?.();
     say(run({ status: 'stopped' }));
