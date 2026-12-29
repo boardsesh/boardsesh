@@ -2,7 +2,7 @@ import type { CatalogDb } from './catalog';
 import { readVersion } from './link-version';
 
 type Source = { libraryLink: string; version: string; revision: number };
-type Row = {
+export type SourceRow = {
   id: string;
   libraryLink?: string | null;
   link?: string | null;
@@ -15,7 +15,7 @@ type Row = {
 const sources = new WeakMap<CatalogDb, Map<string, Source>>();
 let revision = 0;
 
-export function reviewSources(db: CatalogDb, rows: readonly Row[]) {
+export function reviewSources(db: CatalogDb, rows: readonly SourceRow[]) {
   const previous = sources.get(db);
   const current = new Map<string, Source>();
   for (const { id, libraryLink, link, copy, version } of rows) {
@@ -40,10 +40,15 @@ export function reviewSources(db: CatalogDb, rows: readonly Row[]) {
 
 /** An archive file has no source row. A Photos trim needs the exact asset and edit we scanned. */
 export async function matchesTrimSource(db: CatalogDb, id: string, expected?: number) {
-  const row = await db.getFirstAsync<Row>(
+  const row = await db.getFirstAsync<SourceRow>(
     'SELECT id,link AS libraryLink,state AS link,version,copy FROM sources WHERE id=?',
     [id],
   );
+  return isTrimSource(db, id, row, expected);
+}
+
+/** The same, for whoever already has the source row. */
+export function isTrimSource(db: CatalogDb, id: string, row: SourceRow | null, expected?: number) {
   if (!row) {
     return expected === undefined;
   }

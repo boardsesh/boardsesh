@@ -192,6 +192,24 @@ describe('archive account and cloud lifetimes', () => {
     expect(opened?.sync).toBeNull();
   });
 
+  it('drops what was found about the videos with the account, not when it only closes', async () => {
+    const runAsync = vi.fn(async () => {});
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    Object.assign(currentArchive() as Archive, { catalog: { db: { runAsync } } });
+    act(() => {
+      phone.generation += 1;
+      phone.authListeners.forEach((listener) => listener());
+    });
+    await waitFor(() => expect(phone.open).toHaveBeenCalledTimes(2));
+    await phone.close.mock.calls[0][0]();
+    expect(runAsync).toHaveBeenCalledExactlyOnceWith('DELETE FROM review_endings', []);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    screen.unmount();
+    await waitFor(() => expect(phone.close).toHaveBeenCalledTimes(2));
+    expect(phone.close).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('still invalidates the handle synchronously when the credentials change', async () => {
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()?.sync).toBeTruthy());
@@ -204,7 +222,7 @@ describe('archive account and cloud lifetimes', () => {
     });
     await waitFor(() => expect(phone.open).toHaveBeenCalledTimes(2));
     expect(currentArchive()).not.toBe(original);
-    expect(phone.close).toHaveBeenCalledOnce();
+    expect(phone.close).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
     expect(phone.stop).toHaveBeenCalledOnce();
     expect(phone.start).toHaveBeenCalledTimes(2);
   });

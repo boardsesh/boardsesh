@@ -12,6 +12,7 @@ import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
+import { dropReadings } from './stored-endings';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
@@ -57,7 +58,15 @@ export function ArchiveRuntime() {
       }
       cancelled = true;
       publishArchive(null);
-      closing = start.then(() => opened?.close()).catch(() => {});
+      // Only a sign-in or a sign-out changes the credentials, never a refresh. The videos wait for their account.
+      // What was found about them doesn't.
+      const isAccountGone = !isAuthCredentialGenerationCurrent(generation);
+      closing = start
+        .then(() => {
+          const archive = opened;
+          return archive?.close(isAccountGone ? () => dropReadings(archive) : undefined);
+        })
+        .catch(() => {});
     };
     const stop = subscribeAuthCredentialGenerationChanges(retire);
     return () => {

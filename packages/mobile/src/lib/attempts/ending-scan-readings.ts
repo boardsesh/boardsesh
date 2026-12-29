@@ -31,18 +31,24 @@ export type Reading = {
   bystander: boolean;
   hint?: Ending;
   opening?: VideoTrim;
+  /** They took the suggested trim, or undid it. Missing until they answer. */
+  isTrimUsed?: boolean;
 };
 export type Readings = ReadonlyMap<string, Reading>;
 export type Outcomes = ReadonlyMap<string, OutcomeSuggestion>;
 /** The labelled videos that Suggest trims was asked to check as well, each with the version it had then. */
 export type Requested = ReadonlyMap<string, number | undefined>;
 
-function scannable(clip: ReviewClip) {
+/** A check could read this video now. */
+export function scannable(clip: ReviewClip) {
   return (
     !clip.missing &&
     (!clip.link || (clip.link === 'here' && !!clip.sourceRevision && !!attemptStorage?.reviewOpenEnding))
   );
 }
+
+/** The cut this reading suggests, if it has one. */
+export const suggestedTrim = ({ hint, opening }: Pick<Reading, 'hint' | 'opening'>) => hint?.trim ?? opening;
 
 // An edit in Photos can keep the same inbox ID. Only show results for the version we saw.
 export function currentReadings(clips: readonly ReviewClip[], readings: Readings) {

@@ -37,12 +37,12 @@ afterEach(() => {
   endingScan.forget();
 });
 
-function startedReview() {
+async function startedReview() {
   const first = Promise.withResolvers<EndingReading>();
   native.reviewEnding.mockReturnValueOnce(first.promise);
   const review = renderHook(() => useEndingScan(archive, clips, true));
   let job: Promise<void> | undefined;
-  act(() => {
+  await act(async () => {
     job = review.result.current?.start();
   });
   return { ...review, first, done: () => job };
@@ -50,7 +50,7 @@ function startedReview() {
 
 describe('closing the review mid-check', () => {
   it('goes on with the flag on, and the next review shows how far it is', async () => {
-    const { unmount, first, done } = startedReview();
+    const { unmount, first, done } = await startedReview();
     unmount();
     expect(scanRun.now()).toEqual({ checked: 0, total: 2 });
     // It opens without its videos and busy, as it does while it reads them.
@@ -68,9 +68,9 @@ describe('closing the review mid-check', () => {
     expect(again.result.current).toMatchObject({ running: false, checked: 2, total: 2 });
   });
 
-  it('ends with the flag off, and what it found is gone', async () => {
+  it('ends with the flag off, and the video that was being read is left for the next check', async () => {
     flag.isOn = false;
-    const { unmount, first, done } = startedReview();
+    const { unmount, first, done } = await startedReview();
     unmount();
     expect(scanRun.now()).toBeNull();
     expect(native.cancelEnding).toHaveBeenCalledWith('token');

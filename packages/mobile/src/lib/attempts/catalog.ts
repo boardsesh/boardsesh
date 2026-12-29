@@ -71,6 +71,26 @@ const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
 );
 CREATE TABLE IF NOT EXISTS album (link TEXT PRIMARY KEY NOT NULL);`;
 
+/**
+ * What the check of how a video in review ends found, and whether they took its trim (null: not answered). Additive
+ * to v1 as well. The triggers are part of the database, so an app from before this drops the same rows. `sourceRevision`
+ * only counts within one launch: here a reading lasts for as long as its video keeps its address, version and file.
+ */
+const ENDINGS = `CREATE TABLE IF NOT EXISTS review_endings (
+  id TEXT PRIMARY KEY NOT NULL,
+  reading TEXT NOT NULL,
+  isTrimUsed INTEGER CHECK(isTrimUsed IN (0,1))
+);
+CREATE TRIGGER IF NOT EXISTS forget_ending AFTER DELETE ON review
+  BEGIN DELETE FROM review_endings WHERE id=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS forget_removed_ending AFTER UPDATE OF state ON review WHEN NEW.state='removing'
+  BEGIN DELETE FROM review_endings WHERE id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS forget_linked_ending AFTER INSERT ON sources
+  BEGIN DELETE FROM review_endings WHERE id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS forget_edited_ending AFTER UPDATE OF link,version,copy ON sources
+  WHEN OLD.link IS NOT NEW.link OR OLD.version IS NOT NEW.version OR OLD.copy IS NOT NEW.copy
+  BEGIN DELETE FROM review_endings WHERE id=NEW.id; END;`;
+
 type Named = 'payload' | 'project';
 /** `realClimbName` in SQL, about the JSON of a saved video (`payload`) or of one that still has to be sorted. */
 export const isNameless = (json: Named) => `trim(json_extract(${json},'$.climbName')) IN ('','${NO_NAME}')`;
@@ -241,7 +261,8 @@ export class Catalog {
       WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;
     ${SOURCES}
-    ${NAMES}`);
+    ${NAMES}
+    ${ENDINGS}`);
   }
 
   async setting(key: string) {
