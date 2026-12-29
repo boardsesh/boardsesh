@@ -41,6 +41,7 @@ export const MORE_ICON_SOURCE: Record<MoreIconName, ImageSourcePropType> = {
   timers: require('../../assets/material-icons/timers.xml'),
   // Material Icons Outlined videocam.
   videos: require('../../assets/material-icons/videos.xml'),
+  activity: require('../../assets/material-icons/activity.xml'),
   earlyAccess: require('../../assets/material-icons/earlyAccess.xml'),
   developer: require('../../assets/material-icons/developer.xml'),
   export: require('../../assets/material-icons/export.xml'),

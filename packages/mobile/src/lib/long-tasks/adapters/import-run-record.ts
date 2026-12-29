@@ -67,7 +67,7 @@ function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
     return checkingState(around);
   }
   if (around.goesOnLater) {
-    return { is: 'paused', by: 'system' };
+    return { is: 'waiting', reason: 'app-open' };
   }
   switch (run.phase) {
     case 'waiting':

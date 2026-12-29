@@ -35,6 +35,8 @@ vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: { state: ()
 vi.mock('../../long-tasks-flag', () => ({ isLongTasksOn: () => false }));
 
 import { showScanDoneNotice } from '../../../../notifications/scan-done-notice';
+import { hasOwnNotice } from '../../notices/own-notice';
+import { watchEndedTasks } from '../../notices/watch-ended-tasks';
 import { longTasks } from '../../registry';
 import { connectImportNotices, importNoticeWords, lastTold } from '../import-run-notices';
 import { importRunFacts } from '../import-run-record';
@@ -65,6 +67,24 @@ afterEach(() => {
 });
 
 const lookAt = runOf({ phase: 'needs-look', videos: videos(12, 'landed'), match: matched(3) });
+
+it('is told once at its end, with the general notice at work too', async () => {
+  const say = vi.fn();
+  const leaveGeneral = watchEndedTasks({
+    tasks: longTasks,
+    isAway: () => true,
+    hasPermission: () => true,
+    hasOwnNotice,
+    say,
+    takeBack: vi.fn(),
+  });
+  longTasks.upsert(rowOf(runOf()));
+  longTasks.upsert(rowOf(runOf({ phase: 'ready', videos: videos(12, 'landed'), match: matched(0) })));
+  await settle();
+  leaveGeneral();
+  expect(say).not.toHaveBeenCalled();
+  expect(notify.schedule).toHaveBeenCalledOnce();
+});
 
 it('says once what its row says, leads to the videos to check, and never asks for permission', async () => {
   longTasks.upsert(rowOf(runOf()));

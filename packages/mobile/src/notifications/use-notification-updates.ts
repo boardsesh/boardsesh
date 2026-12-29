@@ -1,3 +1,4 @@
+import { openEndedTask } from '../lib/long-tasks/notices/open-ended-task';
 import { useConsentSettled } from '../lib/consent-hooks';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
@@ -43,6 +44,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
         onRequestNotification: refreshRequests,
         onVideoComment: openPushedVideo,
         onVideoImport: openPushedImport,
+        onEndedTask: openEndedTask,
         directoryReportsEnabled,
         profileSummaryEnabled,
       }),

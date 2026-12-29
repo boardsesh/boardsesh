@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { sprayImportRoute } from '../lib/spray/spray-import-progress';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import type { ImportStep } from '../components/attempts/open-review';
+import { endedTaskTapOf } from './ended-task-tap';
 import { importNoticeStep } from './import-done-notice';
 import { videoCommentPushOf, type VideoCommentPush } from './video-comment-push';
 
@@ -16,6 +17,8 @@ export type NotificationHandlerOptions = {
   onVideoComment?: (push: VideoCommentPush) => void;
   /** This phone's own message about an import. Its screen can't open by its path alone (`open-review.ts`). */
   onVideoImport?: (step: ImportStep) => void;
+  /** A long task that ended, by its id. True when it opened a screen of its own, which no path leads to. */
+  onEndedTask?: (taskId: string) => boolean;
   /**
    * The `directory-reports` flag, once the flag bag is final; undefined while
    * it is not. False sends a report push to the board's plain detail sheet.
@@ -58,6 +61,10 @@ export function resolveNotificationRoute(
   notification: Notifications.Notification,
   options: NotificationRouteOptions = {},
 ): NotificationRoute | null {
+  const endedTask = endedTaskTapOf(notification);
+  if (endedTask) {
+    return endedTask.home;
+  }
   const payload = notification.request.content.data;
   if (payload?.notificationType === 'referral_milestone') {
     return { path: '/referrals' };
@@ -129,6 +136,9 @@ export function resolveNotificationRoute(
     // with the review closed, but that screen can't open by its path alone (`open-review.ts`).
     case 'video_scan_done':
       return null;
+    // This phone's own message that a board is available offline (`download-done-notice.ts`).
+    case 'board_download_done':
+      return { path: '/boards/manage' };
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }
@@ -167,7 +177,10 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     if (options.canNavigate === false) {
       return;
     }
-    const identifier = response.notification.request.identifier;
+    const endedTask = endedTaskTapOf(response.notification);
+    // A later message about the same task has the same identifier, and its tap counts too.
+    const { date, request } = response.notification;
+    const identifier = endedTask ? `${request.identifier}@${date}` : request.identifier;
     if (consumedResponses.has(identifier)) {
       return;
     }
@@ -181,6 +194,10 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     if (importStep) {
       consumedResponses.add(identifier);
       options.onVideoImport?.(importStep);
+      return;
+    }
+    if (endedTask?.taskId && options.onEndedTask?.(endedTask.taskId)) {
+      consumedResponses.add(identifier);
       return;
     }
     const route = resolveNotificationRoute(response.notification, options);

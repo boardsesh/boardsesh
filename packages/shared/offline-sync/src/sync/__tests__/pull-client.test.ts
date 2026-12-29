@@ -1047,11 +1047,11 @@ describe('pullSync', () => {
       1 + EMPTY_CYCLE_MARKER_TRANSACTIONS,
     );
     expect(mockTxn.runAsync.mock.calls.filter((call) => !isMarkerWrite(call))).toHaveLength(2);
-    expect(setCheckpoint).toHaveBeenNthCalledWith(1, mockTxn, 'checkpoint:deletions', {
+    expect(setCheckpoint).toHaveBeenNthCalledWith(1, expect.anything(), 'checkpoint:deletions', {
       updatedAt: '1970-01-01T00:00:00.000Z',
       syncSeq: '0',
     });
-    expect(setCheckpoint).toHaveBeenNthCalledWith(2, mockTxn, 'checkpoint:deletions', pageCursor);
+    expect(setCheckpoint).toHaveBeenNthCalledWith(2, expect.anything(), 'checkpoint:deletions', pageCursor);
   });
 
   it('abandons a queued deletion page when a global purge finishes before its transaction starts', async () => {

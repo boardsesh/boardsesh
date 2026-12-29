@@ -188,7 +188,10 @@ describe('an import that is over', () => {
   it('is stopped with how far it got, and paused while its copies come again', () => {
     expect(facts(runOf({ phase: 'stopped' }))).toMatchObject({ state: { is: 'stopped' }, canStop: false });
     const run = runOf({ phase: 'failed', videos: videos(1, 'failed', { problem: 'unreadable' }) });
-    expect(facts(run, { goesOnLater: true })).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: false });
+    expect(facts(run, { goesOnLater: true })).toMatchObject({
+      state: { is: 'waiting', reason: 'app-open' },
+      canStop: false,
+    });
   });
 });
 

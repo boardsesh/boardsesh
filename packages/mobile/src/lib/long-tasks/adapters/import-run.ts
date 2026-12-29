@@ -153,7 +153,10 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
     if (!facts.canStop) {
       return { clear, open };
     }
-    return state.is === 'waiting' ? { ...retry, stop: actions.stop, open } : { stop: actions.stop, open };
+    // Copies that wait for the app come again by themselves.
+    return state.is === 'waiting' && state.reason !== 'app-open'
+      ? { ...retry, stop: actions.stop, open }
+      : { stop: actions.stop, open };
   };
 
   const cancelNextLook = () => {

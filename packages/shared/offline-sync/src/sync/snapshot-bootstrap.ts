@@ -35,10 +35,16 @@ import {
   snapshotSupplementCheckpoint,
   type SyncCheckpoint,
 } from './checkpoints';
-import type { BackgroundHoldTelemetry } from '../mutation-queue/background-guard';
+import { isHeldInBackground, type BackgroundHoldTelemetry } from '../mutation-queue/background-guard';
 import { ARTIFACT_SCHEMA_VERSION } from '../db/migrations';
 import { applyBulkImportPragmas, applyBusyTimeout } from '../db/pragmas';
-import { assertImportMayContinue, beginSnapshotImport, runSnapshotTransaction } from './snapshot-transaction';
+import {
+  assertImportMayContinue,
+  beginSnapshotImport,
+  runSnapshotTransaction,
+  withImportConnection,
+} from './snapshot-transaction';
+import { reconcileOrDefer } from './snapshot-reconcile';
 import {
   BOOTSTRAP_ATTEMPTS_PREFIX,
   BOOTSTRAP_PAGED_FALLBACK_PREFIX,
@@ -107,6 +113,22 @@ const SNAPSHOT_ALIAS = 'bs_snapshot';
  * trade worth making before `importLockMaxMs` says the tail is a problem.
  */
 export const SNAPSHOT_IMPORT_BATCH_ROWS = 5_000;
+
+/**
+ * Rows per transaction while only a background hold keeps the import going. The
+ * system then leaves half a second to stop. The interrupt is what stops a batch
+ * (`stopWithHold`); this is the fallback, for a statement it doesn't reach.
+ *
+ * SIZING, from the same numbers: 500 rows is ~180 ms at the worst throughput ever
+ * observed (2,798 rows/s), and ~7 ms at the iOS p50. Those were measured with the
+ * app IN FRONT: a held batch can take longer, and none has been measured yet. It is
+ * ten times the commits, which cost no fsync under `synchronous = NORMAL`.
+ */
+export const SNAPSHOT_IMPORT_HELD_BATCH_ROWS = 500;
+
+/** Read again before every batch: the app can leave or come back between two. */
+const rowsForNextBatch = (batchRows: number): number =>
+  isHeldInBackground() ? Math.min(batchRows, SNAPSHOT_IMPORT_HELD_BATCH_ROWS) : batchRows;
 
 /**
  * The connection-scoped staging table holding this scope's climb UUIDs. Built
@@ -759,14 +781,6 @@ async function sharedColumns(
 
 // --- Import SQL ---------------------------------------------------------------
 
-function checkpointLeqSql(columnPrefix: string): string {
-  return `(${columnPrefix}updated_at < ? OR (${columnPrefix}updated_at = ? AND ${columnPrefix}sync_seq <= ?))`;
-}
-
-function checkpointLeqParams(checkpoint: SyncCheckpoint): (string | number)[] {
-  return [checkpoint.updatedAt, checkpoint.updatedAt, checkpoint.syncSeq];
-}
-
 async function tableWatermark(
   db: SqlExecutor,
   tableName: SnapshotTableName,
@@ -816,74 +830,6 @@ async function scopedWatermarks(
   return { board_climbs: climbWatermark, board_climb_stats: statsWatermark };
 }
 
-async function reconcileScope(
-  txn: SqlExecutor,
-  scope: OfflineBoardScope,
-  watermarks: Record<SnapshotTableName, SyncCheckpoint>,
-): Promise<void> {
-  const mainClimbScope = climbsScopeFilter(scope, 'main_climb.');
-  const snapshotClimbScope = climbsScopeFilter(scope, 'snapshot_climb.');
-
-  const sizeScoped = isSizeScopedBoard(scope.boardType);
-  const localStatsSize = sizeScoped
-    ? ' AND main_climb.compatible_size_ids IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(main_climb.compatible_size_ids) WHERE value = ?)'
-    : '';
-  const snapshotStatsSize = sizeScoped
-    ? ' AND snapshot_climb.compatible_size_ids IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(snapshot_climb.compatible_size_ids) WHERE value = ?)'
-    : '';
-
-  const statsParams: (string | number)[] = [
-    scope.boardType,
-    ...checkpointLeqParams(watermarks.board_climb_stats),
-    scope.boardType,
-    scope.layoutId,
-  ];
-  if (sizeScoped) {
-    statsParams.push(scope.sizeId);
-  }
-  statsParams.push(scope.boardType, scope.layoutId);
-  if (sizeScoped) {
-    statsParams.push(scope.sizeId);
-  }
-
-  await txn.runAsync(
-    `DELETE FROM main.board_climb_stats AS main_stats
-     WHERE main_stats.board_type = ?
-       AND ${checkpointLeqSql('main_stats.')}
-       AND EXISTS (
-         SELECT 1 FROM main.board_climbs main_climb
-         WHERE main_climb.uuid = main_stats.climb_uuid
-           AND main_climb.board_type = ?
-           AND main_climb.layout_id = ?${localStatsSize}
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM ${SNAPSHOT_ALIAS}.board_climb_stats snapshot_stats
-         WHERE snapshot_stats.board_type = main_stats.board_type
-           AND snapshot_stats.climb_uuid = main_stats.climb_uuid
-           AND snapshot_stats.angle = main_stats.angle
-           AND EXISTS (
-             SELECT 1 FROM ${SNAPSHOT_ALIAS}.board_climbs snapshot_climb
-             WHERE snapshot_climb.uuid = snapshot_stats.climb_uuid
-               AND snapshot_climb.board_type = ?
-               AND snapshot_climb.layout_id = ?${snapshotStatsSize}
-           )
-       )`,
-    statsParams,
-  );
-
-  await txn.runAsync(
-    `DELETE FROM main.board_climbs AS main_climb
-     WHERE ${mainClimbScope.sql}
-       AND ${checkpointLeqSql('main_climb.')}
-       AND NOT EXISTS (
-         SELECT 1 FROM ${SNAPSHOT_ALIAS}.board_climbs snapshot_climb
-         WHERE snapshot_climb.uuid = main_climb.uuid
-           AND ${snapshotClimbScope.sql}
-       )`,
-    [...mainClimbScope.params, ...checkpointLeqParams(watermarks.board_climbs), ...snapshotClimbScope.params],
-  );
-}
-
 /** One batch's committed progress, as the import observes it between locks. */
 export type SnapshotImportBatchProgress = {
   /** Rows written so far this import, climbs + stats. */
@@ -893,7 +839,7 @@ export type SnapshotImportBatchProgress = {
 };
 
 type SnapshotImportBatchOptions = {
-  /** Rows per exclusive transaction. Defaults to SNAPSHOT_IMPORT_BATCH_ROWS. */
+  /** Rows per exclusive transaction, fewer while held in the background. See rowsForNextBatch. */
   batchRows: number;
   /**
    * Runs `body` inside one short `BEGIN EXCLUSIVE ... COMMIT`, re-checking the
@@ -1034,9 +980,10 @@ async function importScopeBatched(
           >= (${syncTimestampKey('c.updated_at')}, c.sync_seq)
   )`
     : '';
-  for (let cursor = 0; cursor < maxStagedRowid; cursor += options.batchRows) {
-    const upperRowid = Math.min(cursor + options.batchRows, maxStagedRowid);
-    const lowerRowid = cursor;
+  let upperRowid = 0;
+  while (upperRowid < maxStagedRowid) {
+    const lowerRowid = upperRowid;
+    upperRowid = Math.min(lowerRowid + rowsForNextBatch(options.batchRows), maxStagedRowid);
     await options.runExclusive(async () => {
       const result = await txn.runAsync(
         `INSERT OR REPLACE INTO main.board_climbs (${climbTargetList})
@@ -1072,7 +1019,7 @@ async function importScopeBatched(
     }
     const boundary = await txn.getFirstAsync<StatsKey>(probeSql, [
       ...statsKeysetParams(scope.boardType, statsCursor),
-      options.batchRows - 1,
+      rowsForNextBatch(options.batchRows) - 1,
     ]);
 
     const batchFrom = statsCursor;
@@ -1414,179 +1361,138 @@ export async function bootstrapScopeFromSnapshot(params: {
   let importRowsMs = 0;
   let importLockMaxMs = 0;
   let importLockWaitMs = 0;
-  try {
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      // Close the wrapper's (empty, deferred) transaction so ATTACH is legal,
-      // then re-open below. Every throw in this autocommit window must restore
-      // an open transaction first — the wrapper's unconditional ROLLBACK would
-      // otherwise itself fail and mask the real error (which the caller
-      // dispatches on, e.g. SnapshotSchemaStaleError vs a counted failure).
-      await txn.execAsync('COMMIT');
-      // Everything from here to the first BEGIN EXCLUSIVE runs in AUTOCOMMIT,
-      // holding no lock: the ATTACH, quick_check over the whole artifact, the
-      // two COUNT(*) truncation checks in verifySnapshotMeta, and the scoped
-      // watermark reads. That is the bulk of what `importMs` has always
-      // measured, and none of it is a lock hold — hence its own number.
-      const verifyStartedAt = Date.now();
-      try {
-        await txn.execAsync(`ATTACH DATABASE '${filePath.replace(/'/g, "''")}' AS ${SNAPSHOT_ALIAS}`);
+  await withImportConnection({ db, filePath, alias: SNAPSHOT_ALIAS, guard }, async (txn) => {
+    // Everything from here to the first BEGIN EXCLUSIVE runs in AUTOCOMMIT,
+    // holding no lock: the ATTACH, quick_check over the whole artifact, the
+    // two COUNT(*) truncation checks in verifySnapshotMeta, and the scoped
+    // watermark reads. That is the bulk of what `importMs` has always
+    // measured, and none of it is a lock hold — hence its own number.
+    const verifyStartedAt = Date.now();
+    const integrity = await txn.getAllAsync<{ quick_check: string }>(`PRAGMA ${SNAPSHOT_ALIAS}.quick_check`);
+    if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
+      throw new Error(`snapshot bootstrap: quick_check failed: ${integrity.map((row) => row.quick_check).join('; ')}`);
+    }
 
-        const integrity = await txn.getAllAsync<{ quick_check: string }>(`PRAGMA ${SNAPSHOT_ALIAS}.quick_check`);
-        if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
-          throw new Error(
-            `snapshot bootstrap: quick_check failed: ${integrity.map((row) => row.quick_check).join('; ')}`,
-          );
+    const snapshotMeta = await verifySnapshotMeta(txn);
+    artifactBuiltAt = snapshotMeta.builtAt;
+    columns = {
+      board_climbs: await sharedColumns(txn, 'board_climbs', onSchemaDrift, snapshotMeta.schemaVersion),
+      board_climb_stats: await sharedColumns(txn, 'board_climb_stats', onSchemaDrift, snapshotMeta.schemaVersion),
+    };
+    deletionsReplayFrom = snapshotMeta.deletionsReplayFrom;
+    watermarks = await scopedWatermarks(txn, scope);
+
+    // Refuse BEFORE the exclusive transaction opens, so a regression writes
+    // nothing at all — see SnapshotWatermarkRegressionError.
+    if (existingCheckpoints) {
+      for (const tableName of SNAPSHOT_TABLES) {
+        const localCheckpoint = existingCheckpoints[tableName];
+        if (!localCheckpoint) {
+          continue;
         }
-
-        const snapshotMeta = await verifySnapshotMeta(txn);
-        artifactBuiltAt = snapshotMeta.builtAt;
-        columns = {
-          board_climbs: await sharedColumns(txn, 'board_climbs', onSchemaDrift, snapshotMeta.schemaVersion),
-          board_climb_stats: await sharedColumns(txn, 'board_climb_stats', onSchemaDrift, snapshotMeta.schemaVersion),
-        };
-        deletionsReplayFrom = snapshotMeta.deletionsReplayFrom;
-        watermarks = await scopedWatermarks(txn, scope);
-
-        // Refuse BEFORE the exclusive transaction opens, so a regression writes
-        // nothing at all — see SnapshotWatermarkRegressionError.
-        if (existingCheckpoints) {
-          for (const tableName of SNAPSHOT_TABLES) {
-            const localCheckpoint = existingCheckpoints[tableName];
-            if (!localCheckpoint) {
-              continue;
-            }
-            if (compareCheckpoints(watermarks[tableName], localCheckpoint) < 0) {
-              throw new SnapshotWatermarkRegressionError(tableName, watermarks[tableName], localCheckpoint);
-            }
-          }
+        if (compareCheckpoints(watermarks[tableName], localCheckpoint) < 0) {
+          throw new SnapshotWatermarkRegressionError(tableName, watermarks[tableName], localCheckpoint);
         }
-
-        assertImportMayContinue(guard);
-
-        // The import can take seconds on a big layout; don't let a concurrent
-        // write on the app's main connection fail it with SQLITE_BUSY.
-        await applyBusyTimeout(txn);
-        // Autocommit-only, and it must run before the first BEGIN EXCLUSIVE:
-        // SQLite rejects the pragma inside a transaction. Without it the ~142
-        // commits below would each pay an fsync and batching would be a
-        // regression rather than a fix. See applyBulkImportPragmas.
-        await applyBulkImportPragmas(txn);
-        importVerifyMs = Date.now() - verifyStartedAt;
-      } catch (preTransactionError) {
-        await txn.execAsync('BEGIN').catch(() => {});
-        throw preTransactionError;
       }
+    }
 
-      // From here the task drives its OWN transactions. Every throw must still
-      // leave the wrapper something to ROLLBACK. Restore an empty BEGIN even
-      // after rolling back a failed batch. Otherwise expo throws "cannot
-      // rollback - no transaction is active" and MASKS the real error, which
-      // the caller dispatches on (SnapshotSchemaStaleError vs SnapshotWipedError
-      // vs a counted failure). The `.catch` covers the already-open case.
-      try {
-        const resolveStampedWatermarks = (verified: Record<SnapshotTableName, SyncCheckpoint>) => {
-          if (!params.replayFromEpoch) {
-            return verified;
-          }
-          const viewer = params.snapshotSupplementViewerId;
-          if (!viewer) {
-            return { board_climbs: EPOCH_WATERMARK, board_climb_stats: EPOCH_WATERMARK };
-          }
-          const climbs = verified.board_climbs;
-          return {
-            board_climbs: snapshotSupplementCheckpoint(climbs, climbs, viewer, artifactBuiltAt),
-            board_climb_stats: snapshotSupplementCheckpoint(verified.board_climb_stats, climbs, viewer),
-          };
-        };
-        const stampedWatermarks = resolveStampedWatermarks(watermarks);
+    assertImportMayContinue(guard);
 
-        const runExclusive = async (write: () => Promise<void>): Promise<void> => {
-          const { waitMs, heldMs } = await runSnapshotTransaction(
-            { db, txn, site: 'snapshot-import', guard, sleep },
-            write,
-          );
-          importLockWaitMs += waitMs;
-          importLockMaxMs = Math.max(importLockMaxMs, heldMs);
-        };
+    // The import can take seconds on a big layout; don't let a concurrent
+    // write on the app's main connection fail it with SQLITE_BUSY.
+    await applyBusyTimeout(txn);
+    // Autocommit-only, and it must run before the first BEGIN EXCLUSIVE:
+    // SQLite rejects the pragma inside a transaction. Without it the ~142
+    // commits below would each pay an fsync and batching would be a
+    // regression rather than a fix. See applyBulkImportPragmas.
+    await applyBulkImportPragmas(txn);
+    importVerifyMs = Date.now() - verifyStartedAt;
 
-        // Reconcile FIRST and in its own transaction, keeping today's
-        // delete-then-insert order. Still unbatched: two DELETEs with nested
-        // correlated EXISTS/NOT EXISTS. Cheap on a fresh scope (nothing local to
-        // delete), NOT bounded on a heal-over-partial (#4313) or a second size
-        // of an already-downloaded layout — which is why it is measured
-        // separately and counted into importLockMaxMs rather than hidden.
-        // `importReconcileMs` is work-plus-hold: the lock-acquisition wait is
-        // subtracted, so the follow-up trigger for batching this reads reconcile
-        // cost rather than whoever else held the lock.
-        const reconcileStartedAt = Date.now();
-        const waitBeforeReconcile = importLockWaitMs;
-        await runExclusive(async () => {
-          await reconcileScope(txn, scope, stampedWatermarks);
-        });
-        importReconcileMs = Date.now() - reconcileStartedAt - (importLockWaitMs - waitBeforeReconcile);
+    // From here the task drives its OWN transactions.
+    const resolveStampedWatermarks = (verified: Record<SnapshotTableName, SyncCheckpoint>) => {
+      if (!params.replayFromEpoch) {
+        return verified;
+      }
+      const viewer = params.snapshotSupplementViewerId;
+      if (!viewer) {
+        return { board_climbs: EPOCH_WATERMARK, board_climb_stats: EPOCH_WATERMARK };
+      }
+      const climbs = verified.board_climbs;
+      return {
+        board_climbs: snapshotSupplementCheckpoint(climbs, climbs, viewer, artifactBuiltAt),
+        board_climb_stats: snapshotSupplementCheckpoint(verified.board_climb_stats, climbs, viewer),
+      };
+    };
+    const stampedWatermarks = resolveStampedWatermarks(watermarks);
 
-        const rowsStartedAt = Date.now();
-        const waitBeforeRows = importLockWaitMs;
-        imported = await importScopeBatched(txn, scope, columns, { batchRows, runExclusive, onBatch });
-        importRowsMs = Date.now() - rowsStartedAt - (importLockWaitMs - waitBeforeRows);
+    const runExclusive = async (write: () => Promise<void>): Promise<void> => {
+      const { waitMs, heldMs } = await runSnapshotTransaction(
+        { db, txn, site: 'snapshot-import', guard, sleep },
+        write,
+      );
+      importLockWaitMs += waitMs;
+      importLockMaxMs = Math.max(importLockMaxMs, heldMs);
+    };
 
-        // CHECKPOINTS LAST, in their own transaction, after every row batch has
-        // committed. This is the invariant that makes partial rows survivable:
-        // rows without markers re-import idempotently, markers without rows are
-        // unrecoverable (see this function's docblock and scope-teardown.ts).
-        await runExclusive(async () => {
-          await setCheckpoint(txn, getCheckpointKey('board_climbs', scopeKey), stampedWatermarks.board_climbs);
-          await markSchemaRefreshComplete(txn, 'board_climbs', scopeKey, stampedWatermarks.board_climbs);
-          await markSchemaRefreshComplete(txn, 'board_climb_stats', scopeKey, stampedWatermarks.board_climb_stats);
-          await setCheckpoint(
-            txn,
-            getCheckpointKey('board_climb_stats', scopeKey),
-            stampedWatermarks.board_climb_stats,
-          );
+    // Reconcile FIRST and in its own transaction, keeping today's
+    // delete-then-insert order. Still unbatched: two DELETEs with nested
+    // correlated EXISTS/NOT EXISTS. Cheap on a fresh scope (nothing local to
+    // delete), NOT bounded on a heal-over-partial (#4313) or a second size
+    // of an already-downloaded layout — which is why it is measured
+    // separately and counted into importLockMaxMs rather than hidden.
+    // `importReconcileMs` is work-plus-hold: the lock-acquisition wait is
+    // subtracted, so the follow-up trigger for batching this reads reconcile
+    // cost rather than whoever else held the lock.
+    const reconcileStartedAt = Date.now();
+    const waitBeforeReconcile = importLockWaitMs;
+    await runExclusive(async () => {
+      await reconcileOrDefer(txn, scope, scopeKey, stampedWatermarks, SNAPSHOT_ALIAS);
+    });
+    importReconcileMs = Date.now() - reconcileStartedAt - (importLockWaitMs - waitBeforeReconcile);
 
-          // Rewind the global deletions cursor IN THE SAME transaction as the
-          // checkpoints: once the board checkpoints exist this scope is never
-          // bootstrap-eligible again, so a crash between them and a separate
-          // rewind would leave board-row deletions in `(replay boundary,
-          // deletions-head]` permanently unreplayed against the imported rows.
-          //
-          // New artifacts carry a metadata-only sync_deletions row whose
-          // timestamp is the oldest of run builtAt, the export transaction's
-          // stability boundary, and the start of every active transaction the
-          // exporter's observer counts (every role's with pg_read_all_stats,
-          // otherwise its own role's). That covers a long DELETE transaction
-          // which was invisible to the artifact's REPEATABLE READ snapshot but
-          // later commits with an older deleted_at. Old/malformed artifacts retain the pre-existing
-          // min(scoped watermarks) compatibility path. New live gzip exports
-          // refuse publication without the stronger boundary above.
-          const minWatermark =
-            compareCheckpoints(stampedWatermarks.board_climbs, stampedWatermarks.board_climb_stats) <= 0
-              ? stampedWatermarks.board_climbs
-              : stampedWatermarks.board_climb_stats;
-          await rewindDeletionsCheckpoint(txn, deletionsReplayFrom ?? minWatermark);
-          // An interruption after this commit must not trigger a second layout
-          // download. Local reads still wait for the separate scope-complete marker.
-          if (params.recordBootstrap) {
-            await clearReusedImportFailure(txn, scopeKey);
-            await markBootstrapDone(txn, scopeKey, params.recordBootstrap);
-          }
-        });
+    const rowsStartedAt = Date.now();
+    const waitBeforeRows = importLockWaitMs;
+    imported = await importScopeBatched(txn, scope, columns, { batchRows, runExclusive, onBatch });
+    importRowsMs = Date.now() - rowsStartedAt - (importLockWaitMs - waitBeforeRows);
 
-        // Hand the wrapper an empty transaction to close. Committing the final
-        // one here rather than leaving it open is what keeps every exclusive
-        // hold measured end to end, COMMIT included.
-        await txn.execAsync('BEGIN');
-      } catch (importError) {
-        await txn.execAsync('BEGIN').catch(() => {});
-        throw importError;
+    // CHECKPOINTS LAST, in their own transaction, after every row batch has
+    // committed. This is the invariant that makes partial rows survivable:
+    // rows without markers re-import idempotently, markers without rows are
+    // unrecoverable (see this function's docblock and scope-teardown.ts).
+    await runExclusive(async () => {
+      await setCheckpoint(txn, getCheckpointKey('board_climbs', scopeKey), stampedWatermarks.board_climbs);
+      await markSchemaRefreshComplete(txn, 'board_climbs', scopeKey, stampedWatermarks.board_climbs);
+      await markSchemaRefreshComplete(txn, 'board_climb_stats', scopeKey, stampedWatermarks.board_climb_stats);
+      await setCheckpoint(txn, getCheckpointKey('board_climb_stats', scopeKey), stampedWatermarks.board_climb_stats);
+
+      // Rewind the global deletions cursor IN THE SAME transaction as the
+      // checkpoints: once the board checkpoints exist this scope is never
+      // bootstrap-eligible again, so a crash between them and a separate
+      // rewind would leave board-row deletions in `(replay boundary,
+      // deletions-head]` permanently unreplayed against the imported rows.
+      //
+      // New artifacts carry a metadata-only sync_deletions row whose
+      // timestamp is the oldest of run builtAt, the export transaction's
+      // stability boundary, and the start of every active transaction the
+      // exporter's observer counts (every role's with pg_read_all_stats,
+      // otherwise its own role's). That covers a long DELETE transaction
+      // which was invisible to the artifact's REPEATABLE READ snapshot but
+      // later commits with an older deleted_at. Old/malformed artifacts retain the pre-existing
+      // min(scoped watermarks) compatibility path. New live gzip exports
+      // refuse publication without the stronger boundary above.
+      const minWatermark =
+        compareCheckpoints(stampedWatermarks.board_climbs, stampedWatermarks.board_climb_stats) <= 0
+          ? stampedWatermarks.board_climbs
+          : stampedWatermarks.board_climb_stats;
+      await rewindDeletionsCheckpoint(txn, deletionsReplayFrom ?? minWatermark);
+      // An interruption after this commit must not trigger a second layout
+      // download. Local reads still wait for the separate scope-complete marker.
+      if (params.recordBootstrap) {
+        await clearReusedImportFailure(txn, scopeKey);
+        await markBootstrapDone(txn, scopeKey, params.recordBootstrap);
       }
     });
-  } finally {
-    // On expo the wrapper's connection teardown already detached; this covers
-    // same-connection OfflineDatabase implementations (the node test double's
-    // in-memory mode), where the alias would otherwise leak across scopes.
-    await db.execAsync(`DETACH DATABASE ${SNAPSHOT_ALIAS}`).catch(() => {});
-  }
+  });
 
   // Unreachable null: the transaction either set watermarks or threw.
   if (!watermarks) {
@@ -1721,151 +1627,123 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
   let gradesVerifyMs = 0;
   let gradesLockMs = 0;
   let gradeColumns: string[];
-  try {
-    await db.withExclusiveTransactionAsync(async (txn) => {
-      await txn.execAsync('COMMIT');
-      const verifyStartedAt = Date.now();
-      try {
-        await txn.execAsync(`ATTACH DATABASE '${filePath.replace(/'/g, "''")}' AS ${GRADES_ALIAS}`);
+  await withImportConnection({ db, filePath, alias: GRADES_ALIAS, guard }, async (txn) => {
+    const verifyStartedAt = Date.now();
+    const integrity = await txn.getAllAsync<{ quick_check: string }>(`PRAGMA ${GRADES_ALIAS}.quick_check`);
+    if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
+      throw new Error(
+        `snapshot grades bootstrap: quick_check failed: ${integrity.map((row) => row.quick_check).join('; ')}`,
+      );
+    }
 
-        const integrity = await txn.getAllAsync<{ quick_check: string }>(`PRAGMA ${GRADES_ALIAS}.quick_check`);
-        if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
-          throw new Error(
-            `snapshot grades bootstrap: quick_check failed: ${integrity.map((row) => row.quick_check).join('; ')}`,
-          );
-        }
+    // Verified against the ONE-ELEMENT grades list. The client's
+    // whole-layout SNAPSHOT_TABLES is untouched, which is what keeps this
+    // change invisible to every pre-change artifact still on the CDN.
+    const snapshotMeta = await verifySnapshotMeta(txn, GRADES_ALIAS, GRADES_SNAPSHOT_TABLES);
+    canSupplement = params.snapshotSupplement?.artifactBuiltAt === snapshotMeta.builtAt;
+    gradeColumns = await sharedColumns(txn, GRADES_TABLE, onSchemaDrift, snapshotMeta.schemaVersion, GRADES_ALIAS);
 
-        // Verified against the ONE-ELEMENT grades list. The client's
-        // whole-layout SNAPSHOT_TABLES is untouched, which is what keeps this
-        // change invisible to every pre-change artifact still on the CDN.
-        const snapshotMeta = await verifySnapshotMeta(txn, GRADES_ALIAS, GRADES_SNAPSHOT_TABLES);
-        canSupplement = params.snapshotSupplement?.artifactBuiltAt === snapshotMeta.builtAt;
-        gradeColumns = await sharedColumns(txn, GRADES_TABLE, onSchemaDrift, snapshotMeta.schemaVersion, GRADES_ALIAS);
+    assertImportMayContinue(guard);
 
-        assertImportMayContinue(guard);
-
-        await applyBusyTimeout(txn);
-        // Select the watermark of the rows the batches below will import:
-        // the ARTIFACT's rows, under the same scope filter (mirroring
-        // scopedWatermarks' artifact-side reads for climbs/stats). Two wrong
-        // alternatives, both a permanent silent gap because the strict `>` delta
-        // never revisits anything at-or-below the stamp:
-        //  - the artifact's snapshot_meta watermark could stamp past a row the
-        //    scope filter excluded (its climb outside this scope);
-        //  - main.board_climb_grades could stamp past rows this scope NEVER
-        //    received — the table is shared across scopes, so a sibling scope's
-        //    earlier crawl (e.g. kilter:1:7 synced for months when kilter:1:10 is
-        //    added) leaves rows for shared climbs with cursors far beyond this
-        //    artifact, and stamping there skips every grade row computed since
-        //    the artifact was built for climbs exclusive to THIS scope.
-        const watermarkRow = await txn.getFirstAsync<{ cursor_at: string; sync_seq: number | string }>(
-          `SELECT ${GRADES_CURSOR_COLUMN} AS cursor_at, sync_seq
+    await applyBusyTimeout(txn);
+    // Select the watermark of the rows the batches below will import:
+    // the ARTIFACT's rows, under the same scope filter (mirroring
+    // scopedWatermarks' artifact-side reads for climbs/stats). Two wrong
+    // alternatives, both a permanent silent gap because the strict `>` delta
+    // never revisits anything at-or-below the stamp:
+    //  - the artifact's snapshot_meta watermark could stamp past a row the
+    //    scope filter excluded (its climb outside this scope);
+    //  - main.board_climb_grades could stamp past rows this scope NEVER
+    //    received — the table is shared across scopes, so a sibling scope's
+    //    earlier crawl (e.g. kilter:1:7 synced for months when kilter:1:10 is
+    //    added) leaves rows for shared climbs with cursors far beyond this
+    //    artifact, and stamping there skips every grade row computed since
+    //    the artifact was built for climbs exclusive to THIS scope.
+    const watermarkRow = await txn.getFirstAsync<{ cursor_at: string; sync_seq: number | string }>(
+      `SELECT ${GRADES_CURSOR_COLUMN} AS cursor_at, sync_seq
          FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
          WHERE ${importFilter.sql}
          ORDER BY ${GRADES_CURSOR_COLUMN} DESC, sync_seq DESC
          LIMIT 1`,
-          importFilter.params,
-        );
-        watermark = watermarkRow
-          ? { updatedAt: String(watermarkRow.cursor_at), syncSeq: String(watermarkRow.sync_seq) }
-          : EPOCH_WATERMARK;
+      importFilter.params,
+    );
+    watermark = watermarkRow
+      ? { updatedAt: String(watermarkRow.cursor_at), syncSeq: String(watermarkRow.sync_seq) }
+      : EPOCH_WATERMARK;
 
-        await applyBulkImportPragmas(txn);
-        gradesVerifyMs = Date.now() - verifyStartedAt;
-      } catch (preTransactionError) {
-        await txn.execAsync('BEGIN').catch(() => {});
-        throw preTransactionError;
-      }
+    await applyBulkImportPragmas(txn);
+    gradesVerifyMs = Date.now() - verifyStartedAt;
 
-      // Same restore-BEGIN discipline as bootstrapScopeFromSnapshot's row loop,
-      // and needed for the same reason: this function now COMMITs its own
-      // transaction (so `gradesLockMs` covers the COMMIT) and hands the wrapper a
-      // fresh empty one. That opens a window the pre-#4310 shape did not have —
-      // a throw from the trailing `BEGIN` would meet expo's unconditional
-      // ROLLBACK with no transaction active, and "cannot rollback - no
-      // transaction is active" would MASK the real error the caller dispatches
-      // on (SnapshotWipedError vs a counted grades failure). The `.catch` covers
-      // the case where the throw happened while the exclusive transaction was
-      // still open.
-      try {
-        const runExclusive = async (write: () => Promise<void>): Promise<void> => {
-          const { heldMs } = await runSnapshotTransaction({ db, txn, site: 'snapshot-grades', guard, sleep }, write);
-          gradesLockMs = Math.max(gradesLockMs, heldMs);
-        };
-        assertSafeColumns(gradeColumns);
-        if (gradeColumns.length === 0) {
-          throw new Error('snapshot grades bootstrap: no shared board_climb_grades columns');
-        }
-        const columnList = gradeColumns.join(', ');
+    const runExclusive = async (write: () => Promise<void>): Promise<void> => {
+      const { heldMs } = await runSnapshotTransaction({ db, txn, site: 'snapshot-grades', guard, sleep }, write);
+      gradesLockMs = Math.max(gradesLockMs, heldMs);
+    };
+    assertSafeColumns(gradeColumns);
+    if (gradeColumns.length === 0) {
+      throw new Error('snapshot grades bootstrap: no shared board_climb_grades columns');
+    }
+    const columnList = gradeColumns.join(', ');
 
-        let cursor: StatsKey = STATS_KEYSET_START;
-        let batches = 0;
-        for (;;) {
-          const keyset = `${importFilter.sql} AND (g.climb_uuid, g.angle) > (?, ?)`;
-          const keysetParams = [...importFilter.params, cursor.climb_uuid, cursor.angle];
-          const probe = `SELECT g.climb_uuid, g.angle FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
+    let cursor: StatsKey = STATS_KEYSET_START;
+    let batches = 0;
+    for (;;) {
+      const keyset = `${importFilter.sql} AND (g.climb_uuid, g.angle) > (?, ?)`;
+      const keysetParams = [...importFilter.params, cursor.climb_uuid, cursor.angle];
+      const probe = `SELECT g.climb_uuid, g.angle FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
             WHERE ${keyset} ORDER BY g.climb_uuid, g.angle LIMIT 1 OFFSET ?`;
-          const remaining = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, 0]);
-          if (!remaining) {
-            break;
-          }
-          const boundary = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, batchRows - 1]);
-          await runExclusive(async () => {
-            const inserted = await txn.runAsync(
-              `INSERT OR REPLACE INTO main.${GRADES_TABLE} (${columnList})
+      const remaining = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, 0]);
+      if (!remaining) {
+        break;
+      }
+      const boundary = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, rowsForNextBatch(batchRows) - 1]);
+      await runExclusive(async () => {
+        const inserted = await txn.runAsync(
+          `INSERT OR REPLACE INTO main.${GRADES_TABLE} (${columnList})
                SELECT ${gradeColumns.map((column) => `g.${column}`).join(', ')}
                FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
                WHERE ${keyset}${boundary ? ' AND (g.climb_uuid, g.angle) <= (?, ?)' : ''}
                  ${boardHidesWithdrawnClimbs(scope.boardType) ? withdrawnSnapshotReferenceGuard('g') : ''}`,
-              [...keysetParams, ...(boundary ? [boundary.climb_uuid, boundary.angle] : [])],
-            );
-            rowsImported += inserted.changes;
-          });
-          batches += 1;
-          try {
-            onBatch?.({ rowsImported, batches });
-          } catch {
-            /* Progress never fails an import. */
-          }
-          if (!boundary) {
-            break;
-          }
-          cursor = boundary;
-        }
-
-        assertImportMayContinue(guard);
-
-        // Stamp only after every batch committed. A partial import safely replays.
-        await runExclusive(async () => {
-          if (!watermark) {
-            throw new Error('snapshot grades bootstrap: missing watermark');
-          }
-          const resolveCheckpoint = (verifiedWatermark: SyncCheckpoint) => {
-            if (params.replayFromEpoch) {
-              if (canSupplement && params.snapshotSupplement) {
-                return snapshotSupplementCheckpoint(
-                  verifiedWatermark,
-                  params.snapshotSupplement.climbWatermark,
-                  params.snapshotSupplement.viewerUserId,
-                );
-              }
-              return EPOCH_WATERMARK;
-            }
-            return verifiedWatermark;
-          };
-          const checkpoint = resolveCheckpoint(watermark);
-          await setCheckpoint(txn, getCheckpointKey(GRADES_TABLE, scopeKey), checkpoint);
-          await markSchemaRefreshComplete(txn, GRADES_TABLE, scopeKey, checkpoint);
-        });
-        await txn.execAsync('BEGIN');
-      } catch (gradesImportError) {
-        await txn.execAsync('BEGIN').catch(() => {});
-        throw gradesImportError;
+          [...keysetParams, ...(boundary ? [boundary.climb_uuid, boundary.angle] : [])],
+        );
+        rowsImported += inserted.changes;
+      });
+      batches += 1;
+      try {
+        onBatch?.({ rowsImported, batches });
+      } catch {
+        /* Progress never fails an import. */
       }
+      if (!boundary) {
+        break;
+      }
+      cursor = boundary;
+    }
+
+    assertImportMayContinue(guard);
+
+    // Stamp only after every batch committed. A partial import safely replays.
+    await runExclusive(async () => {
+      if (!watermark) {
+        throw new Error('snapshot grades bootstrap: missing watermark');
+      }
+      const resolveCheckpoint = (verifiedWatermark: SyncCheckpoint) => {
+        if (params.replayFromEpoch) {
+          if (canSupplement && params.snapshotSupplement) {
+            return snapshotSupplementCheckpoint(
+              verifiedWatermark,
+              params.snapshotSupplement.climbWatermark,
+              params.snapshotSupplement.viewerUserId,
+            );
+          }
+          return EPOCH_WATERMARK;
+        }
+        return verifiedWatermark;
+      };
+      const checkpoint = resolveCheckpoint(watermark);
+      await setCheckpoint(txn, getCheckpointKey(GRADES_TABLE, scopeKey), checkpoint);
+      await markSchemaRefreshComplete(txn, GRADES_TABLE, scopeKey, checkpoint);
     });
-  } finally {
-    await db.execAsync(`DETACH DATABASE ${GRADES_ALIAS}`).catch(() => {});
-  }
+  });
 
   if (!watermark) {
     throw new Error('snapshot grades bootstrap: transaction completed without a watermark');

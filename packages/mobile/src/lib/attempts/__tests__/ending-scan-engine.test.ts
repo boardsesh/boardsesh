@@ -166,6 +166,20 @@ describe('the check of how videos end', () => {
     expect(endingScan.state().run?.status).toBe('stopped');
   });
 
+  it('goes on after a pause as the same run, and reads no checked video again', async () => {
+    native.reviewEnding.mockResolvedValueOnce(SEND);
+    held();
+    endingScan.look(archive, { clips });
+    void endingScan.start();
+    await vi.waitFor(() => expect(checkedIds()).toEqual(['a', 'b']));
+    const { id } = endingScan.state().run!;
+    endingScan.setAside();
+    expect(endingScan.state().run).toMatchObject({ id, status: 'set-aside', checked: 1, likely: 1 });
+    await endingScan.start();
+    expect(endingScan.state().run).toMatchObject({ id, status: 'done', checked: 2, likely: 1 });
+    expect(checkedIds()).toEqual(['a', 'b', 'b']);
+  });
+
   it('asks the open review before it starts', async () => {
     endingScan.look(archive, { clips });
     const detach = endingScan.guard(() => true);
