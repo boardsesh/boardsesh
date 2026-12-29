@@ -34,8 +34,6 @@ export type MatchInputs = MatcherSources & {
   filed: ReadonlyMap<string, FiledLog> | undefined;
   /** The logs on hand are complete from here on. */
   since: number;
-  /** True while names can still arrive. */
-  loading?: boolean;
 };
 
 export type MatchResult = {
@@ -105,7 +103,14 @@ export function buildMatcher({ ticks, displays, session }: MatcherSources, now =
 /** Matches and suggested labels from a matcher that is already built, for a caller that keeps it. */
 export function applyMatcher(
   match: ReturnType<typeof createReviewMatcher>,
-  { filed, since, loading }: Pick<MatchInputs, 'filed' | 'since' | 'loading'>,
+  {
+    filed,
+    since,
+    loading,
+  }: Pick<MatchInputs, 'filed' | 'since'> & {
+    /** True while names can still arrive. A caller of `loadMatchInputs` has waited for them. */
+    loading?: boolean;
+  },
   clips: readonly ReviewClip[],
 ): MatchResult {
   const found = match(clips);

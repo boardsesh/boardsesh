@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BoardPresenceClient } from '@boardsesh/board-presence-react';
 import type { VideoTick } from '../../../db/queries/video-ticks-local';
-import { loadMatchInputs, matchClips, type LogFeedPage, type MatchInputReaders } from '../match-inputs';
+import type { NamedLog } from '../log-names';
+import {
+  loadMatchInputs,
+  loggedSince,
+  matchClips,
+  mergeTicks,
+  type LogFeedPage,
+  type MatchInputReaders,
+} from '../match-inputs';
 import { readWallDisplays, wallRetentionMs, wallSnapshot } from '../match-wall';
 import type { ReviewClip } from '../review';
 import { backfillWallHistory } from '../wall-backfill';
@@ -134,9 +142,8 @@ describe('loading match inputs', () => {
   });
 
   it('names a log whose board is not on the phone, by its session', async () => {
-    const readSessionLogNames = vi.fn(
-      async () => [{ uuid: 'tick', boardType: 'kilter', climbUuid: 'tall', climbName: 'Named', layoutId: 8 }] as never,
-    );
+    const named: NamedLog = { uuid: 'tick', boardType: 'kilter', climbUuid: 'tall', climbName: 'Named', layoutId: 8 };
+    const readSessionLogNames = vi.fn(async () => [named]);
     const { matches } = await load({
       readLocalTicks: async () => [tick({ climbName: null, layoutId: null })],
       readSessionLogNames,
@@ -201,6 +208,96 @@ describe('loading match inputs', () => {
     );
     expect(inputs).toBeNull();
   });
+
+  it('hands nothing on when the account goes while the names are on their way', async () => {
+    let current = true;
+    const inputs = await loadMatchInputs(
+      readers({
+        isCurrent: () => current,
+        readLocalTicks: async () => [tick({ climbName: null })],
+        readSessionLogNames: async () => {
+          current = false;
+          return [];
+        },
+      }),
+    );
+    expect(inputs).toBeNull();
+  });
+});
+
+describe('a read that fails', () => {
+  const refuse = async (): Promise<never> => {
+    throw new Error('Read failed');
+  };
+  const oldest = tick().climbedAt;
+
+  it('goes by the newest logs when the phone logbook cannot be read', async () => {
+    const { inputs } = await load({ readLocalTicks: refuse, readFeedPages: async () => [page([tick()], true)] });
+    expect(inputs.ticks.map(({ uuid }) => uuid)).toEqual(['tick']);
+    expect(inputs.since).toBe(Date.parse(oldest));
+  });
+
+  it('keeps the phone logbook when the newest logs cannot be read', async () => {
+    const { inputs } = await load({ readLocalTicks: async () => [tick()], readFeedPages: refuse });
+    expect(inputs.ticks.map(({ uuid }) => uuid)).toEqual(['tick']);
+    expect(inputs.since).toBe(-Infinity);
+  });
+
+  it('matches from the logs when the wall displays cannot be read', async () => {
+    const { inputs, matches } = await load({ readLocalTicks: async () => [tick()], readDisplays: refuse });
+    expect(inputs.displays).toEqual([]);
+    expect(matches.get(clips[0].id)?.suggested?.project.tickUuid).toBe('tick');
+  });
+
+  it('keeps the names that did arrive when another session cannot be named', async () => {
+    const nameless = tick({ climbName: null });
+    const other = tick({ uuid: 'other', climbName: null, sessionId: 'refused' });
+    const named: NamedLog = { uuid: 'tick', boardType: 'kilter', climbUuid: 'tall', climbName: 'Named', layoutId: 8 };
+    const { inputs } = await load({
+      readLocalTicks: async () => [nameless, other],
+      readSessionLogNames: async (sessionId) => (sessionId === 'refused' ? refuse() : [named]),
+    });
+    expect(inputs.ticks.map(({ climbName }) => climbName)).toEqual(['Named', null]);
+  });
+});
+
+describe('merging the phone logbook with the newest logs', () => {
+  const remote = tick({ climbName: 'Server name', layoutId: 1, sessionId: 'server' });
+  const merged = (local: VideoTick) => mergeTicks([local], [page([remote])], new Set())[0];
+
+  it('keeps the name, layout and session the phone has', () => {
+    expect(merged(tick({ climbName: 'Phone name', layoutId: 2, sessionId: 'phone' }))).toMatchObject({
+      climbName: 'Phone name',
+      layoutId: 2,
+      sessionId: 'phone',
+    });
+  });
+
+  it('fills the ones the phone lacks from the server', () => {
+    expect(merged(tick({ climbName: null, layoutId: null, sessionId: null }))).toMatchObject({
+      climbName: 'Server name',
+      layoutId: 1,
+      sessionId: 'server',
+    });
+  });
+});
+
+describe('how far back the logs are complete', () => {
+  const at = (climbedAt: string) => tick({ climbedAt });
+  const early = '2026-01-01T10:00:00.000Z';
+  const late = '2026-02-01T10:00:00.000Z';
+
+  it('is the oldest log across all pages while there are more', () => {
+    expect(loggedSince(null, [page([at(early)], true), page([at(late)], true)])).toBe(Date.parse(early));
+  });
+
+  it('is unbounded once the last page is on hand', () => {
+    expect(loggedSince(null, [page([at(late)], true), page([at(early)])])).toBe(-Infinity);
+  });
+
+  it('skips a log with no readable time', () => {
+    expect(loggedSince(null, [page([at('not a date'), at(late)], true)])).toBe(Date.parse(late));
+  });
 });
 
 describe('wall backfill', () => {
@@ -228,6 +325,27 @@ describe('wall backfill', () => {
     expect(wallSnapshot(archive).read()).toHaveLength(1);
     await backfillWallHistory(archive, request([{ extensions: { code: 'NOT_FOUND' } }]));
     expect(wallSnapshot(archive).read()).toHaveLength(0);
+  });
+
+  it.each([
+    ['answer', async () => ({ entries: [led] })],
+    [
+      'refusal',
+      async () => {
+        throw [{ extensions: { code: 'NOT_FOUND' } }];
+      },
+    ],
+  ])('ignores an %s that arrives after the account is gone', async (_kind, answer) => {
+    const seeded = readWallDisplays(board, [{ ...led, climbUuid: 'earlier' }], now);
+    let current = true;
+    const archive = { current: () => current };
+    wallSnapshot(archive).add(seeded, now);
+    const fetchHistoryPage = vi.fn(() => {
+      current = false;
+      return answer();
+    });
+    await backfillWallHistory(archive, { client: client(fetchHistoryPage), boardId: 12, board });
+    expect(wallSnapshot(archive).read()).toEqual(seeded);
   });
 
   it('ignores an answer that arrives after it was cancelled', async () => {

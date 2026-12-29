@@ -3,7 +3,7 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import type { Archive } from './archive';
 import { readWallDisplays, wallSnapshot } from './match-wall';
 
-type Request = {
+type BackfillTarget = {
   client: BoardPresenceClient;
   boardId: number;
   board: Pick<UserBoard, 'boardId' | 'uuid' | 'boardType' | 'layoutId' | 'angle'>;
@@ -15,7 +15,7 @@ type Request = {
  */
 export async function backfillWallHistory(
   login: Pick<Archive, 'current'>,
-  { client, boardId, board }: Request,
+  { client, boardId, board }: BackfillTarget,
   isCancelled: () => boolean = () => false,
 ): Promise<void> {
   if (!client.fetchHistoryPage || !login.current()) {
