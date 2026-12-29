@@ -3,7 +3,6 @@ import { vi } from 'vitest';
 import type { VideoTick } from '../../../../db/queries/video-ticks-local';
 import type { OpenVideo, VideoOpening } from '../../../../../modules/video-intake/src/library-contract';
 import { subscribeArchive } from '../../changes';
-import type { ReadScan } from '../../check-questions/types';
 import { files, here, library, phone } from '../../__tests__/linked-archive';
 import { linked } from '../../__tests__/linked-phone';
 import type { Archive } from '../../archive';
@@ -162,16 +161,14 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     room: 1e9,
     onlyInCloud: new Set<string>(),
     network: 'free' as CloudNetwork,
-    /** What the check of the endings reads now, and what it found. */
-    beingRead: new Set<string>(),
-    scan: undefined as ReadScan | undefined,
+    /** Saved videos with a post that is made ready or on its way. */
+    posting: new Set<string>(),
   };
   const readTicks = vi.fn(async () => app.ticks);
   const listeners = {
     library: new Set<() => void>(),
     front: new Set<() => void>(),
     network: new Set<() => void>(),
-    scan: new Set<() => void>(),
   };
   const listenTo = (those: Set<() => void>) => (listener: () => void) => {
     those.add(listener);
@@ -200,14 +197,14 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     access: async () => 'all',
     giveAccess: null,
     reopen: null,
+    check: null,
     cloud: (archive) => cloudOf(archive).downloads,
     match: {
       isOffline: () => app.isOffline,
       readLocalTicks: readTicks,
       readSessionLogNames: async () => [],
     },
-    isBeingRead: (id) => app.beingRead.has(id),
-    sendCheck: { subscribe: listenTo(listeners.scan), read: () => ({ readScan: app.scan }) },
+    isPosting: (id) => app.posting.has(id),
     ...over,
   };
   const rows = (sql: string) =>
@@ -232,7 +229,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
       rows('SELECT payload FROM clips')
         .map(({ payload }) => readClip(JSON.parse(String(payload))))
         .sort((left, right) => left.recordedAt - right.recordedAt),
-    storedFilings: () => rows('SELECT * FROM import_run_filed ORDER BY rowid'),
+    storedFilings: () => rows('SELECT * FROM import_filings ORDER BY rowid'),
     storedRuns: () => rows('SELECT * FROM import_runs'),
     storedVideos: () => rows('SELECT * FROM import_run_videos ORDER BY place'),
     /** Nothing in memory is left. The database is. */

@@ -1,13 +1,14 @@
 import { notifyArchive } from '../changes';
 import { editReview, type ReviewClip } from '../review';
-import { fileSure } from './auto-file';
+import { catchUp, fileSure, matchAgain } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
 import { climbersWord } from './judge';
-import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
 import type { RunRecord } from './run-record';
-import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
+import { SendCheck } from './send-check';
+import { idsOf, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
+import { rejudge, relook } from './verdict';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
 function showCloud(record: RunRecord, cloud: CloudWatch) {
@@ -22,9 +23,7 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
   const others = questions.filter(({ about }) => about !== 'mobile-data');
   const question: PipelineQuestion[] = held ? [{ about: 'mobile-data', count: held }] : [];
   record.show({ questions: [...others, ...question] });
-  if (!isWorking(phase) && phase !== 'stopped') {
-    record.end();
-  }
+  record.endIfDone();
 }
 
 async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>) {
@@ -74,6 +73,8 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
   });
   if (written.size) {
     notifyArchive();
+  }
+  if (written.size && outcome) {
     record.replaceVideos(
       record.now.videos.map((one) =>
         one.clipId !== null && written.has(one.clipId) ? { ...one, provenance: 'user' } : one,
@@ -82,11 +83,40 @@ async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { cli
   }
 }
 
+/** Hands the videos to the check of the endings, and waits for what an earlier one found. It never fails the match. */
+async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean): Promise<SendCheck | null> {
+  if (!ports.check) {
+    return null;
+  }
+  const takeTap = () => record.takeTap();
+  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, takeTap, () => {
+    if (!record.isRetired) {
+      rejudge(record);
+      record.endIfDone();
+      // A video can be filed now, or another one in its place.
+      void catchUp(record, ports);
+    }
+  }));
+  if (!(await relook(record, isOurs))) {
+    return null;
+  }
+  await check.prepare();
+  return check;
+}
+
+/** `match` was made without something that is here by now. */
+export function canKnowMore({ archive, now }: RunRecord, ports: PipelinePorts) {
+  const { isReduced, isOffline } = now;
+  const isHere = (!isReduced || bridgeFor(archive) !== null) && (!isOffline || !ports.match.isOffline());
+  return (isReduced || isOffline) && isHere;
+}
+
 /** What a run does once nothing is copied any more. Called again whenever more came in or can be known. */
 export async function finishRun(record: RunRecord, ports: PipelinePorts, from: 'cloud' | 'matching') {
   const isOurs = record.takeTurn();
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
+  let check: SendCheck | null = null;
   try {
     if (landed.size && from === 'cloud') {
       await fetchFromCloud(record, ports, landed);
@@ -97,24 +127,22 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (landed.size) {
       record.enter('matching');
       record.count('matching', { done: 0, total: landed.size });
-      const { session, now } = record;
       // Nothing is filed by what was known before.
       record.judge = null;
-      const inReview = new Set([...landed].filter((id) => !record.isFiled(id)));
-      if (now.preset) {
-        await applyPreset(record, landed, now.preset);
-      }
-      const found = now.preset
-        ? { judge: climbersWord, match: null, isReduced: false, isOffline: false }
-        : await matchRun({ archive, ports: ports.match, ids: inReview, session, isWanted: isOurs });
-      if (!isOurs() || !found) {
+      if (record.now.preset) {
+        await applyPreset(record, landed, record.now.preset);
+        record.judge = climbersWord;
+      } else if (!(await matchAgain(record, ports, isOurs))) {
         return;
       }
-      const { judge, match, isReduced, isOffline } = found;
-      record.judge = judge;
-      record.show({ isReduced, isOffline, ...(match && { match }) });
-      if (judge) {
-        await fileSure(record, ports);
+      record.filings.tryAllAgain();
+      check = record.now.preset ? null : await prepareCheck(record, ports, isOurs).catch(() => null);
+      // Never without what is known about them already: a reading can speak against the logbook.
+      if (!isOurs() || !(await relook(record, isOurs))) {
+        return;
+      }
+      if (record.judge) {
+        await fileSure(record, ports, isOurs);
       }
       if (!isOurs()) {
         return;
@@ -126,6 +154,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       return;
     }
     // The videos are in the library all the same, and wait there for a climb.
+    record.judge = null;
     const needLook = new Set([...landed].filter((id) => !record.isFiled(id)));
     const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
@@ -133,10 +162,22 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
   if (record.cloud) {
     showCloud(record, record.cloud);
   }
+  if (check?.hasLeft()) {
+    record.enter('checking');
+    await check.follow();
+    if (!isOurs()) {
+      return;
+    }
+    // Whatever waited for a reading that didn't come.
+    await catchUp(record, ports);
+    if (!isOurs()) {
+      return;
+    }
+  }
   record.end();
-  const { isReduced, isOffline } = record.now;
-  const canBeKnown = (!isReduced || bridgeFor(archive) !== null) && (!isOffline || !ports.match.isOffline());
-  if ((isReduced || isOffline) && landed.size && canBeKnown) {
+  // An answer can have come while it matched.
+  void catchUp(record, ports);
+  if (landed.size && canKnowMore(record, ports)) {
     // What was missing came while this was being matched without it.
     void finishRun(record, ports, 'matching');
   }

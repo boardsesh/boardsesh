@@ -31,18 +31,24 @@ export type Reading = {
   bystander: boolean;
   hint?: Ending;
   opening?: VideoTrim;
+  /** They took the suggested trim, or undid it. Missing until they answer. */
+  isTrimUsed?: boolean;
 };
 export type Readings = ReadonlyMap<string, Reading>;
 export type Outcomes = ReadonlyMap<string, OutcomeSuggestion>;
 /** The labelled videos that Suggest trims was asked to check as well, each with the version it had then. */
 export type Requested = ReadonlyMap<string, number | undefined>;
 
-function scannable(clip: ReviewClip) {
+/** A check could read this video now. */
+export function scannable(clip: ReviewClip) {
   return (
     !clip.missing &&
     (!clip.link || (clip.link === 'here' && !!clip.sourceRevision && !!attemptStorage?.reviewOpenEnding))
   );
 }
+
+/** The cut this reading suggests, if it has one. */
+export const suggestedTrim = ({ hint, opening }: Pick<Reading, 'hint' | 'opening'>) => hint?.trim ?? opening;
 
 // An edit in Photos can keep the same inbox ID. Only show results for the version we saw.
 export function currentReadings(clips: readonly ReviewClip[], readings: Readings) {
@@ -184,6 +190,20 @@ export function viewScan({ clips, readings, outcomes, isRunning, requested }: Sc
   };
 }
 export type ScanView = ReturnType<typeof viewScan>;
+
+/**
+ * The same about the videos of an import, in the order they are read. Without those that the climber answered. Nobody
+ * tapped for this check, so a video that could not be read isn't tried again by itself.
+ */
+export function viewImportScan(
+  known: Pick<ScanInputs, 'clips' | 'readings' | 'outcomes'>,
+  last: ReadonlySet<string>,
+): ScanView {
+  const view = viewScan({ ...known, isRunning: true });
+  const left = view.remaining.filter(({ id }) => !view.checked.skipped.has(id));
+  const remaining = [...left.filter(({ id }) => !last.has(id)), ...left.filter(({ id }) => last.has(id))];
+  return { ...view, remaining, done: view.targets.length - remaining.length };
+}
 
 /** A pause while this video was read, or before it was. No new evidence about this version: keep the verified replay
  * and any earlier bystander warning through another tap while still hot, or after the app left mid-read and could not

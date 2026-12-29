@@ -103,12 +103,13 @@ export class Archive {
     }
   }
 
-  close() {
+  /** `lastWork` runs after everything that was asked before, and must not reject. */
+  close(lastWork?: () => Promise<void>) {
     this.retired = true;
     this.sync?.stop();
     this.links.close();
     this.album.close();
-    return this.tail.then(this.closeConnection);
+    return this.tail.then(lastWork).then(this.closeConnection);
   }
 
   run<T>(task: () => Promise<T>): Promise<T> {

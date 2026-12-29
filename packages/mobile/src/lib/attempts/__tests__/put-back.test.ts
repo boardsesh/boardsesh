@@ -93,14 +93,25 @@ describe('who decided', () => {
     expect(await sendOf(world)).toMatchObject({ isSendUnconfirmed: true });
   });
 
-  it.each([
-    ['say it is the send', { outcome: 'send' as const }],
-    ['post it', { postId: 'post' }],
-  ])('is the climber from when they %s', async (_, patch) => {
+  it('is the climber from when they say it is the send', async () => {
     const world = await filed();
-    await world.archive.update(world.id, patch);
+    expect((await world.catalog.byIds([world.id]))[0].checkFinishBeforePost).toBe(true);
+    await world.archive.update(world.id, { outcome: 'send' });
     expect((await world.catalog.byIds([world.id]))[0].filedBy).toEqual({ climb: 'log', label: 'user' });
     expect(await sendOf(world)).not.toHaveProperty('isSendUnconfirmed');
+    expect((await world.catalog.byIds([world.id]))[0].checkFinishBeforePost).toBeUndefined();
+  });
+
+  it('is nobody yet when it only has a post', async () => {
+    const world = await filed();
+    await world.archive.update(world.id, { postId: 'post' });
+    expect((await world.catalog.byIds([world.id]))[0].filedBy).toEqual({ climb: 'log', label: 'auto' });
+  });
+
+  it('asks for no look before a post once it is an attempt', async () => {
+    const world = await filed();
+    await world.archive.update(world.id, { outcome: 'try' });
+    expect((await world.catalog.byIds([world.id]))[0].checkFinishBeforePost).toBeUndefined();
   });
 
   it('does not change with a trim', async () => {

@@ -3,6 +3,7 @@ import { aPhone, filmed, linking, minute, settle, tick } from './pipeline-phone'
 import { drawer } from '../../check-questions/__tests__/random-import';
 import { stopImport } from '../../import-job';
 import { pushBridge } from '../bridge';
+import { RunRecord } from '../run-record';
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
@@ -15,18 +16,23 @@ afterEach(() => {
   stopImport();
   pushBridge(null);
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const statuses = ['send', 'flash', 'attempt'] as const;
 
 // In parts, so that none of them comes near the time limit on a busy machine.
-it.each([1, 26, 51, 76, 101, 126])(
+const all = { filings: 0, sends: 0, asked: 0 };
+it.each(Array.from({ length: 15 }, (_, part) => 1 + part * 10))(
   'never becomes sure of more by filing some of what is sure, from seed %i',
   async (from) => {
-    let filings = 0;
-    let sends = 0;
-    let asked = 0;
-    for (let seed = from; seed < from + 25; seed += 1) {
+    /** The check of the endings still has to read these. */
+    const held = new Set<string>();
+    const canFile = RunRecord.prototype.canFile;
+    vi.spyOn(RunRecord.prototype, 'canFile').mockImplementation(function (this: RunRecord, id) {
+      return !held.has(id) && canFile.call(this, id);
+    });
+    for (let seed = from; seed < from + 10; seed += 1) {
       const draw = drawer(seed);
       const world = await aPhone();
       const logs = Array.from({ length: 1 + draw(4) }, (_, index) => {
@@ -47,18 +53,16 @@ it.each([1, 26, 51, 76, 101, 126])(
       }
       const known = new Set(world.saved().map(({ id }) => id));
       const [names, filmedAt] = some('now', 2 + draw(6));
-      await world.pipeline.start(
-        linking(names, { filmedAt, onLinked: (ids) => ids.forEach((id) => world.app.beingRead.add(id)) }),
-      );
+      await world.pipeline.start(linking(names, { filmedAt, onLinked: (ids) => ids.forEach((id) => held.add(id)) }));
       await settle();
       const sure = new Set(world.run()?.match?.sure);
-      asked += world.run()?.match?.needLook.size ?? 0;
+      all.asked += world.run()?.match?.needLook.size ?? 0;
       expect(world.saved()).toHaveLength(known.size);
-      while (world.app.beingRead.size) {
+      while (held.size) {
         // The check lets go of any of them, in any order.
-        const free = [...world.app.beingRead].filter(() => draw(2));
-        free.forEach((id) => world.app.beingRead.delete(id));
-        await world.tell('scan');
+        const free = [...held].filter(() => draw(2));
+        free.forEach((id) => held.delete(id));
+        await world.tell('library');
         const saved = world.saved().filter(({ id }) => !known.has(id));
         expect(
           saved.filter(({ id }) => !sure.has(id)),
@@ -68,11 +72,14 @@ it.each([1, 26, 51, 76, 101, 126])(
       }
       const saved = world.saved().filter(({ id }) => !known.has(id));
       expect(new Set(saved.map(({ id }) => id)), 'seed ' + seed).toEqual(sure);
-      filings += saved.length;
-      sends += saved.filter(({ outcome }) => outcome === 'send').length;
+      all.filings += saved.length;
+      all.sends += saved.filter(({ outcome }) => outcome === 'send').length;
     }
-    expect(filings).toBeGreaterThan(8);
-    expect(sends).toBeGreaterThan(0);
-    expect(asked).toBeGreaterThan(20);
   },
 );
+
+it('had something to file and something to ask about', () => {
+  expect(all.filings).toBeGreaterThan(50);
+  expect(all.sends).toBeGreaterThan(5);
+  expect(all.asked).toBeGreaterThan(120);
+});

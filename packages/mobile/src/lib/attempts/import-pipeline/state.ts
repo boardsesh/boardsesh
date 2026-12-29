@@ -5,13 +5,17 @@ import type { CheckContext } from '../check-questions/types';
 import type { Provenance } from '../filed-by';
 import type { LinkAnswer, LinkQuestion } from '../link-picked';
 import type { MatchResult } from '../match-inputs';
+import type { Ending } from '../review-groups';
 import type { ReviewSession } from '../review-session';
 import type { AttemptProject } from '../types';
 import { noContext } from './judge';
 
 /** What one import goes through, in this order. A phase without anything to do is skipped. */
-export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching'] as const;
+export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching', 'checking'] as const;
 export type WorkPhase = (typeof workPhases)[number];
+/** The ones that this phone has. `canCheck`: it can look at how a video ends, which only iOS can. */
+export const phasesOf = (canCheck: boolean): readonly WorkPhase[] =>
+  canCheck ? workPhases : workPhases.filter((phase) => phase !== 'checking');
 /**
  * - `waiting`: everything that can be done is done. `waitingFor` says what it needs.
  * - `ready`: every video that came in has a climb and a label that nothing contradicts, and is filed.
@@ -21,7 +25,11 @@ export type WorkPhase = (typeof workPhases)[number];
 export const runPhases = [...workPhases, 'waiting', 'ready', 'needs-look', 'failed', 'stopped'] as const;
 export type RunPhase = (typeof runPhases)[number];
 
-export const isWorking = (phase: RunPhase) => workPhases.some((one) => one === phase);
+/**
+ * It has to be left alone until it is through. Not while it checks: that can take many minutes and only refines the
+ * match, so a question can be answered then, and another import can be picked.
+ */
+export const isWorking = (phase: RunPhase) => phase !== 'checking' && workPhases.some((one) => one === phase);
 /** Nobody else brings in videos then. A run that matches or waits is in nobody's way, and can last for days. */
 export const isBringingIn = (phase: RunPhase) => isWorking(phase) && phase !== 'matching';
 
@@ -62,8 +70,11 @@ export type PipelineAnswer =
   | { about: 'photos-access'; answer: 'give-access' | 'leave' }
   | { about: 'copies'; answer: 'copy' | 'leave' };
 
-/** Every video goes on this climb, so nothing is matched. */
-export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' };
+/**
+ * Every video goes on this climb, so nothing is matched. `outcome` is only what the climber said themselves: without
+ * it each video is asked about.
+ */
+export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' | null };
 
 export type RunMatch = MatchResult & {
   /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */
@@ -84,6 +95,29 @@ export const unmatched = (found: Pick<RunMatch, 'isLogbookKnown' | 'sure' | 'nee
   context: noContext,
   ...found,
 });
+
+export type VideoCheck = 'waiting' | 'reading' | 'checked' | 'skipped';
+/** The check of how the videos end. It only gives hints, and suggests trims that stay suggestions. */
+export type ImportCheck = {
+  /**
+   * Why nothing is read now:
+   * - `away`: it only starts with the app in front.
+   * - `cooling`: the phone is too hot. It tries again by itself.
+   * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
+   * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
+   */
+  hold: 'away' | 'cooling' | 'busy' | 'low-power' | null;
+  /** By their ids in the library. Without those that the climber answered. */
+  videos: ReadonlyMap<string, VideoCheck>;
+  /** What it found, next to what the logbook says. */
+  hints: ReadonlyMap<string, Ending>;
+  /**
+   * The logbook alone makes these sure, and a reading speaks against that. They are in `match.needLook` and not in
+   * `match.sure`, also when they were sure in an earlier snapshot. A later reading or the climber's answer takes them
+   * out again. Without the videos that left the review.
+   */
+  withdrawn: ReadonlySet<string>;
+};
 export type PhaseCount = { done: number; total: number };
 export type CountedPhase = Exclude<WorkPhase, 'picking'>;
 
@@ -91,9 +125,9 @@ export type FilingCounts = {
   /** In Your videos without a tap, and not taken back. */
   autoFiled: number;
   undone: number;
-  /** What the climber has to look at: `match.needLook`. */
+  /** What the climber has to look at: `match.needLook`, and what was filed and is in doubt since. */
   needsLook: number;
-  /** Sure, and held back while the check of how videos end reads it. */
+  /** Sure, and not filed yet because the check of how videos end still has to read it. */
   beingRead: number;
 };
 export const nothingFiled: FilingCounts = { autoFiled: 0, undone: 0, needsLook: 0, beingRead: 0 };
@@ -110,9 +144,12 @@ export type ImportRun = {
   copies: ForcedCopies;
   /** Open questions, which hold nothing else up. */
   questions: readonly PipelineQuestion[];
-  /** Only while `phase` is `waiting`. `send-check`: it reads a sure video, which is filed right after. */
+  /** Only while `phase` is `waiting`. `send-check`: a check that this run did not ask for reads a sure video. */
   waitingFor: 'answer' | 'logbook' | 'send-check' | null;
+  /** From the logbook first. `sure` and `needLook` change with what the check finds. */
   match: RunMatch | null;
+  /** Null before it is known what there is to check, with a `preset`, and on a phone without the check. */
+  check: ImportCheck | null;
   /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
   isReduced: boolean;
   /**
@@ -146,6 +183,7 @@ export const noProgress: ImportRun['progress'] = {
   copying: none,
   'fetching-cloud': none,
   matching: none,
+  checking: none,
 };
 
 export const idsOf = (videos: readonly RunVideo[], state: RunVideoState): string[] =>
@@ -180,5 +218,5 @@ export function endOf({ videos, questions, match, filing }: ImportRun): Pick<Imp
     return { phase: 'failed', waitingFor: null };
   }
   const isShort = countOf(videos, 'landed', 'repeat') < videos.length;
-  return { phase: isShort || match?.needLook.size ? 'needs-look' : 'ready', waitingFor: null };
+  return { phase: isShort || filing.needsLook ? 'needs-look' : 'ready', waitingFor: null };
 }

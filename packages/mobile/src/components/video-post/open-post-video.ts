@@ -33,6 +33,8 @@ export type VideoDraft = {
     hold?: () => () => void;
     /** For a file of ours: whether it is still there. */
     isHere?: () => boolean;
+    /** False once it left the library, such as after Undo of an import. Then nothing of it goes up. */
+    isSaved?: () => Promise<boolean>;
     /** For the next time, on the private video itself. Null takes the one it has off. */
     saveCrop: (crop: ClipCrop | null) => void;
     /** With the log the video went on, when the phone knows which. */

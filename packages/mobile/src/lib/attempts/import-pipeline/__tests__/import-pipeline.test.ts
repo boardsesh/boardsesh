@@ -230,6 +230,16 @@ describe('a climb that is known before', () => {
     expect(world.storedVideos()).toMatchObject([{ provenance: 'user' }, { provenance: 'user' }]);
   });
 
+  it('leaves the result open when they gave none', async () => {
+    const world = await aPhone();
+    await world.pipeline.start(linking(['one']), { preset: { climb, outcome: null } });
+    await settle();
+    expect(world.saved()).toEqual([]);
+    expect(await world.archive.reviewClips()).toMatchObject([{ outcome: null, project: { climbUuid: 'mine' } }]);
+    expect(world.storedVideos()).toMatchObject([{ provenance: null }]);
+    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
+  });
+
   it('is not for videos that were chosen before the app was ended', async () => {
     const world = await aPhone();
     const { intake, land } = copies(1, { isRecovered: true });

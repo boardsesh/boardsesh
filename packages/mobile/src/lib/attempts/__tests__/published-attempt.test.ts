@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../archive';
 import type { Attempt } from '../types';
 
@@ -6,6 +6,8 @@ const phone = vi.hoisted(() => ({
   attempts: [] as unknown[],
   pages: [] as number[],
   edits: [] as unknown[],
+  /** As it is in the library. */
+  payload: null as object | null,
   isTheirs: true,
   isSignedIn: true,
 }));
@@ -14,6 +16,7 @@ const archive = {
   change: async (ids: readonly string[], work: (id: string) => Promise<void>) => {
     await Promise.all(ids.map(work));
   },
+  catalog: { find: async () => phone.payload && { payload: JSON.stringify(phone.payload) } },
   edit: async (...edit: unknown[]) => void phone.edits.push(edit),
   list: async ({ limit, offset }: { limit: number; offset: number }) => {
     phone.pages.push(offset);
@@ -31,7 +34,14 @@ const LOG = { uuid: 'log-2', angle: 45, isMirror: true };
 const attempt = (id: string, changes: Partial<Attempt> = {}) => ({ id, tickUuid: 'log-1', postId: null, ...changes });
 
 beforeEach(() => {
-  Object.assign(phone, { attempts: [], pages: [], edits: [], isTheirs: true, isSignedIn: true });
+  Object.assign(phone, {
+    attempts: [],
+    pages: [],
+    edits: [],
+    payload: { outcome: 'send' },
+    isTheirs: true,
+    isSignedIn: true,
+  });
 });
 
 it('keeps what was posted of an attempt, and files it under the log it went on', async () => {
@@ -65,6 +75,38 @@ it('finds it by the new id of its post too, and gives it that one', async () => 
   await movePublishedAttempt('post', CLIMB, LOG);
   postFates.renamed(['before']);
   expect(phone.edits).toEqual([['1', expect.objectContaining({ postId: 'post', tickUuid: 'log-2' })]]);
+});
+
+it('has nothing to note for one that left the library meanwhile, and does not try again', async () => {
+  phone.payload = null;
+  await markPublished(archive, attempt('1'), 'post', LOG);
+  expect([phone.edits, postLinks.ids()]).toEqual([[], []]);
+});
+
+describe('a send that was filed on timing alone', () => {
+  const auto = { outcome: 'send', filedBy: { climb: 'log', label: 'auto' } };
+
+  it.each([
+    ['is theirs once they posted it from the page that asks', { checkFinishBeforePost: true as const }, auto, true],
+    ['stays unseen when no page asked', {}, auto, false],
+    ['stays unseen when its post moves', { checkFinishBeforePost: true as const, postId: 'post' }, auto, false],
+    [
+      'is left alone when it is an attempt by now',
+      { checkFinishBeforePost: true as const },
+      { ...auto, outcome: 'try' },
+      false,
+    ],
+    [
+      'is left alone when another iPhone check asked',
+      { checkFinishBeforePost: true as const },
+      { outcome: 'send' },
+      false,
+    ],
+  ])('%s', async (_, changes, payload, isTheirs) => {
+    phone.payload = payload;
+    await markPublished(archive, attempt('1', changes), 'post', null);
+    expect(phone.edits).toEqual([['1', { postId: 'post', ...(isTheirs && { outcome: 'send' }) }]]);
+  });
 });
 
 it('changes nothing without such an attempt, without an archive, or after they signed out', async () => {

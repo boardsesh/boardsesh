@@ -12,6 +12,7 @@ import { connectEndingScan, endingScanRecord } from '../ending-scan';
 const run = (patch: Partial<EndingScanRun> = {}): EndingScanRun => ({
   id: '1',
   owner: 'alex',
+  asker: 'review',
   status: 'running',
   checked: 3,
   total: 12,

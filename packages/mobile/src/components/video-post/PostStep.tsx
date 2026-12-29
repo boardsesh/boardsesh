@@ -49,7 +49,7 @@ type PostStepProps = {
   onBack?: ((edit: VideoEdit, isChanged: boolean) => void) | null;
   /** Leaving also throws away what they changed for another one of several. */
   hasOtherChanges?: boolean;
-  /** Why it needs a look before it goes up, for one of several. */
+  /** Why it needs a look before it goes up. */
   look?: string | null;
   isPosting: boolean;
   problem: string | null;

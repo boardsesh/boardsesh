@@ -94,7 +94,8 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
     }
     // What goes up is what they saw. An edit in their photos takes a new look at the trim.
     const check = async () => {
-      if (archive?.linked && !(await archive.linked.isSame())) {
+      const isGone = archive?.isSaved && !(await archive.isSaved());
+      if (isGone || (archive?.linked && !(await archive.linked.isSame()))) {
         throw new VideoChanged();
       }
     };
@@ -155,6 +156,7 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
     clipMs,
     bytes,
     uri,
+    ...(archive && { attemptId: archive.attempt.id }),
     run,
     saved() {
       const uuid = saved?.uuid ?? null;

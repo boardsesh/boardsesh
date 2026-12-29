@@ -1,4 +1,5 @@
 import type { Archive } from '../archive';
+import type { ClipRow } from '../catalog';
 import type { CheckText } from '../check-questions/types';
 import { isClimbers, readFiledBy, weakest, type FiledBy } from '../filed-by';
 import { putBack, putBackRefusal, readReviewRecord, type PutBackRefusal, type ReviewRecord } from '../put-back';
@@ -9,8 +10,8 @@ import { loginOf } from './login-mark';
 /** Undo is offered for this long, unless a new import takes the place of the run first. */
 export const undoableMs = 7 * 24 * 60 * 60_000;
 
-/** What a run did with one of its videos. */
-export type Filing = { by: FiledBy; isUndone: boolean };
+/** What a run did with one of its videos. `isDoubted`: a reading of how it ends came in later, and speaks against the label. */
+export type Filing = { by: FiledBy; isUndone: boolean; isDoubted: boolean };
 export type Filings = ReadonlyMap<string, Filing>;
 
 export type FiledVideo = {
@@ -21,7 +22,11 @@ export type FiledVideo = {
   by: FiledBy;
   /** Why it went there. A key in the `video` namespace, and the time of the log in ms for the screen to format. */
   reason: CheckText;
-  /** Why Undo can't take it back any more. Null while it can. */
+  /** A check of how it ends spoke against the label since. It stays filed, and `doubtReason` says what was seen. */
+  doubt: boolean;
+  /** A key in the `video` namespace. */
+  doubtReason: CheckText | null;
+  /** Why Undo can't take it back now. Null while it can. */
   refusal: PutBackRefusal | null;
 };
 /** `not-filed`: this import never filed it, it was taken back already, or it is too long ago. */
@@ -38,10 +43,11 @@ type FiledRow = {
   filedAt: number;
   review: string;
   payload: string;
+  isDoubted: number;
 };
 
 /** Of this sign-in, and not too long ago. */
-const ofLogin = `FROM import_run_filed AS filed JOIN import_runs AS runs ON runs.id=filed.run
+const ofLogin = `FROM import_filings AS filed JOIN import_runs AS runs ON runs.id=filed.run
   WHERE runs.login=? AND filed.filedAt>? AND filed.undoneAt IS NULL`;
 const loginNow = (archive: Archive) => [loginOf(archive), Date.now() - undoableMs];
 
@@ -54,6 +60,16 @@ const isAsJudged = (now: ReviewRecord, clip: ReviewClip) =>
   now.durationMs === clip.durationMs &&
   !!now.isTurn === !!clip.needsConfirmation &&
   !!now.isPutBack === !!clip.isPutBack;
+
+/** Nothing about it changed that filing goes by. */
+export const sameReview = (one: ReviewClip, other: ReviewClip) =>
+  one.outcome === other.outcome &&
+  textOf(one.project) === textOf(other.project) &&
+  one.filmedMs === other.filmedMs &&
+  one.durationMs === other.durationMs &&
+  one.sourceRevision === other.sourceRevision &&
+  one.link === other.link &&
+  one.missing === other.missing;
 
 export type SureVideo = { clip: ReviewClip; save: ReviewSave; by: FiledBy; loggedAt: number | null };
 
@@ -90,7 +106,7 @@ export async function fileVideo(
         throw new Error('Not filed');
       }
       await db.runAsync(
-        `INSERT OR REPLACE INTO import_run_filed(run,id,climb,label,loggedAt,filedAt,review,payload)
+        `INSERT OR REPLACE INTO import_filings(run,id,climb,label,loggedAt,filedAt,review,payload)
          VALUES (?,?,?,?,?,?,?,?)`,
         [run, id, by.climb, by.label, loggedAt, Date.now(), JSON.stringify(before), payload],
       );
@@ -103,33 +119,35 @@ export async function fileVideo(
 /** For a run that is taken up again. */
 export async function readFilings(archive: Archive, run: string): Promise<Filings> {
   const rows = await archive.run(() =>
-    archive.catalog.db.getAllAsync<{ id: string; climb: string; label: string; undoneAt: number | null }>(
-      'SELECT id,climb,label,undoneAt FROM import_run_filed WHERE run=?',
-      [run],
-    ),
+    archive.catalog.db.getAllAsync<
+      Pick<FiledRow, 'id' | 'climb' | 'label' | 'isDoubted'> & { undoneAt: number | null }
+    >('SELECT id,climb,label,undoneAt,isDoubted FROM import_filings WHERE run=?', [run]),
   );
   return new Map(
-    rows.flatMap(({ id, climb, label, undoneAt }) => {
+    rows.flatMap(({ id, climb, label, undoneAt, isDoubted }) => {
       const by = readFiledBy({ climb, label });
-      return by ? [[id, { by, isUndone: undoneAt !== null }] as const] : [];
+      return by ? [[id, { by, isUndone: undoneAt !== null, isDoubted: !!isDoubted }] as const] : [];
     }),
   );
 }
 
 /** What was filed without a tap, in the order it was filmed. Not what the climber answered, or deleted since. */
-export function listFiled(archive: Archive): Promise<FiledVideo[]> {
+export function listFiled(archive: Archive, isPosting: (id: string) => boolean): Promise<FiledVideo[]> {
   const { catalog } = archive;
   return archive.run(async () => {
     const rows = await catalog.db.getAllAsync<FiledRow>(`SELECT filed.* ${ofLogin}`, loginNow(archive));
     const videos: (FiledVideo & { filmedMs: number })[] = [];
-    for (const { id, climb, label, loggedAt, filedAt, review, payload } of rows) {
+    for (const { id, climb, label, loggedAt, filedAt, review, payload, isDoubted } of rows) {
       const by = readFiledBy({ climb, label });
       const row = by && !isClimbers(by) ? await catalog.find(id) : null;
-      const refusal = putBackRefusal(row, { before: JSON.parse(review) as ReviewRecord, payload });
+      const filed = { before: JSON.parse(review) as ReviewRecord, payload };
+      const refusal = putBackRefusal(row, filed, isPosting(id));
       if (!by || !row || loggedAt === null || refusal === 'deleted') {
         continue;
       }
       const clip = readClip(JSON.parse(row.payload));
+      // Whatever they said about it since settles that.
+      const doubt = !!isDoubted && clip.filedBy?.label !== 'user';
       videos.push({
         id,
         filedAt,
@@ -137,7 +155,9 @@ export function listFiled(archive: Archive): Promise<FiledVideo[]> {
         outcome: clip.outcome,
         by,
         reason: { key: 'bulk.logged', times: { time: loggedAt } },
-        refusal,
+        doubt,
+        doubtReason: doubt ? { key: clip.outcome === 'send' ? 'bulk.checkFinish' : 'bulk.possibleSend' } : null,
+        refusal: refusal === 'stored' && canTakeOut(archive, row) ? null : refusal,
         filmedMs: clip.recordedAt,
       });
     }
@@ -147,26 +167,74 @@ export function listFiled(archive: Archive): Promise<FiledVideo[]> {
   });
 }
 
+const excluded = (id: string) => 'exclude:' + id;
+/** The movie is on this phone, and the storage that has the other copy is connected. */
+const canTakeOut = ({ sync }: Archive, { state }: ClipRow) => !!sync?.enabled && state === 'ready';
+
+type Undoing = { filed: FiledRow; before: ReviewRecord; refusal: PutBackRefusal | null };
+async function findFiled(archive: Archive, id: string, isPosting: (id: string) => boolean): Promise<Undoing | null> {
+  const { catalog } = archive;
+  const sql = `SELECT filed.* ${ofLogin} AND filed.id=?`;
+  const filed = await catalog.db.getFirstAsync<FiledRow>(sql, [...loginNow(archive), id]);
+  if (!filed) {
+    return null;
+  }
+  const before = JSON.parse(filed.review) as ReviewRecord;
+  const row = await catalog.find(id);
+  return { filed, before, refusal: putBackRefusal(row, { before, payload: filed.payload }, isPosting(id)) };
+}
+
+/**
+ * Takes the copy out of their personal storage, the way "remove from storage" does. That also keeps it out from then
+ * on, which nobody asked for here. The answer lets it in again, for when it is saved once more or stays filed after all.
+ */
+async function takeOutOfStorage(archive: Archive, id: string): Promise<() => Promise<void>> {
+  const { catalog, sync } = archive;
+  const { row, wasExcluded } = await archive.run(async () => ({
+    row: await catalog.find(id),
+    wasExcluded: (await catalog.setting(excluded(id))) !== undefined,
+  }));
+  if (sync && row && canTakeOut(archive, row)) {
+    // A removal that failed halfway leaves its digest, so Undo refuses and the next sync puts the copy back.
+    await sync.removeRemote(id).catch(() => {});
+  }
+  return async () => {
+    if (!wasExcluded) {
+      await archive
+        .run(() => catalog.db.runAsync('DELETE FROM preferences WHERE key=?', [excluded(id)]))
+        .catch(() => {});
+      sync?.schedule();
+    }
+  };
+}
+
 /** All of it in one transaction, or nothing. It never rejects. */
-export async function undoFiling(archive: Archive, id: string): Promise<UndoResult> {
+export async function undoFiling(
+  archive: Archive,
+  id: string,
+  isPosting: (id: string) => boolean,
+): Promise<UndoResult> {
   const { db } = archive.catalog;
   let reason: UndoRefusal = 'failed';
+  let letInAgain: (() => Promise<void>) | null = null;
   try {
+    const found = await archive.run(() => findFiled(archive, id, isPosting));
+    if (found?.refusal === 'stored') {
+      letInAgain = await takeOutOfStorage(archive, id);
+    }
     await archive.run(() =>
       archive.transaction(async () => {
-        const filed = await db.getFirstAsync<FiledRow>(`SELECT filed.* ${ofLogin} AND filed.id=?`, [
-          ...loginNow(archive),
-          id,
-        ]);
-        const refusal = filed
-          ? await putBack(archive, { before: JSON.parse(filed.review) as ReviewRecord, payload: filed.payload })
-          : 'not-filed';
+        const { filed, before } = (await findFiled(archive, id, isPosting)) ?? {};
+        const refusal =
+          filed && before
+            ? await putBack(archive, { before, payload: filed.payload }, isPosting(id))
+            : ('not-filed' as const);
         if (!filed || refusal) {
           reason = refusal ?? 'not-filed';
           throw new Error('Refused');
         }
         const { run } = filed;
-        await db.runAsync('UPDATE import_run_filed SET undoneAt=? WHERE run=? AND id=?', [Date.now(), run, id]);
+        await db.runAsync('UPDATE import_filings SET undoneAt=? WHERE run=? AND id=?', [Date.now(), run, id]);
         await db.runAsync('UPDATE import_run_videos SET provenance=NULL WHERE run=? AND clip=?', [run, id]);
         // Something needs a look again, also when the app is closed before the run hears of it.
         await db.runAsync("UPDATE import_runs SET phase='needs-look' WHERE id=? AND phase='ready'", [run]);
@@ -175,5 +243,7 @@ export async function undoFiling(archive: Archive, id: string): Promise<UndoResu
     return { isUndone: true };
   } catch {
     return { isUndone: false, reason };
+  } finally {
+    await letInAgain?.();
   }
 }

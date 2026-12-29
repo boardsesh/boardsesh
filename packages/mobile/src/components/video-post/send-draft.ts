@@ -51,6 +51,7 @@ export function sendDraft(
     edit: sendEdit(attempt),
     current: () => archive.current(),
     hold: () => archive.films.hold(),
+    isSaved: async () => (await archive.run(() => archive.catalog.byIds([attempt.id]))).length > 0,
     saveCrop: (kept) => void saveCrop(kept).catch(() => {}),
     ...(!attempt.link && { isHere: () => archive.uri(attempt.id) === uri }),
     ...(attempt.isKept && {

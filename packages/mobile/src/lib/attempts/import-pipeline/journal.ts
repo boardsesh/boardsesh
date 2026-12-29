@@ -1,14 +1,19 @@
 import type { Archive } from '../archive';
 import type { CatalogDb } from '../catalog';
+import { newPass } from '../check-questions/queue';
+import type { CheckPass } from '../check-questions/types';
 import { provenances } from '../filed-by';
 import { intakeProblems, type ImportProblem } from '../import-job-state';
 import { readProject } from '../types';
 import { undoableMs } from './filings';
 import { loginMark, loginOf } from './login-mark';
+import { readPass, writePass } from './pass-words';
 import { copyCauses, runPhases, videoStates, type ClimbPreset, type ImportRun, type RunVideo } from './state';
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
-export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'>;
+export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'> & {
+  pass: CheckPass;
+};
 type RunRow = {
   id: string;
   startedAt: number;
@@ -16,6 +21,7 @@ type RunRow = {
   picked: number;
   sessionId: string | null;
   preset: string | null;
+  pass: string | null;
 };
 type VideoRow = {
   clip: string | null;
@@ -36,10 +42,10 @@ function readPreset(words: string | null): ClimbPreset | null {
     return null;
   }
   const { climb, outcome } = JSON.parse(words) as Partial<ClimbPreset>;
-  if (outcome !== 'send' && outcome !== 'try') {
+  if (outcome && outcome !== 'send' && outcome !== 'try') {
     throw new Error('Invalid preset');
   }
-  return { climb: readProject(climb), outcome };
+  return { climb: readProject(climb), outcome: outcome ?? null };
 }
 
 const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: RunVideo) => [
@@ -72,7 +78,7 @@ export async function dropOldRuns(archive: Pick<Archive, 'run' | 'catalog' | 'ke
   try {
     await archive.run(async () => {
       await archive.catalog.db.runAsync('DELETE FROM import_runs WHERE login IS NOT ?', [loginOf(archive)]);
-      await archive.catalog.db.runAsync('DELETE FROM import_run_filed WHERE filedAt<?', [Date.now() - undoableMs]);
+      await archive.catalog.db.runAsync('DELETE FROM import_filings WHERE filedAt<?', [Date.now() - undoableMs]);
     });
   } catch {
     // The next start tries again, and nobody reads it meanwhile.
@@ -118,6 +124,24 @@ export class RunJournal {
     });
   }
 
+  pass(runId: string, pass: CheckPass) {
+    return this.write(async (db) => {
+      await db.runAsync('INSERT OR REPLACE INTO import_run_pass(run,pass) SELECT id,? FROM import_runs WHERE id=?', [
+        writePass(pass),
+        runId,
+      ]);
+    });
+  }
+
+  doubt(runId: string, ids: readonly string[]) {
+    return this.write(async (db) => {
+      await db.runAsync(
+        'UPDATE import_filings SET isDoubted=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))',
+        [runId, JSON.stringify(ids)],
+      );
+    });
+  }
+
   /** The one that just landed or failed. */
   video(runId: string, place: number, video: RunVideo) {
     return this.write(async (db) => {
@@ -139,7 +163,9 @@ export class RunJournal {
     try {
       return await archive.run(async () => {
         const row = await db.getFirstAsync<RunRow>(
-          'SELECT id,startedAt,phase,picked,sessionId,preset FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1',
+          `SELECT id,startedAt,phase,picked,sessionId,preset,
+             (SELECT pass FROM import_run_pass WHERE run=import_runs.id) AS pass
+           FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1`,
           [login],
         );
         const phase = row && known(runPhases, row.phase);
@@ -158,6 +184,7 @@ export class RunJournal {
           picked,
           sessionId,
           preset: readPreset(row.preset),
+          pass: row.pass === null ? newPass : readPass(row.pass),
           videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({
             clipId: clip,
             assetId: asset,

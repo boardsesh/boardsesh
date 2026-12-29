@@ -60,7 +60,7 @@ describe('filing without a tap', () => {
     });
     // Whatever happens next, they are filed once.
     const before = [world.saved(), world.storedFilings()];
-    for (const what of ['library', 'front', 'scan', 'network'] as const) {
+    for (const what of ['library', 'front', 'network'] as const) {
       await world.tell(what);
     }
     expect([world.saved(), world.storedFilings()]).toEqual(before);
@@ -73,7 +73,7 @@ describe('filing without a tap', () => {
     const run = db.runAsync.bind(db);
     let isKilled = false;
     const kill = vi.spyOn(db, 'runAsync').mockImplementation((sql, params) => {
-      isKilled ||= sql.includes('INTO import_run_filed') && world.storedFilings().length === 1;
+      isKilled ||= sql.includes('INTO import_filings') && world.storedFilings().length === 1;
       return isKilled ? Promise.reject(new Error('killed')) : run(sql, params);
     });
     await world.pipeline.start(linking(['one', 'two', 'three']));
@@ -93,21 +93,28 @@ describe('filing without a tap', () => {
     expect(await inReview(world)).toEqual([]);
   });
 
-  it('files nothing once the import was stopped, or the flag went off', async () => {
+  it('files nothing once the flag went off', async () => {
     let isOn = true;
     const world = await aPhone({ isOn: () => isOn });
-    world.app.ticks = [tick()];
-    await world.pipeline.start(linking(['one', 'two'], { onLinked: (ids) => world.app.beingRead.add(ids[1]) }));
+    // Two takes of one send log, which their answer settles.
+    world.app.ticks = [tick({ status: 'send' })];
+    await world.pipeline.start(linking(['one', 'two']));
     await settle();
-    expect(world.saved()).toHaveLength(1);
-    world.app.beingRead.clear();
     isOn = false;
-    await world.tell('scan');
-    expect(world.saved()).toHaveLength(1);
-    isOn = true;
+    await world.archive.updateReview([(await inReview(world))[1]], { project: onTall, outcome: 'send' });
+    await settle();
+    expect(world.saved()).toEqual([]);
+  });
+
+  it('files nothing any more once the import was stopped', async () => {
+    const world = await aPhone();
+    world.app.ticks = [tick({ status: 'send' })];
+    await world.pipeline.start(linking(['one', 'two']));
+    await settle();
     world.pipeline.stop();
-    await world.tell('scan');
-    expect(world.saved()).toHaveLength(1);
+    await world.archive.updateReview([(await inReview(world))[1]], { project: onTall, outcome: 'send' });
+    await settle();
+    expect(world.saved()).toEqual([]);
   });
 });
 
@@ -157,51 +164,6 @@ describe('a logbook that is not complete', () => {
     await nothingFiled(world);
     pushBridge(bridge(world.archive));
     await nowFiled(world);
-  });
-});
-
-describe('a video that the send check is reading', () => {
-  it('is passed over on its own, and filed once the check is through', async () => {
-    const world = await aPhone();
-    world.app.ticks = [tick()];
-    let read = '';
-    const onLinked = ([id]: string[]) => {
-      read = id;
-      world.app.beingRead.add(id);
-    };
-    await world.pipeline.start(linking(['one', 'two'], { onLinked }));
-    await settle();
-    expect(world.saved().map(({ id }) => id)).not.toContain(read);
-    expect([world.saved().length, await inReview(world)]).toEqual([1, [read]]);
-    expect(world.run()).toMatchObject({
-      phase: 'waiting',
-      waitingFor: 'send-check',
-      filing: { autoFiled: 1, needsLook: 0, beingRead: 1 },
-    });
-    world.app.beingRead.clear();
-    await world.tell('scan');
-    expect(world.saved()).toHaveLength(2);
-    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 2, beingRead: 0 } });
-  });
-
-  it('is asked about when the check speaks against the log', async () => {
-    const world = await aPhone();
-    world.app.ticks = [tick()];
-    let read = '';
-    await world.pipeline.start(
-      linking(['one'], {
-        onLinked: ([id]) => {
-          read = id;
-          world.app.beingRead.add(id);
-        },
-      }),
-    );
-    await settle();
-    world.app.scan = (_clips, defaults) => ({ defaults, hints: new Map([[read, { priority: 'check' }]]) });
-    world.app.beingRead.clear();
-    await world.tell('scan');
-    expect([world.saved(), await inReview(world)]).toEqual([[], [read]]);
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
   });
 });
 

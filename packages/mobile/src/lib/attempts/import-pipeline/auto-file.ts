@@ -1,72 +1,63 @@
 import { notifyArchive } from '../changes';
 import { isClimbers } from '../filed-by';
-import { acceptedReadings, type ReadClip } from '../review-groups';
+import { acceptedReadings } from '../review-groups';
 import { bridgeFor } from './bridge';
-import { fileVideo } from './filings';
-import { whoDecided, type Judged } from './judge';
+import { fileVideo, type SureVideo } from './filings';
+import { whoDecided } from './judge';
+import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
 import type { RunRecord } from './run-record';
-import { idsOf } from './state';
+import { idsOf, isWorking } from './state';
+import { rejudge, relook } from './verdict';
 
-const nothingDeleted: ReadonlySet<string> = new Set();
-
-/** The logbook was read in full, the run was not stopped, and the account is still there. */
-function mayFile({ archive, judge, isRetired }: RunRecord) {
-  return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || bridgeFor(archive) !== null);
+/** Still online with the app's providers there, the run was not stopped, and the account is still the same. */
+function mayFile({ archive, judge, isRetired }: RunRecord, ports: PipelinePorts) {
+  const canRead = () => bridgeFor(archive) !== null && !ports.match.isOffline();
+  return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || canRead());
 }
 
 /** Exactly what Save would file for it, and why. Null when it doesn't say which log it goes by. */
-function sureVideo(reading: ReadClip, { context }: Judged) {
+function sureVideo({ verdict }: RunRecord, id: string): SureVideo | null {
+  const reading = verdict?.sure.find(({ clip }) => clip.id === id);
+  const save = reading && acceptedReadings([reading]).get(id);
+  if (!verdict || !save) {
+    return null;
+  }
   const { clip, project } = reading;
-  const save = acceptedReadings([reading]).get(clip.id);
+  const { context } = verdict;
   const by = whoDecided(reading, context);
   const loggedAt = (project?.tickUuid && context.logs.get(project.tickUuid)?.at) || null;
-  return save && (loggedAt !== null || isClimbers(by)) ? { clip, save, by, loggedAt } : null;
+  return loggedAt !== null || isClimbers(by) ? { clip, save, by, loggedAt } : null;
 }
 
-/** Goes once through what is sure now, one small transaction per video. */
-async function fileOnce(record: RunRecord, ports: PipelinePorts) {
-  const { archive, judge } = record;
-  if (!judge) {
-    return;
-  }
-  const clips = await archive.reviewClips();
-  const filed = await archive.filedOutcomes();
-  if (!mayFile(record) || record.judge !== judge) {
-    return;
-  }
-  const deletedTicks = bridgeFor(archive)?.deletedTicks ?? nothingDeleted;
-  const { pass } = record;
-  const judged = judge.look(clips, { ...ports.sendCheck.read(archive, clips), pass, filed, deletedTicks });
-  const landed = new Set(idsOf(record.now.videos, 'landed'));
-  const mine = clips.filter(({ id }) => landed.has(id)).map(({ id }) => id);
-  const sure = new Map(
-    judged.sure.flatMap((reading) => (landed.has(reading.clip.id) ? [[reading.clip.id, reading]] : [])),
-  );
-  const beingRead = new Set<string>();
-  const show = () => record.judged(judged, { mine, sure: new Set(sure.keys()), beingRead: beingRead.size });
-  show();
+/**
+ * Files what is sure, one small transaction per video, and only ever adds. Only right after the logbook was read in
+ * full for it (`record.judge`): `catchUp` is for every other moment.
+ */
+export async function fileSure(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean) {
+  const { archive } = record;
   let hasFiled = false;
   try {
-    for (const [id, reading] of sure) {
+    for (const id of record.toFile()) {
       // Asked again when its turn comes. The check or the climber can be quicker.
-      const isWanted = () => mayFile(record) && record.judge === judge && record.pass === pass;
+      const isWanted = () => isOurs() && mayFile(record, ports) && record.canFile(id);
       if (!isWanted()) {
-        break;
+        continue;
       }
-      const video = sureVideo(reading, judged);
+      const video = sureVideo(record, id);
+      const clip = record.basis?.clips.find((one) => one.id === id);
       try {
-        if (video && (await fileVideo(archive, record.now.id, video, () => isWanted() && !ports.isBeingRead(id)))) {
-          record.filed(id, video.by);
+        if (video && (await fileVideo(archive, record.now.id, video, isWanted))) {
+          record.filed(video);
           hasFiled = true;
-        } else if (video && ports.isBeingRead(id)) {
-          beingRead.add(id);
-        } else if (!video) {
-          sure.delete(id);
+        } else if (!video && clip) {
+          record.filings.cannotFile(clip);
         }
       } catch {
         // It changed since, or its file is out of reach. The others still go.
-        sure.delete(id);
+        if (clip) {
+          record.filings.cannotFile(clip);
+        }
       }
     }
   } finally {
@@ -76,30 +67,67 @@ async function fileOnce(record: RunRecord, ports: PipelinePorts) {
       archive.sync?.schedule();
     }
   }
-  if (mayFile(record) && record.judge === judge) {
-    show();
+  if (isOurs() && record.judge) {
+    rejudge(record);
   }
 }
 
-async function fileAll(record: RunRecord, ports: PipelinePorts) {
+/** The logbook as it is now. False when it could not be read in full, or when this work was overtaken. */
+export async function matchAgain(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean): Promise<boolean> {
+  const { archive, session } = record;
+  const landed = idsOf(record.now.videos, 'landed');
+  const ids = new Set(landed.filter((id) => !record.isFiled(id)));
+  const found = await matchRun({ archive, ports: ports.match, ids, session, isWanted: isOurs });
+  if (!found || !isOurs()) {
+    return false;
+  }
+  const { judge, match, isReduced, isOffline } = found;
+  record.judge = judge;
+  record.show({ isReduced, isOffline, ...(match && { match }) });
+  return true;
+}
+
+/**
+ * Something was read, answered or changed after the match, so a video can be sure now. The logbook can be another one
+ * too, so it is read again before anything is filed, and only what is still sure then goes.
+ */
+async function lookOnce(record: RunRecord, ports: PipelinePorts) {
+  const isOurs = record.shareTurn();
+  // A run at work gets to it by itself.
+  if (record.isRetired || isWorking(record.now.phase) || !(await relook(record, isOurs))) {
+    return;
+  }
+  if (!ports.isOn() || !record.toFile().length) {
+    return;
+  }
+  if (record.judge?.usesLogbook && !((await matchAgain(record, ports, isOurs)) && (await relook(record, isOurs)))) {
+    return;
+  }
+  await fileSure(record, ports, isOurs);
+}
+
+async function lookUntilDone(record: RunRecord, ports: PipelinePorts) {
   // So that `filing` is set before any of this can end.
   await Promise.resolve();
   try {
-    while (record.isFilingOwed && mayFile(record)) {
+    while (record.isFilingOwed) {
       record.isFilingOwed = false;
-      await fileOnce(record, ports);
+      // What can't be read now is still there at the next change.
+      await lookOnce(record, ports).catch(() => {});
     }
   } finally {
     record.filing = null;
   }
+  record.endIfDone();
 }
 
 /**
- * Files what is sure by now, and only ever adds. Called again whenever something can have become sure. Never twice at
- * a time: a call that comes meanwhile has it look once more.
+ * The one way to look again at a run whose work is done, whatever changed: an answer, a video that left the review, a
+ * reading, the logbook, the signal. Files what is sure by now and says where the run stands. Never twice at a time: a
+ * call that comes meanwhile has it look once more.
  */
-export function fileSure(record: RunRecord, ports: PipelinePorts): Promise<void> {
+export function catchUp(record: RunRecord, ports: PipelinePorts): Promise<void> {
   record.isFilingOwed = true;
-  record.filing ??= fileAll(record, ports);
+  record.filing ??= lookUntilDone(record, ports);
   return record.filing;
 }

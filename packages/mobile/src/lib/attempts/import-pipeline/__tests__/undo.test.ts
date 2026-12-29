@@ -53,7 +53,7 @@ async function filedTwo() {
 }
 /** Whatever used to make the engine look again. */
 async function everythingMoves(world: World) {
-  for (const what of ['library', 'network', 'front', 'scan'] as const) {
+  for (const what of ['library', 'network', 'front'] as const) {
     await world.tell(what);
   }
 }
@@ -72,11 +72,15 @@ describe('what was filed for them', () => {
     expect(await world.pipeline.filedForYou()).toMatchObject(ids.map((id) => ({ ...listed, id })));
   });
 
-  it('is empty with the flag off', async () => {
-    const { world } = await filedTwo();
+  it('can be taken back after the flag went off', async () => {
+    const { world, ids } = await filedTwo();
     world.restart({ isOn: () => false });
+    expect((await world.pipeline.filedForYou()).map(({ id }) => id)).toEqual(ids);
+    expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: true });
+    expect(await world.pipeline.undoAll()).toEqual({ undone: [ids[1]], refused: [] });
+    expect([await reviewed(world), world.saved()]).toEqual([ids, []]);
+    vi.setSystemTime(Date.now() + undoableMs + 1);
     expect(await world.pipeline.filedForYou()).toEqual([]);
-    expect(await world.pipeline.undoAll()).toEqual({ undone: [], refused: [] });
   });
 });
 
@@ -183,9 +187,20 @@ describe('undo says no', () => {
     expect(world.saved()).toHaveLength(2);
   });
 
-  it('to one that is in their personal storage', async () => {
+  it('to one with a post that is made ready, for as long as that takes', async () => {
+    const { world, ids } = await filedTwo();
+    world.app.posting.add(ids[0]);
+    expect(await world.pipeline.filedForYou()).toMatchObject([{ refusal: 'posting' }, { refusal: null }]);
+    expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: false, reason: 'posting' });
+    expect(world.saved()).toHaveLength(2);
+    world.app.posting.clear();
+    expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: true });
+  });
+
+  it('to one that is in a personal storage that is not connected', async () => {
     const { world, ids } = await filedTwo();
     world.db.prepare("UPDATE clips SET digest='abc' WHERE id=?").run(ids[0]);
+    expect((await world.pipeline.filedForYou())[0].refusal).toBe('stored');
     expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: false, reason: 'stored' });
   });
 
@@ -213,7 +228,7 @@ describe('undo says no', () => {
     const broken = vi
       .spyOn(db, 'runAsync')
       .mockImplementation((sql, params) =>
-        sql.startsWith('UPDATE import_run_filed') ? Promise.reject(new Error('locked')) : run(sql, params),
+        sql.startsWith('UPDATE import_filings') ? Promise.reject(new Error('locked')) : run(sql, params),
       );
     expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: false, reason: 'failed' });
     broken.mockRestore();

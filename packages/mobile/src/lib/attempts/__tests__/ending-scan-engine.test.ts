@@ -58,6 +58,12 @@ function held() {
   return read;
 }
 
+/** The archive answered what it knows about them. Until then a check waits to begin. */
+async function lookAt(videos: ReviewClip[]) {
+  endingScan.look(archive, { clips: videos });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 let ends: ScanEnd[] = [];
 let stopHearing = () => {};
 beforeEach(() => {
@@ -79,7 +85,7 @@ describe('the check of how videos end', () => {
   it('starts only when asked, and counts as it goes', async () => {
     const first = held();
     const second = held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     expect(endingScan.state().run).toBeNull();
     const job = endingScan.start();
     expect(endingScan.state().run).toMatchObject({ owner: 'marco', status: 'running', checked: 0, total: 2 });
@@ -94,28 +100,9 @@ describe('the check of how videos end', () => {
     expect(checkedIds()).toEqual(['a', 'b']);
   });
 
-  it('says which video it has open, and none once it is through or stopped', async () => {
-    const open = () => ['a', 'b'].filter(endingScan.isBeingRead);
-    const first = held();
-    const second = held();
-    expect(open()).toEqual([]);
-    endingScan.look(archive, { clips });
-    const job = endingScan.start();
-    await vi.waitFor(() => expect(open()).toEqual(['a']));
-    first.resolve({});
-    await vi.waitFor(() => expect(open()).toEqual(['b']));
-    endingScan.stop();
-    expect(open()).toEqual([]);
-    second.resolve({});
-    await job;
-    held().resolve({});
-    await endingScan.start();
-    expect(open()).toEqual([]);
-  });
-
-  it('does not tell anyone about a look that changed nothing', () => {
+  it('does not tell anyone about a look that changed nothing', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     const heard = vi.fn();
     const detach = endingScan.subscribe(heard);
@@ -125,9 +112,9 @@ describe('the check of how videos end', () => {
     detach();
   });
 
-  it('goes on while a review that opens has not read its videos yet', () => {
+  it('goes on while a review that opens has not read its videos yet', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     endingScan.look(archive, null);
     expect(endingScan.isRunning(archive)).toBe(true);
@@ -137,7 +124,7 @@ describe('the check of how videos end', () => {
   it('stops from anywhere, and goes on as the same run with only what is left', async () => {
     const second = Promise.withResolvers<EndingReading>();
     native.reviewEnding.mockResolvedValueOnce({}).mockReturnValueOnce(second.promise);
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     const job = endingScan.start();
     await vi.waitFor(() => expect(native.reviewEnding).toHaveBeenCalledTimes(2));
     const { id } = endingScan.state().run!;
@@ -158,7 +145,7 @@ describe('the check of how videos end', () => {
     ['interrupted', { unavailable: 1 }],
   ] as const)('waits when a read comes back %s, and goes on from there', async (status, reading) => {
     native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce(reading);
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     await endingScan.start();
     expect(endingScan.state()).toMatchObject({ isRunning: false, run: { status, checked: 1, total: 2 } });
     expect(ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
@@ -167,17 +154,17 @@ describe('the check of how videos end', () => {
     expect(checkedIds()).toEqual(['a', 'b', 'b']);
   });
 
-  it('is interrupted when the app leaves and nothing keeps it running', () => {
+  it('is interrupted when the app leaves and nothing keeps it running', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     phone.go('background');
     expect(endingScan.state().run?.status).toBe('interrupted');
   });
 
-  it('is set aside for the player, and Stop ends that wait', () => {
+  it('is set aside for the player, and Stop ends that wait', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     endingScan.setAside();
     expect(endingScan.state().run?.status).toBe('set-aside');
@@ -186,7 +173,7 @@ describe('the check of how videos end', () => {
   });
 
   it('asks the open review before it starts', async () => {
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     const detach = endingScan.guard(() => true);
     await endingScan.start();
     expect(native.reviewEnding).not.toHaveBeenCalled();
@@ -195,9 +182,9 @@ describe('the check of how videos end', () => {
     expect(endingScan.state().run?.status).toBe('done');
   });
 
-  it('drops a stopped run once the climber answered the rest', () => {
+  it('drops a stopped run once the climber answered the rest', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     endingScan.stop();
     endingScan.look(archive, { clips: clips.map(({ id }) => clip(id, { outcome: 'send', missing: true })) });
@@ -205,7 +192,7 @@ describe('the check of how videos end', () => {
   });
 
   it('is a new run after one that finished', async () => {
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     await endingScan.start();
     const { id } = endingScan.state().run!;
     endingScan.look(archive, { clips: [...clips, clip('c')] });
@@ -215,7 +202,7 @@ describe('the check of how videos end', () => {
   });
 
   it('keeps what it found when its run is cleared', async () => {
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     await endingScan.start();
     endingScan.clearRun();
     expect(endingScan.state().run).toBeNull();
@@ -224,7 +211,7 @@ describe('the check of how videos end', () => {
 
   it('forgets everything when the account goes, with no word of what it found', async () => {
     const read = held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     const job = endingScan.start();
     isCurrent.mockReturnValue(false);
     notifyArchive();
@@ -235,9 +222,9 @@ describe('the check of how videos end', () => {
     expect(endingScan.state().readings.size).toBe(0);
   });
 
-  it('starts clean for another archive', () => {
+  it('starts clean for another archive', async () => {
     held();
-    endingScan.look(archive, { clips });
+    await lookAt(clips);
     void endingScan.start();
     const other = archiveOf('ida');
     endingScan.look(other, null);
@@ -249,9 +236,10 @@ describe('the check of how videos end', () => {
 describe('making room for the camera, a cut or an export', () => {
   const status = () => endingScan.state().run?.status;
   const wait = (ms = REST_AFTER_MS) => vi.advanceTimersByTimeAsync(ms);
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
     endingScan.look(archive, { clips });
+    await wait(0);
   });
 
   it('pauses and goes on by itself, as the same run, a moment after the last of them', async () => {

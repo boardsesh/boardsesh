@@ -42,7 +42,10 @@ function setup() {
     edit: update,
     change: async (ids: string[], apply: (id: string) => Promise<void>) => void (await Promise.all(ids.map(apply))),
     run: async (fn: () => Promise<Attempt[]>) => fn(),
-    catalog: { byIds: async ([id]: string[]) => [rows.get(id)] },
+    catalog: {
+      byIds: async ([id]: string[]) => [rows.get(id)],
+      find: async (id: string) => ({ payload: JSON.stringify(rows.get(id)) }),
+    },
     uri: (id: string) => 'source-' + id,
     films: { hold: () => letGo },
   } as unknown as Archive;

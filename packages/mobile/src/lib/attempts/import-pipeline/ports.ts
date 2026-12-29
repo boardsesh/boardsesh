@@ -1,9 +1,8 @@
 import type { LibraryAccess } from '../../../../modules/video-intake/src/library-contract';
 import type { Archive } from '../archive';
 import type { CloudDownloads } from '../cloud-downloads';
-import type { CheckContext } from '../check-questions/types';
-import type { ReviewClip } from '../review';
 import type { MatchPorts } from './match-run';
+import type { CheckPorts } from './send-check';
 import type { GiveAccess, ReopenAssets } from './state';
 
 /** Everything the pipeline asks of the app and the phone. */
@@ -27,11 +26,8 @@ export type PipelinePorts = {
     archive: Archive,
   ) => Pick<CloudDownloads, 'gather' | 'isGathering' | 'subscribe' | 'allowData' | 'cancelAll' | 'queue'>;
   match: MatchPorts;
-  /** The check of how videos end reads this one now. It is not filed before that is over. Cheap, and asked often. */
-  isBeingRead: (videoId: string) => boolean;
-  /** What that check found, which can speak against a log. */
-  sendCheck: {
-    read: (archive: Archive, clips: readonly ReviewClip[]) => Pick<CheckContext, 'readScan' | 'playbackLengths'>;
-    subscribe: (listener: () => void) => () => void;
-  };
+  /** A post of this saved video is made ready or goes up, so nobody may take it out of the library. */
+  isPosting: (videoId: string) => boolean;
+  /** Null on a phone that can't look at how a video ends. A run then goes from matching to its end. */
+  check: CheckPorts | null;
 };

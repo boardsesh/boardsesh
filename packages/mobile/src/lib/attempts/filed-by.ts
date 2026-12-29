@@ -27,22 +27,28 @@ export const weakest = ({ climb, label }: FiledBy): Provenance =>
   provenances.find((one) => one === climb || one === label) ?? 'auto';
 
 /**
- * What an edit makes of it: whoever says it, says it from then on, also when it stays the same. A post is a yes to the
- * send that it shows.
+ * A send that only the clock says is one. Somebody has to see how it ends before other people do, so a post of it goes
+ * by its own page (`needs-a-look.ts`).
+ */
+export const isUnseenSend = ({ outcome, filedBy }: { outcome: string; filedBy?: FiledBy }) =>
+  outcome === 'send' && filedBy !== undefined && filedBy.label !== 'user';
+
+/**
+ * What an edit makes of it: whoever says it, says it from then on, also when it stays the same. A post alone says
+ * nothing about the label: `published-attempt.ts` gives the outcome along when they checked it for the post.
  */
 export function filedByAfter(
   { filedBy }: { filedBy?: FiledBy },
-  { outcome, postId, climbUuid, tickUuid }: AttemptEdit & Partial<AttemptProject>,
+  { outcome, climbUuid, tickUuid }: AttemptEdit & Partial<AttemptProject>,
 ): { filedBy?: FiledBy } {
   if (!filedBy) {
     return {};
   }
   const isClimbGiven = climbUuid !== undefined || tickUuid !== undefined;
-  const isLabelGiven = outcome !== undefined || !!postId;
   return {
     filedBy: {
       climb: isClimbGiven ? 'user' : filedBy.climb,
-      label: isLabelGiven ? 'user' : filedBy.label,
+      label: outcome !== undefined ? 'user' : filedBy.label,
     },
   };
 }

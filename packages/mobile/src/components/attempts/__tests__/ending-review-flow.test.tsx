@@ -395,9 +395,7 @@ it('saves only ready results after a check and remembers the position in full-le
   let job: Promise<void> | undefined;
   act(() => {
     job = result.current.endings?.start();
-    result.current.finish();
   });
-  expect(finishReview).not.toHaveBeenCalled();
   await act(async () => {
     first.resolve({});
     await job;

@@ -4,11 +4,11 @@ import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
-import { fileSure } from './auto-file';
+import { catchUp } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
 import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
-import { finishRun } from './finish-run';
+import { canKnowMore, finishRun } from './finish-run';
 import { RunJournal } from './journal';
 import type { PipelinePorts } from './ports';
 import { canResume, planResume } from './resume-plan';
@@ -18,6 +18,7 @@ import {
   idsOf,
   isBringingIn,
   isWorking,
+  phasesOf,
   type ImportRun,
   type OpenPicked,
   type PipelineAnswer,
@@ -84,7 +85,7 @@ export function createImportPipeline(ports: PipelinePorts) {
   function halt(record: RunRecord) {
     record.cloud?.stop();
     record.retire();
-    record.enter('stopped', { questions: [], waitingFor: null });
+    record.enter('stopped', { questions: [], waitingFor: null, check: null });
   }
 
   /** Whatever it waited for can be here now. */
@@ -96,39 +97,34 @@ export function createImportPipeline(ports: PipelinePorts) {
       // Another login never sees it, not even that it was there. `ArchiveRuntime` drops its journal.
       live.retire();
       put(null);
-    } else if (live.now.waitingFor === 'logbook') {
+    } else if (
+      live.now.waitingFor === 'logbook' ||
+      (live.now.phase === 'checking' && live.now.match && canKnowMore(live, ports))
+    ) {
+      // The check goes on meanwhile.
       void carryOn(live, 'matching');
     } else {
-      void fileAgain(live);
+      void catchUp(live, ports);
     }
   };
 
-  /** An answer, or what the check of the endings found, can have settled a video that waits. */
-  async function fileAgain(record: RunRecord) {
-    const { match, filing, phase } = record.now;
-    const isWaiting = !!match && match.needLook.size + filing.beingRead > 0;
-    // A run at work gets to it by itself, and one that is filing looks once more.
-    if (record.isRetired || !ports.isOn() || !(record.filing || (isWaiting && !isWorking(phase)))) {
-      return;
-    }
-    // What can't be read now is still there at the next change.
-    await fileSure(record, ports).catch(() => {});
-    if (live === record) {
-      record.endIfDone();
-    }
-  }
+  /** The signal or the app is back, so it is worth another try. */
+  const lookAfresh = () => {
+    live?.filings.tryAllAgain();
+    lookAgain();
+  };
   function listen() {
     if (isListening) {
       return;
     }
     isListening = true;
     ports.subscribeLibrary(lookAgain);
-    ports.subscribeNetwork(lookAgain);
+    ports.subscribeNetwork(lookAfresh);
     ports.subscribeFront(() => {
       if (isResumeOwed) {
         void resume();
       } else {
-        lookAgain();
+        lookAfresh();
       }
     });
     // The review was bringing in videos.
@@ -138,7 +134,15 @@ export function createImportPipeline(ports: PipelinePorts) {
       }
     });
     subscribeBridge(lookAgain);
-    ports.sendCheck.subscribe(() => live && void fileAgain(live));
+    ports.check?.subscribeAway(() => {
+      live?.forgetTap();
+    });
+    ports.check?.subscribeLowPower(() => {
+      const { check, phase } = live?.now ?? {};
+      if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
+        void carryOn(live, 'matching');
+      }
+    });
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
@@ -157,6 +161,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     const record = new RunRecord(archive, { id, startedAt: Date.now() }, options, onChangeOf(id));
     // Backing out of the picker leaves the last run as it was.
     const before = live;
+    before?.forgetTap();
     const putBack = () => {
       if (closePicking === putBack) {
         closePicking = null;
@@ -302,6 +307,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!record?.archive.current() || !record.now.questions.some(({ about }) => about === reply.about)) {
       return;
     }
+    record.tapped();
     if (reply.about === 'mobile-data') {
       record.isDataRefused = reply.answer === 'wait';
       record.answered('mobile-data');
@@ -320,6 +326,9 @@ export function createImportPipeline(ports: PipelinePorts) {
       record.goWithoutAccess();
     } else {
       const chosen = await ports.giveAccess();
+      if (chosen.length) {
+        record.tapped();
+      }
       const saved = chosen.length ? await record.archive.links.add(chosen) : [];
       const added = saved.flatMap((one) => one ?? []);
       const { sessionId } = record.now;
@@ -341,7 +350,9 @@ export function createImportPipeline(ports: PipelinePorts) {
   }
 
   const undoing = createUndo({
-    library: () => (ports.isOn() ? ports.library() : null),
+    // Whatever the flag says by now: what was filed while it was on can still be taken back.
+    library: ports.library,
+    isPosting: ports.isPosting,
     onUndone: (ids) => {
       if (live) {
         live.tookBack(ids);
@@ -357,14 +368,18 @@ export function createImportPipeline(ports: PipelinePorts) {
     /** The pass of the questions, after every answer: a video they skipped or left out is not filed. */
     setPass: (pass: CheckPass) => {
       if (live) {
-        live.pass = pass;
-        void fileAgain(live);
+        live.setPass(pass);
+        void catchUp(live, ports);
       }
     },
     start,
     stop,
     resume,
     answer,
+    /** What an import goes through on this phone. */
+    phases: phasesOf(ports.check !== null),
+    /** The climber looks at this video now, so the check reads it after the others. */
+    opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

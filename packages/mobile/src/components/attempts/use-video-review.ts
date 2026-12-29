@@ -14,12 +14,14 @@ import { canBeInCloud } from '../../lib/attempts/cloud-video';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
+import { endingScan } from '../../lib/attempts/ending-scan-engine';
 import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import { trackVideoImport } from '../../lib/track-video-import';
 import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
+import { savedReview } from './saved-review';
 import { useArrival } from './use-arrival';
 import { sameTurnSource, useBatchTurns } from './use-batch-turns';
 import type { TurnSuggestions } from '../../lib/attempts/turns';
@@ -90,6 +92,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const isAlone = place.screen === 'play' && !!place.isAlone && clips.length === 1;
   const draft = place.screen === 'play' ? place.splitting : undefined;
   const splitting = draft?.owner === archive && clips.some((clip) => sameTurnSource(clip, draft.source));
+  const [isSaving, setIsSaving] = useState(false);
   const endings = useEndingScan(
     archive,
     clips,
@@ -101,6 +104,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       !isImporting(job),
     outcomes,
     isLocked,
+    {
+      // Save files the others meanwhile. With no list of tasks nothing shows the check beside what was saved.
+      goesOn: isSaving || (place.screen === 'saved' && isLongTasksOn()),
+      openId: place.screen === 'play' ? place.id : undefined,
+    },
   );
   const defaults = endings?.defaults ?? outcomes;
   const hints = endings?.hints;
@@ -143,7 +151,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
           trims.choose(reading.clip.id, !preview);
         }
       : undefined;
-  const count = readings.filter(({ isReady }) => isReady).length;
+  /** What Save files now. The video that is being read waits for the next one. */
+  const count = readings.filter(({ isReady, clip }) => isReady && clip.id !== endings?.readingId).length;
 
   // A list of one is a detour, so a single video opens at once. Never more than once, and never
   // while more are coming.
@@ -346,15 +355,16 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     }, failed);
   };
   const finish = () => {
-    // A tap can start the scanner before the disabled button renders.
-    if (endings?.running || endings?.isRunning()) {
-      return;
-    }
-    const accepted = acceptedReadings(readings, selectedTrims);
+    // Asked now: the check can be further than what is on screen.
+    const accepted = acceptedReadings(
+      readings.filter(({ clip }) => !endingScan.isBeingRead(clip.id)),
+      selectedTrims,
+    );
     if (!accepted.size) {
       return;
     }
-    void run(async () => {
+    setIsSaving(true);
+    const saving = run(async () => {
       try {
         await archive.finishReview([...accepted.keys()], accepted);
       } catch {
@@ -371,20 +381,12 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       filed.forEach(({ id }) => times.current.delete(id));
       setClips((all) => all.filter(({ id }) => !accepted.has(id)));
       setLast(undefined);
-      setPlace({
-        screen: 'saved',
-        saved: {
-          ids: filed.map(({ id }) => id),
-          // Only descriptors. The files belong to the archive.
-          covers: filed.slice(0, 3),
-          linked: filed.filter(({ link }) => link !== undefined).length,
-          undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
-          // Half a logbook would ask for sends that are in the other half.
-          book: { sends: [...sends, ...loggedHere.current], since },
-        },
-      });
+      // Half a logbook would ask for sends that are in the other half.
+      const book = { sends: [...sends, ...loggedHere.current], since };
+      setPlace({ screen: 'saved', saved: savedReview(filed, book) });
       hapticSuccess();
     }, failed);
+    void saving.then(() => active() && setIsSaving(false));
   };
 
   return {

@@ -36,7 +36,7 @@ export const noContext: CheckContext = {
   since: Infinity,
 };
 
-/** For an import whose climb was known before it started. */
+/** For an import whose climb was known before it started. A result that nobody gave is asked for. */
 export const climbersWord: Judge = {
   usesLogbook: false,
   look: (clips, { pass, playbackLengths }) => {

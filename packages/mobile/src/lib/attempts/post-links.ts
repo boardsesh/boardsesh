@@ -7,7 +7,14 @@ export type PostSource = ReturnType<LibraryItem['postFingerprint']>;
 /** The log a video went on, and how the climb was up for it. */
 export type PublishedOn = { uuid: string; angle: number; isMirror: boolean };
 /** Without a log the attempt stays where it was filed. */
-export type PostLink = { owner: string; postId: string; log: PublishedOn | null; source?: PostSource };
+export type PostLink = {
+  owner: string;
+  postId: string;
+  log: PublishedOn | null;
+  source?: PostSource;
+  /** They were asked to check that it is their send, and posted it. */
+  isSendSeen?: true;
+};
 
 /** Older receipts and recordings in the archive have no library address. */
 export function matchesPost(link: Pick<PostLink, 'source'>, id: string, clip: LinkedSource) {
@@ -32,13 +39,18 @@ export function parsePostSource(stored: unknown): PostSource | undefined {
 }
 
 function parse(stored: unknown): PostLink | undefined {
-  const { owner, postId, log, source } = fieldsOf(stored);
+  const { owner, postId, log, source, isSendSeen } = fieldsOf(stored);
   if (typeof owner !== 'string' || typeof postId !== 'string') {
     return undefined;
   }
   const { uuid, angle, isMirror } = fieldsOf(log);
   const isLog = typeof uuid === 'string' && typeof angle === 'number' && typeof isMirror === 'boolean';
-  const link = { owner, postId, log: isLog ? { uuid, angle, isMirror } : null };
+  const link: PostLink = {
+    owner,
+    postId,
+    log: isLog ? { uuid, angle, isMirror } : null,
+    ...(isSendSeen === true && { isSendSeen }),
+  };
   if (source === undefined) {
     return link;
   }

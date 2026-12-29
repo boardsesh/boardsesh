@@ -115,9 +115,11 @@ The failed ones gone, in either place, takes a failed row away. A video that wai
 it goes on by itself after that yes. The task keeps going only while posting is on the system's card, or asked for it a
 moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open.
 
-**`ending-scan`** is one row per check. What it found is in memory only, so no row is saved
+**`ending-scan`** is one row per check. What it found is kept with the videos on the phone, and a
+new check after a restart only reads the ones that are left. The run itself is in memory only, so no row is saved
 (`MEMORY_ONLY_KINDS` in `saved-tasks.ts`). It makes room for the camera and for a cut, a drawn copy or a comparison
-(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check ends with its review.
+(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the review's check
+ends with its review. The check that an [import starts by itself](../product/attempt-archive.md#import-pipeline) has the same row.
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |

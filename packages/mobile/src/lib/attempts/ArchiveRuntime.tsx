@@ -14,6 +14,7 @@ import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
 import { dropOldRuns, dropRuns } from './import-pipeline/journal';
 import { loginMark } from './import-pipeline/login-mark';
+import { dropReadings } from './stored-endings';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
@@ -64,14 +65,19 @@ export function ArchiveRuntime() {
       }
       cancelled = true;
       publishArchive(null);
-      // Only a sign-in or a sign-out changes the credentials, never a refresh.
+      // Only a sign-in or a sign-out changes the credentials, never a refresh. The videos wait for their account.
+      // What was found about them doesn't, and neither does the import that brought them in.
       const isAccountGone = !isAuthCredentialGenerationCurrent(generation);
       closing = start
-        .then(async () => {
-          if (opened && isAccountGone) {
-            await dropRuns(opened);
-          }
-          await opened?.close();
+        .then(() => {
+          const archive = opened;
+          const forget = async () => {
+            if (archive) {
+              await dropReadings(archive);
+              await dropRuns(archive);
+            }
+          };
+          return archive?.close(isAccountGone ? forget : undefined);
         })
         .catch(() => {});
     };
