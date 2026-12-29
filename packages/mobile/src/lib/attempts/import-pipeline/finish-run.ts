@@ -1,9 +1,8 @@
-import { notifyArchive } from '../changes';
-import { editReview, type ReviewClip } from '../review';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
 import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
+import { writePreset } from './preset-write';
 import type { RunRecord } from './run-record';
 import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
 
@@ -40,43 +39,10 @@ async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: R
   await cloud.fetch(linked);
 }
 
-type Answers = { project: string | null; outcome: ReviewClip['outcome'] };
-
-/**
- * The climb is known, so it goes on the videos the way a tap in the review would put it there. Only on the ones that
- * this run brought in, and a climb or a label that somebody gave one of them since stays.
- */
-async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { climb, outcome }: ClimbPreset) {
-  const { archive } = record;
-  const { db } = archive.catalog;
-  const written = new Set<string>();
-  const sure = new Set<string>();
-  const needLook = new Set<string>();
-  await archive.run(async () => {
-    await archive.transaction(async () => {
-      for (const id of landed) {
-        const answers = await db.getFirstAsync<Answers>(
-          "SELECT project,outcome FROM review WHERE id=? AND state IN ('ready','missing')",
-          [id],
-        );
-        if (answers && answers.project === null) {
-          await editReview(db, id, { project: climb, outcome: answers.outcome ?? outcome });
-          written.add(id);
-        }
-        if (answers) {
-          (answers.project === null || answers.outcome ? sure : needLook).add(id);
-        }
-      }
-    });
-  });
-  if (written.size) {
-    notifyArchive();
-    record.replaceVideos(
-      record.now.videos.map((one) =>
-        one.clipId !== null && written.has(one.clipId) ? { ...one, provenance: 'user' } : one,
-      ),
-    );
-  }
+/** The climb is known, so nothing is matched. */
+async function matchPreset(record: RunRecord, ids: ReadonlySet<string>, preset: ClimbPreset) {
+  const { written, sure, needLook } = await writePreset(record.archive, ids, preset);
+  record.markPreset(written);
   return unmatched({ isLogbookKnown: true, sure, needLook });
 }
 
@@ -85,6 +51,8 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
   const isOurs = record.takeTurn();
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
+  // They picked a repeat for that climb too. One that is filed already is not in review, and stays as it is.
+  const toSort = new Set([...landed, ...(record.now.preset ? idsOf(record.now.videos, 'repeat') : [])]);
   try {
     if (landed.size && from === 'cloud') {
       await fetchFromCloud(record, ports, landed);
@@ -92,18 +60,19 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (!isOurs()) {
       return;
     }
-    if (landed.size) {
+    if (toSort.size) {
       record.enter('matching');
-      record.count('matching', { done: 0, total: landed.size });
+      record.count('matching', { done: 0, total: toSort.size });
       const { session, now } = record;
+      // Each got the climb as it came in. This answers what is sure, and writes it where that had failed.
       const found = now.preset
-        ? { match: await applyPreset(record, landed, now.preset), isReduced: false, isOffline: false }
+        ? { match: await matchPreset(record, toSort, now.preset), isReduced: false, isOffline: false }
         : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
       if (!isOurs() || !found) {
         return;
       }
       record.show(found);
-      record.count('matching', { done: landed.size, total: landed.size });
+      record.count('matching', { done: toSort.size, total: toSort.size });
     }
   } catch {
     if (!isOurs()) {

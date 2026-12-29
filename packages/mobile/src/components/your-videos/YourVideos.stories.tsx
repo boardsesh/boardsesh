@@ -267,6 +267,7 @@ function Page({
       onShowMore={noop}
       onRetry={noop}
       onImport={noop}
+      importLabel={t('attempts.import')}
       messages={
         hasMessages ? (
           <LibraryMessages

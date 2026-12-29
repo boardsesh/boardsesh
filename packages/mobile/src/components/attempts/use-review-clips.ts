@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { videoImportStarted } from '@boardsesh/analytics';
 import { startImport, stopImport } from '../../lib/attempts/import-job';
-import { hasFailed, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
+import { hasFailed, isClaimed, isImportBusy, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { useArchiveRevision } from '../../lib/attempts/use-archive';
 import { trackVideoImport } from '../../lib/track-video-import';
@@ -15,7 +15,7 @@ const none: ReadonlySet<string> = new Set();
 
 /** The videos waiting for a climb and a result, and the import that adds to them. */
 export function useReviewClips(
-  { archive, mode, surface, session }: ReviewIntent,
+  { archive, mode, surface, session, hidden }: ReviewIntent,
   focused: boolean,
   onClose: () => void,
 ) {
@@ -67,14 +67,15 @@ export function useReviewClips(
   );
 
   const load = useCallback(async () => {
-    const all = await archive.reviewClips();
+    const waiting = await archive.reviewClips();
+    const all = hidden ? waiting.filter(({ id }) => !hidden.has(id)) : waiting;
     if (!active()) {
       return null;
     }
     setClips(all);
     setLoaded(true);
     return all;
-  }, [active, archive]);
+  }, [active, archive, hidden]);
 
   /** Something was shown that could not be written: show what is there, and say so. */
   const recover = useCallback(
@@ -118,8 +119,13 @@ export function useReviewClips(
           setCancelled(true);
           return;
         }
+        // `false` is also the answer for an account that left, so only say so while one really is running.
+        const isTaken = outcome === false && (isImportBusy() || isClaimed());
         // First the videos, so nothing in between says that there are none.
         await load().catch(() => null);
+        if (isTaken && active()) {
+          setError(t('bulk.arriving.busy'));
+        }
       } catch (failure) {
         if (active()) {
           setLoaded(true);

@@ -34,7 +34,7 @@ export type ForcedCopies = Partial<Record<CopyCause, number>>;
  */
 export const videoStates = ['unlanded', 'held', 'landed', 'repeat', 'failed', 'lost', 'left-out'] as const;
 export type RunVideoState = (typeof videoStates)[number];
-/** Who decided on its climb and label. Null until somebody did. */
+/** Who decided on its climb and label, or to leave it out. Null until somebody did. */
 export const provenances = ['auto', 'log', 'user'] as const;
 export type Provenance = (typeof provenances)[number];
 export type RunVideo = {
@@ -61,8 +61,11 @@ export type PipelineAnswer =
   | { about: 'photos-access'; answer: 'give-access' | 'leave' }
   | { about: 'copies'; answer: 'copy' | 'leave' };
 
-/** Every video goes on this climb, so nothing is matched. */
-export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' };
+/**
+ * Every video goes on this climb, so nothing is matched. Without `outcome` only the climb is written, and each video
+ * still asks Attempt or Send: a result counts as the climber's own word, and nobody said one.
+ */
+export type ClimbPreset = { climb: AttemptProject; outcome?: 'send' | 'try' };
 
 export type RunMatch = MatchResult & {
   /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */
