@@ -197,11 +197,7 @@
       "board": {
         "header": "Climbing here now",
         "more_one": "{{count}} more",
-        "more_other": "{{count}} more",
-        "emptyTitle": "Nobody's in a session here.",
-        "emptyBody": "Start one and anyone at this wall can join.",
-        "emptyBodyLitBy": "{{name}}'s on the wall. Start a session and {{name}} can join your queue.",
-        "emptyCta": "Start a session here"
+        "more_other": "{{count}} more"
       },
       "a11y": {
         "namesOthers_one": "{{name}} and {{count}} other",

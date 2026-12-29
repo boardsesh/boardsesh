@@ -29,8 +29,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
-vi.mock('../../Avatar', () => ({ Avatar: () => null }));
-vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../you/AvatarGroup', () => ({ AvatarGroup: () => null }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
@@ -108,8 +106,6 @@ function renderBlock(props: Partial<Parameters<typeof BoardLiveSessionsBlock>[0]
   return render(
     createElement(BoardLiveSessionsBlock, {
       boardId: 7,
-      holderName: null,
-      holderUserId: null,
       onBeforeNavigate: spies.close,
       ...props,
     }),
@@ -146,32 +142,15 @@ describe('BoardLiveSessionsBlock', () => {
     });
   });
 
-  it('invites the climber to start one when nobody is in a session', async () => {
-    const { getByTestId, container } = renderBlock();
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyTitle');
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyBody');
-    fireEvent.click(getByTestId('board-live-sessions-start'));
-    expect(spies.track).toHaveBeenCalledWith(SHARED_EVENTS.StartSessionPromptTapped, {
+  it('renders nothing when nobody is in a session and neither is the viewer', () => {
+    const { container, queryByTestId } = renderBlock();
+    expect(container.innerHTML).toBe('');
+    expect(queryByTestId('board-live-sessions-start')).toBeNull();
+    expect(spies.track).toHaveBeenCalledWith(SHARED_EVENTS.LiveSessionsShelfViewed, {
       surface: 'board_sheet',
-      variant: 'board_sheet',
+      count: 0,
+      state: 'empty',
     });
-    expect(spies.close).toHaveBeenCalled();
-    await waitFor(() => expect(spies.navigate).toHaveBeenCalledWith('/(tabs)/record'));
-  });
-
-  it('names who is on the wall, unless it is the viewer', () => {
-    const { container, unmount } = renderBlock({ holderName: 'Jonah W.', holderUserId: 'jonah' });
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyBodyLitBy(Jonah W.)');
-    unmount();
-
-    const self = renderBlock({ holderName: 'Vic Viewer', holderUserId: 'viewer' });
-    expect(self.container.textContent).not.toContain('emptyBodyLitBy');
-  });
-
-  it('renders nothing when the viewer is already in a session and nobody else is live', () => {
-    state.queueSessionId = 'mine';
-    const { container } = renderBlock();
-    expect(container.textContent).toBe('');
   });
 
   it('lists up to three sessions and counts the rest', () => {

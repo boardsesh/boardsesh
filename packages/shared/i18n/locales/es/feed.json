@@ -197,11 +197,7 @@
       "board": {
         "header": "Escalando aquí ahora",
         "more_one": "{{count}} más",
-        "more_other": "{{count}} más",
-        "emptyTitle": "Nadie está en una sesión aquí.",
-        "emptyBody": "Empieza una y cualquiera en este muro podrá unirse.",
-        "emptyBodyLitBy": "{{name}} está en el muro. Empieza una sesión y {{name}} podrá unirse a tu cola.",
-        "emptyCta": "Empezar una sesión aquí"
+        "more_other": "{{count}} más"
       },
       "a11y": {
         "namesOthers_one": "{{name}} y {{count}} más",
