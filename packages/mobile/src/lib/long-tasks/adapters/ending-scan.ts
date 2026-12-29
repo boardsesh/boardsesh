@@ -1,5 +1,6 @@
 // The check of how videos end as a long-running task: one row per run (`attempts/ending-scan-engine.ts`). What it found
-// is in memory only, so there is nothing to go on with after a restart and no row is saved (`saved-tasks.ts`).
+// is kept with the videos, but the run is in memory only: after a restart the climber starts a new one, which reads just
+// the videos that are left. So no row is saved (`saved-tasks.ts`).
 // docs/mobile/long-running-tasks.md has the states and the id.
 
 import type { TaskRecord, TaskState, Words } from '@boardsesh/long-tasks';

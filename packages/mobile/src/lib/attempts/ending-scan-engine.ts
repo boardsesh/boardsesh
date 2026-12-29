@@ -1,14 +1,17 @@
 // The one check of how videos end. It belongs to no screen: a review starts it and says which videos there are, and it
-// goes on when that review closes. What it found stays in memory for as long as the climber's archive is open, so the
-// review shows it when it is opened again. Never on the phone's storage, in a log or on the server.
+// goes on when that review closes. What it found is kept beside the videos on this phone (`stored-endings.ts`), so the
+// next check only reads the videos that are left, also after a restart. Never in a log or on the server.
 
+import type { VideoTrim } from '@boardsesh/video-edit';
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { subscribeArchive } from './changes';
 import {
   pausedReading,
+  scannable,
   settledReading,
+  suggestedTrim,
   viewScan,
   type Outcomes,
   type Reading,
@@ -20,6 +23,7 @@ import type { ReviewClip } from './review';
 import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
 import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
 import { scanRun } from './scan-run';
+import { keepReading, keepTrimAnswer, storedReadings } from './stored-endings';
 import type { Archive } from './use-archive';
 
 /**
@@ -73,12 +77,24 @@ export const canCheckEndings = () =>
 /** With the flag off the check ends with its review, so it never meets what it would make room for. */
 const mustRest = () => isLongTasksOn() && isPhoneNeeded();
 
-function createEndingScan() {
+/** A screen failed on what was brought back. That says nothing about the archive, so it is reported as what it is. */
+function failedToShow(error: unknown) {
+  void import('../error-reporting')
+    .then(({ reportHandledError }) => reportHandledError(error, { tags: { source: 'ending-scan', op: 'show' } }))
+    .catch(() => {});
+}
+
+/** The app has one, `endingScan`. */
+export function createEndingScan() {
   const listeners = new Set<() => void>();
   let state = NOTHING;
   let videos = NO_VIDEOS;
   let active: Active | null = null;
   let runs = 0;
+  /** The videos that were looked up in the archive, each with the version it had then. */
+  let lookedUp = new Map<string, number | undefined>();
+  /** What the archive still has to answer. */
+  let lookup: Promise<unknown> | null = null;
   let stopHearingArchive: (() => void) | null = null;
   /** The review that is open says when a check can't start: while a video plays, or while it saves. */
   let isBlocked: (() => boolean) | null = null;
@@ -168,6 +184,8 @@ function createEndingScan() {
     stopHearingArchive?.();
     stopHearingArchive = null;
     videos = NO_VIDEOS;
+    lookedUp = new Map();
+    lookup = null;
     if (state !== NOTHING) {
       state = NOTHING;
       listeners.forEach((listener) => listener());
@@ -209,6 +227,8 @@ function createEndingScan() {
       }
       const settled = settledReading(clip, reading, checked);
       keep(clip, settled);
+      // A pause has nothing new to say, so only this is kept. The next video doesn't wait for it.
+      void keepReading(archive, clip.id, settled);
       if (settled.state === 'cooling' || settled.state === 'interrupted') {
         return settled.state;
       }
@@ -234,6 +254,58 @@ function createEndingScan() {
     scanRun.progress(active.token, { checked, total });
   };
 
+  /** The videos or what is known about them changed, so there can be nothing left to check. */
+  const settle = () => {
+    if (view().remaining.length > 0) {
+      report();
+    } else if (active) {
+      finish('done');
+    } else if (state.run && state.run.status !== 'done') {
+      // They answered the rest themselves, so there is nothing to go on with.
+      noLongerWaits();
+      show({ run: null });
+    }
+  };
+
+  /** Brings back what an earlier check found about these videos. Each version is only looked up once. */
+  const lookUp = (archive: Archive, clips: readonly ReviewClip[]) => {
+    const asked = lookedUp;
+    const wanted = clips.filter(
+      (clip) => scannable(clip) && !(asked.has(clip.id) && asked.get(clip.id) === clip.sourceRevision),
+    );
+    if (!wanted.length || !canCheckEndings()) {
+      return;
+    }
+    wanted.forEach(({ id, sourceRevision }) => asked.set(id, sourceRevision));
+    const answer = storedReadings(archive, wanted).then((stored) => {
+      if (asked !== lookedUp || !archive.current()) {
+        return;
+      }
+      const readings = new Map(state.readings);
+      for (const [id, reading] of stored) {
+        const known = readings.get(id);
+        // One that was made since is newer.
+        if (!known || known.sourceRevision !== reading.sourceRevision) {
+          readings.set(id, reading);
+        }
+      }
+      if (stored.size) {
+        show({ readings });
+        settle();
+      }
+    });
+    // Never rejects, because a check waits for it. An archive that can't be read answers with nothing, so what
+    // arrives here was thrown by whoever listens.
+    const all = Promise.all([lookup, answer])
+      .catch(failedToShow)
+      .then(() => {
+        if (lookup === all) {
+          lookup = null;
+        }
+      });
+    lookup = all;
+  };
+
   const newRun = (owner: string): EndingScanRun => {
     const now = Date.now();
     runs += 1;
@@ -254,6 +326,14 @@ function createEndingScan() {
    * after making room.
    */
   async function start(): Promise<void> {
+    const asked = state.archive;
+    // There may be nothing left to check, and then there is no run, no card and no row.
+    while (lookup) {
+      await lookup;
+    }
+    if (state.archive !== asked) {
+      return;
+    }
     const { archive, run } = state;
     const canStart = canCheckEndings() && !active && archive?.current() && AppState.currentState === 'active';
     if (!canStart || !archive || isBlocked?.() || view().remaining.length === 0) {
@@ -329,15 +409,33 @@ function createEndingScan() {
         return;
       }
       videos = now;
-      if (view().remaining.length > 0) {
-        report();
-      } else if (active) {
-        finish('done');
-      } else if (state.run && state.run.status !== 'done') {
-        // They answered the rest themselves, so there is nothing to go on with.
-        noLongerWaits();
-        show({ run: null });
+      settle();
+      lookUp(archive, now.clips);
+    },
+    /**
+     * They took a suggested trim or undid it. `offered` is what they saw: a newer reading waits for its own tap.
+     * `answer` gets what they said before, and undefined takes that back.
+     */
+    answerTrims(
+      offered: ReadonlyMap<string, VideoTrim>,
+      answer: (before: boolean | undefined) => boolean | undefined,
+    ): void {
+      const { archive } = state;
+      const readings = new Map(state.readings);
+      const changed = new Map<boolean | undefined, string[]>();
+      for (const [id, trim] of offered) {
+        const reading = readings.get(id);
+        const isTrimUsed = answer(reading?.isTrimUsed);
+        if (reading && suggestedTrim(reading) === trim && isTrimUsed !== reading.isTrimUsed) {
+          readings.set(id, { ...reading, isTrimUsed });
+          changed.set(isTrimUsed, [...(changed.get(isTrimUsed) ?? []), id]);
+        }
       }
+      if (!archive || !changed.size) {
+        return;
+      }
+      show({ readings });
+      changed.forEach((ids, isTrimUsed) => void keepTrimAnswer(archive, ids, isTrimUsed));
     },
     start,
     /** The climber's Stop. Save becomes available now, even if Photos or Vision takes longer to stop. */

@@ -2,9 +2,10 @@ import { beforeEach, vi } from 'vitest';
 import { testCatalog } from './fixtures';
 import { fakeLibrary, linked } from './linked-phone';
 
-const { files, phoneLibrary } = vi.hoisted(() => ({
+const { files, phoneLibrary, phoneStorage } = vi.hoisted(() => ({
   files: new Map<string, number>(),
   phoneLibrary: { now: null as null | Record<string, unknown> },
+  phoneStorage: { now: null as null | Record<string, unknown> },
 }));
 vi.mock('expo-file-system', () => {
   class File {
@@ -52,7 +53,11 @@ vi.mock('expo-file-system', () => {
 });
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
-vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/attempt-storage/src', () => ({
+  get attemptStorage() {
+    return phoneStorage.now;
+  },
+}));
 vi.mock('../../../../modules/video-intake/src/library', async () => ({
   ...(await import('../../../../modules/video-intake/src/library-contract')),
   get videoLibrary() {
@@ -61,12 +66,13 @@ vi.mock('../../../../modules/video-intake/src/library', async () => ({
 }));
 import { Archive } from '../archive';
 
-export { files, phoneLibrary };
+export { files, phoneLibrary, phoneStorage };
 export let library: ReturnType<typeof fakeLibrary>;
 beforeEach(() => {
   files.clear();
   library = fakeLibrary();
   phoneLibrary.now = library;
+  phoneStorage.now = null;
 });
 
 export async function phone() {
