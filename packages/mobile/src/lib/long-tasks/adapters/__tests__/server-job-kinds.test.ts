@@ -41,7 +41,13 @@ describe('bringing a logbook over', () => {
       '/logbook-arrival',
       'clear',
     ],
-    ['FAILED', 0, { is: 'failed', reason: signIn, isRetryable: false }, '/import-logbook', 'clear'],
+    [
+      'FAILED',
+      0,
+      { is: 'failed', reason: settings('aurora.moonboard.logbookImport.ready.stopped'), isRetryable: false },
+      '/import-logbook',
+      'clear',
+    ],
     ['NEEDS_RELINK', 0, { is: 'failed', reason: signIn, isRetryable: false }, '/import-logbook', 'clear'],
   ];
   it.each(table)('says %s with %i ticks', (state, ticksAdded, expected, path, actions) => {

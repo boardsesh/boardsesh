@@ -25,8 +25,14 @@ function stateOf({ state, ticksAdded }: LogbookImportStatus): TaskState | null {
             ? settingsWords('importLogbook.status.doneCount', { count: ticksAdded })
             : settingsWords('importLogbook.status.done'),
       };
-    // Only a new sign-in starts either again, so there is no Try again here: the import screen asks for it.
+    // Neither can start over from here: the import screen asks for the login. `FAILED` is a first copy that broke off
+    // with a login that still works, as MoonBoard's without a reason, so it says the same.
     case 'FAILED':
+      return {
+        is: 'failed',
+        reason: settingsWords('aurora.moonboard.logbookImport.ready.stopped'),
+        isRetryable: false,
+      };
     case 'NEEDS_RELINK':
       return { is: 'failed', reason: settingsWords('importLogbook.status.signInAgain'), isRetryable: false };
     default:

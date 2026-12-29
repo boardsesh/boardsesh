@@ -57,7 +57,12 @@ function jobOf(status: MoonBoardImportStatus, queryClient: QueryClient): ServerJ
     state: stateOf(status.import, canRetry),
     // Stopping it is unlinking MoonBoard, which also deletes the saved login. That screen asks before it does.
     home: { path: '/moonboard-import' },
-    ...(canRetry && { retry: () => void requestMoonBoardImportAgain(queryClient) }),
+    ...(canRetry && {
+      retry: {
+        start: () => requestMoonBoardImportAgain(queryClient),
+        failedWords: settingsWords('aurora.moonboard.logbookImport.errors.failed'),
+      },
+    }),
   };
 }
 

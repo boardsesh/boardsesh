@@ -1,5 +1,5 @@
 import type { TaskState, Words } from '@boardsesh/long-tasks';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { failed, fakePhone, launch } from '../../__tests__/task-fixture';
 import type { ServerJobKind } from '../server-jobs';
 import { watching } from './server-jobs-fixture';
@@ -7,7 +7,7 @@ import { watching } from './server-jobs-fixture';
 const words = (key: string): Words => ({ namespace: 'common', key });
 const FAILED: TaskState = { is: 'failed', reason: words('gone'), isRetryable: false };
 const DONE: TaskState = { is: 'done' };
-const retry = vi.fn();
+const retry = { start: vi.fn(async () => {}), failedWords: words('refused') };
 
 /** Jobs as `{ kilter: state }`. A query with a second part is about that job only. */
 const kind: ServerJobKind = {
@@ -37,6 +37,8 @@ function phoneWith(...ids: string[]) {
   ids.forEach((id) => before.upsert(saved(id)));
   return phone;
 }
+
+beforeEach(() => retry.start.mockClear());
 
 describe('work on the server as tasks', () => {
   it('goes on with the app closed, and has nothing to press while it is at work', () => {
@@ -104,10 +106,50 @@ describe('work on the server as tasks', () => {
     answer(ALL, { kilter: FAILED });
     expect(tasks.actionNames(ID)).toBe('retry,clear');
     tasks.actions(ID).retry?.();
-    expect(retry).toHaveBeenCalledOnce();
+    expect(retry.start).toHaveBeenCalledOnce();
     tasks.actions(ID).clear?.();
     answer(ALL, { kilter: FAILED });
     expect(tasks.ids()).toEqual([]);
+  });
+
+  it('says so when trying again did not get through, until something else happens', async () => {
+    const { answer, clock, only, tasks } = watching([kind]);
+    answer(ALL, { kilter: { is: 'running' } });
+    answer(ALL, { kilter: FAILED });
+    const pressAgain = async () => {
+      clock.at += 1000;
+      retry.start.mockRejectedValueOnce(new Error('no signal'));
+      tasks.actions(ID).retry?.();
+      await vi.waitFor(() => expect(only()?.updatedAt).toBe(clock.at));
+    };
+    const refused = { state: { ...FAILED, reason: words('refused') } };
+    await pressAgain();
+    expect(only()).toMatchObject(refused);
+    expect(tasks.actionNames(ID)).toBe('retry,clear');
+    // The same words again are news too: they pressed again.
+    const hear = vi.fn();
+    tasks.subscribeTask(ID, hear);
+    await pressAgain();
+    expect(hear).toHaveBeenCalledOnce();
+    const pressedAt = clock.at;
+    // The server says what it said before.
+    answer(ALL, { kilter: FAILED });
+    expect(only()).toMatchObject({ ...refused, updatedAt: pressedAt, endedAt: pressedAt });
+    answer(ALL, { kilter: { is: 'running' } });
+    answer(ALL, { kilter: FAILED });
+    expect(only()?.state).toEqual(FAILED);
+  });
+
+  it('leaves a row alone that moved on while trying again failed', async () => {
+    const { answer, only, tasks } = watching([kind]);
+    answer(ALL, { kilter: { is: 'running' } });
+    answer(ALL, { kilter: FAILED });
+    retry.start.mockRejectedValueOnce(new Error('no signal'));
+    tasks.actions(ID).retry?.();
+    answer(ALL, { kilter: { is: 'running' } });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(only()?.state).toEqual({ is: 'running' });
   });
 
   it('takes a failed row away once the job went through elsewhere', () => {
@@ -166,6 +208,31 @@ describe('work on the server as tasks', () => {
     answer(['jobs', 'tension'], {});
     expect(tasks.ids()).toEqual([ID]);
     answer(ALL, {});
+    expect(tasks.ids()).toEqual([]);
+  });
+
+  it('ignores an answer that was asked for by the account before, straight from one to the other', async () => {
+    const { queryClient, tasks } = watching([kind]);
+    let land = (_jobs: Record<string, TaskState>) => {};
+    const asked = queryClient.fetchQuery({
+      queryKey: ALL,
+      queryFn: () => new Promise<Record<string, TaskState>>((resolve) => (land = resolve)),
+    });
+    tasks.setOwner('sam');
+    land({ kilter: { is: 'running' } });
+    await asked;
+    expect(tasks.ids()).toEqual([]);
+    await queryClient.fetchQuery({ queryKey: ALL, queryFn: async () => ({ kilter: { is: 'queued' } }) });
+    expect(tasks.get(ID)).toMatchObject({ owner: 'sam', state: { is: 'queued' } });
+  });
+
+  it('ignores the answer of the account before when a cancelled request puts it back', async () => {
+    const { answer, queryClient, tasks } = watching([kind]);
+    answer(ALL, { kilter: { is: 'running' } });
+    tasks.setOwner('sam');
+    void queryClient.fetchQuery({ queryKey: ALL, queryFn: () => new Promise(() => {}) }).catch(() => {});
+    await queryClient.cancelQueries({ queryKey: ALL });
+    expect(queryClient.getQueryData(ALL)).toEqual({ kilter: { is: 'running' } });
     expect(tasks.ids()).toEqual([]);
   });
 

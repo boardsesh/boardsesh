@@ -154,10 +154,15 @@ small file per kind that says which queries to read and what their data means. I
 | `spray-detection`  | `spray-wall-detection` (the wizard), `sprayImportProgress` (My Boards) | `spray-detection:<wall>:<photo version>`                |
 | `data-export`      | `userDataExport`                                                    | `data-export:<board>:<week>`                               |
 
-- **It never asks the server anything.** A job moves when a hook that owns its query hears something. Kilter, Tension
-  and the other Aurora boards are polled by the Home card and the import screens, MoonBoard by a poller at the app's
-  root. The holds of a Spraywall and an export are polled on their own screens only, so with those closed a row shows
-  what was last heard. A row at work goes once its answer leaves the cache, half an hour after its last reader.
+- **The adapter never asks the server anything.** A job moves when a query that knows about it hears something. The
+  screens ask while they are open.
+- **`ServerJobsPoller.tsx` asks once they are closed.** It follows exports and photos every 5 s and logbooks every 45 s,
+  as their screens do. A job that nothing changed about for 5 minutes, or a question that failed, waits 30 s. It asks
+  only while the job is at work, the app is in front and no open screen asks about the same job. MoonBoard has a poller
+  of its own. With `long-tasks` off it asks for nothing, so a row then keeps what was last heard, and goes once that
+  answer leaves the cache, half an hour after its last reader.
+- **It only reads.** The wizard's own query starts looking for holds when the server knows of no job, so the poller asks
+  what My Boards asks.
 - **The newest answer that covers a job decides.** Two queries can know the same job, and one answer can be about one
   job or about all of them. A job that an answer covers and leaves out is gone. That also tells which saved rows are
   ghosts, so `dropUnclaimed` runs after the first answer and never before it.
@@ -165,7 +170,12 @@ small file per kind that says which queries to read and what their data means. I
   months. A row they cleared doesn't come back. The cost: a job that fails while the app is closed has no row at the
   next start, only what its own screen says.
 - **A failed job that went through after all takes its row away.**
-- **Answers from before a change of account don't count.** The cache is emptied a moment after the account changes.
+- **Answers for the account before don't count.** The cache is emptied a moment after the account changes, and what was
+  asked for the one before can land after that. An answer counts when it was asked for since the last account left.
+- **A Try again that doesn't get through changes the reason** and moves `updatedAt` and `endedAt`, at every press. The row says that
+  until the server says something else than failed.
+- **A name can come later.** `alsoFrom` names the queries a title or a home comes from, such as the list of boards for a
+  Spraywall.
 - **No server says how far it is**, so progress is unknown. "3 ahead of you" is `ahead` of `ahead-in-line`.
 
 | State                             | `logbook-import`         | `moonboard-import` | `spray-detection`               | `data-export` |
@@ -177,6 +187,9 @@ small file per kind that says which queries to read and what their data means. I
 | done                              | `DONE`                   | `complete`         | `done`, `ready`                 | `ready`       |
 | failed                            | `FAILED`, `NEEDS_RELINK` | `needs-attention`  | `failed`                        | `failed`      |
 | stopped                           |                          | `cancelled`        | `cancelled`                     |               |
+
+`FAILED` is a first copy that broke off with a login that still works, and says that the last copy stopped.
+`NEEDS_RELINK` is a login that ran out, and says to sign in again. The import screen shows "Sign in again" for both.
 
 Every row that ended has `clear`, which throws nothing away. `retry` is there for a photo, and for a MoonBoard copy whose
 login still works. The others need something from the climber first (a sign-in, or a yes about changes this phone still

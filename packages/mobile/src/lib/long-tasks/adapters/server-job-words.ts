@@ -38,6 +38,8 @@ export function serverJobWords(
       return t('settings:importLogbook.status.signInAgain');
     case 'settings:aurora.moonboard.logbookImport.ready.stopped':
       return t('settings:aurora.moonboard.logbookImport.ready.stopped');
+    case 'settings:aurora.moonboard.logbookImport.errors.failed':
+      return t('settings:aurora.moonboard.logbookImport.errors.failed');
     case 'settings:aurora.moonboard.logbookImport.inProgress.retrying':
       return t('settings:aurora.moonboard.logbookImport.inProgress.retrying');
     case 'settings:export.ready':
@@ -54,6 +56,8 @@ export function serverJobWords(
       return t('boards:sprayDetection.queued');
     case 'boards:sprayDetection.retrying':
       return t('boards:sprayDetection.retrying');
+    case 'boards:sprayDetection.connection':
+      return t('boards:sprayDetection.connection');
     case 'boards:sprayDetection.failed':
       return t('boards:sprayDetection.failed');
     default:

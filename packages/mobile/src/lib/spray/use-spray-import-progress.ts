@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import type { SprayWallImportProgress, UserBoard } from '@boardsesh/shared-schema';
-import { GET_SPRAY_IMPORT_PROGRESS } from '@boardsesh/graphql/operations/spray-detection';
-import { getHttpClient } from '../graphql/client';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { fetchSprayImportProgress, SPRAY_IMPORT_PROGRESS_POLL_MS } from './fetch-spray-import-progress';
 import { SPRAY_IMPORT_PROGRESS_QUERY_KEY } from './spray-detection-query-keys';
 
 export { SPRAY_IMPORT_PROGRESS_QUERY_KEY };
@@ -30,13 +29,7 @@ export function useSprayImportProgress(boards: UserBoard[]) {
   const query = useQuery({
     queryKey: [...SPRAY_IMPORT_PROGRESS_QUERY_KEY, wallUuids],
     enabled: focused && foreground && !offline && wallUuids.length > 0,
-    queryFn: async () => {
-      const response = await getHttpClient().request<{ sprayWallImportProgress: SprayWallImportProgress[] }>(
-        GET_SPRAY_IMPORT_PROGRESS,
-        { wallUuids },
-      );
-      return response.sprayWallImportProgress;
-    },
+    queryFn: () => fetchSprayImportProgress(wallUuids),
     staleTime: 0,
     refetchInterval: (current) => {
       const imports = current.state.data ?? boards.flatMap((board) => (board.sprayImport ? [board.sprayImport] : []));
@@ -46,7 +39,7 @@ export function useSprayImportProgress(boards: UserBoard[]) {
         !offline &&
         imports.some((progress) => progress.stage === 'queued' || progress.stage === 'running')
       ) {
-        return 5000;
+        return SPRAY_IMPORT_PROGRESS_POLL_MS;
       }
       return false;
     },

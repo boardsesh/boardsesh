@@ -1555,9 +1555,9 @@
     "channel": "En cours"
   },
   "longTasks": {
-    "logbookImport": "Importation de ton carnet {{board}}",
+    "logbookImport": "Importation du carnet {{board}}",
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
-    "findingHolds": "Recherche des prises sur ton Spraywall",
-    "dataExport": "Préparation de tes données {{board}}"
+    "findingHolds": "Recherche des prises sur le Spraywall",
+    "dataExport": "Préparation des données {{board}}"
   }
 }

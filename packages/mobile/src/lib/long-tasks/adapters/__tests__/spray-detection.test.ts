@@ -99,7 +99,7 @@ describe('finding the holds in a photo', () => {
     answer(['myBoards', undefined], {
       myBoards: { boards: [{ uuid: 'wall', name: 'Garage', sprayImport: { resetOfWallUuid: 'old' } }] },
     });
-    answer(DETECTION, detection('running'));
+    // The list alone is enough: the wizard says nothing new here.
     expect(only()).toMatchObject({
       title: { key: 'longTasks.findingHoldsOn', params: { wall: 'Garage' } },
       home: { params: { resetOf: 'old' } },
@@ -107,12 +107,13 @@ describe('finding the holds in a photo', () => {
   });
 
   it("tries again with the wizard's own request, and says when that fails", async () => {
-    const { answer, tasks, queryClient } = watching([sprayDetectionJobs]);
+    const { answer, only, tasks, queryClient } = watching([sprayDetectionJobs]);
     answer(DETECTION, detection('running'));
     answer(DETECTION, detection('failed'));
     retryDetection.mockRejectedValueOnce(new Error('no signal'));
     tasks.actions(ID).retry?.();
     expect(retryDetection).toHaveBeenCalledWith(queryClient, { id: 'job', wallUuid: 'wall', versionId: 'photo' });
-    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(only()?.state).toEqual({ ...FAILED, reason: boards('sprayDetection.connection') }));
+    expect(report).toHaveBeenCalledOnce();
   });
 });

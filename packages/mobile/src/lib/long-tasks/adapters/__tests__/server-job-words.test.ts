@@ -27,6 +27,7 @@ const ALL: Words[] = [
   settingsWords('importLogbook.status.doneCount', { count: 2 }),
   settingsWords('importLogbook.status.signInAgain'),
   settingsWords('aurora.moonboard.logbookImport.ready.stopped'),
+  settingsWords('aurora.moonboard.logbookImport.errors.failed'),
   settingsWords('aurora.moonboard.logbookImport.inProgress.retrying'),
   settingsWords('export.ready'),
   settingsWords('export.failed'),
@@ -35,6 +36,7 @@ const ALL: Words[] = [
   boardsWords('sprayImport.ready'),
   boardsWords('sprayDetection.queued'),
   boardsWords('sprayDetection.retrying'),
+  boardsWords('sprayDetection.connection'),
   boardsWords('sprayDetection.failed'),
 ];
 

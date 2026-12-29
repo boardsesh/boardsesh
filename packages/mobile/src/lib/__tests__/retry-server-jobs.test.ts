@@ -53,9 +53,9 @@ it('drops an answer that lands under another account', async () => {
   expect(queryClient.getQueryCache().getAll()).toEqual([]);
 });
 
-it('reads the MoonBoard status again when the request is refused', async () => {
+it('reads the MoonBoard status again when the request is refused, and says so', async () => {
   queryClient.setQueryData(STATUS_KEY, { linked: true });
   requestImport.mockRejectedValue(new Error('closed'));
-  await requestMoonBoardImportAgain(queryClient);
+  await expect(requestMoonBoardImportAgain(queryClient)).rejects.toThrow('closed');
   expect(queryClient.getQueryState(STATUS_KEY)?.isInvalidated).toBe(true);
 });

@@ -80,11 +80,14 @@ function jobOf(finding: Finding, queryClient: QueryClient): ServerJob {
   const { pathname, params } = sprayImportRoute({ wallUuid, versionId, resetOfWallUuid });
   const state = stateOf(finding);
   const subtitle = phaseWords(state);
-  const retry = (id: string) => () => {
-    void retrySprayDetection(queryClient, { id, wallUuid, versionId }).catch((error: unknown) =>
-      reportHandledError(error, { tags: { source: 'long-tasks', kind: 'spray-detection' } }),
-    );
-  };
+  const retry = (id: string) => ({
+    start: () =>
+      retrySprayDetection(queryClient, { id, wallUuid, versionId }).catch((error: unknown) => {
+        reportHandledError(error, { tags: { source: 'long-tasks', kind: 'spray-detection' } });
+        throw error;
+      }),
+    failedWords: boardsWords('sprayDetection.connection'),
+  });
   return {
     key: `${wallUuid}:${versionId}`,
     title: name ? commonWords('longTasks.findingHoldsOn', { wall: name }) : commonWords('longTasks.findingHolds'),
@@ -108,6 +111,8 @@ export const sprayDetectionJobs: ServerJobKind = {
   kind: 'spray-detection',
   // The server says it with a push and a notice when it is through (`spray_wall_detection_completed`).
   notifyOnDone: 'never',
+  // A list of walls that comes in later has the name.
+  alsoFrom: ['myBoards', 'mySprayWalls'],
   reads: {
     [SPRAY_DETECTION_QUERY_KEY[0]]: ({ data, queryClient }) => {
       const { id, wallUuid, versionId, status, queuePosition, retryAt } = data as SprayDetectionView;
