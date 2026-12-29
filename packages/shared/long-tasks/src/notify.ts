@@ -12,21 +12,24 @@ export type NotifyQuestion = {
 };
 
 /**
- * Which notification a task that ended gets, if any. Both need the climber away and permission given, and `never`
- * silences both: the server already sends a push for the work it watches. A failure has no floor. A task the climber
- * stopped says nothing.
+ * Which notification a task that ended gets, if any. Each needs the climber away and permission given, and `never`
+ * silences all: the server already sends a push for the work it watches. `needs-look` is for a task that went as far as
+ * it can without the climber. That and a failure have no floor. A task the climber stopped says nothing.
  */
 export function shouldNotify({
   record,
   wasAway,
   hasPermission,
   durationMs,
-}: NotifyQuestion): 'success' | 'failure' | null {
+}: NotifyQuestion): 'success' | 'needs-look' | 'failure' | null {
   if (!wasAway || !hasPermission || record.origin === 'automatic' || record.notifyOnDone === 'never') {
     return null;
   }
   if (record.state.is === 'failed') {
     return 'failure';
+  }
+  if (record.state.is === 'waiting' && record.state.reason === 'climber-answer') {
+    return 'needs-look';
   }
   return record.state.is === 'done' && durationMs >= SUCCESS_NOTICE_FLOOR_MS ? 'success' : null;
 }

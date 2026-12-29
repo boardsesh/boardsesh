@@ -93,6 +93,17 @@ export const claimImports = (next: Claim | null) => {
   claim = next;
 };
 export const isClaimed = (owner?: ImportOwner) => claim !== null && claim.archive.current() && claim.run !== owner?.run;
+
+const completeListeners = new Set<(landed: number) => void>();
+/** Every video came in. The job is gone right after, as it is after Stop, so only this tells the two apart. */
+export const onImportComplete = (listener: (landed: number) => void) => {
+  completeListeners.add(listener);
+  return () => {
+    completeListeners.delete(listener);
+  };
+};
+export const tellImportComplete = (landed: number) => completeListeners.forEach((listener) => listener(landed));
+
 /** The import that belongs to this library, on any screen. */
 export function useImportJob(archive: ImportArchive | null) {
   const current = useSyncExternalStore(subscribeImport, importJob, () => null);

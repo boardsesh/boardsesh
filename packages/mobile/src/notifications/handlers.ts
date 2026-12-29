@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import { sprayImportRoute } from '../lib/spray/spray-import-progress';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
+import type { ImportStep } from '../components/attempts/open-review';
+import { importNoticeStep } from './import-done-notice';
 import { videoCommentPushOf, type VideoCommentPush } from './video-comment-push';
 
 type RouterLike = { push: (href: never) => void; dismissTo?: (href: never) => void };
@@ -12,6 +14,8 @@ export type NotificationHandlerOptions = {
   onRequestNotification?: () => void;
   /** A comment on a video has no route of its own: the server is asked first whether they can watch it. */
   onVideoComment?: (push: VideoCommentPush) => void;
+  /** This phone's own message about an import. Its screen can't open by its path alone (`open-review.ts`). */
+  onVideoImport?: (step: ImportStep) => void;
   /**
    * The `directory-reports` flag, once the flag bag is final; undefined while
    * it is not. False sends a report push to the board's plain detail sheet.
@@ -171,6 +175,12 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     if (videoComment) {
       consumedResponses.add(identifier);
       options.onVideoComment?.(videoComment);
+      return;
+    }
+    const importStep = importNoticeStep(response.notification);
+    if (importStep) {
+      consumedResponses.add(identifier);
+      options.onVideoImport?.(importStep);
       return;
     }
     const route = resolveNotificationRoute(response.notification, options);

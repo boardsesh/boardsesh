@@ -7,6 +7,7 @@ import { showReview } from '../../../components/attempts/open-review';
 import { endingScan, type EndingScanRun, type EndingScanState } from '../../attempts/ending-scan-engine';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
+import { isScanOfRun, subscribeOwned } from './run-owned-work';
 
 const KIND = 'ending-scan';
 
@@ -117,7 +118,8 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
 
   const look = () => {
     const { run } = scan.state();
-    const id = run && run.owner === tasks.owner() ? scanTaskId(run) : null;
+    // A check that is a step of an import is in that import's row (`import-run.ts`).
+    const id = run && run.owner === tasks.owner() && !isScanOfRun(run) ? scanTaskId(run) : null;
     if (toldId !== null && toldId !== id) {
       tasks.remove(toldId);
     }
@@ -127,6 +129,6 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
     }
   };
   look();
-  const leave = [scan.subscribe(look), io.onCardChange(look), tasks.subscribeOwner(look)];
+  const leave = [scan.subscribe(look), io.onCardChange(look), subscribeOwned(look), tasks.subscribeOwner(look)];
   return () => leave.forEach((stopHearing) => stopHearing());
 }

@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
+import type { ImportStep } from '../components/attempts/open-review';
 import { useSprayCompletionUpdates } from './use-spray-completion-updates';
 import { registerNotificationDevice } from './device-registration';
 import { setupNotificationHandlers } from './handlers';
@@ -13,6 +14,11 @@ import {
   useFeatureFlagsResolved,
   useProfileSummaryEnabled,
 } from '../providers/feature-flags-provider';
+
+/** Loaded on the tap: the import brings the whole archive of videos along, and few launches start with one. */
+const openPushedImport = (step: ImportStep) => {
+  void import('../lib/long-tasks/adapters/open-import-run').then(({ openImportRun }) => openImportRun(step));
+};
 
 /** Keep import progress and the bell current without background polling. */
 export function useNotificationUpdates(authenticated: boolean, accountId: string | null | undefined) {
@@ -36,6 +42,7 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
         onBugReportReply: refreshReports,
         onRequestNotification: refreshRequests,
         onVideoComment: openPushedVideo,
+        onVideoImport: openPushedImport,
         directoryReportsEnabled,
         profileSummaryEnabled,
       }),

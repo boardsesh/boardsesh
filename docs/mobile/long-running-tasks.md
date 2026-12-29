@@ -130,6 +130,9 @@ They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` c
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
+| `video-import` | `attempts/import-job.ts`, one that the review started                   | `video-import:<start>-<count>`; Try again keeps that id  |
+| `video-import` | `attempts/import-pipeline/`, one whole run                              | `video-import:<id of the run>`; also after a restart     |
+| `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
 
 **`video-post`** is one row for everything the climber is posting, as in Your videos. A row that failed before a restart
 is taken over with its id, also when its first video is gone. One that went up leaves its row until the app closes.
@@ -177,6 +180,122 @@ list isn't there then.
 **Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
 `notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
 this changes, or the climber hears it twice.
+
+**`video-import` from the review** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
+import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
+only got a link. The engine holds the picked files themselves, so no row is saved.
+
+| The import                                              | State               | Actions                                    |
+| ------------------------------------------------------- | ------------------- | ------------------------------------------ |
+| copies                                                  | running             | `stop`: keeps what is in                   |
+| Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
+| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
+| over, every video in, or here already                   | done                | `clear`                                    |
+| Stop, here or in the review                             | stopped             | `clear`                                    |
+
+Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
+nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
+trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
+place of the last row.
+
+The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
+further, and at once when anything else changes. `updatedAt` moves with a new state, a thousandth of a file or a megabyte.
+
+**`cloud-download`** is a row of its own, not a phase of an import. An import copies what was picked, and when that is in
+iCloud, Photos fetches it inside the copy. This queue gets videos that are linked already, after **Get all** or **Get it
+now**, also with no import at all. Both can be on at once.
+
+| The queue                                         | State                | Actions          |
+| ------------------------------------------------- | -------------------- | ---------------- |
+| gets one, or looks for more                       | running              | `stop`           |
+| the phone hasn't said what it is connected to     | queued               | `stop`           |
+| on mobile data without a yes                      | waiting for Wi-Fi    | `stop`           |
+| no signal                                         | waiting for signal   | `stop`           |
+| nothing on its way, and the app is away           | paused by the system | `stop`           |
+| over, and some did not come                       | failed, with why     | `retry`, `clear` |
+| over, and they all came                           | done                 | `clear`          |
+| cancelled, in any place                           | stopped              | `clear`          |
+
+It has no number while **Get all** still looks for videos. `retry` never brings a yes to mobile data: the row then waits
+for Wi-Fi, and the question is in the list that its `home` opens.
+
+Both need the app open. Neither asks the system for time, and iOS cuts a download short once the app is out of sight.
+So both say `notifyOnDone: 'never'`: a word about it while they are away is no promise to make.
+
+**Away is not the same for the two**, and each adapter goes by its engine. The import tries a video again that broke off
+while the app was not `active`, also behind Control Centre or a question of the system. The iCloud queue only stops for
+the `background`. Paused by the system stands under "Needs a look", though both go on by themselves: that happens once
+the app is open again, and no waiting reason says so.
+
+**One video of these**, for a ring on its still: `useImportItemProgress(archive, id)` and `useCloudItemProgress(archive,
+id)` answer `{ look, progress }`, or null. A video of an import that isn't in yet has the id `importSlotId(slot)`, and
+after that the one of its clip. The pure half is `adapters/item-progress.ts`. No grid draws it yet.
+
+An engine that does one run at a time, keeps no times and forgets a run at its end can use `oneRow` (`one-row.ts`).
+
+## A whole import as one row
+
+A run of the [import pipeline](../product/attempt-archive.md#import-pipeline) is one task from the picker to the last
+answer (`adapters/import-run.ts`). Nothing starts a run while the `video-import-wizard` flag is off, and then the
+adapters above work as they say. The steps are phases with a count each: getting videos, copying, iCloud, matching, and
+the check for sends once the pipeline has it, on iOS only. Links are part of getting videos. A phase this version doesn't
+know is shown as work, with no count.
+
+| The run                                                | State                            | Actions                         | `open` leads to |
+| ------------------------------------------------------ | -------------------------------- | ------------------------------- | --------------- |
+| the picker is open                                     | no row, or the one from before   |                                 |                 |
+| works on a step                                        | running                          | `stop`: keeps what is in        | `working`       |
+| copies broke off with the app away                     | paused by the system             | `stop`, or `clear` when nothing came in | `working` |
+| the check is too hot, or can't run with the app away   | paused by heat, or by the system | `stop`                          | `working`       |
+| offline, the logbook can't be read, or matches again   | waiting for signal, for the server, or queued | `stop`             | `working`       |
+| a question is open, videos need a look, or some did not come in | waiting for the climber's answer | `stop`, `retry` when a copy can be tried again | `check` |
+| `ready`                                                | done                             | `clear`                         | `done`          |
+| nothing came in                                        | failed, with why                 | `retry` when it can be, `clear` | `done`          |
+| Stop                                                   | stopped                          | `clear`                         | `done`          |
+
+`open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
+`step` when the review is open already. The review of today doesn't read it.
+
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
+"12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
+
+A row that needs a look counts down as they file those videos in the review, and is done after the last one
+(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
+
+Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
+number only, so one video ready has keys of its own (`oneReady…`).
+
+**What keeps it going.** Copies, iCloud and matching need the app open, on iOS and on Android. Only the check goes on
+with the app away, and only while its card is up, as for `ending-scan`.
+
+**One row, not three.** `run-owned-work.ts` knows the run that is on, and `import-run.ts` tells it before any other
+adapter looks. The rows stay away for:
+
+- an import job that has an `owner`: only the pipeline gives it one.
+- iCloud downloads of the run's own videos, while it works or waits. Others, such as from **Get all**, keep their row, and
+  its Stop leaves the run's alone. What is still on its way when the run is over goes back to the iCloud row.
+- a check that ran while the run was at that step, also after both are over. If the climber goes on with it later, it has
+  its own row again.
+
+**Nothing is saved.** `video-import` stays in `MEMORY_ONLY_KINDS`. The pipeline's journal brings back every run that can
+go on, under the same id and start time, so a saved row would be a second truth next to it. The runs that the journal
+doesn't bring back are over, and a row for one could only be cleared. The journal goes with its account, and so does the
+row: it carries the owner of the library, and the registry refuses every other one.
+
+**Its message** (`import-run-notices.ts`, over `end-notices.ts`) has the title of the row. It comes once per run, when the
+run ends or first needs the climber while the app is in the background, and never asks for permission. Success needs 30
+seconds since the start, as for every task (`shouldNotify`). A tap opens the step where the run is by then. The last run
+that was told about is kept on the phone, so a restart doesn't tell it again. While the check is a step of a run, its own
+message (`scan-done-notice.ts`) stays away, and the system's card waits until the one of the run is out.
+
+`end-notices.ts` works for any kind that has no message of its own. An adapter connects it for its kind.
+
+**To do once the other branches are in.** A notifier for every task (#9590) has to leave this kind out or take over its
+message, with `needs-look`, or the climber hears it twice.
+
+If the system card is asked for by the kind of a record, a `video-import` at its check has to ask for it too: there is no
+`ending-scan` row then.
 
 ## Jobs on the server
 
