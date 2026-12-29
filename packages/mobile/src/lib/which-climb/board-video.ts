@@ -1,8 +1,8 @@
-import { lightSearch } from '@boardsesh/active-holds';
+import { lightSearch, type LightMoment } from '@boardsesh/active-holds';
 import { autoLineUp } from './auto-line-up';
 import { isLinedUp, isSoundLineUp } from './board-line-up';
 import type { LitHoldTarget } from './lit-targets';
-import { frameLights } from './frame-lights';
+import { confirmFrameLights, frameLights } from './frame-lights';
 import { readGridVideo, type ReadFrame, type VideoGridFrame } from './video-grid-frame';
 
 export type BoardFrame = NonNullable<Awaited<ReturnType<typeof autoLineUp>>> & {
@@ -65,9 +65,18 @@ async function sharpestFirst(times: number[], read: ReadFrame, signal: AbortSign
 
 // Three lights can start a search. A fourth gives the scanner room for
 // a reflection. Beyond that, extra picks can also be noise.
-function visibleLights(frame: VideoGridFrame, target: LitHoldTarget, grid: BoardFrame['lineUp'], allowPair: boolean) {
+function visibleLights(
+  frame: VideoGridFrame,
+  target: LitHoldTarget,
+  grid: BoardFrame['lineUp'],
+  allowPair: boolean,
+  atSeconds: number,
+  readings?: LightMoment[],
+) {
   try {
-    return Math.min(4, lightSearch(frameLights(frame, target, grid), false, allowPair).selected.size);
+    const signals = frameLights(frame, target, grid);
+    readings?.push({ atSeconds, signals });
+    return Math.min(4, lightSearch(signals, false, allowPair).selected.size);
   } catch {
     // A scan failure shouldn't cost the climber an editable grid.
     return 0;
@@ -91,8 +100,8 @@ function preferMoment(guess: Alignment, lights: number, best: Alignment, bestLig
   return lights === bestLights ? guess.score > best.score : lights > bestLights;
 }
 
-/** Try sharp moments first. Keep the best full-size image and the current
- * candidate. Compare their lights separately, even if the climb changes. */
+/** Compare moments independently before checking repeated lights.
+ * Keep only the best full-size image and the current candidate. */
 export async function findBoardFrame(
   uri: string,
   target: LitHoldTarget,
@@ -109,6 +118,9 @@ export async function findBoardFrame(
   try {
     return await readGridVideo(uri, async (end, read) => {
       const ordered = await sharpestFirst(moments(end, pinned), read, signal);
+      const { boardName, layoutId } = target.board.config;
+      const readings: LightMoment[] | undefined =
+        ordered.length >= 3 && boardName === 'kilter' && layoutId === 8 ? [] : undefined;
       for (const atSeconds of ordered) {
         if (signal.aborted) {
           break;
@@ -126,13 +138,18 @@ export async function findBoardFrame(
           if (!guess || !Number.isFinite(guess.score) || !isLinedUp(guess.lineUp) || !isSoundLineUp(guess.lineUp)) {
             continue;
           }
-          // Skip a full scan if even four clear lights couldn't win.
-          if (best && !preferMoment(guess, 4, best, bestLights)) {
+          // A lower-ranked Homewall frame can still confirm an obscured light.
+          const canConfirm = readings && !(best?.confident && bestLights >= 3);
+          if (!canConfirm && best && !preferMoment(guess, 4, best, bestLights)) {
             continue;
           }
+          // iOS can land on an adjacent frame. Never adjust a scrubbed time.
+          const actual = frame.still.actualTime;
+          const useActualTime = pinned === undefined && Number.isFinite(actual) && actual >= 0 && actual <= end;
+          const decodedAt = useActualTime ? actual : atSeconds;
           let lights = 0;
           if (ordered.length > 1) {
-            lights = visibleLights(frame, target, guess.lineUp, allowPair);
+            lights = visibleLights(frame, target, guess.lineUp, allowPair, decodedAt, readings);
             // Let a scrub or Back queued during scoring cancel navigation.
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
             if (signal.aborted) {
@@ -140,11 +157,8 @@ export async function findBoardFrame(
             }
           }
           if (!best || preferMoment(guess, lights, best, bestLights)) {
-            // iOS can land on an adjacent frame. Update automatic choices only, never a scrubbed time.
-            const actual = frame.still.actualTime;
-            const chosen = pinned === undefined && Number.isFinite(actual) && actual >= 0 && actual <= end;
             releaseBest();
-            best = { ...guess, frame, atSeconds: chosen ? actual : atSeconds };
+            best = { ...guess, frame, atSeconds: decodedAt };
             bestLights = lights;
             if (best.confident && lights === 4) {
               break;
@@ -161,6 +175,9 @@ export async function findBoardFrame(
       if (signal.aborted) {
         releaseBest();
         best = null;
+      }
+      if (best && !best.confident && readings && readings.length >= 3) {
+        confirmFrameLights(best.frame, best.atSeconds, readings);
       }
       return best;
     });
