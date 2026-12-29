@@ -25,6 +25,8 @@ type NativeEvents = {
   onExpiring: (stop: { id: number; reason: ExpiredReason }) => void;
   onExpired: (stop: { id: number; reason: ExpiredReason }) => void;
   onAction: (tap: { id: number; action: ActionKind }) => void;
+  /** Android only. Says nothing itself: `keepers` has the answer of this moment. */
+  onKeepersChange: () => void;
 };
 
 type BackgroundWorkNative = {
@@ -32,6 +34,10 @@ type BackgroundWorkNative = {
   isAvailable(): boolean;
   /** Android only: the foreground service. */
   isLocalAvailable?(): boolean;
+  /** Android only: which of the job and the service run, and which are asked for, by the mode each is for. */
+  keepers?(): { running: readonly string[]; starting: readonly string[] };
+  /** Android only: asks again for a job or service that the work needs and that was refused or lost. */
+  retry?(): void;
   canUseGpu(): boolean;
   isRunning(): boolean;
   /** The task's number once the system has handed it over, 0 when it was refused or not handed over in time. */
@@ -56,6 +62,12 @@ export type Transfer = { total: number | null; sent: number };
  * difference between them.
  */
 export type WorkMode = 'transfer' | 'local';
+
+/**
+ * What keeps the app running for work of one mode. `running`: it runs. `starting`: the system has not answered yet,
+ * for five seconds at most. `none`: it was refused or lost, or no work runs.
+ */
+export type KeeperState = 'running' | 'starting' | 'none';
 
 /** What local work is about: photos and videos, or anything else. Android has a kind of service for each. */
 export type LocalKind = 'media' | 'data';
@@ -125,6 +137,7 @@ const runningListeners = new Set<() => void>();
 const expiringListeners = new Set<(reason: ExpiredReason) => void | Promise<void>>();
 const expiredListeners = new Set<(reason: ExpiredReason) => void>();
 const actionListeners = new Set<(action: ActionKind) => void>();
+const keeperListeners = new Set<() => void>();
 /** What the card says and does now. An update that leaves something out keeps it. */
 let card: WorkWords & CardTaps & { needs: readonly WorkNeed[] } = { title: '', subtitle: '', needs: ['transfer'] };
 /**
@@ -212,6 +225,10 @@ native?.addListener('onAction', ({ id, action }) => {
   }
 });
 
+if (native?.keepers) {
+  native.addListener('onKeepersChange', () => keeperListeners.forEach((listener) => listener()));
+}
+
 native?.addListener('onExpired', ({ id, reason }) => {
   stoppedTasks.add(id);
   // An old task that ended late says nothing about the one that runs now.
@@ -243,10 +260,47 @@ export const keepsCutGoing = (): boolean => running && (Platform.OS === 'android
 export const isRunning = (): boolean => running;
 
 /**
+ * What keeps the app running for work of this mode. While work of both kinds runs on Android each has a keeper of its
+ * own, and one can be refused or lost while the other goes on. iOS has one task for both.
+ */
+export function keeperOf(mode: WorkMode = 'transfer'): KeeperState {
+  if (!running) {
+    return 'none';
+  }
+  if (!native?.keepers) {
+    return 'running';
+  }
+  const keepers = ask((module) => module.keepers?.(), undefined);
+  if (keepers?.running.includes(mode)) {
+    return 'running';
+  }
+  return keepers?.starting.includes(mode) ? 'starting' : 'none';
+}
+
+/** Hears when `keeperOf` may have changed while work runs. Android only: elsewhere it changes with `isRunning`. */
+export function onKeeperChange(listener: () => void): () => void {
+  keeperListeners.add(listener);
+  return () => {
+    keeperListeners.delete(listener);
+  };
+}
+
+/**
+ * Asks again for what the running work needs and was refused or lost, because the climber asked. Coming back to the
+ * app does the same by itself. Nothing on iOS.
+ */
+export function retry(): void {
+  if (running) {
+    ask((module) => module.retry?.(), undefined);
+  }
+}
+
+/**
  * Asks to keep the app running, from the climber's tap, with the app in front. True only once the system has handed
- * the task over or started the job or the service; false when it says no, can't, doesn't in time (two seconds on iOS, five on
- * Android), or stopped it already. While one runs it takes the new words
- * and needs, and Android tries again to start what it could not start before.
+ * the task over or started the job or the service; false when it says no, can't, doesn't in time (two seconds on iOS,
+ * five on Android), or stopped it already. While one runs it takes the new words and needs, and Android tries again to
+ * start what it could not start before. With both kinds of work the first to start is enough for a yes: `keeperOf`
+ * tells them apart.
  */
 export async function begin({
   title,
@@ -290,7 +344,11 @@ export type WorkUpdate = {
 } & Partial<WorkWords> &
   CardTaps;
 
-/** How far it is, from 0 to 1. The card never goes back, whatever this says. What is left out stays as it is. */
+/**
+ * How far it is, from 0 to 1. The card never goes back, whatever this says. What is left out stays as it is. Also a
+ * sign of life: Android's service stops ten minutes after the last one (`ServiceWatch.kt`), so call it now and then
+ * when nothing changed.
+ */
 export function update({
   fraction,
   title = card.title,

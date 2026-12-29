@@ -12,6 +12,7 @@ import expo.modules.kotlin.records.Record
 private const val EXPIRING_EVENT = "onExpiring"
 private const val EXPIRED_EVENT = "onExpired"
 private const val ACTION_EVENT = "onAction"
+private const val KEEPERS_EVENT = "onKeepersChange"
 
 /** The card as JavaScript sends it, always whole (`NativeCard` in `src/index.ts`). */
 internal class CardRecord : Record {
@@ -56,7 +57,7 @@ class BackgroundWorkModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("BoardseshBackgroundWork")
 
-        Events(EXPIRING_EVENT, EXPIRED_EVENT, ACTION_EVENT)
+        Events(EXPIRING_EVENT, EXPIRED_EVENT, ACTION_EVENT, KEEPERS_EVENT)
 
         OnCreate {
             WorkHub.attach(this@BackgroundWorkModule)
@@ -71,6 +72,19 @@ class BackgroundWorkModule : Module() {
         Function("canUseGpu") { false }
 
         Function("isRunning") { WorkHub.isRunning }
+
+        // Which of the two run for the task, by the kind of work each is for. iOS has one for both and no such function.
+        Function("keepers") {
+            val (held, asked) = WorkHub.keepers
+            mapOf("running" to held.map { it.mode }, "starting" to asked.map { it.mode })
+        }
+
+        // The climber asked again for work whose job or service was refused or lost.
+        Function("retry") { WorkHub.retry(context) }
+
+        OnActivityEntersForeground {
+            appContext.reactContext?.applicationContext?.let(WorkHub::onFront)
+        }
 
         // From the climber's tap, with the app on screen: the system starts either only then.
         AsyncFunction("begin") { request: CardRecord, promise: Promise ->
@@ -112,6 +126,11 @@ class BackgroundWorkModule : Module() {
 
     internal fun tellExpired(id: Int, reason: StopReason) {
         sendEvent(EXPIRED_EVENT, mapOf("id" to id, "reason" to reason.word))
+    }
+
+    /** Only that it changed: JavaScript reads `keepers`, so a late event never brings back an old answer. */
+    internal fun tellKeepers() {
+        sendEvent(KEEPERS_EVENT, emptyMap<String, Any>())
     }
 
     internal fun tellAction(id: Int, kind: ActionKind) {

@@ -8,6 +8,8 @@ type Told = { id: number; reason?: string; action?: string };
 type Native = {
   isAvailable: () => boolean;
   isLocalAvailable?: () => boolean;
+  keepers?: () => { running: string[]; starting: string[] };
+  retry?: () => void;
   canUseGpu: () => boolean;
   isRunning: () => boolean;
   begin: (request: Record<string, unknown>) => Promise<number>;
@@ -318,6 +320,38 @@ describe('keeping the app running', () => {
     const work = await load();
     expect([work.isAvailable(), work.isAvailable('local')]).toEqual([true, true]);
     await expect(work.begin({ title: 'a', subtitle: 'b', needs: ['media'] })).resolves.toBe(true);
+    // Its one task covers both, and there is nothing to ask for again.
+    expect([work.keeperOf('transfer'), work.keeperOf('local')]).toEqual(['running', 'running']);
+    work.retry();
+  });
+
+  it('says for each kind of work on Android whether its own keeper runs', async () => {
+    phone.os = 'android';
+    let keepers = { running: ['transfer'], starting: ['local'] };
+    const native = { ...nativeOn(true, false), isLocalAvailable: () => true, keepers: () => keepers, retry: vi.fn() };
+    phone.native = native;
+    const work = await load();
+    const changed = vi.fn();
+    const stopListening = work.onKeeperChange(changed);
+    work.retry();
+    expect([work.keeperOf('transfer'), native.retry.mock.calls.length]).toEqual(['none', 0]);
+    await work.begin({ title: 'a', subtitle: 'b', needs: ['transfer', 'media'] });
+    expect([work.keeperOf(), work.keeperOf('local')]).toEqual(['running', 'starting']);
+    keepers = { running: ['transfer'], starting: [] };
+    phone.listeners.get('onKeepersChange')?.({ id: 1 });
+    expect([changed.mock.calls.length, work.keeperOf('local')]).toEqual([1, 'none']);
+    work.retry();
+    expect(native.retry).toHaveBeenCalledTimes(1);
+    // A broken bridge promises nothing.
+    native.keepers = () => {
+      throw new Error('bridge');
+    };
+    expect(work.keeperOf('transfer')).toBe('none');
+    stopListening();
+    phone.listeners.get('onKeepersChange')?.({ id: 1 });
+    expect(changed).toHaveBeenCalledTimes(1);
+    work.end(true);
+    expect(work.keeperOf('transfer')).toBe('none');
   });
 
   it('lets the timers go at once when the job was over before the task reached JavaScript', async () => {

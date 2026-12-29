@@ -38,6 +38,11 @@ internal object WorkNotification {
         context.getSystemService(NotificationManager::class.java)?.notify(ID, notification)
     }
 
+    /** For one that was posted just as the last keeper ended. */
+    fun cancel(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID)
+    }
+
     fun build(context: Context, shown: WorkLedger.Shown): Notification {
         val (id, card, units) = shown
         val builder = builder(context)

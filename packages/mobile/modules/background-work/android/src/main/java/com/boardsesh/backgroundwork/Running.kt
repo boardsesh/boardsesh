@@ -11,7 +11,13 @@ internal sealed class Running {
 
 internal class RunningJob(val service: JobService, val params: JobParameters) : Running()
 
-internal class RunningService(val service: WorkForegroundService, val startId: Int, types: Int) : Running() {
+internal class RunningService(
+    val service: WorkForegroundService,
+    val startId: Int,
+    val ticket: Int,
+    val watch: ServiceWatch,
+    types: Int,
+) : Running() {
     /** The kinds the system knows it by now (`ServiceTypes`). */
     @Volatile var types: Int = types
 }

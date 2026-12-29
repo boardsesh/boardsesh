@@ -19,13 +19,16 @@ internal enum class WorkNeed(val word: String) {
     }
 }
 
-/** The two things on Android that keep the app running. Both can run at once, and they share one notification. */
-internal enum class Keeper {
+/**
+ * The two things on Android that keep the app running. Both can run at once, and they share one notification. `mode` is
+ * JavaScript's word for the work each is there for (`WorkMode`).
+ */
+internal enum class Keeper(val mode: String) {
     /** `WorkJobService`: Android 14 and later, and only with a network. */
-    JOB,
+    JOB("transfer"),
 
     /** `WorkForegroundService`: every Android version, with or without a network, for six hours in the background. */
-    SERVICE,
+    SERVICE("local"),
     ;
 
     companion object {
@@ -48,17 +51,15 @@ internal object ServiceTypes {
 
     /**
      * Android has a kind of its own for work on photos and videos since 15 (API 35). Before that, and for everything
-     * else, it is `dataSync`, which covers "local file processing" and uploads. A transfer beside local work is named
-     * too: the service still covers it once the job has lost its network, and a kind can't be added from the
-     * background. Before Android 10 (API 29) services have no kinds.
+     * else, it is `dataSync`, which covers "local file processing" and uploads. On 15 and later `dataSync` is always
+     * named: a transfer or other work can join a cut later, with the app in the background, where a kind can't be
+     * added any more. The price is that a cut on its own uses up the six hours of `dataSync` as well as its own.
+     * Before Android 10 (API 29) services have no kinds.
      */
     fun of(needs: Set<WorkNeed>, sdk: Int): Int = when {
         sdk < 29 -> 0
         sdk < 35 -> DATA_SYNC
-        else -> {
-            val media = if (WorkNeed.MEDIA in needs) MEDIA_PROCESSING else 0
-            val data = if (WorkNeed.DATA in needs || WorkNeed.TRANSFER in needs) DATA_SYNC else 0
-            media or data
-        }
+        WorkNeed.MEDIA in needs -> MEDIA_PROCESSING or DATA_SYNC
+        else -> DATA_SYNC
     }
 }

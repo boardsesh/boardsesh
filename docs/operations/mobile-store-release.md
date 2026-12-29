@@ -1192,7 +1192,7 @@ kinds. `connectedDevice` (the board session) was declared before. The other two 
 | Permission                            | Used for                                               | Android versions                                     |
 | ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
 | `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Cutting, exporting and checking the climber's videos   | 15 and later                                         |
-| `FOREGROUND_SERVICE_DATA_SYNC`        | Unpacking a downloaded board, and an upload beside it  | 14 and later; on 14 also the video work named above  |
+| `FOREGROUND_SERVICE_DATA_SYNC`        | Unpacking a downloaded board, and an upload beside it  | 14 and later, also beside the video work named above  |
 
 **Wait for the first feature that uses it.** The change that added the service starts it from nowhere, and Google asks
 for a video of a real feature. File the declaration when a build has a board download or a video export that runs under
@@ -1220,8 +1220,9 @@ Text for **Data sync**:
 > Climbers train in places without a signal, so they can download a board's climbs to the phone. After the climber taps
 > Download, the app fetches the board's catalogue and unpacks its climbs into a local database.
 > Unpacking needs no network and takes up to several minutes. On Android 14 the same service covers converting a video
-> the climber asked for, because Android has no media processing type there. An upload the climber started, such as
-> posting a video, is covered while such local work runs beside it. A notification shows the progress the whole time, a
+> the climber asked for, because Android has no media processing type there. On Android 15 and later a video conversion
+> names data sync as well as media processing, so that a download or an upload the climber started beside it, such as
+> posting a video, is covered too. A notification shows the progress the whole time, a
 > tap on it opens the app, and the climber can stop the work in the app or in Android's task manager. The service
 > starts only from the climber's tap, with the app on screen, and stops as soon as the work is done. If it is delayed or
 > interrupted, the board is incomplete and the climber has no climbs when they lose the signal at the gym.
@@ -1240,7 +1241,11 @@ as an unlisted YouTube video:
 
 **Six hours.** On Android 15 and later each of the two kinds runs for at most six hours a day with the app in the
 background. Opening the app starts the count again. When the time is up the app gets half a second to save and the service
-stops, so work that takes longer waits until the climber is back. The limit can be shortened to test it:
+stops, so work that takes longer waits until the climber is back. The service names `dataSync` whatever it does, so
+that a transfer can join a video cut with the app in the background. So video work uses up the six hours of both kinds,
+and a board can't be unpacked in the background after six hours of video work that day. Boardsesh also stops the service
+itself after six hours in one go, and after ten minutes without a word from the work, on every Android version. The
+system's limit can be shortened to test it:
 
 ```bash
 adb shell device_config put activity_manager media_processing_fgs_timeout_duration 60000

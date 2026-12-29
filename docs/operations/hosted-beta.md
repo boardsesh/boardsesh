@@ -677,8 +677,17 @@ screen below adds to it.
     share one notification. One that is no longer needed goes only once the other runs, and the app hears `onExpired`
     only when neither is left. So a lost network ends the job and not the local work beside it, and a post beside
     local work goes on under the service (`WorkLedger.kt`). The service starts only with the app in front.
+  - **A yes is about the source's own kind of work.** The system can start the job and refuse the service, or the other
+    way round. `begin` and `isOnCard()` answer each source from its own one, and `onCardChange` tells when that changes.
+    So a cut beside an upload hears no when only the job runs, and its screen can say "Keep Boardsesh open until this
+    finishes." It stays on the card, so every source calls `end` when it is over, also after a no. An upload that goes
+    on under the service after losing its job counts as not kept running, to be on the safe side.
+  - **A second try.** What was refused or lost is asked for again when the app comes to the front, at most once in ten
+    seconds, and when the source calls `begin` again.
   - **Six hours.** Android 15 and later stop the service after six hours a day with the app in the background; opening
-    the app starts the count again. The app gets half a second to save and hears `system`. Not so for the job, which the
+    the app starts the count again. Boardsesh stops the service itself on every version after six hours in one go, or
+    after ten minutes without an `update` from any source (`ServiceWatch.kt`): before Android 15 nothing else would
+    end it for work that hangs. The app gets half a second to save and hears `system`. Not so for the job, which the
     system ends when it sees fit. Google Play needs a
     [declaration](mobile-store-release.md#foreground-service-declaration) for the service.
   - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only

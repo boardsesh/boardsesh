@@ -64,6 +64,9 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         data class Transfer<Job>(val job: Job, val total: Long, val sent: Long) : Effect<Job>
     }
 
+    /** Which keepers hold the task, and which are asked for and have neither started nor been refused yet. */
+    data class Keepers(val held: Set<Keeper>, val asked: Set<Keeper>)
+
     /** The task's number, and whether it runs already. One that doesn't is answered with `Answer`. */
     data class Begin(val id: Int, val isRunning: Boolean)
 
@@ -89,6 +92,9 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     private var total = UNKNOWN_BYTES
     private var sent = 0L
 
+    /** When a keeper that was missing was last asked for because the app came to the front. */
+    private var lastFrontRetry: Long? = null
+
     /** Started by the system and not ended yet. */
     val isRunning: Boolean
         get() = task != null && hasStarted
@@ -100,6 +106,13 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     /** A keeper runs, so its notification must outlive one that is turned away. */
     val isHeld: Boolean
         get() = held.isNotEmpty()
+
+    /**
+     * Whoever asked hears yes with the first keeper, and that need not be theirs. JavaScript reads this to tell each
+     * piece of work whether its own keeper runs. Nothing holds a task that the system stopped.
+     */
+    val keepers: Keepers
+        get() = Keepers(held.keys.toSet(), asked.keys.toSet())
 
     /** What the notification shows now, or showed last. */
     val shown: Shown
@@ -125,6 +138,20 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         this.card = card
         this.needs = needs
         return Begin(lastTask, false) to ask()
+    }
+
+    /** A second try for every keeper that is needed and was refused or lost, because the climber asked again. */
+    fun retry(): List<Effect<Job>> = if (task == null) emptyList() else dropUnneeded() + ask()
+
+    /**
+     * The app is in front again, where the system allows a start that it refused before. At most one try in
+     * `FRONT_RETRY_GAP_MS`, so going in and out of the app without a network doesn't ask for a job each time.
+     */
+    fun cameToFront(now: Long): List<Effect<Job>> {
+        if (!isRunning || Keeper.wantedFor(needs).all { it in held || it in asked }) return emptyList()
+        if (lastFrontRetry?.let { now - it < FRONT_RETRY_GAP_MS } == true) return emptyList()
+        lastFrontRetry = now
+        return retry()
     }
 
     /** The system would not start this keeper: the app is not in front, or the phone does not allow such work. */
@@ -220,7 +247,7 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     private fun changed(isShownAnew: Boolean, needs: Set<WorkNeed>, isRetry: Boolean): List<Effect<Job>> {
         val isOther = needs != this.needs
         this.needs = needs
-        val moved = if (isOther || isRetry) dropUnneeded() + ask() else emptyList()
+        val moved = if (isOther || isRetry) retry() else emptyList()
         // New needs show too: the service may have to name another kind.
         val shows = (isShownAnew || isOther) && moved.none { it is Effect.Show }
         return if (shows) showOnce() + moved else moved
@@ -289,5 +316,8 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     companion object {
         /** `JobInfo.NETWORK_BYTES_UNKNOWN`, kept here so the ledger needs no Android. */
         const val UNKNOWN_BYTES = -1L
+
+        /** Twice the time a start gets (`WorkHub.START_TIMEOUT_MS`), so one try is over before the next. */
+        const val FRONT_RETRY_GAP_MS = 10_000L
     }
 }

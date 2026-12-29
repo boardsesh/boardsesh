@@ -53,10 +53,10 @@ class HandOverTest {
         val data = setOf(WorkNeed.DATA)
         assertEquals(listOf(0, 0), listOf(ServiceTypes.of(cut, 28), ServiceTypes.of(data, 24)))
         assertEquals(listOf(ServiceTypes.DATA_SYNC, ServiceTypes.DATA_SYNC), listOf(ServiceTypes.of(cut, 34), ServiceTypes.of(data, 29)))
-        assertEquals(ServiceTypes.MEDIA_PROCESSING, ServiceTypes.of(cut, 35))
         assertEquals(ServiceTypes.DATA_SYNC, ServiceTypes.of(data, 36))
-        // An upload beside a cut is named as well: the service covers it when the job loses its network.
-        assertEquals(ServiceTypes.MEDIA_PROCESSING or ServiceTypes.DATA_SYNC, ServiceTypes.of(both, 36))
+        // A cut alone names both: an upload that joins it in the background can't add a kind any more.
+        assertEquals(ServiceTypes.MEDIA_PROCESSING or ServiceTypes.DATA_SYNC, ServiceTypes.of(cut, 35))
+        assertEquals(ServiceTypes.of(cut, 36), ServiceTypes.of(both, 36))
         assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, ServiceTypes.DATA_SYNC)
         assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, ServiceTypes.MEDIA_PROCESSING)
     }

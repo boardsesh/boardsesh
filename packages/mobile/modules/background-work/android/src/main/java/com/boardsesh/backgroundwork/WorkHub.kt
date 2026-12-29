@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresApi
 import expo.modules.kotlin.Promise
@@ -26,6 +27,8 @@ private const val START_TIMEOUT_MS = 5_000L
  * has one rule to follow. Unmeasured: how long the process really has.
  */
 private const val FLUSH_WINDOW_MS = 500L
+/** After the activity resumes, until the system surely counts the app as in front (`isInFront`). Unmeasured. */
+private const val FRONT_SETTLE_MS = 500L
 /** Our jobs' own namespace, so their ids never meet the ids of WorkManager or expo-notifications. */
 private const val JOB_NAMESPACE = "boardsesh.background-work"
 /** What any network can move soon, so a large post is not held back for a better one (`setMinimumNetworkChunkBytes`). */
@@ -48,10 +51,20 @@ internal object WorkHub {
 
     /** What the work sends in all, below 0 while nobody knows yet. A job is told when it is scheduled. */
     @Volatile private var totalBytes = WorkLedger.UNKNOWN_BYTES
+
+    /** Of the service that runs now, or ran last: it hears every `update`. */
+    @Volatile private var watch: ServiceWatch? = null
+
+    /** Guarded by `lock`. What JavaScript was last told to look at. */
+    private var toldKeepers = WorkLedger.Keepers(emptySet(), emptySet())
     @Volatile private var module = WeakReference<BackgroundWorkModule>(null)
 
     val isRunning: Boolean
         get() = synchronized(lock) { ledger.isRunning }
+
+    /** Which of the two hold the task now, and which are on their way. */
+    val keepers: WorkLedger.Keepers
+        get() = synchronized(lock) { ledger.keepers }
 
     fun attach(owner: BackgroundWorkModule) {
         module = WeakReference(owner)
@@ -101,11 +114,24 @@ internal object WorkHub {
     /** `sentBytes` below 0 says nothing new about the bytes. */
     fun update(context: Context, fraction: Double, card: WorkCard, needs: Set<WorkNeed>, totalBytes: Long, sentBytes: Long) {
         if (sentBytes >= 0) this.totalBytes = totalBytes
+        watch?.heard(SystemClock.elapsedRealtime())
         val effects = synchronized(lock) {
             val shown = ledger.update(fraction, card, needs)
             if (sentBytes < 0) shown else shown + ledger.transferred(totalBytes, sentBytes)
         }
         perform(context, effects)
+    }
+
+    fun retry(context: Context) {
+        perform(context, synchronized(lock) { ledger.retry() })
+    }
+
+    /** The app came to the front. What the system refused or stopped while it was away can start again now. */
+    fun onFront(context: Context) {
+        main.postDelayed(
+            { if (isInFront()) perform(context, synchronized(lock) { ledger.cameToFront(SystemClock.elapsedRealtime()) }) },
+            FRONT_SETTLE_MS,
+        )
     }
 
     fun end(context: Context) {
@@ -136,7 +162,7 @@ internal object WorkHub {
         val context = service.applicationContext
         val shown = synchronized(lock) { ledger.shown }
         val types = ServiceTypes.of(shown.needs, Build.VERSION.SDK_INT)
-        val running = RunningService(service, startId, types)
+        val running = RunningService(service, startId, ticket, ServiceWatch(SystemClock.elapsedRealtime()), types)
         val isPromoted = service.promote(WorkNotification.build(service, shown), types)
         val (start, isHeld) = synchronized(lock) {
             val start = if (isPromoted) {
@@ -146,15 +172,34 @@ internal object WorkHub {
             }
             start to ledger.isHeld
         }
-        if (start.keep) service.stayAwake()
+        if (start.keep) {
+            service.stayAwake()
+            watch = running.watch
+            watchOver(context, running)
+        }
         perform(context, start.effects)
         if (!start.keep) service.stop(startId, keepsCard = isHeld)
     }
 
     /** The service's time is up, or the system took it away. Nothing when the app ended it itself. */
-    fun onServiceStop(service: WorkForegroundService) {
-        val effects = synchronized(lock) { ledger.expired(Keeper.SERVICE, service.ticket, StopReason.SYSTEM) }
+    fun onServiceStop(service: WorkForegroundService, ticket: Int) {
+        val effects = synchronized(lock) { ledger.expired(Keeper.SERVICE, ticket, StopReason.SYSTEM) }
         perform(service.applicationContext, effects)
+    }
+
+    /**
+     * Stops a service that heard nothing for too long or ran too long, just as the system does on Android 15. The
+     * handler's clock stands still while the phone sleeps, but the service's wake lock keeps it awake.
+     */
+    private fun watchOver(context: Context, running: RunningService) {
+        if (!isCurrent(running)) return
+        val left = running.watch.left(SystemClock.elapsedRealtime())
+        if (left > 0) {
+            main.postDelayed({ watchOver(context, running) }, left)
+        } else {
+            Log.w(TAG, "The service is stopped: nothing heard for too long, or six hours are up")
+            onServiceStop(running.service, running.ticket)
+        }
     }
 
     /** JavaScript has saved how far it got, or its moment is up. */
@@ -232,6 +277,7 @@ internal object WorkHub {
                 // One that ended meanwhile takes no notification: the system throws, or worse, posts one that stays.
                 is WorkLedger.Effect.Show -> if (isCurrent(effect.job)) {
                     safely("notification") { show(context, effect.job, effect.shown, effect.isShared) }
+                    clearOrphan(context)
                 }
                 is WorkLedger.Effect.Transfer -> (effect.job as? RunningJob)?.takeIf(::isCurrent)?.let { job ->
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -260,6 +306,23 @@ internal object WorkHub {
                 is WorkLedger.Effect.TellExpired -> module.get()?.tellExpired(effect.id, effect.reason)
             }
         }
+        tellKeepers()
+    }
+
+    private fun tellKeepers() {
+        val isOther = synchronized(lock) {
+            val now = ledger.keepers
+            (now != toldKeepers).also { toldKeepers = now }
+        }
+        if (isOther) module.get()?.tellKeepers()
+    }
+
+    /**
+     * The last keeper can end between the look at `isCurrent` and the post, from another thread. The notification then
+     * belongs to nothing and would stay for good, so it goes if nothing holds the task by now.
+     */
+    private fun clearOrphan(context: Context) {
+        if (!synchronized(lock) { ledger.isHeld }) safely("notification to clear") { WorkNotification.cancel(context) }
     }
 
     private fun isCurrent(job: Running): Boolean = synchronized(lock) { ledger.isCurrent(job) }
@@ -303,7 +366,10 @@ internal object WorkHub {
     private fun release(job: Running, keepsCard: Boolean) = onMain {
         job.timers?.let(JsTimers::release)
         job.timers = null
-        if (job is RunningService) job.service.stop(job.startId, keepsCard)
+        if (job is RunningService) {
+            job.service.stop(job.startId, keepsCard)
+            clearOrphan(job.service.applicationContext)
+        }
     }
 
     private fun onMain(work: () -> Unit) {

@@ -11,8 +11,6 @@ import android.util.Log
 
 private const val TAG = "BackgroundWork"
 private const val WAKE_LOCK_TAG = "Boardsesh:BackgroundWork"
-/** The system gives the service six hours in the background, so nothing holds the processor longer than that. */
-private const val WAKE_LOCK_MS = 6 * 60 * 60 * 1_000L
 
 /**
  * The foreground service that keeps the app running for work on the phone itself: unpacking a catalogue, cutting or
@@ -49,12 +47,12 @@ class WorkForegroundService : Service() {
      * JavaScript has half a second to save and `stop` follows, whatever JavaScript does (`WorkHub.FLUSH_WINDOW_MS`).
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        WorkHub.onServiceStop(this)
+        WorkHub.onServiceStop(this, ticket)
     }
 
     /** Also when the system takes the service away by itself. After an end of our own there is nothing left to tell. */
     override fun onDestroy() {
-        WorkHub.onServiceStop(this)
+        WorkHub.onServiceStop(this, ticket)
         letSleep()
         super.onDestroy()
     }
@@ -76,7 +74,8 @@ class WorkForegroundService : Service() {
 
     /**
      * A foreground service keeps the process, not the processor: with the screen off the phone would sleep in the
-     * middle of a cut. The system holds a wake lock for a job by itself; here it is ours to hold.
+     * middle of a cut. The system holds a wake lock for a job by itself; here it is ours to hold. `stop` and
+     * `onDestroy` let it go. The time limit is only for when neither comes.
      */
     internal fun stayAwake() {
         val lock = wakeLock ?: getSystemService(PowerManager::class.java)
@@ -84,7 +83,7 @@ class WorkForegroundService : Service() {
             ?.apply { setReferenceCounted(false) }
             ?: return
         wakeLock = lock
-        lock.acquire(WAKE_LOCK_MS)
+        lock.acquire(ServiceWatch.LONGEST_MS)
     }
 
     /** Ends what this start began. `keepsCard`: the transfer job goes on with the same notification. */
