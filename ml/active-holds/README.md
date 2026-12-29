@@ -8,7 +8,17 @@ The importer keeps the [strongest signals](../../packages/shared/active-holds/sr
 
 The [catalogue query](../../packages/mobile/src/db/queries/lit-hold-candidates.ts) checks three of the five strongest signals before decoding the climb. It counts distinct positions, filters out invalid roles and unavailable holds and requires at least two marked positions. Up to two model picks may be absent. An exact set comes first. Other matches use the sum of capped light weights, a penalty per hold and a bonus in logarithmic bands for ascents at the effective angle. Hand picks always require every selected position. Evaluate exact and tolerant ranking on the same grids, including frames with no picks or no suggestions as misses.
 
-On layouts that support mirroring, untouched scans search both ways. Use the renderer’s reciprocal pairs for the installed holds. Reflect the marked positions and supporting scores together. Each direction returns at most five candidates. [Combine the lists](../../packages/mobile/src/lib/which-climb/lit-sides.ts) with exact matches first, deduct four score units for a reflection and keep each climb once in its stronger direction. The phone loads details for at most five climbs. It maps positions back to the video for corrections and keeps the chosen orientation when attaching the climb.
+### Recording history
+
+For an untouched scan, the importer can also search [a short list of climb IDs](../../packages/mobile/src/lib/which-climb/lit-history.ts) from the signed-in climber’s local logbook and recent board displays. It uses the filming timestamp in the phone’s local time zone. The nearest eligible logs get 10 points, other logs in the session get 6 and logs elsewhere on that day get 3. A named display near filming gets 7 only if one saved board ID and the selected layout, size and sets agree. Use the strongest bonus once per climb.
+
+The short list uses the same visibility, layout and installed hold checks as the catalogue. A climb qualifies with the usual evidence or with two marked positions among the strongest five scoring at least 0.7 each. In the latter case it must include at least half the marks and can omit at most three. A scan with only two marks searches the short list alone. Manual picks always require three positions and every pick must match.
+
+Evaluate this separately using recording times and the history available to the importer. A preview’s linked climb is the evaluation label and cannot supply the history.
+
+### Orientation and ordering
+
+On layouts that support mirroring, untouched scans search both ways. Use the renderer’s reciprocal pairs for the installed holds. Reflect the marked positions and supporting scores together. Each query returns at most five candidates per direction. [Combine the lists](../../packages/mobile/src/lib/which-climb/lit-sides.ts) with exact matches first, deduct four score units for a reflection and keep each climb once in its stronger direction. The phone loads details for at most five climbs. It maps positions back to the video for corrections and keeps the chosen orientation when attaching the climb.
 
 ## Automatic alignment
 
@@ -86,7 +96,7 @@ The training run joined authorised preview images to climb placements by board, 
 
 The point and rim models each add 20 rectified units to a linear score. Their training also includes simulated LED measurements to represent small, bright sources. The face model uses regularised logistic regression with a separate brightness check. Only the coefficients and feature code are needed at inference. See the [private training report](https://github.com/boardsesh/boardsesh-science/tree/f1dda93c285656e8ec6160291f51e1cd0b030b2c/evidence/board-lights-2026-12-28) for the split, calibration procedure and per-layout results.
 
-The benchmark measures candidate retrieval on aligned stills. A board can support the picker even where there were few or no suitable examples of that layout. Evaluate on unseen video from each installation. Compression, tiny emitters, reflections, cropping and camera motion can affect results. Three high-scoring positions are required for automatic suggestions. Several reflections can still pass that gate. A climber always chooses the result.
+The benchmark measures candidate retrieval on aligned stills. A board can support the picker even where there were few or no suitable examples of that layout. Evaluate on unseen video from each installation. Compression, tiny emitters, reflections, cropping and camera motion can affect results. Several reflections can pass the light checks. A climber always chooses the result.
 
 ## Train and check a local baseline
 
