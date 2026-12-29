@@ -1,9 +1,5 @@
 {
   "lights": {
-    "pickScreenshot": "Read screenshot",
-    "videoName": "Name in video",
-    "screenshotName": "Name in screenshot",
-    "noTitle": "No matching climb name in this screenshot.",
     "aligning": "Lining up the board…",
     "byHand": "Line up by hand",
     "open": "Scan lights",
@@ -276,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, mirrored"
   },
   "post": {
+    "visibleName": "Climb name on screen?",
+    "originalTake": "Please post the original footage in one continuous take, without added text. You can trim the start and end.",
+    "dismissOriginal": "Dismiss footage reminder",
     "post": "Post",
     "everyone": "Everyone can watch",
     "followers": "Only your followers can watch",

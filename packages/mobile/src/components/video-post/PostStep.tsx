@@ -35,6 +35,7 @@ import { SavedTrimNote } from './SavedTrimNote';
 import type { PlaceToPost } from './use-place-to-post';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import { useVideoEdit } from './use-video-edit';
+import { usePostTitle } from './use-post-title';
 
 type PostStepProps = {
   video: PickedVideo;
@@ -55,6 +56,7 @@ type PostStepProps = {
   problem: string | null;
   /** The part that they kept of a private video. */
   savedTrim?: VideoTrim;
+  captionedTrim?: VideoTrim;
   /** The video is in the climber's own photos, where they can change it later. */
   isLinked?: boolean;
   onward: Pick<PostSendViewProps['onward'], 'kind' | 'label'>;
@@ -82,6 +84,7 @@ export function PostStep({
   isPosting,
   problem,
   savedTrim,
+  captionedTrim,
   isLinked = false,
   onward,
   onPost,
@@ -174,6 +177,15 @@ export function PostStep({
   }, [isPosting, onBack, read, isChanged]);
   const leave = onBack ? goBack : requestClose;
   const isFocused = useIsFocused();
+  const dismissTitle = usePostTitle({
+    player,
+    uri,
+    name: climb.name,
+    trim: edit.trim,
+    captionedTrim,
+    // Returning to an approved send should not repeat a dismissed reminder.
+    ready: !approvedEdit && isFocused && isReady && !isCropping && !hasFailed && !isPosting,
+  });
   useEffect(() => {
     if (!isFocused) {
       return;
@@ -246,6 +258,7 @@ export function PostStep({
       isPosting={isPosting}
       problem={place.problem ?? problem}
       look={look}
+      onDismissTitle={dismissTitle}
       notes={
         <>
           {savedTrim ? <SavedTrimNote saved={savedTrim} posting={edit.trim} /> : null}

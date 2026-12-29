@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   archive,
   barTitle,
@@ -21,6 +21,9 @@ import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { native, pressBack } from './fake-native';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import { LibraryItem } from '../../../lib/attempts/link-version';
+
+const reader = vi.hoisted(() => ({ postTitleReader: vi.fn(), checkSavedTitle: vi.fn() }));
+vi.mock('../../../lib/video-post/read-post-title', () => reader);
 
 describe('a send that stays in their own photos', () => {
   const linked = clip('far', {
@@ -56,6 +59,26 @@ describe('a send that stays in their own photos', () => {
     await opens();
     return view;
   };
+
+  it.each([true, false])('uses the batch reminder only for the checked video (same = %s)', async (same) => {
+    phone.known = ['far'];
+    phone.audiences['log-far'] = 'public';
+    const selected = { ...linked, tickUuid: 'log-far' };
+    const latest = same ? selected : { ...selected, version: versionText({ edited: true }), endMs: 9000 };
+    Object.assign(archive.links, { latest: async () => latest });
+    reader.postTitleReader.mockReturnValue(vi.fn());
+    reader.checkSavedTitle.mockResolvedValue(true);
+    await open([selected]);
+    await opens();
+    // A replacement opens again to verify it is still the same take.
+    if (!same) {
+      await opens(1);
+    }
+    expect(reader.checkSavedTitle).toHaveBeenCalledOnce();
+    expect(page()).toBe('Mountain far');
+    expect(!!screen.queryByTestId('caption')).toBe(same);
+    expect(phone.add).not.toHaveBeenCalled();
+  });
 
   it('has its page at once, says how far iCloud is, and opens the way it is now', async () => {
     Object.assign(archive.links, { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }) });

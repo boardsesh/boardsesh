@@ -14,7 +14,7 @@ import { ApprovedSends } from './ApprovedSends';
 import { dropVideoDraft, type SeveralDraft } from './open-post-video';
 import { PostPage } from './PostPage';
 import { PostSendPage, type UnfinishedSend } from './PostSendPage';
-import { SendCheck, type Checked } from './SendCheck';
+import { SendCheck, type Checked, type CheckReason } from './SendCheck';
 import { sendEdit } from './send-draft';
 import { severalBar } from './several-bar';
 import { useClimbVideoAccess } from './use-climb-video-access';
@@ -248,6 +248,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     // A changed filing invalidates the approval. Keep the edit they made on this same video.
     const previous = approved.find((send) => send.attempt.id === page.id && !send.isAutomatic);
     const priorEdit = previous && { attempt: previous.attempt, edit: previous.edit, place: null };
+    const reasons: readonly CheckReason[] = reasonsOf(page);
     return (
       <PostSendPage
         key={page.id}
@@ -260,7 +261,8 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         isPosting={isAsking}
         problem={problemOf(page.id)}
         onward={goesOnTo ? { kind: 'forward', label: t('yours.next') } : { kind: 'send', label: postLabel }}
-        look={lookWords(reasonsOf(page))}
+        look={lookWords(reasons.filter((reason) => reason !== 'caption'))}
+        captioned={reasons.includes('caption')}
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}

@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import type { DecodedPng } from 'fast-png';
-import { Platform } from 'react-native';
+import { localVideo } from '../climb-videos/local-video';
 import { openForStill } from '../climb-videos/video-still';
 
 const LONGEST_SIDE = 1280;
@@ -14,24 +14,6 @@ export type VideoGridFrame = {
   /** Upright, row-major RGBA pixels in the exact same coordinates as the preview. */
   data: Uint8ClampedArray;
 };
-
-// An Android library opening can still be a content URI. Match the on-device
-// providers in video-intake's VideoPlace.kt, excluding cloud picker links.
-function localVideo(uri: string): boolean {
-  if (uri.startsWith('file:///')) {
-    return true;
-  }
-  if (Platform.OS !== 'android') {
-    return false;
-  }
-  return (
-    /^content:\/\/media\/[^/]+\/video\/media\/\d+$/.test(uri) ||
-    /^content:\/\/media\/(?:picker|picker_get_content)\/\d+\/com\.android\.providers\.media\.photopicker\/media\/\d+$/.test(
-      uri,
-    ) ||
-    /^content:\/\/com\.android\.(?:providers\.(?:media|downloads)|externalstorage)\.documents\//.test(uri)
-  );
-}
 
 // Use the actual thumbnail for both preview and analysis. A second video seek
 // could land on a different frame, and JPEG can smear a single dim LED.
@@ -97,42 +79,14 @@ async function decodeFrame(player: VideoPlayer, atSeconds: number, size: number)
 
 export type ReadFrame = (atSeconds: number, preview?: boolean) => Promise<VideoGridFrame>;
 type ReadFrames<Result> = (end: number, read: ReadFrame) => Promise<Result>;
-export type InspectTitle = (still: VideoThumbnail) => Promise<void>;
-
-// A sharp board can occur well after an opening title. Share the player's
-// local lease, but never replace the winning grid or wait for OCR to finish.
-async function openingTitle(player: VideoPlayer, atSeconds: number, inspect: InspectTitle, signal: AbortSignal) {
-  if (signal.aborted) {
-    return;
-  }
-  const [still] = await player.generateThumbnailsAsync([atSeconds], {
-    maxWidth: LONGEST_SIDE,
-    maxHeight: LONGEST_SIDE,
-  });
-  if (!still) {
-    return;
-  }
-  if (signal.aborted || !still.width || !still.height || Math.max(still.width, still.height) > LONGEST_SIDE) {
-    still.release();
-    return;
-  }
-  void Promise.resolve()
-    .then(() => (signal.aborted ? undefined : inspect(still)))
-    .finally(() => still.release())
-    .catch(() => undefined);
-}
 
 /** Share one local player for the entire search. The caller releases each successfully decoded frame. */
-export async function readGridVideo<Result>(
-  uri: string,
-  use: ReadFrames<Result>,
-  title?: { atSeconds: number; inspect: InspectTitle; signal: AbortSignal },
-) {
+export async function readGridVideo<Result>(uri: string, use: ReadFrames<Result>) {
   if (!localVideo(uri)) {
     throw new Error('Expected a local video.');
   }
   try {
-    return await openForStill(uri, async (player) => {
+    return await openForStill(uri, (player) => {
       // Photos metadata and the actual movie length can differ.
       const seconds = player.duration;
       if (!Number.isFinite(seconds) || seconds <= 0) {
@@ -140,9 +94,6 @@ export async function readGridVideo<Result>(
       }
       // At exactly the duration the player may already be past the last frame.
       const end = Math.max(0, seconds - 1 / 30);
-      if (title) {
-        await openingTitle(player, Math.min(end, title.atSeconds), title.inspect, title.signal).catch(() => undefined);
-      }
       return use(end, (at, preview) => decodeFrame(player, Math.min(at, end), preview ? 192 : LONGEST_SIDE));
     });
   } catch {

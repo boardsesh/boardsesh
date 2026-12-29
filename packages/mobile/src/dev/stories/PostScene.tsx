@@ -55,6 +55,7 @@ export type PostSceneProps = {
   look?: readonly LookReason[];
   problem?: string | null;
   canPost?: boolean;
+  captioned?: boolean;
   notes?: ReactNode;
   opensOn?: PostSendViewProps['opensOn'];
 };
@@ -74,6 +75,7 @@ export function PostScene({
   look = [],
   problem,
   canPost = true,
+  captioned = false,
   notes,
   opensOn,
   onReady,
@@ -83,6 +85,7 @@ export function PostScene({
   const { formatGrade } = useGradeFormat();
   const lookWords = useLookWords();
   const photos = useStoryPhotos(onError);
+  const [showTitle, setShowTitle] = useState(captioned);
   const [opened] = useState(() => {
     const trim = saved ? { startMs: Math.max(saved.startMs, saved.endMs - LONGEST_MS), endMs: saved.endMs } : null;
     return withCropFor({ ...defaultEdit(clipMs), ...(trim && { trim }), ...(layout && { layout }) }, clip);
@@ -155,6 +158,7 @@ export function PostScene({
       newLog={row.on.kind === 'new' ? { form, onChange: setForm } : null}
       problem={problem}
       look={lookWords(look)}
+      onDismissTitle={showTitle ? () => setShowTitle(false) : undefined}
       notes={
         <>
           {saved ? <SavedTrimNote saved={saved} posting={edit.trim} /> : null}

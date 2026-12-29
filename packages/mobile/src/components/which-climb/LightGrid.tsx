@@ -20,14 +20,11 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { BoardOverVideo } from './holds/BoardOverVideo';
 import { GridStill } from './holds/GridStill';
-import { FrameTitleContext, useFrameTitle } from './frame-title-context';
-import { useScreenshotAction, TitleResults } from './FrameTitles';
 import { markLayers } from './holds/mark-layers';
 
 type Props = {
   target: LitHoldTarget;
   allowPair?: boolean;
-  manualDirection?: boolean;
   /** No scan on a bare map, including sparse walls without four distinct holds. */
   scan?: { lineUp: LineUp; frame: VideoGridFrame };
   suggestions?: (cells: readonly LightSignal[]) => ReactNode;
@@ -46,7 +43,7 @@ function rectangle(width: number, height: number): LineUp['board'] {
 }
 
 /** Edit a separate set of local picks so a prediction never starts a server-side count or changes manual filters. */
-export function LightGrid({ target, scan, allowPair, children, suggestions, manualDirection }: Props) {
+export function LightGrid({ target, scan, allowPair, children, suggestions }: Props) {
   const { t } = useTranslation('video');
   const { bottom } = useSafeAreaInsets();
   const { overrides } = useHoldColorOverrides();
@@ -109,12 +106,7 @@ export function LightGrid({ target, scan, allowPair, children, suggestions, manu
     return markLayers(holdTargets, marks, buildHoldFilterOptions(board.config.boardName, overrides));
   }, [ids, holdTargets, board.config.boardName, overrides]);
 
-  const caption = useFrameTitle();
-  const screenshot = useScreenshotAction();
   const searchPair = allowPair && ids.length === 2 && !edits.length;
-  const searchLights = ids.length >= 3 || searchPair;
-  const autoTitle = !edits.length && !dim && !(manualDirection && searchLights);
-  const searchFrame = scan && cells && !ids.length && !edits.length && !dim && supportsMoonFrame(target) && suggestions;
   const instruction = () => {
     if (!frame) {
       return t('lights.manualHint');
@@ -151,15 +143,6 @@ export function LightGrid({ target, scan, allowPair, children, suggestions, manu
           {instruction()}
         </Text>
         <View style={styles.actions}>
-          {autoTitle && screenshot && (
-            <Button
-              title={screenshot.label}
-              disabled={screenshot.busy}
-              onPress={screenshot.onPress}
-              variant="tonal"
-              size="small"
-            />
-          )}
           {frame && cells && (
             <Button
               title={dim ? t('lights.normal') : t('lights.dim')}
@@ -182,13 +165,10 @@ export function LightGrid({ target, scan, allowPair, children, suggestions, manu
             {t('lights.chosen', { holds: ids.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ') })}
           </Text>
         )}
-        <FrameTitleContext.Provider value={autoTitle ? caption : null}>
-          {searchLights
-            ? children(ids, edits.length ? undefined : evidence)
-            : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
-          {searchFrame && searchFrame(cells)}
-          {!searchLights && !searchFrame && <TitleResults />}
-        </FrameTitleContext.Provider>
+        {ids.length >= 3 || searchPair
+          ? children(ids, edits.length ? undefined : evidence)
+          : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
+        {scan && cells && !ids.length && !edits.length && !dim && supportsMoonFrame(target) && suggestions?.(cells)}
       </ScrollView>
     </ReadableColumn>
   );

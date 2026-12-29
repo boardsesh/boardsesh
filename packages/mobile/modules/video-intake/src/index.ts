@@ -54,5 +54,5 @@ const nativeModule = requireOptionalNativeModule<VideoIntakeNativeModule>('Board
 
 export const videoIntake: VideoIntake | null = nativeModule ? overNative(nativeModule) : null;
 
-// A build with the picker but without text recognition can still scan lights.
+// The Post reminder is optional on builds that shipped only the picker.
 export const readFrameWords = nativeModule?.readFrameWords?.bind(nativeModule);

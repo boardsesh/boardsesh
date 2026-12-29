@@ -64,6 +64,18 @@ const nobody = { onReady: () => {}, onError: () => {} };
 afterEach(cleanup);
 
 describe('the stories of Post', () => {
+  it('keeps Post available before and after dismissing the reminder', () => {
+    const found = registry.find(({ id }) => id === 'post-send--captioned');
+    render(<>{found?.story.render(nobody)}</>);
+    expect(screen.getByText('Climb name on screen?')).toBeTruthy();
+    expect(screen.getByText(/one continuous take/)).toBeTruthy();
+    const postButton = () => screen.getByRole('button', { name: 'Post' }) as HTMLButtonElement;
+    expect(postButton().disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss footage reminder' }));
+    expect(screen.queryByText('Climb name on screen?')).toBeNull();
+    expect(postButton().disabled).toBe(false);
+  });
+
   it.each([
     ['post-send--one', 'Sent in 4 · 40° · Everyone can watch'],
     ['post-send--one', 'Kilter Fullride · Blochaus'],
@@ -131,7 +143,7 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the files', () => expect(registry).toHaveLength(34));
+  it('covers every story in the files', () => expect(registry).toHaveLength(35));
 
   it.each([
     ['first-to-check', ['V6 · 40°', '1 of 2 to check · We couldn’t check its log and board. Take a look.']],

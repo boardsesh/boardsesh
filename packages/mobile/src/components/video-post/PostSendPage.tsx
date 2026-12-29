@@ -32,6 +32,7 @@ type PageProps = {
   onward: { kind: 'forward' | 'send'; label: string };
   /** Why it needs a look, in words. */
   look: string | null;
+  captioned?: boolean;
   /** Leaving throws away a trim, a crop or a log that they changed on any of the pages. */
   hasChanges: boolean;
   /** `isChanged`: with a trim, a crop or a log that they chose on this page. */
@@ -60,6 +61,7 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
       <OpenedPage
         {...page}
         {...opened}
+        captioned={page.captioned && sameVideo(clip, opened.attempt)}
         unfinished={kept ?? page.unfinished}
         hasChanges={hasChanges || !!kept}
         onApprove={(send, edited) => page.onApprove(send, edited || !!kept)}
@@ -97,6 +99,7 @@ function OpenedPage({
   problem,
   onward,
   look,
+  captioned,
   hasChanges,
   onApprove,
   onTakeBack,
@@ -129,6 +132,7 @@ function OpenedPage({
         approvedEdit={approved?.edit}
         // They have seen it once they said yes.
         look={approved ? null : look}
+        captionedTrim={captioned && !approved ? source.edit.trim : undefined}
         hasOtherChanges={hasChanges}
         isPosting={isPosting}
         problem={problem}
