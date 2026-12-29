@@ -2,7 +2,7 @@ import { floorPercent, progressFraction } from './progress';
 import { taskSection } from './sections';
 import type { TaskRecord, TaskState } from './types';
 
-/** Everything at work in one line, for the surface that shows on every screen. */
+/** Everything the climber has going in one line, for the surface that shows on every screen. */
 export type TaskSummary = {
   readonly runningCount: number;
   readonly waitingCount: number;
@@ -15,7 +15,7 @@ export type TaskSummary = {
   readonly needsLookCount: number;
   /** How many of those the climber stopped. No surface warns about these: it was their own tap. */
   readonly stoppedCount: number;
-  /** The state that most needs the climber, of all tasks. Null with no tasks. */
+  /** The state that most needs the climber, of all these tasks. Null with none. */
   readonly worst: TaskState['is'] | null;
   /**
    * The mean of the running and waiting tasks that know how far they are, 99 at most. Null when none does. Server tasks
@@ -47,6 +47,7 @@ function meanPercent(all: readonly (number | null)[]): number | null {
 const rankOf = (state: TaskState) =>
   state.is === 'waiting' && taskSection(state) === 'needs-look' ? 1.5 : WORST_FIRST.indexOf(state.is);
 
+/** Automatic work is left out: nobody asked for it, so no screen counts it as something the climber has going. */
 export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const counts = { running: 0, waiting: 0, 'needs-look': 0, finished: 0 };
   const server = { running: 0, waiting: 0 };
@@ -54,7 +55,10 @@ export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   let stoppedCount = 0;
   const local: (number | null)[] = [];
   const remote: (number | null)[] = [];
-  for (const { state, progress, tier } of records) {
+  for (const { state, progress, tier, origin } of records) {
+    if (origin === 'automatic') {
+      continue;
+    }
     const section = taskSection(state);
     counts[section] += 1;
     stoppedCount += state.is === 'stopped' ? 1 : 0;

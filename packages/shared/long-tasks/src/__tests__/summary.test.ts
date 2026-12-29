@@ -28,6 +28,20 @@ describe('what the summary says', () => {
     expect(summarizeTasks([...records, failed])).toMatchObject({ needsLookCount: 3, worst: 'failed' });
   });
 
+  it('leaves out what nobody asked for', () => {
+    const automatic = [
+      task('a', { origin: 'automatic', progress: fraction(0.1) }),
+      task('b', { origin: 'automatic', state: { is: 'failed', reason: words('x'), isRetryable: true } }),
+    ];
+    expect(summarizeTasks(automatic)).toEqual(summarizeTasks([]));
+    expect(summarizeTasks([...automatic, task('c', { progress: fraction(0.5) })])).toMatchObject({
+      runningCount: 1,
+      needsLookCount: 0,
+      worst: 'running',
+      percent: 50,
+    });
+  });
+
   it('has no percent when no task knows, and stops at 99', () => {
     expect(summarizeTasks([task('a', { progress: { type: 'unknown' } })]).percent).toBeNull();
     expect(summarizeTasks([task('a', { progress: fraction(1) })]).percent).toBe(99);

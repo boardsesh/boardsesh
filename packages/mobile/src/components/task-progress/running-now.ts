@@ -23,7 +23,7 @@ export type RunningNow = {
   progress: TaskProgress;
 };
 
-/** `lead` is the first task in list order: the one that started first of those running. */
+/** `lead` is the first task in list order that the climber asked for (`leadTaskId`). */
 export function describeRunningNow(
   summary: TaskSummary,
   lead: TaskRecord | undefined,

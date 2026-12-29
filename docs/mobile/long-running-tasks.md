@@ -86,6 +86,8 @@ Views render only: what a row says and which button it has come from pure functi
   dot is gone.
 - **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
   haptic plays when work the climber asked for finishes with the app in front.
+- **Automatic work** (`origin: 'automatic'`) is not in the summary: it never counts, warns or draws the tab's ring, and
+  never leads the Home row. In the sheet it comes last in its section.
 
 A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
 

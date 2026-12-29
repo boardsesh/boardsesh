@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { router, type Href } from 'expo-router';
-import { taskListItems, taskSection, type TaskListItem, type TaskRecord } from '@boardsesh/long-tasks';
+import { leadTaskId, taskListItems, taskSection, type TaskListItem, type TaskRecord } from '@boardsesh/long-tasks';
 import { useTaskIds } from './hooks';
 import { longTasks, type RowActions } from './registry';
 
@@ -35,6 +35,23 @@ export function useTaskListItems(): readonly TaskListItem[] {
   const read = () => ids.map(sectionOfId).join(',');
   const sections = useSyncExternalStore(subscribe, read, read);
   return useMemo(() => taskListItems(ids, sectionOfId), [ids, sections]);
+}
+
+const originOfId = (id: string) => longTasks.get(id)?.origin;
+const listenForLead = (listener: () => void) => {
+  const leaveIds = longTasks.subscribeIds(listener);
+  // A tap can make an automatic task the climber's without moving it.
+  const leaveSummary = longTasks.subscribeSummary(listener);
+  return () => {
+    leaveIds();
+    leaveSummary();
+  };
+};
+const readLead = () => leadTaskId(longTasks.ids(), originOfId) ?? '';
+
+/** The id of the task the "Running now" row names, or '' with none. */
+export function useLeadTaskId(): string {
+  return useSyncExternalStore(listenForLead, readLead, readLead);
 }
 
 /** When the sheet closes. An engine that keeps a finished task is asked to forget it. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SUMMARY, type TaskSummary } from '../summary';
-import { homeRow, homeTabIndicator, ringStep, taskListItems } from '../surfaces';
+import { EMPTY_SUMMARY, summarizeTasks, type TaskSummary } from '../summary';
+import { homeRow, homeTabIndicator, leadTaskId, ringStep, taskListItems } from '../surfaces';
+import type { TaskRecord } from '../types';
+import { fraction, task } from './task-fixture';
 import type { TaskSection } from '../sections';
 
 const summary = (changes: Partial<TaskSummary>): TaskSummary => ({ ...EMPTY_SUMMARY, ...changes });
@@ -71,6 +73,24 @@ describe('the Running now row', () => {
   it('stays for finished tasks and hides with none', () => {
     expect(homeRow(summary({ worst: 'done' }))).toEqual({ kind: 'finished' });
     expect(homeRow(EMPTY_SUMMARY)).toEqual({ kind: 'hidden' });
+  });
+});
+
+describe('work nobody asked for', () => {
+  const automatic = task('auto', { origin: 'automatic', progress: fraction(0.1) });
+  const mine = task('mine', { state: { is: 'queued' }, progress: { type: 'unknown' } });
+  const originIn = (records: readonly TaskRecord[]) => (id: string) => records.find((each) => each.id === id)?.origin;
+
+  it('never leads the row, also when it is in an earlier section than the climber’s', () => {
+    expect(leadTaskId(['auto', 'mine'], originIn([automatic, mine]))).toBe('mine');
+    expect(leadTaskId(['auto'], originIn([automatic]))).toBeUndefined();
+  });
+
+  it('is not counted and draws no ring', () => {
+    expect(homeRow(summarizeTasks([automatic]))).toEqual({ kind: 'hidden' });
+    expect(homeTabIndicator(summarizeTasks([automatic]))).toEqual({ kind: 'none' });
+    expect(homeRow(summarizeTasks([automatic, mine]))).toMatchObject({ kind: 'active', others: 0 });
+    expect(homeTabIndicator(summarizeTasks([automatic, mine]))).toEqual({ kind: 'ring', step: null });
   });
 });
 
