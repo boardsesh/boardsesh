@@ -355,16 +355,14 @@ export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation
 }
 
 /**
- * Everything on its way goes up without the app: the native side has each video and may go on alone, or the server has
- * all of it. Not when Stop was pressed or the job is gone, and not before the first is handed over.
+ * Goes up without the app: the native side has it and may go on alone, or the server has all of it. Not when Stop was
+ * pressed or the job is gone, and not before it is handed over.
  */
+export const goesUpWithoutApp = ({ id, isSentNatively, stage }: VideoPost, withNative: NativeSide): boolean =>
+  isSentNatively && (stage.kind === 'processing' || withNative.get(id)?.goesOnAlone === true);
+
+/** Everything on its way does. */
 export function allGoOnAlone(posts: Posts, { withNative }: Pick<PostSituation, 'withNative'>): boolean {
   const onTheirWay = posts.filter((post) => isMoving(post) || post.stage.kind === 'processing');
-  return (
-    onTheirWay.length > 0 &&
-    onTheirWay.every(
-      ({ id, isSentNatively, stage }) =>
-        isSentNatively && (stage.kind === 'processing' || withNative.get(id)?.goesOnAlone === true),
-    )
-  );
+  return onTheirWay.length > 0 && onTheirWay.every((post) => goesUpWithoutApp(post, withNative));
 }

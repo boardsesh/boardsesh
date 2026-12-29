@@ -55,6 +55,9 @@ vi.mock('../../../video-post/use-posting-now', () => ({
   postingRun: { now: () => null, subscribe: () => () => {}, onDone: () => () => {} },
 }));
 vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () => ({ posts: [] }) } }));
+vi.mock('../../../video-post/card-run', () => ({
+  cardRun: { now: () => null, subscribe: () => () => {}, uploads: () => [], views: () => [] },
+}));
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));
 const notified = vi.hoisted(() => vi.fn<(words: { title: string; body?: string }) => Promise<void>>(async () => {}));
 vi.mock('../../../../notifications/download-done-notice', () => ({ showDownloadDoneNotice: notified }));

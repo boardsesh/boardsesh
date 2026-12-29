@@ -46,6 +46,17 @@ vi.mock('../../../video-post/use-posting-now', () => ({
   },
 }));
 vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () => ({ posts: [] }) }, postViews: {} }));
+vi.mock('../../../video-post/card-run', () => ({
+  cardRun: {
+    now: () => posting.now,
+    subscribe: (listener: () => void) => {
+      posting.listeners.add(listener);
+      return () => posting.listeners.delete(listener);
+    },
+    uploads: () => [],
+    views: () => [],
+  },
+}));
 vi.mock('../../../video-post/use-video-posts', () => ({ videoPostActions: {} }));
 vi.mock('../../../video-post/posts-at-work', () => ({ postsOwner: () => 'alex' }));
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));

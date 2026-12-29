@@ -27,6 +27,8 @@ export type BackgroundKind = {
   readonly asked?: Subscribe;
   /** Whether it comes further without the climber. Left out: what the state says (`movesByItself`). */
   readonly isMoving?: (record: TaskRecord) => boolean;
+  /** The task as the card has it, where that is less than the row: what goes on without the app is no part of it. */
+  readonly forCard?: (record: TaskRecord) => TaskRecord;
   /** How far it is for the card, where the row can't say it: a card that stands still may be ended by iOS. */
   readonly fraction?: (record: TaskRecord) => number;
   /** Hears what `fraction` and `isMoving` read, where the record doesn't change with it. */

@@ -119,8 +119,11 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
     const row = { id: rowId, owner: account, before, mark: told?.mark, at: io.now() };
     told = postingRecord(now, views, io.phone(), row);
     const { record } = told;
-    const { isPaused, canPause } = io.phone();
-    let does: RowActions = { stop, ...(isPaused ? { resume: io.pause.lift } : canPause && { pause: io.pause.start }) };
+    const { isPaused } = io.phone();
+    let does: RowActions = {
+      stop,
+      ...(isPaused ? { resume: io.pause.lift } : record.canPause && { pause: io.pause.start }),
+    };
     if (record.state.is === 'failed') {
       does = { clear: clearFailed, askBeforeClear, ...(record.state.isRetryable && { retry }) };
     }
