@@ -12,12 +12,15 @@ internal enum class UploadNetwork(val word: String) {
     }
 }
 
-/** Why an upload stopped, in the words JavaScript has for it (`UploadTrouble`). `phone-full` is only for iOS. */
+/** Why an upload stopped, in the words JavaScript has for it (`UploadTrouble`). */
 internal enum class UploadTrouble(val word: String) {
     /** The server turned a part down for good. Only new links can help, and only JavaScript can ask for them. */
     REFUSED("refused"),
     EXPIRED("expired"),
     FILE_GONE("file-gone"),
+
+    /** The ledger can't be written. */
+    PHONE_FULL("phone-full"),
 }
 
 internal enum class PartState(val word: String) { WAITING("waiting"), SENDING("sending"), DONE("done") }

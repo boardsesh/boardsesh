@@ -10,15 +10,14 @@ internal class FakeJobs : JobSystem<Int> {
     var knowsUserInitiated = true
     val waiting = linkedMapOf<Int, Asked>()
     val running = mutableSetOf<Int>()
-    val finished = mutableListOf<Pair<Int, Boolean>>()
+    val finished = mutableListOf<Int>()
     val isEmpty get() = waiting.isEmpty() && running.isEmpty()
     private val asked = mutableMapOf<Int, Asked>()
 
-    /** The system lets one go. Says whether it is a user-initiated one. */
-    fun run(id: Int): Boolean {
-        val job = waiting.remove(id) ?: error("$id is not scheduled")
+    /** The system lets one go. */
+    fun run(id: Int) {
+        waiting.remove(id) ?: error("$id is not scheduled")
         running += id
-        return job.isUserInitiated
     }
 
     fun again(id: Int) {
@@ -42,9 +41,8 @@ internal class FakeJobs : JobSystem<Int> {
         running -= id
     }
 
-    override fun finish(job: Int, runAgain: Boolean) {
-        finished += job to runAgain
+    override fun finish(job: Int) {
+        finished += job
         running -= job
-        if (runAgain) again(job)
     }
 }

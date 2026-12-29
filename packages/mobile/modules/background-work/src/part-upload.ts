@@ -39,12 +39,17 @@ export type UploadState = {
   failedTries: number;
   trouble: UploadTrouble | null;
   goesOnAlone: boolean;
+  /** Why nothing of it goes out now. Android never says so: the app knows it there. */
+  waitsFor: 'wifi' | 'room' | null;
 };
 
 type PartUploadNative = {
   handOver(request: UploadRequest): Promise<void>;
-  /** iOS leaves out a trouble there isn't. */
-  read(postId: string, owner: string): (Omit<UploadState, 'trouble'> & { trouble?: UploadTrouble | null }) | null;
+  /** What there isn't is left out. */
+  read(
+    postId: string,
+    owner: string,
+  ): (Omit<UploadState, 'trouble' | 'waitsFor'> & Partial<Pick<UploadState, 'trouble' | 'waitsFor'>>) | null;
   posts(): string[];
   cancel(postId: string): void;
   /** Everything of every account but this one. */
@@ -94,7 +99,7 @@ export async function handOver(request: UploadRequest): Promise<void> {
 /** What the ledger says, or null when this account has none for it. */
 export function read(postId: string, owner: string): UploadState | null {
   const found = ask((module) => module.read(postId, owner), null);
-  return found && { ...found, trouble: found.trouble ?? null };
+  return found && { ...found, trouble: found.trouble ?? null, waitsFor: found.waitsFor ?? null };
 }
 
 /** Every file with a ledger, whoever it is from. */

@@ -633,8 +633,9 @@ the phone started, so a changed clock changes none. Only the links go by the clo
 only", and goes up when the phone gets there, also with the app closed. So is one over 50 MB that nobody was asked about, while the app
 still asks. Only a yes hands it over again for any network. After "Wait for Wi-Fi" the uploads over mobile data stop before the server is asked.
 Wi-Fi only also leaves out a hotspot and iOS's Low Data Mode: `allowsCellularAccess`, `allowsExpensiveNetworkAccess` and
-`allowsConstrainedNetworkAccess` on iOS, an unmetered network on Android. The iPhone app takes both for plain Wi-Fi, so on those
-the row says that the video goes up while it waits.
+`allowsConstrainedNetworkAccess` on iOS, an unmetered network on Android. The iPhone app takes both for plain Wi-Fi,
+so there the native side looks at the network itself (`NWPathMonitor`) and says what an upload waits for (`waitsFor`). The row then says that it
+waits for Wi-Fi. When every part file is taken by other videos, it says that this one is up next.
 
 **iPhone.** A background `URLSession` of its own. It only takes whole files, so each part is cut into a file of its own in
 Application Support, not in the caches, which the system may empty while it sends.
@@ -645,7 +646,9 @@ Application Support, not in the caches, which the system may empty while it send
 - Requests made in the background are discretionary, whatever the session says: the system picks the moment. That goes for each next eight and for a
   retry after a drop. So a large video, or one on a bad connection, can take much longer with the app closed than with it open.
 - After such a start the ledger is only compared with the system once it has told everything (`urlSessionDidFinishEvents`). At any other start that is after 3 seconds.
-- A ledger that can't be saved stops the upload as "phone full", and is saved again at everything that happens, so no link outlives its part.
+- A ledger that can't be saved stops the upload as "phone full", and is saved again at everything that happens, so no link outlives its part. Android does the same.
+- After a restart the ledgers can't be read until the phone is unlocked. Until then a handover is refused and nothing is deleted, so what is there goes on later.
+  Signing out does delete all of it, read or not. An account to keep is kept, and the others go once they can be read.
 
 Nothing is on the lock screen once the app is gone: there is no app to draw it.
 
@@ -655,9 +658,10 @@ a new dependency for one worker, and the module uses JobScheduler for its other 
 ordinary job. Parts are read straight out of the video, two at a time, so there are no part files. The job shows a notification
 of its own in the channel for work in progress, with how far it is. Below Android 14 it shows none.
 
-`UploadJobs.kt` keeps which jobs there are. After a pause longer than a minute an ordinary job ends, and a fresh one is set for the
-right moment, because the system would add its own growing wait. A user-initiated job takes no moment, so the system starts it again
-itself. After Stop there is no job until the climber opens the app. JavaScript's `read` never waits for the disk.
+`UploadJobs.kt` keeps which jobs there are. After a pause longer than a minute a job ends, and a fresh one is set for the
+right moment, because the system would add its own growing wait to one it runs again. The fresh one is an ordinary job: a user-initiated one
+can't be set for later. After Stop there is no job until the climber opens the app. JavaScript's `read` never waits for the disk.
+A ledger that makes no sense goes. One that the phone won't open just now stays, and is tried again at everything that happens and by a job every 15 minutes.
 
 **What it can't do**
 

@@ -88,8 +88,10 @@ export function followNative({ native, find, tell, show, isWatched, onSettled }:
         (sum, { number, length }) => sum + (landed.has(number) ? length : 0),
         handed.there.bytes,
       );
-      if (side.get(id)?.goesOnAlone !== upload.goesOnAlone) {
-        say(new Map([...side, [id, { goesOnAlone: upload.goesOnAlone }]]));
+      const { goesOnAlone, waitsFor } = upload;
+      const before = side.get(id);
+      if (before?.goesOnAlone !== goesOnAlone || before.waitsFor !== waitsFor) {
+        say(new Map([...side, [id, { goesOnAlone, waitsFor }]]));
       }
       tell({ type: 'progress', id, percent: ((bytes + upload.inTheAir) / post.bytes) * 100, landed: bytes });
     }
@@ -104,7 +106,7 @@ export function followNative({ native, find, tell, show, isWatched, onSettled }:
     follow(id: string, handed: WithNative) {
       followed.set(id, handed);
       leave ??= native?.onChange((postId) => look(postId, true)) ?? null;
-      say(new Map([...side, [id, { goesOnAlone: false }]]));
+      say(new Map([...side, [id, { goesOnAlone: false, waitsFor: null }]]));
       look(id, false);
     },
     /**

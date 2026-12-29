@@ -11,24 +11,35 @@ private const val VERSION = 1
 
 /** One file per upload, in the app's folder that no backup takes along (`noBackupFilesDir`). */
 internal class LedgerFiles(private val root: File) {
-    /** Ledgers this version can't read go. */
-    fun load(): List<PartLedger> = root.listFiles().orEmpty().mapNotNull { file ->
+    /** `isWhole` is false when the phone wouldn't open one just now. It stays, and asking again later can find it. */
+    class Found(val ledgers: List<PartLedger>, val isWhole: Boolean)
+
+    /** Ledgers this version can't make sense of go. */
+    fun load(): Found {
+        var isWhole = true
+        val ledgers = root.listFiles().orEmpty().mapNotNull { file ->
+            try {
+                parse(file, file.readText())
+            } catch (_: IOException) {
+                isWhole = false
+                null
+            }
+        }
+        return Found(ledgers, isWhole)
+    }
+
+    private fun parse(file: File, saved: String): PartLedger? {
         val ledger = try {
-            read(JSONObject(file.readText()))
+            read(JSONObject(saved))
         } catch (_: JSONException) {
-            null
-        } catch (_: IOException) {
             null
         } catch (_: RuntimeException) {
             // A word or a number that makes no sense here. Thrown on, it would end every job that reads this file.
             null
         }
-        if (ledger == null || file != fileOf(ledger.postId)) {
-            file.delete()
-            null
-        } else {
-            ledger
-        }
+        if (ledger != null && file == fileOf(ledger.postId)) return ledger
+        file.delete()
+        return null
     }
 
     /** All of it or none: written next to the old one, which it then replaces. */
@@ -46,6 +57,11 @@ internal class LedgerFiles(private val root: File) {
 
     fun remove(postId: String) {
         fileOf(postId)?.delete()
+    }
+
+    /** Everything, also what can't be read now. */
+    fun removeAll() {
+        root.deleteRecursively()
     }
 
     /** The id becomes a file's name, so it may not lead anywhere else. */

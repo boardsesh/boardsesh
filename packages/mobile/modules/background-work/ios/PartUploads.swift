@@ -63,6 +63,10 @@ final class PartUploads {
     private let freeBytes: () -> Int64
     private var ledgers: [String: UploadLedger] = [:]
     private var isLoaded = false
+    /// Some ledgers couldn't be read. What happened to them meanwhile isn't known.
+    private var wasLocked = false
+    /// The accounts to clear once they can be read: everyone's but this one.
+    private var owedKeepOwner: String?
     /// Bytes on their way, by upload and part. Lost with the process: a part counts for good once it landed.
     private var inTheAir: [String: [Int: Int64]] = [:]
     private var lastTold: [String: Double] = [:]
@@ -72,6 +76,10 @@ final class PartUploads {
     private var unsaved: Set<String> = []
     /// iOS started the app to tell what ended, and isn't done. A request it no longer has may just not be told yet.
     var isSystemTelling = false
+    /// On a hotspot, in Low Data Mode or on mobile data. What may only use Wi-Fi stands still then.
+    var isPathCostly = false {
+        didSet { if isPathCostly != oldValue { ledgers.values.filter { !$0.isDone }.forEach { onChange($0.postId) } } }
+    }
 
     /// Something changed about an upload.
     var onChange: (String) -> Void = { _ in }
@@ -134,6 +142,8 @@ final class PartUploads {
 
     func handOver(_ handover: UploadHandover) throws {
         load()
+        // Taken for a new one, it would lose the ledger and the parts that are there.
+        guard isLoaded else { throw UploadFileTrouble.locked }
         let postId = handover.postId
         if var ledger = ledgers[postId], ledger.isSameFile(as: handover) {
             let stopped = ledger.take(handover)
@@ -150,15 +160,35 @@ final class PartUploads {
         pump()
     }
 
+    struct State {
+        let ledger: UploadLedger
+        let inTheAir: Int64
+        let goesOnAlone: Bool
+        let waitsFor: Wait?
+    }
+
+    /// Why nothing of an upload goes out now, in the words JavaScript has for it.
+    enum Wait: String { case wifi, room }
+
     /// Goes on alone: the system has the rest of it, or has something and starts the app again to cut what comes next.
-    func read(_ postId: String, owner: String) -> (ledger: UploadLedger, inTheAir: Int64, goesOnAlone: Bool)? {
+    func read(_ postId: String, owner: String) -> State? {
         load()
         guard let ledger = ledgers[postId], ledger.owner == owner else { return nil }
         // iOS only starts the app when everything it has is sent. Behind parts that wait for Wi-Fi that can take days.
         let isBehindWifi = ledger.network == .any && ledgers.values.contains { $0.network == .unmetered && $0.isSending }
         let isNextCut = ledger.waiting.isEmpty || (partsWithSystem > 0 && !isBehindWifi)
         let goesOnAlone = ledger.trouble == nil && isNextCut
-        return (ledger, inTheAir[postId]?.values.reduce(0, +) ?? 0, goesOnAlone)
+        let bytes = inTheAir[postId]?.values.reduce(0, +) ?? 0
+        return State(ledger: ledger, inTheAir: bytes, goesOnAlone: goesOnAlone, waitsFor: waitsFor(ledger))
+    }
+
+    private func waitsFor(_ ledger: UploadLedger) -> Wait? {
+        guard ledger.trouble == nil, !ledger.isDone else { return nil }
+        if ledger.network == .unmetered && isPathCostly { return .wifi }
+        // Not one part is with the system, and none is about to be.
+        guard !ledger.isSending, !isCutting, partsWithSystem > 0 else { return nil }
+        let isOnlyWifi = !ledgers.values.contains { $0.network == .any && $0.isSending }
+        return isPathCostly && isOnlyWifi ? .wifi : .room
     }
 
     var postIds: [String] {
@@ -182,6 +212,14 @@ final class PartUploads {
     func clear(keepOwner: String?) {
         load()
         ledgers.values.filter { $0.owner != keepOwner }.map(\.postId).forEach(cancel)
+        guard !isLoaded else { return }
+        if keepOwner == nil {
+            // Whoever they are from, nobody is signed in any more. The system's requests follow once it answers.
+            files.removeAll()
+            reconcile()
+        } else {
+            owedKeepOwner = keepOwner
+        }
     }
 
     func climberIsBack() {
@@ -234,6 +272,16 @@ final class PartUploads {
         let found = files.load()
         isLoaded = found.isWhole
         for ledger in found.ledgers where ledgers[ledger.postId] == nil { ledgers[ledger.postId] = ledger }
+        guard isLoaded else { return wasLocked = true }
+        if let keepOwner = owedKeepOwner {
+            owedKeepOwner = nil
+            ledgers.values.filter { $0.owner != keepOwner }.map(\.postId).forEach(cancel)
+        }
+        if wasLocked {
+            wasLocked = false
+            // What ended while they couldn't be read was told to nobody.
+            queue.async { [weak self] in self?.reconcile() }
+        }
     }
 
     /**
@@ -289,6 +337,8 @@ final class PartUploads {
         if cutNext() { return queue.async { [weak self] in self?.handOverNext() } }
         isCutting = false
         onBusy(false)
+        // They got no turn, and can say why.
+        ledgers.values.filter { $0.next != nil && !$0.isSending }.forEach { onChange($0.postId) }
     }
 
     /// Cuts one part and hands it to the system. False when there is nothing to do before something ends.
