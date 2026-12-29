@@ -930,7 +930,7 @@ climb).
     the native accessory allows a third if the name still has 140 pt. That keeps ⋯ beside 💡 ✓ as a 375 pt
     iPad window settles to a 355 pt bar. A fourth control still needs 160 pt for the name.
   - before the first layout: 3 on an iPhone, everything when wide, so the common bar doesn't redraw.
-- Every slot sits at one even 44 pt pitch on the iOS bars, as on Music's (#7048), and 48 dp on Android's card.
+- Every slot sits at one even 44 pt pitch on the native iOS bars, as on Music's (#7048), and 48 dp on the Material card.
 - Platter height (`accessoryPlatterGeometry`): the row fills the platter UIKit gives it, so the controls centre in it.
   From 56 pt up (iPad's open bar, ~62 pt) the artwork is 40 pt at a 12 pt inset, the trailing inset is 10 pt so ✓
   centres in the rounded end, and ✓ is 22 pt like its neighbours. Below that, an iPhone's 16 / 8 pt insets, 32 pt

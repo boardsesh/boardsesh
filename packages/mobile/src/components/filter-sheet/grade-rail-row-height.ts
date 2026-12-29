@@ -1,5 +1,4 @@
-import { spacing } from '../../theme/tokens';
-import { GRADE_CHIP_HEIGHT } from '../grade/GradeChip';
+import { GRADE_RAIL_HEIGHT } from '../grade/grade-rail-metrics';
 import { textFontScale } from '../../theme/dynamic-type';
 
 // The grade rail sits in a fixed-height row of the iOS Filters Form: an RN view
@@ -9,7 +8,7 @@ import { textFontScale } from '../../theme/dynamic-type';
 // rail is clipped at the larger text sizes.
 
 /** The rail at the default text size: a chip plus the strip's vertical padding. */
-const BASE_HEIGHT = GRADE_CHIP_HEIGHT + spacing[1] * 2;
+const BASE_HEIGHT = GRADE_RAIL_HEIGHT;
 /** How much one step of font scale adds to a chip: about one label line. */
 const LABEL_LINE_HEIGHT = 22;
 

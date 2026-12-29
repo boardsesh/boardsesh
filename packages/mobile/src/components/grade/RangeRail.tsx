@@ -12,7 +12,8 @@ import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
 import { useGradeRangeInteraction } from './use-grade-range-interaction';
 import { spacing } from '../../theme/tokens';
-import { GRADE_CHIP_HEIGHT, GradeChip } from './GradeChip';
+import { GradeChip } from './GradeChip';
+import { GRADE_RAIL_HEIGHT, GRADE_RAIL_VERTICAL_PADDING } from './grade-rail-metrics';
 
 // How many frames to re-assert the centring scroll. One scrollTo can be dropped
 // while the host sheet is still presenting; a few frames of re-assert lands it.
@@ -390,10 +391,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    // The chip plus the vertical padding below, which gives its hit slop room.
-    minHeight: GRADE_CHIP_HEIGHT + spacing[1] * 2,
+    // The chip plus the vertical padding below.
+    minHeight: GRADE_RAIL_HEIGHT,
     // Horizontal padding is NOT set here: it comes from contentInsetLeft /
     // contentInsetRight.
-    paddingVertical: spacing[1],
+    paddingVertical: GRADE_RAIL_VERTICAL_PADDING,
   },
 });

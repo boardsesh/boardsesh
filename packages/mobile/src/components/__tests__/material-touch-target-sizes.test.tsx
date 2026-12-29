@@ -4,7 +4,15 @@ import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
 const state = vi.hoisted(() => ({ os: 'android' }));
-type Size = { width?: number; height?: number; minWidth?: number; minHeight?: number; columnGap?: number };
+type Size = {
+  width?: number;
+  height?: number;
+  minWidth?: number;
+  minHeight?: number;
+  columnGap?: number;
+  top?: number;
+  backgroundColor?: string;
+};
 const flatten = (style: unknown): Size => Object.assign({}, ...[style].flat(4).filter(Boolean)) as Size;
 
 vi.mock('react-native', () => ({
@@ -17,9 +25,17 @@ vi.mock('react-native', () => ({
   PlatformColor: (name: string) => name,
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
-  View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
-    createElement('div', { 'data-gap': flatten(style).columnGap }, children),
+  View: ({ children, style }: { children?: ReactNode; style?: unknown }) => {
+    const { columnGap, minHeight, top, backgroundColor } = flatten(style);
+    return createElement(
+      'div',
+      { 'data-gap': columnGap, 'data-min-height': minHeight, 'data-inset': top, 'data-fill': backgroundColor },
+      children,
+    );
+  },
 }));
+vi.mock('../Text', () => ({ Text: () => null }));
+vi.mock('../GlassSurface', () => ({ GlassSurface: () => null }));
 vi.mock('../Icon', () => ({ Icon: () => null }));
 vi.mock('../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -45,7 +61,9 @@ async function loadOn(os: string) {
   vi.resetModules();
   const { StarRating } = await import('../StarRating');
   const { ActionButton, drawerActionBarStyles } = await import('../drawer-action-bar/DrawerActionBar');
-  return { StarRating, ActionButton, drawerActionBarStyles };
+  const { GradeChip } = await import('../grade/GradeChip');
+  const railMetrics = await import('../grade/grade-rail-metrics');
+  return { StarRating, ActionButton, drawerActionBarStyles, GradeChip, railMetrics };
 }
 
 describe('touch targets by platform', () => {
@@ -76,5 +94,35 @@ describe('touch targets by platform', () => {
     expect(button?.getAttribute('data-width')).toBe(String(size));
     expect(button?.getAttribute('data-height')).toBe(String(size));
     expect(size + drawerActionBarStyles.rowSecondary.gap).toBe(52);
+  });
+
+  it('keeps the active fill and the badge box at 44 inside the Android target', async () => {
+    const { ActionButton } = await loadOn('android');
+    const { container } = render(
+      createElement(ActionButton, {
+        iconName: 'mirror',
+        size: 'sm',
+        active: true,
+        activeColor: '#112233',
+        badge: createElement('i'),
+        onPress: vi.fn(),
+        accessibilityLabel: 'Mirror',
+      }),
+    );
+    expect(container.querySelector('[data-fill="#11223320"]')?.getAttribute('data-inset')).toBe('2');
+    expect(container.querySelector('i')?.parentElement?.getAttribute('data-inset')).toBe('2');
+  });
+
+  it.each([
+    { os: 'android', target: 48, padding: 2 },
+    { os: 'ios', target: 44, padding: 4 },
+  ])('draws a 44 chip in a $target target on $os, in a 52 rail', async ({ os, target, padding }) => {
+    const { GradeChip, railMetrics } = await loadOn(os);
+    const { container } = render(createElement(GradeChip, { label: 'V5', onPress: vi.fn(), accessibilityLabel: 'V5' }));
+    expect(container.querySelector('button')?.getAttribute('data-height')).toBe(String(target));
+    // The label's box, inside the 1pt border at the top and bottom.
+    expect(container.querySelector('[data-min-height]')?.getAttribute('data-min-height')).toBe('42');
+    expect(railMetrics.GRADE_RAIL_VERTICAL_PADDING).toBe(padding);
+    expect(target + 2 * padding).toBe(railMetrics.GRADE_RAIL_HEIGHT);
   });
 });

@@ -25,7 +25,9 @@ floor; `bar` is a slot inside UIKit's navigation bar, which owns that bar's hit 
 stars all use it. Size the view itself: `hitSlop` stops at the parent's bounds, and TalkBack and Google's
 accessibility scanner measure the view. Icon actions in a Material app bar use `MaterialAppBarAction`, never Paper's
 `Appbar.Action` (40dp): it gives 48dp at Paper's own 52dp pitch, so no glyph moves. Where a bigger target needs
-room, take it from the gap, not from a neighbour.
+room, take it from the gap, not from a neighbour. The drawn chip and the small buttons' active fill stay 44 inside
+the 48 target. The Material app bar, Profile tabs and MiniPlayer card are 48 wherever Material is drawn, so also on
+iOS with the Material look and in the browser app.
 
 **Play drawer Log.** The drawer's primary Log action uses a 56pt filled circled-check symbol in the same neutral
 colour as its neighbours (white in dark mode). The native symbol centres its check without a separate glyph's
@@ -43,7 +45,7 @@ On an Android phone's tab root it overlays the content and hides on scroll; else
 card instead (`FloatingMiniPlayerCard`): the iPhone accessory's row (art, name, the climber's buttons,
 Board light, Log) on an opaque `surfaceContainer` card with a 12dp corner and level-2 elevation,
 `MATERIAL_MINI_PLAYER_CARD_INSET` 8 from each edge, `MATERIAL_MINI_PLAYER_CARD_GAP` 0 so it sits
-straight on the measured tab bar (and on the gesture inset while the bar hides), `MATERIAL_MINI_PLAYER_CARD_HEIGHT` 48 (the platter's height, so it holds the same controls). Its slots are 48dp wide, not the iPhone's 44
+straight on the measured tab bar (and on the gesture inset while the bar hides), `MATERIAL_MINI_PLAYER_CARD_HEIGHT` 48 (the platter's height, so it holds the same controls). On every platform that shows this card its slots are 48dp wide, not the iPhone bar's 44
 (`miniPlayerSlotSize`); it still counts them by 44, so the extra width comes out of the name and no button goes.
 
 On the browser's regular-width sidebar shell, this same card also accompanies the
