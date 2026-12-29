@@ -1647,8 +1647,6 @@
     "count": "{{done}} of {{total}}",
     "percent": "{{percent}}%",
     "signal": "Waiting for signal",
-    "pausePosting": "Pause posting",
-    "pauseCheck": "Pause check",
     "pauseAll": "Pause all",
     "stopAll": "Stop all"
   },

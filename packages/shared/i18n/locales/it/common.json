@@ -1109,13 +1109,13 @@
           "install": "Interrompi l’installazione"
         },
         "pause": {
-          "posting": "Metti in pausa la pubblicazione",
-          "download": "Metti in pausa il download",
-          "import": "Metti in pausa l’importazione",
-          "export": "Metti in pausa l’esportazione",
-          "check": "Metti in pausa il controllo",
-          "upload": "Metti in pausa il caricamento",
-          "install": "Metti in pausa l’installazione"
+          "posting": "Sospendi la pubblicazione",
+          "download": "Sospendi il download",
+          "import": "Sospendi l’importazione",
+          "export": "Sospendi l’esportazione",
+          "check": "Sospendi il controllo",
+          "upload": "Sospendi il caricamento",
+          "install": "Sospendi l’installazione"
         },
         "resume": {
           "posting": "Riprendi la pubblicazione",
@@ -1647,8 +1647,6 @@
     "count": "{{done}} di {{total}}",
     "percent": "{{percent}}%",
     "signal": "In attesa di segnale",
-    "pausePosting": "Sospendi pubblicazione",
-    "pauseCheck": "Sospendi controllo",
     "pauseAll": "Sospendi tutto",
     "stopAll": "Interrompi tutto"
   },

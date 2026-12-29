@@ -1647,8 +1647,6 @@
     "count": "{{done}} sur {{total}}",
     "percent": "{{percent}} %",
     "signal": "En attente de réseau",
-    "pausePosting": "Suspendre la publication",
-    "pauseCheck": "Suspendre la vérification",
     "pauseAll": "Tout suspendre",
     "stopAll": "Tout arrêter"
   },
