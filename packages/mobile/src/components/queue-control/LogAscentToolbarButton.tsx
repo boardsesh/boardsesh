@@ -9,6 +9,7 @@ import { opacity } from '../../theme/tokens';
 import { useLogAscentAction } from './use-log-ascent-action';
 import type { AccessoryPlacement } from '../../lib/analytics-board-connect';
 import { useTheme } from '../../providers/theme-provider';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 type LogAscentToolbarButtonProps = {
   climb: Climb;
@@ -59,7 +60,7 @@ export function LogAscentToolbarButton({
         onPress={handleLogAscentPress}
         disabled={disabled}
         feedback="opacity"
-        hitSlop={4}
+        hitSlop={miniPlayerControlHitSlop(size, 4)}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled }}

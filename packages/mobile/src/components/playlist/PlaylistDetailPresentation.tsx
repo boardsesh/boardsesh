@@ -27,6 +27,7 @@ import { selectByVariant } from '../../theme/variants';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { CardActionRow } from '../CardActionRow';
+import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialAppbarBackAction } from '../chrome/MaterialAppbarBackAction';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
@@ -67,9 +68,8 @@ const NO_COVER_CANDIDATES: readonly PlaylistCoverRender[] = [];
 const NAV_BAR_HEIGHT = glassSize.standard + spacing[1] * 2;
 
 // FlashList keeps the first visible row in place across data changes by
-// default. Here a new sort or filter is new rows, not more of the same: anchoring
-// a row that moved down the order scrolled the list away from the top, and
-// scrolled the header's native buttons above the screen while it did.
+// default. Here a new sort or filter is new rows: anchoring one that moved down
+// scrolled the list, and the header's native buttons, away from the top.
 const KEEP_SCROLL_OFFSET_ON_NEW_ROWS = { disabled: true } as const;
 const noopRefresh = () => undefined;
 // A null custom title lets native-stack fall back to `title`, duplicating the
@@ -570,7 +570,7 @@ export function PlaylistDetailPresentation({
             ) : null}
             {actions?.(true)}
             {showPlayAll ? (
-              <Appbar.Action
+              <MaterialAppBarAction
                 icon="play"
                 color={accent as string}
                 rippleColor={withAlpha(accent, 0.16)}

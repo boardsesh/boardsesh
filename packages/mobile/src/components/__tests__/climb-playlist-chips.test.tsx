@@ -12,6 +12,7 @@ const ctrl = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-view': 'true' }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));

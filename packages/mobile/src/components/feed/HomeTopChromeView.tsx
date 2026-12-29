@@ -8,14 +8,13 @@ import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 //
 // Material: the shared `MaterialTopAppBar` — the account avatar, "Home" as the
 // title with the feed scope under it (the `FeedScopeTitle` title-menu), then the
-// notifications and find-climbers `Appbar.Action`s. Home has no board/angle/light
+// notifications and find-climbers `MaterialAppBarAction`s. Home has no board/angle/light
 // controls and no create action, so the bar stays avatar · title · notifications ·
 // find-climbers.
 
 import { useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Appbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
@@ -33,6 +32,7 @@ import {
   TOP_ACTION_SIZE,
   toolbarGlyphSize,
 } from '../chrome';
+import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
@@ -219,7 +219,7 @@ function HomeTopChromeMaterial({
         <MaterialAppBarTitle title={homeTitle} />
       )}
       {notifications}
-      <Appbar.Action
+      <MaterialAppBarAction
         icon={iconMap['person.badge.plus'].android}
         color={systemColors.label as string}
         onPress={onOpenSearch}

@@ -12,6 +12,7 @@ const menu = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   StyleSheet: { create: <Styles,>(styles: Styles) => styles },
   View: ({
     children,
@@ -31,6 +32,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { secondaryLabel: '#888888' } }),
 }));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 3: 12, 4: 16 } }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../PressableSurface', () => ({
   StaticPressableSurface: ({

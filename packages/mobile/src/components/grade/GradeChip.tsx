@@ -13,6 +13,7 @@ import { GlassSurface } from '../GlassSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { spacing } from '../../theme/tokens';
+import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 import { readableTextColor } from './grade-chip-colors';
 
@@ -40,7 +41,7 @@ export type GradeChipColorway = 'grade' | 'selection';
  * The chip's minimum touch height, shared with the range rail. Flat chips also
  * use this visual height; floating glass has a smaller lens inside the target.
  */
-export const GRADE_CHIP_HEIGHT = 44;
+export const GRADE_CHIP_HEIGHT = MIN_TOUCH_TARGET;
 // Measured native controlSize('small') capsule: 84px at 3x, or 28pt.
 const GLASS_CHIP_HEIGHT = 28;
 const GLASS_CHIP_INSET = (GRADE_CHIP_HEIGHT - GLASS_CHIP_HEIGHT) / 2;
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
     bottom: GLASS_CHIP_INSET,
   },
   glassPressable: {
-    // Keep the full 44pt target and horizontal border-box geometry. Taller text
+    // Keep the full target and horizontal border-box geometry. Taller text
     // grows the carrier and its inset lens together, without clipping glyphs.
     paddingHorizontal: CHIP_BORDER_WIDTH,
     paddingVertical: GLASS_CHIP_INSET + CHIP_BORDER_WIDTH,

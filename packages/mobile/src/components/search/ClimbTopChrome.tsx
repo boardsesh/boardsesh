@@ -8,14 +8,13 @@
 // no title (`titleHidden`), because the tab already names the screen. The Material
 // variant matches it on MaterialTopAppBar: the avatar, an empty title slot that
 // TalkBack still reads as "Climbs" (or the climb on the wall as a compact pill),
-// then history and the ⋮ menu. Create is ⋮'s first row on a phone, + in the bar
-// on a regular-width tablet. Angle sits beside the avatar, as on iPhone.
+// history and ⋮. Create is ⋮'s first row on a phone, + in the bar on a tablet.
 
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Appbar, Chip } from 'react-native-paper';
+import { Chip } from 'react-native-paper';
 import type { Grade } from '@boardsesh/shared-schema';
 import type { GradeBound } from '@boardsesh/climb-filters';
 import { useTheme } from '../../providers/theme-provider';
@@ -27,6 +26,7 @@ import { iconMap } from '../icon-map';
 import { CollapsingTopChrome } from '../chrome';
 import { useSettledHeaderValue } from '../chrome/use-settled-header-value';
 import { ClimbListBoardActions, climbListBoardActionCount } from '../chrome/ClimbListBoardActions';
+import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialAngleAction } from '../chrome/MaterialBoardActions';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
@@ -533,7 +533,7 @@ export function ClimbTopChromeView({
           {wallCapsule}
         </View>
         {canCreate && !materialCreateInMenu ? (
-          <Appbar.Action
+          <MaterialAppBarAction
             icon={iconMap.plus.android}
             color={systemColors.label as string}
             onPress={onCreate}

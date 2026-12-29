@@ -5,6 +5,7 @@ import { opacity } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 type MiniPlayerIconButtonProps = {
   iconName: IconName;
@@ -50,7 +51,7 @@ export function MiniPlayerIconButton({
       onPress={onPress}
       disabled={disabled}
       feedback="opacity"
-      hitSlop={4}
+      hitSlop={miniPlayerControlHitSlop(size, 4)}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}

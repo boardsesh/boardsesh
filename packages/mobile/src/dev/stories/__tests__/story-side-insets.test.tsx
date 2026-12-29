@@ -47,6 +47,7 @@ vi.mock('../StoryClimbRow', () => ({
   StoryClimbGrade: () => null,
 }));
 vi.mock('../../../components/ClimbListRowSkeleton', () => ({ ClimbListRowSkeletonView: () => null }));
+vi.mock('../../../components/chrome/MaterialAngleButton', () => ({ MaterialAngleButton: () => null }));
 vi.mock('../../../components/search/ClimbTopChrome', () => ({ ClimbTopChromeView: () => null }));
 vi.mock('../../../components/search/FilterChipRow', () => ({ FilterChipRow: () => null }));
 vi.mock('../../../components/chrome/NativeRootHeader', () => ({ NativeRootHeader: () => null }));

@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
-import { Appbar } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { StoryModule } from '../../dev/stories/types';
@@ -41,6 +40,7 @@ import { FilterChipRow } from '../search/FilterChipRow';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
 import { CollapsingLargeTitleHeader } from '../chrome/CollapsingLargeTitleHeader';
 import { GlassActionToolbar, GlassToolbarAction } from '../chrome/GlassActionToolbar';
+import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialAngleButton } from '../chrome/MaterialAngleButton';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
@@ -345,15 +345,15 @@ export function ClimbsStory({
                 glassHeader={glassHeader}
                 materialLeading={
                   <>
-                    <Appbar.Action icon={iconMap.person.android} onPress={noop} />
+                    <MaterialAppBarAction icon={iconMap.person.android} onPress={noop} />
                     <MaterialAngleButton angle={40} accessibilityLabel="40°" onPress={noop} />
                     <View style={styles.fill} />
                   </>
                 }
                 materialTrailing={
                   <>
-                    <Appbar.Action icon={iconMap.boards.android} onPress={noop} />
-                    <Appbar.Action icon={iconMap['more.actions'].android} onPress={noop} />
+                    <MaterialAppBarAction icon={iconMap.boards.android} onPress={noop} />
+                    <MaterialAppBarAction icon={iconMap['more.actions'].android} onPress={noop} />
                   </>
                 }
               />

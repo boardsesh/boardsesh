@@ -24,7 +24,7 @@ import { PLAYER_SWAP_LOOK_ENCODED } from '../../components/play-drawer/player-sw
 import { getBoardRenderData } from '../../lib/board-details';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChromeIconButton } from '../../components/ChromeIconButton';
+import { ChromeIconButton, useChromeIconButtonSize } from '../../components/ChromeIconButton';
 import { PlayTopChromeView } from '../../components/play-drawer/PlayTopChromeView';
 import { PlayStageView } from '../../components/play-drawer/PlayStageView';
 import { PlayDrawerHeader } from '../../components/play-drawer/PlayDrawerHeaderView';
@@ -194,10 +194,11 @@ export function PlayerScene({
       })
     : null;
   const topParts = workout ? STORY_WORKOUT_STAGE : null;
+  const chromeButtonSize = useChromeIconButtonSize();
   const topFrame = resolveTopListContextFrame({
     isPane: false,
-    chromeButtonSize: 44,
-    trailingContentWidth: 44,
+    chromeButtonSize,
+    trailingContentWidth: chromeButtonSize,
     hasMenu: true,
     gap: spacing[2],
   });
@@ -322,7 +323,7 @@ export function PlayerScene({
           <PlayTopChromeView
             onDismiss={noop}
             closeLabel="Close"
-            chromeButtonSize={44}
+            chromeButtonSize={chromeButtonSize}
             trailing={<ChromeIconButton icon="more" onPress={noop} accessibilityLabel="More actions" />}
             caption={
               <PlayerTopCaption

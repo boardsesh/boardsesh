@@ -1,4 +1,5 @@
 import { spacing } from '../theme/tokens';
+import { MORE_BUTTON_ROW_SHARE } from './climb-row-more-button';
 
 // How a climb row makes room for its name at large text. Pure, so the row, its
 // skeleton and the height estimate ask the same questions and get the same
@@ -14,9 +15,6 @@ export const CLIMB_ROW_LARGE_TEXT_SCALE = 1.3;
  * xxxLarge 290.
  */
 const GRADE_COLUMN_MIN_SCALED_WIDTH = 270;
-
-/** The ⋮ button's share of the row past the gutter it reaches into. */
-const MORE_BUTTON_WIDTH = 44;
 
 /** The grade column at default text size: a three-character grade and a status glyph. */
 const GRADE_COLUMN_WIDTH = 64;
@@ -58,7 +56,7 @@ export function climbRowNameWidth({
   const columnGap = spacing[3];
   const thumbnail = thumbnailWidth > 0 ? thumbnailWidth + columnGap : 0;
   const grade = stacksGrade ? 0 : GRADE_COLUMN_WIDTH * fontScale + columnGap;
-  return rowWidth - 2 * spacing[4] - thumbnail - grade - MORE_BUTTON_WIDTH;
+  return rowWidth - 2 * spacing[4] - thumbnail - grade - MORE_BUTTON_ROW_SHARE;
 }
 
 // Where a line may break: whitespace, a hyphen, and around any CJK character.

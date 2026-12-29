@@ -54,6 +54,7 @@ import { useDifferentiateWithoutColor } from '../../hooks/use-differentiate-with
 import { useAccessoryClimbTap } from './use-accessory-climb-tap';
 import { bulbHaloFor, phoneDrivesTheWall, resolveBulbDriveCue } from './bulb-drive-cue';
 import type { AccessoryPlacement } from '../../lib/analytics-board-connect';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 type BoardControlIndicatorProps = {
   /** Container (tap target) size; defaults to the 44pt control floor. */
@@ -246,7 +247,7 @@ export function BoardControlIndicator({
       accessibilityState={{ selected: heldByMe }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={accessibilityActions ? handleAccessibilityAction : undefined}
-      hitSlop={8}
+      hitSlop={miniPlayerControlHitSlop(size, 8)}
       style={({ pressed }) => [
         styles.container,
         { width: size, height: size, borderRadius: size / 2 },

@@ -70,12 +70,15 @@ vi.mock('../../DraftChip', () => ({ DraftChip: () => null }));
 vi.mock('../AccessoryClimbThumbnail', () => ({ AccessoryClimbThumbnail: () => null }));
 vi.mock('../AccessoryConnectionBadge', () => ({ AccessoryConnectionBadge: () => null }));
 vi.mock('../mini-player-controls', () => ({ ACCESSORY_LABEL_TRAILING_PADDING: 8, ACCESSORY_THUMBNAIL_GAP: 8 }));
-vi.mock('react-native-paper', () => ({
-  Appbar: {
-    Action: ({ icon, style }: { icon: () => ReactNode; style?: unknown }) =>
-      createElement('button', { 'data-style': JSON.stringify(style) }, icon()),
-  },
-}));
+vi.mock('react-native-paper', async () => {
+  const { flattenStyle } = await import('../../../../test/flatten-style');
+  return {
+    Appbar: {
+      Action: ({ icon, style }: { icon: () => ReactNode; style?: unknown }) =>
+        createElement('button', { 'data-style': JSON.stringify(flattenStyle(style)) }, icon()),
+    },
+  };
+});
 
 import { MATERIAL_MINI_PLAYER_CARD_HEIGHT } from '../../../theme/layout';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../../theme/typography';
@@ -108,10 +111,10 @@ describe('fixed-height bars on Android at 200% text', () => {
     expect(height).toBeLessThanOrEqual(MATERIAL_MINI_PLAYER_CARD_HEIGHT);
   });
 
-  it('lets the angle action grow past Paper’s 40dp circle, so the degree sign is never cut', () => {
+  it('lets the angle action grow past its 48dp circle, so the degree sign is never cut', () => {
     const { container } = render(<MaterialAngleButton angle={40} accessibilityLabel="Angle" onPress={vi.fn()} />);
     expect(container.querySelector('button')?.textContent).toBe('40°');
-    expect(styleOf(container.querySelector('button'))).toMatchObject({ width: 'auto', minWidth: 40, flexShrink: 0 });
+    expect(styleOf(container.querySelector('button'))).toMatchObject({ width: 'auto', minWidth: 48, flexShrink: 0 });
     expect(styleOf(container.querySelector('span')).fontSize).toBeCloseTo(20 * CHROME_LABEL_MAX_FONT_SCALE, 5);
   });
 });

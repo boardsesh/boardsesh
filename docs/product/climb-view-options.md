@@ -28,7 +28,7 @@ this page covers the buttons, the MiniPlayer and what they share.
 - **Mirror sends on the button**: on a board that mirrors, the Mirror button carries a small disc on its
   bottom-trailing corner with the mirror direction's best result at the board's angle (flash, send or attempt
   glyph), whether the toggle is on or off. Nothing shows while the mirror is untried. The disc is 14 pt with a
-  9 pt glyph on the 48 pt button and 11 pt with a 7 pt glyph on the 44 pt one, in the bar's colour with a 1 pt
+  9 pt glyph on the 48 pt button and 11 pt with a 7 pt glyph on the small one (44 pt, 48 dp on Android), in the bar's colour with a 1 pt
   separator outline, inside the button's box so it never sits over the board. The MiniPlayer draws it only on
   the wide bar (iPad, the open Duo), never on the iPhone bar. VoiceOver hears it after the button's label:
   "Mirror climb. Mirror version sent." The Buttons tab switch **Show mirror sends on the button** turns it off;
@@ -930,7 +930,7 @@ climb).
     the native accessory allows a third if the name still has 140 pt. That keeps ⋯ beside 💡 ✓ as a 375 pt
     iPad window settles to a 355 pt bar. A fourth control still needs 160 pt for the name.
   - before the first layout: 3 on an iPhone, everything when wide, so the common bar doesn't redraw.
-- Every slot sits at one even 44 pt pitch, on every bar, as on Music's (#7048).
+- Every slot sits at one even 44 pt pitch on the iOS bars, as on Music's (#7048), and 48 dp on Android's card.
 - Platter height (`accessoryPlatterGeometry`): the row fills the platter UIKit gives it, so the controls centre in it.
   From 56 pt up (iPad's open bar, ~62 pt) the artwork is 40 pt at a 12 pt inset, the trailing inset is 10 pt so ✓
   centres in the rounded end, and ✓ is 22 pt like its neighbours. Below that, an iPhone's 16 / 8 pt insets, 32 pt

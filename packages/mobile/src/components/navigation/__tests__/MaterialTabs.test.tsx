@@ -73,12 +73,14 @@ vi.mock('../../PressableSurface', () => ({
     accessibilityRole,
     accessibilityState,
     accessibilityLabel,
+    style,
   }: {
     children?: ReactNode;
     onPress?: () => void;
     accessibilityRole?: string;
     accessibilityState?: { selected?: boolean };
     accessibilityLabel?: string;
+    style?: unknown;
   }) =>
     createElement(
       'button',
@@ -87,6 +89,7 @@ vi.mock('../../PressableSurface', () => ({
         role: accessibilityRole,
         'aria-selected': accessibilityState?.selected,
         'aria-label': accessibilityLabel,
+        'data-min-height': (Object.assign({}, ...[style].flat(4)) as { minHeight?: number }).minHeight,
       },
       children,
     ),
@@ -120,6 +123,11 @@ function makeProps(over: Partial<Parameters<typeof MaterialTabs>[0]> = {}) {
 }
 
 describe('MaterialTabs', () => {
+  it('gives every tab a 48dp target', () => {
+    const { getAllByRole } = render(<MaterialTabs {...makeProps()} />);
+    expect(getAllByRole('tab').map((tab) => tab.getAttribute('data-min-height'))).toEqual(['48', '48', '48']);
+  });
+
   it('renders all option labels', () => {
     const { getByText } = render(<MaterialTabs {...makeProps()} />);
     expect(getByText('Progress')).not.toBeNull();

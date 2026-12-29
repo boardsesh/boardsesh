@@ -1,5 +1,5 @@
 // The Material variant's board-context app-bar actions: an angle control and a
-// bluetooth lightbulb, both as M3 `Appbar.Action`s. Extracted from
+// bluetooth lightbulb, both as `MaterialAppBarAction`s. Extracted from
 // `ClimbTopChrome` so the Climbs app bar and the shared `CollapsingTopChrome`
 // material branch (Discover) render the same controls instead of duplicating
 // them. They are the flat M3 counterparts of the liquid-glass `AngleToolbarAction`
@@ -15,7 +15,6 @@ import {
   onNamedAccessibilityAction,
 } from '../../lib/named-accessibility-action';
 import { useTranslation } from 'react-i18next';
-import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { hapticLight } from '../../lib/haptics';
 import { useLightbulbControl } from '../ble/use-lightbulb-control';
@@ -26,6 +25,7 @@ import { LargeContentViewer } from '../LargeContentViewer';
 import { iconMap } from '../icon-map';
 import { BoardAnglePicker } from './BoardAnglePicker';
 import { MaterialAngleButton } from './MaterialAngleButton';
+import { MaterialAppBarAction } from './MaterialAppBarAction';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
 
@@ -111,7 +111,7 @@ export function MaterialLightbulbAction() {
   const accessibilityLabel = driving ? drivingAccessibilityLabel : actionLabel;
 
   return (
-    <Appbar.Action
+    <MaterialAppBarAction
       icon={iconName}
       color={iconColor as string}
       onPress={handlePress}

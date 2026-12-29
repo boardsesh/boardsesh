@@ -18,7 +18,14 @@ floor; `bar` is a slot inside UIKit's navigation bar, which owns that bar's hit 
 | `inlinePrimary` | 48  | Primary action inside a sheet                                |
 | `inline`        | 44  | Standard inline control                                      |
 | `bar`           | 38  | UIKit grouped bar-item slot in the native navigation bar; UIKit's own grouped minimum is 36 |
-| `mini`          | 32  | Label-only pill (angle); carries 44pt hit-slop when tappable |
+| `mini`          | 32  | Label-only pill (angle); 44pt with hit-slop on iOS, inside a real 48dp target on Android |
+
+**Android touch targets.** `MIN_TOUCH_TARGET` (`packages/mobile/src/theme/touch-target.ts`) is 48 on Android and
+44 elsewhere. The climb row's ⋮ (`climb-row-more-button.ts`), the player's small buttons, grade and tries chips and
+stars all use it. Size the view itself: `hitSlop` stops at the parent's bounds, and TalkBack and Google's
+accessibility scanner measure the view. Icon actions in a Material app bar use `MaterialAppBarAction`, never Paper's
+`Appbar.Action` (40dp): it gives 48dp at Paper's own 52dp pitch, so no glyph moves. Where a bigger target needs
+room, take it from the gap, not from a neighbour.
 
 **Play drawer Log.** The drawer's primary Log action uses a 56pt filled circled-check symbol in the same neutral
 colour as its neighbours (white in dark mode). The native symbol centres its check without a separate glyph's
@@ -36,7 +43,8 @@ On an Android phone's tab root it overlays the content and hides on scroll; else
 card instead (`FloatingMiniPlayerCard`): the iPhone accessory's row (art, name, the climber's buttons,
 Board light, Log) on an opaque `surfaceContainer` card with a 12dp corner and level-2 elevation,
 `MATERIAL_MINI_PLAYER_CARD_INSET` 8 from each edge, `MATERIAL_MINI_PLAYER_CARD_GAP` 0 so it sits
-straight on the measured tab bar (and on the gesture inset while the bar hides), `MATERIAL_MINI_PLAYER_CARD_HEIGHT` 48 (the platter's height, so it holds the same controls).
+straight on the measured tab bar (and on the gesture inset while the bar hides), `MATERIAL_MINI_PLAYER_CARD_HEIGHT` 48 (the platter's height, so it holds the same controls). Its slots are 48dp wide, not the iPhone's 44
+(`miniPlayerSlotSize`); it still counts them by 44, so the extra width comes out of the name and no button goes.
 
 On the browser's regular-width sidebar shell, this same card also accompanies the
 selected-climb pane. It clears the navigation rail and docks to the bottom window inset;

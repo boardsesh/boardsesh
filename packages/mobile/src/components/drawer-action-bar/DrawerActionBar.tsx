@@ -7,6 +7,7 @@ import type { IconName } from '../icon-map';
 import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing } from '../../theme/tokens';
 import { glassSize } from '../../theme/layout';
+import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { useVariantValue } from '../../theme/variants';
 
 // Shared building blocks for the Play Drawer and Create Drawer action bars: the
@@ -14,15 +15,19 @@ import { useVariantValue } from '../../theme/variants';
 // Both bars import these so the layout grammar never drifts between them.
 //
 // These bars sit INSIDE a sheet, not floating over content, so they ride the
-// inline size tier (`inlinePrimary`/`inline`) — distinct from the floating
-// chrome's hero/standard tier, and both at or above the 44pt touch floor.
+// inline size tier (`inlinePrimary` and the platform's touch floor) — distinct
+// from the floating chrome's hero/standard tier.
 
 export type ButtonSize = 'lg' | 'sm';
 
 export const SIZES: Record<ButtonSize, { dim: number; icon: number }> = {
   lg: { dim: glassSize.inlinePrimary, icon: 28 },
-  sm: { dim: glassSize.inline, icon: 22 },
+  sm: { dim: MIN_TOUCH_TARGET, icon: 22 },
 };
+
+/** One small button to the next is 52pt on every platform: a larger target takes its room from the gap. */
+const SECONDARY_ROW_PITCH = glassSize.inline + spacing[2];
+const SECONDARY_ROW_GAP = SECONDARY_ROW_PITCH - SIZES.sm.dim;
 
 type ActionButtonProps = {
   iconName: IconName;
@@ -135,7 +140,7 @@ export const drawerActionBarStyles = StyleSheet.create({
   rowSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
+    gap: SECONDARY_ROW_GAP,
     paddingHorizontal: spacing[4],
     paddingTop: spacing[2],
     paddingBottom: spacing[3],

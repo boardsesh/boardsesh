@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { I18nManager, Platform } from 'react-native';
 import { Appbar } from 'react-native-paper';
 import { MaterialDesignIcon } from '../MaterialDesignIcon';
+import { MaterialAppBarAction } from './MaterialAppBarAction';
 
 type MaterialAppbarBackActionProps = ComponentProps<typeof Appbar.BackAction>;
 
@@ -24,7 +25,7 @@ export function MaterialAppbarBackAction({ accessibilityLabel = 'Back', ...props
   if (Platform.OS === 'ios') {
     return <Appbar.BackAction {...props} accessibilityLabel={accessibilityLabel} />;
   }
-  return <Appbar.Action {...props} accessibilityLabel={accessibilityLabel} icon={backIcon} isLeading />;
+  return <MaterialAppBarAction {...props} accessibilityLabel={accessibilityLabel} icon={backIcon} isLeading />;
 }
 
 // Paper's Header identifies back actions before rendering their inner component.

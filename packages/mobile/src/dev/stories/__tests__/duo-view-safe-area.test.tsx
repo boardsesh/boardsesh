@@ -20,7 +20,10 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../lib/boardsesh-grade-display', () => ({ resolveDisplayGrade: () => ({ label: 'V4', color: 'red' }) }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
-vi.mock('../../../components/ChromeIconButton', () => ({ ChromeIconButton: () => null }));
+vi.mock('../../../components/ChromeIconButton', () => ({
+  ChromeIconButton: () => null,
+  useChromeIconButtonSize: () => 44,
+}));
 vi.mock('../../../components/play-drawer/PlayTopChromeView', () => ({
   PlayTopChromeView: () => <div data-testid="player-chrome" />,
 }));

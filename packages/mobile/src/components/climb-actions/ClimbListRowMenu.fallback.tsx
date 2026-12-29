@@ -3,6 +3,7 @@ import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import type { AppMenuHandle } from '../AppMenu.types';
 import { Icon } from '../Icon';
+import { MORE_BUTTON_GLYPH_SIZE, MORE_BUTTON_SIZE } from '../climb-row-more-button';
 import { StaticPressableSurface } from '../PressableSurface';
 import { ClimbMenu } from './ClimbMenu';
 import type { ClimbListRowMenuProps } from './ClimbListRowMenu.types';
@@ -54,7 +55,7 @@ export function FallbackClimbListRowMenu(props: ClimbListRowMenuProps) {
             accessibilityLabel={props.accessibilityLabel}
             style={styles.moreButton}
           >
-            <Icon name="more.vertical" size={20} color={systemColors.secondaryLabel} />
+            <Icon name="more.vertical" size={MORE_BUTTON_GLYPH_SIZE} color={systemColors.secondaryLabel} />
           </StaticPressableSurface>
         </View>
       ) : null}
@@ -63,5 +64,5 @@ export function FallbackClimbListRowMenu(props: ClimbListRowMenuProps) {
 }
 
 const styles = StyleSheet.create({
-  moreButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  moreButton: { width: MORE_BUTTON_SIZE, height: MORE_BUTTON_SIZE, alignItems: 'center', justifyContent: 'center' },
 });
