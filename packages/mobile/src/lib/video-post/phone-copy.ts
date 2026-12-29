@@ -9,6 +9,7 @@ import {
 } from '../../../modules/video-cut/src';
 import { track } from '../analytics';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
+import { whileScanRests } from '../attempts/scan-rests';
 import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
 import { waitsForApp, whileCutting } from './cutting';
@@ -26,7 +27,7 @@ import {
 export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVideoCutAvailable());
 
 const cutter = (cut: CutterIO['cut'] = cutVideo, waiting?: CutterIO['app']['waiting']): CutterIO => ({
-  cut,
+  cut: (request, options) => whileScanRests(() => cut(request, options)),
   app: {
     // The real screen, even while the system keeps the app running (iOS with the GPU, Android's job): a cut that dies
     // in the background then still starts over once the climber is back. `cut-goes-on.ts` only picks the words.

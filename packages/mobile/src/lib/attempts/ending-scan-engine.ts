@@ -4,6 +4,7 @@
 
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
+import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { subscribeArchive } from './changes';
 import {
   pausedReading,
@@ -17,12 +18,13 @@ import {
 import { readEnding } from './read-ending';
 import type { ReviewClip } from './review';
 import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
+import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
 import { scanRun } from './scan-run';
 import type { Archive } from './use-archive';
 
 /**
  * How the run is doing. `set-aside`: the climber opened a video or did something else in the review. `interrupted`:
- * the app was left without the system keeping it running, or Vision stopped. All but `done` go on where they were.
+ * the app was left without the system keeping it running, Vision stopped, or the phone was needed for something else. All but `done` go on where they were.
  */
 export type ScanRunStatus = 'running' | 'cooling' | 'interrupted' | 'set-aside' | 'stopped' | 'done';
 
@@ -50,7 +52,16 @@ export type EndingScanState = {
 };
 
 type Videos = { clips: readonly ReviewClip[]; outcomes?: Outcomes };
-type Active = { controller: AbortController; token: symbol; stopHearingApp: () => void; pause?: () => void };
+type Active = {
+  controller: AbortController;
+  token: symbol;
+  stopHearingApp: () => void;
+  stopHearingWork: () => void;
+  pause?: () => void;
+};
+
+/** Two videos of one post are cut one after the other. No use in going on between them. */
+export const REST_AFTER_MS = 1000;
 
 const NOTHING: EndingScanState = { archive: null, readings: new Map(), isRunning: false, run: null };
 const NO_VIDEOS: Videos = { clips: [] };
@@ -58,6 +69,9 @@ const NO_VIDEOS: Videos = { clips: [] };
 /** This build can look at how a video ends. */
 export const canCheckEndings = () =>
   !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
+
+/** With the flag off the check ends with its review, so it never meets what it would make room for. */
+const mustRest = () => isLongTasksOn() && isPhoneNeeded();
 
 function createEndingScan() {
   const listeners = new Set<() => void>();
@@ -68,6 +82,8 @@ function createEndingScan() {
   let stopHearingArchive: (() => void) | null = null;
   /** The review that is open says when a check can't start: while a video plays, or while it saves. */
   let isBlocked: (() => boolean) | null = null;
+  /** It made room for something else, and goes on by itself once that is over. Calling this takes that back. */
+  let stopWaiting: (() => void) | null = null;
 
   const show = (change: Partial<EndingScanState>) => {
     state = { ...state, ...change };
@@ -95,6 +111,7 @@ function createEndingScan() {
     const ended = active;
     active = null;
     ended?.stopHearingApp();
+    ended?.stopHearingWork();
     ended?.controller.abort();
     return ended;
   };
@@ -116,8 +133,37 @@ function createEndingScan() {
     finish(status);
   };
 
+  const noLongerWaits = () => {
+    stopWaiting?.();
+    stopWaiting = null;
+  };
+
+  /** Goes on after a moment with the phone free and the app in front: a check only starts there. */
+  const goOnWhenFree = () => {
+    noLongerWaits();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = (isFront = AppState.currentState === 'active') => {
+      clearTimeout(timer);
+      if (isFront && !mustRest()) {
+        timer = setTimeout(() => {
+          noLongerWaits();
+          void start();
+        }, REST_AFTER_MS);
+      }
+    };
+    const stopHearingWork = subscribePhoneNeeded(() => look());
+    const app = AppState.addEventListener('change', (appState) => look(appState === 'active'));
+    stopWaiting = () => {
+      clearTimeout(timer);
+      stopHearingWork();
+      app.remove();
+    };
+    look();
+  };
+
   /** Another account, or another archive of this one: nothing of the last one stays in memory. */
   const forget = () => {
+    noLongerWaits();
     const ended = letGo();
     stopHearingArchive?.();
     stopHearingArchive = null;
@@ -203,6 +249,60 @@ function createEndingScan() {
     };
   };
 
+  /**
+   * Only from a tap: Find the sends, Suggest trims, Scan video or Try again, here or in the list of tasks. Or to go on
+   * after making room.
+   */
+  async function start(): Promise<void> {
+    const { archive, run } = state;
+    const canStart = canCheckEndings() && !active && archive?.current() && AppState.currentState === 'active';
+    if (!canStart || !archive || isBlocked?.() || view().remaining.length === 0) {
+      return;
+    }
+    noLongerWaits();
+    const { targets, done, remaining, checked } = view();
+    const resumedAt = Date.now();
+    const requested = new Map(
+      targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]),
+    );
+    const current = run && run.status !== 'done' ? { ...run, resumedAt } : newRun(archive.owner);
+    const [next] = remaining;
+    if (mustRest() && next) {
+      const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
+      state = { ...state, readings, requested, run: current };
+      show({ run: counted('interrupted') });
+      goOnWhenFree();
+      return;
+    }
+    const mine: Active = {
+      controller: new AbortController(),
+      token: scanRun.begin({ checked: done, total: targets.length }),
+      stopHearingApp: stopWhenAway(() => pauseAs('interrupted')),
+      stopHearingWork: subscribePhoneNeeded(() => {
+        if (mustRest()) {
+          pauseAs('interrupted');
+          goOnWhenFree();
+        }
+      }),
+    };
+    active = mine;
+    state = { ...state, isRunning: true, requested };
+    show({ run: { ...current, status: 'running', updatedAt: resumedAt } });
+    report();
+    let end: Awaited<ReturnType<typeof readAll>> = 'interrupted';
+    try {
+      end = await readAll(archive, mine);
+    } finally {
+      if (active === mine) {
+        if (archive.current()) {
+          finish(end ?? 'interrupted');
+        } else {
+          forget();
+        }
+      }
+    }
+  }
+
   return {
     state: (): EndingScanState => state,
     subscribe: (listener: () => void): (() => void) => {
@@ -235,46 +335,14 @@ function createEndingScan() {
         finish('done');
       } else if (state.run && state.run.status !== 'done') {
         // They answered the rest themselves, so there is nothing to go on with.
+        noLongerWaits();
         show({ run: null });
       }
     },
-    /** Only from a tap: Find the sends, Suggest trims, Scan video or Try again, here or in the list of tasks. */
-    async start(): Promise<void> {
-      const { archive, run } = state;
-      const canStart = canCheckEndings() && !active && archive?.current() && AppState.currentState === 'active';
-      if (!canStart || !archive || isBlocked?.() || view().remaining.length === 0) {
-        return;
-      }
-      const { targets, done } = view();
-      const resumedAt = Date.now();
-      const requested = new Map(
-        targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]),
-      );
-      const mine: Active = {
-        controller: new AbortController(),
-        token: scanRun.begin({ checked: done, total: targets.length }),
-        stopHearingApp: stopWhenAway(() => pauseAs('interrupted')),
-      };
-      active = mine;
-      const current = run && run.status !== 'done' ? { ...run, resumedAt } : newRun(archive.owner);
-      state = { ...state, isRunning: true, requested };
-      show({ run: { ...current, status: 'running', updatedAt: resumedAt } });
-      report();
-      let end: Awaited<ReturnType<typeof readAll>> = 'interrupted';
-      try {
-        end = await readAll(archive, mine);
-      } finally {
-        if (active === mine) {
-          if (archive.current()) {
-            finish(end ?? 'interrupted');
-          } else {
-            forget();
-          }
-        }
-      }
-    },
+    start,
     /** The climber's Stop. Save becomes available now, even if Photos or Vision takes longer to stop. */
     stop: (): void => {
+      noLongerWaits();
       if (active) {
         pauseAs('stopped');
       } else if (state.run && state.run.status !== 'done') {
@@ -282,9 +350,14 @@ function createEndingScan() {
       }
     },
     /** The climber went on to something in the review that the check can't run beside. */
-    setAside: () => pauseAs('set-aside'),
+    setAside: () => {
+      noLongerWaits();
+      pauseAs('set-aside');
+    },
     /** Whether this archive's videos are being checked now. */
     isRunning: (archive: Archive) => active !== null && state.archive === archive,
+    /** A review is open. */
+    hasReview: () => isBlocked !== null,
     /** Until the returned function is called, `start` asks first. */
     guard(blocked: () => boolean): () => void {
       isBlocked = blocked;

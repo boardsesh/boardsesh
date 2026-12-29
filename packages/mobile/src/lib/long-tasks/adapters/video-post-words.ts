@@ -58,6 +58,8 @@ export function videoPostWords(t: TFunction<'video'>, { key, params }: Words): s
       return t('postingNow.title', { count });
     case 'postingNow.toast':
       return t('postingNow.toast', { count });
+    case 'storage.removeTitle':
+      return t('storage.removeTitle', { count });
     case 'postingNow.failed':
       return t('postingNow.failed', { count });
     case 'postingNow.again':

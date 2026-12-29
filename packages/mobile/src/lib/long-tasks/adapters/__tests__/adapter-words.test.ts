@@ -24,7 +24,7 @@ it.each([true, false])('has a sentence for one that never got into the queue (tr
 });
 
 it('has the other words of both tasks, and none for a key it does not know', () => {
-  for (const key of ['postingNow.title', 'postingNow.toast', 'postingNow.failed']) {
+  for (const key of ['postingNow.title', 'postingNow.toast', 'postingNow.failed', 'storage.removeTitle']) {
     expect(videoPostWords(t, videoWords(key, { count: 2 }))).toContain('{{count}}');
   }
   expect(videoPostWords(t, videoWords('sent.preparingAway'))).toEqual(expect.any(String));

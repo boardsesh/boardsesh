@@ -2,7 +2,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
-import { endingScan } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import type { Archive } from '../use-archive';
@@ -17,7 +16,6 @@ vi.mock('../../../../modules/attempt-storage/src', () => ({
 }));
 afterEach(() => {
   cleanup();
-  endingScan.forget();
   scan.mockReset();
 });
 

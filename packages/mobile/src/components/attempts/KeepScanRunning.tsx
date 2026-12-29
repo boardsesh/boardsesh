@@ -12,8 +12,8 @@ const isScanning = () => scanRun.now() !== null;
 /**
  * Asks the system to keep the app running while the iPhone checks how the climber's videos end, so the check carries
  * on with the phone locked, and says when it is done if they are not in the app by then. iOS 26 and later only:
- * Android has no such check. The phone also stays awake for it, whatever screen is open: before iOS 26 a phone that locks
- * itself pauses the check.
+ * Android has no such check. The phone also stays awake while it runs, whatever screen is open: before iOS 26 a phone
+ * that locks itself pauses the check. With the `long-tasks` flag off it only runs while its review is in front.
  */
 export function KeepScanRunning() {
   useKeepAwakeWhile(useSyncExternalStore(scanRun.subscribe, isScanning, isScanning), 'ending-scan');

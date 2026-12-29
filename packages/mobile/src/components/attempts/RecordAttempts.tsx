@@ -7,6 +7,7 @@ import { AppState, BackHandler, ScrollView, StyleSheet, View } from 'react-nativ
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { canRead } from '../../lib/attempts/cant-play';
+import { needPhone } from '../../lib/attempts/scan-rests';
 import { reserveLateTake } from '../../lib/attempts/late-take';
 import { loadBoardCodeCamera, type BoardCodeCamera } from '../../lib/board-code-scanner/camera-module';
 import { useRecheckOnForeground } from '../../lib/board-code-scanner/use-recheck-on-foreground';
@@ -69,6 +70,8 @@ function Capture({ archive, project, onClose, camera }: RecordAttemptsProps & { 
   // the view at stopRecording rejects the promise before that callback on iOS.
   const mounted = canShow || shooting || stage === 'stopping';
   useKeepAwakeWhile(canShow, 'attempt-camera');
+  // From the preview on, so a take never starts beside a check of other videos.
+  useEffect(() => (mounted ? needPhone() : undefined), [mounted]);
   // A question from the phone about their photos would end the take.
   useEffect(() => archive.films.hold(), [archive]);
   const { requestClose } = useUnsavedSheetGuard({

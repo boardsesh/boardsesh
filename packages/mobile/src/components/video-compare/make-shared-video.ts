@@ -4,6 +4,7 @@ import type { Side } from '@boardsesh/video-compare';
 import { VideoCutError } from '../../../modules/video-cut/src';
 import { canSaveVideo, composePair, saveVideo } from '../../../modules/video-cut/src/pair';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
+import { whileScanRests } from '../../lib/attempts/scan-rests';
 import { openReelVideo } from '../../lib/instagram-share';
 import { releaseClip } from '../../lib/temporary-share-image';
 import type { Comparison } from '../../lib/video-compare/comparison';
@@ -17,7 +18,7 @@ import type { Size } from './stage-layout';
 /** What the phone does for a share. A story and a test bring their own. */
 export const phoneTools = {
   canSaveVideo,
-  composePair,
+  composePair: (...pair: Parameters<typeof composePair>) => whileScanRests(() => composePair(...pair)),
   takePicture,
   kept: sharedVideoUri,
   sizeOf: sharedVideoSize,

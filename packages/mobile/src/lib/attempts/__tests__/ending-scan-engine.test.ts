@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import { notifyArchive } from '../changes';
-import { endingScan } from '../ending-scan-engine';
+import { endingScan, REST_AFTER_MS } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
+import { needPhone, whileScanRests } from '../scan-rests';
 import { scanRun, type ScanEnd } from '../scan-run';
 import type { Archive } from '../use-archive';
 
-const { native, phone } = vi.hoisted(() => ({
+const { native, phone, flag } = vi.hoisted(() => ({
+  flag: { isOn: true },
   native: {
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
@@ -26,6 +28,7 @@ const { native, phone } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', () => ({ AppState: phone }));
+vi.mock('../../long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
 
 const clip = (id: string, patch: Partial<ReviewClip> = {}): ReviewClip => ({
@@ -62,12 +65,14 @@ beforeEach(() => {
   native.reviewEnding.mockReset().mockResolvedValue({});
   isCurrent.mockReturnValue(true);
   phone.currentState = 'active';
+  flag.isOn = true;
   ends = [];
   stopHearing = scanRun.onEnded((end) => ends.push(end));
 });
 afterEach(() => {
   endingScan.forget();
   stopHearing();
+  vi.useRealTimers();
 });
 
 describe('the check of how videos end', () => {
@@ -219,5 +224,93 @@ describe('the check of how videos end', () => {
     endingScan.look(other, null);
     expect(endingScan.isRunning(archive)).toBe(false);
     expect(endingScan.state()).toMatchObject({ archive: other, isRunning: false, run: null });
+  });
+});
+
+describe('making room for the camera, a cut or an export', () => {
+  const status = () => endingScan.state().run?.status;
+  const wait = (ms = REST_AFTER_MS) => vi.advanceTimersByTimeAsync(ms);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    endingScan.look(archive, { clips });
+  });
+
+  it('pauses and goes on by itself, as the same run, a moment after the last of them', async () => {
+    held();
+    void endingScan.start();
+    const { id } = endingScan.state().run!;
+    const doneFilming = needPhone();
+    expect(endingScan.state()).toMatchObject({ isRunning: false, run: { id, status: 'interrupted' } });
+    expect(native.cancelEnding).toHaveBeenCalledWith('token');
+    const doneCutting = needPhone();
+    doneFilming();
+    await wait();
+    expect(status()).toBe('interrupted');
+    doneCutting();
+    await wait(REST_AFTER_MS - 1);
+    expect(native.reviewEnding).toHaveBeenCalledTimes(1);
+    await wait(1);
+    expect(endingScan.state().run).toMatchObject({ id, status: 'done', checked: 2 });
+  });
+
+  it('does not go on between two cuts', async () => {
+    held();
+    void endingScan.start();
+    needPhone()();
+    await wait(REST_AFTER_MS / 2);
+    const done = needPhone();
+    await wait(REST_AFTER_MS * 2);
+    expect(native.reviewEnding).toHaveBeenCalledTimes(1);
+    done();
+  });
+
+  it('waits for its turn when it is started meanwhile', async () => {
+    const done = needPhone();
+    await endingScan.start();
+    expect(status()).toBe('interrupted');
+    expect(native.reviewEnding).not.toHaveBeenCalled();
+    done();
+    await wait();
+    expect(status()).toBe('done');
+  });
+
+  it('waits for the app to be in front', async () => {
+    held();
+    void endingScan.start();
+    const done = needPhone();
+    phone.go('background');
+    done();
+    await wait();
+    expect(status()).toBe('interrupted');
+    phone.go('active');
+    await wait();
+    expect(status()).toBe('done');
+  });
+
+  it.each(['stop', 'setAside', 'forget'] as const)('does not go on after %s', async (end) => {
+    held();
+    void endingScan.start();
+    const done = needPhone();
+    endingScan[end]();
+    done();
+    await wait();
+    expect(native.reviewEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets go also when the work fails', async () => {
+    held();
+    void endingScan.start();
+    await expect(whileScanRests(() => Promise.reject(new Error('cut')))).rejects.toThrow('cut');
+    await wait();
+    expect(status()).toBe('done');
+  });
+
+  it('makes no room with the flag off, as before', () => {
+    flag.isOn = false;
+    held();
+    void endingScan.start();
+    const done = needPhone();
+    expect(status()).toBe('running');
+    done();
   });
 });

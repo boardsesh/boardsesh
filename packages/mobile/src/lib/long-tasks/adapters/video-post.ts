@@ -2,19 +2,19 @@
 // last. It reads what Your videos reads (`posting-now.ts`) and decides nothing.
 // docs/mobile/long-running-tasks.md has the states and the id.
 
-import type { TaskActions } from '@boardsesh/long-tasks';
 import { Platform } from 'react-native';
 import { postingWork } from '../../background-work/shared-work';
 import { cutGoesOnAway } from '../../video-post/cut-goes-on';
-import { cutWaitsForApp, subscribeCutting } from '../../video-post/cutting';
+import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
 import { postsOwner } from '../../video-post/posts-at-work';
 import { postingRun } from '../../video-post/use-posting-now';
 import { videoPostActions } from '../../video-post/use-video-posts';
 import { postViews, videoPosts } from '../../video-post/video-posts';
-import { longTasks, type LongTasks } from '../registry';
-import { canRetry, endedRecord, failedPosts, postingRecord, type PostingPhone } from './video-post-record';
+import { longTasks, type LongTasks, type RowActions } from '../registry';
+import { canRetry, endedRecord, failedPosts, postingRecord, type PostingPhone, type Told } from './video-post-record';
+import { videoWords } from './video-post-words';
 
 const KIND = 'video-post';
 
@@ -37,12 +37,13 @@ const theApp = (): VideoPostIO => ({
   views: postViews.all,
   run: postingRun,
   phone: () => ({
-    canKeepRunning: postingWork.isAvailable(),
+    isKeptRunning: postingWork.isOnCard() || postingWork.isBeginning(),
     cutGoesOn: cutGoesOnAway(),
     cutWaits: cutWaitsForApp(),
+    cutDone: cutDone(),
     isIos: Platform.OS === 'ios',
   }),
-  subscribe: [videoPosts.subscribe, subscribeCutting, postingWork.onCardChange],
+  subscribe: [videoPosts.subscribe, subscribeCutting, subscribeCutDone, postingWork.onCardChange],
   actions: videoPostActions,
   now: Date.now,
 });
@@ -54,6 +55,7 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
   let isSettled = false;
   /** The row of the run that is on. It keeps its id when the server gives a video a new one. */
   let rowId: string | null = null;
+  let told: Told | null = null;
   let wentUp: readonly PostView[] = [];
   /** The videos of each finished row. */
   const finished = new Map<string, readonly string[]>();
@@ -62,6 +64,7 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
     which(io.views()).forEach(({ id }) => actions.discard(id));
   const stop = discardAll((views) => views.filter(isOnItsWay));
   const clearFailed = discardAll(failedPosts);
+  const askBeforeClear = () => videoWords('storage.removeTitle', { count: failedPosts(io.views()).length });
   const retry = () =>
     failedPosts(io.views())
       .filter(canRetry)
@@ -81,18 +84,20 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
       return false;
     }
     rowId ??= (isSettled ? undefined : restoredRow()) ?? `${KIND}:${first.id}`;
-    const row = { id: rowId, owner: account, before: tasks.get(rowId), at: io.now() };
-    const record = postingRecord(now, views, io.phone(), row);
-    let does: TaskActions = { stop };
+    const before = told?.record ?? tasks.get(rowId);
+    const row = { id: rowId, owner: account, before, mark: told?.mark, at: io.now() };
+    told = postingRecord(now, views, io.phone(), row);
+    const { record } = told;
+    let does: RowActions = { stop };
     if (record.state.is === 'failed') {
-      does = { clear: clearFailed, ...(record.state.isRetryable && { retry }) };
+      does = { clear: clearFailed, askBeforeClear, ...(record.state.isRetryable && { retry }) };
     }
     tasks.upsert(record, does);
     return true;
   };
 
   const tellEnd = (id: string) => {
-    const before = tasks.get(id);
+    const before = told?.record;
     if (!before) {
       return;
     }
@@ -116,6 +121,7 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
       owner = account;
       isSettled = false;
       rowId = null;
+      told = null;
       wentUp = [];
       finished.clear();
     }
@@ -133,6 +139,7 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
     if (!tellOn(account, views) && rowId !== null) {
       tellEnd(rowId);
       rowId = null;
+      told = null;
     }
     wentUp = [];
     if (!isSettled) {

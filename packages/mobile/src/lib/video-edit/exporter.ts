@@ -7,6 +7,7 @@ import {
   type VideoCutRequest,
   type VideoCutResult,
 } from '../../../modules/video-cut/src';
+import { whileScanRests } from '../attempts/scan-rests';
 
 /**
  * Whether this build can burn stickers and a layout into a video. Builds from before that part of the
@@ -31,12 +32,14 @@ export const cutWithDrawing = (
   pictures: Readonly<Record<string, string>>,
   options: VideoCutOptions,
 ): Promise<VideoCutResult> =>
-  cutVideo(
-    {
-      ...request,
-      frame,
-      layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })),
-      ...(opening && { opening: { imageUri: pictures[opening.id], seconds: opening.seconds } }),
-    },
-    options,
+  whileScanRests(() =>
+    cutVideo(
+      {
+        ...request,
+        frame,
+        layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })),
+        ...(opening && { opening: { imageUri: pictures[opening.id], seconds: opening.seconds } }),
+      },
+      options,
+    ),
   );

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import type { TaskActions, TaskRecord, TaskSummary } from '@boardsesh/long-tasks';
-import { longTasks, type ActionName } from './registry';
+import type { TaskRecord, TaskSummary } from '@boardsesh/long-tasks';
+import { longTasks, type ActionName, type RowActions } from './registry';
 
 // Each hook hears only its own part, so a tick of one task draws that task's row and nothing else. No context: the
 // registry is there before the first provider is.
@@ -26,7 +26,7 @@ export function useTaskSummary(): TaskSummary {
  * What the climber can do to this task. A key is there only while the engine offers that action. The functions stay
  * the same while the engine hands over new ones, and a press calls the newest.
  */
-export function useTaskActions(id: string): TaskActions {
+export function useTaskActions(id: string): RowActions {
   const read = () => longTasks.actionNames(id);
   const names = useSyncExternalStore(longTasks.subscribeActions, read, read);
   return useMemo(() => {

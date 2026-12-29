@@ -7,12 +7,14 @@ import { failedWords, videoWords } from './video-post-words';
 
 /** What the phone says next to the videos themselves. */
 export type PostingPhone = {
-  /** The system can keep the app running for posting. */
-  canKeepRunning: boolean;
+  /** The system keeps the app running for posting, or was asked to a moment ago. Not whether it could. */
+  isKeptRunning: boolean;
   /** Making a copy goes on with the app away. */
   cutGoesOn: boolean;
   /** A copy died with the app away and waits for the climber. */
   cutWaits: boolean;
+  /** How far the copy is that is made now. */
+  cutDone: number;
   isIos: boolean;
 };
 
@@ -57,30 +59,34 @@ function progressOf({ total, onTheirWay, percent }: PostingNow, views: readonly 
     : { type: 'units', done: total - onTheirWay + Math.min(0.99, inTheAir), total, unit: 'videos' };
 }
 
-function tierOf({ preparing }: PostingNow, { canKeepRunning, cutGoesOn, isIos }: PostingPhone): Tier {
-  return canKeepRunning && (preparing === 0 || cutGoesOn)
+function tierOf({ preparing }: PostingNow, { isKeptRunning, cutGoesOn, isIos }: PostingPhone): Tier {
+  return isKeptRunning && (preparing === 0 || cutGoesOn)
     ? { is: 'keeps-going', via: isIos ? 'system-card' : 'system-transfer' }
     : { is: 'needs-app-open' };
 }
 
 const title = (count: number) => videoWords('postingNow.title', { count });
 
-type Row = { id: string; owner: string; before: TaskRecord | undefined; at: number };
+/** What was told last, with how far everything was then: the registry's own row leaves out what is too small to see. */
+export type Told = { record: TaskRecord; mark: string };
+type Row = { id: string; owner: string; before: TaskRecord | undefined; mark?: string; at: number };
 
 /** Everything they are posting as one task. */
-export function postingRecord(now: PostingNow, views: readonly PostView[], phone: PostingPhone, row: Row): TaskRecord {
+export function postingRecord(now: PostingNow, views: readonly PostView[], phone: PostingPhone, row: Row): Told {
   const { id, owner, before, at } = row;
   const state = stateOf(now, views, phone);
+  const progress = progressOf(now, views);
+  const mark = JSON.stringify([state, progress, phone.cutDone]);
   const isOn = now.onTheirWay > 0;
   const someFailed = isOn && now.failed > 0 ? videoWords('postingNow.failed', { count: now.failed }) : undefined;
   const subtitle = someFailed ?? (now.line === 'getting' ? videoWords('sent.preparingAway') : undefined);
-  return {
+  const record: TaskRecord = {
     id,
     kind: 'video-post',
     owner,
     title: title(isOn ? now.total : now.failed),
     ...(subtitle && { subtitle }),
-    progress: progressOf(now, views),
+    progress,
     state,
     tier: tierOf(now, phone),
     origin: 'user',
@@ -90,9 +96,11 @@ export function postingRecord(now: PostingNow, views: readonly PostView[], phone
     // As in Your videos, which asks before it stops one.
     confirmStop: isOn,
     home: { path: '/my-attempts' },
-    notifyOnDone: 'when-away',
-    ...taskTimes(before, state, at),
+    // The app already says it when the last one is up or one failed (`notifications/posted-video-notice.ts`).
+    notifyOnDone: 'never',
+    ...taskTimes(before, state, at, mark !== row.mark),
   };
+  return { record, mark };
 }
 
 /** The same task once nothing is left of it: `up` went live, or with none of them they were all stopped. */

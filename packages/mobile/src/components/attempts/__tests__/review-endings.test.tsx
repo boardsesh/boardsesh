@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { endingScan } from '../../../lib/attempts/ending-scan-engine';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import { acceptedReadings, readClips } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -40,7 +39,6 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-afterEach(endingScan.forget);
 afterEach(cleanup);
 
 const start = vi.fn();

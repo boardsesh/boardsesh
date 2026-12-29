@@ -42,9 +42,10 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     };
   };
   const all = () => views;
-  const phone = { canKeepRunning: true, cutGoesOn: false, cutWaits: false, isIos: true };
+  const phone = { isKeptRunning: true, cutGoesOn: false, cutWaits: false, cutDone: 0, isIos: true };
   const tryAgain = vi.fn();
   const discard = vi.fn();
+  const clock = { at: NOW };
   const io = {
     owner: () => owner,
     views: all,
@@ -52,7 +53,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     phone: () => phone,
     subscribe: [subscribe],
     actions: { tryAgain, discard },
-    now: () => NOW,
+    now: () => clock.at,
   };
   const say = async (next: readonly PostView[], nextOwner = owner) => {
     views = next;
@@ -60,7 +61,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     listeners.forEach((listener) => listener());
     await Promise.resolve();
   };
-  return { io, phone, say, tryAgain, discard, listeners };
+  return { io, clock, phone, say, tryAgain, discard, listeners };
 }
 
 async function connected(views: readonly PostView[], phone: Partial<ReturnType<typeof fakeEngine>['phone']> = {}) {
@@ -95,39 +96,46 @@ describe('what they are posting as a task', () => {
       [post('a', failedFor('timeout'))],
       { is: 'failed', reason: words('sent.reason.timeout'), isRetryable: true },
       CARD,
-      'retry,clear',
+      'retry,clear,askBeforeClear',
     ],
     [
       'failed for good',
       [post('a', failedFor('too-long', false))],
       { is: 'failed', reason: words('sent.reason.tooLong'), isRetryable: false },
       CARD,
-      'clear',
+      'clear,askBeforeClear',
     ],
     [
       'the rules',
       [post('a', failedFor('rules'))],
       { is: 'failed', reason: words('sent.reason.rules'), isRetryable: false },
       CARD,
-      'clear',
+      'clear,askBeforeClear',
     ],
     [
       'never queued',
       [post('a', NOT_QUEUED)],
       { is: 'failed', reason: words('postingNow.again'), isRetryable: false },
       CARD,
-      'clear',
+      'clear,askBeforeClear',
     ],
     [
       'failed for two reasons',
       [post('a', failedFor('timeout')), post('b', failedFor('too-long', false))],
       { is: 'failed', reason: words('postingNow.failed', 2), isRetryable: true },
       CARD,
-      'retry,clear',
+      'retry,clear,askBeforeClear',
     ],
   ])('says %s', async (_name, views, state, tier, actions) => {
     const { tasks, only } = await connected(views);
-    expect(only()).toMatchObject({ id: 'video-post:a', owner: 'alex', state, tier, canPause: false });
+    expect(only()).toMatchObject({
+      id: 'video-post:a',
+      owner: 'alex',
+      state,
+      tier,
+      canPause: false,
+      notifyOnDone: 'never',
+    });
     expect(only()?.canStop).toBe(actions === 'stop');
     expect(only()?.confirmStop).toBe(actions === 'stop');
     expect(tasks.actionNames('video-post:a')).toBe(actions);
@@ -139,7 +147,7 @@ describe('what they are posting as a task', () => {
     expect((await connected(making, { cutWaits: true })).only()?.state).toEqual({ is: 'paused', by: 'system' });
     const up = [post('a', UPLOADING, 5)];
     expect((await connected(up, { isIos: false })).only()?.tier).toEqual({ is: 'keeps-going', via: 'system-transfer' });
-    expect((await connected(up, { canKeepRunning: false })).only()?.tier).toEqual(OPEN);
+    expect((await connected(up, { isKeptRunning: false })).only()?.tier).toEqual(OPEN);
   });
 
   it('counts videos with a part of the one that goes up, and a part alone for one video', async () => {
@@ -190,6 +198,7 @@ describe('what they are posting as a task', () => {
     ]);
     tasks.actions('video-post:a').retry?.();
     expect(tryAgain.mock.calls).toEqual([['a']]);
+    expect(tasks.actions('video-post:a').askBeforeClear?.()).toEqual(words('storage.removeTitle', 2));
     tasks.actions('video-post:a').clear?.();
     expect(discard.mock.calls).toEqual([['a'], ['b']]);
     await say([]);
@@ -211,6 +220,29 @@ describe('what they are posting as a task', () => {
     expect(only()).toBe(before);
   });
 
+  it('ticks only when something moved, so a stuck one looks stuck', async () => {
+    const at = (percent: number) => [
+      post('a', UPLOADING, percent),
+      post('b', { kind: 'queued' }),
+      post('c', UPLOADING),
+    ];
+    const { tasks, say, clock, phone } = await connected(at(40));
+    const tick = async (seconds: number, percent: number) => {
+      clock.at = NOW + seconds * 1000;
+      await say(at(percent));
+      return (tasks.tickedAt('video-post:a') ?? 0) - NOW;
+    };
+    expect(await tick(10, 40)).toBe(0);
+    // Too little to change the row, and still a tick. Seeing the same again is none.
+    expect(await tick(20, 41)).toBe(20_000);
+    expect(await tick(90, 41)).toBe(20_000);
+    phone.cutDone = 0.1;
+    expect(await tick(100, 41)).toBe(100_000);
+    clock.at = NOW + 110_000;
+    await say([post('a', { kind: 'waiting-for-wifi' }, 41)]);
+    expect(tasks.tickedAt('video-post:a')).toBe(NOW + 110_000);
+  });
+
   it('finds the row it left behind, with Try again, and drops one that the engine is done with', async () => {
     const phone = fakePhone();
     const firstRun = fakeEngine([post('a', failedFor('timeout')), post('b', failedFor('timeout'))]);
@@ -223,7 +255,7 @@ describe('what they are posting as a task', () => {
     expect(tasks.actionNames('video-post:a')).toBe('clear');
     await Promise.resolve();
     expect(tasks.ids()).toEqual(['video-post:a']);
-    expect(tasks.actionNames('video-post:a')).toBe('retry,clear');
+    expect(tasks.actionNames('video-post:a')).toBe('retry,clear,askBeforeClear');
 
     const later = launch(phone, 'alex');
     connectVideoPosts({ ...fakeEngine([]).io, tasks: later });
