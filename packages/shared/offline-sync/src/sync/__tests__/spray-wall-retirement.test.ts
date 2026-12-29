@@ -3,6 +3,7 @@ import type { OfflineDatabase, QueryInvalidator } from '../../database';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { runMigrations } from '../../db/migrations';
 import { ensureMutationQueueTable } from '../../mutation-queue/schema';
+import { setBackgroundHold } from '../../mutation-queue/background-guard';
 import { __resetDrainerStateForTests, beginScopePurge, setBackgrounded } from '../../mutation-queue/drainer';
 import { pullSync, type RowsDeletedSink } from '../pull-client';
 import { scopeSyncMetaKeys } from '../scope-teardown';
@@ -334,6 +335,16 @@ describe('confirmed inaccessible spray walls', () => {
     );
     expect(await wallCount()).toBe(1);
     expect(await isScopeDownloadComplete(db, scopeKeys[0])).toBe(true);
+  });
+  it('waits for the app while only a hold keeps it running', async () => {
+    await seed();
+    setBackgroundHold(new Set([scopeKeys[0]]));
+    setBackgrounded(true);
+    await pullSync(db, queryClient, fetchPages(), { enabledBoards: [scopeKeys[0]] });
+    expect(await wallCount()).toBe(1);
+    setBackgrounded(false);
+    await pullSync(db, queryClient, fetchPages(), { enabledBoards: [scopeKeys[0]] });
+    expect(await wallCount()).toBe(0);
   });
   it.each(['purge', 'background'] as const)('rolls back when %s lands after the writer lock', async (interrupt) => {
     await seed();

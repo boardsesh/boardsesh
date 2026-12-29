@@ -563,6 +563,30 @@ What runs under a hold, with the app in the background:
 | Any other enabled board                                            | No. It is skipped, not the cycle. A transfer already in flight finishes and its file is kept.  |
 | The outbox                                                         | No. Queued ticks still wait for the foreground.                                                |
 
+**What waits for the app.** A hold can end with half a second's notice, so under one nothing starts that can't stop
+within that. These steps are not batched, and one can take seconds:
+
+| Step                                                                     | Under a hold in the background                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Reconcile, when the phone already has climbs of that layout              | Not started. The board's hold ends and it waits for the app.     |
+| Reconcile, when it has none                                              | Skipped: there is nothing to delete. A first download goes on.   |
+| Coverage reset of the user tables                                        | Not started. Every held board waits for the app.                 |
+| Hold index build                                                         | Skipped. The next cycle in front, or the first reader, builds it. |
+| Rows of an archived spray wall                                           | Not started. The cycle ends as `interrupted`.                    |
+| `quick_check`, counts, watermarks, the staging table                     | Run. They hold no transaction on the database and `interruptSync` ends them. |
+
+A step of the table that began in front goes on when the app is left with a hold. It stops in the middle, like a page, if
+that hold ends. The index build stops after the short chunk it is in.
+
+`VACUUM` and the truncating checkpoint only run from the climber's own storage actions, and migrations only at launch.
+There is no `ANALYZE`. So a second size of a layout, a repair and an import that broke off half way wait for the app.
+`isWaitingForForeground(scopeKey)` says so, and `setBackgroundHold` refuses that board until the app is back
+(`deferToForeground`). The row in Long tasks is "paused by the system" for now.
+
+An import commits at most `SNAPSHOT_IMPORT_HELD_BATCH_ROWS` (500) rows at a time while it is held, and 5,000 as ever in
+front. The slowest phone measured writes 2,798 rows a second, so that is 180 ms at worst instead of 1.8 seconds. The size
+is read before each batch.
+
 A cycle that skipped a board ends as `interrupted`, so it does not move `lastSyncedAt`, and the next foreground
 picks the board up. Sign-out, an account wipe and removing the board all beat a hold. A transfer that fails
 under a hold is a real failure and spends its retry budget: the process was awake, so suspension did not kill it.
@@ -572,23 +596,25 @@ hold both are `isBackgrounded()`. The drainer reads `isBackgrounded()` directly.
 
 **When the task expires.** In this order:
 
-1. Drop the hold **synchronously** in the expiry handler. Every guard reads "stop" by the time the call returns,
-   and the teardown listeners have run. `setBackgrounded(true)` will not fire again, so the release has to.
+1. Drop the hold **synchronously** in the expiry handler, before anything else and with nothing awaited. Every guard
+   reads "stop" by the time the call returns, and the teardown listeners have run. `setBackgrounded(true)` will not
+   fire again, so the release has to.
 2. No new fetch, page or import transaction starts. A page on the wire is dropped and its cursor stays put.
-3. The transaction in progress commits or rolls back. An import stops before its next batch with
-   `SnapshotYieldedError`: no checkpoint, no retry budget spent, the downloaded file kept for the next cycle. At
-   most one short read can still follow. The last batch commits its checkpoints and marker together, so an
-   import that got that far stays imported.
+3. The transaction in progress rolls back. `stopWithHold` (`db/stop-with-hold.ts`) interrupts the statement that runs
+   (`interruptSync`) and lets nothing after it through but `ROLLBACK`, not even the `COMMIT`. A page's cursor and an
+   import's checkpoints are in that transaction, so the next cycle does the same rows again. An import ends with
+   `SnapshotYieldedError`: no retry budget spent, the downloaded file kept. The last batch commits its checkpoints and
+   marker together, so an import that got that far stays imported.
 4. Do **not** close the database.
 5. Tell the OS the task is done when `pullSync` settles.
 
 An import that started in the foreground with no hold runs on in the background, as it did before holds existed.
-Only a board that lost its hold in the background during this cycle stops mid-import. That is the moment the OS
+Only a board that lost its hold in the background during this cycle stops in the middle of a transaction. That is the moment the OS
 is known to be about to suspend.
 
 `Offline Board Download Completed` and `Offline Board Download Failed` carry `backgroundHeld: true` when the
 board ran in the background under a hold in that cycle, and Failed carries `holdExpired: true` when the end of
-the hold is what stopped it. Both are absent otherwise.
+the hold is what stopped it, also when it ended because the next step waits for the app. Both are absent otherwise.
 
 ### Keeping the screen awake during a download (#4310)
 

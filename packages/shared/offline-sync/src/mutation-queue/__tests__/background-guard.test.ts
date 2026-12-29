@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   captureHoldMark,
+  deferToForeground,
   hasHoldExpired,
+  hasLostHold,
   isBackgrounded,
+  isHeldInBackground,
   isOutsideHold,
+  isWaitingForForeground,
   onTeardown,
   resetBackgroundGuardForTests,
-  setBackgrounded,
   setBackgroundHold,
+  setBackgrounded,
   shouldYield,
   wasHeldInBackground,
 } from '../background-guard';
@@ -106,6 +110,42 @@ describe('sign-out', () => {
     setSigningOut(true);
 
     expect(seen).toEqual([true]);
+  });
+});
+
+describe('a step that needs the app in front', () => {
+  it('ends the hold of that board, refuses a new one, and forgets it once the app is back', () => {
+    setBackgroundHold(new Set([HELD, OTHER]));
+    setBackgrounded(true);
+    const heard = vi.fn();
+    onTeardown(heard);
+
+    deferToForeground(HELD);
+    expect(heard).toHaveBeenCalledOnce();
+    expect([hasLostHold(HELD), hasLostHold(OTHER)]).toEqual([true, false]);
+    setBackgroundHold(new Set([HELD, OTHER]));
+    expect([shouldYield(HELD), shouldYield(OTHER)]).toEqual([true, false]);
+    expect([isWaitingForForeground(HELD), isWaitingForForeground(OTHER)]).toEqual([true, false]);
+
+    setBackgrounded(false);
+    expect([hasLostHold(HELD), isWaitingForForeground(HELD)]).toEqual([false, false]);
+    setBackgroundHold(new Set([HELD]));
+    setBackgrounded(true);
+    expect(shouldYield(HELD)).toBe(false);
+  });
+
+  it('without a board, lets go of all of them', () => {
+    setBackgroundHold(new Set([HELD, OTHER]));
+    setBackgrounded(true);
+    deferToForeground();
+    expect([isHeldInBackground(), hasLostHold(), isWaitingForForeground(OTHER)]).toEqual([false, true, true]);
+  });
+
+  it('does nothing without a hold, so the default stays as it was', () => {
+    deferToForeground(HELD);
+    setBackgrounded(true);
+    deferToForeground(HELD);
+    expect([isWaitingForForeground(HELD), hasLostHold(HELD), hasLostHold()]).toEqual([false, false, false]);
   });
 });
 
