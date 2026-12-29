@@ -14,6 +14,7 @@ function LiveHomeRunningNow() {
           title={running.title}
           detail={running.detail}
           look={running.look}
+          waitingFor={running.waitingFor}
           progress={running.progress}
           onPress={open}
         />

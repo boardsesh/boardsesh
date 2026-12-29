@@ -117,6 +117,7 @@ export function CompareView({
       <SharingPage
         title={title}
         subtitle={subtitle}
+        comparison={comparison}
         making={making}
         percent={sharing.percent}
         onStanding={sharing.onStanding}

@@ -11,12 +11,12 @@ import { useTheme } from '../../providers/theme-provider';
 import { overlays, spacing } from '../../theme/tokens';
 import { SCAN_BAND_HEIGHT, SprayScanBand } from '../outline-editor/SprayScanBand';
 import { SheetTopBar } from '../SheetTopBar';
-import { storyTask } from '../../dev/fixtures/task-progress-records';
+import { storyTask, storyWords } from '../../dev/fixtures/task-progress-records';
 import { TaskPageView } from './TaskPageView';
 
 const noop = () => {};
 
-type Kind = 'posting' | 'compare' | 'spray';
+type Kind = 'posting' | 'compare' | 'spray' | 'phase';
 
 const PAGES: Record<Kind, { title: string; stop: string; record: TaskRecord }> = {
   posting: {
@@ -32,6 +32,24 @@ const PAGES: Record<Kind, { title: string; stop: string; record: TaskRecord }> =
     record: storyTask('compare', 'Making your video', {
       kind: 'compare-export',
       progress: { type: 'fraction', fraction: 0.64 },
+      tier: { is: 'needs-app-open' },
+    }),
+  },
+  phase: {
+    title: 'Import',
+    stop: 'Stop import',
+    // The headline stays; the line under it says which step this is.
+    record: storyTask('phase', 'Importing 12 videos', {
+      kind: 'video-import',
+      progress: {
+        type: 'phases',
+        phases: [
+          { id: 'copy', weight: 1, words: storyWords('Copying videos') },
+          { id: 'sends', weight: 2, words: storyWords('Checking for sends') },
+        ],
+        current: 1,
+        phaseFraction: 0.4,
+      },
       tier: { is: 'needs-app-open' },
     }),
   },
@@ -128,6 +146,7 @@ const stories: StoryModule = {
   stories: {
     posting: story('Posting a video', 'posting'),
     compare: story('Compare export', 'compare'),
+    phase: story('Import with a phase line', 'phase'),
     spray: story('Spray detection', 'spray'),
   },
 };

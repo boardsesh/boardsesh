@@ -122,6 +122,7 @@ import { uploadSprayWallPhoto } from '../../lib/spray/spray-wall-photo-upload';
 import { wallCreatedEventProperties, type WallCreatedMeta } from './wall-created-event';
 import { SprayDetectionStep } from './SprayDetectionStep';
 import { SprayScanPhoto } from './SprayScanPhoto';
+import { usePhotoUploadTask } from './use-photo-upload-task';
 import { SprayWallDetailsStep } from './SprayWallDetailsStep';
 import { SprayWallLookStep, type SprayLookChoice } from './SprayWallLookStep';
 import type { SprayHoldPersistence } from '../outline-editor/use-spray-hold-autosave';
@@ -1123,6 +1124,7 @@ export function SprayWallWizardScreen({
     }
     void runUpload();
   }, [state.draft, runUpload]);
+  usePhotoUploadTask(state, resetOfWallUuid, retryUpload);
 
   // Entering the upload step with nothing in flight and no error to acknowledge
   // starts it. An effect rather than a call from the corners' Next, so that
@@ -1857,12 +1859,12 @@ export function SprayWallWizardScreen({
   // With the photo on this phone the upload shows it exactly where the scan
   // will sweep it, so the photo stays on screen from the corners through
   // detection. A run without the file keeps the plain progress block below.
+  const uploadMessage =
+    state.upload.error ??
+    (state.upload.progress == null
+      ? t('sprayWizard.upload.working')
+      : t('sprayWizard.upload.percent', { percent: Math.round(state.upload.progress * 100) }));
   if (state.step === 'upload' && state.photo) {
-    const uploadMessage =
-      state.upload.error ??
-      (state.upload.progress == null
-        ? t('sprayWizard.upload.working')
-        : t('sprayWizard.upload.percent', { percent: Math.round(state.upload.progress * 100) }));
     return (
       <SprayScanPhoto
         photo={state.photo}
@@ -2129,14 +2131,7 @@ export function SprayWallWizardScreen({
               {state.upload.error}
             </Text>
           ) : (
-            <ProgressBlock
-              label={
-                state.upload.progress == null
-                  ? t('sprayWizard.upload.working')
-                  : t('sprayWizard.upload.percent', { percent: Math.round(state.upload.progress * 100) })
-              }
-              progress={state.upload.progress}
-            />
+            <ProgressBlock label={uploadMessage} progress={state.upload.progress} />
           )}
           {state.wall && !state.upload.error ? (
             <Text variant="footnote" color={systemColors.secondaryLabel}>

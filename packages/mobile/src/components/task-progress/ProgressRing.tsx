@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
-import type { TaskLook } from '@boardsesh/long-tasks';
+import type { TaskLook, WaitingReason } from '@boardsesh/long-tasks';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useTheme } from '../../providers/theme-provider';
 import { springs, timing } from '../../theme/animations';
@@ -31,6 +31,8 @@ const TURN_MS = 1100;
 export type ProgressRingProps = {
   size?: ProgressRingSize;
   look: TaskLook;
+  /** What a `waiting` ring waits on, for its glyph. */
+  waitingFor?: WaitingReason;
   progress: TaskProgress;
   accessibilityLabel: string;
   /** Inside a button, row or tab that already says it. */
@@ -44,6 +46,7 @@ export type ProgressRingProps = {
 export const ProgressRing = memo(function ProgressRing({
   size = 20,
   look,
+  waitingFor,
   progress,
   accessibilityLabel,
   decorative = false,
@@ -51,7 +54,7 @@ export const ProgressRing = memo(function ProgressRing({
   const { systemColors, brandColors } = useTheme();
   const reduceMotion = useReduceMotion();
   const railColor = useProgressRailColor();
-  const { glyph, tone } = taskStateLook(look);
+  const { glyph, tone } = taskStateLook(look, waitingFor);
   const stroke = size === 28 ? 3 : 2.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
