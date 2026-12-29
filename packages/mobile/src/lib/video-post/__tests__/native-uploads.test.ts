@@ -28,7 +28,7 @@ vi.mock('../../../../modules/background-work/src/part-upload', () =>
   vi.importActual('../../../../modules/background-work/src/part-upload.ts'),
 );
 
-import { nativeUploads, stopNativeUploads, sweepNativeUploads } from '../native-uploads';
+import { nativeUploads, stopNativeUploads } from '../native-uploads';
 
 const post: VideoPost = {
   version: 1,
@@ -95,7 +95,7 @@ it('is on only with the flag', () => {
 });
 
 it('cancels what is not wanted, and everything of an account that left', () => {
-  sweepNativeUploads((id) => id === 'one');
+  nativeUploads.sweep((id) => id === 'one');
   expect(native.cancel.mock.calls).toEqual([['two']]);
   stopNativeUploads(null);
   expect(native.clear.mock.calls).toEqual([[null]]);
@@ -117,6 +117,6 @@ it('takes a broken bridge for an uploader with nothing', () => {
   native.read.mockImplementationOnce(broken);
   native.posts.mockImplementationOnce(broken);
   expect(nativeUploads.read(post)).toBeNull();
-  sweepNativeUploads(() => false);
+  nativeUploads.sweep(() => false);
   expect(native.cancel).not.toHaveBeenCalled();
 });

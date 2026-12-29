@@ -29,16 +29,13 @@ export const nativeUploads: NativeUploads = {
       tapUrl: YOUR_VIDEOS_URL,
     }),
   cancel: partUpload.cancel,
+  sweep: (isWanted) =>
+    partUpload
+      .posts()
+      .filter((postId) => !isWanted(postId))
+      .forEach(partUpload.cancel),
   onChange: partUpload.onUpload,
 };
-
-/** Cancels every upload that is not wanted, such as one that was taken back. */
-export function sweepNativeUploads(isWanted: (postId: string) => boolean): void {
-  partUpload
-    .posts()
-    .filter((postId) => !isWanted(postId))
-    .forEach(partUpload.cancel);
-}
 
 /** For every way an account leaves this phone: its uploads stop, and the links they had are deleted. */
 export const stopNativeUploads: (keepOwner: string | null) => void = partUpload.clear;

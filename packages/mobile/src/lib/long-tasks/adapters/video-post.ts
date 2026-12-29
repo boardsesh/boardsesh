@@ -8,6 +8,7 @@ import { cutGoesOnAway } from '../../video-post/cut-goes-on';
 import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
+import { allGoOnAlone } from '../../video-post/post-queue';
 import { postsOwner } from '../../video-post/posts-at-work';
 import { postingRun } from '../../video-post/use-posting-now';
 import { videoPostActions } from '../../video-post/use-video-posts';
@@ -42,6 +43,7 @@ const theApp = (): VideoPostIO => ({
     cutWaits: cutWaitsForApp(),
     cutDone: cutDone(),
     isIos: Platform.OS === 'ios',
+    goesOnAlone: allGoOnAlone(videoPosts.getState().posts, videoPosts.getState()),
   }),
   subscribe: [videoPosts.subscribe, subscribeCutting, subscribeCutDone, postingWork.onCardChange],
   actions: videoPostActions,

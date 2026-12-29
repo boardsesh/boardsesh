@@ -23,12 +23,20 @@ export type VideoPart = {
   url: string;
 };
 
+/** What was handed over: the parts that were missing, and what the server had by then. */
+export type WithNative = {
+  missing: readonly Pick<VideoPart, 'number' | 'length'>[];
+  there: { parts: number; bytes: number };
+};
+
 export type UploadOutcome =
   | { kind: 'all-parts-there' }
   | { kind: 'live' }
   | { kind: 'failed'; reason: PostFailure }
   /** More is left than the phone thought, or the network changed. Nothing goes out before the hold is gone. */
   | { kind: 'held' }
+  /** The native uploader has the rest, and says how it goes (`native-follow.ts`). */
+  | ({ kind: 'with-native' } & WithNative)
   /** Broke off, with this many parts there. More than last time means the connection does work. */
   | { kind: 'dropped'; error: unknown; partsThere: number };
 

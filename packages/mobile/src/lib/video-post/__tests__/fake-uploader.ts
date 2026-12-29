@@ -20,6 +20,7 @@ export function fakeUploader(server: FakeServer) {
   const phone = { isOn: true, isThere: true, goesOnAlone: true };
   const handovers: (Handover & { id: string })[] = [];
   const cancelled: string[] = [];
+  const sweeps = { count: 0 };
   const cancel = (id: string) => {
     if (ledgers.delete(id)) {
       cancelled.push(id);
@@ -45,6 +46,10 @@ export function fakeUploader(server: FakeServer) {
       ledgers.set(id, { ...handover, owner, landed: new Set(landed), inTheAir: 0, trouble: null, failedTries: 0 });
     },
     cancel,
+    sweep: (isWanted) => {
+      sweeps.count += 1;
+      [...ledgers.keys()].filter((id) => !isWanted(id)).forEach(cancel);
+    },
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -59,7 +64,7 @@ export function fakeUploader(server: FakeServer) {
     cancelled,
     /** The app is gone, and nobody listens any more. */
     appClosed: () => listeners.clear(),
-    sweep: (isWanted: (id: string) => boolean) => [...ledgers.keys()].filter((id) => !isWanted(id)).forEach(cancel),
+    sweeps,
     clear: (keepOwner: string | null) =>
       [...ledgers].filter(([, { owner }]) => owner !== keepOwner).forEach(([id]) => cancel(id)),
     /** Sends this many of the parts that are left, all of them without a number. */

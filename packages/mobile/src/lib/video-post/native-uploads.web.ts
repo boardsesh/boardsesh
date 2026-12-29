@@ -8,9 +8,8 @@ export const nativeUploads: NativeUploads = {
   read: () => null,
   handOver: () => Promise.reject(new Error('A browser has no native uploader')),
   cancel() {},
+  sweep() {},
   onChange: () => () => {},
 };
-
-export function sweepNativeUploads(_isWanted: (postId: string) => boolean): void {}
 
 export function stopNativeUploads(_keepOwner: string | null): void {}

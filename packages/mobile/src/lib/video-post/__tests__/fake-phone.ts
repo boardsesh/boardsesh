@@ -234,7 +234,6 @@ export function startApp({
           signal.addEventListener('abort', () => settle(() => reject(new Error('aborted'))));
         }),
       sweep(isWanted) {
-        uploader?.sweep((id) => isWanted(id, 0));
         for (const key of disk.parts.keys()) {
           const [, id = '', part] = /^(.+)-(\d+)$/.exec(key) ?? [];
           if (!isWanted(id, Number(part))) {
