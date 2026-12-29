@@ -38,6 +38,8 @@ const isKind = (stored: unknown): stored is TaskKind => text(stored) && Object.h
 /** Their engine has nothing left after a relaunch, so a saved row would have nothing to go on with. */
 const MEMORY_ONLY_KINDS: ReadonlySet<TaskKind> = new Set<TaskKind>([
   'ending-scan',
+  'video-import',
+  'cloud-download',
   'compare-export',
   'reel-export',
   'find-tries',

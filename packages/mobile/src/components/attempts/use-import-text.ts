@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 import { announceQueued } from '../../lib/announce-queued';
+import { importFailure } from '../../lib/attempts/import-failure';
 import type { ImportJob } from '../../lib/attempts/import-job-state';
 
 type ImportText = { text: string; detail?: string; failed?: boolean };
@@ -33,27 +34,24 @@ function textOf(t: TFunction<'video'>, job: ImportJob, isBrief = false): ImportT
       detail: open.some(({ slow }) => slow) ? still : (whyCopied() ?? goesOn),
     };
   }
-  const count = slots.length;
-  if (!count) {
-    const again = repeats ? t('bulk.arriving.repeats', { count: repeats }) : null;
-    // With Photos turned off it was said while they came in.
-    const isTold = !copies?.count || copies.reason === 'access';
-    const made = isTold ? null : t('linking.copied', { count: copies.count });
-    return { text: made ?? again ?? '', detail: made && again ? again : undefined };
+  const failure = importFailure(slots);
+  switch (failure?.kind) {
+    case 'full':
+      return { text: t('bulk.arriving.full'), failed: true };
+    case 'offline':
+      return { text: t('bulk.arriving.offline', { count: failure.count }), failed: true };
+    case 'lost':
+      return { text: t('bulk.arriving.lost', { count: failure.count }), failed: true };
+    case 'damaged':
+      return { text: t('bulk.arriving.unreadable', { count: failure.count }), failed: true };
+    case 'missed':
+      return { text: t('bulk.arriving.missed', { count: failure.count }), failed: true };
   }
-  if (slots.some(({ problem }) => problem === 'full')) {
-    return { text: t('bulk.arriving.full'), failed: true };
-  }
-  const offline = slots.filter(({ problem }) => problem === 'offline').length;
-  if (offline) {
-    return { text: t('bulk.arriving.offline', { count: offline }), failed: true };
-  }
-  if (slots.every(({ problem }) => problem === 'lost')) {
-    return { text: t('bulk.arriving.lost', { count }), failed: true };
-  }
-  const isDamaged = slots.every(({ problem }) => problem === 'damaged');
-  const text = isDamaged ? t('bulk.arriving.unreadable', { count }) : t('bulk.arriving.missed', { count });
-  return { text, failed: true };
+  const again = repeats ? t('bulk.arriving.repeats', { count: repeats }) : null;
+  // With Photos turned off it was said while they came in.
+  const isTold = !copies?.count || copies.reason === 'access';
+  const made = isTold ? null : t('linking.copied', { count: copies.count });
+  return { text: made ?? again ?? '', detail: made && again ? again : undefined };
 }
 
 /**
