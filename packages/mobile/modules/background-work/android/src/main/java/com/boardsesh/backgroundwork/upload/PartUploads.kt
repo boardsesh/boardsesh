@@ -69,6 +69,10 @@ internal class PartUploads(
     private val inTheAir = ConcurrentHashMap<Int, Long>()
 
     // The rest only under `lock`.
+    /** Uploads whose last change isn't on the phone. Tried again at everything that happens. */
+    private val unsaved = mutableSetOf<String>()
+    /** The accounts to clear once their ledgers can be read: everyone's but this one. */
+    private var owedKeepOwner: String? = null
     private var lastTask = 0
     private val lastTold = mutableMapOf<String, Long>()
     /** Where there was no network just now, and until when it isn't tried again. */
@@ -81,6 +85,7 @@ internal class PartUploads(
         val new = if (old?.isSameFile(handover) == true) old.take(handover) else PartLedger.of(handover)
         files.save(new)
         ledgers = ledgers + (new.postId to new)
+        unsaved -= new.postId
         stop(old?.tasks.orEmpty() - new.tasks.toSet())
         noNetworkUntil.clear()
         pump()
@@ -103,7 +108,12 @@ internal class PartUploads(
 
     fun clear(keepOwner: String?) = synchronized(lock) {
         load()
-        ledgers.values.filter { it.owner != keepOwner }.forEach { remove(it.postId) }
+        removeOthers(keepOwner)
+        if (!isLoaded) {
+            // With nobody signed in it doesn't matter whose they are.
+            if (keepOwner == null) files.removeAll()
+            owedKeepOwner = keepOwner
+        }
         pump()
     }
 
@@ -176,24 +186,44 @@ internal class PartUploads(
 
     private fun load() {
         if (isLoaded) return
-        ledgers = files.load().associateBy { it.postId }
-        isLoaded = true
-    }
-
-    /** Not saved only costs a part sent twice, after the process ended. */
-    private fun keep(ledger: PartLedger) {
-        ledgers = ledgers + (ledger.postId to ledger)
-        try {
-            files.save(ledger)
-        } catch (_: IOException) {
-            // The next change saves it again.
+        val found = files.load()
+        ledgers = found.ledgers.associateBy { it.postId } + ledgers
+        isLoaded = found.isWhole
+        if (isLoaded) owedKeepOwner?.let { keepOwner ->
+            owedKeepOwner = null
+            removeOthers(keepOwner)
         }
     }
+
+    /**
+     * Nothing goes on without its ledger: a part that landed would leave its link on the phone. When it can't be saved
+     * the upload stops as on a full phone, which it nearly always is. `pump` saves it again at everything that happens.
+     */
+    private fun keep(ledger: PartLedger) {
+        ledgers = ledgers + (ledger.postId to ledger)
+        if (save(ledger) || !ledger.hasWork) return
+        ledgers = ledgers + (ledger.postId to ledger.stop(UploadTrouble.PHONE_FULL))
+        stop(ledger.tasks)
+        host.onChange(ledger.postId)
+    }
+
+    private fun save(ledger: PartLedger): Boolean = try {
+        files.save(ledger)
+        unsaved -= ledger.postId
+        true
+    } catch (_: IOException) {
+        unsaved += ledger.postId
+        false
+    }
+
+    private fun removeOthers(keepOwner: String?) =
+        ledgers.values.filter { it.owner != keepOwner }.forEach { remove(it.postId) }
 
     private fun remove(postId: String) {
         val tasks = ledgers[postId]?.tasks.orEmpty()
         ledgers = ledgers - postId
         lastTold.remove(postId)
+        unsaved -= postId
         files.remove(postId)
         stop(tasks)
     }
@@ -210,6 +240,7 @@ internal class PartUploads(
     /** Starts what can start, and says what is left. */
     private fun pump() {
         val now = host.elapsed()
+        unsaved.mapNotNull { ledgers[it] }.forEach(::save)
         ledgers.values.filter { it.isExpired(host.now(), now) }.forEach { ledger ->
             keep(ledger.stop(UploadTrouble.EXPIRED))
             stop(ledger.tasks)
@@ -218,7 +249,8 @@ internal class PartUploads(
         // The one handed over first goes first, so one video is done before the next begins.
         ledgers.values.sortedBy { it.expiresAt }.map { it.postId }.forEach { postId -> startParts(postId, now) }
         val goes = UploadNetwork.entries.mapNotNull { network ->
-            nextGoIn(network, now).also { host.plan(network, it) }.takeIf { host.maySend(network) }
+            // One that can't be read now may still have work, so a job stays for later.
+            (nextGoIn(network, now) ?: UNREAD_AGAIN_MS.takeIf { !isLoaded }).also { host.plan(network, it) }.takeIf { host.maySend(network) }
         }
         goes.filter { it > 0 }.minOrNull()?.let(host::wakeIn)
     }
@@ -235,6 +267,7 @@ internal class PartUploads(
             }
             val task = ++lastTask
             keep(ledger.started(part.number, task))
+            if (ledgers.getValue(postId).trouble != null) return
             val request = PartRequest(
                 postId, part.number, ledger.file, ledger.offset(part.number), ledger.length(part.number),
                 requireNotNull(part.url), ledger.network,
@@ -257,5 +290,6 @@ internal class PartUploads(
         /** JavaScript hears about bytes at most this often. */
         const val TELL_EVERY_MS = 250L
         const val LOOK_FOR_NETWORK_EVERY_MS = 15_000L
+        const val UNREAD_AGAIN_MS = 15 * 60_000L
     }
 }

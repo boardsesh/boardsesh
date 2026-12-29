@@ -1777,6 +1777,8 @@ With `native-video-upload` on, after two starts of the app:
 46. Android: tap Stop for Boardsesh in the task manager. The row then says it needs the app. Open it: it goes on.
 47. Android: restart the phone during an upload. After you unlock it, it goes on without the app being opened.
 48. Android 13 or earlier: close the app during an upload of more than ten minutes. It goes on after each ten minutes.
+49. iPhone on a hotspot, or on Wi-Fi with Low Data Mode on: post a video that may only use Wi-Fi. The row says it waits for
+    Wi-Fi. Go to other Wi-Fi, or turn Low Data Mode off: it goes up and the row says so.
 
 ### Picture quality and cost
 

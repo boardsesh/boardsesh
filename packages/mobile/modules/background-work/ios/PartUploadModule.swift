@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import Network
 import UIKit
 
 private let uploadEvent = "onUpload"
@@ -16,6 +17,8 @@ final class PartUploader {
     private var systemWaits: [() -> Void] = []
     private var isBusy = false
     private var areEventsDone = false
+    /// Only on a phone with an upload.
+    private var path: NWPathMonitor?
     /// On the main queue.
     private var awake = UIBackgroundTaskIdentifier.invalid
     var tell: (String) -> Void = { _ in }
@@ -42,6 +45,17 @@ final class PartUploader {
 
     func sync<Value>(_ body: (PartUploads) throws -> Value) rethrows -> Value { try queue.sync { try body(uploads) } }
     func run(_ body: @escaping (PartUploads) -> Void) { queue.async { body(self.uploads) } }
+
+    /// On `queue`. Tells at once how the network is now, and at every change.
+    func watchPath() {
+        guard path == nil, !uploads.postIds.isEmpty else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            self?.uploads.isPathCostly = path.isExpensive || path.isConstrained
+        }
+        monitor.start(queue: queue)
+        path = monitor
+    }
 
     /// False for another library's session.
     func takeEvents(_ identifier: String, _ done: @escaping () -> Void) -> Bool {
@@ -87,12 +101,18 @@ public final class PartUploadAppDelegate: ExpoAppDelegateSubscriber {
     public func application(
         _ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        PartUploader.shared.run { $0.wake() }
+        PartUploader.shared.run {
+            $0.wake()
+            PartUploader.shared.watchPath()
+        }
         return true
     }
 
     public func applicationDidBecomeActive(_ application: UIApplication) {
-        PartUploader.shared.run { $0.climberIsBack() }
+        PartUploader.shared.run {
+            $0.climberIsBack()
+            PartUploader.shared.watchPath()
+        }
     }
 
     public func application(
@@ -152,7 +172,10 @@ public final class PartUploadModule: Module {
                     network: UploadLedger.Network(rawValue: request.network) ?? .unmetered,
                     expiresAt: request.expiresAt, retryAfter: request.retryAfter
                 )
-                try PartUploader.shared.sync { try $0.handOver(handover) }
+                try PartUploader.shared.sync {
+                    try $0.handOver(handover)
+                    PartUploader.shared.watchPath()
+                }
             } catch {
                 // Not the error itself: it names a path with the account in it.
                 throw UploadNotTaken()
@@ -169,6 +192,7 @@ public final class PartUploadModule: Module {
                     "goesOnAlone": found.goesOnAlone,
                 ]
                 state["trouble"] = found.ledger.trouble?.rawValue
+                state["waitsFor"] = found.waitsFor?.rawValue
                 return state
             }
         }

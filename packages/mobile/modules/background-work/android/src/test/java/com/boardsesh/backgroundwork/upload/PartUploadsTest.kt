@@ -2,6 +2,7 @@ package com.boardsesh.backgroundwork.upload
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ class PartUploadsTest {
 
     /** One phone. `open` starts the app's process on it, and a second time it is a relaunch. */
     private inner class Phone : UploadHost, PartTransport {
-        private val ledgers = File(folder.root, "ledgers-${System.nanoTime()}")
+        val ledgers = File(folder.root, "ledgers-${System.nanoTime()}")
         var now = 1_000_000L
         /** What the clock on the wall is ahead. */
         var clock = 1_700_000_000_000L
@@ -52,7 +53,8 @@ class PartUploadsTest {
 
         fun runJob(network: UploadNetwork = UploadNetwork.ANY) {
             val id = system.waiting.keys.first { UploadJobs.networkOf(it) == network }
-            assertTrue(jobs.started(id, id, system.run(id)))
+            system.run(id)
+            assertTrue(jobs.started(id, id))
             uploads.lookAgain()
         }
 
@@ -345,6 +347,61 @@ class PartUploadsTest {
         phone.answer(1, PartAnswer.FileGone)
         assertEquals(UploadTrouble.FILE_GONE, phone.ledger()!!.trouble)
         assertTrue(phone.requests.isEmpty())
+    }
+
+    @Test
+    fun `stops when its ledger can't be saved, and saves it at the next thing that happens`() {
+        val phone = Phone()
+        phone.handOver(listOf(1, 2, 3))
+        phone.ledgers.setWritable(false)
+        phone.answer(1, landed)
+        assertEquals(UploadTrouble.PHONE_FULL, phone.ledger()!!.trouble)
+        assertTrue("nothing goes on that nobody can write down", phone.requests.isEmpty())
+        fun saved() = LedgerFiles(phone.ledgers).load().ledgers.single()
+        assertTrue("the old one is still there", saved().parts[0].url != null)
+        phone.ledgers.setWritable(true)
+        phone.uploads.lookAgain()
+        assertEquals(phone.ledger(), saved())
+        assertTrue("and no link is left", saved().parts.all { it.url == null })
+        assertEquals(listOf(1, 4), saved().landed)
+        phone.handOver(listOf(2, 3), links = "2")
+        assertEquals(listOf(2, 3), phone.numbers)
+    }
+
+    @Test
+    fun `starts nothing when that can't be saved`() {
+        val phone = Phone()
+        phone.networks.clear()
+        phone.handOver(listOf(1, 2))
+        phone.ledgers.setWritable(false)
+        phone.networks += UploadNetwork.ANY
+        phone.lookAgainIn(PartUploads.LOOK_FOR_NETWORK_EVERY_MS)
+        assertEquals(UploadTrouble.PHONE_FULL, phone.ledger()!!.trouble)
+        assertTrue(phone.requests.isEmpty())
+        phone.ledgers.setWritable(true)
+    }
+
+    @Test
+    fun `a ledger that can't be read now is found later`() {
+        val phone = Phone()
+        phone.handOver(listOf(1, 2))
+        phone.handOver(listOf(1), id = "theirs", owner = "kim")
+        val files = phone.ledgers.listFiles()!!
+        files.forEach { it.setReadable(false) }
+        phone.kill()
+        phone.runJob()
+        assertTrue(phone.requests.isEmpty())
+        assertEquals("a job stays for it", PartUploads.UNREAD_AGAIN_MS, phone.system.waiting.values.first().startsIn)
+        phone.uploads.clear("alex")
+        files.forEach { it.setReadable(true) }
+        phone.runJob()
+        assertEquals("what was cleared meanwhile is gone", listOf("post"), phone.uploads.postIds)
+        assertEquals(listOf(1, 2), phone.numbers)
+
+        files.forEach { it.setReadable(false) }
+        phone.kill()
+        phone.uploads.clear(null)
+        assertFalse("signed out, all of them go", phone.ledgers.exists())
     }
 
     @Test
