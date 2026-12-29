@@ -6,6 +6,7 @@ import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
 import { useKeepLaunchFlag } from './use-keep-launch-flag';
+import { useTaskCompletionHaptic } from './use-task-completion-haptic';
 
 /**
  * Points the task registry at the signed-in account. The account comes from the token, not from `useStoredUserId`:
@@ -59,5 +60,6 @@ function useTaskOwner(): void {
 export function LongTasksRuntime() {
   useKeepLaunchFlag('long-tasks', longTasksFlag);
   useTaskOwner();
+  useTaskCompletionHaptic();
   return null;
 }
