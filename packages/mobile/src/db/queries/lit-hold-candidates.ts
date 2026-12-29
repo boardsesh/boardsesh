@@ -1,4 +1,4 @@
-import { lightRanking, type LightSignal } from '@boardsesh/active-holds';
+import { DEFAULT_THRESHOLD, lightRanking, type LightSignal } from '@boardsesh/active-holds';
 import { effectiveStatsSql, type JoinAndWhere } from './search-climbs-local';
 
 export type LitCandidate = {
@@ -26,16 +26,35 @@ export function litHoldCandidates(
   roles: readonly string[],
   { boardName, angleBound }: { boardName: string; angleBound: boolean },
   evidence?: readonly LightSignal[],
+  history?: ReadonlyMap<string, number>,
 ) {
   const popularity = effectiveStatsSql('ascensionist_count', angleBound, boardName);
   const ranking = evidence && lightRanking(evidence);
+  // A second, bounded lookup starts at the recorded UUIDs, then uses
+  // the catalogue primary key. All visibility and kit filters still apply.
+  const restricted = !!history && !!evidence;
+  const strong = restricted
+    ? evidence
+        .slice(0, 5)
+        .filter(({ score, holdId }) => score >= DEFAULT_THRESHOLD && selected.has(holdId))
+        .map(({ holdId }) => holdId)
+    : [];
+  const anchors = restricted ? undefined : ranking?.anchors;
   // Reject unrelated climbs before splitting frames or checking the kit.
   // The complete p…r token keeps e.g. p1 distinct from p10.
-  const overlaps = ranking?.anchors.map(() => '(instr(c.frames, ?) > 0)').join(' + ');
-  const prefilter = overlaps ? `(${overlaps}) >= 3 AND` : '';
+  const overlaps = anchors?.map(() => '(instr(c.frames, ?) > 0)').join(' + ');
+  const prefilter = anchors ? `(${overlaps || '0'}) >= 3 AND` : '';
+  // On the short UUID list, count both sets of anchors after grouping positions.
+  // A regular dim match still earns a bonus. Only strong picks loosen the minimum.
+  const historyScores = restricted
+    ? `, max(bonus) AS bonus,
+        count(*) FILTER (WHERE placement IN (SELECT value FROM json_each(?))) AS anchors,
+        count(*) FILTER (WHERE placement IN (SELECT value FROM json_each(?))) AS strong`
+    : '';
+  const matches = restricted ? '((anchors >= 3 AND shared >= ?) OR (strong >= 2 AND shared >= ?))' : 'shared >= ?';
   const scores = ranking
     ? `(shared = ? AND placements = shared) AS sameHolds,
-        (support - 0.8 * placements + ${popularityBonus}) AS supportScore`
+        (support - 0.8 * placements + ${popularityBonus}${restricted ? ' + bonus' : ''}) AS supportScore`
     : '0 AS sameHolds, 0 AS supportScore';
   // Validate every placement and role before limiting the results. Group
   // by position first so repeated roles cannot inflate the match count.
@@ -44,33 +63,39 @@ export function litHoldCandidates(
            CAST(token.value AS INTEGER) AS placement,
            min(substr(token.value, 1, instr(token.value, 'r') - 1) IN (SELECT value FROM json_each(?))
                AND substr(token.value, instr(token.value, 'r')) IN (SELECT value FROM json_each(?))) AS valid
-    FROM board_climbs c
+           ${restricted ? ', hint.value AS bonus' : ''}
+    FROM ${restricted ? 'json_each(?) AS hint CROSS JOIN ' : ''}board_climbs c
     ${joinSql}
     CROSS JOIN json_each('[' || replace(json_quote(substr(c.frames, 2)), 'p', '","') || ']') AS token
-    WHERE ${prefilter} (${whereSql}) AND substr(c.frames, 1, 1) = 'p'
+    WHERE ${restricted ? 'c.uuid = hint.key AND' : ''} ${prefilter} (${whereSql}) AND substr(c.frames, 1, 1) = 'p'
     GROUP BY c.uuid, CAST(token.value AS INTEGER)
   ), candidates AS (
     SELECT uuid, frames, setAngle, popularity, count(*) AS placements,
            count(*) FILTER (WHERE placement IN (SELECT value FROM json_each(?))) AS shared,
            sum(coalesce(json_extract(?, '$."' || placement || '"'), 0)) AS support
+           ${historyScores}
     FROM positions
     GROUP BY uuid
-    HAVING min(valid) AND shared >= ?
+    HAVING min(valid) AND ${matches}
   )
   SELECT uuid, frames, setAngle, ${scores} FROM candidates
   ORDER BY sameHolds DESC, supportScore DESC, placements ASC, popularity DESC, uuid DESC
   LIMIT 5`;
+  // Recorded climbs can qualify with two strong lights and no third
+  // signal. Even there, keep at least half the picks and drop at most three.
+  const required = ranking ? Math.max(2, selected.size - 2) : selected.size;
   const params = [
     JSON.stringify([...allowed].map(String)),
     JSON.stringify(roles.map((role) => `r${role}`)),
+    ...(restricted ? [JSON.stringify(Object.fromEntries(history))] : []),
     ...joinBinds,
-    ...(ranking?.anchors.map((id) => `p${id}r`) ?? []),
+    ...(anchors?.map((id) => `p${id}r`) ?? []),
     ...whereBinds,
     JSON.stringify([...selected]),
     JSON.stringify(ranking?.weights ?? {}),
-    // Even a three-pick scan needs two visible rings plus a third
-    // supporting light. Never suggest a climb from just one marked hold.
-    ranking ? Math.max(2, selected.size - 2) : selected.size,
+    ...(restricted ? [JSON.stringify(ranking?.anchors ?? []), JSON.stringify(strong)] : []),
+    required,
+    ...(restricted ? [Math.max(2, Math.ceil(selected.size / 2), selected.size - 3)] : []),
     ...(ranking ? [selected.size] : []),
   ];
   return { sql, params };

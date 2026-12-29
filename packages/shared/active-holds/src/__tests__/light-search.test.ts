@@ -21,6 +21,12 @@ it('uses the strongest three for a dim scan with a clear peak', () => {
   expect(lightSearch(signals(0.99, 0.95), false).selected.size).toBe(0);
 });
 
+it('only accepts an isolated pair with history and two strong lights, even in dim mode', () => {
+  expect(lightSearch(signals(0.99, 0.7, 0.04), false, true).selected).toEqual(new Set([0, 1]));
+  expect(lightSearch(signals(0.99, 0.69), true, true).selected.size).toBe(0);
+  expect(lightSearch(signals(0.99, 0.7, 0.1), false, true).selected.size).toBe(3);
+});
+
 it('bounds the contribution from highlights and drops invalid scores', () => {
   const cells = signals(NaN, Infinity, 1, 0.9, 0.84, ...Array<number>(50).fill(0.01));
   const { evidence } = lightSearch(cells, false);

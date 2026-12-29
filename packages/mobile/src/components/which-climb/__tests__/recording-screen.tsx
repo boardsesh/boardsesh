@@ -145,8 +145,9 @@ vi.mock('../../attempts/HoldsOfRecording', () => ({
     onBack,
     onShow,
   }: HoldSteps & { clip: ReviewClip }) => (
-    <div data-testid="holds">
+    <div data-testid="holds" data-pair={lights?.allowPair}>
       <p>{`${clip.id} on ${board.name} of ${boards.length}: ${Object.keys(holds).join(' ') || 'nothing'}`}</p>
+      {boards.length > 1 && <button onClick={() => onDraft({ board: boards[0], holds: {} })}>choose first wall</button>}
       <button
         onClick={() => onDraft({ board, holds: { ...holds, [1100 + Object.keys(holds).length]: { ANY: 'include' } } })}
       >

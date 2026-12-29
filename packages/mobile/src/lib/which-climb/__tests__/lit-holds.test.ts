@@ -112,6 +112,45 @@ describe('downloaded boards for a video', () => {
 });
 
 describe('matching lit placements in SQLite', () => {
+  it('only relaxes two strong automatic picks within the recording’s history', async () => {
+    await save('mine');
+    await save('unlogged');
+    await save('one', { frames: 'p1r42p1r43p198r44' });
+    await save('hidden', { isHidden: 1 });
+    await save('bad-role', { frames: frame + 'p1r999' });
+    const [target] = await listLitHoldTargets();
+    const pair = [1, 23];
+    const evidence = pair.map((holdId) => ({ holdId, score: 0.9 }));
+    const history = new Map(
+      ['mine', 'one', 'hidden', 'bad-role'].map((uuid) => [uuid, { source: 'log' as const, bonus: 6 }]),
+    );
+    expect(await searchLitHolds(target, pair, evidence)).toEqual([]);
+    expect(await searchLitHolds(target, pair, undefined, 'both', history)).toEqual([]);
+    expect(await searchLitHolds(target, pair, [evidence[0], { holdId: 23, score: 0.69 }], 'both', history)).toEqual([]);
+    const matches = await searchLitHolds(target, pair, evidence, 'both', history);
+    expect(matches.map((row) => row.climb.uuid)).toEqual(['mine']);
+    expect(matches[0]).toMatchObject({ skippedIds: [], missingIds: [198], exact: false });
+    phone.generation++;
+    expect(await searchLitHolds(target, pair, evidence, 'both', history)).toEqual([]);
+  });
+
+  it('keeps exact and unlogged matches while admitting a logged climb with three false lights', async () => {
+    await save('session');
+    await save('unlogged');
+    await save('exact', { frames: frame + 'p12r42p44r43p90r44' });
+    await save('regular', { frames: frame + 'p12r42p44r43' });
+    const [target] = await listLitHoldTargets();
+    const ids = [...marked, 12, 44, 90];
+    const evidence = ids.map((holdId) => ({ holdId, score: 0.94 }));
+    const history = new Map([['session', { source: 'log' as const, bonus: 10 }]]);
+    const matches = await searchLitHolds(target, ids, evidence, 'filmed', history);
+    expect(matches.map((row) => row.climb.uuid)).toEqual(['exact', 'regular', 'session']);
+    expect(matches[2].skippedIds).toEqual([12, 44, 90]);
+    expect((await searchLitHolds(target, ids, undefined, 'filmed', history)).map((row) => row.climb.uuid)).toEqual([
+      'exact',
+    ]);
+  });
+
   it('tolerates two model mistakes but keeps every hand pick mandatory', async () => {
     await save('one', { frames: frame + 'p12r42' });
     await save('two', { frames: frame });

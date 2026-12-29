@@ -28,8 +28,8 @@ const ids = [1, 2, 3, 4];
 const evidence = [3, 2, 1, 4, 5].map((holdId, index) => ({ holdId, score: 0.99 - index * 0.1 }));
 const picks = { ids, evidence: evidence as typeof evidence | undefined };
 vi.mock('../LightGrid', () => ({
-  LightGrid: ({ children }: ComponentProps<typeof LightGrid>) =>
-    picks.ids.length >= 3 ? children(picks.ids, picks.evidence) : null,
+  LightGrid: ({ children, allowPair }: ComponentProps<typeof LightGrid>) =>
+    picks.ids.length >= 3 || (allowPair && picks.ids.length === 2) ? children(picks.ids, picks.evidence) : null,
 }));
 
 afterEach(() => {
@@ -38,7 +38,7 @@ afterEach(() => {
   Object.assign(picks, { ids, evidence });
 });
 
-function picker(target: LitHoldTarget) {
+function picker(target: LitHoldTarget, history?: ComponentProps<typeof LightPicker>['history']) {
   const corners: [number, number][] = [
     [0, 0],
     [1, 0],
@@ -49,6 +49,7 @@ function picker(target: LitHoldTarget) {
     <LightPicker
       source={{ key: 'local', uri: 'file:///test' }}
       target={target}
+      history={history}
       lineUp={{ board: corners, frame: corners }}
       atSeconds={0}
       disabled={false}
@@ -56,6 +57,37 @@ function picker(target: LitHoldTarget) {
     />
   );
 }
+
+it('labels the basis for a two-light match and clears it when the history changes', async () => {
+  const target = { rows: null } as LitHoldTarget;
+  const history = new Map([
+    ['mine', { source: 'log' as const, bonus: 3 }],
+    ['lit', { source: 'display' as const, bonus: 7 }],
+  ]);
+  picks.ids = [2, 3];
+  picks.evidence = evidence.slice(0, 2);
+  search
+    .mockResolvedValueOnce(
+      [...history.keys()].map((uuid) => ({
+        key: uuid,
+        kind: 'climb',
+        climb: { uuid },
+        board: {},
+        skippedIds: [],
+        missingIds: [5],
+      })),
+    )
+    .mockResolvedValueOnce([]);
+  const view = render(picker(target, history));
+  expect(await screen.findByText('In your logbook')).toBeTruthy();
+  expect(screen.getByText('Lit around the time you filmed')).toBeTruthy();
+  expect(search).toHaveBeenCalledWith(target, picks.ids, picks.evidence, 'both', history);
+  view.rerender(picker(target, new Map([['other', { source: 'log', bonus: 3 }]])));
+  expect(screen.queryByText('In your logbook')).toBeNull();
+  expect(await screen.findByText('Add a third hold to search all climbs.')).toBeTruthy();
+  view.rerender(picker(target));
+  expect(screen.queryByText(/Add a third/)).toBeNull();
+});
 
 it('starts on both sides and keeps labels and signals in filmed coordinates when switching', async () => {
   const target = { rows: null } as LitHoldTarget;
@@ -68,16 +100,16 @@ it('starts on both sides and keeps labels and signals in filmed coordinates when
   expect(await screen.findByText('Leaves out #4')).toBeTruthy();
   expect(screen.getByText('Also uses #5')).toBeTruthy();
   expect(screen.queryByText('Same holds')).toBeNull();
-  expect(search).toHaveBeenCalledWith(target, ids, evidence, 'both');
+  expect(search).toHaveBeenCalledWith(target, ids, evidence, 'both', undefined);
   expect(screen.getByRole('radio', { name: 'Both' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: 'Mirrored' }));
   expect(await screen.findByText('Leaves out #1, #4')).toBeTruthy();
   expect(screen.getByText('Also uses #5')).toBeTruthy();
   expect(screen.getByText('reflected')).toBeTruthy();
-  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'mirrored');
+  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'mirrored', undefined);
   fireEvent.click(screen.getByRole('radio', { name: 'As filmed' }));
   expect(await screen.findByText('original')).toBeTruthy();
-  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'filmed');
+  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'filmed', undefined);
 });
 
 it('keeps an explicit direction while replacing a third ring and undoing both edits', async () => {
@@ -95,10 +127,10 @@ it('keeps an explicit direction while replacing a third ring and undoing both ed
   expect(screen.queryByRole('radio')).toBeNull();
   update([1, 2, 4]);
   expect(await screen.findByText(/No matches/)).toBeTruthy();
-  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 4], undefined, 'mirrored');
+  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 4], undefined, 'mirrored', undefined);
   update([1, 2]);
   update([1, 2, 3], true);
   expect(screen.getByRole('radio', { name: 'Mirrored' }).getAttribute('aria-checked')).toBe('true');
   expect(await screen.findByText(/No matches/)).toBeTruthy();
-  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 3], evidence, 'mirrored');
+  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 3], evidence, 'mirrored', undefined);
 });

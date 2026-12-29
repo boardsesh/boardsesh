@@ -1,11 +1,11 @@
-import { automaticHolds, type Scan } from './detect';
+import { automaticHolds, DEFAULT_THRESHOLD, type Scan } from './detect';
 
 export type LightSignal = Pick<Scan, 'holdId' | 'score'>;
 
 /** Keep weaker signals for ranking without marking every reflection.
  * The three strongest signals may rescue a dim scan only if they have
  * enough combined support. Hand edits bypass this ranking entirely. */
-export function lightSearch(cells: readonly LightSignal[], dim: boolean) {
+export function lightSearch(cells: readonly LightSignal[], dim: boolean, allowPair = false) {
   const signals = cells
     .filter(({ score }) => Number.isFinite(score) && score > 0 && score <= 1)
     .sort((a, b) => b.score - a.score);
@@ -21,6 +21,12 @@ export function lightSearch(cells: readonly LightSignal[], dim: boolean) {
     for (const { holdId } of strongest) {
       selected.add(holdId);
     }
+  }
+  // Only the recording's history can be searched with two strong lights.
+  // Looking for dim lights never lowers the threshold for this exception.
+  if (allowPair && !selected.size && signals[1]?.score >= DEFAULT_THRESHOLD) {
+    selected.add(signals[0].holdId);
+    selected.add(signals[1].holdId);
   }
   return { selected, evidence: signals.slice(0, 24) };
 }

@@ -23,6 +23,7 @@ import { markLayers } from './holds/mark-layers';
 
 type Props = {
   target: LitHoldTarget;
+  allowPair?: boolean;
   /** No scan on a bare map, including sparse walls without four distinct holds. */
   scan?: { lineUp: LineUp; frame: VideoGridFrame };
   children: (ids: number[], evidence?: LightSignal[]) => ReactNode;
@@ -40,7 +41,7 @@ function rectangle(width: number, height: number): LineUp['board'] {
 }
 
 /** Edit a separate set of local picks so a prediction never starts a server-side count or changes manual filters. */
-export function LightGrid({ target, scan, children }: Props) {
+export function LightGrid({ target, scan, allowPair, children }: Props) {
   const { t } = useTranslation('video');
   const { bottom } = useSafeAreaInsets();
   const { overrides } = useHoldColorOverrides();
@@ -60,7 +61,9 @@ export function LightGrid({ target, scan, children }: Props) {
   }, []);
   const fit = useMemo(() => fitFrame(stage.width, stage.height, frameHeight), [stage, frameHeight]);
   const [dim, setDim] = useState(false);
-  const [edits, setEdits] = useState<{ id: number; add: boolean }[]>([]);
+  const [edits, setEdits] = useState<{ id: number; add: boolean; allowPair: boolean }[]>([]);
+  // A late history refresh must not add or remove lights underneath manual picks.
+  const usePair = edits[0]?.allowPair ?? !!allowPair;
   const cells = useMemo(() => {
     if (!frame || !lineUp) {
       return [];
@@ -71,7 +74,10 @@ export function LightGrid({ target, scan, children }: Props) {
       return null;
     }
   }, [frame, target, lineUp]);
-  const { selected: automatic, evidence } = useMemo(() => lightSearch(cells ?? [], dim), [cells, dim]);
+  const { selected: automatic, evidence } = useMemo(
+    () => lightSearch(cells ?? [], dim, usePair),
+    [cells, dim, usePair],
+  );
   const ids = useMemo(() => {
     const selected = new Set(automatic);
     for (const { id, add } of edits) {
@@ -86,9 +92,9 @@ export function LightGrid({ target, scan, children }: Props) {
   const edit = useCallback(
     (id: number) => {
       hapticSelection();
-      setEdits((previous) => [...previous, { id, add: !ids.includes(id) }]);
+      setEdits((previous) => [...previous, { id, add: !ids.includes(id), allowPair: usePair }]);
     },
-    [ids],
+    [ids, usePair],
   );
   const layers = useMemo(() => {
     const marks: HoldsFilter = {};
@@ -98,6 +104,7 @@ export function LightGrid({ target, scan, children }: Props) {
     return markLayers(holdTargets, marks, buildHoldFilterOptions(board.config.boardName, overrides));
   }, [ids, holdTargets, board.config.boardName, overrides]);
 
+  const searchPair = allowPair && ids.length === 2 && !edits.length;
   const instruction = () => {
     if (!frame) {
       return t('lights.manualHint');
@@ -156,7 +163,7 @@ export function LightGrid({ target, scan, children }: Props) {
             {t('lights.chosen', { holds: ids.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ') })}
           </Text>
         )}
-        {ids.length >= 3
+        {ids.length >= 3 || searchPair
           ? children(ids, edits.length ? undefined : evidence)
           : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
       </ScrollView>

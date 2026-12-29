@@ -23,6 +23,10 @@ export type ReviewMatch = {
   nearest?: ReviewCandidate;
   /** Every climb logged in the session this recording belongs to, in the order they were logged. */
   session?: readonly ReviewCandidate[];
+  /** Local search hints only. A day in the logbook is never a filing suggestion. */
+  dayLogs?: readonly AttemptProject[];
+  /** Only when the nearby board displays identify one physical wall. */
+  wallUuid?: string;
 };
 /** What the logbook says about one tick, for working out which recording shows the send. */
 export type LoggedTick = { at: number; status: TickStatus };
@@ -318,9 +322,14 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const clear = pick?.eligible && !close && !changed;
   // Even a wall that wins by minutes must agree on the setup when a log competes.
   const useClosest = clear && (pick.candidate.tickAt !== null || !ticks.length);
+  const walls = new Set(displays.map((wall) => wall.wallUuid));
   return {
     suggested: useClosest ? pick.candidate : litAtStart(displays, ticks, start),
     candidates: ranked.slice(0, 6).map(({ candidate }) => candidate),
+    ...(walls.size === 1 &&
+      displays.some(({ project }) => project.climbName.trim()) && {
+        wallUuid: displays[0].wallUuid,
+      }),
   };
 }
 
@@ -362,12 +371,39 @@ export function createReviewMatcher(
       tickAt: wall ? null : at,
     });
   }
+  // Share one slice per local calendar day across a batch. Midnight to
+  // midnight can be 23 or 25 hours. Never substitute the date of import.
+  const days = new Map<number, AttemptProject[]>();
+  function logsThatDay(start: number) {
+    const day = new Date(start);
+    const midnight = day.setHours(0, 0, 0, 0);
+    const known = days.get(midnight);
+    if (known) {
+      return known;
+    }
+    // Some time zones skip 00:00. Do not carry that day's 01:00 into tomorrow.
+    const until = day.setHours(24, 0, 0, 0);
+    const projects: AttemptProject[] = [];
+    for (let i = firstAtOrAfter(events, midnight); i < events.length && events[i].at < until; i++) {
+      if (!events[i].wall) {
+        projects.push(events[i].project);
+      }
+    }
+    days.set(midnight, projects);
+    return projects;
+  }
   return (clips: readonly Recording[]) => {
     const matches = new Map<string, ReviewMatch>();
     for (const clip of clips) {
       const match = matchRecording(events, clip);
       const start = clip.filmedMs;
       const session = validTimestamp(start) ? sessionOf(sessions, start, opened) : undefined;
+      if (validTimestamp(start)) {
+        const dayLogs = logsThatDay(start);
+        if (dayLogs.length) {
+          match.dayLogs = dayLogs;
+        }
+      }
       if (session) {
         match.session = session.ticks.filter(({ project }) => project.climbName).map(logged);
       }

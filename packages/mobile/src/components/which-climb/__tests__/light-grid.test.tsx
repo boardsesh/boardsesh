@@ -77,7 +77,7 @@ function mini(ids: number[]): LitHoldTarget {
   };
 }
 
-function scan(ids: number[], emitters: number[], offset = 0) {
+function scan(ids: number[], emitters: number[], offset = 0, allowPair = false) {
   const width = 440;
   const height = 780;
   const data = new Uint8ClampedArray(width * height * 4).fill(100);
@@ -93,22 +93,57 @@ function scan(ids: number[], emitters: number[], offset = 0) {
     [60, 420],
   ];
   const lineUp: LineUp = { board: corners, frame: corners.map(([x, y]) => [x / width, (y + 180) / width]) };
-  render(
-    <LightGrid target={mini(ids)} scan={{ lineUp, frame }}>
+  const target = mini(ids);
+  const show = (allowed: boolean) => (
+    <LightGrid target={target} scan={{ lineUp, frame }} allowPair={allowed}>
       {(selected, evidence) => (
         <p data-testid="mode" data-mode={evidence ? 'scan' : 'manual'}>
           {selected.join(',')}
         </p>
       )}
-    </LightGrid>,
+    </LightGrid>
   );
-  return lineUp;
+  const view = render(show(allowPair));
+  return { lineUp, changeHistory: (allowed: boolean) => view.rerender(show(allowed)) };
 }
 
 const tap = (id: number) => act(() => app.grid!.onHold(id));
 
+it('offers a strong pair to history only and drops that exception on a hand edit', () => {
+  scan([1, 13, 25, 122], [1, 25], 0, true);
+  expect(screen.getByTestId('mode').textContent).toBe('1,25');
+  tap(13);
+  expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('manual');
+  tap(25);
+  expect(screen.queryByTestId('mode')).toBeNull();
+  expect(screen.getByText('Pick at least three holds to search.')).toBeTruthy();
+});
+
+it('keeps manual picks unchanged if history arrives before the last tap', () => {
+  const { changeHistory } = scan([1, 13, 25, 122, 36], [1, 25]);
+  tap(13);
+  changeHistory(true);
+  tap(122);
+  tap(36);
+  expect(screen.getByTestId('mode').textContent).toBe('13,36,122');
+  for (let i = 0; i < 3; i++) {
+    fireEvent.click(screen.getByText('Undo'));
+  }
+  expect(screen.getByTestId('mode').textContent).toBe('1,25');
+});
+
+it('keeps the corrected pair if history disappears until the last edit is undone', () => {
+  const { changeHistory } = scan([1, 13, 25, 122], [1, 25], 0, true);
+  tap(13);
+  changeHistory(false);
+  expect(screen.getByTestId('mode').textContent).toBe('1,13,25');
+  expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('manual');
+  fireEvent.click(screen.getByText('Undo'));
+  expect(screen.queryByTestId('mode')).toBeNull();
+});
+
 it('scores the drawn projection on a portrait frame and lets the climber override and undo', () => {
-  const lineUp = scan([1, 13, 25, 122], [1, 25, 122]);
+  const { lineUp } = scan([1, 13, 25, 122], [1, 25, 122]);
   expect(app.grid!.lineUp).toBe(lineUp);
   const { fit, frameHeight } = app.grid!;
   expect(fit.left).toBeGreaterThan(0);

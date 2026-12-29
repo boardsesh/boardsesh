@@ -4,6 +4,7 @@ import { Text } from '../Text';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { holdName, type LightSignal } from '@boardsesh/active-holds';
+import type { LitHistory } from '../../lib/which-climb/lit-history';
 import {
   litMirrorMap,
   searchLitHolds,
@@ -27,22 +28,30 @@ type Props = {
   lineUp: LineUp | null;
   atSeconds: number;
   aligned?: VideoGridFrame;
+  history?: LitHistory;
   renderClimb: RenderClimb;
   disabled: boolean;
 };
 
-type ResultsProps = { target: LitHoldTarget; ids: number[]; evidence?: LightSignal[]; renderClimb: RenderClimb };
+type ResultsProps = {
+  target: LitHoldTarget;
+  ids: number[];
+  evidence?: LightSignal[];
+  history?: LitHistory;
+  renderClimb: RenderClimb;
+};
 function SearchGrid({
   target,
   scan,
+  history,
   renderClimb,
-}: Pick<Props, 'target' | 'renderClimb'> & { scan?: { lineUp: LineUp; frame: VideoGridFrame } }) {
+}: Pick<Props, 'target' | 'renderClimb' | 'history'> & { scan?: { lineUp: LineUp; frame: VideoGridFrame } }) {
   const { t } = useTranslation('video');
   // Keep the chosen direction through a correction that temporarily drops below three holds.
   const [side, setSide] = useState<LitOrientation>('both');
   const partners = useMemo(() => litMirrorMap(target), [target]);
   return (
-    <LightGrid target={target} scan={scan}>
+    <LightGrid target={target} scan={scan} allowPair={!!history?.size}>
       {(ids, evidence) => {
         const canMirror = partners !== null;
         const mirror = canMirror && side === 'mirrored';
@@ -79,6 +88,7 @@ function SearchGrid({
                   target={target}
                   ids={ids}
                   evidence={evidence}
+                  history={evidence && history?.size ? history : undefined}
                   orientation={orientation}
                   renderClimb={renderClimb}
                 />
@@ -93,22 +103,29 @@ function SearchGrid({
   );
 }
 
-function Matches({ target, ids, evidence, renderClimb, orientation }: ResultsProps & { orientation: LitOrientation }) {
+function Matches({
+  target,
+  ids,
+  evidence,
+  history,
+  renderClimb,
+  orientation,
+}: ResultsProps & { orientation: LitOrientation }) {
   const { t } = useTranslation('video');
-  const [matches, setMatches] = useState<LitHoldMatch[] | null>();
+  const [result, setResult] = useState<{ history?: LitHistory; matches: LitHoldMatch[] | null }>();
   useEffect(() => {
     // A couple of quick corrections should cost one catalogue read.
     let current = true;
     const timer = setTimeout(() => {
-      void searchLitHolds(target, ids, evidence, orientation).then(
+      void searchLitHolds(target, ids, evidence, orientation, history).then(
         (found) => {
           if (current) {
-            setMatches(found);
+            setResult({ history, matches: found });
           }
         },
         () => {
           if (current) {
-            setMatches(null);
+            setResult({ history, matches: null });
           }
         },
       );
@@ -117,11 +134,15 @@ function Matches({ target, ids, evidence, renderClimb, orientation }: ResultsPro
       current = false;
       clearTimeout(timer);
     };
-  }, [target, ids, evidence, orientation]);
+  }, [target, ids, evidence, orientation, history]);
+  const matches = result?.history === history ? result?.matches : undefined;
   if (matches === undefined) {
     return <ActivityIndicator accessibilityLabel={t('share.loading')} />;
   }
   if (!matches?.length) {
+    if (matches && ids.length === 2) {
+      return <Text color={colors.secondaryLabel}>{t('lights.addThird')}</Text>;
+    }
     return <Text color={colors.secondaryLabel}>{matches ? t('lights.noMatch') : t('lights.failed')}</Text>;
   }
   function label(positions: number[]) {
@@ -131,6 +152,11 @@ function Matches({ target, ids, evidence, renderClimb, orientation }: ResultsPro
     <>
       {matches.map((match) => (
         <View key={match.key}>
+          {history?.has(match.climb.uuid) && (
+            <Text variant="footnote" emphasized color={colors.accent}>
+              {history.get(match.climb.uuid)?.source === 'display' ? t('lights.displayed') : t('lights.logged')}
+            </Text>
+          )}
           {match.exact && (
             <Text variant="footnote" emphasized color={colors.accent}>
               {t('lights.exact')}
@@ -153,7 +179,7 @@ function Matches({ target, ids, evidence, renderClimb, orientation }: ResultsPro
   );
 }
 
-function ScannedGrid({ source, target, lineUp, atSeconds, aligned, renderClimb }: Props & { lineUp: LineUp }) {
+function ScannedGrid({ source, target, lineUp, atSeconds, aligned, renderClimb, history }: Props & { lineUp: LineUp }) {
   const { t } = useTranslation('video');
   const frame = useLightFrame(source, atSeconds, aligned);
   if (frame === undefined) {
@@ -162,7 +188,7 @@ function ScannedGrid({ source, target, lineUp, atSeconds, aligned, renderClimb }
   if (!frame) {
     return <Text>{t('lights.unavailable')}</Text>;
   }
-  return <SearchGrid target={target} scan={{ lineUp, frame }} renderClimb={renderClimb} />;
+  return <SearchGrid target={target} scan={{ lineUp, frame }} history={history} renderClimb={renderClimb} />;
 }
 
 export default function LightPicker(props: Props) {

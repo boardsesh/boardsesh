@@ -2,8 +2,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { native, pressBack } from '../../video-post/__tests__/fake-native';
-import { CAVE } from './logs-and-boards';
-import { app, clip, done, leading, onChoose, onLeave, open, read, row } from './recording-screen';
+import { CAVE, GARAGE } from './logs-and-boards';
+import { app, clip, done, evidence, leading, onChoose, onLeave, open, read, row } from './recording-screen';
 
 function download(boardName: 'moonboard' | 'tension' | 'spray') {
   const config = {
@@ -44,6 +44,32 @@ async function scan() {
 }
 
 describe('matching lights from the same grid as manual holds', () => {
+  it('uses the physical wall to distinguish two sizes on the same layout', async () => {
+    download('tension');
+    const larger = { ...CAVE, uuid: 'larger', name: 'Other size', sizeId: 2 };
+    const target = app.targets[0];
+    app.targets = [
+      ...app.targets,
+      { ...target, board: { ...target.board, key: 'larger', config: { ...target.board.config, sizeId: 2 } } },
+    ];
+    app.walls = [larger, CAVE];
+    const display = { ...evidence, tickAt: null, wallAt: clip.filmedMs };
+    open({ match: { suggested: display, candidates: [display], wallUuid: CAVE.uuid } });
+    const editor = await edit();
+    expect(screen.getByText('recording on Cave of 2: nothing')).toBeTruthy();
+    expect(editor.getAttribute('data-pair')).toBe('true');
+    fireEvent.click(screen.getByText('choose first wall'));
+    expect(screen.getByText('recording on Other size of 2: nothing')).toBeTruthy();
+    expect(editor.getAttribute('data-pair')).toBe('false');
+  });
+
+  it('starts on the only layout logged that day when the nearby log is missing', async () => {
+    app.walls = [GARAGE, CAVE];
+    open({ match: { suggested: null, candidates: [], dayLogs: [evidence.project] } });
+    await edit();
+    expect(screen.getByText('recording on Cave of 2: nothing')).toBeTruthy();
+  });
+
   it('uses a download without a saved board, then asks the angle without losing the scan', async () => {
     download('moonboard');
     open();
