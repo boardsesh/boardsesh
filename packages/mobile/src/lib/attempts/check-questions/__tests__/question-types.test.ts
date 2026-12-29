@@ -1,37 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { viewScan, type Reading } from '../../ending-scan-readings';
 import type { Ending } from '../../review-groups';
 import type { ReviewClip } from '../../review';
-import { buildQueue, nextQueue, sureVideos } from '../queue';
-import type { CheckAnswer, ReadScan } from '../types';
+import { buildQueue, newPass, nextQueue, sureVideos } from '../queue';
+import type { CheckAnswer } from '../types';
 import { at, cardIds, climb, contextOf, film, lit, log } from './import';
+import { scanOf } from './scan';
 
 vi.mock('../../../../../modules/attempt-storage/src', () => ({ attemptStorage: {} }));
 
 const suggested = (answers: readonly CheckAnswer[]) =>
   answers.flatMap(({ id, suggestedBy }) => (suggestedBy ? [id + ' by ' + suggestedBy] : []));
 
-/** The check read these videos, and found this. */
-function scanOf(found: Record<string, Ending | undefined>): ReadScan {
-  return (clips, outcomes) => {
-    const readings = new Map(
-      clips
-        .filter(({ id }) => id in found)
-        .map((clip): [string, Reading] => [
-          clip.id,
-          {
-            sourceRevision: clip.sourceRevision,
-            listedMs: clip.durationMs,
-            state: 'checked',
-            awaitingRead: false,
-            bystander: false,
-            hint: found[clip.id],
-          },
-        ]),
-    );
-    return viewScan({ clips, readings, outcomes, isRunning: false });
-  };
-}
 const possible: Ending = { priority: 'possible', loop: [1, 2] };
 const check: Ending = { priority: 'check' };
 
@@ -52,7 +31,7 @@ describe('which climb', () => {
     expect(cards[0].answers.at(-1)).toMatchObject({ id: 'other', isSuggested: false });
     const event = { cardId: cards[0].id, answerId: cards[0].answers[0].id };
     // The wall never says whether they sent, so that is asked next.
-    expect(cardIds(nextQueue(buildQueue(videos, context), event, videos, context).queue)).toEqual([
+    expect(cardIds(nextQueue(buildQueue(videos, context), event, videos, context, newPass).queue)).toEqual([
       'send-or-attempt:a',
       'send-or-attempt:b',
     ]);
@@ -124,7 +103,7 @@ describe('send or attempt', () => {
 
   it('still asks which take was the send when the check supports the last one', () => {
     const context = contextOf(pair, { ticks: [log('a', 2)], readScan: scanOf({ before: undefined, last: possible }) });
-    expect(asked(pair, context)).toEqual({ last: ['send by log'] });
+    expect(asked(pair, context)).toEqual({ before: ['try by log'], last: ['send by log'] });
   });
 
   it('never takes the word of the check or the model', () => {
@@ -134,7 +113,7 @@ describe('send or attempt', () => {
     const predict = () => ({ outcome: 'try', confidence: 1 }) as const;
     const context = contextOf(videos, { predict });
     expect(asked(videos, context)).toEqual({ a: ['try by model'] });
-    expect(sureVideos(videos, context)).toEqual([]);
+    expect(sureVideos(videos, context, newPass)).toEqual([]);
   });
 
   it('asks when the model disagrees with the log', () => {
@@ -154,6 +133,7 @@ describe('send or attempt', () => {
       { cardId: 'send-or-attempt:before', answerId: 'try' },
       pair,
       context,
+      newPass,
     );
     expect(writes.get('before')).toMatchObject({ kind: 'set-outcome', outcome: 'try', project: { tickUuid: 'log a' } });
   });
@@ -178,13 +158,25 @@ describe('split a long video', () => {
   });
 
   it('is not asked again once it stays one', () => {
-    const { queue, writes } = nextQueue(buildQueue(videos, context), { cardId, answerId: 'keep' }, videos, context);
+    const { queue, writes } = nextQueue(
+      buildQueue(videos, context),
+      { cardId, answerId: 'keep' },
+      videos,
+      context,
+      newPass,
+    );
     expect(writes.get('long')).toEqual({ kind: 'remember' });
     expect(queue).toMatchObject({ cards: [], sure: ['long'] });
   });
 
   it('hands on the breaks, and the original then needs an answer of its own', () => {
-    const { queue, writes } = nextQueue(buildQueue(videos, context), { cardId, answerId: 'split' }, videos, context);
+    const { queue, writes } = nextQueue(
+      buildQueue(videos, context),
+      { cardId, answerId: 'split' },
+      videos,
+      context,
+      newPass,
+    );
     expect(writes.get('long')).toEqual({ kind: 'split', turns: turns.get('long') });
     expect(cardIds(queue)).toEqual(['send-or-attempt:long']);
   });
@@ -194,7 +186,7 @@ describe('split a long video', () => {
     const first = buildQueue(videos, unlogged);
     expect(cardIds(first)).toEqual(['which-climb:long']);
     const event = { cardId: 'which-climb:long', answerId: 'other', picked: climb('found') };
-    expect(cardIds(nextQueue(first, event, videos, unlogged).queue)).toEqual([cardId]);
+    expect(cardIds(nextQueue(first, event, videos, unlogged, newPass).queue)).toEqual([cardId]);
   });
 
   it('leaves alone a video of a minute, one without breaks and one that was split', () => {

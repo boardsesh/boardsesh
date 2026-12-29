@@ -460,9 +460,17 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 
 The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
 
-**Sure.** `sureVideos` is the only definition of a video that needs no card. Its climb is matched to a log (see **How matching works**) or chosen by the climber. Its label comes from that log, or from the climber. A label from a log only counts without `hasOtherTake`, `isDisputed`, `needsConfirmation` and a `check` hint from the finish check. A climb that was only lit is never sure. Neither is a logged climb of a video from before `since`, the first log on hand, and nothing is while `since` is `Infinity`. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either. Ask once for the whole import and file those videos together: filing the tries of a log first takes away the takes that put its send in doubt.
+**Sure.** `sureVideos` is the only definition of a video that needs no card. There are two ways to it.
 
-**The queue.** `buildQueue` puts every video in exactly one of `cards`, `sure`, `skipped` and `unasked` (its file is out of reach). Questions about a pile of videos come first and are asked once per pile. A video is on one card at a time. `nextQueue` takes an answer and returns what to write to each video, the videos after that, and the queue that is left. It works everything out again, because an answer can settle other cards: with a climb comes its log, and with the log a label. A card that is still there keeps its id. Skip leaves the videos unanswered and out of the rest of the pass.
+1. The climber gave both the climb and the result. That stands without a logbook too. Whatever a machine works out goes in the context, never on the video, because what a video carries is taken for the climber's own.
+2. A log gives what the climber did not. Its climb is matched to a log (see **How matching works**), and the video is not from before `since`, the first log on hand. The label comes from that log, without `isDisputed`, `needsConfirmation` or a `check` hint from the finish check, and the log has to carry it by itself:
+   - An attempt log makes every video of it that started by then an attempt.
+   - A send or flash log makes a video the send only when the log never had another one, in review or filed.
+   - A send log makes a video an attempt only when it was filmed before the first send that is filed or that the climber pointed out.
+
+So several videos of one send log are all asked about until the climber points out the send. That holds in whatever order they are filed, because `filedOutcomes` tells of every video a log ever had. A climb that was only lit is never sure. While `since` is `Infinity` (no logbook to go by) only the first way is left, and when it is not known what was filed no log gives a label. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either, nor is one they skipped or left out.
+
+**The queue.** `buildQueue` puts every video in exactly one of `cards`, `sure`, `skipped`, `leftOut` (not for this import) and `unasked` (its file is out of reach). Questions about a pile of videos come first and are asked once per pile. A video is on one card at a time. `nextQueue` takes an answer and returns what to write to each video, the videos after that, and the queue that is left. It works everything out again, because an answer can settle other cards: with a climb comes its log, and with the log a label. A card that is still there keeps its id. The pass keeps which cards were answered, so give `nextQueue` the newest pass and a second tap on a card does nothing. Skip leaves the videos unanswered and out of the rest of the pass.
 
 | Question | Asked | Answers |
 | --- | --- | --- |
@@ -472,7 +480,9 @@ The Check step of the import wizard ([#9565](https://github.com/boardsesh/boards
 
 An answer can be suggested by the log, the wall, the finish check or a model. A suggestion is never a label by itself. Only a log or a tap is.
 
-To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. Strings go in every locale. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
+To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. One that takes the video out of the import, such as "Someone else", returns `leave-out`, and it is never filed. An answer that needs a new kind of write gets one in `CheckWrite` and one case in `effectOf` (`queue.ts`), which doesn't compile without it. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
+
+The strings are not there yet. The PR with the screens adds them in every locale: `check.whichClimb.question`, `check.whichClimb.climb`, `check.whichClimb.other`, `check.sendOrAttempt.question`, `check.splitVideo.question`, `check.splitVideo.split` and `check.splitVideo.keep`. The other labels are `bulk.*` keys that exist.
 
 ### Timing finish checks on a tester iPhone
 

@@ -1,12 +1,16 @@
 import type { Attempt } from '../types';
-import { isClimbSettled, isLabelSettled } from './read-videos';
+import { isClimbSettled, isLabelBacked, isLabelSettled } from './read-videos';
 import type { CheckAnswer, CheckVideo, QuestionType, SuggestedBy } from './types';
 
 type Outcome = Attempt['outcome'];
 
 /** The logbook goes first, also when it is in doubt, then the model, then the finish check. */
-function suggestionFor({ reading, suggestion }: CheckVideo): { outcome: Outcome; by: SuggestedBy } | null {
-  if (suggestion) {
+function suggestionFor(video: CheckVideo): { outcome: Outcome; by: SuggestedBy } | null {
+  const { reading, suggestion } = video;
+  // An attempt before a send that turned out to be none. This one may be the send now.
+  const hasLostItsSend =
+    suggestion?.source === 'log' && suggestion.outcome === 'try' && !suggestion.laterSendId && !isLabelBacked(video);
+  if (suggestion && !hasLostItsSend) {
     return { outcome: suggestion.outcome, by: suggestion.source };
   }
   return reading.hint === 'send' ? { outcome: 'send', by: 'scan' } : null;

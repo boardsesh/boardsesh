@@ -12,7 +12,8 @@ export type ReadScan = (
 ) => { hints: ReadonlyMap<string, Ending>; defaults: ReadonlyMap<string, OutcomeSuggestion> };
 
 /**
- * What the machine work found out. None of it depends on the answers, so one context lasts a whole pass: the labels
+ * What the machine work found out. A guess belongs here and never on the videos themselves: the climb and the result
+ * that a video carries are taken for the climber's own. None of it depends on the answers, so one context lasts a whole pass: the labels
  * that follow from an answer are worked out again from the videos.
  */
 export type CheckContext = {
@@ -33,6 +34,15 @@ export type CheckContext = {
   turns?: ReadonlyMap<string, TurnSuggestions>;
 };
 
+/** What is known of all videos of one log, in review and filed. It is the same whichever of them were filed first. */
+export type LogTakes = {
+  status: LoggedTick['status'];
+  /** No other video of it is in review or was ever filed. */
+  isOnlyTake: boolean;
+  /** When the first send was filmed that is filed or that the climber pointed out. -Infinity when nobody knows. */
+  firstSend?: number;
+};
+
 /** One video with everything a question may want to know about it. */
 export type CheckVideo = {
   id: string;
@@ -40,6 +50,8 @@ export type CheckVideo = {
   /** The label that the logbook or the model proposes, also while it is in doubt. */
   suggestion: OutcomeSuggestion | undefined;
   scan: Ending | undefined;
+  /** Of the log that its climb came from. */
+  log: LogTakes | undefined;
   turns: TurnSuggestions | undefined;
   /** The videos that one climb explains share a pile (`groupReadings`). */
   pile: string;
@@ -75,6 +87,8 @@ export type CheckWrite =
   | { kind: 'split'; turns: TurnSuggestions }
   /** Nothing about the video changes. That it was answered is all there is to know. */
   | { kind: 'remember' }
+  /** It has no place in this import: it stays where it is, and is never filed or sure. */
+  | { kind: 'leave-out' }
   /** Nothing is answered yet: open the climb picker, and come back with `picked`. */
   | { kind: 'pick-climb' }
   /** It stays in review as it is. */
@@ -111,13 +125,17 @@ export type CheckPass = {
   /** Per video the types whose answer left nothing on it. */
   answered: ReadonlyMap<string, ReadonlySet<string>>;
   skipped: ReadonlySet<string>;
+  leftOut: ReadonlySet<string>;
+  /** The videos that each card was answered or skipped for, so a second tap on it does nothing. */
+  answeredCards: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
-/** Every video is in exactly one of `cards`, `sure`, `skipped` and `unasked`. */
+/** Every video is in exactly one of `cards`, `sure`, `skipped`, `leftOut` and `unasked`. */
 export type CheckQueue = {
   cards: readonly CheckCard[];
   sure: readonly string[];
   skipped: readonly string[];
+  leftOut: readonly string[];
   /** Its file is out of reach, so there is nothing to look at. It waits in review. */
   unasked: readonly string[];
   pass: CheckPass;

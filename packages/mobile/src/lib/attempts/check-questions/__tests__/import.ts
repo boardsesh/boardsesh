@@ -75,11 +75,11 @@ export function placesOf(
   registry?: readonly QuestionType[],
 ) {
   const asked = queue.cards.flatMap(({ videoIds }) => videoIds);
-  const all = [...asked, ...queue.sure, ...queue.skipped, ...queue.unasked];
+  const all = [...asked, ...queue.sure, ...queue.skipped, ...queue.leftOut, ...queue.unasked];
   return {
     isPartition: all.length === videos.length && new Set(all).size === videos.length,
     agrees:
-      JSON.stringify(sureVideos(videos, context, registry, queue.pass).map(({ clip }) => clip.id)) ===
+      JSON.stringify(sureVideos(videos, context, queue.pass, registry).map(({ clip }) => clip.id)) ===
       JSON.stringify(queue.sure),
     asked,
   };

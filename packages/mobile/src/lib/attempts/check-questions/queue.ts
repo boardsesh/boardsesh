@@ -1,6 +1,6 @@
 import type { ReviewClip } from '../review';
 import type { ReadClip } from '../review-groups';
-import { isClimbSettled, isLabelSettled, readVideos } from './read-videos';
+import { isSettled, readVideos } from './read-videos';
 import { checkQuestions } from './registry';
 import type {
   AnswerEvent,
@@ -15,11 +15,20 @@ import type {
 
 type Registry = readonly QuestionType[];
 /** Where one video is in a pass. It is only decided here, so the queue and what is sure can't disagree. */
-type Place = { state: 'sure' | 'skipped' | 'unasked' } | { state: 'asked'; type: QuestionType };
+type Place = { state: 'sure' | 'skipped' | 'leftOut' | 'unasked' } | { state: 'asked'; type: QuestionType };
 
-const newPass: CheckPass = { answered: new Map(), skipped: new Set() };
+/** Nothing is answered or skipped yet. */
+export const newPass: CheckPass = {
+  answered: new Map(),
+  skipped: new Set(),
+  leftOut: new Set(),
+  answeredCards: new Map(),
+};
 
 function placeOf(video: CheckVideo, context: CheckContext, registry: Registry, pass: CheckPass): Place {
+  if (pass.leftOut.has(video.id)) {
+    return { state: 'leftOut' };
+  }
   if (pass.skipped.has(video.id)) {
     return { state: 'skipped' };
   }
@@ -32,23 +41,20 @@ function placeOf(video: CheckVideo, context: CheckContext, registry: Registry, p
   if (type) {
     return { state: 'asked', type };
   }
-  const isSettled = video.reading.isReady && isClimbSettled(video, context) && isLabelSettled(video, context);
   // Without a question for it, a video that isn't settled waits. It is never filed for want of one.
-  return { state: isSettled ? 'sure' : 'unasked' };
+  return { state: isSettled(video, context) ? 'sure' : 'unasked' };
 }
 
 /**
  * The videos that need no card: matched to a log and labelled by it with nothing in doubt, or answered by the climber.
- * The only definition of "sure".
- *
- * Ask once for all videos of an import and file those together. Filing the tries of a log first takes away the other
- * takes that put its send in doubt, and a later look would then call that send sure.
+ * The only definition of "sure". `pass` is the one of the queue that is on screen, or `newPass` when nothing was asked
+ * yet: a video that they skipped or left out is not sure.
  */
 export function sureVideos(
   videos: readonly ReviewClip[],
   context: CheckContext,
+  pass: CheckPass,
   registry: Registry = checkQuestions,
-  pass: CheckPass = newPass,
 ): ReadClip[] {
   return readVideos(videos, context)
     .filter((video) => placeOf(video, context, registry, pass).state === 'sure')
@@ -59,10 +65,10 @@ export function sureVideos(
 export function buildQueue(
   videos: readonly ReviewClip[],
   context: CheckContext,
-  registry: Registry = checkQuestions,
   pass: CheckPass = newPass,
+  registry: Registry = checkQuestions,
 ): CheckQueue {
-  const places = { sure: [] as string[], skipped: [] as string[], unasked: [] as string[] };
+  const places = { sure: [] as string[], skipped: [] as string[], leftOut: [] as string[], unasked: [] as string[] };
   const asked = { group: new Map<string, Asked>(), video: new Map<string, Asked>() };
   for (const video of readVideos(videos, context)) {
     const place = placeOf(video, context, registry, pass);
@@ -93,80 +99,108 @@ const cardOf = ({ id, type, videos }: Asked, context: CheckContext): CheckCard =
   answers: type.answers(videos, context),
 });
 
-/** The video as it is once the write is done, for a queue that doesn't wait for the archive. */
-function written(clip: ReviewClip, write: CheckWrite | undefined): ReviewClip {
-  switch (write?.kind) {
+type Effect = {
+  /** What the video has once the write is done, for a queue that doesn't wait for the archive. */
+  clip?: Partial<ReviewClip>;
+  /** What the pass keeps about the video. */
+  keep?: 'answered' | 'skipped' | 'leftOut';
+  /** The card is still open. */
+  isUnanswered?: true;
+};
+
+/** All that a write means to a queue. A new kind of write is one more case here, and won't compile without it. */
+function effectOf(write: CheckWrite): Effect {
+  switch (write.kind) {
     case 'set-climb':
-      return { ...clip, project: write.project };
+      return { clip: { project: write.project } };
     case 'set-outcome':
-      return { ...clip, project: write.project, outcome: write.outcome };
+      return { clip: { project: write.project, outcome: write.outcome } };
     case 'split':
       // The catalog says the same once the first part is in.
-      return { ...clip, needsConfirmation: true };
-    default:
-      return clip;
+      return { clip: { needsConfirmation: true }, keep: 'answered' };
+    case 'remember':
+      return { keep: 'answered' };
+    case 'leave-out':
+      return { keep: 'leftOut' };
+    case 'skip':
+      return { keep: 'skipped' };
+    case 'pick-climb':
+      return { isUnanswered: true };
+    default: {
+      const unknown: never = write;
+      return unknown;
+    }
   }
 }
 
 function writesFor(
   card: CheckCard,
   event: AnswerEvent,
-  videos: readonly ReviewClip[],
-  context: CheckContext,
+  videos: readonly CheckVideo[],
   registry: Registry,
-) {
-  const writes = new Map<string, CheckWrite>();
+): ReadonlyMap<string, CheckWrite> {
   if ('skip' in event) {
-    card.videoIds.forEach((id) => writes.set(id, { kind: 'skip' }));
-    return writes;
+    return new Map(videos.map(({ id }) => [id, { kind: 'skip' }]));
   }
   const type = registry.find(({ id }) => id === card.type);
   const answer = card.answers.find(({ id }) => id === event.answerId);
-  if (type && answer) {
-    const given = event.picked ? { ...answer, climb: event.picked } : answer;
-    for (const video of readVideos(videos, context)) {
-      if (card.videoIds.includes(video.id)) {
-        writes.set(video.id, type.apply(given, video));
-      }
-    }
+  if (!type || !answer) {
+    return new Map();
   }
-  return writes;
+  const given = event.picked ? { ...answer, climb: event.picked } : answer;
+  return new Map(videos.map((video) => [video.id, type.apply(given, video)]));
 }
 
-function passAfter(pass: CheckPass, type: string, writes: ReadonlyMap<string, CheckWrite>): CheckPass {
-  const answered = new Map(pass.answered);
+const withId = (sets: ReadonlyMap<string, ReadonlySet<string>>, key: string, id: string) =>
+  new Map(sets).set(key, new Set([...(sets.get(key) ?? []), id]));
+
+function passAfter(pass: CheckPass, card: CheckCard, effects: ReadonlyMap<string, Effect>): CheckPass {
+  let { answered, answeredCards } = pass;
   const skipped = new Set(pass.skipped);
-  for (const [id, { kind }] of writes) {
-    if (kind === 'skip') {
+  const leftOut = new Set(pass.leftOut);
+  for (const [id, { keep, isUnanswered }] of effects) {
+    if (isUnanswered) {
+      continue;
+    }
+    answeredCards = withId(answeredCards, card.id, id);
+    if (keep === 'answered') {
+      answered = withId(answered, id, card.type);
+    } else if (keep === 'skipped') {
       skipped.add(id);
-    } else if (kind === 'split' || kind === 'remember') {
-      answered.set(id, new Set([...(answered.get(id) ?? []), type]));
+    } else if (keep === 'leftOut') {
+      leftOut.add(id);
     }
   }
-  return { answered, skipped };
+  return { answered, skipped, leftOut, answeredCards };
 }
 
 /**
  * What one answer does: what to write to each video, the videos as they are after that, and the queue that is left. An
  * answer can settle other cards or bring up new ones, so the queue is always built again, and a card that is still
- * there keeps its id. An answer to a card that is gone, such as the second of a double tap, does nothing.
+ * there keeps its id.
  *
- * Nothing here is stored. When a write fails, drop all of this and keep `previous`. For Undo, put the videos back and
- * build a queue from the pass of the queue before it.
+ * `shown` is the queue that was on screen for the tap. `videos` and `pass` are the newest there are, which after a
+ * quick second tap are ahead of it: a card that `pass` has as answered is not answered again.
+ *
+ * Nothing here is stored. When a write fails, drop all of this. For Undo, put the videos back and build a queue from
+ * the pass of before the answer.
  */
 export function nextQueue(
-  previous: CheckQueue,
+  shown: Pick<CheckQueue, 'cards'>,
   event: AnswerEvent,
   videos: readonly ReviewClip[],
   context: CheckContext,
+  pass: CheckPass,
   registry: Registry = checkQuestions,
 ): { queue: CheckQueue; videos: readonly ReviewClip[]; writes: ReadonlyMap<string, CheckWrite> } {
-  const card = previous.cards.find(({ id }) => id === event.cardId);
-  if (!card) {
-    return { queue: previous, videos, writes: new Map() };
+  const card = shown.cards.find(({ id }) => id === event.cardId);
+  const done = pass.answeredCards.get(event.cardId);
+  const open = card ? readVideos(videos, context).filter(({ id }) => card.videoIds.includes(id) && !done?.has(id)) : [];
+  if (!card || !open.length) {
+    return { queue: buildQueue(videos, context, pass, registry), videos, writes: new Map() };
   }
-  const writes = writesFor(card, event, videos, context, registry);
-  const after = videos.map((clip) => written(clip, writes.get(clip.id)));
-  const pass = passAfter(previous.pass, card.type, writes);
-  return { queue: buildQueue(after, context, registry, pass), videos: after, writes };
+  const writes = writesFor(card, event, open, registry);
+  const effects = new Map([...writes].map(([id, write]) => [id, effectOf(write)]));
+  const after = videos.map((clip) => ({ ...clip, ...effects.get(clip.id)?.clip }));
+  return { queue: buildQueue(after, context, passAfter(pass, card, effects), registry), videos: after, writes };
 }

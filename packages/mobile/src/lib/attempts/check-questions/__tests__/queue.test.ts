@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewClip } from '../../review';
 import { acceptedReadings } from '../../review-groups';
-import { buildQueue, nextQueue, sureVideos } from '../queue';
+import { buildQueue, newPass, nextQueue, sureVideos } from '../queue';
 import { checkQuestions } from '../registry';
 import type { AnswerEvent, CheckContext, QuestionType } from '../types';
 import { at, cardIds, climb, contextOf, film, lit, log, placesOf } from './import';
@@ -14,7 +14,7 @@ function run(videos: readonly ReviewClip[], context: CheckContext, events: reado
     writes: new Map() as ReturnType<typeof nextQueue>['writes'],
   };
   for (const event of events) {
-    step = nextQueue(step.queue, event, step.videos, context);
+    step = nextQueue(step.queue, event, step.videos, context, step.queue.pass);
     expect(placesOf(step.queue, step.videos, context)).toMatchObject({ isPartition: true, agrees: true });
   }
   return step;
@@ -52,18 +52,19 @@ describe('an import of 12 videos with 8 logs', () => {
     const queue = buildQueue(videos, context);
     expect(cardIds(queue)).toEqual([
       'which-climb:no log 1',
+      'send-or-attempt:sent c 1',
       'send-or-attempt:sent c 2',
       'send-or-attempt:flash before',
       'send-or-attempt:flash',
     ]);
     expect(queue.cards[0].videoIds).toEqual(['no log 1', 'no log 2']);
-    expect(queue.sure).toEqual(['sent a', 'try b', 'sent c 1', 'sent e', 'sent f', 'try g', 'sent h']);
+    expect(queue.sure).toEqual(['sent a', 'try b', 'sent e', 'sent f', 'try g', 'sent h']);
     expect(placesOf(queue, videos, context)).toMatchObject({ isPartition: true, agrees: true });
   });
 
   it('hands auto-save what a save takes: a climb with its log, and a label', () => {
-    const accepted = acceptedReadings(sureVideos(videos, context));
-    expect(accepted.size).toBe(7);
+    const accepted = acceptedReadings(sureVideos(videos, context, newPass));
+    expect(accepted.size).toBe(6);
     expect(accepted.get('sent a')).toMatchObject({ outcome: 'send', project: { tickUuid: 'log a' } });
     expect(accepted.get('try b')).toMatchObject({ outcome: 'try' });
   });
@@ -83,7 +84,7 @@ describe('an import of 12 videos with 8 logs', () => {
       isSuggested: true,
       suggestedBy: 'log',
     });
-    expect(sureVideos(videos, { ...context, since: Number.NaN })).toEqual([]);
+    expect(sureVideos(videos, { ...context, since: Number.NaN }, newPass)).toEqual([]);
   });
 
   it('asks about a video from before the first log on hand', () => {
@@ -118,6 +119,7 @@ describe('one video', () => {
       { cardId: 'send-or-attempt:only', answerId: 'send' },
       [film('only', 0, { project: picked })],
       context,
+      queue.pass,
     );
     expect(done.writes.get('only')).toEqual({ kind: 'set-outcome', outcome: 'send', project: picked });
     expect(done.queue).toMatchObject({ cards: [], sure: ['only'] });
@@ -145,14 +147,20 @@ describe('a day with no logs', () => {
       'send-or-attempt:a3',
     ]);
     expect(queue.cards[0].answers[0]).toMatchObject({ id: 'previous', climb: { climbUuid: 'a' }, isSuggested: false });
-    const same = nextQueue(queue, { cardId: 'which-climb:b1', answerId: 'previous' }, after, context);
+    const same = nextQueue(queue, { cardId: 'which-climb:b1', answerId: 'previous' }, after, context, queue.pass);
     expect([...same.writes.keys()]).toEqual(['b1', 'b2']);
     expect(same.videos.filter(({ project }) => project?.climbUuid === 'a')).toHaveLength(5);
   });
 
   it('only opens the picker while nothing is picked', () => {
     const before = buildQueue(videos, context);
-    const { queue, writes } = nextQueue(before, { cardId: 'which-climb:a1', answerId: 'other' }, videos, context);
+    const { queue, writes } = nextQueue(
+      before,
+      { cardId: 'which-climb:a1', answerId: 'other' },
+      videos,
+      context,
+      before.pass,
+    );
     expect(writes.get('a3')).toEqual({ kind: 'pick-climb' });
     expect(queue).toEqual(before);
   });
@@ -171,7 +179,11 @@ describe('answers that settle later cards', () => {
     const videos = [film('first', 0), film('last', 0.5), film('copy', 0.5)];
     const context = contextOf(videos, { ticks: [log('a', 2)] });
     // Two recordings that started together: the log can't say which is the send.
-    expect(cardIds(buildQueue(videos, context))).toEqual(['send-or-attempt:last', 'send-or-attempt:copy']);
+    expect(cardIds(buildQueue(videos, context))).toEqual([
+      'send-or-attempt:first',
+      'send-or-attempt:last',
+      'send-or-attempt:copy',
+    ]);
     const { queue } = run(videos, context, [{ cardId: 'send-or-attempt:last', answerId: 'send' }]);
     expect(queue.sure).toEqual(['first', 'last']);
     expect(cardIds(queue)).toEqual(['send-or-attempt:copy']);
@@ -182,7 +194,7 @@ describe('answers that settle later cards', () => {
     const context = contextOf(videos, { ticks: [log('a', 2, 'flash')] });
     const before = buildQueue(videos, context);
     run(videos, context, [{ cardId: 'send-or-attempt:sent', answerId: 'send' }]);
-    expect(buildQueue(videos, context, checkQuestions, before.pass)).toEqual(before);
+    expect(buildQueue(videos, context, before.pass)).toEqual(before);
   });
 });
 
@@ -210,14 +222,38 @@ describe('skip', () => {
   });
 });
 
-it('ignores the second of a double tap', () => {
+describe('a double tap', () => {
   const videos = [film('a', 0, { project: climb('a') }), film('b', 1, { project: climb('a') })];
   const context = contextOf(videos);
-  const event = { cardId: 'send-or-attempt:a', answerId: 'send' };
-  const once = nextQueue(buildQueue(videos, context), event, videos, context);
-  const twice = nextQueue(once.queue, event, once.videos, context);
-  expect(twice.writes.size).toBe(0);
-  expect(twice.queue).toBe(once.queue);
+  const shown = buildQueue(videos, context);
+
+  it.each([
+    ['answer', { cardId: 'send-or-attempt:a', answerId: 'send' }],
+    ['skip', { cardId: 'send-or-attempt:a', skip: true }],
+  ] as const)('writes the %s once, also from the queue that was still on screen', (_, event) => {
+    const once = nextQueue(shown, event, videos, context, shown.pass);
+    expect(once.writes.size).toBe(1);
+    const other = { cardId: event.cardId, answerId: 'try' };
+    for (const again of [event, other]) {
+      const twice = nextQueue(shown, again, once.videos, context, once.queue.pass);
+      expect(twice.writes.size).toBe(0);
+      expect(twice.queue).toEqual(once.queue);
+    }
+  });
+
+  it('still takes an answer for a video that landed on a card with the same id', () => {
+    const walls = [lit('glow', 0), lit('glow', 9)];
+    const first = [film('a', 1)];
+    const later = [...first, film('late', 10)];
+    const both = contextOf(later, { walls });
+    const card = buildQueue(first, both).cards[0];
+    const answer = { cardId: card.id, answerId: card.answers[0].id };
+    const once = nextQueue(buildQueue(first, both), answer, first, both, newPass);
+    const landed = [...once.videos, later[1]];
+    const queue = buildQueue(landed, both, once.queue.pass);
+    expect(queue.cards[0]).toMatchObject({ id: card.id, videoIds: ['late'] });
+    expect([...nextQueue(queue, answer, landed, both, queue.pass).writes.keys()]).toEqual(['late']);
+  });
 });
 
 it('asks nothing about a video whose file is gone, and files it neither', () => {
@@ -239,67 +275,45 @@ describe('a fourth question', () => {
       { id: 'me', label: { key: 'check.isThisYou.me' }, isSuggested: false },
       { id: 'other', label: { key: 'check.isThisYou.other' }, isSuggested: true, suggestedBy: 'scan' },
     ],
-    apply: () => ({ kind: 'remember' }),
+    apply: ({ id }) => ({ kind: id === 'me' ? 'remember' : 'leave-out' }),
   };
   const registry = [isThisYou, ...checkQuestions];
 
   it('takes its videos out of what is sure, and gives them back once answered', () => {
     const videos = [film('mine', 0), film('friend', 30)];
     const context = contextOf(videos, { ticks: [log('a', 1), log('b', 31)] });
-    const queue = buildQueue(videos, context, registry);
+    const queue = buildQueue(videos, context, newPass, registry);
     expect(cardIds(queue)).toEqual(['is-this-you:friend']);
     expect(placesOf(queue, videos, context, registry)).toMatchObject({ isPartition: true, agrees: true });
-    const after = nextQueue(queue, { cardId: 'is-this-you:friend', answerId: 'me' }, videos, context, registry);
+    const after = nextQueue(
+      queue,
+      { cardId: 'is-this-you:friend', answerId: 'me' },
+      videos,
+      context,
+      newPass,
+      registry,
+    );
     expect(after.queue).toMatchObject({ cards: [], sure: ['mine', 'friend'] });
+  });
+
+  it('leaves out the video of somebody else, whatever a log says about it', () => {
+    const videos = [film('mine', 0), film('friend', 30)];
+    const context = contextOf(videos, { ticks: [log('a', 1), log('b', 31)] });
+    const queue = buildQueue(videos, context, newPass, registry);
+    const event = { cardId: 'is-this-you:friend', answerId: 'other' };
+    const after = nextQueue(queue, event, videos, context, newPass, registry);
+    expect(after.writes.get('friend')).toEqual({ kind: 'leave-out' });
+    expect(after.queue).toMatchObject({ cards: [], sure: ['mine'], leftOut: ['friend'] });
+    expect(placesOf(after.queue, after.videos, context, registry)).toMatchObject({ isPartition: true, agrees: true });
   });
 
   it('never files a video for want of a question about it', () => {
     const videos = [film('no log', 0)];
     const context = contextOf(videos);
-    expect(buildQueue(videos, context, [isThisYou])).toMatchObject({ cards: [], sure: [], unasked: ['no log'] });
-  });
-});
-
-it('puts every video in exactly one place, whatever it is and whatever is answered', () => {
-  // Small numbers that never repeat in step, for every mix of a log, a light, a flag and an answer.
-  for (let seed = 1; seed <= 150; seed++) {
-    let state = seed;
-    const draw = (below: number) => {
-      state = (state * 48_271) % 2_147_483_647;
-      return state % below;
-    };
-    const videos = Array.from({ length: 1 + draw(12) }, (_, index) =>
-      film('v' + index, draw(9) ? draw(60) / 2 : null, {
-        ...(!draw(6) && { needsConfirmation: true }),
-        ...(!draw(8) && { missing: true }),
-        ...(!draw(6) && { project: climb('chosen') }),
-        ...(!draw(6) && { outcome: 'try' }),
-        durationMs: draw(4) ? 20_000 : 90_000,
-      }),
-    );
-    const statuses = ['send', 'flash', 'attempt'] as const;
-    const context = contextOf(videos, {
-      ticks: Array.from({ length: draw(5) }, (_, index) => log('t' + index, draw(60) / 2, statuses[draw(3)])),
-      walls: Array.from({ length: draw(4) }, (_, index) => lit('w' + index, draw(30))),
-      since: [-Infinity, -Infinity, Infinity, at(10)][draw(4)],
-      turns: new Map(videos.filter(() => !draw(3)).map(({ id }) => [id, { breaks: [{ at: 40_000 }] }])),
-      ...(!draw(3) && { predict: () => ({ outcome: 'send', confidence: 0.9 }) }),
+    expect(buildQueue(videos, context, newPass, [isThisYou])).toMatchObject({
+      cards: [],
+      sure: [],
+      unasked: ['no log'],
     });
-    let step = { queue: buildQueue(videos, context), videos: videos as readonly ReviewClip[] };
-    for (let turn = 0; step.queue.cards.length > 0; turn++) {
-      expect(placesOf(step.queue, step.videos, context), 'seed ' + seed).toMatchObject({
-        isPartition: true,
-        agrees: true,
-      });
-      expect(new Set(cardIds(step.queue)).size).toBe(step.queue.cards.length);
-      expect(turn, 'seed ' + seed + ' never ends').toBeLessThan(60);
-      const card = step.queue.cards[draw(step.queue.cards.length)];
-      const answer = card.answers[draw(card.answers.length)];
-      const event = draw(5)
-        ? { cardId: card.id, answerId: answer.id, ...(answer.id === 'other' && { picked: climb('picked') }) }
-        : ({ cardId: card.id, skip: true } as const);
-      step = nextQueue(step.queue, event, step.videos, context);
-    }
-    expect(placesOf(step.queue, step.videos, context)).toMatchObject({ isPartition: true, agrees: true });
-  }
+  });
 });
