@@ -23,7 +23,7 @@ import type { ReviewClip } from './review';
 import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
 import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
 import { scanRun } from './scan-run';
-import { failedToKeep, keepReading, keepTrimAnswer, storedReadings } from './stored-endings';
+import { keepReading, keepTrimAnswer, storedReadings } from './stored-endings';
 import type { Archive } from './use-archive';
 
 /**
@@ -76,6 +76,13 @@ export const canCheckEndings = () =>
 
 /** With the flag off the check ends with its review, so it never meets what it would make room for. */
 const mustRest = () => isLongTasksOn() && isPhoneNeeded();
+
+/** A screen failed on what was brought back. That says nothing about the archive, so it is reported as what it is. */
+function failedToShow(error: unknown) {
+  void import('../error-reporting')
+    .then(({ reportHandledError }) => reportHandledError(error, { tags: { source: 'ending-scan', op: 'show' } }))
+    .catch(() => {});
+}
 
 /** The app has one, `endingScan`. */
 export function createEndingScan() {
@@ -287,9 +294,10 @@ export function createEndingScan() {
         settle();
       }
     });
-    // Never rejects: a check waits for it, and goes by what is in memory when this goes wrong.
+    // Never rejects, because a check waits for it. An archive that can't be read answers with nothing, so what
+    // arrives here was thrown by whoever listens.
     const all = Promise.all([lookup, answer])
-      .catch(() => failedToKeep(archive, 'read'))
+      .catch(failedToShow)
       .then(() => {
         if (lookup === all) {
           lookup = null;

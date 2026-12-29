@@ -148,13 +148,14 @@ describe('readings kept on the phone', () => {
     await settled(archive);
     const later = createEndingScan();
     later.look(archive, { clips });
+    const failure = new Error('a screen');
     const stopHearing = later.subscribe(() => {
-      throw new Error('a screen');
+      throw failure;
     });
     await settled(archive);
     stopHearing();
     await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
-    expect(report.mock.calls[0][0].message).toBe('A video check could not be kept on the phone');
+    expect(report).toHaveBeenCalledWith(failure, { tags: { source: 'ending-scan', op: 'show' } });
     later.look(archive, { clips: [...clips, { ...clips[0], id: second }] });
     await later.start();
     expect(checkedIds()).toEqual([first, second]);

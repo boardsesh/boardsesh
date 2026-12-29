@@ -38,6 +38,15 @@ export function reviewSources(db: CatalogDb, rows: readonly SourceRow[]) {
   return (id: string) => current.get(id)?.revision;
 }
 
+/**
+ * These videos are others now while their rows stayed the same. The next review gives each a new revision, so nothing
+ * found about the last one counts, also what is only in memory. False when no review has read any of them.
+ */
+export function renewSources(db: CatalogDb, ids: readonly string[]): boolean {
+  const current = sources.get(db);
+  return ids.filter((id) => current?.delete(id)).length > 0;
+}
+
 /** An archive file has no source row. A Photos trim needs the exact asset and edit we scanned. */
 export async function matchesTrimSource(db: CatalogDb, id: string, expected?: number) {
   const row = await db.getFirstAsync<SourceRow>(

@@ -7,7 +7,7 @@ import type { Reading } from './ending-scan-readings';
 import type { ScanIssue } from './read-ending';
 import type { ReviewClip } from './review';
 import type { Ending, EndingPriority } from './review-groups';
-import { isTrimSource, matchesTrimSource, type SourceRow } from './review-sources';
+import { isTrimSource, matchesTrimSource, renewSources, type SourceRow } from './review-sources';
 import type { Archive } from './use-archive';
 
 /** Raise it when a check starts to say something else. Readings of another format are made again. */
@@ -111,7 +111,7 @@ function decode({ reading, isTrimUsed }: StoredRow, sourceRevision: number | und
 
 const reported = new WeakSet<Archive>();
 /** The check goes on in memory. Once per archive, and never with what SQLite said: that can carry a path. */
-export function failedToKeep(archive: Archive, op: 'read' | 'write') {
+function failedToKeep(archive: Archive, op: 'read' | 'write') {
   if (reported.has(archive) || !archive.current()) {
     return;
   }
@@ -176,6 +176,28 @@ export async function keepReading(archive: Archive, id: string, reading: Reading
     });
   } catch {
     failedToKeep(archive, 'write');
+  }
+}
+
+/**
+ * For videos that became others in a way their rows can't say. `isShown`: a review may have what was dropped on screen.
+ * Null when it failed, and the next look tries again. Never rejects.
+ */
+export async function forgetReadings(archive: Archive, ids: readonly string[]): Promise<{ isShown: boolean } | null> {
+  try {
+    return await archive.run(async () => {
+      const { db } = archive.catalog;
+      const listed = [JSON.stringify(ids)];
+      const which = 'review_endings WHERE id IN (SELECT value FROM json_each(?))';
+      // Most of these are attempts that left the review long ago, and for them nothing is written.
+      if (await db.getFirstAsync(`SELECT id FROM ${which}`, listed)) {
+        await db.runAsync(`DELETE FROM ${which}`, listed);
+      }
+      return { isShown: renewSources(db, ids) };
+    });
+  } catch {
+    failedToKeep(archive, 'write');
+    return null;
   }
 }
 
