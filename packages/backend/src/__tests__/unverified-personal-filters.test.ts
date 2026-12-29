@@ -188,6 +188,7 @@ describe('personal climb filters sent with a bearer that no longer verifies', ()
   it('refuses the setter picker of an owner-only list, and only of that', async () => {
     const setters = (smartType: string) => ({ smartType, userId: VIEWER });
     expect(await request('expired', SETTERS, setters('CLIMB_LATER'))).toMatchObject(REFUSED);
+    expect(await request('expired', SETTERS, setters('LIKED_CLIMBS'))).toMatchObject(REFUSED);
     expect(await request('none', SETTERS, setters('CLIMB_LATER'))).toMatchObject({ status: 200, codes: undefined });
     expect(await request('expired', SETTERS, setters('PROJECTS'))).toMatchObject({ status: 200, codes: undefined });
   });
