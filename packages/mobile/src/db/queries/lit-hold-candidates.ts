@@ -5,6 +5,7 @@ export type LitCandidate = {
   uuid: string;
   frames: string;
   setAngle: number | null;
+  fallback: number;
   sameHolds: number;
   supportScore: number;
 };
@@ -33,6 +34,16 @@ export function litHoldCandidates(
   // A second, bounded lookup starts at the recorded UUIDs, then uses
   // the catalogue primary key. All visibility and kit filters still apply.
   const restricted = !!history && !!evidence;
+  const required = ranking ? Math.max(2, selected.size - 2) : selected.size;
+  // A busy scan can include several reflections. Only relax the catalogue
+  // search when every mark has a strong reading in the retained evidence.
+  // Keep these rows behind all normal results before applying the SQL limit.
+  const fallbackMinimum = Math.max(5, Math.ceil(selected.size / 2));
+  const allowFallback =
+    !restricted &&
+    required > fallbackMinimum &&
+    evidence &&
+    [...selected].every((id) => evidence.some(({ holdId, score }) => holdId === id && score >= DEFAULT_THRESHOLD));
   const strong = restricted
     ? evidence
         .slice(0, 5)
@@ -78,12 +89,9 @@ export function litHoldCandidates(
     GROUP BY uuid
     HAVING min(valid) AND ${matches}
   )
-  SELECT uuid, frames, setAngle, ${scores} FROM candidates
-  ORDER BY sameHolds DESC, supportScore DESC, placements ASC, popularity DESC, uuid DESC
+  SELECT uuid, frames, setAngle, ${allowFallback ? '(shared < ?)' : '0'} AS fallback, ${scores} FROM candidates
+  ORDER BY fallback ASC, sameHolds DESC, supportScore DESC, placements ASC, popularity DESC, uuid DESC
   LIMIT 5`;
-  // Recorded climbs can qualify with two strong lights and no third
-  // signal. Even there, keep at least half the picks and drop at most three.
-  const required = ranking ? Math.max(2, selected.size - 2) : selected.size;
   const params = [
     JSON.stringify([...allowed].map(String)),
     JSON.stringify(roles.map((role) => `r${role}`)),
@@ -94,8 +102,10 @@ export function litHoldCandidates(
     JSON.stringify([...selected]),
     JSON.stringify(ranking?.weights ?? {}),
     ...(restricted ? [JSON.stringify(ranking?.anchors ?? []), JSON.stringify(strong)] : []),
-    required,
+    allowFallback ? fallbackMinimum : required,
+    // Recording history can also qualify with two strong lights and at most three omissions.
     ...(restricted ? [Math.max(2, Math.ceil(selected.size / 2), selected.size - 3)] : []),
+    ...(allowFallback ? [required] : []),
     ...(ranking ? [selected.size] : []),
   ];
   return { sql, params };

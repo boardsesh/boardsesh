@@ -116,7 +116,14 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
     (locale) => {
       const perplexity = 'Mozilla/5.0 (compatible; PerplexityBot/1.0)';
       const claude = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
-      for (const path of ['/gyms', '/b/gym-board', '/b/gym-board/40/play/climb', '/b/gym-board/40/listing', '/gym/kilter', '/gym/kilter/board']) {
+      for (const path of [
+        '/gyms',
+        '/b/gym-board',
+        '/b/gym-board/40/play/climb',
+        '/b/gym-board/40/listing',
+        '/gym/kilter',
+        '/gym/kilter/board',
+      ]) {
         expect(isBlockedCrawler(perplexity, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
         expect(isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` })).toBe(false);
         for (const agent of ['Perplexity-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {

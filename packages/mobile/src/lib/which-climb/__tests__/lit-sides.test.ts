@@ -6,8 +6,21 @@ const candidate = (uuid: string, supportScore: number, sameHolds = 0): LitCandid
   uuid,
   frames: '',
   setAngle: null,
+  fallback: 0,
   sameHolds,
   supportScore,
+});
+
+it('uses fallback matches only when neither direction nor history has a regular candidate', () => {
+  const backup = { ...candidate('climb', 80), fallback: 1 };
+  const reflected = candidate('climb', 15);
+  const logged = candidate('logged', 22);
+  expect(mergeLitSides([backup], [reflected])).toEqual([{ ...reflected, reflected: true }]);
+  expect(mergeLitSides([logged], [backup])).toEqual([{ ...logged, reflected: false }]);
+  expect(mergeLitSides([backup, logged], [])).toEqual([{ ...logged, reflected: false }]);
+  expect(mergeLitSides([backup], [{ ...backup, supportScore: 85 }])).toEqual([
+    { ...backup, supportScore: 85, reflected: true },
+  ]);
 });
 
 it('keeps exact matches first, then needs stronger evidence for a reflection', () => {

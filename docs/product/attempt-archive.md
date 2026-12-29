@@ -412,7 +412,9 @@ The list then has only climbs with those holds: the offers and logs that are alr
 
 Pinch to zoom and tap to correct the rings. **Look for dim lights** can find faint emitters and can also pick up reflections. Corrections take precedence at either sensitivity. On an unlit wall, use **Mark holds** once the grid is aligned or **Pick on the board map** before lining up. The map works even on a sparse wall with fewer than four holds.
 
-Three selected positions search the downloaded catalogue. A suggestion can leave out up to two scanned holds. It must match at least two rings and three of the strongest five light signals. The phone shows up to five climbs, with identical sets first. It lists any extra or missing holds. Light strength, climb length and popularity affect the order.
+Three selected positions search the downloaded catalogue. Normally, a suggestion can leave out up to two scanned holds. It must match at least two rings and three of the strongest five light signals. The phone shows up to five climbs, with identical sets first. It lists any extra or missing holds. Light strength, climb length and popularity affect the order.
+
+If neither the catalogue nor your recording history has a match in the directions searched, the phone can allow more stray lights. Every ring must have a strong reading, and the climb must use at least five rings, at least half of all rings and three of the five strongest signals. This only applies before you edit the scan.
 
 Before you edit, the phone also checks climbs you logged around filming or on the same local day. If a log or a nearby board display identifies one saved wall, the importer can suggest its size and hold sets. Two clear lights can search this shorter list. These suggestions can leave out up to three rings if at least half still match. A label shows which climbs you logged or which were lit near filming. Tap a third hold to search all climbs. Once you edit, every pick is required. Undoing all edits restores automatic ranking.
 
