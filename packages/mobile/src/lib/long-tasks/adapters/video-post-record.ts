@@ -30,6 +30,8 @@ export type PostingPhone = {
   isPaused: boolean;
   /** A copy is made now, also after a pause: that one is finished. */
   isMakingCopy: boolean;
+  /** The native uploader or the server has all of it, so nothing on its way needs the app (`allGoOnAlone`). */
+  goesOnAlone: boolean;
 };
 
 type Failed = PostView & { status: Extract<PostView['status'], { kind: 'failed' }> };
@@ -81,9 +83,12 @@ function progressOf({ total, onTheirWay, percent }: PostingNow, views: readonly 
     : { type: 'units', done: total - onTheirWay + Math.min(0.99, inTheAir), total, unit: 'videos' };
 }
 
-function tierOf({ preparing }: PostingNow, { isKeptRunning, cutGoesOn, isIos }: PostingPhone): Tier {
-  return isKeptRunning && (preparing === 0 || cutGoesOn)
-    ? { is: 'keeps-going', via: isIos ? 'system-card' : 'system-transfer' }
+function tierOf({ preparing }: PostingNow, phone: PostingPhone): Tier {
+  if (preparing === 0 && phone.goesOnAlone) {
+    return { is: 'keeps-going', via: 'system-transfer' };
+  }
+  return phone.isKeptRunning && (preparing === 0 || phone.cutGoesOn)
+    ? { is: 'keeps-going', via: phone.isIos ? 'system-card' : 'system-transfer' }
     : { is: 'needs-app-open' };
 }
 

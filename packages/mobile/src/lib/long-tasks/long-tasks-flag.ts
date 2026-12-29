@@ -49,6 +49,8 @@ export function createLaunchFlag(open: () => FlagStorage = () => createMMKV({ id
   };
 }
 
+export type LaunchFlag = ReturnType<typeof createLaunchFlag>;
+
 export const longTasksFlag = createLaunchFlag();
 
 /** Whether this launch runs its long tasks the new way. The same answer until the app starts again. */
