@@ -70,6 +70,20 @@ describe('how far the shared card is', () => {
     expect(shown.map((fraction) => Math.round(fraction * 10_000) / 10_000)).toEqual([0.9, 0.9, 0.95, 0.95, 0.975, 1]);
   });
 
+  it('stands still when others come and go next to a source at its end', () => {
+    const progress = cardProgress();
+    const alone = new Map([
+      ['posting', 1],
+      ['scan', 0.1],
+    ]);
+    const joined = new Map([...alone, ['another', 0.3] as const]);
+    expect(progress.look(alone)).toBeCloseTo(0.55);
+    for (const fractions of [joined, alone, joined, alone]) {
+      progress.rebase(fractions);
+      expect(progress.look(fractions)).toBeCloseTo(0.55);
+    }
+  });
+
   it('never goes back, whatever the sources say', () => {
     const progress = cardProgress();
     let before = 0;

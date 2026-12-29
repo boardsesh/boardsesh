@@ -1,4 +1,4 @@
-import { createListeners, type Listener } from './listeners';
+import { createListeners, type Listener, type Listeners } from './listeners';
 import { isSameData, isSameTask } from './same-task';
 import { compareTasks } from './sections';
 import { EMPTY_SUMMARY, summarizeTasks, type TaskSummary } from './summary';
@@ -25,24 +25,52 @@ export function createTaskRegistry({ now, schedule }: TaskRegistryOptions) {
   const records = new Map<string, TaskRecord>();
   const actionsById = new Map<string, TaskActions>();
   const tickTimes = new Map<string, number>();
-  const taskListeners = new Map<string, ReturnType<typeof createListeners>>();
+  const taskListeners = new Map<string, Listeners>();
+  /** Those of the tasks that changed and still have to be told. */
+  const changedTasks = new Set<Listeners>();
   const idListeners = createListeners();
   const summaryListeners = createListeners();
   let orderedIds: readonly string[] = [];
   let currentSummary: TaskSummary = EMPTY_SUMMARY;
   let publishedAt: number | null = null;
   let cancelPublish: (() => void) | null = null;
+  let isTelling = false;
 
-  const publishSummary = () => {
-    const nextSummary = summarizeTasks(records.values());
-    if (isSameData(currentSummary, nextSummary)) {
+  /**
+   * Tells everyone who has something to hear. Everything is in place by then, so a listener that reads finds one
+   * answer. A change a listener makes waits for the round that runs instead of starting one inside it.
+   */
+  const tellAll = () => {
+    if (isTelling) {
       return;
     }
-    currentSummary = nextSummary;
-    publishedAt = now();
-    summaryListeners.tell();
+    isTelling = true;
+    try {
+      do {
+        for (const listeners of changedTasks) {
+          listeners.tell();
+          changedTasks.delete(listeners);
+        }
+        idListeners.tell();
+        summaryListeners.tell();
+      } while (changedTasks.size > 0 || idListeners.isPending() || summaryListeners.isPending());
+    } finally {
+      isTelling = false;
+    }
   };
 
+  const publishSummary = () => {
+    cancelPublish?.();
+    cancelPublish = null;
+    const nextSummary = summarizeTasks(records.values());
+    if (!isSameData(currentSummary, nextSummary)) {
+      currentSummary = nextSummary;
+      publishedAt = now();
+      summaryListeners.mark();
+    }
+  };
+
+  /** Publishes the summary, now or once the interval since the last one is over. */
   const refreshSummary = () => {
     if (cancelPublish) {
       return;
@@ -55,42 +83,39 @@ export function createTaskRegistry({ now, schedule }: TaskRegistryOptions) {
     // A clock set back would make this long, so it never waits more than one interval.
     cancelPublish = schedule(
       () => {
-        cancelPublish = null;
         publishSummary();
+        tellAll();
       },
       Math.min(wait, SUMMARY_INTERVAL_MS),
     );
   };
 
-  /** Puts the list in order. True when it changed; otherwise the array stays the one it was. */
-  const reorder = (): boolean => {
+  /** Puts the list in order. It stays the array it was when nothing moved. */
+  const reorder = () => {
     const nextIds = [...records.values()].sort(compareTasks).map(({ id }) => id);
-    if (isSameData(orderedIds, nextIds)) {
-      return false;
+    if (!isSameData(orderedIds, nextIds)) {
+      orderedIds = Object.freeze(nextIds);
+      idListeners.mark();
     }
-    orderedIds = Object.freeze(nextIds);
-    return true;
   };
 
-  /** Everything is in place before anyone is told, so a listener that reads finds one answer. */
-  const tellChanged = (changedIds: readonly string[]) => {
-    const isReordered = reorder();
-    changedIds.forEach((id) => taskListeners.get(id)?.tell());
-    if (isReordered) {
-      idListeners.tell();
+  const markTask = (id: string) => {
+    const listeners = taskListeners.get(id);
+    if (listeners) {
+      listeners.mark();
+      changedTasks.add(listeners);
     }
-    refreshSummary();
   };
 
-  const removeAll = (removedIds: readonly string[]) => {
-    const known = removedIds.filter((id) => records.delete(id));
-    known.forEach((id) => {
-      actionsById.delete(id);
-      tickTimes.delete(id);
+  const drop = (ids: readonly string[]) => {
+    ids.forEach((id) => {
+      if (records.delete(id)) {
+        actionsById.delete(id);
+        tickTimes.delete(id);
+        markTask(id);
+      }
     });
-    if (known.length > 0) {
-      tellChanged(known);
-    }
+    reorder();
   };
 
   return {
@@ -106,10 +131,15 @@ export function createTaskRegistry({ now, schedule }: TaskRegistryOptions) {
         return;
       }
       records.set(id, record);
-      tellChanged([id]);
+      markTask(id);
+      reorder();
+      refreshSummary();
+      tellAll();
     },
     remove(id: string): void {
-      removeAll([id]);
+      drop([id]);
+      refreshSummary();
+      tellAll();
     },
     get: (id: string): TaskRecord | undefined => records.get(id),
     /** In the order they show: running, waiting, needs a look, finished. */
@@ -118,7 +148,7 @@ export function createTaskRegistry({ now, schedule }: TaskRegistryOptions) {
     actions: (id: string): TaskActions => actionsById.get(id) ?? NO_ACTIONS,
     /** The newest `updatedAt` seen, ticks too small to change the record included. For the card's stall check. */
     tickedAt: (id: string): number | undefined => tickTimes.get(id),
-    /** As last published: up to `SUMMARY_INTERVAL_MS` behind the records. */
+    /** As last published: up to `SUMMARY_INTERVAL_MS` behind the records, except right after a reset. */
     summary: (): TaskSummary => currentSummary,
     subscribeIds: (listener: Listener) => idListeners.add(listener),
     subscribeTask(id: string, listener: Listener): () => void {
@@ -133,10 +163,15 @@ export function createTaskRegistry({ now, schedule }: TaskRegistryOptions) {
       };
     },
     subscribeSummary: (listener: Listener) => summaryListeners.add(listener),
-    /** Drops one owner's tasks (null: those that belong to nobody), or every task without an owner given. */
+    /**
+     * Drops one owner's tasks (null: those that belong to nobody), or every task without an owner given. The
+     * summary doesn't wait for its interval, so nothing of a climber who signed out stays readable.
+     */
     reset(owner?: string | null): void {
       const dropped = [...records.values()].filter((record) => owner === undefined || record.owner === owner);
-      removeAll(dropped.map(({ id }) => id));
+      drop(dropped.map(({ id }) => id));
+      publishSummary();
+      tellAll();
     },
   };
 }

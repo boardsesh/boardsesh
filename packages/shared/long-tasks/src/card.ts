@@ -1,5 +1,6 @@
 import { advanceCardProgress, EMPTY_CARD_PROGRESS, rebaseCardProgress, type CardProgressState } from './card-progress';
 import { progressFraction } from './progress';
+import { hasEnded } from './transitions';
 import type { TaskRecord } from './types';
 
 /** With no tick for this long a task leaves the mean, so one stuck upload doesn't hold the card still. */
@@ -9,7 +10,7 @@ export const CARD_STALL_MS = 60_000;
 const UNFINISHED_CEILING = 0.99;
 
 export type CardAggregate = {
-  /** The task the card names: the one the climber started last. Null with nothing on the card. */
+  /** The task the card names: the one started last of those not ended, or of all once every one has. Null with nothing on the card. */
   readonly lead: TaskRecord | null;
   /** "and 2 more" */
   readonly othersCount: number;
@@ -38,6 +39,12 @@ function isLaterStart(candidate: TaskRecord, best: TaskRecord): boolean {
     return (candidate.startedAt ?? -Infinity) > (best.startedAt ?? -Infinity);
   }
   return candidate.createdAt === best.createdAt ? candidate.id > best.id : candidate.createdAt > best.createdAt;
+}
+
+function leadOf(records: readonly TaskRecord[]): TaskRecord {
+  const unfinished = records.filter(({ state }) => !hasEnded(state));
+  const candidates = unfinished.length > 0 ? unfinished : records;
+  return candidates.reduce((best, record) => (isLaterStart(record, best) ? record : best));
 }
 
 const cardFraction = ({ state, progress }: TaskRecord) => (state.is === 'done' ? 1 : (progressFraction(progress) ?? 0));
@@ -83,7 +90,7 @@ export function aggregateCard(
     ceiling,
   );
   return {
-    lead: records.reduce((best, record) => (isLaterStart(record, best) ? record : best)),
+    lead: leadOf(records),
     othersCount: records.length - 1,
     fraction: progress.shown,
     countedIds: [...fractions.keys()],

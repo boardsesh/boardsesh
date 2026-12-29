@@ -15,14 +15,14 @@ describe('what the summary says', () => {
     ];
     expect(summarizeTasks(records)).toEqual({
       runningCount: 2,
-      waitingCount: 2,
-      needsLookCount: 1,
+      waitingCount: 1,
+      needsLookCount: 2,
       worst: 'waiting',
-      percent: 35,
+      percent: 50,
     });
     expect(summarizeTasks(records.filter(({ id }) => id !== 'e')).worst).toBe('paused');
     const failed = task('g', { state: { is: 'failed', reason: words('x'), isRetryable: true } });
-    expect(summarizeTasks([...records, failed])).toMatchObject({ needsLookCount: 2, worst: 'failed' });
+    expect(summarizeTasks([...records, failed])).toMatchObject({ needsLookCount: 3, worst: 'failed' });
   });
 
   it('has no percent when no task knows, and stops at 99', () => {
@@ -71,6 +71,22 @@ describe('how often the summary is told', () => {
     toldAt.slice(1).forEach((time, index) => {
       expect(time - (toldAt[index] ?? 0)).toBeGreaterThanOrEqual(SUMMARY_INTERVAL_MS);
     });
+  });
+
+  it('drops what it said the moment of a reset, for a listener of the list too', () => {
+    const { clock, registry, heard } = setUp();
+    registry.upsert(task('one'));
+    registry.upsert(task('one', { progress: fraction(0.5) }));
+    expect(clock.pendingTimers()).toBe(1);
+    const readByList: number[] = [];
+    registry.subscribeIds(() => readByList.push(registry.summary().runningCount));
+    registry.reset('climber-1');
+    expect(registry.summary()).toMatchObject({ runningCount: 0, worst: null, percent: null });
+    expect(readByList).toEqual([0]);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(clock.pendingTimers()).toBe(0);
+    clock.advance(1_000);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
   it('says nothing when the summary comes out the same', () => {

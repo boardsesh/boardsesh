@@ -2,7 +2,8 @@
 // prefers to end a task that shows no progress, so a change of who is on the card must neither drop it nor hold it
 // still. On every change it keeps what was shown as a floor and shares the rest between the sources that are on it
 // now, each from where it is at that moment:
-// shown = floor + (1 − floor) × the mean of how much of its rest each source has done.
+// shown = floor + (1 − floor) × the mean of how much of its rest each source has done. A source that was at its end by
+// then has no rest, so it takes no part: its share is in the floor already.
 
 import { clampFraction } from './progress';
 
@@ -40,11 +41,15 @@ export function advanceCardProgress(
   }
   const { shown, floor, bases } = state;
   let done = 0;
+  let sharing = 0;
   for (const [name, fraction] of fractions) {
     const base = bases.get(name) ?? 0;
-    done += base >= 1 ? 1 : Math.max(0, (clampFraction(fraction) - base) / (1 - base));
+    if (base < 1) {
+      done += Math.max(0, (clampFraction(fraction) - base) / (1 - base));
+      sharing += 1;
+    }
   }
-  const reached = floor + (1 - floor) * (done / fractions.size);
+  const reached = sharing === 0 ? 1 : floor + (1 - floor) * (done / sharing);
   return { shown: Math.max(shown, Math.min(ceiling, reached)), floor, bases };
 }
 

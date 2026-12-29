@@ -1,23 +1,39 @@
 export type Listener = () => void;
 
-/** A set of listeners. Telling them is safe while one of them joins or leaves. */
+/**
+ * A set of listeners. `mark` says something changed and `tell` tells everyone who has not heard since. A listener may
+ * join, leave or cause another change while they are told: those still to hear then hear once, for both.
+ */
 export function createListeners() {
-  const listeners = new Set<Listener>();
+  const entries = new Set<{ readonly listener: Listener; heard: number }>();
+  let version = 0;
   return {
-    isEmpty: () => listeners.size === 0,
+    isEmpty: () => entries.size === 0,
     add(listener: Listener): () => void {
-      listeners.add(listener);
+      const entry = { listener, heard: version };
+      entries.add(entry);
       return () => {
-        listeners.delete(listener);
+        entries.delete(entry);
       };
     },
+    isPending: () => [...entries].some(({ heard }) => heard < version),
+    mark(): void {
+      version += 1;
+    },
     tell(): void {
-      const told = [...listeners];
-      for (const listener of told) {
-        if (listeners.has(listener)) {
-          listener();
+      let isAnyTold: boolean;
+      do {
+        isAnyTold = false;
+        for (const entry of entries) {
+          if (entry.heard < version) {
+            entry.heard = version;
+            isAnyTold = true;
+            entry.listener();
+          }
         }
-      }
+      } while (isAnyTold);
     },
   };
 }
+
+export type Listeners = ReturnType<typeof createListeners>;

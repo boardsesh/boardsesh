@@ -88,6 +88,7 @@ export type TaskRecord = {
   readonly confirmStop: boolean;
   /** The screen a tap on the task opens. */
   readonly home: { readonly path: string; readonly params?: Readonly<Record<string, string>> };
+  /** `never` covers a failure too. */
   readonly notifyOnDone: 'never' | 'when-away';
   readonly createdAt: number;
   /** When this run first started working. A retry starts over. */

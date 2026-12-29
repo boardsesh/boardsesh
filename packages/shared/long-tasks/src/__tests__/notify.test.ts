@@ -18,11 +18,7 @@ describe('which notification a task that ended gets', () => {
     ['automatic work done', { record: task('one', { ...done, origin: 'automatic' }) }, null],
     ['a failure while away', { record: task('one', failed) }, 'failure'],
     ['a quick failure', { record: task('one', failed), durationMs: 0 }, 'failure'],
-    [
-      'a failure with only good news turned off',
-      { record: task('one', { ...failed, notifyOnDone: 'never' }) },
-      'failure',
-    ],
+    ['a failure asked never to say so', { record: task('one', { ...failed, notifyOnDone: 'never' }) }, null],
     ['a failure in front of the climber', { record: task('one', failed), wasAway: false }, null],
     ['a failure without permission', { record: task('one', failed), hasPermission: false }, null],
     ['automatic work that failed', { record: task('one', { ...failed, origin: 'automatic' }) }, null],

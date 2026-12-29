@@ -5,15 +5,19 @@ export type TaskSection = 'running' | 'waiting' | 'needs-look' | 'finished';
 
 const SECTION_ORDER: readonly TaskSection[] = ['running', 'waiting', 'needs-look', 'finished'];
 
-/** A task that waits for the climber's answer goes nowhere without them, so it needs a look like one that failed. */
+/**
+ * A task that waits for the climber's answer, or that the system or heat paused, goes nowhere until they open the app,
+ * so it needs a look like one that failed. One they paused themselves only waits.
+ */
 export function taskSection(state: TaskState): TaskSection {
   switch (state.is) {
     case 'running':
       return 'running';
     case 'waiting':
       return state.reason === 'climber-answer' ? 'needs-look' : 'waiting';
-    case 'queued':
     case 'paused':
+      return state.by === 'user' ? 'waiting' : 'needs-look';
+    case 'queued':
       return 'waiting';
     case 'stopped':
     case 'failed':

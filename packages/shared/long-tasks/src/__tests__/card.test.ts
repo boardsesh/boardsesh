@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aggregateCard, CARD_STALL_MS, type CardAggregate } from '../card';
 import type { TaskRecord } from '../types';
-import { fraction, task } from './task-fixture';
+import { fraction, task, words } from './task-fixture';
 
 const NOW = 1_000_000;
 const at = (id: string, value: number, changes: Partial<TaskRecord> = {}) =>
@@ -34,6 +34,20 @@ describe('who leads the card', () => {
     const running = at('running', 0);
     expect(aggregateCard([queued, running], null, { now: NOW }).lead).toBe(running);
     expect(aggregateCard([queued], null, { now: NOW }).lead).toBe(queued);
+  });
+
+  it('names a finished task only once every one has ended', () => {
+    const finished = at('finished', 1, { state: { is: 'done' }, startedAt: 9_000 });
+    const failed = at('failed', 0.4, {
+      state: { is: 'failed', reason: words('x'), isRetryable: true },
+      startedAt: 8_000,
+    });
+    const running = at('running', 0.5);
+    expect(aggregateCard([finished, failed, running], null, { now: NOW })).toMatchObject({
+      lead: running,
+      othersCount: 2,
+    });
+    expect(aggregateCard([finished, failed], null, { now: NOW }).lead).toBe(finished);
   });
 
   it('leaves automatic work out', () => {
@@ -75,6 +89,28 @@ describe('how far the card is', () => {
   it('keeps its place with nothing on it for a moment', () => {
     expect(fractionsOf(through([at('post', 0.6)], [], [at('scan', 0)], [at('scan', 0.5)]))).toEqual([
       0.6, 0.6, 0.6, 0.8,
+    ]);
+  });
+
+  it('stands still through joins, leaves and stalls while nobody works, with a finished task on it', () => {
+    const finished = at('done', 1, { state: { is: 'done' } });
+    const stuck = at('stuck', 0.1);
+    const shown = through(
+      [finished, stuck],
+      [finished, stuck, at('flaps', 0.3)],
+      [finished, stuck, at('flaps', 0.3, stale)],
+      [finished, stuck, at('flaps', 0.3)],
+      [stuck, at('flaps', 0.3)],
+      [finished, stuck],
+      [finished, at('stuck', 0.55)],
+    );
+    expect(fractionsOf(shown)).toEqual([0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.775]);
+  });
+
+  it('goes to its ceiling when everything on it was at its end already', () => {
+    const last = at('last', 1);
+    expect(fractionsOf(through([at('first', 0.5)], [last], [{ ...last, state: { is: 'done' } }]))).toEqual([
+      0.5, 0.99, 1,
     ]);
   });
 

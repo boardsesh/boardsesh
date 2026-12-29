@@ -130,6 +130,9 @@ describe('the list', () => {
     add('failed', { state: { is: 'failed', reason: words('x'), isRetryable: false }, createdAt: 9 });
     add('asks', { state: { is: 'waiting', reason: 'climber-answer' }, createdAt: 5 });
     add('stopped', { state: { is: 'stopped' }, createdAt: 7 });
+    add('hot', { state: { is: 'paused', by: 'heat' }, createdAt: 4 });
+    add('held', { state: { is: 'paused', by: 'system' }, createdAt: 3 });
+    add('mine', { state: { is: 'paused', by: 'user' }, createdAt: 7 });
     add('queued', { state: { is: 'queued' }, createdAt: 8 });
     add('no-wifi', { state: { is: 'waiting', reason: 'wifi' }, createdAt: 6 });
     add('late', { createdAt: 1, startedAt: 50 });
@@ -140,7 +143,10 @@ describe('the list', () => {
       'tie-b',
       'late',
       'no-wifi',
+      'mine',
       'queued',
+      'held',
+      'hot',
       'asks',
       'stopped',
       'failed',
@@ -163,6 +169,49 @@ describe('listeners', () => {
       [undefined, []],
       [undefined, []],
     ]);
+  });
+
+  it('hear once when one of them changes a task while they are told', () => {
+    const { registry } = setUp();
+    const seen: string[] = [];
+    registry.subscribeTask('one', () => {
+      registry.upsert(task('two', { createdAt: 2_000 }));
+      registry.upsert(task('one', { progress: fraction(0.5) }));
+    });
+    registry.subscribeTask('one', () => seen.push(`one at ${registry.get('one')?.progress.type}`));
+    registry.subscribeTask('two', () => seen.push('two'));
+    registry.subscribeIds(() => seen.push(registry.ids().join()));
+    registry.upsert(task('one'));
+    expect(seen).toEqual(['one at fraction', 'two', 'one,two']);
+  });
+
+  it('of the list hear once each when the first of them adds a task', () => {
+    const { registry } = setUp();
+    const heardFirst = vi.fn(() => registry.upsert(task('two', { createdAt: 2_000 })));
+    const seenBySecond: (readonly string[])[] = [];
+    const heardTask = vi.fn();
+    registry.subscribeIds(heardFirst);
+    registry.subscribeIds(() => seenBySecond.push(registry.ids()));
+    registry.subscribeTask('two', heardTask);
+    registry.upsert(task('one'));
+    expect(seenBySecond).toEqual([['one', 'two']]);
+    expect(heardTask).toHaveBeenCalledTimes(1);
+    // The one that made the change hears of it, since it may have read the list before.
+    expect(heardFirst).toHaveBeenCalledTimes(2);
+  });
+
+  it('are told of the next change after one of them throws', () => {
+    const { registry } = setUp();
+    const leave = registry.subscribeIds(() => {
+      throw new Error('broken screen');
+    });
+    const heard = vi.fn();
+    registry.subscribeIds(heard);
+    expect(() => registry.upsert(task('one'))).toThrow('broken screen');
+    leave();
+    registry.upsert(task('two'));
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(registry.ids()).toEqual(['one', 'two']);
   });
 
   it('can leave while they are told, and hear nothing after', () => {
