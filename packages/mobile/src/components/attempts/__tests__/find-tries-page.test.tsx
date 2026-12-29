@@ -160,3 +160,14 @@ it('stops adding clips and stays in the editor', async () => {
   expect([screen.queryByTestId('editor') !== null, onReview.mock.calls.length]).toEqual([true, 0]);
   expect(longTasks.ids()).toEqual([]);
 });
+
+it('stays in the editor after a Cancel in the moment that all of them are added', async () => {
+  copy.mockImplementation(async (_archive, clip, wanted, _signal, onCopied) =>
+    wanted.forEach((part) => onCopied(part, clip as ReviewClip)),
+  );
+  render(<ReviewTurns {...props} suggestions={{ breaks: [] }} />);
+  await tap('copy');
+  expect(longTasks.get(COPY)?.state.is).toBe('done');
+  await tap('cancel');
+  expect([screen.queryByTestId('editor') !== null, onReview.mock.calls.length]).toEqual([true, 0]);
+});

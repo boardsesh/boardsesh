@@ -70,6 +70,17 @@ describe('making independent review copies', () => {
     expect([...rests, isPhoneNeeded()]).toEqual([true, true, false]);
   });
 
+  it('lets that check go on after a Cancel that the cutter never answers', async () => {
+    const { archive, clip } = await fromPhotos();
+    cutter.mockReturnValue(new Promise(() => {}));
+    const stopping = new AbortController();
+    void copyTurns(archive, clip, [first], stopping.signal, () => {});
+    await vi.waitFor(() => expect(cutter).toHaveBeenCalled());
+    expect(isPhoneNeeded()).toBe(true);
+    stopping.abort();
+    expect(isPhoneNeeded()).toBe(false);
+  });
+
   it('cuts selected ranges in order, keeping the original and leaving the copies unassigned', async () => {
     const { archive, clip, release, video } = await fromPhotos();
     await archive.updateReview([clip.id], { outcome: 'send', project });

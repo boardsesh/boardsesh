@@ -24,3 +24,27 @@ it('shows the picture from the list until a larger one is read, and keeps both',
   expect(renderHook(() => useAttemptPicture(archive, video)).result.current.source).toEqual({ side: 192 });
   expect(take).toHaveBeenCalledTimes(2);
 });
+
+it('keeps one large picture at most, and it takes no place from those in the list', async () => {
+  take.mockClear();
+  const other = { current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
+  const look = async (id: string, side?: number) => {
+    const { result, unmount } = renderHook(() => useAttemptPicture(other, { ...video, id }, true, side));
+    await waitFor(() => expect(result.current.source).toEqual({ side: side ?? 192 }));
+    unmount();
+  };
+  const ids = Array.from({ length: 50 }, (_, index) => `clip${index}`);
+  for (const id of ids) {
+    await look(id);
+  }
+  await look('clip0', 1080);
+  await look('clip1', 1080);
+  await look('clip1', 1080);
+  expect(take).toHaveBeenCalledTimes(52);
+  for (const id of ids) {
+    await look(id);
+  }
+  expect(take).toHaveBeenCalledTimes(52);
+  await look('clip0', 1080);
+  expect(take).toHaveBeenCalledTimes(53);
+});

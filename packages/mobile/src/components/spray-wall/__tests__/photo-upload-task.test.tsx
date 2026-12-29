@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const flag = vi.hoisted(() => ({ isOn: true }));
@@ -7,7 +7,7 @@ vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () =>
 vi.mock('expo-router', () => ({ router: { dismissTo: () => {} } }));
 
 import { longTasks } from '../../../lib/long-tasks/registry';
-import { usePhotoUploadTask } from '../use-photo-upload-task';
+import { SENT_SHOWS_MS, usePhotoUploadTask } from '../use-photo-upload-task';
 
 type State = Parameters<typeof usePhotoUploadTask>[0];
 const IDLE = { running: false, progress: null, error: null, final: false, attempts: 0 };
@@ -20,18 +20,32 @@ const show = (first: State) =>
 
 beforeEach(() => {
   flag.isOn = true;
+  vi.useFakeTimers();
   retry.mockClear();
   longTasks.setOwner('alex');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-it('has a row from the first byte until the wizard closes', () => {
-  const { rerender, unmount } = show(state({}));
+it('has a row from the first byte until shortly after the last, for every photo', () => {
+  const { rerender } = show(state({}));
   expect(longTasks.ids()).toEqual([]);
   rerender(state({ running: true, attempts: 1, progress: 0.4 }));
   expect(longTasks.get(ID)).toMatchObject({ owner: 'alex', state: { is: 'running' } });
   rerender(state({ attempts: 1 }, { versionId: 'photo' }));
   expect(longTasks.get(ID)?.state.is).toBe('done');
+  act(() => void vi.advanceTimersByTime(SENT_SHOWS_MS));
+  expect(longTasks.ids()).toEqual([]);
+  rerender(state({ running: true, attempts: 2, progress: 0.1 }, { versionId: 'photo' }));
+  expect(longTasks.get(ID)?.state.is).toBe('running');
+  rerender(state({ attempts: 2 }, { versionId: 'second' }));
+  expect(longTasks.get(ID)?.state.is).toBe('done');
+});
+
+it('takes the row away when the wizard closes', () => {
+  const { unmount } = show(state({ running: true, attempts: 1 }));
   unmount();
   expect(longTasks.ids()).toEqual([]);
 });

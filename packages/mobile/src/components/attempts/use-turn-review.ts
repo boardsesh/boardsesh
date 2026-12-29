@@ -104,12 +104,12 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview, sugge
           setProgress({ index: Math.min(completed + 1, parts.length), total: parts.length });
         }
       });
-      const isDone = !controller.signal.aborted;
-      if (isDone && isLongTasksOn()) {
+      if (!controller.signal.aborted && isLongTasksOn()) {
         setProgress({ index: parts.length, total: parts.length, isOver: true });
         await letTrackClose(controller.signal);
       }
-      if (isDone && visible.current && archive.current()) {
+      // Asked after that pause: Cancel is still there during it.
+      if (!controller.signal.aborted && visible.current && archive.current()) {
         onReview();
       }
     } catch {

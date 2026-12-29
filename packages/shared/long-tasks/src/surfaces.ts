@@ -54,7 +54,7 @@ export type HomeRow =
   | { readonly kind: 'stopped'; readonly count: number }
   | { readonly kind: 'finished' };
 
-/** The Home and Settings row. Hidden only with no task at all. */
+/** The Home and Settings row. Hidden only with no task that the summary counts. */
 export function homeRow(summary: TaskSummary): HomeRow {
   const atWork = summary.runningCount + summary.waitingCount;
   if (atWork > 0) {

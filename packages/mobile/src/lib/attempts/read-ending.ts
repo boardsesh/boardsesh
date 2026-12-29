@@ -226,7 +226,10 @@ export async function readTurns(
   }
   // Reserving takes the reader away from the check of how videos end. So that one has to stand aside before it.
   const read = (uri: string | null) =>
-    whileScanRests(() => scan(signal, (token) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri)));
+    whileScanRests(
+      () => scan(signal, (token) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri)),
+      signal,
+    );
   if (clip.link) {
     const result = await readPhotos<Record<string, number> | 'short'>(archive, clip, signal, async (uri, openedMs) =>
       openedMs <= longerThanMs ? 'short' : read(uri),
