@@ -392,8 +392,11 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
     }
     const decision = resolveIncumbentReplacement(uuid, mapped, incumbent);
     args.onResolved?.(problem, uuid, mapped, decision.accept);
-    for (const stat of mapped.stats) {
-      foldedBenchmarks.offer(catalogStatsRow(uuid, stat, upstreamSyncedAt));
+    // A daily repeated-move co-owner may only refresh rows that already exist.
+    if (!args.repeatedOwners?.has(problem.id)) {
+      for (const stat of mapped.stats) {
+        foldedBenchmarks.offer(stat, catalogStatsRow(uuid, stat, upstreamSyncedAt));
+      }
     }
     if (!decision.accept) {
       continue;

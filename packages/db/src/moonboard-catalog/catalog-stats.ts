@@ -43,13 +43,22 @@ export function catalogStatsRow(uuid: string, stat: MappedCatalogClimbStats, ups
  * repeats); "Black Tip" is the 40° benchmark (24,196 repeats) with an ordinary
  * 25° grade (44 repeats). "Black Tip" wins, so without this the climb lost its
  * 25° benchmark. A loser's ordinary angles are still dropped.
+ *
+ * A loser whose community grade has no mapping is left out, since the daily
+ * grade check only covers winners. If the benchmark problem is later withdrawn,
+ * the winner's ordinary row returns with the benchmark's upstream count, because
+ * board-writes never lowers that count.
  */
 export class FoldedBenchmarks {
   private readonly best = new Map<string, StatsRow>();
 
   /** Offer every contender's rows, winner or loser, in file order. */
-  offer(row: StatsRow): void {
-    if (row.benchmarkDifficulty === null || row.benchmarkDifficulty === undefined) {
+  offer(stat: MappedCatalogClimbStats, row: StatsRow): void {
+    if (
+      row.benchmarkDifficulty === null ||
+      row.benchmarkDifficulty === undefined ||
+      stat.userDifficultyId === undefined
+    ) {
       return;
     }
     const key = statsBatchKey(row.climbUuid, row.angle);

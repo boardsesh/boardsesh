@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stageCatalogBatch } from '../batch.js';
-import type {
-  ExistingCatalogClimb,
-  MoonBoardCatalogConfiguration,
-  MoonBoardCatalogProblem,
+import { stageCatalogBatch, type StageCatalogBatchArgs } from '../batch.js';
+import {
+  catalogClimbUuid,
+  catalogFingerprintKey,
+  catalogProblemToClimbs,
+  type ExistingCatalogClimb,
+  type MoonBoardCatalogConfiguration,
+  type MoonBoardCatalogProblem,
 } from '../catalog-helpers.js';
 
 // Same shape as MoonBoard's own pair: "Black Tip" is the 40° benchmark with an
@@ -39,7 +42,7 @@ function problem(id: number, name: string, configurations: MoonBoardCatalogConfi
   };
 }
 
-function stage(problems: MoonBoardCatalogProblem[]) {
+function stage(problems: MoonBoardCatalogProblem[], overrides: Partial<StageCatalogBatchArgs> = {}) {
   return stageCatalogBatch({
     problems,
     layoutId: 4,
@@ -48,6 +51,7 @@ function stage(problems: MoonBoardCatalogProblem[]) {
     canonicalByAlias: new Map<string, string>(),
     upstreamSyncedAt: '2026-01-01T00:00:00.000Z',
     onWarning: () => {},
+    ...overrides,
   });
 }
 
@@ -84,15 +88,20 @@ void test("a folded duplicate's benchmark replaces the winner's ordinary grade a
 void test("a folded duplicate's benchmark is added at an angle the winner isn't graded at", () => {
   const fortyOnly = problem(315246, 'SHOULDER MAN EASY', [config(40, '7B', 1304, true)]);
   const twentyFive = problem(325344, 'Shoulder Man 25° Hard', [config(25, '7A', 120, true)]);
-  const rows = byAngle(stage([twentyFive, fortyOnly]).stats);
-  assert.deepEqual(
-    Object.keys(rows)
-      .map(Number)
-      .sort((a, b) => a - b),
-    [25, 40],
-  );
-  assert.notEqual(rows[25].benchmarkDifficulty, null);
-  assert.equal(rows[25].upstreamAscensionistCount, 120);
+  for (const order of [
+    [twentyFive, fortyOnly],
+    [fortyOnly, twentyFive],
+  ]) {
+    const rows = byAngle(stage(order).stats);
+    assert.deepEqual(
+      Object.keys(rows)
+        .map(Number)
+        .sort((a, b) => a - b),
+      [25, 40],
+    );
+    assert.notEqual(rows[25].benchmarkDifficulty, null);
+    assert.equal(rows[25].upstreamAscensionistCount, 120);
+  }
 });
 
 void test("the winner's own benchmark is kept over a loser's benchmark at the same angle", () => {
@@ -122,4 +131,49 @@ void test("a loser's ordinary grades never replace or add to the winner's", () =
     stats.map((row) => [row.angle, row.upstreamAscensionistCount]),
     [[40, 9000]],
   );
+});
+
+void test('a tie between losing benchmarks keeps the first one in file order', () => {
+  const winner = problem(1, 'Winner', [config(40, '6B', 9000, true)]);
+  const first = problem(2, 'First 25°', [config(25, '5+', 300, true)]);
+  const second = problem(3, 'Second 25°', [config(25, '6A', 300, true)]);
+  assert.equal(
+    byAngle(stage([winner, first, second]).stats)[25].displayDifficulty,
+    byAngle(stage([first]).stats)[25].displayDifficulty,
+  );
+  assert.equal(
+    byAngle(stage([winner, second, first]).stats)[25].displayDifficulty,
+    byAngle(stage([second]).stats)[25].displayDifficulty,
+  );
+});
+
+void test('the benchmark lands on the existing climb the holds already match', () => {
+  const mapped = catalogProblemToClimbs(original, 4);
+  assert.ok(mapped);
+  const existingUuid = '11111111-2222-3333-4444-555555555555';
+  const existingIndex = new Map([
+    [catalogFingerprintKey(4, mapped.holdFingerprint), [{ uuid: existingUuid, name: 'Black Tip' }]],
+  ]);
+  const { climbs, stats } = stage([original, benchmark25], { existingIndex });
+  assert.equal(climbs.length, 1);
+  assert.equal(climbs[0].uuid, existingUuid);
+  const rows = byAngle(stats);
+  assert.equal(rows[25].climbUuid, existingUuid);
+  assert.equal(rows[25].upstreamAscensionistCount, 6623);
+});
+
+void test('a daily repeated-move co-owner never adds a benchmark row', () => {
+  // The daily writer requires every row of such a climb to exist already.
+  const owner = catalogClimbUuid({ id: original.id });
+  const repeatedOwners = new Map([[benchmark25.id, owner]]);
+  const rows = byAngle(stage([original, benchmark25], { repeatedOwners }).stats);
+  assert.equal(rows[25].benchmarkDifficulty, null);
+  assert.equal(rows[25].upstreamAscensionistCount, 44);
+});
+
+void test("a losing benchmark with an unmapped community grade isn't added", () => {
+  const unmapped = problem(4, 'Odd 25°', [{ ...config(25, '5+', 6000, true), userGrade: 'not a grade' }]);
+  const rows = byAngle(stage([original, unmapped]).stats);
+  assert.equal(rows[25].benchmarkDifficulty, null);
+  assert.equal(rows[25].upstreamAscensionistCount, 44);
 });
