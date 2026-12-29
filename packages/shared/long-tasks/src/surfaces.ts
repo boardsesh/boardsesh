@@ -19,12 +19,26 @@ export function ringStep(percent: number): RingStep {
   return quarter as RingStep;
 }
 
-/** Something that needs a look wins over progress. Finished tasks alone draw nothing. */
+/** What to warn about: what needs a look, less what the climber stopped themselves. */
+export function warningCount({ needsLookCount, stoppedCount }: TaskSummary): number {
+  return needsLookCount - stoppedCount;
+}
+
+/** The work the Home tab counts: what this phone is doing. A server job would hold the ring for days. */
+export function tabCounts(summary: TaskSummary): { readonly running: number; readonly waiting: number } {
+  return {
+    running: summary.runningCount - summary.serverRunningCount,
+    waiting: summary.waitingCount - summary.serverWaitingCount,
+  };
+}
+
+/** Something to warn about wins over progress. Finished and stopped tasks alone draw nothing. */
 export function homeTabIndicator(summary: TaskSummary): HomeTabIndicator {
-  if (summary.needsLookCount > 0) {
+  if (warningCount(summary) > 0) {
     return ATTENTION;
   }
-  if (summary.runningCount + summary.waitingCount === 0) {
+  const { running, waiting } = tabCounts(summary);
+  if (running + waiting === 0) {
     return NONE;
   }
   return { kind: 'ring', step: summary.percent === null ? null : ringStep(summary.percent) };
@@ -35,6 +49,8 @@ export type HomeRow =
   /** `others` are the other tasks at work; `needsLook` those that wait for the climber. */
   | { readonly kind: 'active'; readonly others: number; readonly needsLook: number; readonly isRunning: boolean }
   | { readonly kind: 'needs-look'; readonly count: number }
+  /** Nothing to warn about, but tasks the climber stopped are still there to try again or clear. */
+  | { readonly kind: 'stopped'; readonly count: number }
   | { readonly kind: 'finished' };
 
 /** The Home and Settings row. Hidden only with no task at all. */
@@ -44,12 +60,15 @@ export function homeRow(summary: TaskSummary): HomeRow {
     return {
       kind: 'active',
       others: atWork - 1,
-      needsLook: summary.needsLookCount,
+      needsLook: warningCount(summary),
       isRunning: summary.runningCount > 0,
     };
   }
-  if (summary.needsLookCount > 0) {
-    return { kind: 'needs-look', count: summary.needsLookCount };
+  if (warningCount(summary) > 0) {
+    return { kind: 'needs-look', count: warningCount(summary) };
+  }
+  if (summary.stoppedCount > 0) {
+    return { kind: 'stopped', count: summary.stoppedCount };
   }
   return summary.worst === null ? { kind: 'hidden' } : { kind: 'finished' };
 }

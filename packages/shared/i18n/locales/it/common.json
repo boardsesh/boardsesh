@@ -1139,6 +1139,8 @@
         "andMore": "{{title}} e altri {{count}}",
         "needsLookDetail": "Tocca per vedere perché.",
         "finished": "Terminato",
+        "stopped_one": "{{count}} attività interrotta",
+        "stopped_other": "{{count}} attività interrotte",
         "needsLook_one": "{{count}} attività da controllare",
         "needsLook_other": "{{count}} attività da controllare"
       },

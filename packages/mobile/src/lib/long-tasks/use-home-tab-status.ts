@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { homeTabIndicator, type HomeTabIndicator, type TaskSummary } from '@boardsesh/long-tasks';
+import {
+  homeTabIndicator,
+  warningCount,
+  tabCounts,
+  type HomeTabIndicator,
+  type TaskSummary,
+} from '@boardsesh/long-tasks';
 import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks } from './registry';
 
@@ -19,14 +25,10 @@ const FINISHED_MS = 2000;
 function snapshotOf(summary: TaskSummary): string {
   const indicator = homeTabIndicator(summary);
   const step = indicator.kind === 'ring' ? String(indicator.step) : '';
-  return [
-    indicator.kind,
-    step,
-    summary.runningCount,
-    summary.waitingCount,
-    summary.needsLookCount,
-    summary.worst === 'done' ? 'done' : '',
-  ].join('|');
+  const { running, waiting } = tabCounts(summary);
+  return [indicator.kind, step, running, waiting, warningCount(summary), summary.worst === 'done' ? 'done' : ''].join(
+    '|',
+  );
 }
 
 const readSnapshot = () => (isLongTasksOn() ? snapshotOf(longTasks.summary()) : '');

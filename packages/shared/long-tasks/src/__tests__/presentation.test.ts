@@ -114,10 +114,17 @@ describe('the buttons', () => {
     expect(taskRowActions(task('a', { state: { is: 'done' } }), all).primary).toBeNull();
   });
 
-  it('offers Stop and Clear to dismiss with, and nothing else', () => {
-    expect(taskDismissActions(task('a', { canPause: true }), all)).toEqual(['stop']);
-    expect(taskDismissActions(task('a', { state: failed }), all)).toEqual(['clear']);
-    expect(taskDismissActions(task('a', { state: failed }), { clear: noop })).toEqual(['clear']);
+  it('adds Stop or Clear only where the button does something else', () => {
+    const swiped = (changes: Parameters<typeof task>[1], offered: TaskActions = all) =>
+      taskDismissActions(task('a', changes), offered);
+    expect(swiped({ canPause: true })).toEqual(['stop']);
+    expect(swiped({ state: { is: 'paused', by: 'user' } })).toEqual(['stop']);
+    expect(swiped({ state: failed })).toEqual(['clear']);
+  });
+
+  it('has nothing for a row with one action, which is its button', () => {
+    expect(taskDismissActions(task('a'), all)).toEqual([]);
+    expect(taskDismissActions(task('a', { state: failed }), { clear: noop })).toEqual([]);
     expect(taskDismissActions(task('a', { state: { is: 'done' } }), all)).toEqual([]);
   });
 

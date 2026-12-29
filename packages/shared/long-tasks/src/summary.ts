@@ -6,22 +6,42 @@ import type { TaskRecord, TaskState } from './types';
 export type TaskSummary = {
   readonly runningCount: number;
   readonly waitingCount: number;
+  /**
+   * Those of the running and waiting that run on the server (`tier.via: 'server'`). They can take days, so the Home tab
+   * leaves them out; the "Running now" row and the sheet don't.
+   */
+  readonly serverRunningCount: number;
+  readonly serverWaitingCount: number;
   readonly needsLookCount: number;
+  /** How many of those the climber stopped. No surface warns about these: it was their own tap. */
+  readonly stoppedCount: number;
   /** The state that most needs the climber, of all tasks. Null with no tasks. */
   readonly worst: TaskState['is'] | null;
-  /** The mean of the running and waiting tasks that know how far they are, 99 at most. Null when none does. */
+  /**
+   * The mean of the running and waiting tasks that know how far they are, 99 at most. Null when none does. Server tasks
+   * count only when nothing else is at work.
+   */
   readonly percent: number | null;
 };
 
 export const EMPTY_SUMMARY: TaskSummary = {
   runningCount: 0,
   waitingCount: 0,
+  serverRunningCount: 0,
+  serverWaitingCount: 0,
   needsLookCount: 0,
+  stoppedCount: 0,
   worst: null,
   percent: null,
 };
 
 const WORST_FIRST: readonly TaskState['is'][] = ['failed', 'stopped', 'paused', 'waiting', 'queued', 'running', 'done'];
+
+function meanPercent(all: readonly (number | null)[]): number | null {
+  const fractions = all.filter((fraction) => fraction !== null);
+  const mean = fractions.reduce((sum, fraction) => sum + fraction, 0) / fractions.length;
+  return fractions.length === 0 ? null : Math.min(99, floorPercent(mean));
+}
 
 /** Lower is worse. Waiting for the climber's answer comes right after a failure or a stop. */
 const rankOf = (state: TaskState) =>
@@ -29,23 +49,31 @@ const rankOf = (state: TaskState) =>
 
 export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const counts = { running: 0, waiting: 0, 'needs-look': 0, finished: 0 };
+  const server = { running: 0, waiting: 0 };
   let worst: TaskState | null = null;
-  const fractions: number[] = [];
-  for (const { state, progress } of records) {
+  let stoppedCount = 0;
+  const local: (number | null)[] = [];
+  const remote: (number | null)[] = [];
+  for (const { state, progress, tier } of records) {
     const section = taskSection(state);
     counts[section] += 1;
+    stoppedCount += state.is === 'stopped' ? 1 : 0;
     worst = worst === null || rankOf(state) < rankOf(worst) ? state : worst;
-    const fraction = section === 'running' || section === 'waiting' ? progressFraction(progress) : null;
-    if (fraction !== null) {
-      fractions.push(fraction);
+    if (section !== 'running' && section !== 'waiting') {
+      continue;
     }
+    const isOnServer = tier.is === 'keeps-going' && tier.via === 'server';
+    server[section] += isOnServer ? 1 : 0;
+    (isOnServer ? remote : local).push(progressFraction(progress));
   }
-  const mean = fractions.reduce((sum, fraction) => sum + fraction, 0) / fractions.length;
   return {
     runningCount: counts.running,
     waitingCount: counts.waiting,
+    serverRunningCount: server.running,
+    serverWaitingCount: server.waiting,
     needsLookCount: counts['needs-look'],
+    stoppedCount,
     worst: worst?.is ?? null,
-    percent: fractions.length === 0 ? null : Math.min(99, floorPercent(mean)),
+    percent: meanPercent(local.length > 0 ? local : remote),
   };
 }

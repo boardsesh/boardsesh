@@ -27,6 +27,22 @@ describe('the Home tab', () => {
     expect(homeTabIndicator(summary({ waitingCount: 1 }))).toEqual({ kind: 'ring', step: null });
   });
 
+  it('does not warn about what the climber stopped', () => {
+    const stopped = { needsLookCount: 1, stoppedCount: 1, worst: 'stopped' } as const;
+    expect(homeTabIndicator(summary(stopped))).toEqual({ kind: 'none' });
+    expect(homeTabIndicator(summary({ ...stopped, runningCount: 1, percent: 30 }))).toEqual({ kind: 'ring', step: 25 });
+  });
+
+  it('still warns about a failure or a pause beside a stop', () => {
+    expect(homeTabIndicator(summary({ needsLookCount: 2, stoppedCount: 1 }))).toEqual({ kind: 'attention' });
+  });
+
+  it('leaves server jobs out of the ring', () => {
+    const serverOnly = { runningCount: 1, serverRunningCount: 1, percent: 40 };
+    expect(homeTabIndicator(summary(serverOnly))).toEqual({ kind: 'none' });
+    expect(homeRow(summary(serverOnly))).toMatchObject({ kind: 'active', others: 0, isRunning: true });
+  });
+
   it('puts what needs a look first', () => {
     expect(homeTabIndicator(summary({ runningCount: 2, needsLookCount: 1 }))).toEqual({ kind: 'attention' });
   });
@@ -44,6 +60,12 @@ describe('the Running now row', () => {
 
   it('turns to what needs a look once nothing is at work', () => {
     expect(homeRow(summary({ needsLookCount: 2, worst: 'failed' }))).toEqual({ kind: 'needs-look', count: 2 });
+  });
+
+  it('counts stopped tasks without a warning, so the sheet stays reachable', () => {
+    expect(homeRow(summary({ needsLookCount: 2, stoppedCount: 2 }))).toEqual({ kind: 'stopped', count: 2 });
+    expect(homeRow(summary({ needsLookCount: 3, stoppedCount: 2 }))).toEqual({ kind: 'needs-look', count: 1 });
+    expect(homeRow(summary({ runningCount: 1, needsLookCount: 1, stoppedCount: 1 }))).toMatchObject({ needsLook: 0 });
   });
 
   it('stays for finished tasks and hides with none', () => {

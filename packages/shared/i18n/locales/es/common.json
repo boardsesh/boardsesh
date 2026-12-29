@@ -1464,6 +1464,8 @@
         "andMore": "{{title}} y {{count}} más",
         "needsLookDetail": "Toca para ver por qué.",
         "finished": "Terminado",
+        "stopped_one": "{{count}} tarea detenida",
+        "stopped_other": "{{count}} tareas detenidas",
         "needsLook_one": "{{count}} tarea para revisar",
         "needsLook_other": "{{count}} tareas para revisar"
       },
