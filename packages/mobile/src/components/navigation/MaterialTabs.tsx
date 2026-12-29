@@ -11,6 +11,8 @@ import { useTheme } from '../../providers/theme-provider';
 // as the active label (never narrower than 24dp) and centred in its tab slot.
 // The container and each label measure themselves via onLayout.
 const INDICATOR_HEIGHT = 3;
+/** M3's label-only tab container, which is also the smallest tap target. Larger text grows it. */
+export const MATERIAL_TAB_HEIGHT = 48;
 const INDICATOR_MIN_WIDTH = 24;
 
 /**
@@ -187,6 +189,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minHeight: MATERIAL_TAB_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing[3],

@@ -50,7 +50,10 @@ vi.mock('../../../components/play-drawer/player-swap-look', () => ({
   PLAYER_SWAP_LOOK: {},
   PLAYER_SWAP_LOOK_ENCODED: {},
 }));
-vi.mock('../../../components/ChromeIconButton', () => ({ ChromeIconButton: () => null }));
+vi.mock('../../../components/ChromeIconButton', () => ({
+  ChromeIconButton: () => null,
+  useChromeIconButtonSize: () => 44,
+}));
 vi.mock('../../../lib/board-render/gpu-native-capability', () => ({ climbOverlayGpuApiVersion: 0 }));
 vi.mock('../../../hooks/use-horizontal-safe-area', () => ({ useHorizontalSafeArea: () => ({ left: 0, right: 0 }) }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));

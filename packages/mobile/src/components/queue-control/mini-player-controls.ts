@@ -60,7 +60,7 @@ export function accessoryPlatterGeometry(platterHeight: number): AccessoryPlatte
       };
 }
 
-/** One control's tap target. Every slot on the bar is this wide. */
+/** What every bar counts its slots by; `miniPlayerSlotSize` is how wide one is drawn. */
 export const ACCESSORY_SLOT_WIDTH = 44;
 
 /**

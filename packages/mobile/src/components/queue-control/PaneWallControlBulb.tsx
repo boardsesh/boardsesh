@@ -15,6 +15,7 @@ import { useWallControlText } from '../play-drawer/wall-control-text';
 import { WallWindowRing } from '../play-drawer/WallWindowRing';
 import { drivingBulbColors, getPaneWallControlVisual } from './board-control-indicator-state';
 import { bulbHaloFor, resolvePaneBulbDriveCue } from './bulb-drive-cue';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 type PaneWallControlBulbProps = {
   control: PaneWallControl;
@@ -85,7 +86,7 @@ export function PaneWallControlBulb({
       accessibilityState={{ selected: model.selected, busy: model.pending || model.writing }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
-      hitSlop={8}
+      hitSlop={miniPlayerControlHitSlop(size, 8)}
       style={({ pressed }) => [
         styles.container,
         { width: size, height: size, borderRadius: size / 2 },

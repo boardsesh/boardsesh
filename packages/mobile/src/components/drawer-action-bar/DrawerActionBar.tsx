@@ -1,12 +1,13 @@
 import { PressableSurface } from '../PressableSurface';
 import type { ReactNode } from 'react';
-import { StyleSheet, type ColorValue, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ColorValue, type ViewStyle } from 'react-native';
 import { Icon } from '../Icon';
 import { ActivityIndicator } from '../ActivityIndicator';
 import type { IconName } from '../icon-map';
 import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing } from '../../theme/tokens';
 import { glassSize } from '../../theme/layout';
+import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { useVariantValue } from '../../theme/variants';
 
 // Shared building blocks for the Play Drawer and Create Drawer action bars: the
@@ -14,15 +15,22 @@ import { useVariantValue } from '../../theme/variants';
 // Both bars import these so the layout grammar never drifts between them.
 //
 // These bars sit INSIDE a sheet, not floating over content, so they ride the
-// inline size tier (`inlinePrimary`/`inline`) — distinct from the floating
-// chrome's hero/standard tier, and both at or above the 44pt touch floor.
+// inline size tier (`inlinePrimary` and the platform's touch floor) — distinct
+// from the floating chrome's hero/standard tier.
 
 export type ButtonSize = 'lg' | 'sm';
 
 export const SIZES: Record<ButtonSize, { dim: number; icon: number }> = {
   lg: { dim: glassSize.inlinePrimary, icon: 28 },
-  sm: { dim: glassSize.inline, icon: 22 },
+  sm: { dim: MIN_TOUCH_TARGET, icon: 22 },
 };
+
+/** What a button draws (its active fill, the box its badge sits on) stays this big inside a larger target. */
+const DRAWN_SIZE: Record<ButtonSize, number> = { lg: glassSize.inlinePrimary, sm: glassSize.inline };
+
+/** One small button to the next is 52pt on every platform: a larger target takes its room from the gap. */
+const SECONDARY_ROW_PITCH = glassSize.inline + spacing[2];
+const SECONDARY_ROW_GAP = SECONDARY_ROW_PITCH - SIZES.sm.dim;
 
 type ActionButtonProps = {
   iconName: IconName;
@@ -82,9 +90,12 @@ export function ActionButton({
     drawerActionBarStyles.actionButton,
     { width: dim, height: dim, borderRadius: dim / 2 },
   ];
-  if (active && activeColor) {
-    buttonStyle.push({ backgroundColor: `${activeColor}20` });
+  const inset = (dim - DRAWN_SIZE[size]) / 2;
+  const activeFill = active && activeColor ? `${activeColor}20` : undefined;
+  if (activeFill && inset === 0) {
+    buttonStyle.push({ backgroundColor: activeFill });
   }
+  const drawnBox: ViewStyle = { position: 'absolute', top: inset, bottom: inset, left: inset, right: inset };
 
   const resolvedColor = disabled
     ? systemColors.tertiaryLabel
@@ -106,12 +117,24 @@ export function ActionButton({
         pressed && !disabled && drawerActionBarStyles.actionButtonPressed,
       ]}
     >
+      {activeFill && inset > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[drawnBox, { borderRadius: DRAWN_SIZE[size] / 2, backgroundColor: activeFill }]}
+        />
+      ) : null}
       {busy ? (
         <ActivityIndicator size="small" color={resolvedColor} />
       ) : (
         <Icon maxFontSizeMultiplier={1} name={iconName} size={icon} color={resolvedColor} />
       )}
-      {badge}
+      {badge && inset > 0 ? (
+        <View pointerEvents="none" style={drawnBox}>
+          {badge}
+        </View>
+      ) : (
+        badge
+      )}
     </PressableSurface>
   );
 }
@@ -135,7 +158,7 @@ export const drawerActionBarStyles = StyleSheet.create({
   rowSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[2],
+    gap: SECONDARY_ROW_GAP,
     paddingHorizontal: spacing[4],
     paddingTop: spacing[2],
     paddingBottom: spacing[3],

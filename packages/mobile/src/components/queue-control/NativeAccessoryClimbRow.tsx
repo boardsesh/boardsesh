@@ -66,6 +66,7 @@ import { PickBulbSlot } from './PickPutOnBoardBulb';
 import { usePickBulb } from './use-pick-bulb';
 import { useDriveLightingMode } from '../play-drawer/drive-mode-store';
 import { phoneDrivesTheWall, resolveBulbDriveCue } from './bulb-drive-cue';
+import { miniPlayerSlotSize } from './mini-player-slot-size';
 
 type NativeAccessoryClimbRowProps = {
   climb: Climb;
@@ -177,8 +178,8 @@ export function NativeAccessoryClimbRow({
   });
 
   const isInline = placement === 'inline';
-  // The controls' height. The row itself fills the platter, which is taller on iPad.
-  const rowHeight = isInline ? glassSize.inline : glassSize.standard;
+  const rowHeight = isInline ? glassSize.inline : glassSize.standard; // The platter is taller on iPad.
+  const slotSize = miniPlayerSlotSize(host);
   // The width UIKit gave the platter. A narrow open platter (iPhone Duo's outer
   // display beside its side rail, a 320pt Display Zoom iPhone) keeps one control,
   // like the collapsed one, so the name has room to read (miniPlayerSlotCount).
@@ -350,7 +351,7 @@ export function NativeAccessoryClimbRow({
           climbBoard={climbBoard}
           angle={playerAngle}
           angleClimbUuid={angleClimbUuid}
-          slotWidth={glassSize.inline}
+          slotWidth={slotSize}
           rowHeight={rowHeight}
           wideLayout={wideLayout}
         />
@@ -359,7 +360,7 @@ export function NativeAccessoryClimbRow({
         <MiniPlayerWorkoutButtons
           buttonIds={controls.workout}
           shown={workout.shown}
-          slotWidth={glassSize.inline}
+          slotWidth={slotSize}
           rowHeight={rowHeight}
         />
       ) : null}
@@ -444,17 +445,13 @@ export function NativeAccessoryClimbRow({
           />
         </LargeContentViewer>
       </AccessoryPlayLink>
-      {/* The controls sit beside the climb gesture, never inside it, so their
-          44pt tap targets are never stolen by the row's tap. Long-press on the
-          bulb opens the controls sheet, as on the other lightbulbs now that a
-          short press disconnects (during a drive it only stops driving). The
-          row stays mounted as controls appear and disappear: UIKit snapshots
-          the platter between placements. */}
+      {/* The controls sit beside the climb gesture, never inside it, so the
+          row never steals their taps. Long-press on the bulb opens the controls
+          sheet, as on the other lightbulbs (a short press disconnects, or stops
+          a drive). The row stays mounted as controls come and go: UIKit
+          snapshots the platter between placements. */}
       {wideLayout ? null : buttonCluster}
-      <View
-        pointerEvents="box-none"
-        style={[styles.trailingSlot, { width: slotsShown * glassSize.inline, height: rowHeight }]}
-      >
+      <View pointerEvents="box-none" style={[styles.trailingSlot, { width: slotsShown * slotSize, height: rowHeight }]}>
         {/* UIKit also resizes the hidden regular row while the bar is inline.
             Keep the native slot frames fixed inside one pair so expansion moves
             them together. Empty slots mount no button, handler or accessibility
@@ -468,9 +465,9 @@ export function NativeAccessoryClimbRow({
           style={[
             styles.trailingPair,
             {
-              width: trailingSlots.length * glassSize.inline,
+              width: trailingSlots.length * slotSize,
               height: rowHeight,
-              right: -trailingShift * glassSize.inline,
+              right: -trailingShift * slotSize,
             },
           ]}
         >
@@ -490,20 +487,18 @@ export function NativeAccessoryClimbRow({
                       shownButtons={menuShownButtons}
                       isAvailable={isAvailable}
                       angleClimbUuid={angleClimbUuid}
-                      size={glassSize.inline}
+                      size={slotSize}
                     />
                   );
                 }
                 return null;
               }
               if (slot === 'wallDisplay') {
-                return <MiniPlayerWallDisplayButton size={glassSize.inline} />;
+                return <MiniPlayerWallDisplayButton size={slotSize} />;
               }
               if (slot === 'lightbulb') {
                 if (paneMode === 'mirror' && paneWallControl) {
-                  return (
-                    <PaneWallControlBulb control={paneWallControl} size={glassSize.inline} iconSize={22} solidGlyphs />
-                  );
+                  return <PaneWallControlBulb control={paneWallControl} size={slotSize} iconSize={22} solidGlyphs />;
                 }
                 if (pick && pickBulb) {
                   return (
@@ -512,14 +507,14 @@ export function NativeAccessoryClimbRow({
                     <PickBulbSlot
                       pick={pick}
                       bulb={pickBulb}
-                      size={glassSize.inline}
+                      size={slotSize}
                       iconSize={22}
                       solidGlyphs
                       enableLongPress
                       placement={platterPlacement}
                       litBulb={
                         <BoardControlIndicator
-                          size={glassSize.inline}
+                          size={slotSize}
                           iconSize={22}
                           enableLongPress
                           solidGlyphs
@@ -531,7 +526,7 @@ export function NativeAccessoryClimbRow({
                 }
                 return (
                   <BoardControlIndicator
-                    size={glassSize.inline}
+                    size={slotSize}
                     iconSize={22}
                     enableLongPress
                     solidGlyphs
@@ -547,7 +542,7 @@ export function NativeAccessoryClimbRow({
                   isMirror={pick ? pick.mirrored : undefined}
                   climb={climb}
                   boardConfigOverride={pick?.boardConfig ?? undefined}
-                  size={glassSize.inline}
+                  size={slotSize}
                   iconSize={wideLayout ? WIDE_LOG_GLYPH_SIZE : geometry.logGlyphSize}
                   appearance={wideLayout ? 'hero' : 'plain'}
                   placement={platterPlacement}
@@ -563,7 +558,7 @@ export function NativeAccessoryClimbRow({
                 style={[
                   styles.controlSlot,
                   {
-                    width: glassSize.inline,
+                    width: slotSize,
                     height: rowHeight,
                   },
                 ]}

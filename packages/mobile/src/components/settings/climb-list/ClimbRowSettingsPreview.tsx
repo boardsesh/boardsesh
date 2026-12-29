@@ -9,6 +9,7 @@ import { spacing } from '../../../theme/tokens';
 import { ClimbListItemContent, type ClimbListItemClimb } from '../../ClimbListItemContent';
 import { Icon } from '../../Icon';
 import { climbRowLayout } from '../../climb-row-layout';
+import { MORE_BUTTON_GUTTER_PULL, MORE_BUTTON_SIZE } from '../../climb-row-more-button';
 import { useClimbListThumbnailSize, useClimbRowWidth } from '../../climb-list-thumbnail-metrics';
 import { ClimbRowPresetChips } from './ClimbRowPresetChips';
 import { CLIMB_ROW_PREVIEW_LEAVES, CLIMB_ROW_PLAIN_PREVIEW_LEAVES } from './climb-row-preview-leaves';
@@ -103,5 +104,5 @@ const styles = StyleSheet.create({
     gap: spacing[3],
   },
   content: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  actions: { width: 44, alignItems: 'center', marginEnd: -Math.min(spacing[4], (44 - 20) / 2) },
+  actions: { width: MORE_BUTTON_SIZE, alignItems: 'center', marginEnd: -MORE_BUTTON_GUTTER_PULL },
 });

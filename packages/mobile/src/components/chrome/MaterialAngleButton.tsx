@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { StyleSheet } from 'react-native';
-import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { useCappedTextProps } from '../../hooks/use-capped-text-props';
+import { spacing } from '../../theme/tokens';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { Text } from '../Text';
+import { MATERIAL_APP_BAR_ACTION_SIZE, MaterialAppBarAction } from './MaterialAppBarAction';
 
 /** The degree label as an app-bar action, as wide as the label needs. */
 export function MaterialAngleButton({
@@ -34,7 +35,7 @@ export function MaterialAngleButton({
   );
 
   return (
-    <Appbar.Action
+    <MaterialAppBarAction
       icon={angleIcon}
       // Paper's animated icon wrapper fixes custom content to 24dp;
       // the degree label needs the action's full width.
@@ -47,15 +48,17 @@ export function MaterialAngleButton({
 }
 
 const styles = StyleSheet.create({
-  // Paper pins an action to a 40dp circle, which cuts "40°" to "4…" once text
-  // grows. The circle is the floor here, not the size.
+  // An action is a 48dp circle, which cuts "40°" to "4…" once text grows. The
+  // circle is the floor here, not the size.
   action: {
     width: 'auto',
-    minWidth: 40,
+    minWidth: MATERIAL_APP_BAR_ACTION_SIZE,
     flexShrink: 0,
   },
   text: {
     fontWeight: '700',
+    // Keeps a grown label off its neighbours: the action's own margin is only 2dp.
+    paddingHorizontal: spacing[1],
     textAlign: 'center',
   },
 });

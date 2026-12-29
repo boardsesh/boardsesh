@@ -1,4 +1,5 @@
 import {
+  Platform,
   StyleSheet,
   View,
   type AccessibilityState,
@@ -13,6 +14,7 @@ import { GlassSurface } from '../GlassSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { spacing } from '../../theme/tokens';
+import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 import { readableTextColor } from './grade-chip-colors';
 
@@ -37,10 +39,11 @@ export type GradeChipTone = 'neutral' | 'selected' | 'range' | 'consensus';
 export type GradeChipColorway = 'grade' | 'selection';
 
 /**
- * The chip's minimum touch height, shared with the range rail. Flat chips also
- * use this visual height; floating glass has a smaller lens inside the target.
+ * The chip's minimum touch height, shared with the rails. What is drawn can be
+ * smaller: the flat chip is 44 on every platform, floating glass is a 28pt lens.
  */
-export const GRADE_CHIP_HEIGHT = 44;
+export const GRADE_CHIP_HEIGHT = MIN_TOUCH_TARGET;
+const FLAT_CHIP_HEIGHT = 44;
 // Measured native controlSize('small') capsule: 84px at 3x, or 28pt.
 const GLASS_CHIP_HEIGHT = 28;
 const GLASS_CHIP_INSET = (GRADE_CHIP_HEIGHT - GLASS_CHIP_HEIGHT) / 2;
@@ -194,6 +197,17 @@ export function GradeChip({
     );
   }
 
+  const paint = { backgroundColor, borderColor, borderWidth };
+  const content = (
+    <View style={styles.content}>
+      <Text emphasized variant="footnote" color={textColor} numberOfLines={1} style={styles.label}>
+        {label}
+      </Text>
+    </View>
+  );
+  // Android's target is taller than the chip, so the chip is drawn inside it.
+  const drawnInside = Platform.OS === 'android';
+
   return (
     <PressableSurface
       onPress={onPress}
@@ -208,13 +222,9 @@ export function GradeChip({
       accessibilityState={accessibilityState}
       rippleColor={colorway === 'selection' ? brandColors.primary : accentColor}
       onLayout={onLayout}
-      style={[styles.pressable, { backgroundColor, borderColor, borderWidth }, style]}
+      style={[styles.pressable, drawnInside ? null : paint, style]}
     >
-      <View style={styles.content}>
-        <Text emphasized variant="footnote" color={textColor} numberOfLines={1} style={styles.label}>
-          {label}
-        </Text>
-      </View>
+      {drawnInside ? <View style={[styles.flatChip, paint]}>{content}</View> : content}
     </PressableSurface>
   );
 }
@@ -229,7 +239,7 @@ const styles = StyleSheet.create({
     bottom: GLASS_CHIP_INSET,
   },
   glassPressable: {
-    // Keep the full 44pt target and horizontal border-box geometry. Taller text
+    // Keep the full target and horizontal border-box geometry. Taller text
     // grows the carrier and its inset lens together, without clipping glyphs.
     paddingHorizontal: CHIP_BORDER_WIDTH,
     paddingVertical: GLASS_CHIP_INSET + CHIP_BORDER_WIDTH,
@@ -248,9 +258,12 @@ const styles = StyleSheet.create({
     borderRadius: GRADE_CHIP_HEIGHT / 2,
     justifyContent: 'center',
   },
+  flatChip: {
+    borderRadius: FLAT_CHIP_HEIGHT / 2,
+  },
   content: {
-    // The box inside the pressable's top and bottom borders.
-    minHeight: GRADE_CHIP_HEIGHT - CHIP_BORDER_WIDTH * 2,
+    // The box inside the chip's top and bottom borders.
+    minHeight: FLAT_CHIP_HEIGHT - CHIP_BORDER_WIDTH * 2,
     paddingHorizontal: spacing[3],
     alignItems: 'center',
     justifyContent: 'center',

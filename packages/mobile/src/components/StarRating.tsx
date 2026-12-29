@@ -1,9 +1,10 @@
 import { PressableSurface } from './PressableSurface';
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
 import { Icon } from './Icon';
 import { hapticSelection } from '../lib/haptics';
 import { useTheme } from '../providers/theme-provider';
 import { spacing } from '../theme/tokens';
+import { MIN_TOUCH_TARGET } from '../theme/touch-target';
 
 type StarRatingProps = {
   /** Current rating value. 0 or undefined means no stars selected. */
@@ -13,7 +14,7 @@ type StarRatingProps = {
   /** Number of stars to display. Defaults to 5. */
   maxStars?: number;
   /**
-   * Glyph size in points. The tap target stays 44pt regardless, so this only
+   * Glyph size in points. The tap target stays full size (`MIN_TOUCH_TARGET`) regardless, so this only
    * changes how big the star draws inside its target. Defaults to 28 — the size
    * every pre-existing caller was built around; the tick sheets pass 24.
    */
@@ -83,19 +84,21 @@ const styles = StyleSheet.create({
   // a second row instead of overflowing its parent. `flexShrink` is explicit
   // because React Native defaults it to 0 (the web defaults to 1), and without it
   // the row would keep its full 236pt and spill past a tight parent unwrapped.
+  // Android's 48dp targets sit edge to edge, so the row is 240dp and still fits
+  // the tick sheet's control column on a 360dp phone.
   starRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     flexShrink: 1,
-    columnGap: spacing[1],
+    columnGap: Platform.OS === 'android' ? 0 : spacing[1],
     rowGap: spacing[1],
   },
-  // A real 44pt target rather than a 28pt glyph with hitSlop 4 (~36pt, under the
-  // documented floor). The gap tightens to 4 so five 44pt targets still read as
+  // A real full-size target rather than a 28pt glyph with hitSlop 4 (~36pt, under the
+  // documented floor). The gap tightens to 4 so five targets still read as
   // one rating control.
   target: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },

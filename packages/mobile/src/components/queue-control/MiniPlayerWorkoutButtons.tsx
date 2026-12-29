@@ -16,6 +16,7 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useWorkoutOneTap } from '../play-drawer/use-workout-one-tap';
 import type { WorkoutOutcomeShown } from '../play-drawer/use-workout-outcome-hold';
 import type { MiniPlayerWorkoutButton } from './mini-player-controls';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 type MiniPlayerWorkoutButtonsProps = {
   /** Left to right, as `resolveMiniPlayerControls` placed them: Fell and Sent, or Sent alone. */
@@ -120,7 +121,7 @@ export const MiniPlayerWorkoutButtons = memo(function MiniPlayerWorkoutButtons({
               testID={`mini-player-workout-${buttonId}`}
               onPress={isFell ? onFell : onSent}
               feedback="opacity"
-              hitSlop={4}
+              hitSlop={miniPlayerControlHitSlop(slotWidth, 4)}
               accessibilityRole="button"
               // Fell / Sent while the check shows too: the full sentence was
               // announced, and the button still does what it says.

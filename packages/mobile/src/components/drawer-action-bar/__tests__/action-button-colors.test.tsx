@@ -22,6 +22,7 @@ afterEach(() => {
 });
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   Pressable: ({ children }: { children?: ReactNode }) => createElement('button', null, children),
   StyleSheet: {
     flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),

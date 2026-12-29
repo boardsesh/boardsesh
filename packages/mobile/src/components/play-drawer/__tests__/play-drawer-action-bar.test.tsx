@@ -39,6 +39,7 @@ type PressMockProps = {
   style?: unknown;
 };
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   View: ({ children, style, testID }: { children?: ReactNode; style?: unknown; testID?: string }) => {
     const flattenedStyle = Object.assign({}, ...[style].flat(10).filter(Boolean));
     return createElement(
@@ -829,7 +830,6 @@ describe('PlayDrawerActionBar (anonymous viewer)', () => {
     const { container } = render(createElement(PlayDrawerActionBar, anonymousProps));
     const anglePill = container.querySelector('[data-label="mobile.angleSelector.title"]') as HTMLElement;
 
-    expect(anglePill).toBeTruthy();
     expect(anglePill.textContent).toContain('40°');
     expect(Number(anglePill.getAttribute('data-hitslop'))).toBeGreaterThanOrEqual(6);
   });

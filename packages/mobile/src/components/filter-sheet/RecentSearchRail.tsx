@@ -4,7 +4,8 @@ import { ScrollView } from 'react-native-gesture-handler';
 import type { RecentFilter } from '../../lib/recent-filter-store';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
-import { GRADE_CHIP_HEIGHT, GradeChip } from '../grade/GradeChip';
+import { GradeChip } from '../grade/GradeChip';
+import { GRADE_RAIL_HEIGHT, GRADE_RAIL_VERTICAL_PADDING } from '../grade/grade-rail-metrics';
 
 // A long saved search ("V4–V6 · Benchmarks · Unsent…") truncates rather than
 // growing one chip wider than the sheet.
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    minHeight: GRADE_CHIP_HEIGHT + spacing[1] * 2,
-    paddingVertical: spacing[1],
+    minHeight: GRADE_RAIL_HEIGHT,
+    paddingVertical: GRADE_RAIL_VERTICAL_PADDING,
   },
 });

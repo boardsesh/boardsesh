@@ -1,12 +1,12 @@
 import { selectByVariant } from '../../theme/variants';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { Badge } from '../Badge';
 import { Icon } from '../Icon';
 import { iconMap } from '../icon-map';
 import { GlassToolbarAction, toolbarGlyphSize, useToolbarActionSize } from './GlassActionToolbar';
+import { MaterialAppBarAction } from './MaterialAppBarAction';
 
 const uiVariantByAppearance = { glass: 'liquidGlass', material: 'material' } as const;
 
@@ -29,7 +29,7 @@ export function NotificationsToolbarActionView({
   return selectByVariant(uiVariantByAppearance[variant], {
     material: (
       <View>
-        <Appbar.Action
+        <MaterialAppBarAction
           icon={iconMap['notification'].android}
           color={systemColors.label as string}
           onPress={handlePress}

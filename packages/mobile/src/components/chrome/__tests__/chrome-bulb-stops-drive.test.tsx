@@ -62,6 +62,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4 } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { label: '#111' }, brandColors: { warning: '#FBBF24' } }),

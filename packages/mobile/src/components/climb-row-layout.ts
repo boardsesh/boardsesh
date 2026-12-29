@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { climbListThumbnailSize, type ClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
 import { CLIMB_ROW_LARGE_TEXT_SCALE, climbRowStacksGrade } from './climb-row-large-text';
 import { spacing } from '../theme/tokens';
+import { MIN_TOUCH_TARGET } from '../theme/touch-target';
 import { CLIMB_ROW_DIRECTION_STATUS } from './climb-row-direction-metrics';
 import { textStyles } from '../theme/typography';
 import { textFontScale } from '../theme/dynamic-type';
@@ -31,8 +32,8 @@ const CLIMB_ROW_COLUMN_GAP = spacing[3];
 /** The padding above and below the row's content. Every host of the row visual pads by this. */
 export const CLIMB_ROW_VERTICAL_PADDING = spacing[2];
 
-/** A row is never shorter than a touch target (HIG: 44pt). */
-export const CLIMB_ROW_MIN_HEIGHT = 44;
+/** A row is never shorter than a touch target, so its ⋮ fits inside it. */
+export const CLIMB_ROW_MIN_HEIGHT = MIN_TOUCH_TARGET;
 
 /**
  * The same floor, as the text column carries it. With a thumbnail the thumbnail

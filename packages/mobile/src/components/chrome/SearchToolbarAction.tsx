@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
-import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { hapticLight } from '../../lib/haptics';
 import { Icon } from '../Icon';
 import { iconMap } from '../icon-map';
 import { GlassToolbarAction, toolbarGlyphSize, useToolbarActionSize } from './GlassActionToolbar';
+import { MaterialAppBarAction } from './MaterialAppBarAction';
 
 /** A root header's search control: what a tap opens, and what VoiceOver calls it. */
 export type ChromeSearchAction = {
@@ -38,5 +38,7 @@ export function SearchToolbarAction({ onPress, accessibilityLabel }: ChromeSearc
 
 /** The Material app bar's search action. */
 export function MaterialSearchAction({ onPress, accessibilityLabel }: ChromeSearchAction) {
-  return <Appbar.Action icon={iconMap.search.android} onPress={onPress} accessibilityLabel={accessibilityLabel} />;
+  return (
+    <MaterialAppBarAction icon={iconMap.search.android} onPress={onPress} accessibilityLabel={accessibilityLabel} />
+  );
 }

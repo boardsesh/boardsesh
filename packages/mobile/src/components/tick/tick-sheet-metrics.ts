@@ -41,8 +41,8 @@ export const TICK_MATERIAL_LABEL_GAP = spacing[2]; // 8
 /** The row beat. Every plain field row is this tall. */
 export const TICK_ROW_HEIGHT = 56;
 
-/** Rows holding a horizontal chip rail: 44pt chip + 2x spacing[1] of rail
- *  padding, rounded to the 4pt grid. */
+/** Rows holding a horizontal chip rail: a chip (44pt, 48dp on
+ *  Android) plus 2x spacing[1] of rail padding, with room to spare. */
 export const TICK_RAIL_ROW_HEIGHT = 60;
 
 /** The angle row: a native slider needs more vertical room than a chip before

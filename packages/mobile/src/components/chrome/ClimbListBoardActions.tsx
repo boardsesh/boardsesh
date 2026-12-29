@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provider';
@@ -21,6 +20,7 @@ import { Icon } from '../Icon';
 import { Badge } from '../Badge';
 import { iconMap } from '../icon-map';
 import { AngleToolbarAction } from './AngleToolbarAction';
+import { MaterialAppBarAction } from './MaterialAppBarAction';
 import { GlassToolbarAction, toolbarGlyphSize, useToolbarActionSize } from './GlassActionToolbar';
 import { useClimbLaterMenuRow } from './use-climb-later-menu-row';
 import { useMyDraftsMenuRow } from './use-my-drafts-menu-row';
@@ -145,7 +145,7 @@ export function ClimbListBoardActions({
         <ShowcaseAnchorView name="board-history-button" enabled={showcaseAnchor}>
           <View>
             {material ? (
-              <Appbar.Action
+              <MaterialAppBarAction
                 icon={iconMap.history.android}
                 color={systemColors.label as string}
                 onPress={handleOpenHistory}

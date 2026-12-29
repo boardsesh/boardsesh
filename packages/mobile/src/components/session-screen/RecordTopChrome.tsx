@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationOptions } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Appbar } from 'react-native-paper';
 import {
   CollapsingLargeTitleHeader,
   GlassActionToolbar,
@@ -11,6 +10,7 @@ import {
   TOP_ACTION_SIZE,
 } from '../chrome';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
+import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
@@ -156,7 +156,7 @@ export function RecordTopChromeView({
           accessibilityHint={onEditTitle ? editLabel : undefined}
         />
         {onEditTitle ? (
-          <Appbar.Action
+          <MaterialAppBarAction
             icon={iconMap.edit.android}
             color={systemColors.secondaryLabel as string}
             onPress={onEditTitle}
@@ -164,7 +164,7 @@ export function RecordTopChromeView({
           />
         ) : null}
         {onShare ? (
-          <Appbar.Action
+          <MaterialAppBarAction
             icon={iconMap['person.badge.plus'].android}
             testID="session-invite"
             color={systemColors.label as string}

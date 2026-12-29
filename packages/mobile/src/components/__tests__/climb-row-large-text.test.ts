@@ -30,9 +30,10 @@ describe('climbRowStacksGrade', () => {
 });
 
 describe('climbRowNameWidth', () => {
+  // The ⋮ is 48dp here, 14 of it in the gutter, after a 12dp gap: 46.
   it('takes off the gutters, the thumbnail and the ⋮, and the grade column only while there is one', () => {
     const stacked = climbRowNameWidth({ rowWidth: 411, fontScale: 2, thumbnailWidth: 60, stacksGrade: true });
-    expect(stacked).toBe(411 - 32 - 72 - 44);
+    expect(stacked).toBe(411 - 32 - 72 - 46);
     expect(climbRowNameWidth({ rowWidth: 411, fontScale: 2, thumbnailWidth: 60, stacksGrade: false })).toBe(
       stacked - 128 - 12,
     );

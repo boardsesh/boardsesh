@@ -25,9 +25,10 @@ import { ClimbListRowMenu, type ClimbListRowMenuHandle } from './climb-actions/C
 import type { ClimbListRowProps, ClimbListRowRenderContentArgs } from './climb-list-row-types';
 import { ClimbListItemContent } from './ClimbListItemContent';
 import { PlayNextSwipeAction, PlaylistSwipeAction } from './ClimbRowSwipeActions';
-import { CLIMB_ROW_GUTTER, climbListRowStyles, climbRowSeparatorInsetStyle } from './climb-list-row-styles';
+import { climbListRowStyles, climbRowSeparatorInsetStyle } from './climb-list-row-styles';
 import { useClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
 import { CLIMB_ROW_VERTICAL_PADDING } from './climb-row-layout';
+import { MORE_BUTTON_GUTTER_PULL, MORE_BUTTON_SIZE } from './climb-row-more-button';
 import { hapticLight, hapticMedium, hapticSuccess } from '../lib/haptics';
 import { useClimbRowField } from '../lib/climb-row-display-preference';
 import { useTheme } from '../providers/theme-provider';
@@ -36,9 +37,6 @@ import { selectedRowColors } from './climb-list-row-colors';
 import { useSwipeArm } from './use-swipe-arm';
 import { ACTIVATE_ACCESSIBILITY_ACTIONS, swipeActionsMissingFrom } from '../lib/row-accessibility-actions';
 import { isReadyBoardArtCurrent, type ReadyBoardArtSource } from '../lib/board-render/ready-board-art';
-
-// (44pt target - 20pt glyph) / 2 = 12pt of empty target past the glyph's edge.
-const MORE_BUTTON_GUTTER_PULL = -Math.min(CLIMB_ROW_GUTTER, (44 - 20) / 2);
 
 // A partial swipe reveals a labelled action; releasing past COMMIT_THRESHOLD
 // commits it and closes the row. friction=1 keeps finger tracking direct.
@@ -519,21 +517,18 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 5,
   },
-  // Trailing ⋮ affordance. A full 44pt tap target (no hitSlop, no negative margin
+  // Trailing ⋮ affordance. A full tap target (no hitSlop, no negative margin
   // toward the grade — those stacked into ~16pt of overlap with it, risking
   // accidental opens); the row's gap keeps it clear of the grade at the trailing edge.
   moreButton: {
-    width: 44,
-    height: 44,
+    width: MORE_BUTTON_SIZE,
+    height: MORE_BUTTON_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
-    // Pull the 44pt target into the row's trailing gutter so the 20pt glyph's
-    // edge sits on the 16pt margin, like the thumbnail on the leading side,
-    // instead of 28pt in. Only the empty half of the target overlaps padding.
-    marginEnd: MORE_BUTTON_GUTTER_PULL,
+    marginEnd: -MORE_BUTTON_GUTTER_PULL,
   },
-  // Without a thumbnail the row is as tall as its text, as little as 44pt. The
-  // target stays 44pt and reaches into the row's own vertical padding, so it
+  // Without a thumbnail the row is as tall as its text, as little as one target
+  // (`CLIMB_ROW_MIN_HEIGHT`). The target reaches into the row's own padding, so it
   // never makes a row taller than its text does. It stays inside the row: no
   // overlap with the row above or below.
   moreButtonWithoutThumbnail: {

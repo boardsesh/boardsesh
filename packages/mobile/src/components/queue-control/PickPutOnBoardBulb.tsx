@@ -18,6 +18,7 @@ import { getBoardConnectionLabel, getBoardControlIndicatorVisual } from './board
 import { phoneDrivesTheWall, resolveBulbDriveCue } from './bulb-drive-cue';
 import { readBarBulbTap, useBarBulbStopDriving } from './bar-bulb-tap';
 import type { PickBulb } from './use-pick-bulb';
+import { miniPlayerControlHitSlop } from './mini-player-slot-size';
 
 /**
  * Put on board for the climber's last pick, from the MiniPlayer's bulb (owner
@@ -223,7 +224,7 @@ function PickPutOnBoardBulb({
       accessibilityValue={{ text: accessibilityValue }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={accessibilityActions ? handleAccessibilityAction : undefined}
-      hitSlop={8}
+      hitSlop={miniPlayerControlHitSlop(size, 8)}
       style={({ pressed }) => [
         styles.container,
         { width: size, height: size, borderRadius: size / 2 },
