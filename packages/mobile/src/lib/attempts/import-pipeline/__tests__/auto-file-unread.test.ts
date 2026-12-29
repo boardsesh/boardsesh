@@ -1,0 +1,187 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EndingReading } from '../../../../../modules/attempt-storage/src';
+// First, because it mocks what the others load.
+import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
+import { newPass } from '../../check-questions/queue';
+import { planRemoval, removeConfirmed } from '../../cleanup';
+import { library, phoneStorage } from '../../__tests__/linked-archive';
+import { linking, lookAtFile, settle, tick } from './pipeline-phone';
+
+// Videos that were filed before any check read them. They still get their turn.
+
+vi.mock('react-native', async () => ({ AppState: (await import('./app-state')).appState }));
+vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
+
+/** Contradicts a logged attempt. */
+const LIKE_A_SEND: EndingReading = { anchorMs: 8000, rank: 0.95 };
+
+beforeEach(openCheckPhone);
+afterEach(closeCheckPhone);
+
+type World = Awaited<ReturnType<typeof anIPhone>>;
+const savedIds = (world: World) => world.saved().map(({ id }) => id);
+const doubts = async (world: World) => (await world.pipeline.filedForYou()).map(({ doubt }) => doubt);
+
+/** Two takes of one attempt log, filed in Low Power Mode. */
+async function filedUnread() {
+  const world = await anIPhone();
+  world.app.ticks = [tick()];
+  await world.setLowPower(true);
+  await world.bringIn(2);
+  const ids = world.clipIds();
+  expect(savedIds(world)).toEqual(ids);
+  expect(world.run()).toMatchObject({ phase: 'ready', check: { hold: 'low-power' }, filing: { autoFiled: 2 } });
+  return { world, ids };
+}
+
+describe('after Low Power Mode', () => {
+  it('reads what was filed without it, and marks the one that looks like something else', async () => {
+    const { world, ids } = await filedUnread();
+    await world.setLowPower(false);
+    expect(world.run()?.phase).toBe('checking');
+    expect(world.checks()).toEqual(['reading', 'waiting']);
+    await reads[0].answer({});
+    await reads[1].answer(LIKE_A_SEND);
+    expect(savedIds(world)).toEqual(ids);
+    expect(world.saved().map(({ outcome }) => outcome)).toEqual(['try', 'try']);
+    expect(await doubts(world)).toEqual([false, true]);
+    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { autoFiled: 2, needsLook: 1 } });
+  });
+
+  it('does so after a restart too, without the logbook, and only once', async () => {
+    const { world } = await filedUnread();
+    world.app.isOffline = true;
+    world.relaunch();
+    // The import is done, so nothing comes back before there is something to do.
+    expect(await world.pipeline.resume()).toBe('later');
+    expect(world.run()).toBeNull();
+    await world.setLowPower(false);
+    expect(world.run()).toMatchObject({ phase: 'checking', match: null });
+    await reads[0].answer({});
+    await reads[1].answer({});
+    expect(world.run()?.phase).toBe('ready');
+    expect(world.storedFilings()).toMatchObject([{ isChecked: 1 }, { isChecked: 1 }]);
+    world.relaunch();
+    expect(await world.pipeline.resume()).toBe('nothing');
+    await settle();
+    expect(reads).toEqual([]);
+  });
+
+  it('keeps a doubt from after a restart, with the matches to look at', async () => {
+    const { world } = await filedUnread();
+    world.relaunch();
+    await world.pipeline.resume();
+    await world.setLowPower(false);
+    await reads[0].answer(LIKE_A_SEND);
+    await reads[1].answer({});
+    expect(await doubts(world)).toEqual([true, false]);
+    expect(world.run()).toMatchObject({
+      phase: 'needs-look',
+      match: { isLogbookKnown: true },
+      filing: { needsLook: 1 },
+    });
+  });
+
+  it.each(['answered', 'deleted', 'taken back'])('leaves one alone that was %s since', async (what) => {
+    const { world, ids } = await filedUnread();
+    if (what === 'answered') {
+      await world.archive.update(ids[0], { outcome: 'send' });
+    } else if (what === 'deleted') {
+      await removeConfirmed(
+        world.archive,
+        await planRemoval(world.archive, await world.archive.catalog.byIds([ids[0]])),
+      );
+    } else {
+      await world.pipeline.undo(ids[0]);
+    }
+    await settle();
+    await world.setLowPower(false);
+    // One that is back in review is read there.
+    expect(reads.map(({ id }) => id)).toEqual([what === 'taken back' ? ids[0] : ids[1]]);
+  });
+});
+
+it('reads a video from their photos too, after it left the review', async () => {
+  const world = await anIPhone();
+  const answers: ((reading: EndingReading) => void)[] = [];
+  phoneStorage.now = {
+    ...phoneStorage.now,
+    reviewOpenEnding: () => new Promise((resolve) => answers.push(resolve)),
+  };
+  library.open.mockImplementation(() => ({
+    opened: Promise.resolve({ uri: 'file:///photos/one', durationMs: 12_000, isCopy: false }),
+    onProgress: () => {},
+    release: () => {},
+  }));
+  world.app.ticks = [tick()];
+  await world.setLowPower(true);
+  await world.pipeline.start(linking(['one']));
+  await settle();
+  expect(world.saved()).toHaveLength(1);
+  await world.setLowPower(false);
+  expect(world.checks()).toEqual(['reading']);
+  answers[0](LIKE_A_SEND);
+  await settle();
+  expect(world.checks()).toEqual(['checked']);
+  expect(await doubts(world)).toEqual([true]);
+});
+
+describe('a video that nobody was going to read', () => {
+  it('is not held when the climber takes back an answer after the run ended', async () => {
+    const world = await anIPhone();
+    world.app.ticks = [tick()];
+    // They say what it was and leave it for later while the run matches, so there is nothing left to read.
+    world.readTicks.mockImplementationOnce(async () => {
+      await world.archive.updateReview(world.clipIds(), { outcome: 'try' });
+      world.pipeline.setPass({ ...newPass, leftOut: new Set(world.clipIds()) });
+      return [tick()];
+    });
+    await world.bringIn(1);
+    expect(reads).toEqual([]);
+    expect(world.run()?.phase).toBe('needs-look');
+    expect(savedIds(world)).toEqual([]);
+    const [id] = world.clipIds();
+    await world.archive.updateReview([id], { outcome: null });
+    world.pipeline.setPass(newPass);
+    await settle();
+    expect(savedIds(world)).toEqual([id]);
+    // It gets its turn all the same.
+    expect(world.run()?.phase).toBe('checking');
+    await reads[0].answer({});
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1, needsLook: 0 } });
+  });
+
+  /** The archive can't be read just when the check begins. */
+  async function failingAtStart(times: number) {
+    const world = await anIPhone();
+    world.app.ticks = [tick()];
+    let left = times;
+    world.readTicks.mockImplementationOnce(async () => {
+      vi.spyOn(world.archive.catalog, 'byIds').mockImplementation(async () => {
+        left -= 1;
+        if (left >= 0) {
+          throw new Error('locked');
+        }
+        return [];
+      });
+      return [tick()];
+    });
+    await world.bringIn(1);
+    return world;
+  }
+
+  it('is read first when the check could begin at the second try', async () => {
+    const world = await failingAtStart(1);
+    expect(world.run()).toMatchObject({ phase: 'checking', filing: { autoFiled: 0, beingRead: 1 } });
+    await reads[0].answer({});
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1 } });
+  });
+
+  it('is read after it was filed when the check could not begin at all', async () => {
+    const world = await failingAtStart(2);
+    expect(world.run()).toMatchObject({ phase: 'checking', filing: { autoFiled: 1, beingRead: 0 } });
+    await reads[0].answer(LIKE_A_SEND);
+    expect(await doubts(world)).toEqual([true]);
+    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
+  });
+});

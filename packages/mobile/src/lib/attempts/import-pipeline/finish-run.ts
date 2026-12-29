@@ -1,8 +1,11 @@
+import type { Archive } from '../archive';
 import { notifyArchive } from '../changes';
+import { scannable } from '../ending-scan-readings';
 import { editReview, type ReviewClip } from '../review';
-import { catchUp, fileSure, matchAgain } from './auto-file';
+import { catchUp, fileSure, matchAgain, readOwed } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
+import { filedClips, readFilings } from './filings';
 import { climbersWord } from './judge';
 import type { PipelinePorts } from './ports';
 import type { RunRecord } from './run-record';
@@ -111,6 +114,23 @@ async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () 
   return check;
 }
 
+/** Whether the check still has something to read of what this run filed. */
+export async function hasUnchecked(archive: Archive, run: string) {
+  const filings = await readFilings(archive, run);
+  const clips = await filedClips(archive, run);
+  return clips.some(({ clip }) => scannable(clip) && !filings.get(clip.id)?.isChecked);
+}
+
+/** For a run that was done when the app ended, all but the check of what it had filed. It needs no logbook for that. */
+export async function checkFiled(record: RunRecord, ports: PipelinePorts) {
+  const check = await prepareCheck(record, ports, record.takeTurn()).catch(() => null);
+  check?.letGo();
+  await readOwed(record, ports);
+  if (record.now.filing.needsLook && !record.now.match) {
+    await finishRun(record, ports, 'matching');
+  }
+}
+
 /** `match` was made without something that is here by now. */
 export function canKnowMore({ archive, now }: RunRecord, ports: PipelinePorts) {
   const { isReduced, isOffline } = now;
@@ -147,12 +167,18 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
         return;
       }
       record.filings.tryAllAgain();
-      check = record.now.preset ? null : await prepareCheck(record, ports, isOurs).catch(() => null);
+      if (!record.now.preset) {
+        // Once more when the archive could not be read. After that `readOwed` gets to it.
+        const prepare = () => prepareCheck(record, ports, isOurs);
+        check = await prepare()
+          .catch(prepare)
+          .catch(() => null);
+      }
       // Never without what is known about them already: a reading can speak against the logbook.
       if (!isOurs() || !(await relook(record, isOurs))) {
         return;
       }
-      if (record.judge) {
+      if (record.judge && ports.isOn()) {
         await fileSure(record, ports, isOurs);
       }
       if (!isOurs()) {
@@ -190,6 +216,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       return;
     }
   }
+  check?.letGo();
   record.end();
   // An answer can have come while it matched.
   void catchUp(record, ports);

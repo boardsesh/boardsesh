@@ -1,6 +1,7 @@
 import type { CheckContext } from '../check-questions/types';
 import type { FiledLog, ReviewClip } from '../review';
 import { bridgeFor } from './bridge';
+import { filedClips } from './filings';
 import type { Judged } from './judge';
 import type { RunRecord } from './run-record';
 import { idsOf } from './state';
@@ -43,7 +44,10 @@ export function rejudge(record: RunRecord) {
       progress: { ...record.now.progress, checking: check.count() },
       ...(judged && record.judged(judged, mine)),
     });
-    record.doubtFiled((clip, outcome) => check.speaksAgainst(clip, outcome));
+    record.heardOfFiled({
+      speaksAgainst: (clip, outcome) => check.speaksAgainst(clip, outcome),
+      isDoneWith: (clip) => check.isDoneWith(clip),
+    });
   } else if (judged) {
     record.show(record.judged(judged, mine));
   }
@@ -54,14 +58,16 @@ export async function relook(record: RunRecord, isOurs: () => boolean): Promise<
   const { archive } = record;
   const clips = await archive.reviewClips();
   const filed = await archive.filedOutcomes();
+  const saved = record.check ? await filedClips(archive, record.now.id) : [];
   const settled = await archive.run(() => archive.catalog.byIds(record.filings.doubted()));
   if (!isOurs() || record.isRetired) {
     return false;
   }
   record.basis = { clips, filed };
+  record.filings.lookedUp(saved);
   record.filings.settle(new Set(settled.flatMap(({ id, filedBy }) => (filedBy?.label === 'user' ? [] : [id]))));
   const { match } = judgeNow(record) ?? record.now;
-  record.check?.bring(inReview(record, clips), match?.outcomes, record.filings.inMemory());
+  record.check?.bring(inReview(record, clips), match?.outcomes, record.filings.toCheck());
   rejudge(record);
   return true;
 }

@@ -107,7 +107,7 @@ export type ImportCheck = {
    * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
    */
   hold: 'away' | 'cooling' | 'busy' | 'low-power' | null;
-  /** By their ids in the library. Without those that the climber answered. */
+  /** By their ids in the library. Also those that were filed without a tap. Without those that the climber answered. */
   videos: ReadonlyMap<string, VideoCheck>;
   /** What it found, next to what the logbook says. */
   hints: ReadonlyMap<string, Ending>;

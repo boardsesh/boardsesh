@@ -119,6 +119,27 @@ async function lookUntilDone(record: RunRecord, ports: PipelinePorts) {
     record.filing = null;
   }
   record.endIfDone();
+  void readOwed(record, ports);
+}
+
+/**
+ * What was filed without a check gets one as soon as it can. The label stays, and a reading that speaks against it
+ * marks the video. The run says `checking` meanwhile.
+ */
+export async function readOwed(record: RunRecord, ports: PipelinePorts) {
+  const { check } = record;
+  const { phase } = record.now;
+  const isOver = !isWorking(phase) && phase !== 'checking' && phase !== 'stopped' && !record.isRetired;
+  if (!check || !isOver || !ports.isOn() || !check.owes(new Set(record.filings.filedIds()))) {
+    return;
+  }
+  const isOurs = record.takeTurn();
+  record.enter('checking');
+  await check.follow();
+  if (isOurs()) {
+    record.end();
+    void catchUp(record, ports);
+  }
 }
 
 /**

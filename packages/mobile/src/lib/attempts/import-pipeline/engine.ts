@@ -8,7 +8,7 @@ import { catchUp } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
 import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
-import { canKnowMore, finishRun } from './finish-run';
+import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
 import type { PipelinePorts } from './ports';
 import { canResume, planResume } from './resume-plan';
@@ -138,6 +138,10 @@ export function createImportPipeline(ports: PipelinePorts) {
       live?.forgetTap();
     });
     ports.check?.subscribeLowPower(() => {
+      if (isResumeOwed && !live) {
+        void resume();
+        return;
+      }
       const { check, phase } = live?.now ?? {};
       if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
         void carryOn(live, 'matching');
@@ -236,6 +240,14 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!stored || !canResume(stored, Date.now())) {
       return 'nothing';
     }
+    const isDone = stored.phase === 'ready';
+    if (isDone && !(ports.check && (await hasUnchecked(archive, stored.id)))) {
+      return 'nothing';
+    }
+    if (isDone && (await ports.check?.isLowPower().catch(() => false))) {
+      isResumeOwed = true;
+      return 'later';
+    }
     const access = await ports.access().catch(() => null);
     const filings = await readFilings(archive, stored.id);
     if (!archive.current()) {
@@ -254,6 +266,10 @@ export function createImportPipeline(ports: PipelinePorts) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
     }
     put(record);
+    if (isDone) {
+      void checkFiled(record, ports);
+      return 'resumed';
+    }
     const reopened = (places: readonly number[]) => async () => {
       const assetIds = places.flatMap((place) => videos[place].assetId ?? []);
       return reopen ? reopen(archive, assetIds) : null;

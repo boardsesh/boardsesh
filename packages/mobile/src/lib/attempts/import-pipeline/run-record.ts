@@ -368,11 +368,15 @@ export class RunRecord {
     this.setProvenance(video.clip.id);
   }
   /** A later reading speaks against it. It stays filed, with the label it has, and they have to look at it. */
-  doubtFiled(speaksAgainst: Parameters<RunFilings['doubt']>[0]) {
+  heardOfFiled({ speaksAgainst, isDoneWith }: Pick<SendCheck, 'speaksAgainst' | 'isDoneWith'>) {
     const doubted = this.filings.doubt(speaksAgainst);
     if (doubted.length) {
-      void this.journal.doubt(this.run.id, doubted);
+      void this.journal.mark(this.run.id, 'isDoubted', doubted);
       this.show({ filing: this.countFilings() });
+    }
+    const checked = this.filings.checked(isDoneWith);
+    if (checked.length) {
+      void this.journal.mark(this.run.id, 'isChecked', checked);
     }
   }
 

@@ -133,10 +133,11 @@ export class RunJournal {
     });
   }
 
-  doubt(runId: string, ids: readonly string[]) {
+  /** What a check said about videos that were filed before it read them. `isChecked`: it is done with them. */
+  mark(runId: string, column: 'isDoubted' | 'isChecked', ids: readonly string[]) {
     return this.write(async (db) => {
       await db.runAsync(
-        'UPDATE import_filings SET isDoubted=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))',
+        `UPDATE import_filings SET ${column}=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))`,
         [runId, JSON.stringify(ids)],
       );
     });

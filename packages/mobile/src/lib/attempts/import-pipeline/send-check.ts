@@ -4,7 +4,7 @@ import type { CheckContext } from '../check-questions/types';
 import { currentReadings, viewScan, type Outcomes, type Readings } from '../ending-scan-readings';
 import type { ReviewClip } from '../review';
 import type { Attempt } from '../types';
-import type { SureVideo } from './filings';
+import type { LabelledClip } from './filings';
 import type { ImportCheck, PhaseCount, VideoCheck } from './state';
 
 /** How long a phone that is too hot, or whose Vision stopped, is left alone before the next try. */
@@ -116,20 +116,20 @@ export class SendCheck {
   }
 
   /**
-   * The videos in review that it is about, and the labels that the logbook has for them. Those that were `filed` after
-   * their turn still count, so that no progress goes back.
+   * The videos in review that it is about, and the labels that the logbook has for them. Those that were `filed` count
+   * too: after their turn so that no progress goes back, and without one because they still get it, as the last.
    */
-  bring(clips: readonly ReviewClip[], outcomes: Outcomes = new Map(), filed: readonly SureVideo[] = []) {
+  bring(clips: readonly ReviewClip[], outcomes: Outcomes = new Map(), filed: readonly LabelledClip[] = []) {
     if (!this.isClosed && this.archive.current()) {
       this.hasVideos = true;
-      const { visited, skipped } = currentReadings(
-        filed.map(({ clip }) => clip),
-        this.readings,
-      );
-      const read = filed.filter(({ clip: { id } }) => visited.has(id) || skipped.has(id));
       const labels = new Map(outcomes);
-      read.forEach(({ clip, save }) => save.outcome && labels.set(clip.id, { outcome: save.outcome, source: 'log' }));
-      const all = [...read.map(({ clip }) => ({ ...clip, outcome: null })), ...byNeed(clips, outcomes)];
+      filed.forEach(({ clip, outcome }) => labels.set(clip.id, { outcome, source: 'log' }));
+      const saved = filed.map(({ clip }) => ({ ...clip, outcome: null }));
+      const all = [
+        ...saved.filter((clip) => this.isDoneWith(clip)),
+        ...byNeed(clips, outcomes),
+        ...saved.filter((clip) => !this.isDoneWith(clip)),
+      ];
       this.phone.scan.look(this.archive, { clips: all, outcomes: labels }, 'import');
       this.readings = this.phone.scan.state().readings;
     }
@@ -144,6 +144,21 @@ export class SendCheck {
 
   hasLeft() {
     return !this.isStopped && this.phone.scan.importView().remaining.length > 0;
+  }
+  /** Nobody is going to read by itself, so nothing is held for it any more. */
+  letGo() {
+    this.hasGivenUp = true;
+  }
+  /**
+   * One of these is still to be read, and nobody does or waits to: they were filed before the check could begin, or
+   * after it was over. Not for as long as something is in the way that says itself when it is gone.
+   */
+  owes(ids: ReadonlySet<string>) {
+    const { archive, isRunning, run } = this.phone.scan.state();
+    const isFree =
+      !this.isClosed && !this.resolve && archive === this.archive && !isRunning && run?.status !== 'stopped';
+    const isLeft = () => this.phone.scan.importView().remaining.some(({ id }) => ids.has(id));
+    return isFree && this.hold !== 'low-power' && this.hasLeft() && isLeft();
   }
 
   /** Resolves when all of them were read, the climber stopped it, or the phone saves power. */
@@ -287,6 +302,11 @@ export class SendCheck {
       readScan: (videos, outcomes) => viewScan({ clips: videos, readings, outcomes, isRunning: true }),
       playbackLengths,
     };
+  }
+  /** It was read, or it can't be. */
+  isDoneWith(clip: ReviewClip) {
+    const { visited, skipped } = currentReadings([clip], this.readings);
+    return visited.has(clip.id) || skipped.has(clip.id);
   }
   /** For one that left the review with this label. A video that could not be read says nothing. */
   speaksAgainst(clip: ReviewClip, outcome: Attempt['outcome']) {

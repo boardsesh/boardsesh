@@ -2,7 +2,7 @@
  * What the run filed by itself, and all that Undo needs: the row in review it came from (`review`) and what filing
  * made of it (`payload`), which tells whether anybody changed it since. `climb` and `label` say who decided on them.
  * It goes with its run. One that was taken back keeps its row, with the time. `isDoubted`: a check of how it ends spoke
- * against the label after it was filed.
+ * against the label after it was filed. `isChecked`: a check read it since, or gave up on it, so no other one has to.
  */
 const FILED = `CREATE TABLE IF NOT EXISTS import_filings (
   run TEXT NOT NULL,
@@ -15,6 +15,7 @@ const FILED = `CREATE TABLE IF NOT EXISTS import_filings (
   payload TEXT NOT NULL,
   undoneAt INTEGER,
   isDoubted INTEGER NOT NULL DEFAULT 0,
+  isChecked INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(run,id)
 );
 CREATE TRIGGER IF NOT EXISTS forget_import_filings AFTER DELETE ON import_runs
