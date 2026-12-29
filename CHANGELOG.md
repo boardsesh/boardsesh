@@ -12,6 +12,7 @@ A new version shipped to the App Store.
 
 ### New
 
+- When the lights are hard to see in a MoonBoard video, check suggested climbs before picking holds by hand. ([#9544](https://github.com/boardsesh/boardsesh/pull/9544))
 - The video rules now say that climbers can share your video next to theirs ([#9481](https://github.com/boardsesh/boardsesh/pull/9481))
 - Find breaks between tries across long videos on iPhone, then choose which clips to keep. ([#9507](https://github.com/boardsesh/boardsesh/pull/9507))
 - Find tries now skips some of the wait before you climb. Tap From start to watch the full clip before you keep it. ([#9526](https://github.com/boardsesh/boardsesh/pull/9526))
@@ -19,6 +20,10 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Buttons are easier to hit on Android: the mini player, climb rows, top bars, stars, grades and tries all have bigger tap areas. ([#9550](https://github.com/boardsesh/boardsesh/pull/9550))
+- Interrupted board downloads can pick up where they left off. ([#9552](https://github.com/boardsesh/boardsesh/pull/9552))
+  Favorites and sends are more reliable while boards update.
+  Automatic board downloads wait for Wi-Fi on mobile data.
 - Lists that fail to load no longer claim you have 0 climbs ([#9553](https://github.com/boardsesh/boardsesh/pull/9553))
 - Left the camera running? Your iPhone can replay a quick finish so you can choose Send or Attempt. ([#9508](https://github.com/boardsesh/boardsesh/pull/9508))
 - Find your climb when reflections add extra rings to a video scan. ([#9539](https://github.com/boardsesh/boardsesh/pull/9539))

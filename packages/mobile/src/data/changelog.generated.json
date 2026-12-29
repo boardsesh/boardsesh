@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-29T09:26:46.049Z",
+  "generatedAt": "2026-12-29T11:48:00.313Z",
   "entries": [
+    {
+      "prNumber": 9544,
+      "category": "new",
+      "title": "When the lights are hard to see in a MoonBoard video, check suggested climbs before picking holds by hand.",
+      "mergedAt": "2026-12-29T11:29:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9544"
+    },
+    {
+      "prNumber": 9550,
+      "category": "fixed",
+      "title": "Buttons are easier to hit on Android: the mini player, climb rows, top bars, stars, grades and tries all have bigger tap areas.",
+      "mergedAt": "2026-12-29T11:28:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9550"
+    },
+    {
+      "prNumber": 9552,
+      "category": "fixed",
+      "title": "Interrupted board downloads can pick up where they left off.",
+      "mergedAt": "2026-12-29T11:27:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9552",
+      "body": "Favorites and sends are more reliable while boards update.\nAutomatic board downloads wait for Wi-Fi on mobile data."
+    },
     {
       "prNumber": 9553,
       "category": "fixed",
