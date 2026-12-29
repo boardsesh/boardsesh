@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardFrame } from '../../../lib/which-climb/board-video';
+import { useFrameTitle } from '../frame-title-context';
 import { canReadVideo, readLightVideo } from '../light-video';
 import type { HoldSteps } from '../use-hold-search';
 import { useEditorInput } from './EditorLayer';
@@ -21,6 +22,7 @@ type Options = {
  */
 export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Options) {
   const { covered } = useEditorInput();
+  const { inspect, clear } = useFrameTitle() ?? {};
   const { source, target } = lights ?? {};
   const { uri, seconds } = video;
   const file = source && 'uri' in source ? source.uri : undefined;
@@ -70,7 +72,7 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
     const choose = async () => {
       const { findBoardFrame } = await import('../../../lib/which-climb/board-video');
       const best = await readLightVideo(videoSource, signal, (path) =>
-        findBoardFrame(path, current.target, signal, pinned, allowPair),
+        findBoardFrame(path, current.target, signal, pinned, allowPair, ...(inspect ? [inspect] : [])),
       );
       if (!canReadVideo(videoSource, signal)) {
         best?.frame.still.release();
@@ -100,26 +102,34 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
       clearTimeout(timer);
       job.abort();
     };
-  }, [request, searching, pinned, allowPair]);
+  }, [request, searching, pinned, allowPair, inspect]);
 
-  const takeOver = useCallback(() => {
+  const freezeGrid = useCallback(() => {
     controller.current?.abort();
     setEdited(boardKey);
   }, [boardKey]);
+  const takeOver = useCallback(() => {
+    freezeGrid();
+    clear?.();
+  }, [freezeGrid, clear]);
   const onGrab = useCallback(() => {
     controller.current?.abort();
     setGrabbing(true);
   }, []);
-  const onSeek = useCallback((at: number) => {
-    // Taps and accessibility increments don't send a grab.
-    controller.current?.abort();
-    // Preserve their latest time on re-entry without rerendering the list on every scrub.
-    const acceptedAt = latest.current?.acceptedAt;
-    if (acceptedAt) {
-      acceptedAt.current = at;
-    }
-    setPin({ at });
-  }, []);
+  const onSeek = useCallback(
+    (at: number) => {
+      // Taps and accessibility increments don't send a grab.
+      controller.current?.abort();
+      clear?.();
+      // Preserve their latest time on re-entry without rerendering the list on every scrub.
+      const acceptedAt = latest.current?.acceptedAt;
+      if (acceptedAt) {
+        acceptedAt.current = at;
+      }
+      setPin({ at });
+    },
+    [clear],
+  );
   const onRelease = useCallback(() => setGrabbing(false), []);
   return {
     selected: result?.best,
@@ -127,6 +137,7 @@ export function useAutoGrid({ boardKey, alignment, lights, video, hasMarks }: Op
     acceptedAt: lights?.acceptedAt,
     searching,
     takeOver,
+    freezeGrid,
     onGrab,
     onSeek,
     onRelease,

@@ -16,6 +16,7 @@ import type { LightSource } from './use-light-frame';
 import { SheetTopBar } from '../SheetTopBar';
 import { AskAngle, canBeUpInOtherWays } from './AskAngle';
 import { ClimbRow } from './ClimbRow';
+import { FrameTitles } from './FrameTitles';
 import { EditorLayer } from './holds/EditorLayer';
 import type { ClimbPick, FoundClimb } from './climb-pick';
 import { useHoldSearch, type HoldSteps } from './use-hold-search';
@@ -178,9 +179,9 @@ export function WhichClimb({
     (item: ClimbItem) => {
       const tickUuid = item.kind === 'offer' ? item.choice.project.tickUuid : null;
       const status = tickUuid === null ? undefined : logs.get(tickUuid)?.status;
-      return <ClimbRow item={item} status={status} localOnly={!!scan} disabled={isBusy} onChoose={choose} />;
+      return <ClimbRow item={item} status={status} localOnly={isMarking} disabled={isBusy} onChoose={choose} />;
     },
-    [logs, isBusy, choose, scan],
+    [logs, isBusy, choose, isMarking],
   );
 
   const angle = asking && (
@@ -214,26 +215,28 @@ export function WhichClimb({
     const isCovered = !!scan || isAsking;
     return (
       <View style={{ flex: 1 }}>
-        <EditorLayer key={lightSource?.key} covered={isCovered}>
-          {renderHolds(holdSteps)}
-        </EditorLayer>
-        {scan && lightSource ? (
-          <EditorLayer covered={isAsking}>
-            <SheetTopBar title={t('lights.title')} leading={{ kind: 'back', disabled: isBusy, onPress: goBack }} />
-            {!isAsking && notice}
-            {isFocused && (
-              <Suspense fallback={<ActivityIndicator accessibilityLabel={t('share.loading')} />}>
-                <LightPicker
-                  {...scan}
-                  source={lightSource}
-                  history={history}
-                  renderClimb={renderClimb}
-                  disabled={isBusy || isAsking}
-                />
-              </Suspense>
-            )}
+        <FrameTitles input={lights} renderClimb={renderClimb}>
+          <EditorLayer key={lightSource?.key} covered={isCovered}>
+            {renderHolds(holdSteps)}
           </EditorLayer>
-        ) : null}
+          {scan && lightSource ? (
+            <EditorLayer covered={isAsking}>
+              <SheetTopBar title={t('lights.title')} leading={{ kind: 'back', disabled: isBusy, onPress: goBack }} />
+              {!isAsking && notice}
+              {isFocused && (
+                <Suspense fallback={<ActivityIndicator accessibilityLabel={t('share.loading')} />}>
+                  <LightPicker
+                    {...scan}
+                    source={lightSource}
+                    history={history}
+                    renderClimb={renderClimb}
+                    disabled={isBusy || isAsking}
+                  />
+                </Suspense>
+              )}
+            </EditorLayer>
+          ) : null}
+        </FrameTitles>
         {angle}
       </View>
     );

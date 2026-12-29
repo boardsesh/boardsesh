@@ -27,6 +27,7 @@ import { TextAction } from '../../TextAction';
 import { StageSays } from '../../video-player/StageSays';
 import type { StageNotice } from '../../video-player/WatchStage';
 import type { HoldSteps } from '../use-hold-search';
+import { useScreenshotAction, TitleResults } from '../FrameTitles';
 import type { HoldStep } from './BoardOverVideo';
 import { CornerGuide } from './CornerGuide';
 import { markLayers, toggleMark } from './mark-layers';
@@ -102,7 +103,8 @@ export function FindByHolds({
   const alignment = target?.rows === null && target.wall ? [target.wall.uuid, target.wall.version].join(':') : emitter;
   const markCount = countFilteredHolds(marks);
   const selection = useAutoGrid({ boardKey: board.key, alignment, lights, video, hasMarks: markCount > 0 });
-  const { selected, searching, takeOver } = selection;
+  const { selected, searching, takeOver, freezeGrid } = selection;
+  const screenshot = useScreenshotAction();
   // A resized thumbnail can round to a slightly different shape. Keep the editor's key stable on seek.
   const videoHeight = video.width > 0 && video.height > 0 ? video.height / video.width : USUAL_SHAPE;
   const frameHeight = selected ? selected.frame.height / selected.frame.width : videoHeight;
@@ -159,7 +161,7 @@ export function FindByHolds({
   };
 
   const accept = () => {
-    takeOver();
+    freezeGrid();
     if (selected && canMark) {
       onAccept?.(lineUp, selected.atSeconds);
     }
@@ -263,33 +265,44 @@ export function FindByHolds({
         </View>
       )}
       {lights && video.uri !== null && (
-        <View style={styles.scan}>
-          {canMark && video.seconds > 0 && (
-            <TextAction
-              label={t('lights.open')}
-              testID="holds-scan"
-              onPress={() => {
-                accept();
-                if (selected) {
-                  lights.onScan(lineUp, selected.atSeconds, selected.frame);
-                  return;
-                }
-                const at = moment.current?.uri === video.uri ? moment.current.seconds : 0;
-                lights.onScan(lineUp, at);
-              }}
-            />
-          )}
-          {!isMarking && !canMark && (
-            <TextAction
-              label={t('lights.manual')}
-              onPress={() => {
-                takeOver();
-                lights.onScan(null, 0);
-              }}
-              testID="holds-map"
-            />
-          )}
-        </View>
+        <>
+          {!isMarking && !searching && <TitleResults />}
+          <View style={styles.scan}>
+            {canMark && video.seconds > 0 && (
+              <TextAction
+                label={t('lights.open')}
+                testID="holds-scan"
+                onPress={() => {
+                  accept();
+                  if (selected) {
+                    lights.onScan(lineUp, selected.atSeconds, selected.frame);
+                    return;
+                  }
+                  const at = moment.current?.uri === video.uri ? moment.current.seconds : 0;
+                  lights.onScan(lineUp, at);
+                }}
+              />
+            )}
+            {!isMarking && !canMark && (
+              <TextAction
+                label={t('lights.manual')}
+                onPress={() => {
+                  freezeGrid();
+                  lights.onScan(null, 0);
+                }}
+                testID="holds-map"
+              />
+            )}
+            {!isMarking &&
+              !searching &&
+              screenshot &&
+              (screenshot.busy ? (
+                <Text accessibilityLiveRegion="polite">{screenshot.label}</Text>
+              ) : (
+                <TextAction label={screenshot.label} onPress={screenshot.onPress} testID="read-screenshot" />
+              ))}
+          </View>
+        </>
       )}
       {isMarking ? (
         <>
@@ -333,7 +346,13 @@ const BOARD_WIDTH = 140;
 const NOT_YET: ReadonlySet<HoldStep> = new Set(['mark']);
 const styles = StyleSheet.create({
   page: { flex: 1, gap: spacing[2] },
-  scan: { alignItems: 'center' },
+  scan: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing[3],
+  },
   searching: { alignItems: 'center', justifyContent: 'center', minHeight: 112, gap: spacing[2] },
   steps: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing[4] },
   grow: { flex: 1 },

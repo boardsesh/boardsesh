@@ -1,6 +1,28 @@
+import { sameWall } from '../../lib/boards/shared-climb';
+import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
 import type { Archive } from '../../lib/attempts/use-archive';
 
 export type LightSource = { key: string } & ({ uri: string } | { archive: Archive; id: string });
+
+export function matchesDownload(before: LitHoldTarget, current: LitHoldTarget) {
+  const previous = before.rows === null ? before.wall : undefined;
+  const next = current.rows === null ? current.wall : undefined;
+  return (
+    before.generation === current.generation &&
+    sameWall(before.board.config, current.board.config) &&
+    previous?.uuid === next?.uuid &&
+    previous?.version === next?.version
+  );
+}
+
+export function sameSource(before: LightSource, current: LightSource) {
+  return (
+    before.key === current.key &&
+    ('uri' in before
+      ? 'uri' in current && before.uri === current.uri
+      : 'archive' in current && before.id === current.id && before.archive === current.archive)
+  );
+}
 
 export function canReadVideo(source: LightSource, signal: AbortSignal) {
   return !signal.aborted && (!('archive' in source) || source.archive.current());

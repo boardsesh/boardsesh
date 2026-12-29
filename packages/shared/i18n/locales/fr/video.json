@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "Lire une capture",
+    "videoName": "Nom dans la vidéo",
+    "screenshotName": "Nom sur la capture",
+    "noTitle": "Aucun nom sur cette capture ne correspond à un bloc.",
     "aligning": "Alignement de la board…",
     "byHand": "Aligner à la main",
     "open": "Scanner les LED",

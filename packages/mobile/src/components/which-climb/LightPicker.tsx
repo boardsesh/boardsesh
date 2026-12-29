@@ -20,6 +20,8 @@ import { View } from 'react-native';
 import { storyColors as colors } from '../story-player/story-palette';
 import { LightGrid } from './LightGrid';
 import { FrameSuggestions } from './FrameSuggestions';
+import { useFrameTitle } from './frame-title-context';
+import { TitleResults } from './FrameTitles';
 import { useLightFrame, type LightSource } from './use-light-frame';
 
 type RenderClimb = (item: ClimbItem) => ReactElement;
@@ -56,6 +58,7 @@ function SearchGrid({
       target={target}
       scan={scan}
       allowPair={!!history?.size}
+      manualDirection={partners !== null && side !== 'both'}
       suggestions={
         scan &&
         ((cells) => (
@@ -152,46 +155,56 @@ function Matches({
       clearTimeout(timer);
     };
   }, [target, ids, evidence, orientation, history]);
+  const caption = useFrameTitle();
   const matches = result?.history === history ? result?.matches : undefined;
   if (matches === undefined) {
     return <ActivityIndicator accessibilityLabel={t('share.loading')} />;
   }
   if (!matches?.length) {
-    if (matches && ids.length === 2) {
-      return <Text color={colors.secondaryLabel}>{t('lights.addThird')}</Text>;
-    }
-    return <Text color={colors.secondaryLabel}>{matches ? t('lights.noMatch') : t('lights.failed')}</Text>;
+    const empty = matches ? t('lights.noMatch') : t('lights.failed');
+    return (
+      <>
+        <TitleResults enabled={!!evidence} />
+        {!(evidence && caption?.title) && (
+          <Text color={colors.secondaryLabel}>{matches && ids.length === 2 ? t('lights.addThird') : empty}</Text>
+        )}
+      </>
+    );
   }
   function label(positions: number[]) {
     return positions.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ');
   }
   return (
     <>
-      {matches.map((match) => (
-        <View key={match.key}>
-          {history?.has(match.climb.uuid) && (
-            <Text variant="footnote" emphasized color={colors.accent}>
-              {history.get(match.climb.uuid)?.source === 'display' ? t('lights.displayed') : t('lights.logged')}
-            </Text>
-          )}
-          {match.exact && (
-            <Text variant="footnote" emphasized color={colors.accent}>
-              {t('lights.exact')}
-            </Text>
-          )}
-          {match.skippedIds.length > 0 && (
-            <Text variant="footnote" emphasized color={colors.secondaryLabel}>
-              {t('lights.skips', { holds: label(match.skippedIds) })}
-            </Text>
-          )}
-          {match.missingIds.length > 0 && (
-            <Text variant="footnote" emphasized color={colors.secondaryLabel}>
-              {t('lights.extras', { holds: label(match.missingIds) })}
-            </Text>
-          )}
-          {renderClimb(match)}
-        </View>
-      ))}
+      <TitleResults
+        rows={matches}
+        enabled={!!evidence}
+        renderRow={(match) => (
+          <View key={match.key}>
+            {history?.has(match.climb.uuid) && (
+              <Text variant="footnote" emphasized color={colors.accent}>
+                {history.get(match.climb.uuid)?.source === 'display' ? t('lights.displayed') : t('lights.logged')}
+              </Text>
+            )}
+            {match.exact && (
+              <Text variant="footnote" emphasized color={colors.accent}>
+                {t('lights.exact')}
+              </Text>
+            )}
+            {match.skippedIds.length > 0 && (
+              <Text variant="footnote" emphasized color={colors.secondaryLabel}>
+                {t('lights.skips', { holds: label(match.skippedIds) })}
+              </Text>
+            )}
+            {match.missingIds.length > 0 && (
+              <Text variant="footnote" emphasized color={colors.secondaryLabel}>
+                {t('lights.extras', { holds: label(match.missingIds) })}
+              </Text>
+            )}
+            {renderClimb(match)}
+          </View>
+        )}
+      />
     </>
   );
 }

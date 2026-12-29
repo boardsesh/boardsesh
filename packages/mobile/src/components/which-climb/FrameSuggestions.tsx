@@ -1,7 +1,7 @@
 import type { LightSignal } from '@boardsesh/active-holds';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { TitleResults } from './FrameTitles';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
 import { searchMoonFrame, type LitHoldTarget } from '../../lib/which-climb/lit-holds';
 import { readMoonFrame } from '../../lib/which-climb/moon-frame';
@@ -34,7 +34,7 @@ export function FrameSuggestions({
 }: Scan & { renderClimb: (item: ClimbItem) => ReactElement }) {
   const { t } = useTranslation('video');
   const scan = useMemo(() => ({ target, frame, lineUp, cells }), [target, frame, lineUp, cells]);
-  const [result, setResult] = useState<{ scan: Scan; matches: ClimbItem[] }>();
+  const [result, setResult] = useState<{ scan: Scan; matches: Awaited<ReturnType<typeof suggest>> }>();
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -55,16 +55,14 @@ export function FrameSuggestions({
     return <ActivityIndicator accessibilityLabel={t('share.loading')} />;
   }
   if (!result.matches.length) {
-    return null;
+    return <TitleResults />;
   }
   return (
     <>
       <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
         {t('lights.possible')}
       </Text>
-      {result.matches.map((match) => (
-        <View key={match.key}>{renderClimb(match)}</View>
-      ))}
+      <TitleResults rows={result.matches} renderRow={renderClimb} />
     </>
   );
 }

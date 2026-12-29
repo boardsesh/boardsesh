@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+  // Bundle the Latin recognizer so a first scan also works offline.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
   // The version expo-image-picker brings along.
   implementation 'androidx.activity:activity-ktx:1.11.0'
   testImplementation 'junit:junit:4.13.2'

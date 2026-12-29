@@ -1,7 +1,9 @@
 import ExpoModulesCore
 import Foundation
+import UIKit
 
 private let progressEvent = "onVideoIntakeProgress"
+private let frameWordsQueue = DispatchQueue(label: "com.boardsesh.video-intake.words", qos: .userInitiated)
 
 public final class VideoIntakeModule: Module {
     private var picker: VideoPicker?
@@ -16,6 +18,13 @@ public final class VideoIntakeModule: Module {
         Name("BoardseshVideoIntake")
 
         Events(progressEvent)
+
+        // The player and image manipulator both own upright image references.
+        // Do not open a second file or send a native error containing picture details.
+        AsyncFunction("readFrameWords") { (still: SharedRef<UIImage>) -> [String] in
+            guard let image = still.ref.cgImage else { return [] }
+            return (try? FrameWords.lines(image)) ?? []
+        }.runOnQueue(frameWordsQueue)
 
         OnCreate {
             _ = self.loads

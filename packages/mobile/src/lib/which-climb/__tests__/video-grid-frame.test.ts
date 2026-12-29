@@ -77,6 +77,35 @@ describe('choosing the clearest frame', () => {
   const homewall = { generation: 1, board: { config: { boardName: 'kilter', layoutId: 8 } } } as LitHoldTarget;
   const guess = { lineUp, score: 0.7, confident: true };
 
+  it('can read an opening title with no grid and keeps the thumbnail alive through recognition', async () => {
+    const title = { ...phone.still, release: vi.fn() };
+    phone.generate.mockResolvedValueOnce([title]);
+    phone.align.mockResolvedValue(null);
+    const pending = Promise.withResolvers<void>();
+    const inspect = vi.fn(() => pending.promise);
+    const signal = new AbortController().signal;
+    expect(await findBoardFrame(video, target, signal, undefined, false, inspect)).toBeNull();
+    expect(phone.generate.mock.calls[0][0]).toEqual([0]);
+    expect(inspect).toHaveBeenCalledExactlyOnceWith(title);
+    expect(phone.releasePlayer).toHaveBeenCalledOnce();
+    expect(title.release).not.toHaveBeenCalled();
+    pending.resolve();
+    await vi.waitFor(() => expect(title.release).toHaveBeenCalledOnce());
+  });
+
+  it('reads a pinned time and keeps the selected grid even when recognition fails', async () => {
+    const title = { ...phone.still, release: vi.fn() };
+    phone.generate.mockResolvedValueOnce([title]);
+    phone.align.mockResolvedValue(guess);
+    const inspect = vi.fn().mockRejectedValue(new Error('No reader'));
+    const best = await findBoardFrame(video, target, new AbortController().signal, 9, false, inspect);
+    expect(phone.generate.mock.calls.map(([[at]]) => at)).toEqual([9, 9]);
+    expect(title.release).toHaveBeenCalledOnce();
+    expect(best?.atSeconds).toBe(9);
+    expect(best?.frame.still).toBe(phone.still);
+    best?.frame.still.release();
+  });
+
   it('checks sharp moments first and stops at a confident lit grid, keeping its exact pixels and time', async () => {
     const stills = [0, 3.91, 12.72, 22.55, 3.91, 12.72].map((actualTime) => ({
       ...phone.still,

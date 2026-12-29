@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "Read screenshot",
+    "videoName": "Name in video",
+    "screenshotName": "Name in screenshot",
+    "noTitle": "No matching climb name in this screenshot.",
     "aligning": "Lining up the board…",
     "byHand": "Line up by hand",
     "open": "Scan lights",

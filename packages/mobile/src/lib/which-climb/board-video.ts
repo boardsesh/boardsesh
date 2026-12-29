@@ -3,7 +3,7 @@ import { autoLineUp } from './auto-line-up';
 import { isLinedUp, isSoundLineUp } from './board-line-up';
 import type { LitHoldTarget } from './lit-targets';
 import { confirmFrameLights, frameLights } from './frame-lights';
-import { readGridVideo, type ReadFrame, type VideoGridFrame } from './video-grid-frame';
+import { readGridVideo, type InspectTitle, type ReadFrame, type VideoGridFrame } from './video-grid-frame';
 
 export type BoardFrame = NonNullable<Awaited<ReturnType<typeof autoLineUp>>> & {
   frame: VideoGridFrame;
@@ -108,6 +108,7 @@ export async function findBoardFrame(
   signal: AbortSignal,
   pinned?: number,
   allowPair = false,
+  inspect?: InspectTitle,
 ): Promise<BoardFrame | null> {
   if (signal.aborted || (pinned !== undefined && (!Number.isFinite(pinned) || pinned < 0))) {
     return null;
@@ -116,71 +117,75 @@ export async function findBoardFrame(
   let bestLights = 0;
   const releaseBest = () => best?.frame.still.release();
   try {
-    return await readGridVideo(uri, async (end, read) => {
-      const ordered = await sharpestFirst(moments(end, pinned), read, signal);
-      const { boardName, layoutId } = target.board.config;
-      const readings: LightMoment[] | undefined =
-        ordered.length >= 3 && boardName === 'kilter' && layoutId === 8 ? [] : undefined;
-      for (const atSeconds of ordered) {
-        if (signal.aborted) {
-          break;
-        }
-        let frame: VideoGridFrame | undefined;
-        try {
-          frame = await read(atSeconds);
+    return await readGridVideo(
+      uri,
+      async (end, read) => {
+        const ordered = await sharpestFirst(moments(end, pinned), read, signal);
+        const { boardName, layoutId } = target.board.config;
+        const readings: LightMoment[] | undefined =
+          ordered.length >= 3 && boardName === 'kilter' && layoutId === 8 ? [] : undefined;
+        for (const atSeconds of ordered) {
           if (signal.aborted) {
             break;
           }
-          const guess = await autoLineUp(frame, target, signal);
-          if (signal.aborted) {
-            break;
-          }
-          if (!guess || !Number.isFinite(guess.score) || !isLinedUp(guess.lineUp) || !isSoundLineUp(guess.lineUp)) {
-            continue;
-          }
-          // A lower-ranked Homewall frame can still confirm an obscured light.
-          const canConfirm = readings && !(best?.confident && bestLights >= 3);
-          if (!canConfirm && best && !preferMoment(guess, 4, best, bestLights)) {
-            continue;
-          }
-          // iOS can land on an adjacent frame. Never adjust a scrubbed time.
-          const actual = frame.still.actualTime;
-          const useActualTime = pinned === undefined && Number.isFinite(actual) && actual >= 0 && actual <= end;
-          const decodedAt = useActualTime ? actual : atSeconds;
-          let lights = 0;
-          if (ordered.length > 1) {
-            lights = visibleLights(frame, target, guess.lineUp, allowPair, decodedAt, readings);
-            // Let a scrub or Back queued during scoring cancel navigation.
-            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          let frame: VideoGridFrame | undefined;
+          try {
+            frame = await read(atSeconds);
             if (signal.aborted) {
               break;
             }
-          }
-          if (!best || preferMoment(guess, lights, best, bestLights)) {
-            releaseBest();
-            best = { ...guess, frame, atSeconds: decodedAt };
-            bestLights = lights;
-            if (best.confident && lights === 4) {
+            const guess = await autoLineUp(frame, target, signal);
+            if (signal.aborted) {
               break;
             }
-          }
-        } catch {
-          // A single unreadable frame needn't rule out the whole recording.
-        } finally {
-          if (frame && frame !== best?.frame) {
-            frame.still.release();
+            if (!guess || !Number.isFinite(guess.score) || !isLinedUp(guess.lineUp) || !isSoundLineUp(guess.lineUp)) {
+              continue;
+            }
+            // A lower-ranked Homewall frame can still confirm an obscured light.
+            const canConfirm = readings && !(best?.confident && bestLights >= 3);
+            if (!canConfirm && best && !preferMoment(guess, 4, best, bestLights)) {
+              continue;
+            }
+            // iOS can land on an adjacent frame. Never adjust a scrubbed time.
+            const actual = frame.still.actualTime;
+            const useActualTime = pinned === undefined && Number.isFinite(actual) && actual >= 0 && actual <= end;
+            const decodedAt = useActualTime ? actual : atSeconds;
+            let lights = 0;
+            if (ordered.length > 1) {
+              lights = visibleLights(frame, target, guess.lineUp, allowPair, decodedAt, readings);
+              // Let a scrub or Back queued during scoring cancel navigation.
+              await new Promise<void>((resolve) => setTimeout(resolve, 0));
+              if (signal.aborted) {
+                break;
+              }
+            }
+            if (!best || preferMoment(guess, lights, best, bestLights)) {
+              releaseBest();
+              best = { ...guess, frame, atSeconds: decodedAt };
+              bestLights = lights;
+              if (best.confident && lights === 4) {
+                break;
+              }
+            }
+          } catch {
+            // A single unreadable frame needn't rule out the whole recording.
+          } finally {
+            if (frame && frame !== best?.frame) {
+              frame.still.release();
+            }
           }
         }
-      }
-      if (signal.aborted) {
-        releaseBest();
-        best = null;
-      }
-      if (best && !best.confident && readings && readings.length >= 3) {
-        confirmFrameLights(best.frame, best.atSeconds, readings);
-      }
-      return best;
-    });
+        if (signal.aborted) {
+          releaseBest();
+          best = null;
+        }
+        if (best && !best.confident && readings && readings.length >= 3) {
+          confirmFrameLights(best.frame, best.atSeconds, readings);
+        }
+        return best;
+      },
+      inspect && { atSeconds: pinned ?? 0, inspect, signal },
+    );
   } catch {
     // Releasing the native player can itself fail on a disappearing library file.
     releaseBest();

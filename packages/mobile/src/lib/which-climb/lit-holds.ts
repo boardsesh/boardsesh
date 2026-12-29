@@ -15,6 +15,7 @@ import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
 import { mergeLitSides } from './lit-sides';
 import type { LitHistory } from './lit-history';
 import { supportsMoonFrame } from './moon-frame';
+import { titleEnds, titlePhrases, titleScore } from './title-phrases';
 import { isCurrentWall, localCatalogue, litMirrorMap, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
 
@@ -82,6 +83,20 @@ export async function searchMoonFrame(target: LitHoldTarget, frame: FrameRanking
   return matches.map(({ kind, board, key, climb }) => ({ kind, board, key, climb }));
 }
 
+/** A visible name is a suggestion, never a claim about marks or direction. */
+export async function searchFrameTitle(target: LitHoldTarget, lines: readonly string[]) {
+  const phrases = titlePhrases(lines);
+  if (!phrases.length) {
+    return null;
+  }
+  const [match] = await searchPositions(target, [], undefined, 'filmed', undefined, undefined, phrases);
+  if (!match) {
+    return null;
+  }
+  const { kind, board, key, climb } = match;
+  return { kind, board, key, climb };
+}
+
 async function searchPositions(
   target: LitHoldTarget,
   holdIds: readonly number[],
@@ -89,6 +104,7 @@ async function searchPositions(
   side: LitOrientation,
   history: LitHistory | undefined,
   frame?: FrameRanking,
+  phrases?: ReturnType<typeof titlePhrases>,
 ): Promise<LitHoldMatch[]> {
   const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
@@ -96,7 +112,7 @@ async function searchPositions(
   const selected = new Set(holdIds);
   const pair = selected.size === 2 && !!history?.size;
   if (
-    (!frame && !pair && selected.size < 3) ||
+    (!phrases && !frame && !pair && selected.size < 3) ||
     [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))
   ) {
     return [];
@@ -150,7 +166,7 @@ async function searchPositions(
         marked,
         installed,
         roles,
-        { boardName, angleBound, frame },
+        { boardName, angleBound, frame, title: phrases && titleEnds(phrases) },
         lights,
         shortlist,
       );
@@ -159,6 +175,18 @@ async function searchPositions(
     // Include the normal top five in the ranking even if the climber logged another climb.
     // A pair alone must never reach the unrestricted query.
     const regular = pair ? [] : await candidates();
+    if (phrases) {
+      let best: LitCandidate | undefined;
+      let highest = 0;
+      for (const candidate of regular) {
+        const score = titleScore(phrases, candidate.name ?? '');
+        if (score > highest) {
+          best = candidate;
+          highest = score;
+        }
+      }
+      return best ? [best] : [];
+    }
     if (!bonuses || !catalogue?.isCurrent()) {
       return regular;
     }
@@ -183,7 +211,7 @@ async function searchPositions(
   }
   const candidates = mergeLitSides(asFilmed, mirrored);
   const matches: LitHoldMatch[] = [];
-  for (const { uuid, frames, setAngle, reflected } of candidates) {
+  for (const { uuid, frames, setAngle, reflected, name } of candidates) {
     if (!catalogue.isCurrent()) {
       return [];
     }
@@ -192,7 +220,7 @@ async function searchPositions(
     const matchAngle = angleBound || boardName === 'spray' ? (setAngle ?? angle) : angle;
     const climb = await getClimbLocal(db, { boardName, layoutId, angle: matchAngle, climbUuid: uuid, viewerId });
     // A sync may change the climb between the ranking and detail reads.
-    if (!climb || climb.frames !== frames || climb.is_draft || climb.is_hidden) {
+    if (!climb || climb.frames !== frames || climb.is_draft || climb.is_hidden || (phrases && climb.name !== name)) {
       continue;
     }
     const catalogueIds = parseClimbFrameHoldIds(frames);

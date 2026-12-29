@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "Leer captura",
+    "videoName": "Nombre en el vídeo",
+    "screenshotName": "Nombre en la captura",
+    "noTitle": "Ningún nombre de la captura coincide con un bloque.",
     "aligning": "Alineando el plafón…",
     "byHand": "Alinear a mano",
     "open": "Escanear luces",

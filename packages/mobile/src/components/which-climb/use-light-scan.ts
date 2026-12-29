@@ -8,16 +8,7 @@ import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import type { LightSource } from './use-light-frame';
 
-function matchesDownload(before: LitHoldTarget, current: LitHoldTarget) {
-  const previous = before.rows === null ? before.wall : undefined;
-  const next = current.rows === null ? current.wall : undefined;
-  return (
-    before.generation === current.generation &&
-    sameWall(before.board.config, current.board.config) &&
-    previous?.uuid === next?.uuid &&
-    previous?.version === next?.version
-  );
-}
+import { matchesDownload, sameSource } from './light-video';
 
 type Scan = {
   source: LightSource;
@@ -30,15 +21,6 @@ type Scan = {
 
 /** A grid this climber explicitly chose to use. Never retain a video still with the draft. */
 type Accepted = Pick<Scan, 'source' | 'target'> & { lineUp: LineUp };
-
-function sameSource(before: LightSource, current: LightSource) {
-  return (
-    before.key === current.key &&
-    ('uri' in before
-      ? 'uri' in current && before.uri === current.uri
-      : 'archive' in current && before.id === current.id && before.archive === current.archive)
-  );
-}
 
 /** This choice and any pending angle belong to exactly one recording, account and downloaded wall. */
 export function useLightScan(

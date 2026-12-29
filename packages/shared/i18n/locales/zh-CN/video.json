@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "识别截图",
+    "videoName": "视频中的线路名",
+    "screenshotName": "截图中的线路名",
+    "noTitle": "截图中没有匹配的线路名。",
     "aligning": "正在对齐训练板…",
     "byHand": "手动对齐",
     "open": "扫描灯光",

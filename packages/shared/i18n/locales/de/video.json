@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "Screenshot lesen",
+    "videoName": "Name im Video",
+    "screenshotName": "Name im Screenshot",
+    "noTitle": "Kein passender Bouldername im Screenshot.",
     "aligning": "Board wird ausgerichtet…",
     "byHand": "Von Hand ausrichten",
     "open": "LEDs scannen",

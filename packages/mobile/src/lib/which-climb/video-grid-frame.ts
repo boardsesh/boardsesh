@@ -97,14 +97,42 @@ async function decodeFrame(player: VideoPlayer, atSeconds: number, size: number)
 
 export type ReadFrame = (atSeconds: number, preview?: boolean) => Promise<VideoGridFrame>;
 type ReadFrames<Result> = (end: number, read: ReadFrame) => Promise<Result>;
+export type InspectTitle = (still: VideoThumbnail) => Promise<void>;
+
+// A sharp board can occur well after an opening title. Share the player's
+// local lease, but never replace the winning grid or wait for OCR to finish.
+async function openingTitle(player: VideoPlayer, atSeconds: number, inspect: InspectTitle, signal: AbortSignal) {
+  if (signal.aborted) {
+    return;
+  }
+  const [still] = await player.generateThumbnailsAsync([atSeconds], {
+    maxWidth: LONGEST_SIDE,
+    maxHeight: LONGEST_SIDE,
+  });
+  if (!still) {
+    return;
+  }
+  if (signal.aborted || !still.width || !still.height || Math.max(still.width, still.height) > LONGEST_SIDE) {
+    still.release();
+    return;
+  }
+  void Promise.resolve()
+    .then(() => (signal.aborted ? undefined : inspect(still)))
+    .finally(() => still.release())
+    .catch(() => undefined);
+}
 
 /** Share one local player for the entire search. The caller releases each successfully decoded frame. */
-export async function readGridVideo<Result>(uri: string, use: ReadFrames<Result>) {
+export async function readGridVideo<Result>(
+  uri: string,
+  use: ReadFrames<Result>,
+  title?: { atSeconds: number; inspect: InspectTitle; signal: AbortSignal },
+) {
   if (!localVideo(uri)) {
     throw new Error('Expected a local video.');
   }
   try {
-    return await openForStill(uri, (player) => {
+    return await openForStill(uri, async (player) => {
       // Photos metadata and the actual movie length can differ.
       const seconds = player.duration;
       if (!Number.isFinite(seconds) || seconds <= 0) {
@@ -112,6 +140,9 @@ export async function readGridVideo<Result>(uri: string, use: ReadFrames<Result>
       }
       // At exactly the duration the player may already be past the last frame.
       const end = Math.max(0, seconds - 1 / 30);
+      if (title) {
+        await openingTitle(player, Math.min(end, title.atSeconds), title.inspect, title.signal).catch(() => undefined);
+      }
       return use(end, (at, preview) => decodeFrame(player, Math.min(at, end), preview ? 192 : LONGEST_SIDE));
     });
   } catch {

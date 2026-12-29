@@ -1,5 +1,9 @@
 {
   "lights": {
+    "pickScreenshot": "Leggi screenshot",
+    "videoName": "Nome nel video",
+    "screenshotName": "Nome nello screenshot",
+    "noTitle": "Nessun nome nello screenshot corrisponde a un blocco.",
     "aligning": "Allineamento del pannello…",
     "byHand": "Allinea a mano",
     "open": "Scansiona i LED",

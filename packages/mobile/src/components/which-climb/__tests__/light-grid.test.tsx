@@ -9,6 +9,7 @@ import type { LitHoldTarget } from '../../../lib/which-climb/lit-targets';
 import { scanLineUp } from '../../../lib/which-climb/scan-line-up';
 import type { VideoGridFrame } from '../../../lib/which-climb/video-grid-frame';
 import type { BoardOverVideoProps } from '../holds/BoardOverVideo';
+import { FrameTitleContext, type Caption } from '../frame-title-context';
 import { LightGrid } from '../LightGrid';
 
 const app = vi.hoisted(() => ({ grid: null as BoardOverVideoProps | null, imageStyle: undefined as unknown }));
@@ -77,7 +78,7 @@ function mini(ids: number[]): LitHoldTarget {
   };
 }
 
-function scan(ids: number[], emitters: number[], offset = 0, allowPair = false) {
+function scan(ids: number[], emitters: number[], offset = 0, allowPair = false, caption: Caption | null = null) {
   const width = 440;
   const height = 780;
   const data = new Uint8ClampedArray(width * height * 4).fill(100);
@@ -94,25 +95,61 @@ function scan(ids: number[], emitters: number[], offset = 0, allowPair = false) 
   ];
   const lineUp: LineUp = { board: corners, frame: corners.map(([x, y]) => [x / width, (y + 180) / width]) };
   const target = mini(ids);
-  const show = (allowed: boolean) => (
-    <LightGrid
-      target={target}
-      scan={{ lineUp, frame }}
-      allowPair={allowed}
-      suggestions={() => <p>Frame suggestions</p>}
-    >
-      {(selected, evidence) => (
-        <p data-testid="mode" data-mode={evidence ? 'scan' : 'manual'}>
-          {selected.join(',')}
-        </p>
-      )}
-    </LightGrid>
+  const show = (allowed: boolean, manual = false) => (
+    <FrameTitleContext.Provider value={caption}>
+      <LightGrid
+        manualDirection={manual}
+        target={target}
+        scan={{ lineUp, frame }}
+        allowPair={allowed}
+        suggestions={() => <p>Frame suggestions</p>}
+      >
+        {(selected, evidence) => (
+          <p data-testid="mode" data-mode={evidence ? 'scan' : 'manual'}>
+            {selected.join(',')}
+          </p>
+        )}
+      </LightGrid>
+    </FrameTitleContext.Provider>
   );
   const view = render(show(allowPair));
-  return { lineUp, changeHistory: (allowed: boolean) => view.rerender(show(allowed)) };
+  return {
+    lineUp,
+    chooseDirection: (manual: boolean) => view.rerender(show(allowPair, manual)),
+    changeHistory: (allowed: boolean) => view.rerender(show(allowed)),
+  };
 }
 
 const tap = (id: number) => act(() => app.grid!.onHold(id));
+
+const reader = () => ({ pick: vi.fn(), inspect: vi.fn(), clear: vi.fn(), renderClimb: vi.fn() });
+
+it('brings screenshot matching back when undo removes the direction controls', () => {
+  const caption = reader();
+  const editor = scan([1, 13, 25, 122], [], 0, false, caption);
+  const action = () => screen.queryByText('Read screenshot');
+  expect(action()).toBeTruthy();
+  tap(1);
+  tap(13);
+  tap(25);
+  editor.chooseDirection(true);
+  expect(action()).toBeNull();
+  for (let count = 0; count < 3; count++) {
+    fireEvent.click(screen.getByText('Undo'));
+  }
+  fireEvent.click(screen.getByText('Read screenshot'));
+  expect(caption.pick).toHaveBeenCalledOnce();
+});
+
+it('keeps manual directions and dim scans separate from title matching', () => {
+  const editor = scan([1, 13, 25, 122], [1, 25, 122], 0, false, reader());
+  editor.chooseDirection(true);
+  expect(screen.queryByText('Read screenshot')).toBeNull();
+  editor.chooseDirection(false);
+  expect(screen.getByText('Read screenshot')).toBeTruthy();
+  fireEvent.click(screen.getByText('Look for dim lights'));
+  expect(screen.queryByText('Read screenshot')).toBeNull();
+});
 
 it('suggests only on untouched empty scans and restores suggestions after undo', () => {
   scan(
