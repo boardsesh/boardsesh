@@ -25,7 +25,7 @@ import {
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
-import { refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
+import { refuseUnverifiedCredential, refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
 import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
@@ -421,6 +421,12 @@ export const smartPlaylist = async (
     await applyRateLimit(ctx, 120, 'playlist-climbs-view');
     refuseUnverifiedPersonalFilters(ctx, view);
   }
+  // Only the owner may read these, and everyone else is answered an empty list
+  // below. An owner whose sign-in expired must not be told theirs is empty.
+  const { type } = parsedInput;
+  if (type === 'CREATED_CLIMBS' || isClimbLaterPlaylistType(type) || isRecommendationType(type)) {
+    refuseUnverifiedCredential(ctx);
+  }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
   const page = input.page ?? 0;
@@ -569,10 +575,7 @@ export const smartPlaylist = async (
       pageSize,
       viewerUserId,
     );
-    return viewResult(
-      { type: input.type, userId: input.userId, userName: owner.userName, userAvatar: owner.userAvatar },
-      viewPage,
-    );
+    return viewResult({ type: input.type, userId: input.userId, ...owner }, viewPage);
   }
 
   const [pageRefs, totalCount] = await Promise.all([
@@ -584,13 +587,7 @@ export const smartPlaylist = async (
   const climbs = await hydrateClimbsByRefs(pageRefs, { viewerUserId });
 
   return {
-    meta: {
-      type: input.type,
-      userId: input.userId,
-      userName: owner.userName,
-      userAvatar: owner.userAvatar,
-      climbCount: totalCount,
-    },
+    meta: { type: input.type, userId: input.userId, ...owner, climbCount: totalCount },
     climbs,
     totalCount,
     hasMore: (page + 1) * pageSize < totalCount,

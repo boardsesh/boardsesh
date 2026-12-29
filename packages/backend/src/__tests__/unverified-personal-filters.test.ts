@@ -31,6 +31,7 @@ const SMART_INPUT = {
   activeLayoutId: LAYOUT_ID,
   activeSizeId: 1,
 };
+const SETTERS = 'query ($input: PlaylistSettersInput!) { result: playlistSetters(input: $input) { username } }';
 
 type Bearer = 'valid' | 'expired' | 'none';
 
@@ -172,6 +173,28 @@ describe('personal climb filters sent with a bearer that no longer verifies', ()
       status: 200,
       codes: undefined,
     });
+  });
+
+  // Only their owner may read these, so anyone else is answered an empty list.
+  // An owner whose bearer expired is not anyone else: "empty" would be untrue.
+  const OWNER_ONLY_LISTS = ['CLIMB_LATER', 'LIKED_CLIMBS', 'CREATED_CLIMBS', 'RECOMMENDED_AT_LEVEL'];
+
+  it.each(OWNER_ONLY_LISTS)('refuses %s, a list only its owner may read', async (type) => {
+    expect(await request('expired', SMART, { type, userId: VIEWER })).toMatchObject(REFUSED);
+    expect(await request('valid', SMART, { type, userId: VIEWER })).toMatchObject({ status: 200, codes: undefined });
+    expect(await request('none', SMART, { type, userId: VIEWER })).toMatchObject({ status: 200, uuids: [] });
+  });
+
+  it('refuses the setter picker of an owner-only list, and only of that', async () => {
+    const setters = (smartType: string) => ({ smartType, userId: VIEWER });
+    expect(await request('expired', SETTERS, setters('CLIMB_LATER'))).toMatchObject(REFUSED);
+    expect(await request('none', SETTERS, setters('CLIMB_LATER'))).toMatchObject({ status: 200, codes: undefined });
+    expect(await request('expired', SETTERS, setters('PROJECTS'))).toMatchObject({ status: 200, codes: undefined });
+  });
+
+  it('still answers a public logbook list anonymously', async () => {
+    const input = { type: 'PROJECTS', userId: VIEWER };
+    expect(await request('expired', SMART, input)).toMatchObject({ status: 200, codes: undefined });
   });
 
   it('leaves a caller who sent no credential on the anonymous list', async () => {
