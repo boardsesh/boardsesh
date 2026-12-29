@@ -1,116 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First: it stands in for the phone's files, also in `import-job`.
-import { aPhone, copies, filmed, linking, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
-import { shareWork, type KeeperState, type NativeWork } from '../../../background-work/share-work';
+import { copies, filmed, linking, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
+import { anAndroid, stopAndroids, stopLater } from './pipeline-android';
 import { startImport, stopImport } from '../../import-job';
-import { importJob, isImportBusy, subscribeImport, type IntakeProgress } from '../../import-job-state';
+import { FIRST_BYTES_MS, importJob, type IntakeProgress } from '../../import-job-state';
 import { mostCopies } from '../../link-picked';
-import {
-  ASK_AGAIN_MS,
-  BEAT_MS,
-  FIRST_BYTES_MS,
-  HUNG_MS,
-  MOST_ASKED_AGAIN,
-  SECOND_TRY_MS,
-  keepImporting,
-} from '../keep-importing';
-import type { PipelinePorts } from '../ports';
+import { ASK_AGAIN_MS, BEAT_MS, HUNG_MS, MOST_ASKED_AGAIN, SECOND_TRY_MS, keepImporting } from '../keep-importing';
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
 
-/** Android's side by hand. `service` is the foreground service, and nothing else keeps the app running. */
-function fakeAndroid() {
-  let service: KeeperState = 'none';
-  let expire: Parameters<NativeWork['onExpired']>[0] = () => {};
-  let answers: (() => void)[] = [];
-  const phone = { says: 'yes' as 'yes' | 'no' | 'later', isAvailable: true };
-  const native = {
-    isAvailable: vi.fn(() => phone.isAvailable),
-    begin: vi.fn<NativeWork['begin']>(
-      () =>
-        new Promise((resolve) => {
-          const answer = () => {
-            service = phone.says === 'yes' ? 'running' : 'none';
-            resolve(phone.says === 'yes');
-          };
-          if (phone.says === 'later') {
-            answers.push(answer);
-          } else {
-            answer();
-          }
-        }),
-    ),
-    update: vi.fn<NativeWork['update']>(),
-    end: vi.fn<NativeWork['end']>(() => {
-      service = 'none';
-    }),
-    keeperOf: (mode) => (mode === 'local' ? service : 'none'),
-    onKeeperChange: () => () => {},
-    retry: () => {},
-    onExpiring: () => () => {},
-    onExpired: (listener) => {
-      expire = listener;
-      return () => {};
-    },
-    onAction: () => () => {},
-  } satisfies NativeWork;
-  return {
-    native,
-    phone,
-    isServiceRunning: () => service === 'running',
-    answer: async (says: 'yes' | 'no') => {
-      phone.says = says;
-      const waiting = answers;
-      answers = [];
-      waiting.forEach((settleOne) => settleOne());
-      await settle();
-    },
-    /** Six hours are up, or nothing was heard for ten minutes. */
-    timeOut: async (reason: 'system' | 'user' = 'system') => {
-      service = 'none';
-      expire(reason);
-      await settle();
-    },
-  };
-}
-
-const stops: (() => void)[] = [];
-/** The real pipeline, its copies and the real card, over Android's side by hand. */
-async function anAndroid(over: Partial<PipelinePorts> = {}) {
-  const world = await aPhone(over);
-  const android = fakeAndroid();
-  const app = { isFront: true, listeners: new Set<() => void>() };
-  const work = shareWork(android.native).source('import');
-  const stop = keepImporting({
-    work,
-    run: { now: world.pipeline.snapshot, subscribe: world.pipeline.subscribe },
-    copies: { now: world.pipeline.copies, isBusy: isImportBusy, subscribe: subscribeImport },
-    app: {
-      isFront: () => app.isFront,
-      subscribe: (listener) => {
-        app.listeners.add(listener);
-        return () => app.listeners.delete(listener);
-      },
-    },
-    words: ({ done, total }) => ({ title: `Importing ${total} videos`, subtitle: `${done} of ${total}` }),
-    channel: () => 'In progress',
-  });
-  stops.push(stop);
-  return {
-    ...world,
-    ...android,
-    work,
-    stop,
-    go: async (to: 'away' | 'back') => {
-      app.isFront = to === 'back';
-      app.listeners.forEach((listener) => listener());
-      await settle();
-    },
-  };
-}
 /** In the middle of copying `count` videos, with the service running. */
 async function copying(count: number) {
   const world = await anAndroid();
@@ -125,7 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: filmed + 60 * minute });
 });
 afterEach(() => {
-  stops.splice(0).forEach((stop) => stop());
+  stopAndroids();
   stopImport();
   vi.useRealTimers();
 });
@@ -432,11 +333,10 @@ describe('signs of life', () => {
 
   it('go on while a video from the cloud has no byte yet, but not for ever', async () => {
     const update = await loading(null);
-    await vi.advanceTimersByTimeAsync(30 * minute);
-    expect(update).toHaveBeenCalledTimes(30);
-    await vi.advanceTimersByTimeAsync(FIRST_BYTES_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_BYTES_MS - 1);
+    expect(update).toHaveBeenCalledTimes(FIRST_BYTES_MS / BEAT_MS - 1);
     update.mockClear();
-    await vi.advanceTimersByTimeAsync(10 * minute);
+    await vi.advanceTimersByTimeAsync(30 * minute);
     expect(update).not.toHaveBeenCalled();
   });
 });
@@ -484,7 +384,7 @@ describe('copies that wait for the review', () => {
       words: () => ({ title: '', subtitle: '' }),
       channel: () => '',
     });
-    stops.push(stop);
+    stopLater(stop);
     await world.pipeline.start(picks(intake));
     await settle();
     expect(world.isServiceRunning()).toBe(true);

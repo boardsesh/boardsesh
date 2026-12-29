@@ -115,6 +115,10 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
     load: (index) => native.load(job, items[index].index),
+    // An iPhone says itself when a video doesn't come. Android's providers can stay silent for ever.
+    ...(Platform.OS === 'android'
+      ? { cancel: (index: number) => void native.cancel(job, items[index].index).catch(() => {}) }
+      : {}),
     onProgress: (listener) => {
       const places = new Map(items.map(({ index }, place) => [index, place]));
       const listening = native.addProgressListener(({ job: from, index, fraction, bytes }) => {

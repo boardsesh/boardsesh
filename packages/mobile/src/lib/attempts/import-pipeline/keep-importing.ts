@@ -5,7 +5,7 @@
 // service it goes on for as long as the app is open. Android only: `use-keep-importing.ts` says when this runs.
 
 import { YOUR_VIDEOS_URL, type WorkHandle, type WorkWords } from '../../background-work/share-work';
-import type { ImportJob } from '../import-job-state';
+import { FIRST_BYTES_MS, type ImportJob } from '../import-job-state';
 import { countOf, isWorking, type ImportRun } from './state';
 
 export type KeepImportingIO = {
@@ -29,17 +29,16 @@ export type KeepImportingIO = {
 export const BEAT_MS = 60_000;
 /** Nothing came further for this long: no more signs of life, so that a copy that hangs doesn't hold the service. */
 export const HUNG_MS = 3 * 60_000;
-/**
- * The same for a video that is on its way without a byte yet. One from the cloud can come down as a whole before the
- * phone hands over the first, and says nothing meanwhile. Nothing else ends an opening that never answers.
- */
-export const FIRST_BYTES_MS = 60 * 60_000;
 /** After Android took the service away or said no: how often it is asked again while videos come in, in front. */
 export const ASK_AGAIN_MS = 60_000;
 export const MOST_ASKED_AGAIN = 3;
 /** The picker has only just closed when the copies start, and Android may not count the app as in front yet. */
 export const SECOND_TRY_MS = 1_500;
 
+/**
+ * A video from the cloud can come down as a whole before the phone hands over the first byte, and says nothing
+ * meanwhile. It gets longer than `HUNG_MS`, and then the import gives up on it (`import-job.ts`).
+ */
 const awaitsFirstBytes = (job: ImportJob | null) =>
   job?.slots.some(({ state, received, fraction }) => state === 'loading' && !received && !fraction) ?? false;
 
@@ -84,7 +83,10 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
     const slots = isCopying(run) ? (copies.now()?.slots ?? []) : [];
     const arriving = slots.reduce((sum, { state, fraction }) => sum + (state === 'loading' ? (fraction ?? 0) : 0), 0);
     const fraction = counts.total ? Math.min(1, (counts.done + arriving) / counts.total) : 0;
-    const progress = slots.map(({ index, state, received, fraction: part }) => [index, state, received, part]);
+    // Only what came in. One video after another that never opens is no sign of life.
+    const progress = slots.flatMap(({ index, state, received, fraction: part }) =>
+      state === 'loading' && (received || part) ? [[index, received, part]] : [],
+    );
     return { card: { fraction, ...words(counts) }, moved: JSON.stringify([run.phase, run.progress, progress]) };
   };
   /** Whether anything came further since the last look. */
