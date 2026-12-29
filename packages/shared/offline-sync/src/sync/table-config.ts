@@ -1,5 +1,8 @@
 import { TABLE_INVALIDATE_KEYS, type InvalidateKeys } from './invalidate-keys';
 
+/** Rows per sync page, for the table pulls and the tombstone stream alike. */
+export const PAGE_LIMIT = 500;
+
 export type TableSyncConfig = {
   queryName: string;
   operationKey: string;

@@ -26,6 +26,8 @@ import { getLocalUserId } from '../sync/local-user-owner';
 
 import { advanceWipeEpoch, getWipeEpoch, resetWipeEpochsForTests } from './wipe-epochs';
 export { getWipeEpoch, getAccountWipeEpoch } from './wipe-epochs';
+import { endHoldForSignOut, isBackgrounded, notifyTeardown, resetBackgroundGuardForTests } from './background-guard';
+export { isBackgrounded, onTeardown, setBackgrounded, shouldYield } from './background-guard';
 
 // Module-level singletons (drain flag, sign-out guard, wipe epoch): correct as
 // long as exactly one app runtime consumes this package per JS context — the
@@ -105,47 +107,13 @@ export function hasPurgeLanded(token: PurgeToken, namespace?: string): boolean {
   return (token.namespaces.get(namespace) ?? 0) !== (_purgeEpochs.get(namespace) ?? 0);
 }
 
-/**
- * Fired the instant a teardown transition happens — sign-out starts, a local
- * purge bumps the epoch, or the app goes to background.
- *
- * Everything else in the engine POLLS the three guards below across its awaits,
- * which is enough for a loop that keeps reaching one. A single native artifact
- * download does not: it can sit for minutes inside one `await` with no progress
- * event to poll from (a stalled connection sends nothing), so the transfer would
- * keep running over a metered link long after the cycle was torn down. Those
- * callers subscribe instead of polling. Listeners must never throw and must
- * never assume they run once — a listener that reads the guards itself gets the
- * truth regardless of which transition woke it.
- */
-const teardownListeners = new Set<() => void>();
-
-export function onTeardown(listener: () => void): () => void {
-  teardownListeners.add(listener);
-  return () => {
-    teardownListeners.delete(listener);
-  };
-}
-
-function notifyTeardown(): void {
-  // Snapshot first: a listener that unsubscribes itself must not mutate the set
-  // being iterated.
-  for (const listener of [...teardownListeners]) {
-    try {
-      listener();
-    } catch {
-      // A broken listener must never stop sign-out, a purge, or backgrounding.
-    }
-  }
-}
-
 export function setSigningOut(value: boolean): void {
   if (value && !_isSigningOut) {
     advanceWipeEpoch('account');
   }
   _isSigningOut = value;
   if (value) {
-    notifyTeardown();
+    endHoldForSignOut();
   }
 }
 
@@ -266,21 +234,6 @@ export function beginGlobalPurge(reason: 'account' | 'compaction' = 'account'): 
 // clearUserData resurrects data the next signed-in account could briefly see.
 export function isSigningOut(): boolean {
   return _isSigningOut;
-}
-
-// Backgrounding guard (Sentry BOARDSESH-AN), same shape as the sign-out guard above.
-let _isBackgrounded = false;
-
-export function setBackgrounded(value: boolean): void {
-  const wasBackgrounded = _isBackgrounded;
-  _isBackgrounded = value;
-  if (value && !wasBackgrounded) {
-    notifyTeardown();
-  }
-}
-
-export function isBackgrounded(): boolean {
-  return _isBackgrounded;
 }
 
 // Bounded exponential backoff between drain attempts within a single cycle
@@ -546,7 +499,8 @@ export async function drainMutationQueue(
   if (_isSigningOut) {
     return;
   }
-  if (_isBackgrounded) {
+  // Raw, not `shouldYield`: a background hold lets a download run, never the outbox.
+  if (isBackgrounded()) {
     return;
   }
   if (_isDraining) {
@@ -580,7 +534,7 @@ export async function drainMutationQueue(
   // switch would post the old user's writes into the new user's account.
   const startEpoch = getWipeEpoch();
   const canContinue = () =>
-    !_isSigningOut && !_isBackgrounded && getWipeEpoch() === startEpoch && options.isAccountCurrent?.() !== false;
+    !_isSigningOut && !isBackgrounded() && getWipeEpoch() === startEpoch && options.isAccountCurrent?.() !== false;
   // Guard each request, including a schema fallback inside processMutation.
   const send: GraphQLFetch = (...args) => {
     if (!canContinue()) {
@@ -901,7 +855,7 @@ export function isDraining(): boolean {
 export function __resetDrainerStateForTests(): void {
   _isDraining = false;
   _isSigningOut = false;
-  _isBackgrounded = false;
+  resetBackgroundGuardForTests();
   // Epoch checks are relative (capture-then-compare), so a residual value is
   // technically harmless — reset anyway so no test inherits another's wipes.
   resetWipeEpochsForTests();
@@ -909,6 +863,5 @@ export function __resetDrainerStateForTests(): void {
   // A leaked latch would block that namespace's work for every later test.
   _purgesInFlight.clear();
   // A listener leaked by an aborted run would otherwise fire into the next test.
-  teardownListeners.clear();
   purgeSettledListeners.clear();
 }

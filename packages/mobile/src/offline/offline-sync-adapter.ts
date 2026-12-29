@@ -23,7 +23,7 @@ import { createSyncDiagnostics } from './sync-diagnostics';
 // run a whole pull cycle offline, reporting a snapshot-bootstrap failure per
 // enabled-but-undownloaded board on the way.
 
-import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
@@ -92,8 +92,8 @@ import {
   clearUserStartedDownload,
   getPendingUserStartedDownloads,
   noteDownloadProgress,
-  takeDownloadTelemetry,
 } from './download-keep-awake-store';
+import { backgroundHoldProps, downloadKeepAwakeProps } from './download-event-props';
 import { createSprayWallDeletedSink, sprayWallPhotoSink } from './spray-photo-sink';
 import { holdIndexSyncOptions } from './hold-index-parser';
 import { acknowledgeClimbWrite } from './acknowledge-climb-write';
@@ -287,21 +287,6 @@ const ABANDONED_REASONS: readonly SnapshotBootstrapErrorReport['reason'][] = [
   'abandoned-disabled',
 ];
 
-/**
- * The keep-awake props a download event carries (issue #4310), read from the
- * store and reset there.
- *
- * `suspendedMs` is sent on iOS only. It is the sum of the gaps in a JS timer,
- * and on iOS a gap means the process was suspended. React Native on Android
- * stops JS timers when the activity pauses while JS keeps running, so the same
- * gap there is ordinary work: 60 progress frames 3.5 s apart would read as
- * 210 s of "suspension". Absent is the honest value off iOS.
- */
-function downloadKeepAwakeProps(scopeKey: string): { keepAwake: boolean; suspendedMs?: number } {
-  const { keepAwake, suspendedMs } = takeDownloadTelemetry(scopeKey);
-  return Platform.OS === 'ios' ? { keepAwake, suspendedMs } : { keepAwake };
-}
-
 // Offline-download telemetry. Both handlers are wired unconditionally (like
 // reportSchemaDrift above). reportSnapshotBootstrapError is inert without a
 // `snapshotSource` (the engine only calls it from the bootstrap phase, which
@@ -326,6 +311,7 @@ const reportSnapshotBootstrapError: SnapshotBootstrapErrorReporter = ({
   aborted,
   transferCompleted,
   downloadRequest,
+  ...holdTelemetry
 }) => {
   if (!isDownloadContextCurrent(downloadContext)) {
     return;
@@ -359,6 +345,7 @@ const reportSnapshotBootstrapError: SnapshotBootstrapErrorReporter = ({
     ...(transferCompleted === undefined ? {} : { transferCompleted }),
     errorMessage: cause instanceof Error ? cause.message : String(cause),
     ...(downloadAbandoned ? {} : downloadKeepAwakeProps(scopeKey)),
+    ...backgroundHoldProps(holdTelemetry),
     offlineEngineEnabled: isOfflineEngineEnabled(),
   });
   // A teardown is not a defect and there are as many of them as there are lock
@@ -512,6 +499,7 @@ const reportScopeDownloadComplete: ScopeDownloadCompleteReporter = ({
   importMs,
   phases,
   downloadRequest,
+  ...holdTelemetry
 }) => {
   if (!isDownloadContextCurrent(downloadContext)) {
     return;
@@ -549,6 +537,7 @@ const reportScopeDownloadComplete: ScopeDownloadCompleteReporter = ({
     ...(phases.gradesVerifyMs === undefined ? {} : { gradesVerifyMs: phases.gradesVerifyMs }),
     ...(phases.gradesLockMs === undefined ? {} : { gradesLockMs: phases.gradesLockMs }),
     ...downloadKeepAwakeProps(scopeKey),
+    ...backgroundHoldProps(holdTelemetry),
     // Stamped so the funnel stays readable once #4312 bakes the flag on: the
     // engine gate, not the raw flag value.
     offlineEngineEnabled: isOfflineEngineEnabled(),

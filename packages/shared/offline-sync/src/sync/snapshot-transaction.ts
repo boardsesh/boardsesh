@@ -1,5 +1,5 @@
 import type { OfflineDatabase, SqlExecutor } from '../database';
-import { hasPurgeLanded, isSigningOut, type PurgeToken } from '../mutation-queue/drainer';
+import { capturePurgeToken, hasPurgeLanded, isSigningOut, type PurgeToken } from '../mutation-queue/drainer';
 import { applyBusyTimeout, OFFLINE_DB_BUSY_TIMEOUT_MS } from '../db/pragmas';
 import { runCoordinatedWrite } from '../db/write-coordinator';
 import { OFFLINE_BACKGROUND_WRITE_BUDGET_MS } from '../db/write-retry';
@@ -35,6 +35,43 @@ export class SnapshotWipedError extends Error {
 }
 
 /**
+ * Thrown when the background hold an import ran under ends: the OS is about to
+ * suspend the process, and a statement dispatched as that happens crashes in
+ * expo-sqlite (Sentry BOARDSESH-AN). Not a failure. No checkpoint is written, no
+ * retry budget is spent, and the downloaded artifact is kept for the next cycle.
+ */
+export class SnapshotYieldedError extends Error {
+  constructor() {
+    super('snapshot bootstrap paused: the background hold ended');
+    this.name = 'SnapshotYieldedError';
+  }
+}
+
+export type SnapshotImportGuard = {
+  startToken: PurgeToken;
+  purgeKey: string;
+  /** Has this board's background hold ended with the app still in the background? */
+  holdLapsed?: () => boolean;
+};
+
+/** Read after the integrity checks and around every transaction. A wipe comes first. */
+export function assertImportMayContinue({ startToken, purgeKey, holdLapsed }: SnapshotImportGuard): void {
+  if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+    throw new SnapshotWipedError();
+  }
+  if (holdLapsed?.()) {
+    throw new SnapshotYieldedError();
+  }
+}
+
+/** Take an import's guard. Call before its FIRST await, so a wipe that completes during one is caught. */
+export function beginSnapshotImport(purgeKey: string, holdLapsed?: () => boolean): SnapshotImportGuard {
+  const guard = { startToken: capturePurgeToken(), purgeKey, holdLapsed };
+  assertImportMayContinue(guard);
+  return guard;
+}
+
+/**
  * Queue only one transaction at a time on the owning database. The attached
  * artifact lives on txn, a private connection that stays open between batches.
  * Only failed acquisitions may retry. A body or COMMIT failure must escape
@@ -45,22 +82,25 @@ export async function runSnapshotTransaction(
     db: OfflineDatabase;
     txn: SqlExecutor;
     site: 'snapshot-import' | 'snapshot-grades';
-    startToken: PurgeToken;
-    purgeKey: string;
+    guard: SnapshotImportGuard;
     sleep: (ms: number) => Promise<void>;
   },
   write: () => Promise<void>,
 ): Promise<{ waitMs: number; heldMs: number }> {
-  const { db, txn, site, startToken, purgeKey, sleep } = context;
+  const { db, txn, site, guard, sleep } = context;
   const acquireFrom = Date.now();
   const deadlineMs = acquireFrom + OFFLINE_BACKGROUND_WRITE_BUDGET_MS;
   for (let attempt = 0; ; attempt += 1) {
     let acquired = false;
     try {
+      // Before the lock too: an ended hold must not open another transaction.
+      assertImportMayContinue(guard);
       return await runCoordinatedWrite(
         db,
         { site, priority: 'background', deadlineMs, timeoutMs: OFFLINE_DB_BUSY_TIMEOUT_MS },
         async (remainingMs) => {
+          // Again once admitted: the hold may have ended while this waited in line.
+          assertImportMayContinue(guard);
           await applyBusyTimeout(txn, remainingMs);
           await txn.execAsync('BEGIN EXCLUSIVE');
           acquired = true;
@@ -68,9 +108,7 @@ export async function runSnapshotTransaction(
           try {
             // A purge latches before its DELETE takes the lock. Check inside
             // every transaction so a purge that won cannot be undone by us.
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
-              throw new SnapshotWipedError();
-            }
+            assertImportMayContinue(guard);
             await write();
             await txn.execAsync('COMMIT');
           } catch (error) {

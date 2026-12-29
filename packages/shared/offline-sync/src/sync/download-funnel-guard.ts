@@ -124,9 +124,10 @@ export function createDownloadFunnelGuard(options: DownloadFunnelGuardOptions): 
         return;
       }
       const classified = classifySnapshotBootstrapFailure(error);
-      // A SnapshotWipedError classifies itself; anything else is only an abort if
+      // An import's own stop errors classify themselves; anything else is only an abort if
       // the cycle is being torn down right now.
-      const abortReason = classified === 'aborted-wipe' ? classified : options.teardownReason(attempt.scopeKey);
+      const stoppedItself = classified === 'aborted-wipe' || classified === 'aborted-background';
+      const abortReason = stoppedItself ? classified : options.teardownReason(attempt.scopeKey);
       if (abortReason) {
         emit({ reason: abortReason, cause: error, aborted: true, expected: true });
         return;

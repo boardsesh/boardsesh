@@ -108,6 +108,9 @@ export function classifySnapshotBootstrapFailure(cause: unknown): SnapshotBootst
   if (name === 'SnapshotWipedError') {
     return 'aborted-wipe';
   }
+  if (name === 'SnapshotYieldedError') {
+    return 'aborted-background';
+  }
   if (name === 'SnapshotSchemaStaleError') {
     return 'schema-stale';
   }
