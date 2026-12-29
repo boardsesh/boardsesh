@@ -14,6 +14,7 @@ const { open, start, none, gate, ask, noRoom } = vi.hoisted(() => ({
   noRoom: vi.fn(),
 }));
 const counted = vi.hoisted(() => vi.fn());
+const other = vi.hoisted(() => ({ isBusy: false }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;
@@ -30,6 +31,8 @@ vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 
 vi.mock('../../../lib/attempts/import-job', () => ({ startImport: start, stopImport: () => {} }));
 vi.mock('../../../lib/attempts/import-job-state', () => ({
   useImportJob: () => null,
+  isImportBusy: () => other.isBusy,
+  isClaimed: () => false,
   isImporting: () => false,
   hasFailed: () => false,
 }));
@@ -39,6 +42,7 @@ const visit = () => renderHook(() => useReviewClips({ archive, mode: 'add', surf
 
 beforeEach(() => {
   vi.resetAllMocks();
+  other.isBusy = false;
   gate.pass.mockResolvedValue({ kind: 'link' });
   noRoom.mockResolvedValue(false);
   start.mockImplementation(async (_: Archive, pick: Parameters<typeof startImport>[1]) => {
@@ -125,8 +129,27 @@ it('counts one import started, from where it was opened', async () => {
 });
 
 it('says that another import is running', async () => {
+  other.isBusy = true;
   start.mockResolvedValue(false);
   const { result } = visit();
   await waitFor(() => expect(result.current.error).toBe('bulk.arriving.busy'));
   expect(result.current.isOpening).toBe(false);
+});
+
+it('says nothing about an import when the answer was no for another reason', async () => {
+  start.mockResolvedValue(false);
+  const { result } = visit();
+  await waitFor(() => expect(result.current.isOpening).toBe(false));
+  expect(result.current.error).toBeUndefined();
+});
+
+it('leaves out the videos that this visit is not about, and keeps ones that arrive later', async () => {
+  const waiting = [{ id: 'mine' }, { id: 'theirs' }, { id: 'new' }];
+  const videos = { ...archive, reviewClips: async () => waiting } as unknown as Archive;
+  const hidden = new Set(['theirs']);
+  const { result } = renderHook(() =>
+    useReviewClips({ archive: videos, mode: 'resume', surface: 'library', hidden }, true, () => {}),
+  );
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  expect(result.current.clips.map(({ id }) => id)).toEqual(['mine', 'new']);
 });

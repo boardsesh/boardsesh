@@ -9,9 +9,6 @@ import { InsetGroupedCell } from '../InsetGroupedCell';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 
-/** An import that goes on by itself: a line for how far it is or what it asks, with what can be done about it. */
-export type ImportStatusLine = { text: string; actions: readonly { label: string; onPress: () => void }[] };
-
 type LibraryMessagesProps = {
   problem?: string;
   notice?: string | null;
@@ -19,7 +16,6 @@ type LibraryMessagesProps = {
   /** Somebody's posted video is on its way, to compare with. */
   getting: { stop: () => void } | null;
   isBusy: boolean;
-  adding?: readonly ImportStatusLine[];
 };
 
 const SLOW_MS = 400;
@@ -65,12 +61,12 @@ function CloudLine({ fraction, stop }: CloudProgress) {
 }
 
 /** On the page itself: this screen is a cover on iOS, and a toast would be behind it. */
-export function LibraryMessages({ problem, notice, cloud, getting, isBusy, adding = [] }: LibraryMessagesProps) {
+export function LibraryMessages({ problem, notice, cloud, getting, isBusy }: LibraryMessagesProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { brandColors } = useTheme();
   const isSlow = useIsSlow(isBusy) && !cloud && !getting;
-  if (!problem && !notice && !cloud && !getting && !isSlow && !adding.length) {
+  if (!problem && !notice && !cloud && !getting && !isSlow) {
     return null;
   }
   return (
@@ -83,16 +79,6 @@ export function LibraryMessages({ problem, notice, cloud, getting, isBusy, addin
             </Line>
           ) : null}
           {notice ? <Line isLive>{notice}</Line> : null}
-          {adding.map(({ text, actions }) => (
-            <View key={text} style={styles.asking}>
-              <Line isLive>{text}</Line>
-              <View style={styles.answers}>
-                {actions.map(({ label, onPress }) => (
-                  <TextAction key={label} label={label} onPress={onPress} />
-                ))}
-              </View>
-            </View>
-          ))}
           {cloud ? <CloudLine {...cloud} /> : null}
           {getting ? (
             <Line isLive onCancel={getting.stop}>
@@ -112,6 +98,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   words: { flex: 1 },
   working: { alignSelf: 'flex-start' },
-  asking: { gap: spacing[2] },
-  answers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: spacing[4] },
 });

@@ -114,26 +114,122 @@ it('says nothing about the run of another climb', () => {
   expect(has('bulk.arriving.stop')).toBe(false);
 });
 
-it('asks what the run asks and hands the answer back', async () => {
+const asking = (question: ImportRun['questions'][number]) => aRun({ phase: 'waiting', questions: [question] });
+/** The run is the one the pipeline still has, which an answer is checked against. */
+const waitFor60 = () => {
   mount();
-  show(aRun({ phase: 'waiting', questions: [{ about: 'copies', count: 60, bytes: null }] }));
-  press('linking.copy');
+  show(asking({ about: 'copies', count: 60, bytes: null }));
+};
+
+it('only says that a run waits, and copies nothing before the dialog is answered', async () => {
+  let decide: (answer: string) => void = () => {};
+  phone.askLink.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        decide = resolve;
+      }),
+  );
+  waitFor60();
+  expect(screen.getByText('bulk.arriving.asks 60')).toBeTruthy();
+  expect(has('linking.copy')).toBe(false);
+  press('bulk.arriving.answer');
+  expect(phone.askLink).toHaveBeenCalledWith({ about: 'many', count: 60, bytes: null });
+  await act(async () => {});
+  expect(phone.answer).not.toHaveBeenCalled();
+  await act(async () => decide('copy'));
   expect(phone.answer).toHaveBeenCalledWith({ about: 'copies', answer: 'copy' });
 });
 
-it('says what was here already and what is on another climb, once', async () => {
+it('leaves them out when the dialog is cancelled', async () => {
+  waitFor60();
+  press('bulk.arriving.answer');
+  await waitFor(() => expect(phone.answer).toHaveBeenCalledWith({ about: 'copies', answer: 'leave' }));
+});
+
+it.each([
+  [true, 'use-data'],
+  [false, 'wait'],
+])('uses mobile data only after a yes in the dialog: %s', async (isYes, answer) => {
+  phone.askData.mockResolvedValueOnce(isYes);
+  mount();
+  show(asking({ about: 'mobile-data', count: 2 }));
+  expect(phone.answer).not.toHaveBeenCalled();
+  press('bulk.arriving.answer');
+  await waitFor(() => expect(phone.answer).toHaveBeenCalledWith({ about: 'mobile-data', answer }));
+});
+
+it('asks for Photos access without offering a copy', async () => {
+  phone.choose.mockResolvedValueOnce('give-access');
+  mount();
+  show(asking({ about: 'photos-access', count: 4 }));
+  press('bulk.arriving.answer');
+  await waitFor(() => expect(phone.answer).toHaveBeenCalledWith({ about: 'photos-access', answer: 'give-access' }));
+  const [[{ options }]] = phone.choose.mock.calls as [[{ options: { value: string }[] }]];
+  expect(options.map(({ value }) => value)).toEqual(['give-access', 'leave']);
+});
+
+it('drops an answer to a run that another one replaced', async () => {
+  let decide: (answer: string) => void = () => {};
+  phone.askLink.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        decide = resolve;
+      }),
+  );
+  waitFor60();
+  press('bulk.arriving.answer');
+  show(aRun({ id: 'next' }));
+  await act(async () => decide('copy'));
+  expect(phone.answer).not.toHaveBeenCalled();
+});
+
+const over = (videos: RunVideo[], over_: Partial<ImportRun> = {}) => {
+  mount();
+  show(aRun());
+  show(aRun({ phase: 'needs-look', picked: videos.length, videos, ...over_ }));
+};
+
+it('says how many were added and opens the review of this climb only', async () => {
+  phone.reviewClips.mockResolvedValue([
+    { id: 'one', project },
+    { id: 'two', project },
+    { id: 'theirs', project: other },
+  ]);
+  over([video('landed', 'one'), video('landed', 'two')]);
+  expect(await screen.findByText('bulk.arriving.added 2')).toBeTruthy();
+  press('bulk.arriving.answer');
+  expect(phone.review).toHaveBeenLastCalledWith(archive, 'resume', 'library', undefined, new Set(['theirs']));
+  // The row above the list counts the same ones and opens the same review.
+  press('2 to sort');
+  expect(phone.review).toHaveBeenLastCalledWith(archive, 'resume', 'library', undefined, new Set(['theirs']));
+});
+
+it('says how many of them did not come in', async () => {
+  phone.reviewClips.mockResolvedValue([{ id: 'one', project }]);
+  over([video('landed', 'one'), video('failed'), video('left-out')]);
+  expect(await screen.findByText('bulk.arriving.addedSome 1 3')).toBeTruthy();
+});
+
+it('does not count the ones they left out themselves, also after they left and came back', async () => {
+  phone.reviewClips.mockResolvedValue([{ id: 'one', project }]);
+  const chosen: RunVideo = { ...video('left-out'), provenance: 'user' };
+  // Mounted only now: the answer was given on an earlier visit.
+  phone.run = asking({ about: 'mobile-data', count: 1 });
+  mount();
+  show(aRun({ phase: 'needs-look', picked: 2, videos: [video('landed', 'one'), chosen] }));
+  expect(await screen.findByText('bulk.arriving.added 1')).toBeTruthy();
+});
+
+it('says what was here already and what is on another climb, and counts none of them as added', async () => {
   phone.reviewClips.mockResolvedValue([{ id: 'waits', project }]);
   phone.byIds.mockResolvedValue([
     { ...project, climbUuid: 'other', climbName: 'Next door', postId: null },
     { ...project, tickUuid: null, postId: null },
   ]);
-  mount();
-  show(aRun());
-  const videos = [video('repeat', 'waits'), video('repeat', 'away'), video('repeat', 'here'), video('failed')];
-  show(aRun({ phase: 'needs-look', picked: 4, videos }));
+  over([video('repeat', 'waits'), video('repeat', 'away'), video('repeat', 'here')]);
   const note = 'bulk.arriving.repeats 2 linking.elsewhere 1 Next door linking.elsewhereMove 1';
   expect(await screen.findByText(note)).toBeTruthy();
-  expect(screen.getByText('attempts.importPartial 3 4')).toBeTruthy();
+  expect(screen.queryByText(/bulk\.arriving\.added/)).toBeNull();
   expect(phone.byIds).toHaveBeenCalledTimes(1);
 });
 

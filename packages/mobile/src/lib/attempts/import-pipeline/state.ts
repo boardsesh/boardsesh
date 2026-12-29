@@ -34,7 +34,7 @@ export type ForcedCopies = Partial<Record<CopyCause, number>>;
  */
 export const videoStates = ['unlanded', 'held', 'landed', 'repeat', 'failed', 'lost', 'left-out'] as const;
 export type RunVideoState = (typeof videoStates)[number];
-/** Who decided on its climb and label. Null until somebody did. */
+/** Who decided on its climb and label, or to leave it out. Null until somebody did. */
 export const provenances = ['auto', 'log', 'user'] as const;
 export type Provenance = (typeof provenances)[number];
 export type RunVideo = {

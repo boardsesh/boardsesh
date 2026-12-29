@@ -229,7 +229,9 @@ export class RunRecord {
   }
   /** They are not asked again, also not after a restart. */
   goWithoutAccess() {
-    this.replaceVideos(this.run.videos.map((one) => (needsAccess(one) ? { ...one, cause: null } : one)));
+    this.replaceVideos(
+      this.run.videos.map((one) => (needsAccess(one) ? { ...one, cause: null, provenance: 'user' } : one)),
+    );
     this.answered('photos-access');
   }
 
@@ -250,7 +252,11 @@ export class RunRecord {
     this.answered('copies');
     if (held) {
       const places = new Set(held.places);
-      this.replaceVideos(this.run.videos.map((one, place) => (places.has(place) ? { ...one, state } : one)));
+      // Leaving them out is their own call, which tells these from the ones that had no room.
+      const decided = state === 'left-out' ? { provenance: 'user' as const } : {};
+      this.replaceVideos(
+        this.run.videos.map((one, place) => (places.has(place) ? { ...one, state, ...decided } : one)),
+      );
       if (state === 'left-out') {
         held.release();
         this.askForAccess();

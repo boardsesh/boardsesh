@@ -38,6 +38,7 @@ import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { usePostingSheet } from '../video-post/use-posting-sheet';
 import { AttemptGrade } from './AttemptGrade';
 import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
+import { ImportStatusLines } from './ImportStatusLines';
 import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import { importToSort, openSorting } from './open-sorting';
@@ -276,8 +277,10 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
           }
         }
         session={visit && (visit.title || t('bulk.session'))}
-        toSort={climbAdd.isOn ? climbAdd.waiting : toSort}
-        onSort={() => openSorting(archive, session)}
+        // The ones of this climb while there are any, and then what the page showed before.
+        toSort={climbAdd.waiting || toSort}
+        onSort={climbAdd.waiting ? climbAdd.openWaiting : () => openSorting(archive, session)}
+        footer={<ImportStatusLines lines={climbAdd.status} />}
         posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}
@@ -308,7 +311,6 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
             cloud={cloud}
             getting={compare.getting}
             isBusy={busy || lost.busy}
-            adding={climbAdd.status}
           />
         }
         stillOf={stillOf}

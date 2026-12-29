@@ -13,6 +13,11 @@ export type ReviewIntent = {
   /** Where it was opened from, for the count of imports started. */
   surface: VideoImportSurface;
   session?: ReviewSession;
+  /**
+   * Waiting videos that this visit is not about, for a review of one climb. It names what to leave out, so that
+   * videos that are imported or split inside the review still show, and so does one whose climb they change.
+   */
+  hidden?: ReadonlySet<string>;
 };
 let pending: ReviewIntent | null = null;
 export function openReview(
@@ -20,9 +25,10 @@ export function openReview(
   mode: ReviewIntent['mode'],
   surface: VideoImportSurface,
   session?: ReviewSession,
+  hidden?: ReadonlySet<string>,
 ) {
   if (archive.current() && pending?.archive !== archive) {
-    pending = { archive, mode, surface, session };
+    pending = { archive, mode, surface, session, ...(hidden && { hidden }) };
     router.push('/review-videos');
   }
 }

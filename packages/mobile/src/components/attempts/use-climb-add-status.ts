@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import type { ImportRun, PipelineAnswer, PipelineQuestion } from '../../lib/attempts/import-pipeline/state';
-import { isWorking } from '../../lib/attempts/import-pipeline/state';
-import { formatStorageSize } from '../../lib/format-storage-size';
-import type { ImportStatusLine } from '../your-videos/LibraryMessages';
+import { isWorking, type ImportRun, type PipelineQuestion } from '../../lib/attempts/import-pipeline/state';
+import type { ImportStatusLine } from '../your-videos/ImportStatusLines';
 
-type Answering = { answer: (reply: PipelineAnswer) => void; stop: () => void };
+type Doing = { ask: (run: string, question: PipelineQuestion) => void; stop: () => void };
 
-/** How far a run is, with Stop, and whatever it asks. No screen of the pipeline's own asks yet. */
+/**
+ * How far a run is, with Stop, and that it waits for an answer. No screen of the pipeline's own asks yet. The line
+ * only says so: the question itself is a dialog, so that no stray tap copies or uses mobile data.
+ */
 export function useClimbAddStatus() {
   const { t } = useTranslation('video');
 
@@ -22,43 +23,20 @@ export function useClimbAddStatus() {
     return picked ? t('bulk.arriving.getting', { count: picked }) : t('bulk.arriving.opening');
   };
 
-  const questionOf = (question: PipelineQuestion, answer: Answering['answer']): ImportStatusLine => {
-    const { about, count } = question;
-    if (about === 'copies') {
-      const space =
-        question.bytes === null
-          ? t('linking.copySpace')
-          : t('linking.copySize', { size: formatStorageSize(question.bytes) });
-      return {
-        text: `${t('linking.manyTitle', { count })}. ${t('linking.manyBody')} ${space}`,
-        actions: [
-          { label: t('linking.copy'), onPress: () => answer({ about, answer: 'copy' }) },
-          { label: t('linking.leave'), onPress: () => answer({ about, answer: 'leave' }) },
-        ],
-      };
-    }
-    if (about === 'photos-access') {
-      return {
-        text: `${t('linking.accessTitle', { count })}. ${t('linking.accessBody')}`,
-        actions: [
-          { label: t('linked.giveAccess'), onPress: () => answer({ about, answer: 'give-access' }) },
-          { label: t('linking.leave'), onPress: () => answer({ about, answer: 'leave' }) },
-        ],
-      };
-    }
-    return {
-      text: t('cloud.dataBody', { count }),
-      actions: [
-        { label: t('cloud.useData'), onPress: () => answer({ about, answer: 'use-data' }) },
-        { label: t('cloud.notNow'), onPress: () => answer({ about, answer: 'wait' }) },
-      ],
-    };
+  return (run: ImportRun, { ask, stop }: Doing): ImportStatusLine[] => {
+    const [question] = run.questions;
+    return [
+      ...(isWorking(run.phase)
+        ? [{ text: progressOf(run), action: { label: t('bulk.arriving.stop'), onPress: stop } }]
+        : []),
+      ...(question
+        ? [
+            {
+              text: t('bulk.arriving.asks', { count: question.count }),
+              action: { label: t('bulk.arriving.answer'), onPress: () => ask(run.id, question) },
+            },
+          ]
+        : []),
+    ];
   };
-
-  return (run: ImportRun, { answer, stop }: Answering): ImportStatusLine[] => [
-    ...(isWorking(run.phase)
-      ? [{ text: progressOf(run), actions: [{ label: t('bulk.arriving.stop'), onPress: stop }] }]
-      : []),
-    ...run.questions.map((question) => questionOf(question, answer)),
-  ];
 }

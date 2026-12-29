@@ -157,7 +157,7 @@ It adds no second way to do the work. Copies go through `import-job`, links thro
 
 What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline, logs that were made or deleted on another device can be missing, so a match has `isOffline`: it is shown, nothing in it is `sure`, and the run matches again once the phone is back online.
 
-With `preset: { climb, outcome? }` matching is skipped. Each new video of the run, and each picked one that still waits in review, gets that climb, still in review. A climb or a result that a video has already stays. `outcome` is written only when the caller has one: the check step reads a written result as the climber's own word, so without it each video is `needLook` and asks Attempt or Send. `provenance: 'user'` is about the climb.
+With `preset: { climb, outcome? }` matching is skipped. Each new video of the run, and each picked one that still waits in review, gets that climb, still in review. A climb or a result that a video has already stays. `outcome` is written only when the caller has one: the check step reads a written result as the climber's own word, so without it each video is `needLook` and asks Attempt or Send. `provenance: 'user'` is about the climb, or on a `left-out` video, about leaving it out.
 
 **Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, where the climb came from). Both are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
 
@@ -178,10 +178,12 @@ Copying again by asset id needs native work. The iPhone picker doesn't hand over
 
 With `video-import-wizard` on, a climb's page in Your videos says **Add videos to this climb** and starts a run with `preset: { climb }` and no result (`use-climb-add.ts`). There is no limit of 10: the picker's own limits apply. Videos without a log don't take the board session.
 
-- The videos are not filed. They wait in review with the climb on them, and the page's **Sort videos (N)** row asks Attempt or Send. N counts the ones of this climb, and the review it opens has every waiting video. The wizard's screens will replace this.
-- The page stays usable. It shows how far the run is, with **Stop**, and the climber can leave. The questions a run has (copies, Photos access, mobile data) are asked there too, because no screen of the pipeline asks yet. Leaving the page does not stop the run.
+- The videos are not filed. They wait in review with the climb on them. While there are any, the climb page has the **Sort videos (N)** row: N counts this climb's, and it opens a review of those only (`ReviewIntent.hidden` names the others, so videos imported or split inside that review still show). On a climb page opened from a session, that row takes the place of the session's while this climb has videos waiting. The wizard's screens will replace this.
+- The page stays usable and the climber can leave; that doesn't stop the run. What the run says is **under** the list (`ImportStatusLines.tsx`), so nothing moves a row from under a finger.
+- A question of a run (copies, Photos access, mobile data) shows there only as "N videos are waiting for your answer". **Answer** asks it in a dialog, the one the rest of the app uses, so nothing is copied and no mobile data is used by a stray tap. No screen of the pipeline asks yet, so an open question is only visible on the page of the climb that started the run.
 - While another import runs, the button says so. Without the pipeline (no library, or the flag read as off) it does the old import.
-- When a run that the page saw at work is over, it says what did not come in, what was here already and what is on another climb. Coming back after it ended says nothing.
+- When a run that the page saw at work is over, it says how many videos were added and still ask Send or Attempt, how many did not come in, what was here already and what is on another climb. Videos the climber chose to leave out don't count as missed: the run keeps that as `provenance: 'user'` on them. Coming back after it ended says nothing.
+- **Stop** keeps what is in, but the preset is not applied to it: those videos wait in review without a climb.
 
 ### Reviewing likely sends on iPhone
 

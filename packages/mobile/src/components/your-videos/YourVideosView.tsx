@@ -75,6 +75,8 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     importLabel: string;
     /** What went wrong, what came of something, or how far it is. Between the bar and the list. */
     messages?: ReactNode;
+    /** Under the list, for what comes and goes by itself: there it never moves a row from under a finger. */
+    footer?: ReactNode;
   };
 
 /** Every video a climber saved, by day. What to do with them is in the bar. */
@@ -272,6 +274,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         ListEmptyComponent={empty()}
         ListFooterComponent={foot()}
       />
+      {props.footer}
     </LibraryGround>
   );
 }

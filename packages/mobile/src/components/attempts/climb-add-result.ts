@@ -9,10 +9,10 @@ export const isSameClimb = (one: AttemptProject, other: AttemptProject) =>
 
 /** What a run that is over has to say to whoever added videos to one climb. */
 export type ClimbAddResult = {
-  /** Picked videos that did not come in. */
+  /** Picked videos that did not come in, without the ones they chose to leave out. */
   missed: number;
-  /** What came in, or was here already. */
-  saved: number;
+  /** This run's new videos that wait on this climb for Attempt or Send. None of them is filed. */
+  added: readonly string[];
   /** Here already, on this climb or waiting for it. */
   repeats: number;
   /** One of the repeats is filed, so it is in the list on this climb. */
@@ -27,18 +27,12 @@ export type ClimbAddResult = {
   copied: number;
 };
 
-/** `isLeftOutByChoice`: they said to leave some out, so those are not news. */
-export async function climbAddResult(
-  library: Library,
-  climb: AttemptProject,
-  run: ImportRun,
-  isLeftOutByChoice: boolean,
-): Promise<ClimbAddResult> {
+export async function climbAddResult(library: Library, climb: AttemptProject, run: ImportRun): Promise<ClimbAddResult> {
   const { videos } = run;
   const landed = new Set(idsOf(videos, 'landed'));
   // The same video twice in one pick is not one that was here before.
   const repeats = [...new Set(idsOf(videos, 'repeat'))].filter((id) => !landed.has(id));
-  const waiting = repeats.length ? await library.reviewClips() : [];
+  const waiting = landed.size || repeats.length ? await library.reviewClips() : [];
   const inReview = new Map(waiting.map((clip) => [clip.id, clip.project]));
   const filedIds = repeats.filter((id) => !inReview.has(id));
   const filed = filedIds.length ? await library.run(() => library.catalog.byIds(filedIds)) : [];
@@ -48,10 +42,11 @@ export async function climbAddResult(
   });
   const filedElsewhere = filed.filter((clip) => !isSameClimb(clip, climb));
   const elsewhere = [...filedElsewhere.map(({ climbName }) => climbName), ...waitingElsewhere];
-  const missed = countOf(videos, 'failed', 'lost', ...(isLeftOutByChoice ? [] : (['left-out'] as const)));
+  // The run remembers who left a video out, so this holds after they left the page and came back.
+  const leftOut = videos.filter(({ state, provenance }) => state === 'left-out' && provenance !== 'user').length;
   return {
-    missed,
-    saved: countOf(videos, 'landed', 'repeat'),
+    missed: countOf(videos, 'failed', 'lost') + leftOut,
+    added: waiting.flatMap(({ id, project }) => (landed.has(id) && project && isSameClimb(project, climb) ? [id] : [])),
     repeats: repeats.length - elsewhere.length,
     isFiledHere: filed.length > filedElsewhere.length,
     isOnOtherLog:
