@@ -24,18 +24,22 @@ export function useLineUp(
   drawn: CreateBoardHolds | null,
   frameHeight: number,
   alignment = '',
+  suggestion?: LineUp,
+  onEdit?: (next: LineUp) => void,
 ) {
   const { boardName, layoutId } = config;
   const key = lineUpKey(config, frameHeight, alignment);
   const [taps, setTaps] = useState<Taps | null>(null);
   const isOwn = taps?.key === key;
-  const lineUp = isOwn ? taps.lineUp : (rememberedLineUp(config, frameHeight, alignment) ?? NOT_LINED_UP);
+  // Never put an unconfirmed guess into the tripod memory for the next recording.
+  const lineUp = isOwn ? taps.lineUp : (suggestion ?? rememberedLineUp(config, frameHeight, alignment) ?? NOT_LINED_UP);
   const passed = isOwn ? taps.passed : 0;
   const corners = useMemo(() => drawn && cornerHolds(drawn, boardName, layoutId), [drawn, boardName, layoutId]);
   const target = useMemo(() => corners && cornerToTap(corners, lineUp, passed), [corners, lineUp, passed]);
 
   const onLineUp = useCallback(
     (next: LineUp) => {
+      onEdit?.(next);
       // Moving a corner that is there already doesn't change which one is asked for.
       const isNew = next.board.length !== lineUp.board.length;
       setTaps({ key, lineUp: next, passed: isNew ? 0 : passed, isOff: false });
@@ -43,7 +47,7 @@ export function useLineUp(
         rememberLineUp(config, frameHeight, next, alignment);
       }
     },
-    [key, config, frameHeight, alignment, lineUp, passed],
+    [key, config, frameHeight, alignment, lineUp, passed, onEdit],
   );
   const onSpot = useCallback(
     (x: number, y: number) => {
@@ -55,12 +59,16 @@ export function useLineUp(
       if (isSoundLineUp(next)) {
         onLineUp(next);
       } else {
+        onEdit?.(lineUp);
         setTaps({ key, lineUp, passed, isOff: true });
       }
     },
-    [target, lineUp, passed, key, onLineUp],
+    [target, lineUp, passed, key, onLineUp, onEdit],
   );
-  const onPass = useCallback(() => setTaps({ key, lineUp, passed: passed + 1, isOff: false }), [key, lineUp, passed]);
+  const onPass = useCallback(() => {
+    onEdit?.(lineUp);
+    setTaps({ key, lineUp, passed: passed + 1, isOff: false });
+  }, [key, lineUp, passed, onEdit]);
   const onStartOver = useCallback(() => {
     forgetLineUp(config, frameHeight, alignment);
     onLineUp(NOT_LINED_UP);
@@ -68,7 +76,7 @@ export function useLineUp(
   return {
     lineUp,
     target,
-    isRemembered: !isOwn && isLinedUp(lineUp),
+    isRemembered: !isOwn && !suggestion && isLinedUp(lineUp),
     hasKickboard: corners?.hasKickboard ?? false,
     isOff: isOwn && taps.isOff,
     onSpot,

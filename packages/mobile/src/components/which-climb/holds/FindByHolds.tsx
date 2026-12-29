@@ -10,7 +10,7 @@ import { useSearchClimbsCount } from '../../../lib/graphql/hooks';
 import { hapticSelection } from '../../../lib/haptics';
 import { useHoldColorOverrides } from '../../../lib/hold-color-overrides';
 import { useSprayWallToken } from '../../../lib/spray/use-spray-wall-token';
-import { isLinedUp } from '../../../lib/which-climb/board-line-up';
+import { isLinedUp, NOT_LINED_UP, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { boardSearch } from '../../../lib/which-climb/board-search';
 import { lightGuide } from '../../../lib/which-climb/light-guide';
 import type { LitHoldTarget } from '../../../lib/which-climb/lit-targets';
@@ -30,6 +30,7 @@ import type { HoldSteps } from '../use-hold-search';
 import type { HoldStep } from './BoardOverVideo';
 import { CornerGuide } from './CornerGuide';
 import { markLayers, toggleMark } from './mark-layers';
+import { useAutoGrid } from './use-auto-grid';
 import { useLineUp } from './use-line-up';
 import { VideoWithHolds } from './VideoWithHolds';
 
@@ -69,8 +70,8 @@ function useClimbCount(draft: MarkedHolds, isOn: boolean) {
 }
 
 /**
- * Finds the climb of a video by the holds that are lit in it. First they tap the corners of the board in the picture,
- * and the other holds go over the real ones. Then a tap on each lit one narrows the climbs down.
+ * Find a clear frame and place the selected board over it. The same editor can adjust a
+ * proposed grid, line up a wall from scratch or mark holds on a wall with no lights.
  */
 export function FindByHolds({
   boards,
@@ -99,32 +100,54 @@ export function FindByHolds({
   // A grid on the bolts would search between the point lights. A reset changes the spray map, too.
   const emitter = tap && tap !== 'centre' ? tap : '';
   const alignment = target?.rows === null && target.wall ? [target.wall.uuid, target.wall.version].join(':') : emitter;
-  const frameHeight = video.width > 0 && video.height > 0 ? video.height / video.width : USUAL_SHAPE;
+  const markCount = countFilteredHolds(marks);
+  const selection = useAutoGrid({ boardKey: board.key, alignment, lights, video, hasMarks: markCount > 0 });
+  const { selected, searching, takeOver } = selection;
+  // A resized thumbnail can round to a slightly different shape. Keep the editor's key stable on seek.
+  const videoHeight = video.width > 0 && video.height > 0 ? video.height / video.width : USUAL_SHAPE;
+  const frameHeight = selected ? selected.frame.height / selected.frame.width : videoHeight;
   const [chosenStep, setStep] = useState<HoldStep>();
   const [type, setType] = useState<HoldFilterType>('ANY');
   const [mode, setMode] = useState<HoldFilterMode>('include');
 
-  const { onSpot, onLineUp, isRemembered, ...guide } = useLineUp(board, drawn, frameHeight, alignment);
+  const { accepted, onAccept } = lights ?? {};
+  const onEdit = useCallback(
+    (next: LineUp) => {
+      takeOver();
+      if (accepted) {
+        onAccept?.(isLinedUp(next) ? next : null);
+      }
+    },
+    [takeOver, accepted, onAccept],
+  );
+  const { onSpot, onLineUp, isRemembered, ...guide } = useLineUp(
+    board,
+    drawn,
+    videoHeight,
+    alignment,
+    searching ? NOT_LINED_UP : (selected?.lineUp ?? accepted),
+    onEdit,
+  );
   const { lineUp } = guide;
   const canMark = isLinedUp(lineUp);
-  const defaultStep = isRemembered ? 'mark' : 'lineUp';
+  const defaultStep = isRemembered || (accepted && markCount > 0) ? 'mark' : 'lineUp';
   const step = canMark ? (chosenStep ?? defaultStep) : 'lineUp';
   const { overrides } = useHoldColorOverrides();
   const layers = useMemo(
     () => (drawn ? markLayers(drawn.holdTargets, marks, buildHoldFilterOptions(boardName, overrides)) : []),
     [drawn, marks, boardName, overrides],
   );
-  const markCount = countFilteredHolds(marks);
   /** The phone would say that there are none. */
   const isOutOfReach = isOffline && needsSignal(marks);
   const count = useClimbCount(draft, markCount > 0 && !isOutOfReach);
 
   const onHold = useCallback(
     (holdId: number) => {
+      takeOver();
       hapticSelection();
       onDraft({ board, holds: toggleMark(marks, holdId, type, mode) });
     },
-    [board, marks, type, mode, onDraft],
+    [board, marks, type, mode, onDraft, takeOver],
   );
   const pickBoard = (index: number) => {
     const next = boards[index];
@@ -133,6 +156,19 @@ export function FindByHolds({
       onDraft({ board: next, holds: {} });
       setStep(undefined);
     }
+  };
+
+  const accept = () => {
+    takeOver();
+    if (selected && canMark) {
+      onAccept?.(lineUp, selected.atSeconds);
+    }
+  };
+  const chooseStep = (next: HoldStep) => {
+    if (next === 'mark') {
+      accept();
+    }
+    setStep(next);
   };
 
   const isMarking = step === 'mark';
@@ -157,7 +193,13 @@ export function FindByHolds({
     <View style={styles.page}>
       <SheetTopBar
         title={t('holds.title')}
-        leading={{ kind: 'back', onPress: onBack }}
+        leading={{
+          kind: 'back',
+          onPress: () => {
+            takeOver();
+            onBack();
+          },
+        }}
         trailing={
           isMarking
             ? {
@@ -171,7 +213,7 @@ export function FindByHolds({
             : {
                 label: t('holds.next'),
                 kind: 'forward',
-                onPress: () => setStep('mark'),
+                onPress: () => chooseStep('mark'),
                 disabled: !canMark,
                 testID: 'holds-next',
               }
@@ -182,7 +224,7 @@ export function FindByHolds({
           <SegmentedControl
             options={steps}
             selectedKey={step}
-            onSelect={setStep}
+            onSelect={chooseStep}
             disabledKeys={canMark ? undefined : NOT_YET}
             accessibilityLabel={t('holds.steps')}
           />
@@ -204,6 +246,7 @@ export function FindByHolds({
           seconds={video.seconds}
           onBroke={video.onBroke}
           onMoment={onMoment}
+          selection={selection}
           step={step}
           frameHeight={frameHeight}
           holds={drawn.holdTargets}
@@ -226,13 +269,25 @@ export function FindByHolds({
               label={t('lights.open')}
               testID="holds-scan"
               onPress={() => {
+                accept();
+                if (selected) {
+                  lights.onScan(lineUp, selected.atSeconds, selected.frame);
+                  return;
+                }
                 const at = moment.current?.uri === video.uri ? moment.current.seconds : 0;
                 lights.onScan(lineUp, at);
               }}
             />
           )}
           {!isMarking && !canMark && (
-            <TextAction label={t('lights.manual')} onPress={() => lights.onScan(null, 0)} testID="holds-map" />
+            <TextAction
+              label={t('lights.manual')}
+              onPress={() => {
+                takeOver();
+                lights.onScan(null, 0);
+              }}
+              testID="holds-map"
+            />
           )}
         </View>
       )}
@@ -257,7 +312,16 @@ export function FindByHolds({
         </>
       ) : (
         <View style={{ paddingBottom: bottom + spacing[2] }}>
-          {drawn && video.uri !== null ? <CornerGuide board={drawn} tap={tap} {...guide} /> : null}
+          {searching && (
+            <View style={styles.searching}>
+              <ActivityIndicator color={storyColors.accent} />
+              <Text variant="body" color={storyColors.label} accessibilityLiveRegion="polite">
+                {t('lights.aligning')}
+              </Text>
+              <TextAction label={t('lights.byHand')} onPress={() => onLineUp(NOT_LINED_UP)} />
+            </View>
+          )}
+          {!searching && drawn && video.uri !== null && <CornerGuide board={drawn} tap={tap} {...guide} />}
         </View>
       )}
     </View>
@@ -270,6 +334,7 @@ const NOT_YET: ReadonlySet<HoldStep> = new Set(['mark']);
 const styles = StyleSheet.create({
   page: { flex: 1, gap: spacing[2] },
   scan: { alignItems: 'center' },
+  searching: { alignItems: 'center', justifyContent: 'center', minHeight: 112, gap: spacing[2] },
   steps: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingHorizontal: spacing[4] },
   grow: { flex: 1 },
   words: { textAlign: 'center', paddingHorizontal: spacing[4] },

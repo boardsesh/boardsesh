@@ -1,6 +1,14 @@
 # Find lit holds in a board video
 
-The [shared detector](../../packages/shared/active-holds/src) scores one position at a time. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The [video importer](../../docs/product/attempt-archive.md#choosing-a-climb) runs the appropriate classifier on the device after the climber aligns the board. Then it searches the local catalogue. New climbs become searchable when the catalogue updates.
+The [video importer](../../docs/product/attempt-archive.md#choosing-a-climb) first looks for the selected board on the device. The [shared detector](../../packages/shared/active-holds/src) then scores one position at a time on the aligned frame. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The phone searches the local catalogue. New climbs become searchable when the catalogue updates.
+
+## Automatic alignment
+
+The phone ranks up to four small previews by detail. It checks the sharpest moments first, using the regular scan resolution. A confident match opens the scanner. Otherwise the editor shows the strongest plausible grid or offers manual alignment. Scrubbing asks about just that moment.
+
+The [registration model](registration/README.md) predicts coordinates for patches of the selected layout. A single perspective transform must explain the patches across the board. Local contrast refines that transform, using only regions with installed holds. A competing row, column or staggered half step can veto automatic acceptance. The scanner and the editor then share the exact same still.
+
+The model includes Kilter Original and Homewall, Tension Original and both Tension 2 layouts, MoonBoard layouts 2–7, Decoy Dungeon Trainer and Grasshopper 2020. Decoy Dungeon Trainer, Tension 2 Spray and Mini MoonBoard 2020 always ask the climber to check the rings. They had too few strong matches or too many disagreements in calibration. For the other layouts without trained profiles the phone can suggest an editable grid when it sees four panel edges and enough contrast at the selected holds. An edge match always needs review. The offline HTML lab below uses manual references.
 
 ## Try a photo offline
 

@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "Lining up the board…",
+    "byHand": "Line up by hand",
     "open": "Scan lights",
     "title": "Match the lights",
     "unavailable": "Couldn’t scan this frame. Go back to mark holds by hand.",

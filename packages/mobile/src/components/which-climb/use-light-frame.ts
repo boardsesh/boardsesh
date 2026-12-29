@@ -1,65 +1,43 @@
 import { useEffect, useState } from 'react';
-import type { Archive } from '../../lib/attempts/use-archive';
 import { videoGridFrame, type VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
+import { canReadVideo, readLightVideo, type LightSource } from './light-video';
 
-export type LightSource = { key: string } & ({ uri: string } | { archive: Archive; id: string });
-
+export type { LightSource } from './light-video';
 type Result = { source: LightSource; atSeconds: number; frame: VideoGridFrame | null };
 
-// Keep a Photos link open only until the frame is decoded. Never fetch a cloud
-// video for detection. Switching frame or leaving invalidates the old result.
-export function useLightFrame(source: LightSource, atSeconds: number) {
+// An automatic alignment already owns the exact still on screen. Only a hand-aligned
+// recording needs another decode. Switching frame or leaving drops the old result.
+export function useLightFrame(source: LightSource, atSeconds: number, aligned?: VideoGridFrame) {
   const [result, setResult] = useState<Result>();
   useEffect(() => {
-    let current = true;
-    let decoding = false;
+    setResult(undefined);
+    if (aligned) {
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
     let held: VideoGridFrame | undefined;
-    let opening: ReturnType<Archive['openVideo']> | undefined;
-    const close = () => {
-      opening?.release();
-      opening = undefined;
-    };
-    const load = async () => {
-      try {
-        let uri: string;
-        if ('archive' in source) {
-          if (!source.archive.current()) {
-            throw new Error('Closed archive');
+    void readLightVideo(source, signal, (uri) => videoGridFrame(uri, atSeconds))
+      .then((frame) => {
+        if (!canReadVideo(source, signal)) {
+          frame?.still.release();
+          if (!signal.aborted) {
+            setResult({ source, atSeconds, frame: null });
           }
-          opening = source.archive.openVideo(source.id, { network: false });
-          uri = (await opening.opened).uri;
-          if (!current || !source.archive.current()) {
-            return;
-          }
-        } else {
-          uri = source.uri;
-        }
-        // A resolved lease must outlive the player using its temporary file.
-        decoding = true;
-        const frame = await videoGridFrame(uri, atSeconds);
-        if (!current || ('archive' in source && !source.archive.current())) {
-          frame.still.release();
           return;
         }
         held = frame;
-        setResult({ source, atSeconds, frame });
-      } catch {
-        if (current) {
+        setResult({ source, atSeconds, frame: frame ?? null });
+      })
+      .catch(() => {
+        if (!signal.aborted) {
           setResult({ source, atSeconds, frame: null });
         }
-      } finally {
-        close();
-      }
-    };
-    setResult(undefined);
-    void load();
+      });
     return () => {
-      current = false;
-      if (!decoding) {
-        close();
-      }
+      controller.abort();
       held?.still.release();
     };
-  }, [source, atSeconds]);
-  return result?.source === source && result.atSeconds === atSeconds ? result.frame : undefined;
+  }, [source, atSeconds, aligned]);
+  return aligned ?? (result?.source === source && result.atSeconds === atSeconds ? result.frame : undefined);
 }

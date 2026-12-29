@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
@@ -17,6 +17,7 @@ const { app } = vi.hoisted(() => ({
     asked: [] as ClimbSearchInput[],
     seek: (_to: number) => {},
     over: null as BoardOverVideoProps | null,
+    find: vi.fn(),
   },
 }));
 vi.mock('react-native', async () => (await import('../../../video-post/__tests__/fake-native')).reactNative);
@@ -27,6 +28,8 @@ vi.mock(
   async () => (await import('../../../video-compare/__tests__/fake-reanimated')).reanimated,
 );
 vi.mock('expo-video', async () => (await import('../../../video-compare/__tests__/fake-video')).expoVideo);
+vi.mock('expo-image', () => ({ Image: () => <i data-testid="still" /> }));
+vi.mock('../../../../lib/which-climb/board-video', () => ({ findBoardFrame: app.find }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
@@ -112,10 +115,11 @@ const CLIP: HoldsVideo = { uri: 'file:///clip.mov', notice: null, width: 1080, h
 
 function Screen({ video = {}, lights }: { video?: Partial<HoldsVideo>; lights?: HoldSteps['lights'] }) {
   const [draft, setDraft] = useState<MarkedHolds>({ board: lights?.target.board ?? boards[0], holds: {} });
+  const [accepted, onAccept] = useState(lights?.accepted ?? null);
   return (
     <FindByHolds
       boards={boards}
-      lights={lights}
+      lights={lights && { ...lights, accepted: accepted ?? undefined, onAccept }}
       draft={draft}
       onDraft={setDraft}
       onBack={() => {}}
@@ -155,6 +159,103 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 afterEach(cleanup);
+
+describe('automatic alignment in a downloaded layout', () => {
+  const board = boards[0];
+  const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
+  const source = { key: 'share', uri: CLIP.uri! };
+  const target = { board, label: board.name, rows: null, generation: 1, geometry };
+  const lights = { source, target, onScan: vi.fn() };
+  const frame = { width: 720, height: 1280, data: new Uint8ClampedArray(), still: { release: vi.fn() } };
+  const lineUp = { board: CORNERS, frame: CORNERS };
+  const best = { lineUp, frame, atSeconds: 11.5, score: 0.9, confident: true };
+  const editor = (covered: boolean) => (
+    <EditorLayer covered={covered}>
+      <Screen lights={lights} />
+    </EditorLayer>
+  );
+
+  it('opens a confident result once, retains the time and corners on Back and forgets the guess after leaving', async () => {
+    app.find.mockResolvedValueOnce(best);
+    const view = render(editor(false));
+    const surface = screen.getByTestId('video');
+    await waitFor(() => expect(lights.onScan).toHaveBeenCalledExactlyOnceWith(lineUp, best.atSeconds, frame));
+    view.rerender(editor(true));
+    view.rerender(editor(false));
+    expect(over().step).toBe('lineUp');
+    expect(over().lineUp).toBe(lineUp);
+    expect(newest('clip.mov').currentTime).toBe(best.atSeconds);
+    expect(screen.getByTestId('video')).toBe(surface);
+    expect(screen.getByTestId('masked').contains(screen.getByTestId('still'))).toBe(true);
+    expect(app.find).toHaveBeenCalledOnce();
+    expect(lights.onScan).toHaveBeenCalledOnce();
+    expect(frame.still.release).not.toHaveBeenCalled();
+    view.unmount();
+    expect(frame.still.release).toHaveBeenCalledOnce();
+    render(<Screen video={{ uri: 'file:///another.mov' }} />);
+    expect(over().lineUp.frame).toEqual([]);
+  });
+
+  it('lets them correct one corner of a suggested grid and scan the same still again', async () => {
+    app.find.mockResolvedValueOnce({ ...best, confident: false });
+    const view = render(editor(false));
+    await screen.findByText('Scan lights');
+    expect(lights.onScan).not.toHaveBeenCalled();
+    const moved = { ...over().lineUp, frame: over().lineUp.frame.slice() };
+    moved.frame[0] = [0.12, 0.3];
+    act(() => over().onLineUp(moved));
+    press('Scan lights');
+    expect(lights.onScan).toHaveBeenCalledExactlyOnceWith(moved, best.atSeconds, frame);
+    view.rerender(editor(true));
+    view.rerender(editor(false));
+    expect(over().lineUp).toBe(moved);
+    expect(newest('clip.mov').currentTime).toBe(best.atSeconds);
+    press('Start over');
+    expect(over().lineUp.frame).toEqual([]);
+    expect(app.find).toHaveBeenCalledOnce();
+  });
+
+  it('leaves manual marking and the board map usable when no grid fits', async () => {
+    app.find.mockResolvedValueOnce(null);
+    render(editor(false));
+    await screen.findByText('I can’t see it');
+    expect(screen.getByText('Pick on the board map')).toBeTruthy();
+    lineItUp();
+    fireEvent.click(next());
+    tap(0);
+    expect(words()).toContain('1 hold marked');
+    expect(lights.onScan).not.toHaveBeenCalled();
+  });
+
+  it.each(['mark', 'scan'])('keeps an accepted grid when scrubbing after %s', async (choice) => {
+    app.find.mockResolvedValueOnce({ ...best, confident: false });
+    const view = render(editor(false));
+    await screen.findByText('Scan lights');
+    if (choice === 'mark') {
+      fireEvent.click(next());
+      tap(0);
+    } else {
+      press('Scan lights');
+      view.rerender(editor(true));
+      view.rerender(editor(false));
+    }
+    act(() => app.seek(9));
+    expect(newest('clip.mov').currentTime).toBe(9);
+    expect(over().lineUp).toBe(lineUp);
+    expect(app.find).toHaveBeenCalledOnce();
+    expect(frame.still.release).toHaveBeenCalledOnce();
+    press('Scan lights');
+    expect(lights.onScan).toHaveBeenLastCalledWith(lineUp, 9);
+    const accepted = over().lineUp;
+    view.unmount();
+    const reopened = render(<Screen lights={{ ...lights, accepted, acceptedAt: { current: 9 } }} />);
+    expect(newest('clip.mov').currentTime).toBe(9);
+    expect(over().lineUp).toBe(accepted);
+    reopened.unmount();
+    render(<Screen />);
+    expect(over().lineUp.frame).toEqual([]);
+  });
+});
 
 describe('finding a climb by the holds in the video', () => {
   it('asks for the corners first, over a picture that session replay never sees', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { videoHoldSearchUsed } from '@boardsesh/analytics';
 import { countFilteredHolds } from '@boardsesh/climb-filters';
 import type { AttemptProject } from '../../lib/attempts/types';
@@ -6,6 +6,8 @@ import { trackVideoImport } from '../../lib/track-video-import';
 import { sameWall } from '../../lib/boards/shared-climb';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
 import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
+import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
+import type { LightSource } from './light-video';
 import type { MarkedHolds } from '../../lib/which-climb/marked-holds';
 import { boardsAsBuilt, type SearchedBoard } from '../../lib/which-climb/searched-boards';
 import type { KnownClimbs } from './use-which-climb';
@@ -15,7 +17,15 @@ import { useSearchedBoards } from './use-searched-boards';
 export type HoldSteps = {
   boards: readonly SearchedBoard[];
   /** Available on a single video with a downloaded catalogue. Null alignment opens the bare hold map. */
-  lights?: { target: LitHoldTarget; onScan: (lineUp: LineUp | null, atSeconds: number) => void };
+  lights?: {
+    target: LitHoldTarget;
+    source?: LightSource;
+    active?: boolean;
+    accepted?: LineUp;
+    acceptedAt?: RefObject<number>;
+    onAccept?: (lineUp: LineUp | null, atSeconds?: number) => void;
+    onScan: (lineUp: LineUp | null, atSeconds: number, aligned?: VideoGridFrame) => void;
+  };
   /** What is marked so far. It stays when they go back to the list without a search. */
   draft: MarkedHolds;
   onDraft: (draft: MarkedHolds) => void;

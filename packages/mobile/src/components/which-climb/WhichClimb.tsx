@@ -123,7 +123,7 @@ export function WhichClimb({
   // The button counted the climbs of any name. One that they typed before would leave some of those out.
   const holdSteps = steps && {
     ...steps,
-    lights,
+    lights: lights && { ...lights, active: isFocused && !isBusy },
     onShow: (...found: Parameters<HoldSteps['onShow']>) => {
       setText('');
       steps.onShow(...found);
@@ -213,7 +213,9 @@ export function WhichClimb({
     const isCovered = !!scan || isAsking;
     return (
       <View style={{ flex: 1 }}>
-        <EditorLayer covered={isCovered}>{renderHolds(holdSteps)}</EditorLayer>
+        <EditorLayer key={lightSource?.key} covered={isCovered}>
+          {renderHolds(holdSteps)}
+        </EditorLayer>
         {scan && lightSource ? (
           <EditorLayer covered={isAsking}>
             <SheetTopBar title={t('lights.title')} leading={{ kind: 'back', disabled: isBusy, onPress: goBack }} />

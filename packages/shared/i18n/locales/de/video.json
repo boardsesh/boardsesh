@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "Board wird ausgerichtet…",
+    "byHand": "Von Hand ausrichten",
     "open": "LEDs scannen",
     "title": "LEDs abgleichen",
     "unavailable": "Dieses Bild lässt sich nicht scannen. Geh zurück und markiere die Griffe von Hand.",

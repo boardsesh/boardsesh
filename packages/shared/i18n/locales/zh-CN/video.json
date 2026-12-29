@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "正在对齐训练板…",
+    "byHand": "手动对齐",
     "open": "扫描灯光",
     "title": "匹配亮灯位置",
     "unavailable": "无法扫描这一帧。请返回手动标记岩点。",

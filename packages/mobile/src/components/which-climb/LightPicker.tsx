@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
+import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { holdName } from '@boardsesh/active-holds';
 import { mirrorLitHolds, searchLitHolds, type LitHoldTarget, type LitHoldMatch } from '../../lib/which-climb/lit-holds';
 import type { ClimbItem } from '../../lib/which-climb/which-climb-list';
@@ -18,6 +19,7 @@ type Props = {
   target: LitHoldTarget;
   lineUp: LineUp | null;
   atSeconds: number;
+  aligned?: VideoGridFrame;
   renderClimb: RenderClimb;
   disabled: boolean;
 };
@@ -107,9 +109,9 @@ function Matches({ target, ids, renderClimb, mirror }: ResultsProps & { mirror: 
   );
 }
 
-function ScannedGrid({ source, target, lineUp, atSeconds, renderClimb }: Props & { lineUp: LineUp }) {
+function ScannedGrid({ source, target, lineUp, atSeconds, aligned, renderClimb }: Props & { lineUp: LineUp }) {
   const { t } = useTranslation('video');
-  const frame = useLightFrame(source, atSeconds);
+  const frame = useLightFrame(source, atSeconds, aligned);
   if (frame === undefined) {
     return <ActivityIndicator accessibilityLabel={t('share.loading')} />;
   }

@@ -1,0 +1,108 @@
+import { mapPoint } from '@boardsesh/spray-wall-geometry';
+import { describe, expect, it } from 'vitest';
+import { initialPlane, plausible } from '../board-fit';
+import { alignmentMargin, refinePlane } from '../refine-plane';
+import { canSkipReview, locateBoard } from '../registration';
+import { predictBoard, registrationProfile, type Prediction } from '../registration-net';
+
+const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const plane = [0.48, 0.08, 0.01, -0.05, 0.85, 0.11, -0.02, 0.34, 1];
+const installed = Array.from({ length: 81 }, (_, i): [number, number] => [
+  ((i % 9) + 0.5) / 9,
+  (Math.floor(i / 9) + 0.5) / 9,
+]);
+const predictions = installed.map(([u, v]): Prediction => {
+  const [x, y] = mapPoint(plane, u, v);
+  return { x, y, u, v, weight: 0.4 };
+});
+const pause = () => null;
+
+describe('recovering a single board plane', () => {
+  it('fits perspective despite unrelated votes in the middle of the frame', () => {
+    const occlusion = predictions.slice(26, 53).map((vote) => ({ ...vote, u: 0.33, v: 0.92, weight: 0.1 }));
+    const recovered = initialPlane([...predictions, ...occlusion]);
+    expect(recovered!.count).toBeGreaterThanOrEqual(81);
+    for (const { u, v, x, y } of predictions) {
+      const [across, down] = mapPoint(recovered!.fit, u, v);
+      expect(across).toBeCloseTo(x, 3);
+      expect(down).toBeCloseTo(y, 3);
+    }
+  });
+
+  it('rejects a single corner, a line, folds and an upside-down view', () => {
+    expect(initialPlane(predictions.slice(0, 16))).toBeNull();
+    expect(initialPlane(predictions.map((vote) => ({ ...vote, x: vote.y })))).toBeNull();
+    expect(plausible([1, 0, 0, 0, 1, 0, -2, 0, 1])).toBe(false);
+    expect(plausible([-1, 0, 1, 0, -1, 1, 0, 0, 1])).toBe(false);
+  });
+
+  it('has no advantage over an adjacent row on a repeated pattern', () => {
+    const stripes = Float32Array.from({ length: 176 ** 2 }, (_, i) => (i % 8 < 4 ? 1 : -1));
+    const kernel = Int8Array.from({ length: 72 ** 2 }, (_, i) => (i % 4 < 2 ? 60 : -60));
+    expect(alignmentMargin(stripes, kernel, 'kilter-1')).toBeCloseTo(0, 6);
+    expect(alignmentMargin(stripes, kernel, 'moonboard-6')).toBeCloseTo(0, 6);
+  });
+});
+
+function pattern() {
+  const width = 288;
+  const pixels = new Uint8ClampedArray(width * width * 4);
+  const kernel = registrationProfile('kilter-1')!.coefficients;
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const coefficient = kernel[Math.floor(y / 4) * 72 + Math.floor(x / 4)];
+      pixels.fill(127 + coefficient, i, i + 3);
+      pixels[i + 3] = 255;
+    }
+  }
+  return { data: pixels, width, height: width };
+}
+
+describe('on-device weights', () => {
+  it('keeps a plausible grid editable for uncertain layouts and ambiguous shifts', () => {
+    for (const layout of ['decoy-2', 'moonboard-6', 'tension-11']) {
+      expect(canSkipReview(layout, 0.5, 35, 1, 0.4)).toBe(false);
+    }
+    expect(canSkipReview('kilter-1', 0.23, 12, 0.9, 0.12)).toBe(true);
+    expect(canSkipReview('moonboard-3', 0.3, 24, 1, 0.14)).toBe(false);
+    expect(canSkipReview('moonboard-3', 0.3, 24, 1, 0.17)).toBe(true);
+    expect(canSkipReview('tension-10', 0.3, 24, 0.89, 0.2)).toBe(false);
+    expect(canSkipReview('kilter-8', 0.22, 24, 1, 0.4)).toBe(false);
+  });
+
+  it('confirms the centred pattern and rejects a blank scene', async () => {
+    const image = pattern();
+    const kernel = registrationProfile('kilter-1')!.coefficients;
+    const refined = await refinePlane(image, identity, kernel, pause, 'kilter-1');
+    expect(refined.spread).toBe(true);
+    expect(refined.margin).toBeGreaterThan(0.12);
+    expect(refined.evidence).toBeGreaterThan(12);
+    const blank = { ...image, data: new Uint8ClampedArray(image.data.length) };
+    expect(await locateBoard(blank, 'kilter-1', pause, installed)).toBeNull();
+    expect(await locateBoard(blank, 'woods-1', pause, installed)).toBeUndefined();
+  });
+
+  it('cannot verify a fit from evidence outside the installed kit', async () => {
+    const result = await locateBoard(pattern(), 'kilter-1', pause, installed.slice(0, 9));
+    expect(result).toBeNull();
+  });
+
+  it('can interrupt a network pass and run a fresh one', async () => {
+    const image = pattern();
+    const layout = registrationProfile('kilter-1')!.index;
+    let count = 0;
+    await expect(
+      predictBoard(image, layout, () => {
+        count++;
+        if (count === 12) {
+          throw new Error('Stopped');
+        }
+        return null;
+      }),
+    ).rejects.toThrow('Stopped');
+    expect(count).toBe(12);
+    const votes = await predictBoard(image, layout, pause);
+    expect(votes.every(({ u, v, weight }) => [u, v, weight].every(Number.isFinite))).toBe(true);
+  });
+});
