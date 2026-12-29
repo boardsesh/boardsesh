@@ -27,6 +27,8 @@ export type PostEvent =
   | { type: 'parts-missing'; id: string; landed: number }
   | { type: 'live'; id: string }
   | { type: 'failed'; id: string; reason: PostFailure }
+  /** Its attempt knows of it now. */
+  | { type: 'linked'; id: string }
   | { type: 'chose-data'; id: string; mobileData: MobileData }
   /** `newId` is used when the server is done with the old one. */
   | { type: 'try-again'; id: string; newId: string }
@@ -72,6 +74,8 @@ function step(post: VideoPost, event: PostEvent): VideoPost | null {
       return kind === 'live' || kind === 'failed'
         ? post
         : { ...post, stage: { kind: 'failed', reason: event.reason }, handedOver: false };
+    case 'linked':
+      return post.attempt ? { ...post, attempt: undefined } : post;
     case 'chose-data':
       return post.mobileData === event.mobileData ? post : { ...post, mobileData: event.mobileData };
     case 'try-again':

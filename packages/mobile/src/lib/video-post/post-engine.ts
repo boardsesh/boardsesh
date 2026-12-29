@@ -405,6 +405,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         edit,
         clipMs,
         isCut,
+        attempt,
         expectedOwner,
         waitForWifi,
       } = input;
@@ -440,6 +441,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           startedOver: false,
           earlierIds: [],
           mobileData: waitForWifi ? 'wait' : 'unasked',
+          attempt,
         },
       ]);
       try {
@@ -486,6 +488,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       }
       pump();
     },
+    linked: (id) => tell({ type: 'linked', id }),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

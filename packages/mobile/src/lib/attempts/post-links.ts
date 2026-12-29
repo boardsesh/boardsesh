@@ -15,6 +15,20 @@ export type PostLink = {
   /** They were asked to check that it is their send, and posted it. */
   isSendSeen?: true;
 };
+/** The saved attempt that a post is made of, for as long as no link is kept. The server never hears of it. */
+export type PostedAttempt = { id: string } & Pick<PostLink, 'source' | 'isSendSeen'>;
+
+export function postedAttempt({
+  id,
+  version,
+  libraryItem,
+  postId,
+  checkFinishBeforePost,
+}: { id: string; postId?: string | null; checkFinishBeforePost?: true } & LinkedSource): PostedAttempt {
+  const source = libraryItem?.postFingerprint(id, version);
+  // One that needed a check only goes up from the page that asks for it. A post that moves is no answer.
+  return { id, ...(source && { source }), ...(checkFinishBeforePost && !postId && { isSendSeen: true }) };
+}
 
 /** Older receipts and recordings in the archive have no library address. */
 export function matchesPost(link: Pick<PostLink, 'source'>, id: string, clip: LinkedSource) {
@@ -36,6 +50,15 @@ export function parsePostSource(stored: unknown): PostSource | undefined {
   const digest = (field: unknown): field is string => typeof field === 'string' && /^[0-9a-f]{64}$/.test(field);
   const digestOrNull = (field: unknown): field is string | null => field === null || digest(field);
   return digest(item) && digestOrNull(bytes) && digestOrNull(editedAt) ? { item, bytes, editedAt } : undefined;
+}
+
+/** Whatever can't be read of it is no reason to forget that this attempt went up. */
+export function parsePostedAttempt(stored: unknown): PostedAttempt | undefined {
+  const { id, source, isSendSeen } = fieldsOf(stored);
+  const known = parsePostSource(source);
+  return typeof id === 'string' && id
+    ? { id, ...(known && { source: known }), ...(isSendSeen === true && { isSendSeen }) }
+    : undefined;
 }
 
 function parse(stored: unknown): PostLink | undefined {
@@ -61,7 +84,7 @@ function parse(stored: unknown): PostLink | undefined {
 /**
  * Which post a saved attempt became, by the id of the attempt, until the library has it as well. The library can be
  * locked just then, and without this the attempt would be free to go to another climb or to be posted again. Kept
- * here and not with the upload, which never hears which attempt it came from.
+ * here and not with the upload: that one only knows which attempt it came from until there is a link (`rememberPosts`).
  */
 export function createPostLinks(storage?: () => KeptStorage) {
   const links = keptByOwner<PostLink>({ key: 'links', parse, atMost: 500, storage });

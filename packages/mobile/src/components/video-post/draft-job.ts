@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { cleanEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
+import { postedAttempt } from '../../lib/attempts/post-links';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { isMeteredNow } from '../../lib/connectivity/metered';
 import { reportHandledError } from '../../lib/error-reporting';
@@ -79,7 +80,7 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
       edit: sentEdit,
       clipMs: sentMs,
       isCut,
-      ...(archive && { expectedOwner: archive.owner }),
+      ...(archive && { expectedOwner: archive.owner, attempt: postedAttempt(archive.attempt) }),
     });
     if (archive?.current() && !signal.aborted) {
       const { angle, isMirror } = on.climb;
