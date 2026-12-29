@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
-import { idsToSort, type ImportRun } from '../../lib/attempts/import-pipeline/state';
+import { countOf, idsToSort, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { copiesMade, savedIds } from '../../lib/attempts/import-wizard/done-rows';
 import {
   readFiled,
@@ -11,6 +11,8 @@ import {
   type RefusalKey,
   type Undone,
 } from '../../lib/attempts/import-wizard/filed-videos';
+import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
+import { useTaskActions } from '../../lib/long-tasks/hooks';
 import type { CheckContext } from '../../lib/attempts/check-questions/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { ReviewSession } from '../../lib/attempts/review-session';
@@ -121,6 +123,7 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
     }
   };
 
+  const { retry } = useTaskActions(run ? runTaskId(run) : '');
   const filedText = JSON.stringify(filed.map(({ id }) => id));
   const filedIds = useMemo(() => JSON.parse(filedText) as string[], [filedText]);
   const filedClips = useSavedClips(archive, isShown ? filedIds : NO_IDS) ?? NO_CLIPS;
@@ -136,6 +139,10 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
     toPost: covers.length,
     toLog: unlogged.length,
     hasLogged: logged.size > 0,
+    /** Were picked and never came in. */
+    missed: run ? countOf(run.videos, 'failed', 'lost') : 0,
+    /** Null when picking them again is all that helps. */
+    retry: retry ?? null,
     takingSpace: run ? copiesMade(run.copies) : 0,
     isUndoing,
     notice,

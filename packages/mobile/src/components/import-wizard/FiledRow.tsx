@@ -1,8 +1,8 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { DoneRow } from '../../lib/attempts/import-wizard/done-rows';
-import type { Attempt } from '../../lib/attempts/types';
+import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
@@ -13,9 +13,10 @@ import { useReviewText } from '../attempts/review-text';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import { AttemptGrade } from '../your-videos/AttemptGrade';
 import { useCheckText } from './use-check-text';
 
+/** Stable. The catalogue knows the grade of a climb, and these rows do not. */
+export type RenderGrade = (project: AttemptProject) => ReactNode;
 type VideoRow = Extract<DoneRow, { type: 'video' }>;
 type Props = {
   archive: Archive;
@@ -89,8 +90,9 @@ export const FiledVideoRow = memo(function FiledVideoRow({ archive, row, clip, o
   );
 });
 
+type ClimbRowProps = { row: Extract<DoneRow, { type: 'climb' }>; renderGrade: RenderGrade };
 /** The climb above its videos, with the whole grade. */
-export const FiledClimbRow = memo(function FiledClimbRow({ row }: { row: Extract<DoneRow, { type: 'climb' }> }) {
+export const FiledClimbRow = memo(function FiledClimbRow({ row, renderGrade }: ClimbRowProps) {
   const { t: session } = useTranslation('session');
   const { angleOf } = useReviewText();
   const { project } = row;
@@ -99,7 +101,7 @@ export const FiledClimbRow = memo(function FiledClimbRow({ row }: { row: Extract
       <Text variant="headline" emphasized color={colors.label} numberOfLines={2} style={styles.name}>
         {project.climbName || session('detail.unknownClimb')}
       </Text>
-      <AttemptGrade project={project} />
+      {renderGrade(project)}
       <Text variant="footnote" color={colors.secondaryLabel} style={styles.angle}>
         {angleOf(project)}
       </Text>

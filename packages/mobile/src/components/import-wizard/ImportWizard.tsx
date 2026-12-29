@@ -9,6 +9,7 @@ import { readVideos } from '../../lib/attempts/check-questions/read-videos';
 import { isGoneCard } from '../../lib/attempts/import-wizard/check-pass';
 import { isGoing, wizardStep } from '../../lib/attempts/import-wizard/wizard-step';
 import { isAtWork } from '../../lib/long-tasks/adapters/import-run-phases';
+import type { AttemptProject } from '../../lib/attempts/types';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -19,6 +20,7 @@ import { holdWizard, type ImportStep, type ReviewIntent } from '../attempts/open
 import { useSpokenPlace } from '../attempts/use-spoken-place';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { AttemptGrade } from '../your-videos/AttemptGrade';
 import { CheckDetour } from './CheckDetours';
 import { CheckStep } from './CheckStep';
 import { DoneView } from './DoneView';
@@ -38,6 +40,7 @@ export type ImportWizardProps = ReviewIntent & {
   onClose: () => void;
 };
 
+const gradeOf = (project: AttemptProject) => <AttemptGrade project={project} />;
 const comesIn = FadeIn.duration(200);
 
 /** Pick, Working, Check, Done. The import itself is `importPipeline`, which goes on without this screen. */
@@ -54,13 +57,6 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   );
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(holdWizard, []);
-  useEffect(() => {
-    if (asked) {
-      setWanted(asked);
-      setAboutRun(true);
-    }
-  }, [asked]);
-
   const check = useCheck({ archive, run, isAboutRun, hidden, session });
   const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards: check.cardCount });
   useEffect(() => {
@@ -69,6 +65,13 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
       setWanted(step);
     }
   }, [step, check.cardCount]);
+  useEffect(() => {
+    // After the one above, so that what they tapped has the last word.
+    if (asked) {
+      setWanted(asked);
+      setAboutRun(true);
+    }
+  }, [asked]);
   const done = useDone({
     archive,
     run: isAboutRun ? run : null,
@@ -139,8 +142,11 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           leftToCheck={check.leftToCheck}
           readyCount={check.readyCount}
           takingSpace={done.takingSpace}
+          missed={done.missed}
+          onRetry={done.retry}
           notice={check.error ?? done.notice}
           isUndoing={done.isUndoing}
+          renderGrade={gradeOf}
           onUndo={done.undo}
           onUndoAll={done.undoAll}
           onPost={done.post}

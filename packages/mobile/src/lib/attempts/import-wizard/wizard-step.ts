@@ -25,16 +25,16 @@ export function wizardStep({ run, isPicking, wanted, cards }: Where): WizardStep
   if (isPicking) {
     return 'pick';
   }
+  // Nothing came in. Its page says why, and has Try again.
+  if (run?.phase === 'failed' && !cards) {
+    return 'working';
+  }
   // They are done with it. Undo can put videos in line again for a check, and that is no reason to leave this page.
   if (wanted === 'done' && !(run && isAtWork(run))) {
     return 'done';
   }
   const isOnItsWay = run !== null && isGoing(run);
   if (isOnItsWay && !(wanted === 'check' && cards)) {
-    return 'working';
-  }
-  // Nothing came in. Its page says why, and has Try again.
-  if (run?.phase === 'failed' && !cards) {
     return 'working';
   }
   if (cards === null) {

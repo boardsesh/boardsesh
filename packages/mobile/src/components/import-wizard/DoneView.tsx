@@ -19,7 +19,7 @@ import { AttemptStill } from '../attempts/AttemptStill';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import { FiledClimbRow, FiledVideoRow } from './FiledRow';
+import { FiledClimbRow, FiledVideoRow, type RenderGrade } from './FiledRow';
 
 /** So many stills say "these sends" without a row of tiny ones. */
 const MOST_COVERS = 5;
@@ -38,9 +38,14 @@ type Props = {
   /** Of earlier imports, and settled by the logbook. */
   readyCount: number;
   takingSpace: number;
+  /** Were picked and never came in. */
+  missed: number;
+  /** Null when only picking them again helps. */
+  onRetry: (() => void) | null;
   /** What came of the last tap. A toast would be behind this cover. */
   notice: string | null;
   isUndoing: boolean;
+  renderGrade: RenderGrade;
   /** Each stable. */
   onUndo: (id: string) => void;
   onUndoAll: () => void;
@@ -103,8 +108,9 @@ function PostCard({ archive, covers, toPost, onPost }: Pick<Props, 'archive' | '
 
 /** What came of an import, and what there is to do with it next. Nothing here happens by itself. */
 export function DoneView(props: Props) {
-  const { archive, saved, filed, pictures, toPost, toLog, leftToCheck, readyCount, takingSpace } = props;
-  const { notice, isUndoing, onUndo, onUndoAll, onLog, onCheck, onSaveReady, onSeeAll, onClose } = props;
+  const { archive, saved, filed, pictures, toPost, toLog, leftToCheck, readyCount, takingSpace, missed } = props;
+  const { notice, isUndoing, renderGrade, onUndo, onUndoAll, onLog, onCheck, onSaveReady, onSeeAll, onRetry, onClose } =
+    props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
@@ -112,11 +118,11 @@ export function DoneView(props: Props) {
   const renderItem = useCallback(
     ({ item }: { item: DoneRow }) =>
       item.type === 'climb' ? (
-        <FiledClimbRow row={item} />
+        <FiledClimbRow row={item} renderGrade={renderGrade} />
       ) : (
         <FiledVideoRow archive={archive} row={item} clip={pictures.get(item.key)} onUndo={onUndo} />
       ),
-    [archive, pictures, onUndo],
+    [archive, pictures, renderGrade, onUndo],
   );
   return (
     <>
@@ -181,6 +187,15 @@ export function DoneView(props: Props) {
                   testID="done-check"
                 />
               ) : null}
+              {missed && onRetry ? (
+                <NextRow
+                  icon="refresh"
+                  title={t('bulk.arriving.missed', { count: missed })}
+                  note={t('wizard.pick.again')}
+                  onPress={onRetry}
+                  testID="done-retry"
+                />
+              ) : null}
               {readyCount ? (
                 <NextRow
                   icon="tick"
@@ -191,6 +206,11 @@ export function DoneView(props: Props) {
               ) : null}
               <NextRow icon="video" title={t('wizard.done.see')} onPress={onSeeAll} testID="done-see" />
             </InsetGroupedList>
+            {missed && !onRetry ? (
+              <Text variant="subheadline" color={colors.label} style={styles.centred} testID="done-missed">
+                {t('bulk.arriving.lost', { count: missed })}
+              </Text>
+            ) : null}
             {takingSpace ? (
               <Text variant="footnote" color={colors.secondaryLabel} style={styles.centred}>
                 {t('wizard.done.space', { count: takingSpace })}

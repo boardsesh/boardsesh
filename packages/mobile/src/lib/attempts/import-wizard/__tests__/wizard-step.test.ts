@@ -17,6 +17,7 @@ describe('the screen of an import', () => {
     ['everything was filed', { run: run('ready') }, 'done'],
     ['it was stopped with some in', { run: run('stopped'), cards: 1 }, 'check'],
     ['nothing came in', { run: run('failed') }, 'working'],
+    ['nothing came in, from its message', { run: run('failed'), wanted: 'done' }, 'working'],
   ])('when %s', (_, where, step) => {
     expect(at(where)).toBe(step);
   });

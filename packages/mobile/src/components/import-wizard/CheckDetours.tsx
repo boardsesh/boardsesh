@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BackHandler } from 'react-native';
 import type { CheckVideo } from '../../lib/attempts/check-questions/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { ClimbOfRecordings } from '../attempts/ClimbOfRecordings';
@@ -27,6 +28,21 @@ export function CheckDetour({ archive, check, detour, videos, focused }: Props) 
       leaveDetour();
     }
   }, [isGone, leaveDetour]);
+  const leave = () => (hasParts.current ? check.splitDone() : leaveDetour());
+  const latestLeave = useRef(leave);
+  latestLeave.current = leave;
+  // The climb picker has a back of its own.
+  const isSplitInFront = detour.is === 'split' && focused;
+  useEffect(() => {
+    if (!isSplitInFront) {
+      return undefined;
+    }
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      latestLeave.current();
+      return true;
+    });
+    return () => listener.remove();
+  }, [isSplitInFront]);
   if (isGone) {
     return null;
   }
@@ -50,7 +66,6 @@ export function CheckDetour({ archive, check, detour, videos, focused }: Props) 
       />
     );
   }
-  const leave = () => (hasParts.current ? check.splitDone() : leaveDetour());
   return (
     <ReviewTurns
       archive={archive}

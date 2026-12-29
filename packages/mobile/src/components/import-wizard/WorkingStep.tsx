@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useTaskActions } from '../../lib/long-tasks/hooks';
 import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
 import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
 import { idsOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
@@ -24,13 +25,15 @@ type ViewProps = {
   notice: string | null;
   /** Null when there is nothing to stop. */
   onStop: (() => void) | null;
+  /** Null while nothing went wrong, and when picking again is all that helps. */
+  onRetry: (() => void) | null;
   onClose: () => void;
   /** `TaskPage` with the grid. */
   children: ReactNode;
 };
 
 /** While the videos come in. Closing leaves the import going, so that is ✕ and never Cancel. */
-export function WorkingView({ notice, onStop, onClose, children }: ViewProps) {
+export function WorkingView({ notice, onStop, onRetry, onClose, children }: ViewProps) {
   const { t } = useTranslation('video');
   const actions = useMemo(() => [{ label: t('wizard.stop.action'), destructive: true, systemIcon: 'stop' }], [t]);
   return (
@@ -38,6 +41,17 @@ export function WorkingView({ notice, onStop, onClose, children }: ViewProps) {
       <SheetTopBar
         title={t('attempts.import')}
         leading={{ kind: 'close', onPress: onClose, accessibilityHint: t('wizard.working.closeHint') }}
+        trailing={
+          onRetry
+            ? {
+                label: t('wizard.pick.again'),
+                kind: 'forward',
+                prominent: true,
+                onPress: onRetry,
+                testID: 'import-retry',
+              }
+            : undefined
+        }
         trailingAccessory={
           onStop ? (
             <AppMenu
@@ -106,9 +120,16 @@ export function WorkingStep({ archive, run, waiting, notice, onClose }: Props) {
       importPipeline.stop();
     }
   };
+  const { retry } = useTaskActions(runTaskId(run));
+  const hasFailed = run.phase === 'failed';
   const hero = useMemo(() => <RunGrid items={items} renderStill={renderStill} />, [items, renderStill]);
   return (
-    <WorkingView notice={notice} onStop={() => void stop()} onClose={onClose}>
+    <WorkingView
+      notice={notice}
+      onStop={hasFailed ? null : () => void stop()}
+      onRetry={hasFailed && retry ? retry : null}
+      onClose={onClose}
+    >
       <TaskPage id={runTaskId(run)} hero={hero} />
     </WorkingView>
   );

@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { CheckContext } from '../../../lib/attempts/check-questions/types';
+import { climb, contextOf, film, log } from '../../../lib/attempts/check-questions/__tests__/import';
+import type { ImportRun } from '../../../lib/attempts/import-pipeline/state';
+import type { ReviewClip } from '../../../lib/attempts/review';
+import type { Archive } from '../../../lib/attempts/use-archive';
+
+const app = vi.hoisted(() => ({
+  setPass: vi.fn(),
+  context: null as unknown,
+  order: [] as string[],
+}));
+vi.mock('react-i18next', () => {
+  const words = { t: (key: string) => key };
+  return { useTranslation: () => words };
+});
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
+vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({ importPipeline: { setPass: app.setPass } }));
+vi.mock('../use-check-context', () => ({ useCheckContext: () => ({ context: app.context, isReading: false }) }));
+
+import { useCheck } from '../use-check';
+
+let clock = 0;
+let library: ReviewClip[] = [];
+const updateReview = vi.fn();
+const finishReview = vi.fn();
+const discardReview = vi.fn();
+const archive = {
+  current: () => true,
+  reviewClips: async () => library,
+  updateReview,
+  finishReview,
+  discardReview,
+} as unknown as Archive;
+const runOf = (ids: string[], phase: ImportRun['phase'] = 'needs-look') =>
+  ({
+    id: 'run',
+    phase,
+    preset: null,
+    videos: ids.map((clipId) => ({ state: 'landed', clipId })),
+  }) as unknown as ImportRun;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clock = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  app.order = [];
+  app.setPass.mockImplementation(() => app.order.push('pass'));
+  updateReview.mockImplementation(async (ids: string[], patch: Partial<ReviewClip>) => {
+    app.order.push('write');
+    library = library.map((clip) => (ids.includes(clip.id) ? { ...clip, ...patch } : clip));
+  });
+  finishReview.mockImplementation(async (ids: string[]) => {
+    library = library.filter(({ id }) => !ids.includes(id));
+  });
+  discardReview.mockImplementation(async (id: string) => {
+    library = library.filter((clip) => clip.id !== id);
+  });
+});
+
+async function open(videos: ReviewClip[], context: Partial<CheckContext>, run: ImportRun | null = null) {
+  library = videos;
+  app.context = { ...contextOf(videos), ...context };
+  const hook = renderHook(() => useCheck({ archive, run, isAboutRun: run !== null }));
+  await waitFor(() => expect(hook.result.current.isLoaded).toBe(true));
+  const act1 = async (work: (check: ReturnType<typeof useCheck>) => void, wait = 1000) => {
+    clock += wait;
+    await act(async () => work(hook.result.current));
+  };
+  return { check: () => hook.result.current, tap: act1 };
+}
+const onClimb = (id: string, minutes: number) => film(id, minutes, { project: climb('one') });
+
+it('writes the answer, tells the run, and goes on to the next video', async () => {
+  const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], {}, runOf(['a', 'b']));
+  expect(check()).toMatchObject({ cardCount: 2, needLook: 2, position: { index: 1, total: 2 } });
+  const [first] = check().card!.videoIds;
+  await tap((now) => now.answer('send'));
+  expect(updateReview).toHaveBeenCalledWith([first], { project: climb('one'), outcome: 'send' });
+  // First the video and then the pass: the run looks at both.
+  expect(app.order).toEqual(['write', 'pass']);
+  // The run files it, not this screen.
+  expect(finishReview).not.toHaveBeenCalled();
+  expect(check()).toMatchObject({ cardCount: 1, position: { index: 2, total: 2 }, settled: [first] });
+});
+
+it('takes the second tap of a double tap for the same answer', async () => {
+  const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], {}, runOf(['a', 'b']));
+  await tap((now) => now.answer('send'));
+  await tap((now) => now.answer('send'), 100);
+  await tap((now) => now.skip(), 100);
+  expect(updateReview).toHaveBeenCalledTimes(1);
+  expect(check().cardCount).toBe(1);
+});
+
+it('saves what no run files, and nothing else with it', async () => {
+  const { tap } = await open([onClimb('old', 0)], {});
+  await tap((now) => now.answer('try'));
+  expect(finishReview).toHaveBeenCalledWith(['old'], expect.anything());
+  finishReview.mockClear();
+  const stopped = await open([onClimb('a', 0)], {}, runOf(['a'], 'stopped'));
+  await stopped.tap((now) => now.answer('try'));
+  expect(finishReview).toHaveBeenCalledWith(['a'], expect.anything());
+});
+
+it('brings the question back when the answer could not be written', async () => {
+  updateReview.mockRejectedValue(new Error('full'));
+  const { check, tap } = await open([onClimb('a', 0)], {}, runOf(['a']));
+  await tap((now) => now.answer('send'));
+  await waitFor(() => expect(check()).toMatchObject({ error: 'attempts.changeFailed', cardCount: 1 }));
+  expect(app.setPass).not.toHaveBeenCalled();
+  expect(check().position).toEqual({ index: 1, total: 1 });
+});
+
+it('skips without a write, and asks again when they come back', async () => {
+  const { check, tap } = await open([onClimb('a', 0)], {}, runOf(['a']));
+  await tap((now) => now.skip());
+  expect(updateReview).not.toHaveBeenCalled();
+  expect(check()).toMatchObject({ cardCount: 0, leftToCheck: 1, settled: [] });
+  expect(app.setPass).toHaveBeenLastCalledWith(expect.objectContaining({ skipped: new Set(['a']) }));
+  await tap((now) => now.again());
+  expect(check()).toMatchObject({ cardCount: 1, position: { index: 1, total: 1 } });
+  expect(app.setPass).toHaveBeenLastCalledWith(expect.objectContaining({ skipped: new Set() }));
+});
+
+it('opens the climb picker for another climb, and writes nothing until one is picked', async () => {
+  const { check, tap } = await open([film('a', 0)], {}, runOf(['a']));
+  const other = check().card as unknown as { answers: { id: string; climb?: unknown }[] };
+  await tap((now) => now.answer(other.answers.find((answer) => !answer.climb)!.id));
+  expect(check().detour).toMatchObject({ is: 'climbs', videoIds: ['a'] });
+  expect(updateReview).not.toHaveBeenCalled();
+  await tap((now) => now.pickClimb(climb('two')));
+  expect(updateReview).toHaveBeenCalledWith(['a'], { project: climb('two') });
+  expect(check().detour).toBeNull();
+  // Next is whether they sent it.
+  expect(check().card).toMatchObject({ type: 'send-or-attempt' });
+});
+
+it('asks only about the videos of the run, and offers to save what their logbook settles', async () => {
+  const videos = [onClimb('mine', 0), film('old', 60)];
+  const settled = contextOf(videos, { ticks: [log('one', 62)] });
+  const run = await open(videos, settled, runOf(['mine']));
+  expect(run.check().card?.videoIds).toEqual(['mine']);
+  const all = await open(videos, settled);
+  expect(all.check().readyCount).toBe(1);
+  await all.tap((now) => now.saveReady());
+  expect(finishReview).toHaveBeenCalledWith(['old'], expect.anything());
+  expect(updateReview).not.toHaveBeenCalled();
+});
+
+it('takes a video whose file is gone off the list only when they say so', async () => {
+  const { check, tap } = await open([film('gone', 0, { missing: true })], {});
+  expect(check().card).toMatchObject({ type: 'gone' });
+  await tap((now) => now.answer('send'));
+  expect(discardReview).not.toHaveBeenCalled();
+  await tap((now) => now.remove());
+  expect(discardReview).toHaveBeenCalledWith('gone');
+  expect(check().cardCount).toBe(0);
+});
