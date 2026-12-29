@@ -1,6 +1,56 @@
 {
-  "generatedAt": "2026-12-28T21:02:33.848Z",
+  "generatedAt": "2026-12-29T04:25:28.460Z",
   "entries": [
+    {
+      "prNumber": 9481,
+      "category": "new",
+      "title": "The video rules now say that climbers can share your video next to theirs",
+      "mergedAt": "2026-12-29T04:08:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9481"
+    },
+    {
+      "prNumber": 9507,
+      "category": "new",
+      "title": "Find breaks between tries across long videos on iPhone, then choose which clips to keep.",
+      "mergedAt": "2026-12-29T04:08:01Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9507"
+    },
+    {
+      "prNumber": 9511,
+      "category": "fixed",
+      "title": "Denied Bluetooth on Android? Boards now tells you what's missing and takes you to Settings when that's the only way back",
+      "mergedAt": "2026-12-29T04:07:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9511"
+    },
+    {
+      "prNumber": 9512,
+      "category": "fixed",
+      "title": "Your session summary opens with your sends, flashes and attempts",
+      "mergedAt": "2026-12-29T04:07:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9512",
+      "body": "Play last now tells you the climb was added to the end of your queue"
+    },
+    {
+      "prNumber": 9498,
+      "category": "fixed",
+      "title": "If you change a saved send or its trim while preparing a Reel, Boardsesh asks you to reopen the video before sharing. You can still skip ahead to the next send.",
+      "mergedAt": "2026-12-29T04:07:04Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9498"
+    },
+    {
+      "prNumber": 9526,
+      "category": "new",
+      "title": "Find tries now skips some of the wait before you climb. Tap From start to watch the full clip before you keep it.",
+      "mergedAt": "2026-12-29T04:06:49Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9526"
+    },
+    {
+      "prNumber": 9523,
+      "category": "new",
+      "title": "Find a climb from your video without tapping four corners. Check the rings or drag a corner if the board looks off.",
+      "mergedAt": "2026-12-29T04:06:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9523"
+    },
     {
       "prNumber": 9494,
       "category": "fixed",

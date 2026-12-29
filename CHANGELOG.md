@@ -4,6 +4,22 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-29
+
+### New
+
+- The video rules now say that climbers can share your video next to theirs ([#9481](https://github.com/boardsesh/boardsesh/pull/9481))
+- Find breaks between tries across long videos on iPhone, then choose which clips to keep. ([#9507](https://github.com/boardsesh/boardsesh/pull/9507))
+- Find tries now skips some of the wait before you climb. Tap From start to watch the full clip before you keep it. ([#9526](https://github.com/boardsesh/boardsesh/pull/9526))
+- Find a climb from your video without tapping four corners. Check the rings or drag a corner if the board looks off. ([#9523](https://github.com/boardsesh/boardsesh/pull/9523))
+
+### Fixed
+
+- Denied Bluetooth on Android? Boards now tells you what's missing and takes you to Settings when that's the only way back ([#9511](https://github.com/boardsesh/boardsesh/pull/9511))
+- Your session summary opens with your sends, flashes and attempts ([#9512](https://github.com/boardsesh/boardsesh/pull/9512))
+  Play last now tells you the climb was added to the end of your queue
+- If you change a saved send or its trim while preparing a Reel, Boardsesh asks you to reopen the video before sharing. You can still skip ahead to the next send. ([#9498](https://github.com/boardsesh/boardsesh/pull/9498))
+
 ## 2026-12-28
 
 ### App update
