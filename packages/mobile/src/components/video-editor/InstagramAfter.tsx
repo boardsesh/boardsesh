@@ -5,6 +5,7 @@ import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
+import { openAppSettings } from '../../lib/open-app-settings';
 import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
@@ -21,7 +22,7 @@ type InstagramAfterProps = {
   sequence?: InstagramSequence;
   /** On Boardsesh too. Nothing is counted about a video that isn't. */
   isPosted: boolean;
-  reel: Pick<ReelShare, 'share' | 'isSharing' | 'making'>;
+  reel: Pick<ReelShare, 'share' | 'isSharing' | 'making' | 'photos' | 'failure'>;
   /** Why it didn't go a second time. */
   problem: string | null;
   onClose: () => void;
@@ -33,7 +34,22 @@ export function InstagramAfter({ target, isPosted, reel, problem, sequence, onCl
   const { brandColors } = useTheme();
   const { caption, climb } = target;
   const { boardName, uuid: climbUuid } = climb;
-  const { share, isSharing, making } = reel;
+  const { share, isSharing, making, photos } = reel;
+  const saving = photos?.state === 'saving';
+  const saved = photos?.state === 'saved';
+  const changed = reel.failure === 'changed' || photos?.state === 'changed';
+  const saveProblem =
+    photos &&
+    {
+      ready: null,
+      saving: null,
+      saved: null,
+      denied: t('compareShare.refusedTitle'),
+      'phone-full': t('sent.reason.phoneFull'),
+      failed: t('compareShare.failedBody'),
+      changed: t('reel.checkAgain'),
+      missing: t('reel.missingCopy'),
+    }[photos.state];
   const [isCopied, setCopied] = useState(false);
   const copy = useCallback(async () => {
     await Clipboard.setStringAsync(caption);
@@ -55,18 +71,25 @@ export function InstagramAfter({ target, isPosted, reel, problem, sequence, onCl
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      leave();
+      if (!saving) {
+        leave();
+      }
       return true;
     });
     return () => back.remove();
-  }, [isFocused, leave]);
+  }, [isFocused, leave, saving]);
   return (
     <PostPage
       bar={{
         title: 'Instagram',
-        leading: { kind: 'close', onPress: leave },
+        leading: { kind: 'close', onPress: leave, disabled: saving },
         trailing: sequence?.onNext
-          ? { kind: 'forward', label: t('pager.next'), onPress: sequence.onNext, disabled: isSharing }
+          ? {
+              kind: 'forward',
+              label: t('pager.next'),
+              onPress: sequence.onNext,
+              disabled: isSharing || saving || sequence.isAdvancing,
+            }
           : undefined,
       }}
       about={[sequence?.position]}
@@ -92,8 +115,36 @@ export function InstagramAfter({ target, isPosted, reel, problem, sequence, onCl
           label={making ? t('sent.making', { percent: making.percent }) : t('sent.openAgain')}
           onPress={openAgain}
           loading={isSharing}
+          disabled={saving || changed || sequence?.isAdvancing}
         />
+        {photos ? (
+          <InsetGroupedActionRow
+            icon={saved ? 'check.small' : 'photo'}
+            label={saved ? t('compareShare.saved') : t('compareShare.photos')}
+            loading={saving}
+            disabled={saved || photos.state === 'missing' || changed || isSharing || sequence?.isAdvancing}
+            onPress={photos.save}
+          />
+        ) : null}
+        {photos?.state === 'denied' ? (
+          <InsetGroupedActionRow
+            icon="settings"
+            label={t('linked.openSettings')}
+            disabled={isSharing || sequence?.isAdvancing}
+            onPress={() => void openAppSettings()}
+          />
+        ) : null}
       </InsetGroupedList>
+      {saveProblem && saveProblem !== problem ? (
+        <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
+          {saveProblem}
+        </Text>
+      ) : null}
+      {photos?.state === 'ready' ? (
+        <Text variant="footnote" color={storyColors.secondaryLabel}>
+          {t('reel.saveHint')}
+        </Text>
+      ) : null}
       <Text variant="footnote" color={storyColors.secondaryLabel}>
         {Platform.OS === 'android' ? t('sent.captionNoteAndroid') : t('sent.captionNote')}
       </Text>

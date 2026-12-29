@@ -23,6 +23,10 @@ const { phone } = vi.hoisted(() => ({
     reported: 0,
   },
 }));
+vi.mock('../../../../modules/video-cut/src/pair', () => ({
+  canSaveVideo: () => true,
+  saveVideo: vi.fn(async () => 'saved'),
+}));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('../../../lib/analytics', () => ({ track: (...event: unknown[]) => phone.tracked.push(event) }));
@@ -215,6 +219,20 @@ describe('Share', () => {
       ['Video Shared Out', { target: 'reels' }],
       ['Beta Instagram Opened', { boardType: 'kilter', climbUuid: 'abc', opened: true, usedFallback: false }],
     ]);
+  });
+
+  it('refuses a truncated whole download both for Photos and for another Instagram handoff', async () => {
+    const { result, share } = await open();
+    await share();
+    phone.sizes['picked.mov'] = 77;
+    await share();
+    expect(result.current.failure).toBe('changed');
+    await act(async () => result.current.photos?.save());
+    expect(result.current.photos?.state).toBe('changed');
+    await share();
+    expect(phone.opened).toHaveLength(1);
+    expect(phone.cuts).toEqual([]);
+    expect(phone.released).toEqual([]);
   });
 
   it('cuts out the kept part once, also for Open Instagram again', async () => {

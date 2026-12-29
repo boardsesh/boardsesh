@@ -112,7 +112,7 @@ const after = (isPosted: boolean) => (
   <InstagramAfter
     target={TARGET}
     isPosted={isPosted}
-    reel={{ share: noop, isSharing: false, making: null }}
+    reel={{ share: noop, isSharing: false, making: null, failure: null, photos: { state: 'ready', save: noop } }}
     problem={null}
     onClose={noop}
   />

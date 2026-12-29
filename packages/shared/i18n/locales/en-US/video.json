@@ -190,6 +190,8 @@
     "note": "No Download there? Not every reel has it, and only the Instagram app shows it. Neither video is uploaded.",
     "unreadable": "We can’t read that video. Pick another.",
     "failed": "That didn’t work. Check your signal and the free space on this phone, then pick again.",
+    "saveHint": "Video missing in Instagram? Save this edit and pick it from Photos.",
+    "missingCopy": "The copy is gone. Tap Open Instagram again to make another.",
     "checkAgain": "Go back and reopen this video to check it before sharing.",
     "unopened": "Instagram didn’t open. Try again."
   },

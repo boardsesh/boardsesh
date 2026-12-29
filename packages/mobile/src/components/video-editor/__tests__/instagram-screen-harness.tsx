@@ -18,6 +18,12 @@ const fresh = () => ({
   drawn: [] as DrawClipRequest[],
   draw: makes as (request: DrawClipRequest) => Promise<unknown>,
   hasInstagram: true,
+  canSave: true,
+  saved: [] as string[],
+  copyBytes: 100 as number | null,
+  sourceBytes: 100 as number | null,
+  generation: 1,
+  saveVideo: async (): Promise<'saved' | 'denied'> => 'saved',
   isReady: true,
   hasFailed: false,
   opened: [] as object[],
@@ -53,7 +59,7 @@ vi.mock('../../video-player/use-video-climb', () => ({
 }));
 vi.mock('../../../lib/analytics', () => ({ track: (name: string) => void app.tracked.push(name) }));
 vi.mock('../../../lib/auth-store', () => ({
-  isAuthCredentialGenerationCurrent: () => true,
+  isAuthCredentialGenerationCurrent: (generation: number) => app.generation === generation,
   subscribeAuthCredentialGenerationChanges: () => () => {},
 }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (app.reported += 1) }));
@@ -71,7 +77,9 @@ vi.mock('../../../lib/video-edit/draw-clip', () => ({
 vi.mock('../use-sticker-sheet', () => ({
   useStickerSheet: () => ({ sheet: null, waitForStickers: async () => ({}) }),
 }));
-vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 100 } }));
+vi.mock('../../../lib/video-post/kept-videos', () => ({
+  keptVideos: { sizeOf: (uri: string) => (uri === 'picked.mov' ? app.sourceBytes : app.copyBytes) },
+}));
 vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }));
 vi.mock('../../../lib/instagram-share', () => ({
   hasInstagramShareModule: () => true,
@@ -84,8 +92,19 @@ vi.mock('../../../lib/instagram-share', () => ({
   },
 }));
 vi.mock('../../../../modules/video-cut/src', () => ({
-  VideoCutError: class VideoCutError extends Error {},
+  VideoCutError: class VideoCutError extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  },
   isVideoCutAvailable: () => true,
+}));
+vi.mock('../../../../modules/video-cut/src/pair', () => ({
+  canSaveVideo: () => app.canSave,
+  saveVideo: (uri: string) => {
+    app.saved.push(uri);
+    return app.saveVideo();
+  },
 }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: async (words: string) => void (app.copied = words) }));
 vi.mock('expo-image', () => ({ Image: () => null }));
