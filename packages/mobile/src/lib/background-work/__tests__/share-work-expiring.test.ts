@@ -56,7 +56,11 @@ describe('one description for the whole card', () => {
     let isOn = true;
     shared.describeWith(() => (isOn ? face : null));
     post.update({ ...posting, fraction: 0.9, transfer: { total: 10, sent: 4 } });
-    expect(native.update).toHaveBeenLastCalledWith({ ...face, transfer: { total: 10, sent: 4 } });
+    expect(native.update).toHaveBeenLastCalledWith({
+      ...face,
+      needs: ['transfer'],
+      transfer: { total: 10, sent: 4 },
+    });
     isOn = false;
     post.update({ ...posting, fraction: 0.9 });
     expect(native.update).toHaveBeenLastCalledWith(expect.objectContaining({ title: posting.title }));

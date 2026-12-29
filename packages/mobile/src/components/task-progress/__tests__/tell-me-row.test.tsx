@@ -35,7 +35,11 @@ vi.mock('react-native', () => ({
 vi.mock('expo-notifications', () => ({ getPermissionsAsync: async () => phone.answer }));
 vi.mock('../../../lib/auth-store', () => ({ getAuthToken: phone.token }));
 vi.mock('../../../notifications/device-registration', () => ({ registerNotificationDevice: phone.register }));
-vi.mock('../../../lib/background-work/shared-work', () => ({ postingWork: {}, scanWork: {} }));
+vi.mock('../../../lib/background-work/shared-work', () => ({
+  downloadWork: { isAvailable: () => false },
+  postingWork: {},
+  scanWork: {},
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: phone.openSettings }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

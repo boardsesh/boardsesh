@@ -14,3 +14,6 @@ export const scanWork = sharedWork.source('scan');
 
 /** Copying picked videos into the app, Android only (`import-pipeline/keep-importing.ts`). */
 export const importWork = sharedWork.source('import');
+
+/** Making a board available offline, once the climber asked for it (`long-tasks/background/board-download-kind.ts`). */
+export const downloadWork = sharedWork.source('board-download');

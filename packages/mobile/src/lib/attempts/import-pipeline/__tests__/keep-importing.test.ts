@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First: it stands in for the phone's files, also in `import-job`.
 import { copies, filmed, linking, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
+import { here } from '../../__tests__/linked-archive';
+import { linked } from '../../__tests__/linked-phone';
 import { anAndroid, stopAndroids, stopLater } from './pipeline-android';
 import { startImport, stopImport } from '../../import-job';
 import { FIRST_BYTES_MS, importJob, type IntakeProgress } from '../../import-job-state';
@@ -338,6 +340,51 @@ describe('signs of life', () => {
     update.mockClear();
     await vi.advanceTimersByTimeAsync(30 * minute);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('videos that get access while the run is at work', () => {
+  it('keep the service through the pass that takes them in', async () => {
+    const giveAccess = vi.fn(async () => {
+      const video = linked('given', {}, filmed);
+      here(video);
+      return [video];
+    });
+    const world = await anAndroid({ giveAccess });
+    const picked = copies(1);
+    // One of the two may not be opened, and there is no room to copy it.
+    world.app.room = 0;
+    let read = () => {};
+    world.readTicks.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          read = () => resolve([tick()]);
+        }),
+    );
+    await world.pipeline.start(async ({ ask, onPicked }) => {
+      onPicked(2);
+      await ask({ about: 'access', count: 1, bytes: 100 });
+      return picked.intake;
+    });
+    await settle();
+    await picked.land(0);
+    expect([world.run()?.phase, world.isServiceRunning()]).toEqual(['matching', true]);
+    void world.pipeline.answer({ about: 'photos-access', answer: 'give-access' });
+    await settle();
+    expect(giveAccess).toHaveBeenCalledOnce();
+    const seen: [string | undefined, boolean][] = [];
+    world.pipeline.subscribe(() => seen.push([world.run()?.phase, world.isServiceRunning()]));
+    read();
+    await settle();
+    expect(world.readTicks).toHaveBeenCalledTimes(2);
+    expect(world.native.end).toHaveBeenCalledOnce();
+    expect(world.native.begin).toHaveBeenCalledOnce();
+    expect([world.states(), world.run()?.phase, world.isServiceRunning()]).toEqual([
+      ['landed', 'landed'],
+      'needs-look',
+      false,
+    ]);
+    expect(seen.filter(([phase, isRunning]) => phase !== 'needs-look' && !isRunning)).toEqual([]);
   });
 });
 

@@ -53,6 +53,7 @@ vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () =
 vi.mock('../../../video-post/use-video-posts', () => ({ videoPostActions: {} }));
 vi.mock('../../../video-post/posts-at-work', () => ({ postsOwner: () => 'alex' }));
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));
+vi.mock('../../../../notifications/download-done-notice', () => ({ showDownloadDoneNotice: vi.fn() }));
 vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 
 import { KeepScanRunning } from '../../../../components/attempts/KeepScanRunning';

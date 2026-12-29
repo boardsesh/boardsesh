@@ -132,6 +132,9 @@ export function resolveNotificationRoute(
     // with the review closed, but that screen can't open by its path alone (`open-review.ts`).
     case 'video_scan_done':
       return null;
+    // This phone's own message that a board is available offline (`download-done-notice.ts`).
+    case 'board_download_done':
+      return { path: '/boards/manage' };
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }
