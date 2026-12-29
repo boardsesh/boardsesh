@@ -1,6 +1,6 @@
 import type { TaskKind, TaskRecord, Words } from '@boardsesh/long-tasks';
 import type { TFunction } from 'i18next';
-import type { Transfer, WorkHandle } from '../../background-work/share-work';
+import type { ActionKind, Transfer, WorkHandle } from '../../background-work/share-work';
 
 type Subscribe = (listener: () => void) => () => void;
 
@@ -13,9 +13,13 @@ export type BackgroundKind = {
   readonly work: Pick<WorkHandle, 'isAvailable' | 'begin' | 'update' | 'end' | 'onExpired' | 'onAction'>;
   /** Null for words of another kind, or of an older version. */
   readonly words: (t: TFunction<'video'>, words: Words) => string | null;
+  /** The card's button for this kind, as a verb with what it is about. Null: no button for that. */
+  readonly button: (tCommon: TFunction<'common'>, action: ActionKind) => string | null;
+  /** What the card's line says in place of the number, for as long as it isn't null. */
+  readonly line?: (t: TFunction<'video'>) => string | null;
   /**
    * Hears when the climber asked for this work. Leave it out only when nothing but a tap ever starts it. With it, work
-   * that goes on by itself after a relaunch never asks for the card.
+   * that goes on by itself after a relaunch never asks for the card, and a tap asks again after a stop.
    */
   readonly asked?: Subscribe;
   /** Whether it comes further without the climber. Left out: what the state says (`movesByItself`). */

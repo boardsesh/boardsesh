@@ -1558,8 +1558,10 @@
     "count": "{{done}} de {{total}}",
     "percent": "{{percent}} %",
     "signal": "Esperando cobertura",
-    "pause": "Pausar",
-    "stop": "Detener"
+    "pausePosting": "Pausar publicación",
+    "pauseCheck": "Pausar revisión",
+    "pauseAll": "Pausar todo",
+    "stopAll": "Detener todo"
   },
   "longTasks": {
     "logbookImport": "Importando tu logbook de {{board}}",

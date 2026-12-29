@@ -1558,8 +1558,10 @@
     "count": "{{done}} di {{total}}",
     "percent": "{{percent}}%",
     "signal": "In attesa di segnale",
-    "pause": "Pausa",
-    "stop": "Interrompi"
+    "pausePosting": "Sospendi pubblicazione",
+    "pauseCheck": "Sospendi controllo",
+    "pauseAll": "Sospendi tutto",
+    "stopAll": "Interrompi tutto"
   },
   "longTasks": {
     "logbookImport": "Stiamo importando il tuo diario {{board}}",

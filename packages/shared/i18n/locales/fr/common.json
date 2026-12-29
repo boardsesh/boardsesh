@@ -1558,8 +1558,10 @@
     "count": "{{done}} sur {{total}}",
     "percent": "{{percent}} %",
     "signal": "En attente de réseau",
-    "pause": "Pause",
-    "stop": "Arrêter"
+    "pausePosting": "Suspendre la publication",
+    "pauseCheck": "Suspendre la vérification",
+    "pauseAll": "Tout suspendre",
+    "stopAll": "Tout arrêter"
   },
   "longTasks": {
     "logbookImport": "Importation du carnet {{board}}",

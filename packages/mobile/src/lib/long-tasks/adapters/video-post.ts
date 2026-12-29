@@ -6,7 +6,7 @@ import { AppState, Platform } from 'react-native';
 import { postingWork } from '../../background-work/shared-work';
 import { climberAsked } from '../../video-post/climber-asked';
 import { cutGoesOnAway } from '../../video-post/cut-goes-on';
-import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
+import { cutDone, cutWaitsForApp, isCutting, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
 import { postsOwner } from '../../video-post/posts-at-work';
@@ -39,23 +39,28 @@ export type VideoPostIO = {
 
 const isKeptRunning = () => postingWork.isOnCard() || postingWork.isBeginning();
 
+/** With the `long-tasks` flag off nothing halts and nothing pauses: the row says what it said before there was a policy. */
+export const postingPhone = (): PostingPhone => ({
+  isKeptRunning: isKeptRunning(),
+  cutGoesOn: cutGoesOnAway(),
+  cutWaits: cutWaitsForApp(),
+  cutDone: cutDone(),
+  isIos: Platform.OS === 'ios',
+  // Never asked, or told no, is up to the system too.
+  halt:
+    isLongTasksOn() && AppState.currentState === 'background' && !isKeptRunning() ? (halts.of(KIND) ?? 'system') : null,
+  // iOS sends what it has on its own, so a pause there would not be one.
+  canPause: Platform.OS === 'android' && isLongTasksOn(),
+  isPaused: postingPause.isOn(),
+  isMakingCopy: isCutting(),
+});
+
 const theApp = (): VideoPostIO => ({
   tasks: longTasks,
   owner: postsOwner,
   views: postViews.all,
   run: postingRun,
-  phone: () => ({
-    isKeptRunning: isKeptRunning(),
-    cutGoesOn: cutGoesOnAway(),
-    cutWaits: cutWaitsForApp(),
-    cutDone: cutDone(),
-    isIos: Platform.OS === 'ios',
-    // Never asked, or told no, is up to the system too.
-    halt: AppState.currentState === 'background' && !isKeptRunning() ? (halts.of(KIND) ?? 'system') : null,
-    // iOS sends what it has on its own, so a pause there would not be one.
-    canPause: Platform.OS === 'android' && isLongTasksOn(),
-    isPaused: postingPause.isOn(),
-  }),
+  phone: postingPhone,
   subscribe: [
     videoPosts.subscribe,
     subscribeCutting,

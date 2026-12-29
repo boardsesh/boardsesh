@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CARD_HEARTBEAT_MS, CARD_STALL_MS, cardActionOf, haltedState, movesByItself, type TaskState } from '../index';
+import {
+  CARD_HEARTBEAT_MS,
+  CARD_HUNG_MS,
+  CARD_STALL_MS,
+  cardActionOf,
+  haltedState,
+  movesByItself,
+  type TaskState,
+} from '../index';
 
 describe('what the background policy goes by', () => {
   it('says what each reason to stop makes of a task', () => {
@@ -39,5 +47,7 @@ describe('what the background policy goes by', () => {
   it('gives a sign of life well inside the ten minutes Android waits, and no more often than a task can stall', () => {
     expect(CARD_HEARTBEAT_MS * 5).toBeLessThan(10 * 60_000);
     expect(CARD_HEARTBEAT_MS).toBeGreaterThanOrEqual(CARD_STALL_MS);
+    // One slow part is no hang.
+    expect(CARD_HUNG_MS).toBeGreaterThan(2 * CARD_HEARTBEAT_MS);
   });
 });

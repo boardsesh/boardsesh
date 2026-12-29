@@ -1,3 +1,4 @@
+import { CARD_STALL_MS } from './card';
 import type { TaskActions, TaskRecord, TaskState } from './types';
 
 /**
@@ -6,6 +7,13 @@ import type { TaskActions, TaskRecord, TaskState } from './types';
  * time after which a silent task counts as stalled (`CARD_STALL_MS`), so the card leaves it out of the mean soon after.
  */
 export const CARD_HEARTBEAT_MS = 60_000;
+
+/**
+ * With nothing further for this long a kind gives no more signs of life, so a hung task can't keep the card for ever:
+ * Android ends it at last. Three times as long as a task that is left out of the mean, because a slow part on a bad
+ * network or one long video can take a minute or two and is no hang.
+ */
+export const CARD_HUNG_MS = 3 * CARD_STALL_MS;
 
 /** Why the app is no longer kept running. iOS never says, so there everything is `system`. */
 export type HaltReason = 'system' | 'heat' | 'network' | 'user';

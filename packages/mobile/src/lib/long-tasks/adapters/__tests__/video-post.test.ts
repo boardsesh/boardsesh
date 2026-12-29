@@ -44,7 +44,15 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
   };
   const all = () => views;
   const going: Pick<PostingPhone, 'halt' | 'canPause' | 'isPaused'> = { halt: null, canPause: false, isPaused: false };
-  const phone = { isKeptRunning: true, cutGoesOn: false, cutWaits: false, cutDone: 0, isIos: true, ...going };
+  const phone = {
+    isKeptRunning: true,
+    cutGoesOn: false,
+    cutWaits: false,
+    cutDone: 0,
+    isIos: true,
+    isMakingCopy: false,
+    ...going,
+  };
   const tryAgain = vi.fn();
   const discard = vi.fn();
   const pause = { start: vi.fn(), lift: vi.fn() };
@@ -180,6 +188,16 @@ describe('what they are posting as a task', () => {
     tasks.actions('video-post:a').resume?.();
     expect(pause.lift).toHaveBeenCalledOnce();
     expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('is paused only once the copy that was being made is done', async () => {
+    const paused = { canPause: true, isPaused: true, isMakingCopy: true };
+    const { only, say, phone, tasks } = await connected([post('a', { kind: 'preparing' })], paused);
+    expect(only()).toMatchObject({ state: { is: 'running' }, subtitle: words('sent.preparingAway') });
+    expect(tasks.actionNames('video-post:a')).toBe('stop,resume');
+    phone.isMakingCopy = false;
+    await say([post('a', { kind: 'paused' })]);
+    expect(only()?.state).toEqual({ is: 'paused', by: 'user' });
   });
 
   it('counts videos with a part of the one that goes up, and a part alone for one video', async () => {

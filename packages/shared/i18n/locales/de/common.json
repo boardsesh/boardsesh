@@ -1558,8 +1558,10 @@
     "count": "{{done}} von {{total}}",
     "percent": "{{percent}} %",
     "signal": "Wartet auf Netz",
-    "pause": "Pausieren",
-    "stop": "Stoppen"
+    "pausePosting": "Posten pausieren",
+    "pauseCheck": "Prüfung pausieren",
+    "pauseAll": "Alles pausieren",
+    "stopAll": "Alles stoppen"
   },
   "longTasks": {
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",

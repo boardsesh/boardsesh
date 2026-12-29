@@ -1,11 +1,11 @@
 // Keeps the app running for one kind of task, by three rules:
 // 1. Asked in this session. The system wants a request in answer to the climber, so only a tap or coming back to the
 //    app starts one, with the app in front. Work that goes on by itself after a relaunch never does.
-// 2. Held back. After the system stopped it or said no, not again until the climber is back in the app.
+// 2. Held back. After the system stopped it or said no, not again until the climber is back in the app or asks again.
 // 3. Notify, then end. iOS can suspend the app as soon as the card ends, so a message about the work goes first.
 // It never stops or loses work. Everything here is per kind; what the card says is for all of them (`task-card.ts`).
 
-import { CARD_HEARTBEAT_MS, cardActionOf, type HaltReason, type TaskRecord } from '@boardsesh/long-tasks';
+import { CARD_HEARTBEAT_MS, CARD_HUNG_MS, cardActionOf, type HaltReason, type TaskRecord } from '@boardsesh/long-tasks';
 import { NOTICE_MS, settleWithin } from '../../background-work/settle-within';
 import type { WorkHandle } from '../../background-work/share-work';
 import type { LongTasks } from '../registry';
@@ -18,7 +18,8 @@ export type KeeperIO = {
   kind: BackgroundKind;
   /** The tasks of this kind that come further without the climber. */
   moving: () => readonly TaskRecord[];
-  tasks: Pick<LongTasks, 'get' | 'actions'>;
+  tasks: Pick<LongTasks, 'get' | 'actions' | 'tickedAt'>;
+  now: () => number;
   app: AppInFront;
   card: {
     /** What to ask the system with. This kind counts as on the card by then. */
@@ -26,7 +27,7 @@ export type KeeperIO = {
     /** What to say now, or null when the card says that already. Always something with `isBeat`. */
     news: (isBeat: boolean) => Update | null;
   };
-  /** The app is no longer kept running for this kind, or the climber is back. */
+  /** The app is no longer kept running for this kind while the climber is away, or that is over. */
   onHalt: (reason: HaltReason | null) => void;
   /** Something changed that asks for another `look`, after everything that changes with it. */
   plan: () => void;
@@ -41,7 +42,7 @@ export type Keeper = {
   stop: () => void;
 };
 
-export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }: KeeperIO): Keeper {
+export function keepKindRunning({ kind, moving, tasks, now, app, card, onHalt, plan }: KeeperIO): Keeper {
   const { work } = kind;
   /** `ending`: nothing moves any more, and the card stays until the phone has the message about it. */
   let phase: 'idle' | 'starting' | 'running' | 'ending' = 'idle';
@@ -57,6 +58,7 @@ export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }
   let ended = 0;
   let endsWith = false;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let begunAt = 0;
 
   const stopHeartbeat = () => {
     if (heartbeat !== null) {
@@ -72,9 +74,20 @@ export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }
     }
   };
 
+  /** Something of this kind came further not long ago. Without that no sign of life: the system may end work that hangs. */
+  const isAlive = () => {
+    const ticks = moving().map(({ id, updatedAt }) => tasks.tickedAt(id) ?? updatedAt);
+    return now() - Math.max(begunAt, ...ticks) < CARD_HUNG_MS;
+  };
+  const beat = () => {
+    if (isAlive()) {
+      show(true);
+    }
+  };
+
   const run = () => {
     phase = 'running';
-    heartbeat ??= setInterval(() => show(true), CARD_HEARTBEAT_MS);
+    heartbeat ??= setInterval(beat, CARD_HEARTBEAT_MS);
     onCardIds = moving().map(({ id }) => id);
     show();
   };
@@ -106,6 +119,7 @@ export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }
   const start = () => {
     phase = 'starting';
     saying = null;
+    begunAt = now();
     kind.onBegin?.();
     void work.begin(card.request()).then((isBegun) => {
       if (isStopped) {
@@ -157,6 +171,10 @@ export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }
     }),
     kind.asked?.(() => {
       isAsked = true;
+      if (app.isFront() && isHeldBack) {
+        isHeldBack = false;
+        onHalt(null);
+      }
       plan();
     }),
     kind.notices?.((message: Message) => {
@@ -169,15 +187,17 @@ export function keepKindRunning({ kind, moving, tasks, app, card, onHalt, plan }
       phase = 'idle';
       stopHeartbeat();
       isHeldBack = true;
-      onHalt(reason);
+      // In front it goes on without the card, so nothing halts it.
+      if (app.isAway()) {
+        onHalt(reason);
+      }
     }),
-    // One button for the whole card, so each task on it does what it has instead: none of them loses anything.
-    work.onAction(() => {
+    // Every task on the card had this button (`task-card.ts`). One that changed since does nothing else instead.
+    work.onAction((action) => {
       for (const record of moving()) {
         const actions = tasks.actions(record.id);
-        const name = cardActionOf(record, actions);
-        if (name) {
-          actions[name]?.();
+        if (cardActionOf(record, actions) === action) {
+          actions[action]?.();
         }
       }
     }),

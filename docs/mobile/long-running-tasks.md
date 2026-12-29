@@ -214,7 +214,8 @@ Each kind has one source of its own on the shared card (`background-work/shared-
 
 1. **Asked in this session.** The card is only asked for with the app in front, after a tap or after coming back from
    another app. Work that goes on by itself after a relaunch asks for nothing. Closing Control Center is not coming back.
-2. **Held back.** After the system stopped it or said no, not again until the climber has been away and is back.
+2. **Held back.** After the system stopped it or said no, not again until the climber has been away and is back, or asks
+   for something of that kind again with the app in front.
 3. **Notify, then end.** The card stays until the phone has the message about the work, for three seconds at most.
    More work that comes in meanwhile keeps the same card.
 
@@ -226,17 +227,30 @@ signal. A tap leads to its `home`. The bar never goes back when a task joins or 
 minute leaves the bar, not the card. Posting gives the bar a number of its own (`fraction`), because its row stands still
 while a copy is made.
 
-**The button** (Android) is Pause where the task has a `pause`, which means it can go on from there. Otherwise it is Stop,
-and only when the record says nothing is lost (`confirmStop: false`). A task with neither has no button. One tap reaches
-every task on the card, and each does its own. The engine then says what became of it: a stopped check is "stopped" with
-Try again, and paused posts keep what the server has. Posting is paused by letting the upload queue think that the app is
-away (`video-post/posting-pause.ts`). A copy being made is finished. Coming back to the app, or doing something with a
-post, lifts the pause.
+Reading one video can take half a minute in which the ending check's row says nothing new, and iOS may end a card that
+stands still. So its bar also moves within a video, once a second, by an estimate that never reaches the next video
+(`follow-scan.ts`).
+
+**The button** (Android) is only there when every task on the card does the same with it: all pause (`pause`, so they can
+go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwise there is none. One tap reaches every
+task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
+card it is "Pause all". The words come from the kind's `button`, and a kind without a word for it has no button.
+
+A paused ending check is set aside: going on reads no checked video again. Posting is paused by letting the upload queue
+think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
+card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
+to the app, or doing something with a post, lifts the pause.
+
+A pause ends the card with `end(false)`, because videos are left. That shows no failure on Android: the native `end` takes
+no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on
+its way has one. An iPhone has no button of ours, so there only a check that was stopped or set aside inside the app ends
+this way, as it did before.
 
 ### What a stop becomes
 
 `halts.ts` keeps why each kind is no longer kept running, until the climber is back. An adapter reads it for a task that
-stands still because of it. In front the work goes on, so the row says running.
+stands still because of it. In front the work goes on without the card, so a stop there halts nothing: only one with the
+climber away does.
 
 | `onExpired` says | The task is        | Where                                                                 |
 | ---------------- | ------------------ | --------------------------------------------------------------------- |
@@ -254,7 +268,9 @@ Work that sends nothing, such as unpacking a catalogue, runs under its own kind 
 
 - **Say something every few minutes, also when nothing changed.** Android stops local work that is silent for ten. The
   policy sends an `update` every 60 seconds (`CARD_HEARTBEAT_MS`) while the kind is on the card, and stops with it. That
-  is a tenth of what Android allows, and also the time after which a silent task leaves the bar.
+  is a tenth of what Android allows, and also the time after which a silent task leaves the bar. It sends none once no
+  task of the kind has ticked for three minutes (`CARD_HUNG_MS`), so Android can still end work that hangs. The next tick
+  brings it back. An adapter must therefore tick (`updatedAt`) whenever its work comes further, however little.
 - **Call `end()` after a no.** The card can run for others while this one was refused. The policy does this.
 
 ### Adding a kind
@@ -263,6 +279,7 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 `ending-scan-kind.ts` are the two there are.
 
 - Give it a source of its own: `sharedWork.source('<kind>')`.
+- Give it a `button`: a verb with what it is about, short enough for a notification, in every language.
 - Leave `asked` out only when nothing but a tap ever starts the work.
 - Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
 - Set `canPause` only when `resume` really goes on from there.

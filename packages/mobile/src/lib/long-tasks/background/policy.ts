@@ -112,6 +112,7 @@ export function runBackgroundPolicy({
       kind,
       moving: () => movingOf(kind),
       tasks,
+      now,
       app,
       plan,
       onHalt: (reason) => halts.set(kind.kind, reason),
@@ -133,7 +134,7 @@ export function runBackgroundPolicy({
           }
           const transfer = kind.transfer?.();
           const { title, subtitle, fraction, action, tapUrl } = face;
-          const key = JSON.stringify([Math.floor(fraction * 100), title, subtitle, action?.kind, tapUrl]);
+          const key = JSON.stringify([Math.floor(fraction * 100), title, subtitle, action?.label, tapUrl]);
           const sent = JSON.stringify(transfer);
           const isNews = key !== shown || sent !== sentBefore.get(kind);
           shown = key;

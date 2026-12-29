@@ -7,7 +7,7 @@ import {
   type TaskRecord,
 } from '@boardsesh/long-tasks';
 import type { TFunction } from 'i18next';
-import type { CardFace, WorkAction } from '../../background-work/share-work';
+import type { CardFace } from '../../background-work/share-work';
 import type { BackgroundKind } from './types';
 
 /** The app's own links, as in `YOUR_VIDEOS_URL`. */
@@ -27,8 +27,10 @@ export function taskUrl({ path, params = {} }: TaskRecord['home']): string {
 // i18n-keep common:backgroundWork.count
 // i18n-keep common:backgroundWork.percent
 // i18n-keep common:backgroundWork.signal
-// i18n-keep common:backgroundWork.pause
-// i18n-keep common:backgroundWork.stop
+// i18n-keep common:backgroundWork.pausePosting
+// i18n-keep common:backgroundWork.pauseCheck
+// i18n-keep common:backgroundWork.pauseAll
+// i18n-keep common:backgroundWork.stopAll
 export type Translate = { t: TFunction<'video'>; tCommon: TFunction<'common'> };
 
 /** "Posting 3 videos and 2 more" */
@@ -38,7 +40,11 @@ function titleOf({ t, tCommon }: Translate, words: BackgroundKind['words'], lead
 }
 
 /** The one number of the task the card names, or what it waits for. Never empty: iOS wants a line there. */
-function lineOf({ t, tCommon }: Translate, words: BackgroundKind['words'], lead: TaskRecord): string {
+function lineOf({ t, tCommon }: Translate, { words, line }: BackgroundKind, lead: TaskRecord): string {
+  const said = line?.(t);
+  if (said) {
+    return said;
+  }
   if (lead.state.is === 'waiting' && lead.state.reason === 'signal') {
     return tCommon('backgroundWork.signal');
   }
@@ -53,9 +59,26 @@ function lineOf({ t, tCommon }: Translate, words: BackgroundKind['words'], lead:
   }
 }
 
+type OnCard = { readonly record: TaskRecord; readonly kind: BackgroundKind };
+
+/**
+ * One button for the whole card, only where every task on it does the same with it: all pause, or all stop with
+ * nothing lost. So a tap does to each of them what the label says.
+ */
+function buttonOf(entries: readonly OnCard[], actionsOf: TaskCardIO['tasks']['actions'], { tCommon }: Translate) {
+  const [action = null, ...others] = new Set(entries.map(({ record }) => cardActionOf(record, actionsOf(record.id))));
+  const labels = action === null ? [] : [...new Set(entries.map(({ kind }) => kind.button(tCommon, action)))];
+  const [first = null] = labels;
+  if (action === null || others.length > 0 || first === null || labels.includes(null)) {
+    return null;
+  }
+  const all = () => (action === 'pause' ? tCommon('backgroundWork.pauseAll') : tCommon('backgroundWork.stopAll'));
+  return { kind: action, label: labels.length === 1 ? first : all() };
+}
+
 export type TaskCardIO = {
   /** The tasks on the card now, each with its kind. */
-  onCard: () => readonly { readonly record: TaskRecord; readonly kind: BackgroundKind }[];
+  onCard: () => readonly OnCard[];
   tasks: {
     readonly tickedAt: (id: string) => number | undefined;
     readonly actions: (id: string) => TaskActions;
@@ -92,17 +115,12 @@ export function createTaskCard({ onCard, tasks, translate, now }: TaskCardIO) {
       }
       aggregate = next;
       const say = translate();
-      const button = cardActionOf(lead, tasks.actions(lead.id));
-      const action: WorkAction | null = button && {
-        kind: button,
-        label: button === 'pause' ? say.tCommon('backgroundWork.pause') : say.tCommon('backgroundWork.stop'),
-      };
       last = {
         title: titleOf(say, kind.words, lead, next.othersCount),
-        subtitle: lineOf(say, kind.words, lead),
+        subtitle: lineOf(say, kind, lead),
         fraction: next.fraction,
         tapUrl: taskUrl(lead.home),
-        action,
+        action: buttonOf(entries, tasks.actions, say),
       };
       return last;
     },

@@ -51,11 +51,12 @@ export async function fakeApp({
       kind: 'video-post',
       work: shared.source('posting'),
       words,
+      button: (_say, action) => `${action} posting`,
       asked: asked.subscribe,
       notices: notices.subscribe,
       ...posts,
     },
-    { kind: 'ending-scan', work: shared.source('scan'), words, ...scan },
+    { kind: 'ending-scan', work: shared.source('scan'), words, button: (_say, action) => `${action} check`, ...scan },
   ];
   const settle = () => vi.advanceTimersByTimeAsync(0);
   const stop = runBackgroundPolicy({

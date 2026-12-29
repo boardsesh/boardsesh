@@ -27,7 +27,7 @@ vi.mock('../../../video-post/use-posting-now', () => ({
 }));
 
 import { climberAsked } from '../../../video-post/climber-asked';
-import { waitsForApp } from '../../../video-post/cutting';
+import { waitsForApp, whileCutting } from '../../../video-post/cutting';
 import { postingPause } from '../../../video-post/posting-pause';
 import { videoPostKind } from '../video-post-kind';
 
@@ -59,6 +59,31 @@ it('moves while any video does, whatever the row says about the others', () => {
   expect(kind.isMoving?.(task('a'))).toBe(true);
   postingPause.start();
   expect(kind.isMoving?.(task('a'))).toBe(false);
+});
+
+it('keeps the app for the copy that is being made when they pause, and for no other', async () => {
+  const kind = videoPostKind(notify);
+  const leave = kind.notices?.((message) => void message());
+  const heard = vi.fn();
+  postingPause.subscribe(heard);
+  const t = ((key: string) => key) as never;
+  posting.now = run({ line: 'getting', preparing: 2, onTheirWay: 2, total: 2 });
+  const first = Promise.withResolvers<void>();
+  const cut = whileCutting(() => first.promise);
+  expect(kind.line?.(t)).toBeNull();
+  postingPause.start();
+  expect([kind.isMoving?.(task('a')), kind.line?.(t)]).toEqual([true, 'sent.preparingAway']);
+  heard.mockClear();
+  first.resolve();
+  await cut;
+  expect(heard).toHaveBeenCalledOnce();
+  expect(kind.isMoving?.(task('a'))).toBe(false);
+  void whileCutting(() => new Promise(() => {}));
+  expect(kind.isMoving?.(task('a'))).toBe(false);
+  // Their own pause: nothing failed, so the phone says nothing.
+  say(posting.now);
+  expect(notify).not.toHaveBeenCalled();
+  leave?.();
 });
 
 it('goes on after a pause once the climber is back, or does something with a post', () => {

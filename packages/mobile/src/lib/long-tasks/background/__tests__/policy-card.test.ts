@@ -115,35 +115,65 @@ describe('how far it is', () => {
 });
 
 describe('the button', () => {
-  it('pauses what can go on, and stops only what loses nothing', async () => {
+  const PAUSES = { canPause: true, confirmStop: true } as const;
+
+  it('pauses what can go on from there, and the climber can go on with it', async () => {
     const app = await fakeApp();
-    const [pause, stopPosts, stopScan] = [vi.fn(), vi.fn(), vi.fn()];
+    const pause = vi.fn();
     await app.ask();
-    const canPause = { canPause: true, confirmStop: true, startedAt: NOW + 5 };
-    await app.post('a', canPause, { pause, stop: stopPosts });
-    expect(app.native.begin.mock.lastCall?.[0].action).toEqual({ kind: 'pause', label: 'pause' });
-    await app.scans('s', 1, { startedAt: NOW }, { stop: stopScan });
+    await app.post('a', PAUSES, { pause });
+    expect(app.native.begin.mock.lastCall?.[0].action).toEqual({ kind: 'pause', label: 'pause posting' });
     app.tap('pause');
-    // One button for both: each does what it has, and no video is taken back.
-    expect([pause.mock.calls.length, stopScan.mock.calls.length, stopPosts.mock.calls.length]).toEqual([1, 1, 0]);
-    // A tap ends nothing by itself. The engines say what became of their tasks.
+    expect(pause).toHaveBeenCalledOnce();
+    // A tap ends nothing by itself. The engine says what became of its task.
     expect(app.native.end).not.toHaveBeenCalled();
-    await app.post('a', { ...canPause, state: { is: 'paused', by: 'user' } });
-    expect(app.card()).toMatchObject({ title: 'Checking', action: { kind: 'stop', label: 'stop' } });
-    await app.scans('s', 1, { state: { is: 'stopped' } });
-    expect(app.native.end.mock.calls).toEqual([[false]]);
-    // Resumed from its row: the climber asked, so the card comes back.
-    await app.post('a', canPause);
+    await app.post('a', { ...PAUSES, state: { is: 'paused', by: 'user' } });
+    expect(app.native.end).toHaveBeenCalledOnce();
+    await app.ask();
+    await app.post('a', PAUSES, { pause });
     expect(app.begins()).toBe(2);
   });
 
-  it('is not there when a stop would lose work and there is no pause', async () => {
+  it('is one word for all of them when each does the same', async () => {
     const app = await fakeApp();
+    const [pausePosts, pauseScan] = [vi.fn(), vi.fn()];
+    await app.ask();
+    await app.post('a', PAUSES, { pause: pausePosts });
+    await app.scans('s', 1, { canPause: true }, { pause: pauseScan, stop: vi.fn() });
+    expect(app.card()?.action).toEqual({ kind: 'pause', label: 'pauseAll' });
+    app.tap('pause');
+    expect([pausePosts.mock.calls.length, pauseScan.mock.calls.length]).toEqual([1, 1]);
+    await app.post('a', {}, { stop: vi.fn() });
+    await app.scans('s', 2, {}, { stop: vi.fn() });
+    expect(app.card()?.action).toEqual({ kind: 'stop', label: 'stopAll' });
+  });
+
+  it('is not there when one of them would do something else, or has none', async () => {
+    const app = await fakeApp();
+    const [pause, stop] = [vi.fn(), vi.fn()];
+    await app.ask();
+    await app.post('a', PAUSES, { pause });
+    await app.scans('s', 1, {}, { stop });
+    expect(app.card()?.action).toBeNull();
+    // A tap on the button from a moment before does only what it said.
+    app.tap('pause');
+    expect([pause.mock.calls.length, stop.mock.calls.length]).toEqual([1, 0]);
+    await app.scans('s', 1, { confirmStop: true }, { stop });
+    expect(app.card()?.action).toBeNull();
+    await app.scans('s', 10, DONE);
+    expect(app.card()?.action).toEqual({ kind: 'pause', label: 'pause posting' });
+  });
+
+  it('is not there when a stop would lose work, or the kind has no word for it', async () => {
+    const app = await fakeApp({ scan: { button: () => null } });
     const stop = vi.fn();
     await app.ask();
     await app.post('a', { confirmStop: true }, { stop });
     expect(app.native.begin.mock.lastCall?.[0].action).toBeNull();
     app.tap('stop');
     expect(stop).not.toHaveBeenCalled();
+    await app.post('a', DONE);
+    await app.scans('s', 1, {}, { stop });
+    expect(app.native.begin.mock.lastCall?.[0].action).toBeNull();
   });
 });

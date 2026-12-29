@@ -1,5 +1,5 @@
 // The three rules every kind follows: asked in this session, held back after a stop, and notify, then end.
-import { CARD_HEARTBEAT_MS } from '@boardsesh/long-tasks';
+import { CARD_HEARTBEAT_MS, CARD_HUNG_MS } from '@boardsesh/long-tasks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTICE_MS } from '../../../background-work/settle-within';
 import type { ExpiredReason } from '../../../background-work/share-work';
@@ -72,6 +72,7 @@ describe('held back', () => {
       const app = await fakeApp();
       await app.ask();
       await app.post('a');
+      await app.go('background');
       app.expiring(reason);
       app.expired(reason);
       expect(app.halts.of('video-post')).toBe(reason);
@@ -79,13 +80,45 @@ describe('held back', () => {
       await app.post('a', { progress: { type: 'fraction', fraction: 0.5 } });
       await app.ask();
       await app.go('inactive');
-      await app.go('active');
-      expect(app.begins()).toBe(1);
-      await app.go('background');
+      expect([app.begins(), app.halts.of('video-post')]).toEqual([1, reason]);
       await app.go('active');
       expect([app.begins(), app.halts.of('video-post')]).toEqual([2, null]);
     },
   );
+
+  it('goes on without the card when it stops in front, and the next Post gets one', async () => {
+    const app = await fakeApp();
+    await app.ask();
+    await app.post('a');
+    app.expiring('network');
+    app.expired('network');
+    // The app runs, so nothing halts it: no row may say that it waits for signal once that is back.
+    expect(app.halts.of('video-post')).toBeNull();
+    await app.post('a', { progress: { type: 'fraction', fraction: 0.5 } });
+    expect(app.begins()).toBe(1);
+    await app.ask();
+    expect([app.begins(), app.halts.of('video-post')]).toEqual([2, null]);
+    expect(app.native.begin.mock.lastCall?.[0].subtitle).toBe('percent 50');
+    await app.go('background');
+    expect(app.halts.of('video-post')).toBeNull();
+  });
+
+  it('hears a tap in the half second before the end, and lets the system end the card', async () => {
+    const app = await fakeApp();
+    const pause = vi.fn();
+    const canPause = { canPause: true, confirmStop: true };
+    await app.ask();
+    await app.post('a', canPause, { pause });
+    await app.go('background');
+    app.expiring('system');
+    app.tap('pause');
+    expect(pause).toHaveBeenCalledOnce();
+    await app.post('a', { ...canPause, state: { is: 'paused', by: 'user' } });
+    expect(app.native.end).not.toHaveBeenCalled();
+    app.expired('system');
+    await app.settle();
+    expect([app.begins(), vi.getTimerCount()]).toEqual([1, 0]);
+  });
 
   it('waits after a no too, and holds no place on the card for it', async () => {
     const app = await fakeApp();
@@ -153,7 +186,52 @@ describe('notify, then end', () => {
   });
 });
 
+describe('two kinds on the card', () => {
+  it('keeps the card and its sign of life for the one that is left, with the message about the other', async () => {
+    const app = await fakeApp();
+    const message = vi.fn();
+    await app.ask();
+    await app.post('a');
+    await app.scans('s', 1);
+    await app.go('background');
+    app.notify(message);
+    await app.post('a', DONE);
+    expect(message).toHaveBeenCalledOnce();
+    expect(app.native.end).not.toHaveBeenCalled();
+    expect(app.card()).toMatchObject({ title: 'Checking', subtitle: 'count 1 10' });
+    expect(vi.getTimerCount()).toBe(1);
+    app.native.update.mockClear();
+    await vi.advanceTimersByTimeAsync(CARD_HEARTBEAT_MS);
+    expect(app.native.update).toHaveBeenCalledOnce();
+    // The posts are off the card: a stop is none of theirs.
+    app.expired('system');
+    expect([app.halts.of('video-post'), app.halts.of('ending-scan')]).toEqual([null, 'system']);
+  });
+});
+
 describe('the sign of life', () => {
+  it('goes on for work that comes further, stops for work that hangs, and comes back with it', async () => {
+    const app = await fakeApp();
+    const at = (fraction: number) => app.post('a', { progress: { type: 'fraction', fraction } });
+    const beatsIn = async (minutes: number) => {
+      app.native.update.mockClear();
+      await vi.advanceTimersByTimeAsync(CARD_HEARTBEAT_MS * minutes);
+      return app.native.update.mock.calls.length;
+    };
+    await app.ask();
+    await at(0.4);
+    for (const step of [1, 2, 3, 4, 5]) {
+      // Too little to show, and still a tick.
+      await at(0.4 + step / 10_000);
+      expect(await beatsIn(1)).toBe(1);
+    }
+    await at(0.401);
+    const beats = CARD_HUNG_MS / CARD_HEARTBEAT_MS - 1;
+    expect(await beatsIn(30)).toBe(beats);
+    await at(0.402);
+    expect(await beatsIn(1)).toBe(1);
+  });
+
   it('comes every minute with nothing new, and stops when the work pauses', async () => {
     const app = await fakeApp();
     await app.ask();
@@ -161,8 +239,8 @@ describe('the sign of life', () => {
     app.native.update.mockClear();
     await app.post('a', { progress: { type: 'fraction', fraction: 0.401 } });
     expect(app.native.update).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(CARD_HEARTBEAT_MS * 3);
-    expect(app.native.update).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(CARD_HEARTBEAT_MS * 2);
+    expect(app.native.update).toHaveBeenCalledTimes(2);
     expect(app.card()).toMatchObject({ title: 'Posting 3', subtitle: 'percent 40', fraction: 0.4 });
     await app.post('a', { state: { is: 'paused', by: 'heat' } });
     app.native.update.mockClear();

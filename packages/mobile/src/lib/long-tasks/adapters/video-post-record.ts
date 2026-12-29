@@ -28,6 +28,8 @@ export type PostingPhone = {
   /** The climber can pause posting, and did (`posting-pause.ts`). */
   canPause: boolean;
   isPaused: boolean;
+  /** A copy is made now, also after a pause: that one is finished. */
+  isMakingCopy: boolean;
 };
 
 type Failed = PostView & { status: Extract<PostView['status'], { kind: 'failed' }> };
@@ -44,7 +46,7 @@ const isHeldUp = (views: readonly PostView[]) =>
 
 function stateOf(now: PostingNow, views: readonly PostView[], phone: PostingPhone): TaskState {
   if (phone.isPaused && now.line !== 'asks' && now.line !== 'failed') {
-    return { is: 'paused', by: 'user' };
+    return now.line === 'getting' && phone.isMakingCopy ? { is: 'running' } : { is: 'paused', by: 'user' };
   }
   switch (now.line) {
     case 'asks':

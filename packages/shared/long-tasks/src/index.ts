@@ -3,7 +3,14 @@ export { applyTransition, canTransition, hasEnded, type TransitionResult } from 
 export { progressFraction, progressNumber, type ProgressNumber } from './progress';
 export { cardProgress } from './card-progress';
 export { aggregateCard, CARD_STALL_MS, type CardAggregate, type CardOptions } from './card';
-export { CARD_HEARTBEAT_MS, cardActionOf, haltedState, movesByItself, type HaltReason } from './background';
+export {
+  CARD_HEARTBEAT_MS,
+  CARD_HUNG_MS,
+  cardActionOf,
+  haltedState,
+  movesByItself,
+  type HaltReason,
+} from './background';
 export { shouldNotify, SUCCESS_NOTICE_FLOOR_MS, type NotifyQuestion } from './notify';
 export { taskSection, type TaskSection } from './sections';
 export type { TaskSummary } from './summary';
