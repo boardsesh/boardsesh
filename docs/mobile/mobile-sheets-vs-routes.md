@@ -374,6 +374,18 @@ before and after the local-root correction. The local root restores row recognit
 not implement the native sheet's missing gesture-lock contract. Reorder needs separate host
 work and native QA before claiming that contract works on Android.
 
+### Dialogs and toasts from inside a sheet
+
+A native sheet draws in its own window, above everything in the app's React root. On Android a
+Paper `Portal` mounts in that root, so whatever it holds paints behind the sheet (#4811).
+
+- **Questions:** call `useConfirm()` or `useChoose()`. Both are safe from sheet content on every
+  platform. On Android Material, `DialogProvider` hosts the dialog in a React Native `Modal`, a
+  window above the sheet. Android Back and a tap outside answer with Cancel.
+- **Don't** open your own Paper `Dialog`, `Portal` or `Snackbar` from sheet content.
+- **Toasts:** the toast overlay is a view in the app's root, so it is hidden too. Call `showToast`
+  only after the sheet has fully closed. While it is open, show the message inside the sheet.
+
 ### Routes (`expo-router` `Stack.Screen`)
 
 | `presentation`         | Looks like                                           | Use when                                                                                                                                 | Examples                                                                                                       |

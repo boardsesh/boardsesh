@@ -335,8 +335,8 @@ describe('useChoose — three actions on Android Material (Paper Dialog)', () =>
     });
     expect(container.querySelector('[data-scroll]')?.textContent).toBe(message);
     expect(container.querySelector('[data-scroll] button')).toBeNull();
-    // All three actions are rendered, in the order given.
-    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    // All three actions sit in the native window above sheets, in the order given.
+    expect([...container.querySelectorAll('[data-native-modal] button')].map((b) => b.textContent)).toEqual([
       'Add anyway',
       'Switch board',
       'Cancel',
@@ -359,7 +359,8 @@ describe('useChoose — three actions on Android Material (Paper Dialog)', () =>
     await expect(first).resolves.toBe('add');
     act(() => materialButton(container, 'Switch board').click());
     await expect(second).resolves.toBe('switch');
-    act(() => materialButton(container, 'Cancel').click());
+    // Android Back answers with cancelValue instead of leaving the caller waiting.
+    act(() => nativeModalMock.onRequestClose?.());
     await expect(third).resolves.toBe('cancel');
   });
 
