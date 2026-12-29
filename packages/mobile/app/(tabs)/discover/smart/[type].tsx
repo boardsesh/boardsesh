@@ -21,6 +21,7 @@ import { MyClimbsSegmentBar } from '../../../../src/components/my-climbs/MyClimb
 import { useMyClimbsDrafts, type DraftOpenSource } from '../../../../src/components/my-climbs/use-my-climbs-drafts';
 import {
   initialMyClimbsSegment,
+  myClimbsCountLabel,
   parseMyClimbsSegment,
   type MyClimbsSegment,
 } from '../../../../src/lib/my-climbs/my-climbs-drafts';
@@ -429,16 +430,15 @@ function SmartPlaylistBody({
   // My climbs counts its published climbs, then its drafts: "8 climbs · 3 drafts".
   const publishedCount = createdCounts?.count ?? meta?.climbCount;
   const draftCount = myDraftCount ?? drafts.totalCount;
+  const hasPage = firstPage !== undefined;
   const hero = useMemo(() => {
     // Under a filtering view, page 0's meta counts the list before the filters.
-    const climbCount = (isMyClimbs ? publishedCount : meta?.climbCount) ?? allClimbs.length;
+    // Until a page has answered nobody knows the count, so a failed load is not "0 climbs".
+    const climbCount = (isMyClimbs ? publishedCount : meta?.climbCount) ?? (hasPage ? allClimbs.length : undefined);
     return {
       name: preset ? t(preset.titleI18nKey) : (meta?.userName ?? ''),
       climbCount,
-      countLabel:
-        isMyClimbs && draftCount
-          ? `${t('detail.climbCount', { count: climbCount })} · ${t('library.smart.createdClimbs.draftCount', { count: draftCount })}`
-          : undefined,
+      countLabel: isMyClimbs ? myClimbsCountLabel(climbCount, draftCount, t) : undefined,
       color: preset?.color,
       coverId: preset ? smartPlaylistCoverId(preset.type) : undefined,
       icon: preset?.icon,
@@ -446,7 +446,7 @@ function SmartPlaylistBody({
       subtitle: isClimbLater ? undefined : meta?.userName,
       description: isMyClimbs ? t('library.smart.createdClimbs.description') : undefined,
     };
-  }, [preset, meta, allClimbs.length, t, isMyClimbs, isClimbLater, publishedCount, draftCount]);
+  }, [preset, meta, hasPage, allClimbs.length, t, isMyClimbs, isClimbLater, publishedCount, draftCount]);
 
   // The empty state follows the response on screen.
   const { clearFilters, openFilters } = filterActions;

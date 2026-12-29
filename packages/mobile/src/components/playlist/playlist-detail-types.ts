@@ -34,7 +34,8 @@ export type PlaylistDetailEmptyAction = {
 
 export type PlaylistDetailHero = {
   name: string;
-  climbCount: number;
+  /** Undefined while unknown (the first load failed): the count is then left out, where 0 says "0 climbs". */
+  climbCount: number | undefined;
   /** Already translated: replaces the "14 climbs" count (My climbs: "8 climbs · 3 drafts"). */
   countLabel?: string;
   /** The saved colour. Never drawn as it is: the cover and the page's wash tame it. */

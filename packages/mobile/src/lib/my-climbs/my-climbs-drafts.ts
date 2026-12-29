@@ -1,4 +1,5 @@
 import type { Climb } from '@boardsesh/shared-schema';
+import type { TFunction } from 'i18next';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 
 /**
@@ -37,6 +38,22 @@ export function initialMyClimbsSegment({
     return null;
   }
   return publishedCount === 0 ? 'drafts' : 'published';
+}
+
+/**
+ * "8 climbs · 3 drafts" under the My climbs name. Undefined without drafts,
+ * where the plain count does; the drafts alone while the climbs are unknown.
+ */
+export function myClimbsCountLabel(
+  climbCount: number | undefined,
+  draftCount: number | undefined,
+  t: TFunction<'playlists'>,
+): string | undefined {
+  if (!draftCount) {
+    return undefined;
+  }
+  const draftsLabel = t('library.smart.createdClimbs.draftCount', { count: draftCount });
+  return climbCount === undefined ? draftsLabel : `${t('detail.climbCount', { count: climbCount })} · ${draftsLabel}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
