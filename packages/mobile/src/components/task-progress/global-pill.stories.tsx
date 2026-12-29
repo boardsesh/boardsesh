@@ -21,6 +21,13 @@ function OnHome({ collapsed, ...controls }: StoryRenderControls & { collapsed: b
 }
 
 const TAB_BAR = 83;
+const TABS = [
+  { icon: 'home', label: 'Home' },
+  { icon: 'record', label: 'Session' },
+  { icon: 'discover', label: 'Discover' },
+  { icon: 'profile', label: 'Profile' },
+  { icon: 'search', label: 'Climbs' },
+] as const;
 
 /** The same stack at 375 pt, with a drawn tab bar. */
 function Narrow() {
@@ -29,11 +36,11 @@ function Narrow() {
     <NarrowPhone>
       <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
         <View style={[styles.tabBar, { backgroundColor: systemColors.secondaryBackground }]}>
-          {(['home', 'record', 'discover', 'profile', 'search'] as const).map((name) => (
-            <View key={name} style={styles.tab}>
-              <Icon name={name} size={22} color={systemColors.secondaryLabel} />
+          {TABS.map(({ icon, label }) => (
+            <View key={label} style={styles.tab}>
+              <Icon name={icon} size={22} color={systemColors.secondaryLabel} />
               <Text variant="caption2" color={systemColors.secondaryLabel} maxFontSizeMultiplier={1}>
-                {name}
+                {label}
               </Text>
             </View>
           ))}
