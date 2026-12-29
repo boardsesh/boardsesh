@@ -31,7 +31,8 @@ describe('what the summary says', () => {
   it('leaves out what nobody asked for', () => {
     const automatic = [
       task('a', { origin: 'automatic', progress: fraction(0.1) }),
-      task('b', { origin: 'automatic', state: { is: 'failed', reason: words('x'), isRetryable: true } }),
+      task('b', { origin: 'automatic', state: { is: 'waiting', reason: 'wifi' } }),
+      task('d', { origin: 'automatic', state: { is: 'done' } }),
     ];
     expect(summarizeTasks(automatic)).toEqual(summarizeTasks([]));
     expect(summarizeTasks([...automatic, task('c', { progress: fraction(0.5) })])).toMatchObject({
@@ -39,6 +40,19 @@ describe('what the summary says', () => {
       needsLookCount: 0,
       worst: 'running',
       percent: 50,
+    });
+  });
+
+  it.each([
+    { is: 'failed', reason: words('x'), isRetryable: true },
+    { is: 'stopped' },
+    { is: 'waiting', reason: 'climber-answer' },
+  ] as const)('never hides automatic work that needs a look: $is', (state) => {
+    const mine = task('mine');
+    expect(summarizeTasks([mine, task('a', { origin: 'automatic', state })])).toMatchObject({
+      runningCount: 1,
+      needsLookCount: 1,
+      worst: state.is,
     });
   });
 

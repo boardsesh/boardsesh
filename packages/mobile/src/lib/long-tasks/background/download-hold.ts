@@ -56,8 +56,14 @@ export function followDownloadHold({ tasks, work, isAway, onAway, hold, release,
   const leave = [
     onAway(look),
     work.onCardChange(lookAtCard),
-    // Also told as a card change, but only after every other listener of that. This one has half a second.
-    work.onExpiring(look),
+    // Half a second is left. Let go and nothing else: no list is read, nothing is awaited. That call also interrupts the
+    // statement the sync is in. The card change that follows looks again, and finds no card.
+    work.onExpiring(() => {
+      isHolding = false;
+      release();
+    }),
+    // An adapter tells its rows one microtask after its engine changed, so for that long a board that just ended is still
+    // held. That is safe: `look` asks for the card first, and the end of the card is heard without waiting for a row.
     followTasks(tasks, new Set([DOWNLOAD_KIND]), look),
   ];
   look();

@@ -10,6 +10,7 @@ import {
   resetDownloadActivity,
   setDownloadActivityEnabledScopes,
   subscribeDownloadActivity,
+  subscribeDownloadTicks,
 } from '../download-activity-store';
 
 const scopeKey = 'kilter:1:5';
@@ -61,11 +62,13 @@ describe('download activity store', () => {
     unsubscribe();
   });
 
-  it('says every ten seconds that bytes came in, without a new object to draw', () => {
+  it('says every ten seconds that bytes came in, only to who asked for that', () => {
     noteDownloadActivity(frame());
     const first = getDownloadActivity();
     const listener = vi.fn();
-    const unsubscribe = subscribeDownloadActivity(listener);
+    const drawn = vi.fn();
+    const unsubscribe = subscribeDownloadTicks(listener);
+    const stopDrawing = subscribeDownloadActivity(drawn);
     for (let second = 1; second <= 20; second += 1) {
       vi.advanceTimersByTime(1_000);
       noteDownloadActivity(frame({ fraction: 0.4001, wireBytesDone: 400 + second }));
@@ -73,7 +76,11 @@ describe('download activity store', () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(getDownloadActivity()).toBe(first);
     expect(getScopeDownloadActivity(scopeKey)?.progress.wireBytesDone).toBe(420);
+    expect(drawn).not.toHaveBeenCalled();
+    noteDownloadActivity(frame({ fraction: 0.6 }));
+    expect([listener.mock.calls.length, drawn.mock.calls.length]).toEqual([3, 1]);
     unsubscribe();
+    stopDrawing();
   });
 
   it('shows completion for three seconds and resumes for another queued board', () => {

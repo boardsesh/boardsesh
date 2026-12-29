@@ -3,6 +3,7 @@
 // docs/mobile/long-running-tasks.md has the states and the id.
 
 import { haltedState, type TaskState } from '@boardsesh/long-tasks';
+import { isWaitingForForeground, onTeardown } from '@boardsesh/offline-sync';
 import { getDatabaseHandle } from '../../../db';
 import { isWaitingForWifi, subscribeWaitingForWifi, wakeDownloads } from '../../../offline/automatic-download-network';
 import { isAppAway, onAppAway } from '../../../offline/background-hold';
@@ -21,6 +22,7 @@ import {
   getDownloadActivity,
   getScopeDownloadActivity,
   subscribeDownloadActivity,
+  subscribeDownloadTicks,
   type DownloadActivity,
 } from '../../../sync/download-activity-store';
 import { downloadWork } from '../../background-work/shared-work';
@@ -60,8 +62,8 @@ export type BoardDownloadIO = {
   isOffline: () => boolean;
   /** The system runs the app for downloads, or was asked to a moment ago. */
   isKeptRunning: () => boolean;
-  /** Not kept running with the climber away: what a download that would go on becomes. */
-  halt: () => TaskState | null;
+  /** Not kept running with the climber away, or at a step that needs the app: what a download that would go on becomes. */
+  halt: (scopeKey: string) => TaskState | null;
   /** Everything else that can change what a row says. */
   subscribe: readonly Subscribe[];
   stop: (scopeKey: string) => void;
@@ -92,10 +94,16 @@ const theApp = (): BoardDownloadIO => ({
   },
   isKeptRunning,
   // Never asked, or told no, is up to the system too.
-  halt: () =>
-    isLongTasksOn() && isAppAway() && !isKeptRunning() ? haltedState(halts.of(DOWNLOAD_KIND) ?? 'system') : null,
+  halt: (scopeKey) => {
+    if (isWaitingForForeground(scopeKey)) {
+      return haltedState('system');
+    }
+    return isLongTasksOn() && isAppAway() && !isKeptRunning() ? haltedState(halts.of(DOWNLOAD_KIND) ?? 'system') : null;
+  },
   subscribe: [
-    subscribeDownloadActivity,
+    (listener) => (isLongTasksOn() ? subscribeDownloadTicks : subscribeDownloadActivity)(listener),
+    // The sync lets go of a board by itself when its next step needs the app in front.
+    onTeardown,
     subscribeWaitingForWifi,
     subscribeConnectivity,
     onAppAway,
@@ -159,7 +167,7 @@ export function connectBoardDownloads(io: BoardDownloadIO = theApp()): () => voi
       isOtherActive: activeScope !== null && activeScope !== scopeKey,
       waitsForWifi: io.waitsForWifi(scopeKey),
       isOffline: io.isOffline(),
-      halt: io.halt(),
+      halt: io.halt(scopeKey),
       origin,
     });
     const mark = markOf(state, activity);

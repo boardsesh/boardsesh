@@ -1,6 +1,6 @@
 import { hasEnded, movesByItself, progressFraction, type TaskRecord } from '@boardsesh/long-tasks';
 import { getPendingUserStartedDownloads, onDownloadAsked } from '../../../offline/download-keep-awake-store';
-import { getDownloadActivity, subscribeDownloadActivity } from '../../../sync/download-activity-store';
+import { getDownloadActivity, subscribeDownloadTicks } from '../../../sync/download-activity-store';
 import type { Transfer } from '../../background-work/share-work';
 import { downloadWork } from '../../background-work/shared-work';
 import { DOWNLOAD_KIND } from '../adapters/board-download-record';
@@ -60,7 +60,7 @@ export function boardDownloadKind(): BackgroundKind {
       movesByItself(state) &&
       (state.is !== 'waiting' || state.reason !== 'signal' || downloadWork.isOnCard()),
     fraction: creepingFraction(longTasks.tickedAt),
-    changes: [subscribeDownloadActivity],
+    changes: [subscribeDownloadTicks],
     transfer: downloadTransfer,
   };
 }
