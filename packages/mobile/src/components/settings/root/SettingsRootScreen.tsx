@@ -32,7 +32,7 @@ export function SettingsRootScreen() {
   // document but must still be able to reach Sign out.
   const { isAuthenticated } = useAuth();
   const syncIssues = useSyncIssuesSection();
-  // Null with the long-tasks flag off: nothing puts a task in the registry.
+  // Null with the long-tasks flag off (`useRunningNow`).
   const running = useRunningNow();
   const { open: openActivity, sheet: activitySheet } = useActivitySheet();
   const activityLabel = running?.label;
