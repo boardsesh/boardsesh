@@ -8,6 +8,7 @@ import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
 import { useTaskCompletionHaptic } from './use-task-completion-haptic';
+import { watchEndedTasks } from './watch-ended-tasks';
 
 /** Keeps the flag's answer for the next launch. Only a fresh one: a timeout or an old bag says nothing new. */
 function useKeepLongTasksFlag(): void {
@@ -76,10 +77,12 @@ function useTaskOwner(): void {
 /**
  * Keeps the flag for the next launch and the registry on the signed-in account. Mounted before the runtimes of the
  * engines. The account is named with the flag off too, because the adapters always run (`LongTaskAdapters`); nothing is
- * written to the phone then.
+ * written to the phone then. It also counts how the tasks end, with the flag on.
  */
 export function LongTasksRuntime() {
   useKeepLongTasksFlag();
+  // Before the owner is named, so no task is there before the watcher is.
+  useEffect(() => watchEndedTasks(), []);
   useTaskOwner();
   useTaskCompletionHaptic();
   return null;
