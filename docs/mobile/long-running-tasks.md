@@ -72,8 +72,9 @@ Views render only: what a row says and which button it has come from pure functi
 
 - **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
   tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one.
-- **A row** has one button. The other action (Stop beside Pause, Clear beside Try again) is on a long press and in the
-  screen reader's actions. A tap opens the record's `home`.
+- **A row** has one button. Stop and Clear are also a trailing swipe, a hold menu and screen reader actions, so a failed
+  row is dismissed with a gesture they can see. A tap runs the engine's `open` action, else opens `home`; with neither,
+  the row does nothing and the sheet stays.
 - **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
@@ -426,6 +427,13 @@ export function connectPacking(): () => void {
 
 What to get right:
 
+- **The title starts with a verb**: "Downloading Kilter Board Original 12 x 12", never the board's name alone. A row is
+  read on its own, in the sheet, on Home and on the system card.
+- **A failed or stopped task offers `clear`.** It is the row's swipe and hold menu "Clear": without it the climber
+  cannot dismiss the row.
+- **One success tap, not two.** The shared haptic taps when a `user` task turns `done` in front of the climber. An engine
+  that already taps on success (as `components/video-post/use-reel-link-sheet.tsx` does when a link is added) sets
+  `ownsSuccessTap: true` on its records.
 - **The id is the same after a restart**, and starts with the kind. That is how a job finds the row it left behind.
 - **Tell everything again when the owner changes** (`subscribeOwner`). What came before the account was known was
   refused.

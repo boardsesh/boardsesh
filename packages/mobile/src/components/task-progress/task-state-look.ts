@@ -15,6 +15,8 @@ const LOOKS: Record<TaskLook, TaskStateLook> = {
   waiting: { tone: 'frozen', glyph: 'offline.unavailable' },
   'paused-system': { tone: 'frozen', glyph: 'info' },
   'paused-user': { tone: 'frozen', glyph: 'pause' },
+  // Their own Stop is not a fault: no red.
+  stopped: { tone: 'frozen', glyph: 'stop.fill' },
   failed: { tone: 'error', glyph: 'warning' },
   done: { tone: 'done', glyph: 'confirm' },
 };

@@ -34,7 +34,7 @@ export function storyTask(id: string, title: string, changes: Partial<TaskRecord
 
 const units = (done: number, total: number) => ({ type: 'units', done, total, unit: 'videos' }) as const;
 const fraction = (value: number) => ({ type: 'fraction', fraction: value }) as const;
-const failed: TaskState = { is: 'failed', reason: words('Could not post this video'), isRetryable: true };
+const failed: TaskState = { is: 'failed', reason: words('Could not make this video'), isRetryable: true };
 
 /** The eight states, one task each. */
 export const STORY_TASKS: readonly TaskRecord[] = [
@@ -43,7 +43,7 @@ export const STORY_TASKS: readonly TaskRecord[] = [
     state: { is: 'waiting', reason: 'ahead-in-line', ahead: 3 },
   }),
   storyTask('known', 'Posting 3 videos', { progress: units(2, 3), canPause: true }),
-  storyTask('unknown', 'Kilter Board Original 12 x 12', {
+  storyTask('unknown', 'Downloading Kilter Board Original 12 x 12', {
     kind: 'board-download',
     subtitle: words('Unpacking climbs'),
   }),
@@ -58,7 +58,7 @@ export const STORY_TASKS: readonly TaskRecord[] = [
     state: { is: 'paused', by: 'system' },
     tier: { is: 'needs-app-open' },
   }),
-  storyTask('user', 'Kilter Board Original 12 x 12', {
+  storyTask('user', 'Downloading Kilter Board Original 12 x 12', {
     kind: 'board-download',
     progress: fraction(0.42),
     state: { is: 'paused', by: 'user' },

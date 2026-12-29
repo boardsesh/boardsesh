@@ -1082,7 +1082,7 @@
         "climber-answer": "Waiting for your answer",
         "server": "Waiting for Boardsesh",
         "storage": "Waiting for space on your phone",
-        "paused-system": "Paused. Open Boardsesh to finish.",
+        "paused-system": "Paused",
         "paused-heat": "Paused while your phone cools down",
         "paused-user": "Paused",
         "stopped": "Stopped",

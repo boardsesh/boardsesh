@@ -1082,7 +1082,7 @@
         "climber-answer": "En attente de ta réponse",
         "server": "En attente de Boardsesh",
         "storage": "En attente de place sur ton téléphone",
-        "paused-system": "En pause. Ouvre Boardsesh pour terminer.",
+        "paused-system": "En pause",
         "paused-heat": "En pause le temps que ton téléphone refroidisse",
         "paused-user": "En pause",
         "stopped": "Arrêtée",
@@ -1105,7 +1105,7 @@
           "import": "Arrêter l’import",
           "export": "Arrêter l’export",
           "check": "Arrêter la vérification",
-          "upload": "Arrêter l’envoi du fichier",
+          "upload": "Arrêter le transfert",
           "install": "Arrêter l’installation"
         },
         "pause": {

@@ -1,22 +1,19 @@
 // @vitest-environment jsdom
-// The sheet's list, the Home tab's status, the completion tap and clearing on close.
+// The sheet's list, where a tap goes, the completion tap and clearing on close.
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock('react-native-mmkv', () => ({
   createMMKV: () => ({ getString: () => undefined, set: vi.fn(), remove: vi.fn(), getAllKeys: () => [] }),
 }));
 vi.mock('react-native', () => ({ AppState: { currentState: 'active' } }));
-vi.mock('react-i18next', () => {
-  const t = (key: string, params?: { count?: number }) => `${key}:${params?.count ?? ''}`;
-  return { useTranslation: () => ({ t }) };
-});
+vi.mock('expo-router', () => ({ router: { push } }));
 vi.mock('../../haptics', () => ({ hapticSuccess: vi.fn() }));
 vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => true }));
 
 import { longTasks } from '../registry';
-import { clearFinishedTasks, useTaskListItems } from '../task-surfaces';
-import { useHomeTabStatus } from '../use-home-tab-status';
+import { clearFinishedTasks, taskOpenTarget, useTaskListItems } from '../task-surfaces';
 import { watchTaskCompletions } from '../use-task-completion-haptic';
 import { failed, NOW, task } from './task-fixture';
 
@@ -64,42 +61,42 @@ describe('the sheet list', () => {
   });
 });
 
-describe('the Home tab status', () => {
-  it('draws again on another quarter only, and speaks the count', () => {
-    let draws = 0;
-    const { result } = renderHook(() => {
-      draws += 1;
-      return useHomeTabStatus('Home');
-    });
-    tick(() => longTasks.upsert(at('one', 0.3)));
-    expect(result.current).toEqual({
-      indicator: { kind: 'ring', step: 25 },
-      spoken: 'mobile.longTasks.tab.running:1',
-    });
-    const after = draws;
-    tick(() => longTasks.upsert(at('one', 0.4)));
-    expect(draws).toBe(after);
+describe('where a tap on a row goes', () => {
+  it('runs the offered `open` over `home`', () => {
+    const open = vi.fn();
+    expect(taskOpenTarget(task('a'), { open })).toBe(open);
   });
 
-  it('shows the full ring briefly when the work finishes', () => {
-    const { result } = renderHook(() => useHomeTabStatus('Home'));
-    tick(() => longTasks.upsert(at('one', 0.6)));
-    tick(() => longTasks.upsert(done('one')));
-    expect(result.current.indicator).toEqual({ kind: 'ring', step: 100 });
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    expect(result.current.indicator).toEqual({ kind: 'none' });
+  it('opens `home` without one', () => {
+    taskOpenTarget(task('a', { home: { path: '/you', params: { tab: 'videos' } } }), {})?.();
+    expect(push).toHaveBeenCalledWith({ pathname: '/you', params: { tab: 'videos' } });
   });
 
-  it('says nothing for the other tabs of a shared item', () => {
-    longTasks.upsert(failed('one'));
-    const { result } = renderHook(() => useHomeTabStatus('Climbs', false));
-    expect(result.current).toEqual({ indicator: { kind: 'none' } });
+  it('goes nowhere with neither', () => {
+    expect(taskOpenTarget(task('a', { home: { path: '' } }), {})).toBeNull();
   });
 });
 
 describe('the completion tap', () => {
+  it('taps for work that finishes and is gone before the summary tells', () => {
+    const tap = vi.fn();
+    const leave = watchTaskCompletions(longTasks, () => true, tap);
+    longTasks.upsert(at('quick', 0.5));
+    longTasks.upsert(done('quick'));
+    longTasks.remove('quick');
+    expect(tap).toHaveBeenCalledOnce();
+    leave();
+  });
+
+  it('stays quiet for an engine that taps for itself', () => {
+    const tap = vi.fn();
+    const leave = watchTaskCompletions(longTasks, () => true, tap);
+    longTasks.upsert(task('own', { ownsSuccessTap: true }));
+    longTasks.upsert(task('own', { ownsSuccessTap: true, state: { is: 'done' } }));
+    expect(tap).not.toHaveBeenCalled();
+    leave();
+  });
+
   it('taps once for work that finishes in front of the climber', () => {
     const tap = vi.fn();
     longTasks.upsert(at('one', 0.5));

@@ -3,14 +3,15 @@ import { AccessibilityInfo } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { taskAnnouncementKey, type TaskRecord } from '@boardsesh/long-tasks';
 import { useTask, useTaskActions } from '../../lib/long-tasks/hooks';
+import { taskOpenTarget, type AppRowActions } from '../../lib/long-tasks/task-surfaces';
 import { useConfirm } from '../../providers/dialog-provider';
 import { TaskRowView } from './TaskRowView';
 import { useTaskWords } from './task-words';
 
 export type TaskRowProps = {
   id: string;
-  /** Stable between renders: it is told which screen to open. */
-  onOpen?: (home: TaskRecord['home']) => void;
+  /** Stable between renders: it is handed what opens the task's screen. */
+  onOpen?: (open: () => void) => void;
 };
 
 /** Speaks a row's new state or next quarter, and nothing on a plain tick. */
@@ -34,7 +35,7 @@ function useTaskAnnouncements(record: TaskRecord | undefined) {
 /** One row of the registry. It reads its own task, so a tick draws this row alone. */
 export const TaskRow = memo(function TaskRow({ id, onOpen }: TaskRowProps) {
   const record = useTask(id);
-  const offered = useTaskActions(id);
+  const offered = useTaskActions(id) as AppRowActions;
   const words = useTaskWords();
   const confirm = useConfirm();
   const { t } = useTranslation('common');
@@ -42,30 +43,36 @@ export const TaskRow = memo(function TaskRow({ id, onOpen }: TaskRowProps) {
 
   // Work would be lost: ask first.
   const actions = useMemo(() => {
-    const { stop } = offered;
-    if (!stop || !record?.confirmStop) {
-      return offered;
-    }
-    const label = words.action(record, 'stop');
-    return {
-      ...offered,
-      stop: () => {
-        void confirm({
-          title: t('mobile.longTasks.confirmStop.title', { action: label }),
-          message: t('mobile.longTasks.confirmStop.message'),
-          confirmLabel: label,
-          cancelLabel: t('mobile.longTasks.confirmStop.keep'),
-          destructive: true,
-        }).then((agreed) => {
-          if (agreed) {
-            stop();
-          }
-        });
-      },
+    const { stop, clear, askBeforeClear } = offered;
+    const asked = { ...offered };
+    const askThen = (title: string, message: string | undefined, confirmLabel: string, run: () => void) => () => {
+      void confirm({
+        title,
+        message,
+        confirmLabel,
+        cancelLabel: t('mobile.longTasks.confirmStop.keep'),
+        destructive: true,
+      }).then((agreed) => {
+        if (agreed) {
+          run();
+        }
+      });
     };
+    if (stop && record?.confirmStop) {
+      const label = words.action(record, 'stop');
+      const title = t('mobile.longTasks.confirmStop.title', { action: label });
+      asked.stop = askThen(title, t('mobile.longTasks.confirmStop.message'), label, stop);
+    }
+    if (clear && askBeforeClear && record) {
+      asked.clear = askThen(words.say(askBeforeClear()), undefined, words.action(record, 'clear'), clear);
+    }
+    return asked;
   }, [offered, record, words, confirm, t]);
 
-  const open = useMemo(() => (record && onOpen ? () => onOpen(record.home) : undefined), [record, onOpen]);
+  const open = useMemo(() => {
+    const target = record ? taskOpenTarget(record, offered) : null;
+    return target && onOpen ? () => onOpen(target) : undefined;
+  }, [record, offered, onOpen]);
 
   if (!record) {
     return null;

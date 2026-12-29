@@ -1,7 +1,32 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { taskListItems, taskSection, type TaskListItem } from '@boardsesh/long-tasks';
+import { router, type Href } from 'expo-router';
+import {
+  taskListItems,
+  taskSection,
+  type TaskActions,
+  type TaskListItem,
+  type TaskRecord,
+  type Words,
+} from '@boardsesh/long-tasks';
 import { useTaskIds } from './hooks';
 import { longTasks } from './registry';
+
+/** What the adapters' `RowActions` adds to every task's actions. Read by shape, so either order of merge works. */
+export type AppRowActions = TaskActions & {
+  /** Opens the task's screen, where a path alone can't. It wins over the record's `home`. */
+  readonly open?: () => void;
+  /** `clear` would throw away work that is nowhere else: ask this first. */
+  readonly askBeforeClear?: () => Words;
+};
+
+/** What a tap on the row does, or null when the task has no screen of its own. */
+export function taskOpenTarget(record: TaskRecord, offered: AppRowActions): (() => void) | null {
+  if (offered.open) {
+    return offered.open;
+  }
+  const { path, params } = record.home;
+  return path ? () => router.push({ pathname: path, params } as Href) : null;
+}
 
 const sectionOfId = (id: string) => {
   const record = longTasks.get(id);
@@ -33,7 +58,11 @@ export function clearFinishedTasks(): void {
     if (longTasks.get(id)?.state.is !== 'done') {
       continue;
     }
-    const { clear } = longTasks.actions(id);
+    const { clear, askBeforeClear } = longTasks.actions(id) as AppRowActions;
+    // Clearing this one throws work away, so only the climber does it.
+    if (askBeforeClear) {
+      continue;
+    }
     if (clear) {
       clear();
     } else {

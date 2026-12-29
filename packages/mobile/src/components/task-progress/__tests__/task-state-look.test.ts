@@ -4,7 +4,7 @@ import type { TaskLook } from '@boardsesh/long-tasks';
 
 describe('taskStateLook', () => {
   it('gives every state that is not running a glyph of its own shape', () => {
-    const states: TaskLook[] = ['queued', 'waiting', 'paused-system', 'paused-user', 'failed', 'done'];
+    const states: TaskLook[] = ['queued', 'waiting', 'paused-system', 'paused-user', 'stopped', 'failed', 'done'];
     const glyphs = states.map((state) => taskStateLook(state).glyph);
     expect(new Set(glyphs).size).toBe(states.length);
     expect(glyphs).not.toContain(null);

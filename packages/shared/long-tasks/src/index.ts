@@ -19,6 +19,8 @@ export {
   taskActionObject,
   taskAnnouncementKey,
   taskCapability,
+  taskDismissActions,
+  type TaskDismissAction,
   taskLook,
   taskPercent,
   taskRowActions,
