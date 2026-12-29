@@ -11,6 +11,7 @@ import {
   minute,
   picks,
   settle,
+  tall,
   tick,
 } from '../../../attempts/import-pipeline/__tests__/pipeline-phone';
 import { retryImport, startImport, stopImport } from '../../../attempts/import-job';
@@ -389,6 +390,15 @@ describe('what the row can do', () => {
     expect(names()).toBe('stop,open');
     act().open?.();
     expect(open).toHaveBeenCalledWith('check');
+    const { id } = only();
+    const waiting = world.run()!.videos.flatMap(({ clipId }) => clipId ?? []);
+    await world.archive.updateReview(waiting, { project: tall, outcome: 'try' });
+    await world.archive.finishReview(waiting);
+    await world.tell('library');
+    await vi.advanceTimersByTimeAsync(300);
+    await settle();
+    expect(only()).toMatchObject({ id, state: { is: 'done' }, title: { key: 'bulk.run.ready', params: { count: 2 } } });
+    expect(names()).toBe('clear,open');
   });
 
   it('is paused while its copies wait for the app to come back', async () => {
@@ -399,6 +409,20 @@ describe('what the row can do', () => {
     appGoes('background');
     await fail(0, 'unreadable');
     expect(only().state).toEqual({ is: 'paused', by: 'system' });
+    // The pipeline has nothing to stop: all of it failed.
+    expect(only().canStop).toBe(false);
+    expect(names()).toBe('clear,open');
+  });
+
+  it('can still be stopped while some copies wait for the app and others are in', async () => {
+    const world = await aPhone();
+    const { only, names } = connect(world);
+    const { intake, land, fail } = copies(2);
+    await world.pipeline.start(picks(intake));
+    await land(0);
+    appGoes('background');
+    await fail(1, 'unreadable');
+    expect(only()).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: true });
     expect(names()).toBe('stop,open');
   });
 });

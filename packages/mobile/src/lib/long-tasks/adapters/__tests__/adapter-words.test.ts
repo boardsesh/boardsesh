@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import { createInstance, type TFunction } from 'i18next';
 import { expect, it } from 'vitest';
 import catalog from '../../../../../../shared/i18n/locales/en-US/video.json';
 import type { PostFailure } from '../../../video-post/video-post';
@@ -65,10 +65,19 @@ it('has the other words of an import and of iCloud', () => {
 
 it('has the words of a whole import, in one or two sentences', () => {
   const says = (words: Parameters<typeof importRunWords>[1]) => importRunWords(t, words);
-  for (const key of ['getting', 'bringing', 'matching', 'checking', 'working', 'question']) {
+  for (const key of ['getting', 'bringing', 'matching', 'checking', 'working']) {
     expect(says(runWords(key))).toEqual(expect.any(String));
   }
-  for (const key of ['ready', 'onClimbs', 'needLookAlone', 'leftOut']) {
+  for (const key of [
+    'ready',
+    'onClimbs',
+    'needLookAlone',
+    'leftOut',
+    'question',
+    'readyNeedLook',
+    'readyQuestion',
+    'readyLeftOut',
+  ]) {
     expect(says(runWords(key, { count: 2 }))).toContain('{{count}}');
   }
   // Keys that have no plural form, though they have numbers.
@@ -78,11 +87,33 @@ it('has the words of a whole import, in one or two sentences', () => {
       /\{\{done\}\}.*\{\{total\}\}.* \{"done":3/,
     );
   }
-  const both = ((key: string, params?: object) =>
-    key === 'bulk.run.both' ? Object.values(params ?? {}).join('. ') : key) as never;
-  expect(importRunWords(both, leftOverWords(9, 'needLook', 3))).toBe('bulk.run.ready. bulk.run.needLook');
-  expect(importRunWords(both, leftOverWords(9, 'question', 1))).toBe('bulk.run.ready. bulk.run.question');
-  expect(importRunWords(both, leftOverWords(9, 'leftOut', 2))).toBe('bulk.run.ready. bulk.run.leftOut');
   expect(leftOverWords(0, 'needLook', 3)).toEqual(runWords('needLookAlone', { count: 3 }));
   expect(says(importWords('title', 2))).toBeNull();
 });
+
+it.each(['en-US', 'es', 'fr', 'de', 'it', 'zh-CN'])(
+  'needs nothing but the key and its params in %s',
+  async (language) => {
+    const video = (await import(`../../../../../../shared/i18n/locales/${language}/video.json`)).default as object;
+    const real = createInstance();
+    await real.init({ lng: language, resources: { [language]: { video } }, defaultNS: 'video' });
+    for (const left of ['needLook', 'question', 'leftOut'] as const) {
+      for (const [ready, count] of [
+        [0, 1],
+        [0, 3],
+        [1, 1],
+        [1, 3],
+        [9, 1],
+        [9, 3],
+      ]) {
+        const { namespace, key, params } = leftOverWords(ready, left, count);
+        const said = real.t(`${namespace}:${key}`, params ?? {});
+        expect(said).not.toContain('{{');
+        expect(said).not.toContain('bulk.run');
+        expect(importRunWords(real.getFixedT(language, 'video') as never, { namespace, key, params })).toBe(said);
+      }
+    }
+    const { key, params } = leftOverWords(9, 'needLook', 3);
+    expect(real.t(key, params ?? {})).toMatch(/9.*3/);
+  },
+);

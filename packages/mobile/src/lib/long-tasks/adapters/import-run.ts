@@ -150,7 +150,7 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
     if (state.is === 'failed') {
       return { ...retry, clear, open };
     }
-    if (state.is === 'done' || state.is === 'stopped') {
+    if (!facts.canStop) {
       return { clear, open };
     }
     return state.is === 'waiting' ? { ...retry, stop: actions.stop, open } : { stop: actions.stop, open };

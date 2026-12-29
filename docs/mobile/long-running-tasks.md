@@ -210,7 +210,7 @@ know is shown as work, with no count.
 | ------------------------------------------------------ | -------------------------------- | ------------------------------- | --------------- |
 | the picker is open                                     | no row, or the one from before   |                                 |                 |
 | works on a step                                        | running                          | `stop`: keeps what is in        | `working`       |
-| copies broke off with the app away                     | paused by the system             | `stop`                          | `working`       |
+| copies broke off with the app away                     | paused by the system             | `stop`, or `clear` when nothing came in | `working` |
 | the check is too hot, or can't run with the app away   | paused by heat, or by the system | `stop`                          | `working`       |
 | offline, the logbook can't be read, or matches again   | waiting for signal, for the server, or queued | `stop`             | `working`       |
 | a question is open, videos need a look, or some did not come in | waiting for the climber's answer | `stop`, `retry` when a copy can be tried again | `check` |
@@ -223,6 +223,12 @@ know is shown as work, with no count.
 
 The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
 "12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
+
+A row that needs a look counts down as they file those videos in the review, and is done after the last one
+(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
+
+Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
+number only, so one video ready has keys of its own (`oneReady…`).
 
 **What keeps it going.** Copies, iCloud and matching need the app open, on iOS and on Android. Only the check goes on
 with the app away, and only while its card is up, as for `ending-scan`.
@@ -248,6 +254,9 @@ that was told about is kept on the phone, so a restart doesn't tell it again. Wh
 message (`scan-done-notice.ts`) stays away, and the system's card waits until the one of the run is out.
 
 `end-notices.ts` works for any kind that has no message of its own. An adapter connects it for its kind.
+
+**To do once the other branches are in.** A notifier for every task (#9590) has to leave this kind out or take over its
+message, with `needs-look`, or the climber hears it twice.
 
 If the system card is asked for by the kind of a record, a `video-import` at its check has to ask for it too: there is no
 `ending-scan` row then.

@@ -72,13 +72,17 @@ it('says once what its row says, leads to the videos to check, and never asks fo
   await settle();
   expect(notify.schedule).toHaveBeenCalledExactlyOnceWith({
     content: {
-      title: expect.stringContaining('bulk.run.both'),
+      title: expect.stringContaining('bulk.run.readyNeedLook'),
       data: { type: 'video_import_done', step: 'check' },
     },
     trigger: null,
   });
   expect(notify.ask).not.toHaveBeenCalled();
   expect([...disk.values()]).toEqual(['video-import:one']);
+  // They looked at them.
+  longTasks.upsert(rowOf(runOf({ phase: 'ready', videos: videos(12, 'landed'), match: matched(0) })));
+  await settle();
+  expect(notify.schedule).toHaveBeenCalledOnce();
   // The app started again, and the run goes on to its end.
   leave();
   longTasks.remove('video-import:one');

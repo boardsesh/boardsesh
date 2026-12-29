@@ -87,6 +87,7 @@ function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
 
 function titleOf(run: FiledRun, state: TaskState): Words {
   const { videos, match, questions, picked } = run;
+  // A repeat was here before, so it is never one of those that are ready.
   const landed = countOf(videos, 'landed');
   const isAsking = state.is === 'waiting' && state.reason === 'climber-answer';
   if (state.is === 'done') {
@@ -99,14 +100,13 @@ function titleOf(run: FiledRun, state: TaskState): Words {
     return importWords('title', picked);
   }
   const needLook = match?.needLook.size ?? 0;
-  const here = countOf(videos, 'landed', 'repeat');
-  const ready = here - needLook;
+  const ready = landed - needLook;
   if (needLook > 0) {
     return leftOverWords(ready, 'needLook', needLook);
   }
   return questions.length > 0
     ? leftOverWords(ready, 'question', questions.length)
-    : leftOverWords(ready, 'leftOut', videos.length - here);
+    : leftOverWords(ready, 'leftOut', videos.length - countOf(videos, 'landed', 'repeat'));
 }
 
 const KEPT: Tier = { is: 'keeps-going', via: 'system-card' };
@@ -137,7 +137,8 @@ export function importRunFacts(run: FiledRun, around: RunSurroundings) {
     // Only the check has the system's card. iOS and Android can both cut a file short once the app is out of sight.
     tier: state.is === 'running' && isChecking(run) && around.isKeptRunning ? KEPT : NEEDS_APP,
     origin: 'user',
-    canStop: !isOver,
+    // Nothing came in, so there is nothing to stop until its copies come again.
+    canStop: !isOver && run.phase !== 'failed',
     canPause: false,
     // What is in stays, and the rest is still in their photos.
     confirmStop: false,

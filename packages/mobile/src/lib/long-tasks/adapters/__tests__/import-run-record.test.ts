@@ -123,13 +123,13 @@ describe('an import that waits', () => {
   it('needs the climber for videos and for a question, and says how many', () => {
     const look = facts(runOf({ phase: 'needs-look', videos: landed, match: matched(3) }));
     expect(look.state).toEqual({ is: 'waiting', reason: 'climber-answer' });
-    expect(look.title).toEqual(words('run.both', { ready: 9, left: 'needLook', count: 3 }));
+    expect(look.title).toEqual(words('run.readyNeedLook', { ready: 9, count: 3 }));
     const question = { about: 'mobile-data', count: 4 } as const;
     const asks = facts(
       runOf({ phase: 'waiting', waitingFor: 'answer', videos: landed, match: matched(0), questions: [question] }),
     );
     expect(asks.state).toEqual({ is: 'waiting', reason: 'climber-answer' });
-    expect(asks.title).toEqual(words('run.both', { ready: 12, left: 'question', count: 1 }));
+    expect(asks.title).toEqual(words('run.readyQuestion', { ready: 12, count: 1 }));
   });
 
   it('says it alone when none is ready, and names those that did not come', () => {
@@ -137,7 +137,7 @@ describe('an import that waits', () => {
     expect(all.title).toEqual(words('run.needLookAlone', { count: 12 }));
     const short = [...videos(10, 'landed'), ...videos(2, 'failed', { problem: 'offline' })];
     const left = facts(runOf({ phase: 'needs-look', videos: short, match: matched(0) }));
-    expect(left.title).toEqual(words('run.both', { ready: 10, left: 'leftOut', count: 2 }));
+    expect(left.title).toEqual(words('run.readyLeftOut', { ready: 10, count: 2 }));
   });
 
   it.each([
@@ -188,7 +188,7 @@ describe('an import that is over', () => {
   it('is stopped with how far it got, and paused while its copies come again', () => {
     expect(facts(runOf({ phase: 'stopped' }))).toMatchObject({ state: { is: 'stopped' }, canStop: false });
     const run = runOf({ phase: 'failed', videos: videos(1, 'failed', { problem: 'unreadable' }) });
-    expect(facts(run, { goesOnLater: true })).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: true });
+    expect(facts(run, { goesOnLater: true })).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: false });
   });
 });
 
