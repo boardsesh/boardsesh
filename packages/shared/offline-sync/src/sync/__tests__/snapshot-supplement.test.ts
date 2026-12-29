@@ -441,8 +441,8 @@ describe('one-time snapshot supplementation', () => {
 
   it('imports manufacturer rows once, supplements older authored rows, then pulls ordinary deltas', async () => {
     await importLayout();
-    const importedCheckpoint = await getCheckpoint(db, CLIMBS_KEY);
-    expect(importedCheckpoint).toEqual(snapshotSupplementCheckpoint(ARTIFACT_CURSOR, ARTIFACT_CURSOR, VIEWER));
+    const pending = snapshotSupplementCheckpoint(ARTIFACT_CURSOR, ARTIFACT_CURSOR, VIEWER, BUILT_AT);
+    expect(await getCheckpoint(db, CLIMBS_KEY)).toEqual(pending);
     const requests: Array<{ audience: unknown; cursor: unknown; watermark: unknown }> = [];
     const authored = climb('authored-before-snapshot');
     const recent = climb('changed-after-snapshot', NEW_CURSOR);

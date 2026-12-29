@@ -4,6 +4,7 @@
 // triggers translate AppState/NetInfo events, and schema drift reaches Sentry.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { WriteQueueTimeoutError } from '@boardsesh/offline-sync';
 
 const authToken = vi.hoisted(() => ({
   token: 'e30.eyJzdWIiOiJ2aWV3ZXItNjY1MyJ9.signature' as string | null,
@@ -96,17 +97,14 @@ const stopWriteTelemetry = vi.fn();
 const startSyncWriteTelemetry = vi.fn(() => stopWriteTelemetry);
 vi.mock('../sync-write-telemetry', () => ({ startSyncWriteTelemetry: () => startSyncWriteTelemetry() }));
 
-vi.mock('@boardsesh/offline-sync', () => ({
+vi.mock('@boardsesh/offline-sync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/offline-sync')>()),
   drainMutationQueue: (...args: unknown[]) => drainMutationQueueCore(...args),
   startSyncScheduler: (...args: unknown[]) => startSyncSchedulerCore(...args),
   triggerSync: (...args: unknown[]) => triggerSyncCore(...args),
   pullSync: (...args: unknown[]) => pullSyncCore(...args),
   setBackgrounded: (...args: unknown[]) => setBackgroundedCore(...args),
   isScopeDownloadComplete: (db: unknown, scopeKey: string) => isScopeDownloadCompleteCore(db, scopeKey),
-  getSqliteWriteSite: (error: unknown) =>
-    typeof error === 'object' && error !== null && 'sqliteWriteSite' in error
-      ? String((error as { sqliteWriteSite: unknown }).sqliteWriteSite)
-      : null,
 }));
 
 // The connectivity store (issue #4862). The adapter reads its snapshot for the
@@ -524,6 +522,30 @@ describe('scheduler trigger bindings', () => {
     const call = startSyncSchedulerCore.mock.calls[0];
     return { triggers: call[5] as SchedulerTriggers, options: call[6] as SchedulerOptions };
   }
+
+  it('wakes a waiting download once when cellular becomes Wi-Fi without a disconnect', () => {
+    const stopTracking = startBackgroundTracking();
+    const { triggers, options } = startAndGetTriggers();
+    const wake = vi.fn();
+    const unsubscribe = triggers.subscribeForeground(wake);
+    const key = 'kilter:1:5';
+    requestDownload(key, 'auto-download-all');
+    expect(options.shouldDeferDownload?.(key)).toBe(true);
+    netInfoListener?.({ isConnected: true, type: 'cellular' });
+    expect(options.shouldDeferDownload?.(key)).toBe(true);
+    netInfoListener?.({ isConnected: true, type: 'wifi', details: { isConnectionExpensive: true } });
+    expect(wake).not.toHaveBeenCalled();
+    netInfoListener?.({ isConnected: true, type: 'wifi' });
+    netInfoListener?.({ isConnected: true, type: 'wifi' });
+    expect(wake).toHaveBeenCalledOnce();
+    expect(options.shouldDeferDownload?.(key)).toBe(false);
+    unsubscribe();
+    netInfoListener?.({ isConnected: true, type: 'cellular' });
+    netInfoListener?.({ isConnected: true, type: 'wifi' });
+    expect(wake).toHaveBeenCalledOnce();
+    stopTracking();
+    expect(options.shouldDeferDownload?.(key)).toBe(true);
+  });
 
   it('foreground trigger fires only on the active transition and unsubscribes cleanly', () => {
     const { triggers } = startAndGetTriggers();
@@ -2013,17 +2035,20 @@ describe('triggerSync / pullSync bindings', () => {
     expect(options.onCycleError).toBeTypeOf('function');
   });
 
-  it('reports the last visible phase when a cycle fails after snapshot transfers', () => {
-    setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 500 });
+  function cycleOptions(enabledBoards: string[]) {
     triggerSync(
       db,
       queryClient,
       graphqlFetch,
-      () => ['soill:1:1'],
+      () => enabledBoards,
       async () => {},
     );
+    return triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+  }
 
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+  it('reports the last visible phase when a cycle fails after snapshot transfers', () => {
+    setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 500 });
+    const options = cycleOptions(['soill:1:1']);
     const cycleError = new Error('database write failed at /private/device/offline.db');
     options.onCycleError?.(cycleError);
 
@@ -2045,15 +2070,7 @@ describe('triggerSync / pullSync bindings', () => {
 
   it('names the background write that lost the lock on both reports (#5851)', () => {
     setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 0 });
-    triggerSync(
-      db,
-      queryClient,
-      graphqlFetch,
-      () => [],
-      async () => {},
-    );
-
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+    const options = cycleOptions([]);
     const lockError = Object.assign(
       new Error(
         "Call to function 'NativeStatement.runAsync' has been rejected.\n→ Caused by: Error code 5: database is locked",
@@ -2064,25 +2081,38 @@ describe('triggerSync / pullSync bindings', () => {
 
     expect(trackMock).toHaveBeenCalledWith(
       SHARED_EVENTS.OfflineSyncCycleFailed,
-      expect.objectContaining({ phase: 'deletions', sqliteWriteSite: 'deletions-coverage' }),
+      expect.objectContaining({ phase: 'deletions', sqliteWriteSite: 'deletions-coverage', lockSource: 'sqlite' }),
     );
     expect(reportHandledError).toHaveBeenCalledWith(lockError, {
-      tags: { source: 'offline-sync', kind: 'cycle', phase: 'deletions', sqliteWriteSite: 'deletions-coverage' },
+      tags: {
+        source: 'offline-sync',
+        kind: 'cycle',
+        phase: 'deletions',
+        sqliteWriteSite: 'deletions-coverage',
+        lock_source: 'sqlite',
+      },
       extra: { currentTable: null, documentsProcessed: 0 },
     });
+    // The same write can hit an app deadline next. Deduplicate only repeats of the same source.
+    const expired = Object.assign(new WriteQueueTimeoutError(), { sqliteWriteSite: 'deletions-coverage' });
+    options.onCycleError?.(expired);
+    options.onCycleError?.(expired);
+    expect(trackMock).toHaveBeenCalledTimes(2);
+    expect(trackMock).toHaveBeenLastCalledWith(
+      SHARED_EVENTS.OfflineSyncCycleFailed,
+      expect.objectContaining({ sqliteWriteSite: 'deletions-coverage', lockSource: 'writer_timeout' }),
+    );
+    expect(reportHandledError).toHaveBeenLastCalledWith(
+      expired,
+      expect.objectContaining({
+        tags: expect.objectContaining({ lock_source: 'writer_timeout' }),
+      }),
+    );
   });
 
   it('tracks an expected request timeout without sending routine reachability failures to Sentry', () => {
     setSyncProgress({ phase: 'board_data', currentTable: 'board_climb_stats:kilter:1:10', documentsProcessed: 42 });
-    triggerSync(
-      db,
-      queryClient,
-      graphqlFetch,
-      () => ['kilter:1:10'],
-      async () => {},
-    );
-
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+    const options = cycleOptions(['kilter:1:10']);
     const timeoutError = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
     options.onCycleError?.(timeoutError);
 
@@ -2103,15 +2133,7 @@ describe('triggerSync / pullSync bindings', () => {
   it('buckets a cycle that failed while the backend was confirmed down as server_unavailable', () => {
     connectivity.publish({ effectiveOffline: true, backend: 'unreachable', reason: 'backend_unreachable' });
     setSyncProgress({ phase: 'board_data', currentTable: 'boardsesh_climbs', documentsProcessed: 7 });
-    triggerSync(
-      db,
-      queryClient,
-      graphqlFetch,
-      () => ['kilter:1:10'],
-      async () => {},
-    );
-
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+    const options = cycleOptions(['kilter:1:10']);
     options.onCycleError?.(new Error('pull failed'));
 
     expect(trackMock).toHaveBeenCalledWith(
@@ -2125,15 +2147,7 @@ describe('triggerSync / pullSync bindings', () => {
   it('keeps aborted ahead of server_unavailable', () => {
     connectivity.publish({ effectiveOffline: true, backend: 'unreachable', reason: 'backend_unreachable' });
     setSyncProgress({ phase: 'board_data', currentTable: null, documentsProcessed: 0 });
-    triggerSync(
-      db,
-      queryClient,
-      graphqlFetch,
-      () => ['kilter:1:10'],
-      async () => {},
-    );
-
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+    const options = cycleOptions(['kilter:1:10']);
     options.onCycleError?.(Object.assign(new Error('torn down'), { name: 'AbortError' }));
 
     expect(trackMock).toHaveBeenCalledWith(
@@ -2147,14 +2161,7 @@ describe('triggerSync / pullSync bindings', () => {
     vi.setSystemTime(new Date('2026-08-15T00:00:00.000Z'));
     try {
       setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 0 });
-      triggerSync(
-        db,
-        queryClient,
-        graphqlFetch,
-        () => ['soill:1:1'],
-        async () => {},
-      );
-      const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+      const options = cycleOptions(['soill:1:1']);
       const timeoutError = Object.assign(new Error('private request text'), { name: 'AbortError' });
 
       options.onCycleError?.(timeoutError);
@@ -2177,14 +2184,7 @@ describe('triggerSync / pullSync bindings', () => {
 
   it('deduplicates repeating unexpected failures but reports a changed phase immediately', () => {
     setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 0 });
-    triggerSync(
-      db,
-      queryClient,
-      graphqlFetch,
-      () => ['soill:1:1'],
-      async () => {},
-    );
-    const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+    const options = cycleOptions(['soill:1:1']);
     const sqliteError = new Error('database is locked');
 
     options.onCycleError?.(sqliteError);
@@ -2203,14 +2203,7 @@ describe('triggerSync / pullSync bindings', () => {
     vi.setSystemTime(new Date('2026-08-15T01:00:00.000Z'));
     try {
       setSyncProgress({ phase: 'deletions', currentTable: null, documentsProcessed: 0 });
-      triggerSync(
-        db,
-        queryClient,
-        graphqlFetch,
-        () => ['soill:1:1'],
-        async () => {},
-      );
-      const options = triggerSyncCore.mock.calls[0][5] as SchedulerOptions;
+      const options = cycleOptions(['soill:1:1']);
       const timeoutError = Object.assign(new Error('timeout'), { name: 'AbortError' });
 
       options.onCycleError?.(timeoutError);

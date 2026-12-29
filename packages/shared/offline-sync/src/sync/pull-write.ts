@@ -12,7 +12,7 @@ import {
   OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS,
   OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
 } from '../db/pragmas';
-import { isDatabaseLockedError } from '../db/lock-errors';
+import { getWriteLockSource, isDatabaseLockedError } from '../db/lock-errors';
 import { runCoordinatedImmediateWrite } from '../db/write-coordinator';
 import {
   runLocalWriteWithRetry,
@@ -174,23 +174,27 @@ export async function runPullWrite<T = void>(
   // Decided by attempt 1, not by the last error: a write that lost attempt 1 to a
   // teardown and then hit its own guard or abort sentinel is exactly the case the
   // report exists for, and its last error is that sentinel, not a lock.
-  let firstAttemptLostLock = false;
+  let firstLockSource: ReturnType<typeof getWriteLockSource> = null;
   try {
     await runLocalWriteWithRetry(
       async (attempt) => {
         try {
-          // Release between attempts. A waiting tick can take the next turn
-          // before another page opens, including during retry backoff.
+          // Leaving the queue at five seconds would reset the count of taps
+          // admitted ahead of this page and spend a retry without opening SQLite.
+          // Keep its turn until the overall deadline. A real lock loss still
+          // releases the writer before retry backoff.
+          const timeoutMs = ladder.busyTimeoutMs(attempt);
+          const limits = sizing === 'background' ? { acquisitionTimeoutMs: timeoutMs } : { timeoutMs };
           await runCoordinatedImmediateWrite(
             db,
-            { site: options.site, priority: sizing, deadlineMs, timeoutMs: ladder.busyTimeoutMs(attempt) },
+            { site: options.site, priority: sizing, deadlineMs, ...limits },
             async (transaction) => {
               result = await task(transaction);
             },
           );
         } catch (error) {
           if (attempt === 1) {
-            firstAttemptLostLock = isDatabaseLockedError(error);
+            firstLockSource = getWriteLockSource(error);
           }
           throw error;
         }
@@ -202,7 +206,7 @@ export async function runPullWrite<T = void>(
         onSettled: ({ attempts, error, recovered, elapsedMs }) => {
           // A non-lock throw on attempt 1 is a task's own control flow (an abort
           // sentinel, a guard), not contention, and is not worth an event.
-          if (!firstAttemptLostLock) {
+          if (!firstLockSource) {
             return;
           }
           const resolveOnSettled = (): PullWriteOutcome => {
@@ -218,7 +222,14 @@ export async function runPullWrite<T = void>(
             return 'aborted' as const;
           };
           const outcome: PullWriteOutcome = resolveOnSettled();
-          pullWriteSettledReporter?.({ site: options.site, sizing, attempts, outcome, elapsedMs });
+          pullWriteSettledReporter?.({
+            site: options.site,
+            sizing,
+            attempts,
+            outcome,
+            elapsedMs,
+            lockSource: firstLockSource,
+          });
         },
       },
     );
@@ -268,7 +279,8 @@ export async function runGuardedPullWrite(
 
 /**
  * `background` — the pull and every engine write nobody waits on: three attempts,
- * the full 5 s wait each, inside a 20 s budget (OFFLINE_BACKGROUND_WRITE_*).
+ * up to 5 s each for setup and lock acquisition after admission. The 20 s
+ * budget includes queue waits, attempts and backoff (OFFLINE_BACKGROUND_WRITE_*).
  * `foreground` — a write the climber just tapped for (the Download confirm): the
  * log-ascent sheet's two-attempt ladder, 2.5 s then 1.5 s, so a held lock cannot
  * hold the screen for the background ladder's 15 s.
@@ -320,6 +332,8 @@ export type PullWriteOutcome = 'committed' | 'refused' | 'aborted' | 'exhausted'
 export type PullWriteSettledReport = {
   site: string;
   sizing: PullWriteSizing;
+  /** What interrupted attempt one. A later attempt can fail for a different reason. */
+  lockSource: NonNullable<ReturnType<typeof getWriteLockSource>>;
   /** Attempts run, 1-based. */
   attempts: number;
   outcome: PullWriteOutcome;

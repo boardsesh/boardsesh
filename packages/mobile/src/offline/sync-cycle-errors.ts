@@ -1,4 +1,4 @@
-import { getSqliteWriteSite } from '@boardsesh/offline-sync';
+import { getSqliteWriteSite, getWriteLockSource } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { getErrorStatus, isNetworkError, isServerUnavailableError } from '@boardsesh/offline-sync/error-classification';
 import { getConnectivitySnapshot } from '../lib/connectivity/connectivity-store';
@@ -54,7 +54,9 @@ export const warnCycleError = (error: unknown) => {
   // cycle (#5851). The stack stops at expo's CodedError, so without this the
   // statement that lost is a guess.
   const sqliteWriteSite = getSqliteWriteSite(error);
-  const errorSignature = `${phase ?? 'unknown'}|${currentTable ?? 'none'}|${errorKind}|${status ?? 'none'}|${sqliteWriteSite ?? 'none'}`;
+  // The final error can differ from the first contention on the retry event.
+  const lockSource = sqliteWriteSite ? getWriteLockSource(error) : null;
+  const errorSignature = [phase, currentTable, errorKind, status, sqliteWriteSite, lockSource].join('|');
   const now = Date.now();
   const shouldReport =
     errorSignature !== lastCycleErrorSignature || now < lastCycleErrorAt || now - lastCycleErrorAt >= 300_000;
@@ -73,6 +75,7 @@ export const warnCycleError = (error: unknown) => {
       // Absent rather than null when no background write lost the lock, so every
       // older failure shape is unchanged.
       ...(sqliteWriteSite ? { sqliteWriteSite } : {}),
+      ...(lockSource ? { lockSource } : {}),
     });
     lastCycleErrorSignature = errorSignature;
     lastCycleErrorAt = now;
@@ -89,6 +92,7 @@ export const warnCycleError = (error: unknown) => {
         kind: 'cycle',
         phase: progress?.phase ?? 'unknown',
         ...(sqliteWriteSite ? { sqliteWriteSite } : {}),
+        ...(lockSource ? { lock_source: lockSource } : {}),
       },
       extra: {
         currentTable: progress?.currentTable ?? null,

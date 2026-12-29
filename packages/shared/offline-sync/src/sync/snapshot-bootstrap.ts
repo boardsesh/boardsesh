@@ -1352,6 +1352,8 @@ export async function bootstrapScopeFromSnapshot(params: {
   replayFromEpoch?: boolean;
   /** Known signed-in viewer enables the one-time supplement instead of a full replay. */
   snapshotSupplementViewerId?: string;
+  /** Sync records its layout marker atomically with the checkpoints, before grades. */
+  recordBootstrap?: { healed: boolean };
   onSchemaDrift?: SchemaDriftReporter;
   /**
    * The scope's CURRENT board-table checkpoints, when it already has any (the
@@ -1483,32 +1485,21 @@ export async function bootstrapScopeFromSnapshot(params: {
       // the caller dispatches on (SnapshotSchemaStaleError vs SnapshotWipedError
       // vs a counted failure). The `.catch` covers the already-open case.
       try {
-        const resolveStampedWatermarks = (
-          verifiedWatermarks: Record<SnapshotTableName, SyncCheckpoint>,
-        ): Record<SnapshotTableName, SyncCheckpoint> => {
-          if (params.replayFromEpoch) {
-            if (params.snapshotSupplementViewerId) {
-              return {
-                board_climbs: snapshotSupplementCheckpoint(
-                  verifiedWatermarks.board_climbs,
-                  verifiedWatermarks.board_climbs,
-                  params.snapshotSupplementViewerId,
-                ),
-                board_climb_stats: snapshotSupplementCheckpoint(
-                  verifiedWatermarks.board_climb_stats,
-                  verifiedWatermarks.board_climbs,
-                  params.snapshotSupplementViewerId,
-                ),
-              };
-            }
-            return {
-              board_climbs: EPOCH_WATERMARK,
-              board_climb_stats: EPOCH_WATERMARK,
-            };
+        const resolveStampedWatermarks = (verified: Record<SnapshotTableName, SyncCheckpoint>) => {
+          if (!params.replayFromEpoch) {
+            return verified;
           }
-          return verifiedWatermarks;
+          const viewer = params.snapshotSupplementViewerId;
+          if (!viewer) {
+            return { board_climbs: EPOCH_WATERMARK, board_climb_stats: EPOCH_WATERMARK };
+          }
+          const climbs = verified.board_climbs;
+          return {
+            board_climbs: snapshotSupplementCheckpoint(climbs, climbs, viewer, artifactBuiltAt),
+            board_climb_stats: snapshotSupplementCheckpoint(verified.board_climb_stats, climbs, viewer),
+          };
         };
-        const stampedWatermarks: Record<SnapshotTableName, SyncCheckpoint> = resolveStampedWatermarks(watermarks);
+        const stampedWatermarks = resolveStampedWatermarks(watermarks);
 
         const runExclusive = async (write: () => Promise<void>): Promise<void> => {
           const { waitMs, heldMs } = await runSnapshotTransaction(
@@ -1574,6 +1565,12 @@ export async function bootstrapScopeFromSnapshot(params: {
               ? stampedWatermarks.board_climbs
               : stampedWatermarks.board_climb_stats;
           await rewindDeletionsCheckpoint(txn, deletionsReplayFrom ?? minWatermark);
+          // An interruption after this commit must not trigger a second layout
+          // download. Local reads still wait for the separate scope-complete marker.
+          if (params.recordBootstrap) {
+            await clearReusedImportFailure(txn, scopeKey);
+            await markBootstrapDone(txn, scopeKey, params.recordBootstrap);
+          }
         });
 
         // Hand the wrapper an empty transaction to close. Committing the final

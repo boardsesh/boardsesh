@@ -860,6 +860,7 @@
     "offline": {
       "available": "Available offline",
       "pending": "Waiting to download",
+      "waitingForWifi": "Waiting for Wi‑Fi",
       "finalizing": "Finishing download…",
       "bootstrapping": "Downloading board…",
       "bootstrapPreparing": "Preparing download…",

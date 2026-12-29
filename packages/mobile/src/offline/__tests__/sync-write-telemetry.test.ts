@@ -96,6 +96,8 @@ describe('startSyncWriteTelemetry', () => {
       sizing: 'background',
       attempts: 2,
       outcome: 'refused',
+      lockSource: 'sqlite',
+      payload: 'must stay local',
       elapsedMs: 5_310,
     });
 
@@ -104,6 +106,7 @@ describe('startSyncWriteTelemetry', () => {
       sizing: 'background',
       attempts: 2,
       outcome: 'refused',
+      lockSource: 'sqlite',
       elapsedMs: 5_310,
       jsRestartCount: null,
     });
@@ -121,12 +124,13 @@ describe('startSyncWriteTelemetry', () => {
         sizing: 'background',
         attempts: 3,
         outcome: 'exhausted',
+        lockSource: 'writer_timeout',
         elapsedMs: 15_520,
       });
       stop();
       expect(trackMock).toHaveBeenCalledWith(
         SHARED_EVENTS.OfflineSyncWriteRetried,
-        expect.objectContaining({ outcome: 'exhausted', jsRestartCount: 1 }),
+        expect.objectContaining({ outcome: 'exhausted', lockSource: 'writer_timeout', jsRestartCount: 1 }),
       );
     } finally {
       resetLaunchReloadWindowForTests();

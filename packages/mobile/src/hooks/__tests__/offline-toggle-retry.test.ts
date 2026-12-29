@@ -40,17 +40,85 @@ describe('toggle order across retries', () => {
     vi.mocked(track).mockClear();
   });
 
-  it('keeps a later cross-angle removal last after the add loses its first writer turn', async () => {
+  it.each([
+    { waitMs: 5000, busyMs: 2500 },
+    { waitMs: 8000, busyMs: 1000 },
+  ])('keeps a favorite queued for $waitMs ms and caps SQLite at $busyMs ms', async ({ waitMs, busyMs }) => {
     vi.useFakeTimers();
     const hold = Promise.withResolvers<void>();
     const pull = runPullWrite(db, () => hold.promise, { site: 'page' });
-    const add = addFavoriteLocal(db, favorite);
-    await vi.advanceTimersByTimeAsync(1000);
-    const remove = removeFavoriteLocal(db, { ...favorite, angle: 25 });
-    // At 2550 ms the add has timed out and is in its 150 ms retry sleep.
-    await vi.advanceTimersByTimeAsync(1550);
+    const add = addFavoriteLocal(db, favorite).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(waitMs);
     hold.resolve();
     await pull;
+    expect(await add).toBeUndefined();
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: busyMs });
+    expect(await db.getAllAsync<Row>('SELECT climb_uuid FROM user_favorites')).toEqual([{ climb_uuid: 'target' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: favoriteAddKey(favorite) },
+    ]);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it('keeps a waiting favorite ahead of the next sync page during the old retry gap', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const pull = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const next = runPullWrite(db, (txn) => txn.getAllAsync<Row>('SELECT climb_uuid FROM user_favorites'), {
+      site: 'page',
+    });
+    const add = addFavoriteLocal(db, favorite);
+    await vi.advanceTimersByTimeAsync(2550);
+    hold.resolve();
+    const [, seenByNextPull] = await Promise.all([pull, next]);
+    await vi.advanceTimersByTimeAsync(100);
+    await add;
+    expect(seenByNextPull).toEqual([{ climb_uuid: 'target' }]);
+  });
+
+  it('rejects queued favorites before opening a transaction if the account changes during a slow pull', async () => {
+    vi.useFakeTimers();
+    const transactions = vi.spyOn(db, 'withExclusiveTransactionAsync');
+    const hold = Promise.withResolvers<void>();
+    const pull = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const add = expect(addFavoriteLocal(db, favorite)).rejects.toThrow('Account changed');
+    const remove = expect(removeFavoriteLocal(db, favorite)).rejects.toThrow('Account changed');
+    await vi.advanceTimersByTimeAsync(5000);
+    beginGlobalPurge();
+    hold.resolve();
+    await Promise.all([pull, add, remove]);
+    expect(transactions).toHaveBeenCalledTimes(1);
+    expect(await db.getAllAsync<Row>('SELECT * FROM user_favorites')).toEqual([]);
+    expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
+  });
+
+  it('expires only the old tap behind a pull and charges the next tap for its time in both queues', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const pull = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const expired = expect(addFavoriteLocal(db, favorite)).rejects.toBeInstanceOf(WriteQueueTimeoutError);
+    await vi.advanceTimersByTimeAsync(1000);
+    const remove = removeFavoriteLocal(db, favorite);
+    await vi.advanceTimersByTimeAsync(OFFLINE_LOCAL_WRITE_BUDGET_MS - 500);
+    await expired;
+    hold.resolve();
+    await Promise.all([pull, remove]);
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: 500 });
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+      { idempotency_key: favoriteRemoveKey(favorite) },
+    ]);
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
+      expect.objectContaining({ attempts: 1, elapsedMs: OFFLINE_LOCAL_WRITE_BUDGET_MS, lockSource: 'writer_timeout' }),
+    );
+  });
+
+  it('keeps a later cross-angle removal last after the add loses its first writer turn', async () => {
+    vi.useFakeTimers();
+    setWriteFault('ios-lock', 1);
+    const add = addFavoriteLocal(db, favorite);
+    await vi.advanceTimersByTimeAsync(50);
+    const remove = removeFavoriteLocal(db, { ...favorite, angle: 25 });
     // Behind the two: a duplicate of the climb has another uuid, so one line serves all climbs.
     const other = addFavoriteLocal(db, { ...favorite, climbUuid: 'other' });
     await vi.advanceTimersByTimeAsync(100);
@@ -127,9 +195,12 @@ describe('toggle order across retries', () => {
     vi.useFakeTimers();
     const hold = Promise.withResolvers<void>();
     const execute = db.execAsync.bind(db);
-    vi.spyOn(db, 'execAsync').mockImplementationOnce(async (sql) => {
+    // The first write must already hold the lock when its deadline passes.
+    vi.spyOn(db, 'execAsync').mockImplementation(async (sql) => {
       await execute(sql);
-      await hold.promise;
+      if (sql === 'BEGIN IMMEDIATE') {
+        await hold.promise;
+      }
     });
     const add = addFavoriteLocal(db, favorite);
     const expired = expect(removeFavoriteLocal(db, favorite)).rejects.toBeInstanceOf(WriteQueueTimeoutError);

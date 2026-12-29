@@ -76,6 +76,7 @@ import { reportHandledError, addErrorBreadcrumb } from '../lib/error-reporting';
 import { isOfflineEngineEnabled } from '../lib/offline-engine';
 import { captureAuthCredentialGeneration, getAuthToken, isAuthCredentialGenerationCurrent } from '../lib/auth-store';
 import { userIdFromJwt } from '../lib/jwt-user-id';
+import { onAutomaticDownloadReady, shouldDeferDownload, updateDownloadNetwork } from './automatic-download-network';
 import { takeDownloadTrigger } from '../settings';
 import {
   downloadFunnelProperties,
@@ -687,20 +688,9 @@ const readMetered = (state: NetInfoState): boolean =>
   state.type === 'cellular' || state.details?.isConnectionExpensive === true;
 
 /**
- * Gates ONE decision in the engine: the automatic heal of a partly-crawled
- * scope, which is a ~100 MB download the climber did not ask for that day
- * (issue #4313). A fresh bootstrap — confirmed behind a size-disclosing dialog
- * moments earlier — and a user-requested retry both ignore it.
- *
- * Async on purpose. Before the listener has fired there is nothing to answer
- * from, and answering "unmetered" would hand the FIRST cycle of a cold cellular
- * launch precisely the heal this probe exists to defer — so that once, it asks
- * NetInfo directly and seeds the cache every later cycle reads.
- *
- * Unknown still reads as UNMETERED (a failed fetch, or a platform reporting
- * neither `cellular` nor `isConnectionExpensive`). Deferring forever is the
- * worse failure: the board stays on the 400+-round-trip crawl and nothing ever
- * says why.
+ * Legacy healing and schema refresh probe. A new automatic download
+ * separately needs a confirmed unmetered link before snapshot OR paging.
+ * Fetch once if the listener has not fired yet on a cold launch.
  */
 const isOnUnmeteredNetwork = async (): Promise<boolean> => {
   if (isConnectionMetered !== null) {
@@ -746,11 +736,13 @@ export function startBackgroundTracking(): () => void {
   });
   const unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     isConnectionMetered = readMetered(state);
+    updateDownloadNetwork(state);
   });
   const unregisterWriteTelemetry = startSyncWriteTelemetry();
   return () => {
     subscription.remove();
     unsubscribeNetInfo();
+    updateDownloadNetwork(null);
     unregisterWriteTelemetry();
   };
 }
@@ -762,7 +754,12 @@ const schedulerTriggers: SchedulerTriggers = {
         callback();
       }
     });
-    return () => subscription.remove();
+    // Reuse the debounced scheduler wake without faking a disconnect.
+    const stopWaiting = onAutomaticDownloadReady(callback);
+    return () => {
+      subscription.remove();
+      stopWaiting();
+    };
   },
   subscribeConnectivity(callback) {
     // Reachability, not just "a network is attached". `isConnected` is TRUE for
@@ -1056,6 +1053,7 @@ export function startSyncScheduler(
       onDocumentsPulled: sprayWallPhotoSink,
       onRowsDeleted: createSprayWallDeletedSink(queryClient),
       isOnUnmeteredNetwork,
+      shouldDeferDownload,
       // The device-derived holds index (similar climbs + hold heatmap on device),
       // built at the end of each cycle; see hold-index-parser.ts.
       holdIndex: holdIndexSyncOptions,
@@ -1117,6 +1115,7 @@ export function triggerSync(
       onDocumentsPulled: sprayWallPhotoSink,
       onRowsDeleted: createSprayWallDeletedSink(queryClient),
       isOnUnmeteredNetwork,
+      shouldDeferDownload,
       // The device-derived holds index (similar climbs + hold heatmap on device),
       // built at the end of each cycle; see hold-index-parser.ts.
       holdIndex: holdIndexSyncOptions,
@@ -1158,6 +1157,7 @@ export async function pullSync(
     onBootstrapRetryScheduled: options?.onBootstrapRetryScheduled ?? reportBootstrapRetryScheduled,
     onBootstrapPathRecovered: options?.onBootstrapPathRecovered ?? reportBootstrapPathRecovered,
     isOnUnmeteredNetwork: options?.isOnUnmeteredNetwork ?? isOnUnmeteredNetwork,
+    shouldDeferDownload: options?.shouldDeferDownload ?? shouldDeferDownload,
     onDocumentsPulled: options?.onDocumentsPulled ?? sprayWallPhotoSink,
     onRowsDeleted: options?.onRowsDeleted ?? createSprayWallDeletedSink(queryClient),
     holdIndex: options?.holdIndex ?? holdIndexSyncOptions,

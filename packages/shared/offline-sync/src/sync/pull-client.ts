@@ -1,3 +1,4 @@
+import { prepareBoardDownloads, type BoardScope } from './download-scopes';
 import { dropUnconfirmedFavorites } from './favorite-rows';
 import { markTableCoverage, missingTablePattern, readServedFlag } from './optional-tables';
 import type { OfflineDatabase, QueryInvalidator, SqlExecutor } from '../database';
@@ -42,12 +43,10 @@ import {
   getGradesBootstrapAttempts,
   recordGradesBootstrapAttempt,
   MAX_GRADES_BOOTSTRAP_ATTEMPTS,
-  markBootstrapDone,
   isBootstrapDone,
   wasBootstrapHealed,
   getReusedImportFailure,
   recordReusedImportFailure,
-  clearReusedImportFailure,
   SnapshotWipedError,
   SnapshotSchemaStaleError,
   SnapshotPermanentMissError,
@@ -630,6 +629,8 @@ export type SyncOptions = {
   requireOwnedDatabase?: boolean;
   /** Encoded board scope keys ("boardType:layoutId:sizeId") to download offline. */
   enabledBoards?: string[];
+  /** Synchronous platform policy for unrequested traffic. Completed boards keep syncing. */
+  shouldDeferDownload?: (scopeKey: string) => boolean;
   /** Verified account-scoped capability for this exact spray-wall scope. */
   getSprayWallUuid?: (scope: OfflineBoardScope) => string | undefined | Promise<string | undefined>;
   /** User-started scopes go first in both bootstrap and board pulls. */
@@ -687,8 +688,8 @@ export type SyncOptions = {
   /**
    * Whether the device is on an unmetered link. Consulted for automatic schema
    * refreshes and the heal of a partly-crawled scope, which is a ~100 MB download the
-   * user did not ask for today. A fresh bootstrap (they just enabled the board,
-   * behind a size-disclosing confirm) and a user-requested retry both ignore it.
+   * user did not ask for today. Fresh automatic boards have a separate
+   * admission policy covering both snapshots and paged transfers.
    *
    * May be async: a platform whose connectivity read is a promise (React
    * Native's NetInfo) would otherwise have to answer from a listener that has
@@ -726,9 +727,6 @@ export type HoldIndexSyncOptions = {
    */
   onError?: (error: unknown, scopeKey: string) => void;
 };
-
-/** A per-board download target: the parsed scope plus its encoded key. */
-type BoardScope = OfflineBoardScope & { scopeKey: string; sprayWallUuid?: string };
 
 const PAGE_LIMIT = 500;
 
@@ -1863,6 +1861,7 @@ async function runBootstrapPhase(params: {
   invalidations: InvalidationBatch;
   source: SnapshotSource;
   scopes: BoardScope[];
+  deferIfMetered: (scopeKey: string) => boolean;
   /** The purge token pullSync captured at CYCLE start — see `cycleAborted` there. */
   purgeToken: PurgeToken;
   /** Once-ever Started emitter, shared with the board-data loop (issue #4316). */
@@ -1949,7 +1948,7 @@ async function runBootstrapPhase(params: {
     wipeVerdict(scopeKey) ?? { reason: 'aborted-wipe', kind: 'cycle' };
 
   /**
-   * Every bootstrap-metadata write goes through here (issue #5851): its own
+   * Standalone bootstrap metadata writes use this guard (issue #5851): their own
    * connection opened `BEGIN IMMEDIATE`, the background retry ladder, and the
    * wipe guard read INSIDE the writer lock. These used to be autocommit writes
    * on the main connection, where a write is usually a read→write upgrade that
@@ -2116,7 +2115,9 @@ async function runBootstrapPhase(params: {
     if (existing) {
       return existing.aborted ? null : existing;
     }
-    if (teardownVerdict(scope.scopeKey)) {
+    // Wi-Fi may have dropped during the layout transfer or manifest read.
+    // Finish imports already in flight, but defer starting a new grades file.
+    if (teardownVerdict(scope.scopeKey) || params.deferIfMetered(scope.scopeKey)) {
       return null;
     }
     const record: GradesDownloadRecord = {
@@ -2411,6 +2412,9 @@ async function runBootstrapPhase(params: {
       };
       let metadataSettled = false;
       try {
+        if (params.deferIfMetered(scope.scopeKey)) {
+          continue;
+        }
         const loopTopVerdict = teardownVerdict(scope.scopeKey);
         if (loopTopVerdict) {
           if (loopTopVerdict.kind === 'cycle') {
@@ -2534,7 +2538,7 @@ async function runBootstrapPhase(params: {
           // bytes for this scope this cycle — grades included.
           if ((isAlreadyBootstrapped || isScopeComplete) && source.downloadGradesArtifact) {
             const gradesCheckpoint = await getCheckpoint(db, getCheckpointKey('board_climb_grades', scope.scopeKey));
-            if (!gradesCheckpoint) {
+            if (!gradesCheckpoint && (manifestCache.value || !params.deferIfMetered(scope.scopeKey))) {
               const retrofitResolution = await resolveManifestOnce(source, manifestCache);
               const retrofitVerdict = teardownVerdict(scope.scopeKey);
               if (retrofitVerdict) {
@@ -2550,7 +2554,12 @@ async function runBootstrapPhase(params: {
                   ? findSnapshotEntry(retrofitResolution.manifest, scope.boardType, scope.layoutId)
                   : null;
               if (retrofitEntry) {
-                const gradesVerdict = await importGradesForScope(scope, retrofitEntry);
+                // An interrupted layout still has its verified, viewer-bound
+                // climbs supplement. The grades importer checks both files'
+                // build stamps before it can skip the full replay.
+                const layout = getSnapshotSupplement(climbsCheckpoint, options?.viewerUserId);
+                const consistent = layout && compareCheckpoints(layout.artifactWatermark, layout.climbWatermark) === 0;
+                const gradesVerdict = await importGradesForScope(scope, retrofitEntry, consistent ? layout : undefined);
                 if (gradesVerdict === 'cycle') {
                   cycleInterrupted = true;
                   break;
@@ -2564,6 +2573,9 @@ async function runBootstrapPhase(params: {
           continue;
         }
 
+        if (!manifestCache.value && params.deferIfMetered(scope.scopeKey)) {
+          continue;
+        }
         onProgress?.({ phase: 'bootstrap', currentTable: scope.scopeKey, documentsProcessed: 0 });
         // Stage 1 of 3. The manifest fetch is usually instant off the React
         // Query cache, but on a cold start behind a slow connection it is the
@@ -2583,6 +2595,9 @@ async function runBootstrapPhase(params: {
         phases.manifestMs += Date.now() - manifestStartedAt;
         // Re-check after the manifest network await: every branch below either
         // writes to SQLite or leads to one further down.
+        if (params.deferIfMetered(scope.scopeKey)) {
+          continue;
+        }
         const manifestVerdict = teardownVerdict(scope.scopeKey);
         if (manifestVerdict) {
           if (manifestVerdict.kind === 'cycle') {
@@ -2801,6 +2816,11 @@ async function runBootstrapPhase(params: {
         // reports the real error, not null.
         let cachedDownload = downloadByLayout.get(layoutKey);
         if (!cachedDownload) {
+          // The durable start marker awaited SQLite. Recheck before using the network.
+          if (params.deferIfMetered(scope.scopeKey)) {
+            funnelGuard.settle(scope.scopeKey);
+            continue;
+          }
           // A const alias, not the `let` above: the teardown listener below
           // closes over it, and TypeScript widens a reassignable binding back to
           // `| undefined` inside a callback.
@@ -3209,8 +3229,7 @@ async function runBootstrapPhase(params: {
           // transaction so the tombstone-replay window can never be narrower
           // than the rows it must cover.
           await prefetchGrades(scope, entry);
-          const beforeImport = teardownVerdict(scope.scopeKey);
-          if (beforeImport && beforeImport.reason !== 'aborted-background') {
+          if (wipeVerdict(scope.scopeKey)) {
             throw new SnapshotWipedError();
           }
           const imported = await bootstrapScopeFromSnapshot({
@@ -3220,6 +3239,7 @@ async function runBootstrapPhase(params: {
             filePath: download.filePath,
             replayFromEpoch: entry.privacyVersion === 1,
             snapshotSupplementViewerId: options?.viewerUserId,
+            recordBootstrap: { healed: hasBoardCheckpoint },
             onSchemaDrift,
             // Arms the watermark-regression guard on the heal path: the artifact
             // may not stamp a checkpoint BELOW what this scope already crawled.
@@ -3250,21 +3270,9 @@ async function runBootstrapPhase(params: {
           phases.importLockWaitMs = (phases.importLockWaitMs ?? 0) + imported.importLockWaitMs;
           phases.importBatches = (phases.importBatches ?? 0) + imported.importBatches;
           artifactImported.set(download.filePath, true);
-          // The scope imported an artifact, so any free-round marker it carries
-          // describes a build that no longer matters. The heal flag rides the
-          // persisted marker, not a per-cycle set: the scope usually reaches
-          // completion in a LATER cycle (board_climb_grades is not a snapshot
-          // table and still crawls), and an in-memory set reports false for
-          // exactly the runs the flag exists to filter out.
-          //
-          // One guarded commit (issue #5851). A wipe that lands after the import
-          // committed refuses it, and the refusal takes the import's own
-          // teardown path in the catch below.
-          const markedDone = await writeScopeMetadata(scope.scopeKey, 'bootstrap-done', async (transaction) => {
-            await clearReusedImportFailure(transaction, scope.scopeKey);
-            await markBootstrapDone(transaction, scope.scopeKey, { healed: hasBoardCheckpoint });
-          });
-          if (!markedDone) {
+          // The final import transaction already recorded bootstrap-done (including
+          // the heal flag for later cycles). A subsequent wipe still stops this pull.
+          if (wipeVerdict(scope.scopeKey)) {
             throw new SnapshotWipedError();
           }
           metadataSettled = true;
@@ -3903,39 +3911,13 @@ async function performPullSync(
       return reportInterruptedCycle();
     }
 
-    const enabledBoards = options?.enabledBoards ?? [];
     const onProgress = options?.onProgress;
-
-    // Parse the enabled scope keys once; malformed keys are dropped (a stray value
-    // can't crash the pull) so both the bootstrap phase and the paged board loop
-    // iterate the same validated set.
-    const boardScopes: BoardScope[] = [];
-    for (const scopeKey of enabledBoards) {
-      const scope = parseOfflineBoardKey(scopeKey);
-      if (scope) {
-        const sprayWallUuid = scope.boardType === 'spray' ? await options?.getSprayWallUuid?.(scope) : undefined;
-        boardScopes.push({ ...scope, scopeKey, ...(sprayWallUuid ? { sprayWallUuid } : {}) });
-      }
-    }
-
-    const pendingDownloads = new Set<string>();
-    const snapshotDownloads = new Set<string>();
-    for (const scope of boardScopes) {
-      const complete = await isScopeDownloadComplete(db, scope.scopeKey);
-      // A purge/account boundary may land while the marker read awaits SQLite.
-      // Guard the observation without changing the loop's existing work decisions.
-      if (complete && !isSigningOut() && !hasPurgeLanded(purgeToken) && !scopePurged(scope)) {
-        options?.onScopeDownloadObserved?.({ scopeKey: scope.scopeKey, complete });
-      }
-      if (!complete) {
-        pendingDownloads.add(scope.scopeKey);
-        if (await isBootstrapDone(db, scope.scopeKey)) {
-          snapshotDownloads.add(scope.scopeKey);
-        }
-      } else {
-        lifecycle?.complete(scope.scopeKey, 'cached');
-      }
-    }
+    const { boardScopes, pendingDownloads, snapshotDownloads, deferIfMetered } = await prepareBoardDownloads(
+      db,
+      purgeToken,
+      options,
+      lifecycle,
+    );
     if (cycleAborted()) {
       return reportInterruptedCycle();
     }
@@ -4118,6 +4100,7 @@ async function performPullSync(
         invalidations,
         source: options.snapshotSource,
         scopes: boardScopes,
+        deferIfMetered,
         purgeToken,
         stampScopeStart,
         emitScopeDownloadStartOnce,
@@ -4305,6 +4288,9 @@ async function performPullSync(
         continue;
       }
       const scopeKey = boardScope.scopeKey;
+      if (deferIfMetered(scopeKey)) {
+        continue;
+      }
       // No-op when the bootstrap phase already stamped this scope; the paged-only
       // path (no snapshotSource) starts its duration clock here.
       await stampScopeStart(scopeKey);
@@ -4340,10 +4326,13 @@ async function performPullSync(
       let yieldedForRetry = false;
       let observedNoRetryRequest = retryRequestsAtBootstrap.get(scopeKey) !== true;
       const continuePagedScope =
-        options?.snapshotSource && pendingDownloads.has(scopeKey)
+        (options?.snapshotSource || options?.shouldDeferDownload) && pendingDownloads.has(scopeKey)
           ? async (executor: SqlExecutor = db): Promise<boolean> => {
-              if (yieldedForRetry) {
+              if (yieldedForRetry || deferIfMetered(scopeKey)) {
                 return false;
+              }
+              if (!options?.snapshotSource) {
+                return true;
               }
               const requested = await hasUserRequestedBootstrapRetry(executor, scopeKey);
               if (!requested) {
@@ -4354,7 +4343,7 @@ async function performPullSync(
               if (requested && observedNoRetryRequest) {
                 yieldedForRetry = true;
               }
-              return !yieldedForRetry;
+              return !yieldedForRetry && !deferIfMetered(scopeKey);
             }
           : undefined;
       let scopeRowsProcessed = 0;

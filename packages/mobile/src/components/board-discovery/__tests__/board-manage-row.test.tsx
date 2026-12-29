@@ -23,6 +23,10 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 
 const offlineToggleProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 const platformState = vi.hoisted(() => ({ OS: 'ios' }));
+const network = vi.hoisted(() => ({ waitingForWifi: false }));
+vi.mock('../../../offline/automatic-download-network', () => ({
+  useWaitingForWifi: (scopeKey?: string) => scopeKey !== undefined && network.waitingForWifi,
+}));
 const accessibilitySpies = vi.hoisted(() => ({ announce: vi.fn() }));
 // Every t() call with its interpolation values, so the progress caption's
 // numbers can be asserted while t() keeps returning the bare key for the
@@ -126,6 +130,7 @@ vi.mock('../../Text', () => ({
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('span', { 'data-icon': name }) }));
 
 import { BoardManageRow } from '../BoardManageRow';
+import type { BoardDownloadProgress } from '../board-offline-state';
 
 const board = {
   uuid: 'board-1',
@@ -144,10 +149,26 @@ const rowProps = {
   onToggleOffline: vi.fn(),
 };
 
+const finishingProgress: BoardDownloadProgress = {
+  stage: 'import',
+  phase: 'finishing',
+  fraction: null,
+  bytesDone: null,
+  bytesTotal: null,
+  rowsProcessed: 1500,
+};
+
+function bootstrapRow(downloadProgress: BoardDownloadProgress | null) {
+  return (
+    <BoardManageRow {...rowProps} downloadState="downloading" isBootstrapping downloadProgress={downloadProgress} />
+  );
+}
+
 afterEach(() => {
   cleanup();
   offlineToggleProps.last = null;
   platformState.OS = 'ios';
+  network.waitingForWifi = false;
   accessibilitySpies.announce.mockReset();
   translationCalls.calls = [];
   progressBarProps.last = null;
@@ -195,18 +216,7 @@ describe('BoardManageRow offline toggle gating', () => {
 
   it('shows live work counts during indeterminate finishing', () => {
     const { queryByText } = render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="finalizing"
-        downloadProgress={{
-          stage: 'import',
-          phase: 'finishing',
-          fraction: null,
-          bytesDone: null,
-          bytesTotal: null,
-          rowsProcessed: 1500,
-        }}
-      />,
+      <BoardManageRow {...rowProps} downloadState="finalizing" downloadProgress={finishingProgress} />,
     );
     expect(queryByText('mobile.offline.pill.rows')).not.toBeNull();
     expect(translationCalls.calls).toContainEqual({ key: 'mobile.offline.pill.rows', options: { count: 1500 } });
@@ -226,20 +236,7 @@ describe('BoardManageRow offline toggle gating', () => {
     );
     const textRowsBeforeFinishing = container.querySelectorAll('span').length;
 
-    rerender(
-      <BoardManageRow
-        {...rowProps}
-        {...stateProps}
-        downloadProgress={{
-          stage: 'import',
-          phase: 'finishing',
-          fraction: null,
-          bytesDone: null,
-          bytesTotal: null,
-          rowsProcessed: 1500,
-        }}
-      />,
-    );
+    rerender(<BoardManageRow {...rowProps} {...stateProps} downloadProgress={finishingProgress} />);
 
     expect(queryByText('mobile.offline.pill.rows')).not.toBeNull();
     expect(queryByText('mobile.offline.pill.rows')?.getAttribute('data-number-of-lines')).toBe('1');
@@ -255,14 +252,7 @@ describe('BoardManageRow offline toggle gating', () => {
   });
 
   it('renders wire-scale megabytes during the download stage — the same scale the confirm dialog quoted', () => {
-    render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="downloading"
-        isBootstrapping
-        downloadProgress={{ stage: 'download', fraction: 0.408, bytesDone: 42_000_000, bytesTotal: 103_000_000 }}
-      />,
-    );
+    render(bootstrapRow({ stage: 'download', fraction: 0.408, bytesDone: 42_000_000, bytesTotal: 103_000_000 }));
 
     const caption = translationCalls.calls.find((call) => call.key === 'mobile.offline.bootstrapDownloading');
     expect(caption?.options).toEqual({ done: '42 MB', total: '103 MB' });
@@ -273,14 +263,7 @@ describe('BoardManageRow offline toggle gating', () => {
   });
 
   it('falls back to a size-only caption and an empty bar when the fraction is indeterminate', () => {
-    render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="downloading"
-        isBootstrapping
-        downloadProgress={{ stage: 'download', fraction: null, bytesDone: null, bytesTotal: 103_000_000 }}
-      />,
-    );
+    render(bootstrapRow({ stage: 'download', fraction: null, bytesDone: null, bytesTotal: 103_000_000 }));
 
     const caption = translationCalls.calls.find((call) => call.key === 'mobile.offline.bootstrapDownloadingUnknown');
     expect(caption?.options).toEqual({ total: '103 MB' });
@@ -289,23 +272,13 @@ describe('BoardManageRow offline toggle gating', () => {
 
   it('captions the manifest and import stages distinctly', () => {
     const { queryByText } = render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="downloading"
-        isBootstrapping
-        downloadProgress={{ stage: 'manifest', fraction: null, bytesDone: null, bytesTotal: null }}
-      />,
+      bootstrapRow({ stage: 'manifest', fraction: null, bytesDone: null, bytesTotal: null }),
     );
     expect(queryByText('mobile.offline.bootstrapPreparing')).not.toBeNull();
     cleanup();
 
     const importing = render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="downloading"
-        isBootstrapping
-        downloadProgress={{ stage: 'import', fraction: null, bytesDone: null, bytesTotal: 103_000_000 }}
-      />,
+      bootstrapRow({ stage: 'import', fraction: null, bytesDone: null, bytesTotal: 103_000_000 }),
     );
     expect(importing.queryByText('mobile.offline.bootstrapImporting')).not.toBeNull();
     // Import keeps the phase bar visible even without a known denominator.
@@ -313,9 +286,7 @@ describe('BoardManageRow offline toggle gating', () => {
   });
 
   it('keeps the legacy caption when no progress frame has arrived (flag off, or a downloader that never reports)', () => {
-    const { queryByText } = render(
-      <BoardManageRow {...rowProps} downloadState="downloading" isBootstrapping downloadProgress={null} />,
-    );
+    const { queryByText } = render(bootstrapRow(null));
     expect(queryByText('mobile.offline.bootstrapping')).not.toBeNull();
     expect(queryByText('mobile.offline.bootstrapDownloading')).toBeNull();
   });
@@ -329,12 +300,7 @@ describe('BoardManageRow offline toggle gating', () => {
     cleanup();
 
     const downloading = render(
-      <BoardManageRow
-        {...rowProps}
-        downloadState="downloading"
-        isBootstrapping
-        downloadProgress={{ stage: 'download', fraction: 0.5, bytesDone: 51_500_000, bytesTotal: 103_000_000 }}
-      />,
+      bootstrapRow({ stage: 'download', fraction: 0.5, bytesDone: 51_500_000, bytesTotal: 103_000_000 }),
     );
     expect(downloading.queryByTestId('download-progress-bar')).not.toBeNull();
     cleanup();
@@ -369,6 +335,27 @@ describe('BoardManageRow offline toggle gating', () => {
     expect(notice.getAttribute('data-live-region')).toBeNull();
     expect(offlineToggleProps.last?.state).toBe('pending');
   });
+
+  it.each(['snapshot-retrying', 'paged-fallback'] as const)(
+    'shows and announces the Wi-Fi wait over a persisted %s and keeps manual retry available',
+    (downloadNotice) => {
+      network.waitingForWifi = true;
+      const onRetryFastDownload = vi.fn();
+      const props = { ...rowProps, downloadNotice, canRetryFastDownload: true, onRetryFastDownload };
+      const { getByText, queryByText, rerender } = render(<BoardManageRow {...props} downloadState="downloading" />);
+      expect(queryByText('mobile.offline.waitingForWifi')).toBeNull();
+
+      rerender(<BoardManageRow {...props} downloadState="pending" />);
+      expect(getByText('mobile.offline.waitingForWifi').getAttribute('aria-label')).toBe(
+        'mobile.offline.waitingForWifi',
+      );
+      expect(queryByText('mobile.offline.pagedFallbackPending')).toBeNull();
+      expect(queryByText('mobile.offline.snapshotRetrying')).toBeNull();
+      expect(accessibilitySpies.announce).toHaveBeenCalledExactlyOnceWith('mobile.offline.waitingForWifi');
+      fireEvent.click(getByText('mobile.offline.retryFastDownload'));
+      expect(onRetryFastDownload).toHaveBeenCalledWith(board);
+    },
+  );
 
   it('distinguishes pending fallback from an active paged crawl', () => {
     const { queryByText, rerender } = render(
@@ -426,6 +413,11 @@ describe('BoardManageRow offline toggle gating', () => {
     rerender(<BoardManageRow {...rowProps} downloadState="pending" downloadNotice="snapshot-retrying" />);
 
     expect(getByText('mobile.offline.snapshotRetrying').getAttribute('data-live-region')).toBe('polite');
+    expect(container.querySelectorAll('[data-live-region="polite"]')).toHaveLength(1);
+
+    network.waitingForWifi = true;
+    rerender(<BoardManageRow {...rowProps} downloadState="pending" downloadNotice="paged-fallback" />);
+    expect(getByText('mobile.offline.waitingForWifi').getAttribute('data-live-region')).toBe('polite');
     expect(container.querySelectorAll('[data-live-region="polite"]')).toHaveLength(1);
     expect(accessibilitySpies.announce).not.toHaveBeenCalled();
   });

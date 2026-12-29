@@ -79,9 +79,9 @@ export const OFFLINE_LOCAL_WRITE_BUDGET_MS = 9000;
  *    documented long holder. A slightly longer gap costs a background writer
  *    nothing and gives a real holder room to commit.
  *
- * Worst case 5000 + 250 + 5000 + 250 + 5000 = 15.5s, inside the budget below and
- * comfortably inside the scheduler's 30s cycle-error retry, so a ladder that
- * exhausts still lands before the wake that would have re-run the cycle anyway.
+ * With no queue wait, three full lock waits plus backoff take 15.5 s.
+ * A background writer keeps its queue position until the shared 20 s
+ * deadline, which also bounds setup and lock acquisition on each retry.
  */
 export const OFFLINE_BACKGROUND_WRITE_MAX_ATTEMPTS = 3;
 export const OFFLINE_BACKGROUND_WRITE_RETRY_DELAY_MS = 250;

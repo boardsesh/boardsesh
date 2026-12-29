@@ -501,6 +501,22 @@ reads all follow the same baked native decision. Reading data already on disk re
 network request cannot be served, including captive-portal/dead-upstream failures. Manual sign-out remains
 an unconditional data-safety boundary and still offers its existing confirmation and bounded queue drain.
 
+### Automatic downloads on mobile (#7989)
+
+An incomplete board enabled by Settings, automatic adoption or an owned-wall
+pin waits for a connected, unmetered network. An unknown connection also waits.
+If the request ledger is missing, the separate record of a deliberate tap can
+still admit the board. Explicit downloads and confirmed fast retries can use
+mobile data. Completed boards, user data and outbox delivery keep syncing.
+
+The scheduler checks before starting a layout or grades file and between pages.
+A change of network can leave an existing transfer running. A file already
+received can finish importing. My Boards shows “Waiting for Wi-Fi” on a pending
+board, and an unmetered connection wakes the scheduler even without a disconnect.
+NetInfo cannot identify every costly hotspot. Measure actual transfer bytes and
+peak storage on both platforms using the [bulk validation plan](offline-bulk-validation.md)
+before changing the default.
+
 ### Keeping the screen awake during a download (#4310)
 
 A Kilter download is 110 MB plus an import and takes 20 to 60 seconds. In the 14 days to 2026-10-11, 17% of the
@@ -1070,7 +1086,7 @@ whether offline storage comes up at all.
 | --------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Startup DDL (`ensureMutationQueueTable`, `runMigrations`) | the app's main connection                                   | milliseconds on a warm install; the full migration set on an upgrade; none at all when the file belongs to a newer bundle (see "Older JS on a newer database") |
 | Snapshot import (`bootstrapScopeFromSnapshot`)            | its own native connection (`withExclusiveTransactionAsync`) | separate `BEGIN EXCLUSIVE` transactions for reconciliation, row batches and final checkpoints |
-| Paged crawl (`pull-client`)                               | its own native connection                                   | one `BEGIN IMMEDIATE` per page with up to 5 seconds to acquire the writer |
+| Paged crawl (`pull-client`)                               | its own native connection                                   | one `BEGIN IMMEDIATE` per page with up to 5 seconds for setup and lock acquisition after queue admission |
 | `VACUUM` / teardown deletes                               | the main connection                                         | 5-20s on a 200-400MB file                                                                                                                      |
 
 `OfflineBoardDownloadCompleted.durationMs` is **not** a lock-hold measurement. It is
@@ -1079,6 +1095,12 @@ artifact download as well as the import — mostly network. Sizing a retry windo
 it overstates the real contention by an order of magnitude. The measurement that
 does describe the lock is `Offline SQLite Init Recovered`'s `elapsedMs`: how long a
 launch that lost the lock took to win it back.
+
+The main connection, bulk importer and individual writers set
+[`main.journal_size_limit`](https://www.sqlite.org/pragma.html#pragma_journal_size_limit)
+to 16 MiB. SQLite can trim the retained WAL when it safely reuses it. An active
+reader can still pin a larger WAL during import. No forced checkpoint or reader
+interruption is required.
 
 ### How interactive writes get a turn
 
@@ -1089,11 +1111,11 @@ favorite or follow can go ahead of the next batch. After three consecutive
 foreground admissions past waiting background work, a background writer gets a
 turn. Each priority runs in arrival order.
 
-Ticks keep their place in the queue until the tap's nine-second deadline.
+Ticks, favorites and other interactive saves keep their place in the queue
+until the tap's nine-second deadline.
 After admission, SQLite can wait up to 2.5 seconds on the first attempt,
 1.5 seconds on retry and one second per outbox-only attempt. The time left
-before the original deadline caps each wait. Other writers include queue time
-in each attempt's shorter budget. Expired waiters leave without opening a
+before the original deadline caps each wait. Expired waiters leave without opening a
 transaction. An admitted writer keeps its turn through commit or rollback.
 Never re-enter the coordinator from a transaction. Pass the transaction executor
 to nested helpers and keep network I/O and retry delays outside the turn.
@@ -1143,7 +1165,9 @@ refresh tail — goes through `runPullWrite`, which does two things the raw
   ~1ms against a 5,000ms `busy_timeout`). `BEGIN IMMEDIATE` makes the wait real.
 - Wraps it in `runLocalWriteWithRetry` at background sizing
   (`OFFLINE_BACKGROUND_WRITE_*`: 3 attempts, 250ms gap, 20s budget, up to 5s
-  for queue and lock acquisition per attempt). Before this, a single lost lock threw out of
+  for connection setup and lock acquisition after admission). A queued page
+  keeps its place through the overall deadline, including the count of taps
+  allowed ahead of it. Before this, a single lost lock threw out of
   `upsertDocuments` → `syncTable` → `pullSync` and ended the CYCLE — every later
   table skipped, no checkpoint advanced, no `scope-complete:` marker — so the board
   stayed stale until the next 30s wake met the same contention.
@@ -1154,7 +1178,9 @@ still surfaces as a failed cycle through `warnCycleError`. Since #5851 every
 reaches PostHog as `Offline Sync Write Retried` (`site`, `sizing`, `attempts`,
 `outcome`, `elapsedMs`), whatever its later attempts did: `committed`, `refused` by
 its teardown guard, `aborted` by its own sentinel, or `exhausted`. An exhausted one
-tags its cycle failure with `sqliteWriteSite`. Writes outside `runPullWrite` (the
+tags its cycle failure with `sqliteWriteSite`. The retry event's `lockSource`
+describes the first contention. The cycle error's `lockSource` and Sentry's
+`lock_source` describe the final failure, which can differ. Writes outside `runPullWrite` (the
 drainer, the snapshot import's own batches, the foreground tick ladder) are not in
 this event.
 
@@ -1209,11 +1235,13 @@ confirm awaits, runs on the foreground ladder (2.5 s then 1.5 s) instead.
 
 Not covered: the mutation drainer still writes `pending_mutations` through the main
 connection (`queue.ts`), and those writes now meet more cross-connection commits
-than before. Watch phase-`null` `exception` cycle failures after the OTA. And
-`bootstrap-done:` commits after the import's last batch, not inside it, so a
-sign-out that keeps boards and lands between the two leaves imported rows without
-the marker; the next cycle heals over them (follow-up: write the marker in the
-importer's final transaction).
+than before. Watch phase-`null` `exception` cycle failures after the OTA.
+
+The import's final transaction commits `bootstrap-done:` together with the
+layout checkpoints, retry bookkeeping and deletion rewind. On restart the grades
+import can reuse that layout only for the same viewer, matching climb watermarks
+and the same verified snapshot build. Missing or inconsistent metadata requires
+ordinary replay. An uncommitted grades file may still need to download again.
 
 **Why the launch gate opens before the schema is ready**
 

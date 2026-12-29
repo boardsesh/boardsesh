@@ -18,6 +18,7 @@ function reportSyncWriteRetried(report: PullWriteSettledReport): void {
     track(SHARED_EVENTS.OfflineSyncWriteRetried, {
       site: report.site,
       sizing: report.sizing,
+      lockSource: report.lockSource,
       attempts: report.attempts,
       outcome: report.outcome,
       elapsedMs: report.elapsedMs,

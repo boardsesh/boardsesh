@@ -9,6 +9,7 @@ import {
 import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { isScopeDownloadComplete } from '../checkpoints';
+import { restoreBootstrapRetryBudget } from '../bootstrap-retry';
 import { stampLocalUserId } from '../local-user-owner';
 import { __resetSyncSchedulerStateForTests, startSyncScheduler, type SchedulerOptions } from '../sync-scheduler';
 
@@ -70,6 +71,74 @@ afterEach(() => {
 });
 
 describe('interrupted catalogue recovery', () => {
+  it('holds automatic boards before manifest or paging and resumes on an unmetered wake', async () => {
+    let metered = true;
+    const fetchManifest = vi.fn(async () => null);
+    const lifecycle = vi.fn();
+    await start({
+      viewerUserId: 'climber',
+      snapshotSource: { fetchManifest, downloadArtifact: vi.fn(), deleteArtifact: vi.fn() },
+      getScopeDownloadContext: () => ({ requestId: 'auto', attemptId: 'first' }),
+      onScopeDownloadLifecycle: lifecycle,
+      shouldDeferDownload: () => metered,
+    });
+    expect(fetchManifest).not.toHaveBeenCalled();
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(false);
+    expect(lifecycle).toHaveBeenCalledWith(expect.objectContaining({ state: 'deferred', reason: 'metered' }));
+    expect(lifecycle.mock.calls.some(([event]) => event.state === 'started')).toBe(false);
+    expect(drain).toHaveBeenCalledOnce();
+
+    metered = false;
+    foreground();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(true);
+    expect(lifecycle).toHaveBeenCalledWith(expect.objectContaining({ state: 'completed' }));
+  });
+
+  it('keeps a manual sibling moving without a snapshot source, then allows a confirmed retry', async () => {
+    const manual = 'tension:1:7';
+    enabled.push(manual);
+    await start({ viewerUserId: 'climber', shouldDeferDownload: (key) => key === scopeKey });
+    expect(await isScopeDownloadComplete(database, manual)).toBe(true);
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(false);
+
+    await restoreBootstrapRetryBudget(database, scopeKey);
+    foreground();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(true);
+  });
+
+  it('does not fall through to a full paged crawl on a metered handoff during the manifest', async () => {
+    let metered = false;
+    const fetchManifest = vi.fn(async () => {
+      metered = true;
+      return null;
+    });
+    await start({
+      viewerUserId: 'climber',
+      snapshotSource: { fetchManifest, downloadArtifact: vi.fn(), deleteArtifact: vi.fn() },
+      shouldDeferDownload: () => metered,
+    });
+    expect(fetchManifest).toHaveBeenCalledOnce();
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(false);
+  });
+
+  it('honors a confirmed retry even when the manifest returns on a different network', async () => {
+    let metered = false;
+    await restoreBootstrapRetryBudget(database, scopeKey);
+    const fetchManifest = vi.fn(async () => {
+      metered = true;
+      return null;
+    });
+    await start({
+      viewerUserId: 'climber',
+      snapshotSource: { fetchManifest, downloadArtifact: vi.fn(), deleteArtifact: vi.fn() },
+      shouldDeferDownload: () => metered,
+    });
+    expect(fetchManifest).toHaveBeenCalledOnce();
+    expect(await isScopeDownloadComplete(database, scopeKey)).toBe(true);
+  });
+
   it('recovers a launch that could not resolve its viewer, without a progress listener or another trigger', async () => {
     const getViewerUserId = vi.fn(async (): Promise<string | undefined> => 'climber').mockResolvedValueOnce(undefined);
     const onCycleError = vi.fn();

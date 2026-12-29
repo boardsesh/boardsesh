@@ -30,6 +30,7 @@ vi.mock('../../lib/connectivity/connectivity-store', () => ({
 vi.mock('../artifact-transfer-telemetry', () => ({ reportArtifactTransfer: vi.fn() }));
 
 import { clearRetainedDownloadTasks, isDownloadTaskRetained } from '../download-task-retention';
+import { requestDownload, resetDownloadLifecycle } from '../download-lifecycle';
 import { pullSync } from '../offline-sync-adapter';
 import { mobileSnapshotSource } from '../snapshot-source';
 
@@ -51,6 +52,7 @@ const entry: SnapshotManifestEntry = {
 
 reachability.isRetainedByApp = isDownloadTaskRetained;
 afterEach(() => {
+  resetDownloadLifecycle();
   clearRetainedDownloadTasks();
   state.taskCalls = [];
   state.downloadError = null;
@@ -99,6 +101,7 @@ describe('Android snapshot range responses', () => {
     try {
       await runMigrations(db);
       await stampLocalUserId(db, 'owner');
+      requestDownload(scopeKey, 'toggle');
       state.downloadError = new Error(nativeRejection);
       const onScopeDownloadComplete = vi.fn();
       const onSnapshotBootstrapError = vi.fn();

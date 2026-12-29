@@ -137,7 +137,7 @@ export function openSharedMainConnection(filePath: string, transactions: TestSql
   const wrapTransaction = (txn: SqlExecutor): SqlExecutor =>
     ({
       execAsync: async (sql: string) => {
-        if (/^\s*BEGIN IMMEDIATE\s*$/i.test(sql) && (await runPendingTeardown())) {
+        if (/(?:^|;)\s*BEGIN IMMEDIATE\s*$/i.test(sql) && (await runPendingTeardown())) {
           throw sqliteLockedError('execAsync');
         }
         return txn.execAsync(sql);

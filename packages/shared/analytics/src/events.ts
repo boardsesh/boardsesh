@@ -1872,23 +1872,19 @@ export const SHARED_EVENTS = {
   // a native lock error. Other errors have null lockSource. A JS restart in
   // this process is useful context for #6689, never proof of a leaked lock.
   OfflineLocalWriteAttemptFailed: 'Offline Local Write Attempt Failed',
-  // Offline sync — the FIRST attempt of one of the sync engine's own SQLite
-  // writes lost the write lock, so its retry ladder ran (#5851). Covers every
-  // `runPullWrite`: sync pages, sync markers, the holds index, bootstrap retry
-  // states, and the one the climber waits on — the Download confirm's budget
-  // restore, reported with `sizing: 'foreground'`. Silent on a clean write, so
-  // its raw count is the contention rate. `site` names the write, never the
-  // board: 'deletions-coverage', 'scope-complete', 'pull-page',
-  // 'bootstrap-settle', …. `outcome`: 'committed' (a later attempt wrote),
-  // 'refused' (a later attempt's teardown guard said no — a board removal or
-  // sign-out landed while it waited; nothing was written, by design), 'aborted'
-  // (a later attempt's own abort sentinel threw, for the same reason), or
-  // 'exhausted' (every attempt lost the lock; the cycle failed, and its `Offline
-  // Sync Cycle Failed` carries the same `sqliteWriteSite`). Every attempt waits
-  // the lock out with the busy handler honoured, so `elapsedMs` is how long
-  // another connection really held it. Props: { site, sizing: 'background' |
-  // 'foreground', attempts, outcome, elapsedMs, jsRestartCount }. `jsRestartCount`
-  // is the same field as on `Offline Local Write Attempt Failed` (#6689).
+  // Offline sync — the first attempt ran out of time waiting to write or
+  // encountered a SQLite lock (#5851). Covers every `runPullWrite` including
+  // sync pages, markers, the holds index, bootstrap retry states and Download
+  // confirmation's foreground budget restore. Clean writes are silent.
+  // `site` names the operation, e.g. 'deletions-coverage' or 'pull-page'.
+  // `outcome` is 'committed' if a retry wrote, 'refused' if a teardown guard
+  // intervened, 'aborted' if a later attempt threw a non-lock error, or
+  // 'exhausted' if contention persisted through the deadline or final attempt.
+  // `lockSource` records the first failure as 'writer_timeout' for a queue
+  // or setup deadline, 'sqlite' for a native lock. A deadline can expire
+  // without a retry. `elapsedMs` includes queueing, setup, execution and backoff.
+  // Props: { site, sizing: 'background' | 'foreground', attempts, outcome,
+  // lockSource, elapsedMs, jsRestartCount }.
   OfflineSyncWriteRetried: 'Offline Sync Write Retried',
   // Offline sync — the local SQLite write behind an offline tick threw. `outcome`
   // says what happened next: 'queued' means the outbox-only fallback still saved
@@ -1917,8 +1913,8 @@ export const SHARED_EVENTS = {
   // during global deletion work; `expected` is true for transport-shaped
   // failures. Raw exception text stays in Sentry rather than analytics; an
   // unchanged signature is emitted at most once per five minutes.
-  // `sqliteWriteSite` (#5851) names the sync write that lost the SQLite lock when
-  // that is what failed the cycle, and is absent otherwise. `jsRestartCount`
+  // `sqliteWriteSite` names a contended sync write that ended the cycle.
+  // `lockSource` then describes the FINAL failure. `jsRestartCount`
   // (#6689) is the same field as on `Offline Local Write Attempt Failed`.
   // `errorKind` is 'aborted' | 'server_unavailable' | 'network' | 'server' |
   // 'exception' | 'non-error', in that precedence. 'server_unavailable' (#4862)

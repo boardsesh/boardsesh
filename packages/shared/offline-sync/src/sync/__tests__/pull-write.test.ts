@@ -11,11 +11,16 @@ function lockError(): Error {
   );
 }
 
+// Connection setup can set other PRAGMAs in the same native call.
+function busyTimeout(ms: number) {
+  return expect.stringMatching(new RegExp(`^PRAGMA busy_timeout = ${ms}(?:;|$)`));
+}
+
 /**
  * A database whose first `lockedAttempts` transactions lose the lock at
  * `BEGIN IMMEDIATE`. Records each transaction's statements.
  */
-function scriptedDatabase(lockedAttempts: number, openDelayMs = 0) {
+function scriptedDatabase(lockedAttempts: number, openDelayMs = 0, commitDelayMs = 0) {
   const transactions: string[][] = [];
   let remainingLocks = lockedAttempts;
   const db = {
@@ -28,7 +33,10 @@ function scriptedDatabase(lockedAttempts: number, openDelayMs = 0) {
       const txn = {
         execAsync: vi.fn(async (sql: string) => {
           statements.push(sql);
-          if (sql === 'BEGIN IMMEDIATE' && remainingLocks > 0) {
+          if (sql === 'COMMIT' && commitDelayMs > 0) {
+            await new Promise<void>((resolve) => setTimeout(resolve, commitDelayMs));
+          }
+          if (sql.endsWith('BEGIN IMMEDIATE') && remainingLocks > 0) {
             remainingLocks -= 1;
             throw lockError();
           }
@@ -52,13 +60,78 @@ afterEach(() => {
 });
 
 describe('runPullWrite (#5851)', () => {
+  it('keeps a pull page ahead of the fourth tap even when the first three take over five seconds', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(0);
+    const order: string[] = [];
+    const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const owner = runPullWrite(db, () => pause(100), { site: 'hold-index' });
+    const page = runPullWrite(db, async () => order.push('page'), { site: 'pull-page' });
+    const taps = ['first', 'second', 'third', 'fourth'].map((site) =>
+      runCoordinatedWrite(db, { site, priority: 'foreground', deadlineMs: Date.now() + 9_000 }, async () => {
+        order.push(site);
+        await pause(2_000);
+      }),
+    );
+
+    await vi.advanceTimersByTimeAsync(8_100);
+    await Promise.all([owner, page, ...taps]);
+    expect(order).toEqual(['first', 'second', 'third', 'page', 'fourth']);
+    expect(transactions).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('preserves coverage through a long write and caps SQLite at the remaining write budget', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(0, 250, 100);
+    const owner = runCoordinatedWrite(
+      db,
+      { site: 'tick', priority: 'foreground', deadlineMs: Date.now() + 9_000 },
+      () => new Promise<void>((resolve) => setTimeout(resolve, 18_000)),
+    );
+    const marker = vi.fn(async () => {});
+    const coverage = runGuardedPullWrite(db, { site: 'deletions-coverage', canWrite: () => true }, marker);
+    await Promise.all([owner, expect(coverage).resolves.toBe(true), vi.advanceTimersByTimeAsync(18_350)]);
+    // Setup takes 250 ms. Closing Expo's empty transaction takes another 100 ms.
+    expect(transactions).toEqual([[busyTimeout(1750), 'COMMIT', 'PRAGMA busy_timeout = 1650; BEGIN IMMEDIATE']]);
+    expect(marker).toHaveBeenCalledOnce();
+  });
+
+  it('drops a queued pull at its original deadline without opening a connection or starting a new ladder', async () => {
+    vi.useFakeTimers();
+    const reporter = vi.fn();
+    setPullWriteSettledReporter(reporter);
+    const { db, transactions } = scriptedDatabase(0);
+    const owner = runCoordinatedWrite(
+      db,
+      { site: 'tick', priority: 'foreground', deadlineMs: Date.now() + 9_000 },
+      () => new Promise<void>((resolve) => setTimeout(resolve, 21_000)),
+    );
+    const expired = expect(runPullWrite(db, async () => {}, { site: 'pull-page' })).rejects.toBeInstanceOf(
+      WriteQueueTimeoutError,
+    );
+    await vi.advanceTimersByTimeAsync(21_000);
+    await Promise.all([owner, expired]);
+    expect(transactions).toEqual([]);
+    expect(reporter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        site: 'pull-page',
+        outcome: 'exhausted',
+        lockSource: 'writer_timeout',
+        attempts: 1,
+        elapsedMs: 20_000,
+      }),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('deducts private connection setup time before arming the native lock wait', async () => {
     vi.useFakeTimers();
     const { db, transactions } = scriptedDatabase(0, 1_250);
     const write = runPullWrite(db, async () => {}, { site: 'pull-page' });
     await vi.advanceTimersByTimeAsync(1_250);
     await write;
-    expect(transactions).toEqual([['PRAGMA busy_timeout = 3750', 'COMMIT', 'BEGIN IMMEDIATE']]);
+    expect(transactions).toEqual([[busyTimeout(3750), 'COMMIT', 'BEGIN IMMEDIATE']]);
   });
 
   it('never starts a native lock wait after setup exhausts the available time', async () => {
@@ -85,7 +158,7 @@ describe('runPullWrite (#5851)', () => {
     let writable = true;
     const marker = vi.fn(async () => {});
     const canWrite = vi.fn(() => {
-      expect(transactions.at(-1)).toEqual(['PRAGMA busy_timeout = 4500', 'COMMIT', 'BEGIN IMMEDIATE']);
+      expect(transactions.at(-1)).toEqual([busyTimeout(5000), 'COMMIT', 'BEGIN IMMEDIATE']);
       return writable;
     });
     const coverage = runGuardedPullWrite(db, { site: 'deletions-coverage', canWrite }, marker);
@@ -113,7 +186,7 @@ describe('runPullWrite (#5851)', () => {
     await vi.advanceTimersByTimeAsync(0);
     await runPullWrite(db, async () => {}, { site: 'bootstrap-retry-restore', sizing: 'foreground' });
     expect(transactions).toHaveLength(2);
-    expect(transactions[1][0]).toBe('PRAGMA busy_timeout = 2500');
+    expect(transactions[1][0]).toEqual(busyTimeout(2500));
     await vi.advanceTimersByTimeAsync(250);
     await deletions;
     expect(transactions).toHaveLength(3);
@@ -140,7 +213,13 @@ describe('runPullWrite (#5851)', () => {
     expect(transactions).toHaveLength(2);
     expect(reporter).toHaveBeenCalledTimes(1);
     expect(reporter).toHaveBeenCalledWith(
-      expect.objectContaining({ site: 'deletions-coverage', sizing: 'background', attempts: 2, outcome: 'committed' }),
+      expect.objectContaining({
+        site: 'deletions-coverage',
+        sizing: 'background',
+        attempts: 2,
+        outcome: 'committed',
+        lockSource: 'sqlite',
+      }),
     );
   });
 
@@ -199,7 +278,7 @@ describe('runPullWrite (#5851)', () => {
 
     expect(reporter).toHaveBeenCalledTimes(1);
     expect(reporter).toHaveBeenCalledWith(
-      expect.objectContaining({ site: 'deletions-page', attempts: 2, outcome: 'aborted' }),
+      expect.objectContaining({ site: 'deletions-page', attempts: 2, outcome: 'aborted', lockSource: 'sqlite' }),
     );
   });
 
@@ -226,10 +305,7 @@ describe('runPullWrite (#5851)', () => {
     await vi.advanceTimersByTimeAsync(150);
     await failure;
 
-    expect(transactions.map((statements) => statements[0])).toEqual([
-      'PRAGMA busy_timeout = 2500',
-      'PRAGMA busy_timeout = 1500',
-    ]);
+    expect(transactions.map((statements) => statements[0])).toEqual([busyTimeout(2500), busyTimeout(1500)]);
   });
 });
 
@@ -248,7 +324,7 @@ describe('runGuardedPullWrite (#5851)', () => {
 
     // Attempt 1 lost the lock before the guard ran; attempt 2 took it, asked, and was refused.
     expect(transactions).toHaveLength(2);
-    expect(transactions[1]).toEqual(['PRAGMA busy_timeout = 5000', 'COMMIT', 'BEGIN IMMEDIATE']);
+    expect(transactions[1]).toEqual([busyTimeout(5000), 'COMMIT', 'BEGIN IMMEDIATE']);
     expect(canWrite).toHaveBeenCalledTimes(1);
     expect(task).not.toHaveBeenCalled();
     expect(wrote).toBe(false);

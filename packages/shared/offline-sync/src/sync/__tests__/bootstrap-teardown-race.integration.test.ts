@@ -145,7 +145,7 @@ function interceptBeginImmediate(
   const wrapTransaction = (txn: SqlExecutor, seen: { attach: boolean }): SqlExecutor =>
     ({
       execAsync: async (sql: string) => {
-        if (/^\s*BEGIN IMMEDIATE\s*$/i.test(sql)) {
+        if (/(?:^|;)\s*BEGIN IMMEDIATE\s*$/i.test(sql)) {
           index += 1;
           await beforeBeginImmediate(index, importDone);
         }

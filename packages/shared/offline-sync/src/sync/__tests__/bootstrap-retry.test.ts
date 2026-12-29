@@ -850,11 +850,11 @@ describe('bootstrap-retry persistence', () => {
 
     await restoreBootstrapRetryBudget(recording.db, 'kilter:1:5');
 
-    // The climber is waiting on the Download confirm: the tap ladder's 2.5 s, not
-    // the background ladder's three 5 s waits.
+    // Download confirmation gets a foreground SQLite wait alongside the other connection settings.
     expect(recording.transactions).toHaveLength(1);
     const [statements] = recording.transactions;
-    expect(statements.slice(0, 3)).toEqual(['PRAGMA busy_timeout = 2500', 'COMMIT', 'BEGIN IMMEDIATE']);
+    const foreground = expect.stringMatching(/^PRAGMA busy_timeout = 2500;/);
+    expect(statements.slice(0, 3)).toEqual([foreground, 'COMMIT', 'BEGIN IMMEDIATE']);
     // Read under the same lock it writes under, and the caption goes with it.
     expect(statements.some((statement) => statement.startsWith('SELECT key, value FROM sync_meta'))).toBe(true);
     expect(statements).toContain('DELETE FROM sync_meta WHERE key = ?');

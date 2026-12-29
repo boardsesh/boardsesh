@@ -1011,6 +1011,7 @@
     "offline": {
       "available": "可离线使用",
       "pending": "等待下载",
+      "waitingForWifi": "正在等待 Wi‑Fi",
       "finalizing": "正在完成下载…",
       "bootstrapping": "正在下载训练板…",
       "bootstrapPreparing": "正在准备下载…",

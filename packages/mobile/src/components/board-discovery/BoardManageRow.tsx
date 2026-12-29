@@ -5,6 +5,8 @@ import { AccessibilityInfo, Platform, View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardRowSubtitle, toBoardName } from '@boardsesh/board-config';
+import { offlineBoardKeyForBoard } from '@boardsesh/offline-sync';
+import { useWaitingForWifi } from '../../offline/automatic-download-network';
 import { BoardImageNative } from '../BoardImageNative';
 import { BoardOfflineToggle } from './BoardOfflineToggle';
 import type { BoardDownloadNotice, BoardDownloadProgress, BoardDownloadState } from './board-offline-state';
@@ -98,6 +100,9 @@ function BoardManageRowComponent({
   offlineControlsDisabled = false,
 }: BoardManageRowProps) {
   const { t, i18n } = useTranslation('boards');
+  const waitingForWifi = useWaitingForWifi(
+    downloadState === 'pending' && !board.sprayImport ? offlineBoardKeyForBoard(board) : undefined,
+  );
   const importCopy = board.sprayImport ? sprayImportCopy(board.sprayImport, importStatusStale) : null;
   const { systemColors, brandColors, selection } = useTheme();
 
@@ -134,10 +139,9 @@ function BoardManageRowComponent({
     ? boardRowSubtitle(board, labelOptions)
     : (board.ownerDisplayName ?? boardRowSubtitle(board, labelOptions));
 
-  // Live bootstrap always wins over persisted history: the engine may retry a
-  // scope whose previous run selected a paged fallback, and showing both would
-  // contradict what is happening now.
-  const effectiveDownloadNotice = isBootstrapping ? null : downloadNotice;
+  // A live bootstrap or Wi-Fi wait takes precedence over retry and fallback
+  // notices saved by an earlier run.
+  const effectiveDownloadNotice = isBootstrapping || waitingForWifi ? null : downloadNotice;
   const showsPagedFallbackCount = effectiveDownloadNotice === 'paged-fallback' && downloadState === 'downloading';
 
   // Keep live finishing counts in the existing caption rather than adding a
@@ -214,13 +218,16 @@ function BoardManageRowComponent({
       return finishingRowsStatus ?? t('mobile.offline.finalizing');
     }
     if (downloadState === 'pending') {
-      return t('mobile.offline.pending');
+      return waitingForWifi ? t('mobile.offline.waitingForWifi') : t('mobile.offline.pending');
     }
     return null;
   };
   const offlineStatus = resolveOfflineStatus();
 
   const resolveOfflineStatusAccessibilityLabel = () => {
+    if (waitingForWifi) {
+      return offlineStatus ?? undefined;
+    }
     if (effectiveDownloadNotice === 'snapshot-retrying') {
       return t('mobile.offline.snapshotRetryingAria', {
         name: board.name,
@@ -323,7 +330,9 @@ function BoardManageRowComponent({
             color={downloadState === 'downloaded' ? brandColors.primary : systemColors.secondaryLabel}
             numberOfLines={effectiveDownloadNotice ? undefined : 1}
             accessibilityLabel={offlineStatusAccessibilityLabel}
-            accessibilityLiveRegion={Platform.OS === 'android' && effectiveDownloadNotice ? 'polite' : undefined}
+            accessibilityLiveRegion={
+              Platform.OS === 'android' && offlineStatusAccessibilityLabel ? 'polite' : undefined
+            }
           >
             {offlineStatus}
           </Text>
