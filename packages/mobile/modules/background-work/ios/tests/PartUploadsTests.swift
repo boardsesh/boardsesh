@@ -3,114 +3,6 @@ import Foundation
 // Runs on a Mac without a simulator: the ledger, the files and the uploads with a system and a server of its own.
 // See "Test the native uploader" in .github/workflows/ios-rn-ci.yml.
 
-private var failures = 0
-
-private func check(_ condition: Bool, _ what: String, line: UInt = #line) {
-    if !condition {
-        failures += 1
-        print("FAIL line \(line): \(what)")
-    }
-}
-
-private let part: Int64 = 1000
-private let minute = 60_000.0
-
-/// The system: it holds requests, and outlives the app.
-private final class FakeSystem: PartTransport {
-    var requests: [Int: PartRequest] = [:]
-    var cancelled: [Int] = []
-    private var last = 0
-
-    func start(_ request: PartRequest) -> Int {
-        last += 1
-        requests[last] = request
-        return last
-    }
-
-    func cancel(_ task: Int) {
-        if requests.removeValue(forKey: task) != nil { cancelled.append(task) }
-    }
-
-    func live(_ answer: @escaping ([Int: PartLabel]) -> Void) { answer(requests.mapValues(\.label)) }
-
-    func task(_ number: Int) -> Int? { requests.first { $0.value.label.number == number }?.key }
-    var numbers: [Int] { requests.values.map(\.label.number).sorted() }
-}
-
-/// One phone. `open` starts the app on it, and a second time it is a relaunch.
-private final class Phone {
-    let home: URL
-    let files: UploadFiles
-    let system = FakeSystem()
-    var now = 1_000_000.0
-    var free: Int64 = 1 << 40
-    var told: [String] = []
-    var queue = DispatchQueue(label: "app")
-    private(set) var app: PartUploads!
-
-    init() {
-        home = FileManager.default.temporaryDirectory.appendingPathComponent("uploads-\(UUID().uuidString)")
-        files = UploadFiles(root: home.appendingPathComponent("support"), documents: home.appendingPathComponent("docs"))
-        try? FileManager.default.createDirectory(at: files.documents, withIntermediateDirectories: true)
-        open()
-    }
-
-    deinit { try? FileManager.default.removeItem(at: home) }
-
-    func open() {
-        queue = DispatchQueue(label: "app")
-        app = PartUploads(
-            queue: queue, files: files, transport: system, clock: { [unowned self] in self.now },
-            freeBytes: { [unowned self] in self.free }
-        )
-        app.onChange = { [unowned self] in self.told.append($0) }
-    }
-
-    /// Until nothing is left to cut. Each part takes a turn on the queue.
-    func settle() { for _ in 0..<60 { queue.sync {} } }
-
-    func video(_ bytes: Int64) -> (id: String, file: String) {
-        let id = UUID().uuidString.lowercased()
-        let content = Data((0..<bytes).map { UInt8($0 % 251) })
-        try? content.write(to: files.documents.appendingPathComponent("\(id).mp4"))
-        return (id, "\(id).mp4")
-    }
-
-    func handOver(
-        _ video: (id: String, file: String), _ bytes: Int64, missing: [Int], lost: [Int] = [], owner: String = "alex",
-        network: UploadLedger.Network = .any, links: String = "1", lasts: Double = 60 * minute
-    ) {
-        let handover = UploadHandover(
-            postId: video.id, owner: owner, file: video.file, bytes: bytes, partSize: part,
-            parts: missing.map { .init(number: $0, url: "https://parts/\($0)?\(links)", isLost: lost.contains($0)) },
-            network: network, expiresAt: now + lasts, retryAfter: [1000, 3000]
-        )
-        queue.sync { try! app.handOver(handover) }
-        settle()
-    }
-
-    func answer(_ id: String, _ number: Int, _ answer: PartAnswer) {
-        guard let task = system.task(number) else { return check(false, "part \(number) is on its way") }
-        system.requests[task] = nil
-        queue.sync { app.ended(PartLabel(postId: id, number: number), task: task, answer: answer) }
-        settle()
-    }
-
-    func reconcile() {
-        queue.sync { app.reconcile() }
-        settle()
-    }
-
-    func ledger(_ id: String, owner: String = "alex") -> UploadLedger? {
-        queue.sync { app.ledger(id, owner: owner)?.ledger }
-    }
-
-    func partFiles(_ id: String) -> [String] {
-        let names = try? FileManager.default.contentsOfDirectory(atPath: files.root.appendingPathComponent(id).path)
-        return (names ?? []).filter { $0.hasPrefix("part-") }.sorted()
-    }
-}
-
 private let landed = PartAnswer.status(200, tag: "\"tag\"")
 
 @main
@@ -127,6 +19,11 @@ struct PartUploadsTests {
         linksRunOut()
         filesGoMissing()
         noRoom()
+        cutsOnlyAFewAhead()
+        waitingForWifiLeavesRoom()
+        ledgerCanNotBeSaved()
+        lockedAfterARestart()
+        theSystemTellsFirst()
         accountsStayApart()
         cancelLeavesNothing()
         ledgerOnDisk()
@@ -143,7 +40,7 @@ struct PartUploadsTests {
         let video = phone.video(2500)
         phone.handOver(video, 2500, missing: [1, 2, 3])
         check(phone.system.numbers == [1, 2, 3], "all of them are the system's")
-        check(phone.ledger(video.id)?.goesOnAlone == true, "nothing is left for the app")
+        check(phone.goesOnAlone(video.id) == true, "nothing is left for the app")
         let whole = try? Data(contentsOf: phone.files.documents.appendingPathComponent(video.file))
         let cut = [1, 2, 3].compactMap { phone.system.requests[phone.system.task($0) ?? 0] }
             .compactMap { try? Data(contentsOf: $0.file) }.reduce(Data(), +)
@@ -217,6 +114,18 @@ struct PartUploadsTests {
         check(phone.ledger(video.id)?.landed == [2, 4], "what the server has is done")
         phone.handOver(video, 4000, missing: [1, 2, 3], links: "3")
         check(phone.system.numbers == [1, 3], "handed over twice is handed over once")
+
+        var ledger = phone.ledger(video.id)!
+        let all = [1, 2, 3, 4].map { UploadHandover.Part(number: $0, url: "https://parts/\($0)", isLost: false) }
+        var older = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(ledger)) as! [String: Any]
+        older["parts"] = (older["parts"] as! [[String: Any]]).filter { $0["number"] as! Int != 4 }
+        ledger = try! JSONDecoder().decode(UploadLedger.self, from: JSONSerialization.data(withJSONObject: older))
+        _ = ledger.take(UploadHandover(
+            postId: video.id, owner: "alex", file: video.file, bytes: 4000, partSize: part, parts: all,
+            network: .any, expiresAt: phone.now + minute, retryAfter: [1000]
+        ))
+        check(ledger.parts.map(\.number) == [1, 2, 3, 4], "one the ledger never had is added")
+        check(ledger.parts[3].state == .waiting && ledger.parts[3].url != nil && !ledger.isDone, "and waits its turn")
     }
 
     static func anotherChoiceOfNetwork() {
@@ -300,13 +209,11 @@ struct PartUploadsTests {
     static func noRoom() {
         let phone = Phone()
         let video = phone.video(3000)
-        let queueTurns = PartUploads.leaveFree + 1500
-        phone.free = queueTurns
-        phone.app.onChange = { _ in }
-        phone.free = PartUploads.leaveFree
+        phone.free = PartUploads.leaveFree + 3000
         phone.handOver(video, 3000, missing: [1, 2, 3])
-        check(phone.ledger(video.id)?.trouble == .phoneFull, "a full phone says so")
-        phone.free = queueTurns
+        check(phone.ledger(video.id)?.trouble == .phoneFull, "a phone without room for all of it says so")
+        check(phone.system.requests.isEmpty && phone.partFiles(video.id).isEmpty, "before it cuts anything")
+        phone.free += 1
         phone.handOver(video, 3000, missing: [1, 2, 3])
         check(phone.system.numbers == [1, 2, 3], "and goes on once there is room")
 
@@ -314,13 +221,112 @@ struct PartUploadsTests {
         phone.free = 0
         phone.handOver(other, 1000, missing: [1])
         check(phone.ledger(other.id)?.trouble == nil, "one that can wait for room waits")
-        check(phone.ledger(other.id)?.goesOnAlone == false, "and says it still needs the app")
-        phone.free = queueTurns
-        let task = phone.system.requests.first { $0.value.label.postId == video.id && $0.value.label.number == 2 }!.key
-        phone.system.requests[task] = nil
-        phone.queue.sync { phone.app.ended(PartLabel(postId: video.id, number: 2), task: task, answer: landed) }
+        check(phone.goesOnAlone(other.id) == true, "and gets it when the others are sent")
+        phone.free = PartUploads.leaveFree + 1001
+        phone.answer(video.id, 2, landed)
+        check(phone.ledger(other.id)?.isSending == true, "a part that left made it")
+    }
+
+    static func cutsOnlyAFewAhead() {
+        let phone = Phone()
+        let videos = [phone.video(20_000), phone.video(20_000), phone.video(20_000)]
+        var most = 0
+        for video in videos {
+            // Handed over one after the other.
+            phone.now += 1
+            phone.handOver(video, 20_000, missing: Array(1...20))
+        }
+        check(phone.system.requests.count == PartUploads.mostCut, "not more than a few for all of them together")
+        check(videos.allSatisfy { phone.goesOnAlone($0.id) == true }, "the app is started again for the rest")
+        var sent: [String] = []
+        while let (task, request) = phone.system.requests.min(by: { $0.key < $1.key }) {
+            most = max(most, videos.reduce(0) { $0 + phone.partFiles($1.id).count })
+            sent.append(request.label.postId)
+            phone.system.requests[task] = nil
+            phone.queue.sync { phone.app.ended(request.label, task: task, answer: landed) }
+            phone.settle()
+        }
+        check(most == PartUploads.mostCut, "that is all the room they take, and not \(most)")
+        check(videos.allSatisfy { phone.ledger($0.id)?.isDone == true }, "and all of them get there")
+        check(sent.count == 60 && sent == videos.flatMap { Array(repeating: $0.id, count: 20) }, "one after the other")
+    }
+
+    static func waitingForWifiLeavesRoom() {
+        let phone = Phone()
+        let large = phone.video(20_000)
+        phone.handOver(large, 20_000, missing: Array(1...20), network: .unmetered)
+        check(phone.system.requests.count == PartUploads.mostCutForWifi, "it leaves some")
+        phone.now += 1
+        let video = phone.video(3000)
+        phone.handOver(video, 3000, missing: [1, 2, 3])
+        check(phone.ledger(video.id)?.isSending == true, "for one that may go over mobile data")
+        check(phone.goesOnAlone(video.id) == false, "but nothing starts the app for the rest of it")
+        check(phone.goesOnAlone(large.id) == true, "unlike the one on Wi-Fi")
+    }
+
+    static func ledgerCanNotBeSaved() {
+        let phone = Phone()
+        let video = phone.video(3000)
+        phone.handOver(video, 3000, missing: [1, 2, 3])
+        phone.canWrite(video.id, false)
+        phone.answer(video.id, 1, landed)
+        check(phone.ledger(video.id)?.trouble == .phoneFull, "it stops")
+        check(phone.system.requests.isEmpty, "with nothing on its way that nobody could write down")
+        check(phone.saved(video.id)?.parts[0].url != nil, "the phone still has the old one")
+        phone.canWrite(video.id, true)
+        phone.queue.sync { phone.app.climberIsBack() }
         phone.settle()
-        check(phone.ledger(other.id)?.goesOnAlone == true, "a part that left made it")
+        check(phone.saved(video.id) == phone.ledger(video.id), "the next thing that happens saves it")
+        check(phone.saved(video.id)?.parts.allSatisfy { $0.url == nil } == true, "and no link is left")
+        check(phone.saved(video.id)?.landed == [1], "what landed counts")
+
+        let last = phone.video(1000)
+        phone.handOver(last, 1000, missing: [1])
+        phone.canWrite(last.id, false)
+        phone.answer(last.id, 1, landed)
+        check(phone.ledger(last.id)?.isDone == true && phone.ledger(last.id)?.trouble == nil, "one that is up is up")
+        phone.canWrite(last.id, true)
+        phone.queue.sync { phone.app.wake() }
+        phone.settle()
+        check(phone.saved(last.id)?.parts[0].url == nil, "and its link goes too")
+    }
+
+    static func lockedAfterARestart() {
+        let phone = Phone()
+        let video = phone.video(2000)
+        phone.handOver(video, 2000, missing: [1, 2])
+        let file = phone.files.root.appendingPathComponent(video.id).appendingPathComponent("ledger.json").path
+        try? FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        phone.open()
+        phone.reconcile()
+        check(phone.system.cancelled.isEmpty, "a request without a ledger that can be read is left alone")
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        check(phone.ledger(video.id)?.isSending == true, "unlocked, it is all still there")
+    }
+
+    static func theSystemTellsFirst() {
+        let phone = Phone()
+        let video = phone.video(3000)
+        phone.handOver(video, 3000, missing: [1, 2, 3])
+        phone.open()
+        // Sent with the app closed, and iOS has only said so about one.
+        let tasks = phone.system.requests.mapValues(\.label)
+        phone.system.requests = [:]
+        phone.queue.sync {
+            phone.app.isSystemTelling = true
+            phone.app.wake()
+        }
+        Thread.sleep(forTimeInterval: PartUploads.relaunchGrace + 0.5)
+        phone.settle()
+        check(phone.system.requests.isEmpty, "nothing counts as lost however long it takes")
+        for (task, label) in tasks where label.number != 3 {
+            phone.queue.sync { phone.app.ended(label, task: task, answer: landed) }
+        }
+        var isDone = false
+        phone.queue.sync { phone.app.systemToldAll { isDone = true } }
+        phone.settle()
+        check(isDone, "it hears that the app is done with it")
+        check(phone.system.numbers == [3], "then what it never told about goes again")
     }
 
     static func accountsStayApart() {
@@ -335,7 +341,7 @@ struct PartUploadsTests {
         check(phone.system.requests.values.map(\.label.postId) == [theirs.id], "and what it had on its way")
         phone.queue.sync { phone.app.clear(keepOwner: nil) }
         check(phone.system.requests.isEmpty, "nobody signed in, nothing on its way")
-        check(phone.files.load().isEmpty, "and nothing on the phone")
+        check(phone.files.load().ledgers.isEmpty, "and nothing on the phone")
     }
 
     static func cancelLeavesNothing() {
@@ -345,7 +351,7 @@ struct PartUploadsTests {
         let task = phone.system.task(1)!
         phone.queue.sync { phone.app.cancel(video.id) }
         check(phone.system.requests.isEmpty, "the system stops")
-        check(phone.partFiles(video.id).isEmpty && phone.files.load().isEmpty, "the files are gone")
+        check(phone.partFiles(video.id).isEmpty && phone.files.load().ledgers.isEmpty, "the files are gone")
         phone.queue.sync { phone.app.ended(PartLabel(postId: video.id, number: 1), task: task, answer: .stopped) }
         phone.settle()
         check(phone.system.requests.isEmpty, "a late word brings nothing back")
@@ -355,7 +361,7 @@ struct PartUploadsTests {
         let phone = Phone()
         let video = phone.video(1000)
         phone.handOver(video, 1000, missing: [1])
-        check(phone.files.load() == [phone.ledger(video.id)!], "what is saved is what is known")
+        check(phone.files.load().ledgers == [phone.ledger(video.id)!], "what is saved is what is known")
         let folder = phone.files.root.appendingPathComponent(video.id)
         try? Data("{".utf8).write(to: folder.appendingPathComponent("ledger.json"))
         phone.open()
@@ -375,6 +381,13 @@ struct PartUploadsTests {
         let lost = URLError(.networkConnectionLost, userInfo: [NSURLErrorFailingURLErrorKey: link])
         check(UploadSession.answer(nil, lost) == .broken("network-1005"), "a lost connection, without the link")
         check(UploadSession.answer(nil, URLError(.cancelled)) == .stopped, "a stop")
+        for network in [UploadLedger.Network.any, .unmetered] {
+            let put = UploadSession.put(PartRequest(
+                label: PartLabel(postId: "a", number: 1), file: link, url: link, network: network, startsAt: nil
+            ))
+            let allowed = [put.allowsCellularAccess, put.allowsExpensiveNetworkAccess, put.allowsConstrainedNetworkAccess]
+            check(allowed == Array(repeating: network == .any, count: 3), "Wi-Fi only is no hotspot and no Low Data Mode")
+        }
         check(UploadLedger.isRefusal(400) && UploadLedger.isRefusal(404) && UploadLedger.isRefusal(403), "for good")
         check(![408, 425, 429, 500, 503, 302].contains(where: UploadLedger.isRefusal), "passing")
     }

@@ -21,11 +21,20 @@ struct UploadFiles {
     let documents: URL
     private var files: FileManager { .default }
 
-    /// Ledgers this version can't read go, with their parts.
-    func load() -> [UploadLedger] {
+    /**
+     * Ledgers this version can't make sense of go, with their parts. One that the phone won't open stays: after a
+     * restart nobody can read it until the climber unlocked the phone once. Then `isWhole` says to ask again later.
+     */
+    func load() -> (ledgers: [UploadLedger], isWhole: Bool) {
         let folders = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return folders.compactMap { folder in
-            let saved = try? Data(contentsOf: folder.appendingPathComponent(Self.ledgerName))
+        var isWhole = true
+        let ledgers = folders.compactMap { folder -> UploadLedger? in
+            let file = folder.appendingPathComponent(Self.ledgerName)
+            let saved = try? Data(contentsOf: file)
+            if saved == nil && files.fileExists(atPath: file.path) {
+                isWhole = false
+                return nil
+            }
             let ledger = saved.flatMap { try? JSONDecoder().decode(UploadLedger.self, from: $0) }
             guard let ledger, ledger.version == UploadLedger.currentVersion, ledger.postId == folder.lastPathComponent
             else {
@@ -34,6 +43,7 @@ struct UploadFiles {
             }
             return ledger
         }
+        return (ledgers, isWhole)
     }
 
     /// All of it or none: written next to the old one, which it then replaces.
@@ -62,6 +72,10 @@ struct UploadFiles {
 
     func removePart(_ ledger: UploadLedger, _ number: Int) {
         try? files.removeItem(at: partFile(ledger, number))
+    }
+
+    func removeParts(_ ledger: UploadLedger) {
+        ledger.parts.forEach { removePart(ledger, $0.number) }
     }
 
     func isCut(_ ledger: UploadLedger, _ number: Int) -> Bool {
