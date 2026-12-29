@@ -1,6 +1,8 @@
 import { openAllVideos } from '../../../components/attempts/open-attempts';
 import { showReview, type ImportStep } from '../../../components/attempts/open-review';
 import { endingScan } from '../../attempts/ending-scan-engine';
+import { isImportWizardOn } from '../../attempts/import-pipeline/flag';
+import { importPipeline } from '../../attempts/import-pipeline/pipeline';
 import { hasFailed, importJob, isImporting } from '../../attempts/import-job-state';
 import { currentArchive } from '../../attempts/use-archive';
 
@@ -11,6 +13,11 @@ import { currentArchive } from '../../attempts/use-archive';
 export async function openImported(step?: ImportStep): Promise<void> {
   const archive = currentArchive();
   if (!archive) {
+    return;
+  }
+  // The import's own last page: what was filed, with Undo, and what to do next.
+  if (step === 'done' && isImportWizardOn() && importPipeline.snapshot()) {
+    showReview(archive, endingScan.hasReview(), step);
     return;
   }
   const job = importJob();

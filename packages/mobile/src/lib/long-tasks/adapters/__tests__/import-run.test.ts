@@ -49,7 +49,7 @@ import { connectImportRun, type ImportRunIO } from '../import-run';
 import { importStep } from '../import-run-record';
 import { jobOfReview, publishRun } from '../run-owned-work';
 import { connectVideoImport, partsInTheAir, progressMark } from '../video-import';
-import { checkingRun, PHASES, runOf } from './import-run-fixture';
+import { scanOfImport, checkingRun, PHASES, runOf } from './import-run-fixture';
 
 type World = Awaited<ReturnType<typeof aPhone>>;
 const OWNER = 'alex';
@@ -69,8 +69,7 @@ function fakeScan() {
   };
   return {
     isOnCard: false,
-    run: () =>
-      run && { ...run, owner: OWNER, checked: 1, total: 3, likely: 0, startedAt: 1, resumedAt: 1, updatedAt: 1 },
+    run: () => run && { ...scanOfImport, owner: OWNER, ...run },
     subscribe,
     say: (id: string, status: ScanRunStatus) => {
       run = { id, status };

@@ -1393,5 +1393,111 @@
     "unavailable": "这段视频不可用",
     "findClimb": "找一条线路",
     "openClimb": "打开线路"
+  },
+  "check": {
+    "whichClimb": {
+      "question_one": "这是哪条线路？",
+      "question_other": "这 {{count}} 个视频拍的是哪条线路？",
+      "other": "选择其他线路"
+    },
+    "splitVideo": {
+      "question_one": "这个视频里有 {{count}} 次尝试。要拆分吗？",
+      "question_other": "这个视频里有 {{count}} 次尝试。要拆分吗？",
+      "split": "拆分",
+      "keep": "保留为一个视频"
+    },
+    "sendOrAttempt": {
+      "question": "你完攀了吗？"
+    },
+    "source": {
+      "log": "来自你的攀爬记录",
+      "scan": "看起来是完攀",
+      "model": "我们的最佳推测",
+      "wall": "墙上亮灯的线路"
+    },
+    "position": "{{index}}/{{total}}",
+    "filed_one": "已为你归档 {{count}} 个",
+    "filed_other": "已为你归档 {{count}} 个",
+    "needLook_one": "{{count}} 个需要查看",
+    "needLook_other": "{{count}} 个需要查看",
+    "gone": {
+      "question": "这个视频已不在这部手机上。",
+      "remove": "从列表中移除"
+    },
+    "showVideo": "显示第 {{index}} 个视频，共 {{total}} 个",
+    "reading": "正在读取你的攀爬记录…"
+  },
+  "wizard": {
+    "pick": {
+      "lead": "选择这次训练的视频，我们会把每个视频放到你记录的线路上。",
+      "private": "视频仍保存在“照片”中。在你发布之前，只有你能看到。",
+      "accessOff": "Boardsesh 无法打开“照片”，因此你选择的视频还会占用这部手机的空间。在你发布之前，只有你能看到。",
+      "start": "选择视频",
+      "tooMany": "Android 只允许 Boardsesh 保留有限数量的视频。请先从「你的视频」中移除一些。",
+      "again": "重试"
+    },
+    "working": {
+      "running": "已有一个导入正在进行。",
+      "closeHint": "导入会继续进行",
+      "options": "导入选项",
+      "grid_one": "已导入 {{done}}/{{count}} 个视频",
+      "grid_other": "已导入 {{done}}/{{count}} 个视频"
+    },
+    "stop": {
+      "action": "停止导入",
+      "title": "停止这次导入？",
+      "body": "已导入的视频会保留，其余的不会导入。",
+      "keep": "继续导入"
+    },
+    "ask": {
+      "dataTitle_one": "使用移动数据下载 {{count}} 个视频？",
+      "dataTitle_other": "使用移动数据下载 {{count}} 个视频？",
+      "dataBody": "它们在 iCloud 中。如果选择等待，连上 Wi-Fi 后会自动下载。",
+      "useData": "使用移动数据",
+      "wait": "等待 Wi-Fi",
+      "accessBody": "请在“照片”中授予访问权限，或在这次导入中跳过它们。",
+      "roomTitle_one": "{{count}} 个视频会占用这部手机的空间",
+      "roomTitle_other": "{{count}} 个视频会占用这部手机的空间",
+      "room": "Boardsesh 无法在“照片”中打开它们，因此也会保存在 Boardsesh 中。",
+      "roomSize": "Boardsesh 无法在“照片”中打开它们，因此也会保存在 Boardsesh 中，需要 {{size}}。",
+      "importAnyway": "导入"
+    },
+    "done": {
+      "saved_one": "已保存 {{count}} 个视频",
+      "saved_other": "已保存 {{count}} 个视频",
+      "none": "没有保存视频",
+      "private": "只有你能看到。",
+      "post_one": "发布 {{count}} 次完攀",
+      "post_other": "发布 {{count}} 次完攀",
+      "postNote": "每条线路一个视频",
+      "log_one": "记录 {{count}} 次完攀",
+      "log_other": "记录 {{count}} 次完攀",
+      "logNote_one": "尚未记入你的攀爬记录",
+      "logNote_other": "尚未记入你的攀爬记录",
+      "more_one": "再查看 {{count}} 个视频",
+      "more_other": "再查看 {{count}} 个视频",
+      "saveReady_one": "保存 {{count}} 个与攀爬记录匹配的视频",
+      "saveReady_other": "保存 {{count}} 个与攀爬记录匹配的视频",
+      "see": "查看「你的视频」",
+      "space_one": "{{count}} 个视频占用了这部手机的空间",
+      "space_other": "{{count}} 个视频占用了这部手机的空间",
+      "filed_one": "已为你归档（{{count}}）",
+      "filed_other": "已为你归档（{{count}}）",
+      "undoAll": "全部撤销",
+      "undoOne": "撤销 {{name}}，{{time}}",
+      "undone_one": "已撤销 {{count}} 个视频，需要查看。",
+      "undone_other": "已撤销 {{count}} 个视频，需要查看。"
+    },
+    "refused": {
+      "title_one": "{{count}} 个视频保持不变",
+      "title_other": "{{count}} 个视频保持不变",
+      "posted": "已发布。请先删除帖子。",
+      "posting": "正在发布。",
+      "edited": "归档后你修改过它。",
+      "deleted": "已从「你的视频」中删除。",
+      "stored": "它在你的云存储中，无法取出。",
+      "notFiled": "归档时间太久，或已经撤销。",
+      "failed": "出了点问题，请重试。"
+    }
   }
 }

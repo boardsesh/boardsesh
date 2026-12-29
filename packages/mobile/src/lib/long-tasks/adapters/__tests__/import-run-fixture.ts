@@ -28,12 +28,13 @@ export const runOf = (over: Partial<ImportRun> = {}): ImportRun => ({
   startedAt: NOW - 60_000,
   phase: 'copying',
   picked: 12,
-  progress: { linking: none, copying: none, 'fetching-cloud': none, matching: none },
+  progress: { linking: none, copying: none, 'fetching-cloud': none, matching: none, checking: none },
   videos: videos(12, 'unlanded'),
   copies: {},
   questions: [],
   waitingFor: null,
   match: null,
+  check: null,
   isReduced: false,
   isOffline: false,
   filing: nothingFiled,
@@ -74,3 +75,14 @@ export const words = (key: string, params?: object) => ({
   key: `bulk.${key}`,
   ...(params && { params }),
 });
+
+/** The check of the endings that an import asked for, a third of the way. */
+export const scanOfImport = {
+  asker: 'import' as const,
+  checked: 1,
+  total: 3,
+  likely: 0,
+  startedAt: 1,
+  resumedAt: 1,
+  updatedAt: 1,
+};

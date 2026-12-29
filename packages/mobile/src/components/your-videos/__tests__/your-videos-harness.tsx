@@ -110,8 +110,6 @@ vi.mock('../../attempts/open-intake', () => ({
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: phone.track }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: vi.fn() }));
 vi.mock('../../../providers/dialog-provider', () => ({ useChoose: () => phone.choose, useConfirm: () => vi.fn() }));
-vi.mock('../../attempts/use-link-questions', () => ({ useLinkQuestions: () => phone.askLink }));
-vi.mock('../../attempts/use-may-fetch', () => ({ useDataQuestion: () => phone.askData }));
 vi.mock('../../attempts/use-film-save', () => ({
   useFilmSave: () => ({ isAsking: false, answer: async () => {} }),
 }));

@@ -9,7 +9,7 @@ import { cloudDownloads } from '../../attempts/cloud-downloads';
 import { endingScan, type ScanRunStatus } from '../../attempts/ending-scan-engine';
 import { canRetry, importJob, subscribeImport } from '../../attempts/import-job-state';
 import { importPipeline } from '../../attempts/import-pipeline/pipeline';
-import { idsOf, workPhases, type ImportRun } from '../../attempts/import-pipeline/state';
+import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { currentArchive } from '../../attempts/use-archive';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
@@ -99,8 +99,7 @@ const theApp = (): ImportRunIO => ({
   run: importPipeline.snapshot,
   subscribe: importPipeline.subscribe,
   owner: () => currentArchive()?.owner ?? null,
-  // Android has no check of how videos end.
-  phases: (workPhases as readonly string[]).filter((phase) => Platform.OS === 'ios' || phase !== 'checking'),
+  phases: importPipeline.phases,
   files: filesOf,
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,

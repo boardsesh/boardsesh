@@ -1,7 +1,7 @@
 import { PostHogMaskView } from 'posthog-react-native';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
@@ -26,6 +26,7 @@ import { ReviewSaved, type SavedReview } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
 import { useReviewText } from './review-text';
 import { useSpokenImport } from './use-import-text';
+import { useSpokenPlace } from './use-spoken-place';
 import { useVideoReview } from './use-video-review';
 
 /** The list takes the place of what stood in for it once, and the page after a save comes in the same way. */
@@ -33,19 +34,6 @@ const comesIn = FadeIn.duration(200);
 const goesOut = FadeOut.duration(200);
 
 export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
-
-/** A screen reader stays on a button that is gone when the content swaps. Say what is there now. */
-function useSpokenPlace(text: string | null, focused: boolean) {
-  const spoken = useRef(text);
-  useEffect(() => {
-    if (focused && spoken.current !== text) {
-      spoken.current = text;
-      if (text !== null) {
-        AccessibilityInfo.announceForAccessibility(text);
-      }
-    }
-  }, [focused, text]);
-}
 
 export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps) {
   const { archive } = intent;

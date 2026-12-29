@@ -14,7 +14,7 @@ import { openSorting } from '../your-videos/open-sorting';
 import { climbAddResult, isSameClimb, type ClimbAddResult } from './climb-add-result';
 import type { ImportWay } from './import-way';
 import { hadNoPicker, hadNoRoom, openIntake } from './open-intake';
-import { useClimbAddQuestions } from './use-climb-add-questions';
+import { useAskRunQuestion } from '../import-wizard/use-run-questions';
 import { useClimbAddStatus } from './use-climb-add-status';
 import type { ImportGateState } from './use-import-gate';
 import type { useOneAtATime } from './use-one-at-a-time';
@@ -45,7 +45,7 @@ export function useClimbAdd(options: Options) {
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const statusOf = useClimbAddStatus();
-  const askInDialog = useClimbAddQuestions();
+  const askInDialog = useAskRunQuestion();
   const isOn = project !== null && isImportWizardOn();
   const current = useSyncExternalStore(importPipeline.subscribe, isOn ? importPipeline.snapshot : noRun, noRun);
   const mine = current?.preset && project && isSameClimb(current.preset.climb, project) ? current : null;

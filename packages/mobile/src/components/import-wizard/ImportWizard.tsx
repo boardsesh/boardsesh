@@ -1,0 +1,202 @@
+import { PostHogMaskView } from 'posthog-react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { readVideos } from '../../lib/attempts/check-questions/read-videos';
+import { isGoneCard } from '../../lib/attempts/import-wizard/check-pass';
+import { isGoing, wizardStep } from '../../lib/attempts/import-wizard/wizard-step';
+import { isAtWork } from '../../lib/long-tasks/adapters/import-run-phases';
+import { AlwaysDark } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
+import { ActivityIndicator } from '../ActivityIndicator';
+import { EmptyState } from '../EmptyState';
+import { ReadableColumn } from '../ReadableColumn';
+import { SheetTopBar } from '../SheetTopBar';
+import { holdWizard, type ImportStep, type ReviewIntent } from '../attempts/open-review';
+import { useSpokenPlace } from '../attempts/use-spoken-place';
+import { storyColors as colors } from '../story-player/story-palette';
+import { Text } from '../Text';
+import { CheckDetour } from './CheckDetours';
+import { CheckStep } from './CheckStep';
+import { DoneView } from './DoneView';
+import { PickIntro } from './PickIntro';
+import { useCheck } from './use-check';
+import { useCheckText } from './use-check-text';
+import { useDone } from './use-done';
+import { useImportRun } from './use-import-run';
+import { useRunQuestions } from './use-run-questions';
+import { useWizardPick } from './use-wizard-pick';
+import { WorkingStep } from './WorkingStep';
+
+export type ImportWizardProps = ReviewIntent & {
+  focused: boolean;
+  /** From a message that was tapped while this screen was open already. */
+  asked?: ImportStep;
+  onClose: () => void;
+};
+
+const comesIn = FadeIn.duration(200);
+
+/** Pick, Working, Check, Done. The import itself is `importPipeline`, which goes on without this screen. */
+export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizardProps) {
+  const { archive, mode, session, hidden } = intent;
+  const { t } = useTranslation('video');
+  const textOf = useCheckText();
+  const { top } = useSafeAreaInsets();
+  const run = useImportRun();
+  const pick = useWizardPick({ intent, run, isInFront: focused, onClose });
+  const [wanted, setWanted] = useState<ImportStep | null>(intent.step ?? (mode === 'resume' ? 'check' : null));
+  const [isAboutRun, setAboutRun] = useState(
+    () => mode === 'add' || intent.step !== undefined || (!hidden && run !== null && isGoing(run)),
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(holdWizard, []);
+  useEffect(() => {
+    if (asked) {
+      setWanted(asked);
+      setAboutRun(true);
+    }
+  }, [asked]);
+
+  const check = useCheck({ archive, run, isAboutRun, hidden, session });
+  const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards: check.cardCount });
+  useEffect(() => {
+    // Stay on these two, whatever the run does next: a question must not go away under a thumb.
+    if ((step === 'check' && check.cardCount) || (step === 'done' && check.cardCount !== null)) {
+      setWanted(step);
+    }
+  }, [step, check.cardCount]);
+  const done = useDone({
+    archive,
+    run: isAboutRun ? run : null,
+    waiting: check.waiting,
+    settled: check.settled,
+    context: check.context,
+    session,
+    isShown: step === 'done',
+  });
+  useRunQuestions(run, focused && step !== 'pick' && !check.detour, setProblem);
+  useKeepAwakeWhile(focused && step === 'working' && run !== null && isAtWork(run), 'video-import');
+
+  const isChecking = step === 'check';
+  const videos = useMemo(
+    () => new Map((isChecking ? readVideos(check.waiting, check.context) : []).map((video) => [video.id, video])),
+    [isChecking, check.waiting, check.context],
+  );
+  const { card } = check;
+  const question = card && (isGoneCard(card) ? t('check.gone.question') : textOf(card.question));
+  const spoken = {
+    pick: null,
+    working: t('attempts.import'),
+    check: question ? `${t('check.position', check.position)}, ${question}` : null,
+    done: done.saved ? t('wizard.done.saved', { count: done.saved }) : t('wizard.done.none'),
+  };
+  useSpokenPlace(check.detour ? null : spoken[step], focused);
+
+  const notice = problem ?? (pick.isTaken ? t('wizard.working.running') : null);
+  const autoFiled = isAboutRun ? (run?.filing.autoFiled ?? 0) : 0;
+
+  const content = () => {
+    if (step === 'pick') {
+      if (pick.gate.step) {
+        return <PickIntro gate={pick.gate} step={pick.gate.step} />;
+      }
+      return pick.problem ? (
+        <>
+          <SheetTopBar
+            title={t('attempts.import')}
+            leading={{ kind: 'close', onPress: onClose }}
+            trailing={{
+              label: t('wizard.pick.again'),
+              kind: 'forward',
+              prominent: true,
+              onPress: () => void pick.again(),
+              testID: 'import-again',
+            }}
+          />
+          <EmptyState size="screen" title={pick.problem} />
+        </>
+      ) : (
+        <SheetTopBar title={t('attempts.import')} leading={{ kind: 'close', onPress: onClose }} />
+      );
+    }
+    if (step === 'working' && run) {
+      return <WorkingStep archive={archive} run={run} waiting={check.waiting} notice={notice} onClose={onClose} />;
+    }
+    if (step === 'done') {
+      return (
+        <DoneView
+          archive={archive}
+          saved={done.saved}
+          filed={done.filed}
+          pictures={done.pictures}
+          covers={done.covers}
+          toPost={done.toPost}
+          toLog={done.toLog}
+          leftToCheck={check.leftToCheck}
+          readyCount={check.readyCount}
+          takingSpace={done.takingSpace}
+          notice={check.error ?? done.notice}
+          isUndoing={done.isUndoing}
+          onUndo={done.undo}
+          onUndoAll={done.undoAll}
+          onPost={done.post}
+          onLog={done.log}
+          onCheck={() => {
+            check.again();
+            setWanted('check');
+          }}
+          onSaveReady={check.saveReady}
+          onSeeAll={done.seeAll}
+          onClose={onClose}
+        />
+      );
+    }
+    return card ? (
+      <CheckStep
+        archive={archive}
+        check={check}
+        videos={videos}
+        filed={autoFiled}
+        notice={problem}
+        isCovered={!focused}
+        onClose={onClose}
+      />
+    ) : (
+      <>
+        <SheetTopBar title={t('attempts.import')} leading={{ kind: 'close', onPress: onClose }} />
+        <View style={styles.reading}>
+          <ActivityIndicator color={colors.accent} />
+          <Text color={colors.label} accessibilityLiveRegion="polite">
+            {t('check.reading')}
+          </Text>
+        </View>
+      </>
+    );
+  };
+
+  return (
+    <AlwaysDark>
+      <PostHogMaskView style={styles.stage}>
+        {isChecking && check.detour ? (
+          <CheckDetour archive={archive} check={check} detour={check.detour} videos={videos} focused={focused} />
+        ) : (
+          <Animated.View key={step} entering={comesIn} style={[styles.fill, { paddingTop: top }]}>
+            {/* The video beside its question takes the whole window. Everything else is for reading. */}
+            {isChecking ? content() : <ReadableColumn style={styles.fill}>{content()}</ReadableColumn>}
+          </Animated.View>
+        )}
+        {step === 'done' ? done.sheet : null}
+      </PostHogMaskView>
+    </AlwaysDark>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: { flex: 1, backgroundColor: colors.ground },
+  fill: { flex: 1 },
+  reading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[3] },
+});

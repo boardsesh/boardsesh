@@ -42,12 +42,23 @@ export function openReview(
     router.push('/review-videos');
   }
 }
+/** The import's own screens are open, maybe under others. The review of today says so itself (`endingScan`). */
+let openWizards = 0;
+/** For as long as they are there. The returned function ends it. */
+export function holdWizard(): () => void {
+  openWizards += 1;
+  let isHeld = true;
+  return () => {
+    openWizards -= isHeld ? 1 : 0;
+    isHeld = false;
+  };
+}
 /**
  * Opens the review, or goes back to the one that is open under other screens: there is only ever one. One that is open
  * has read its intent already, so it hears the step as its route's `step` parameter.
  */
 export function showReview(archive: Archive, isOpen: boolean, step?: ImportStep) {
-  if (isOpen) {
+  if (isOpen || openWizards > 0) {
     router.dismissTo(step ? { pathname: '/review-videos', params: { step } } : '/review-videos');
   } else {
     openReview(archive, 'resume', 'library', undefined, undefined, step);
