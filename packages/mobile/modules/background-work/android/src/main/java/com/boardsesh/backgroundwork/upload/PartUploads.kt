@@ -246,8 +246,9 @@ internal class PartUploads(
             stop(ledger.tasks)
             host.onChange(ledger.postId)
         }
-        // The one handed over first goes first, so one video is done before the next begins.
-        ledgers.values.sortedBy { it.expiresAt }.map { it.postId }.forEach { postId -> startParts(postId, now) }
+        // The one handed over first goes first, so one video is done before the next begins. The id settles a tie: the
+        // phone lists its files in any order.
+        ledgers.values.sortedWith(compareBy({ it.expiresAt }, { it.postId })).map { it.postId }.forEach { postId -> startParts(postId, now) }
         val goes = UploadNetwork.entries.mapNotNull { network ->
             // One that can't be read now may still have work, so a job stays for later.
             (nextGoIn(network, now) ?: UNREAD_AGAIN_MS.takeIf { !isLoaded }).also { host.plan(network, it) }.takeIf { host.maySend(network) }
