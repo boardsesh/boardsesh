@@ -38,7 +38,9 @@ python ml/active-holds/registration/train.py --steps 14000
 python ml/active-holds/registration/export.py "$REGISTRATION_DIR/candidate.ts"
 python ml/active-holds/registration/train.py --partial-from "$REGISTRATION_DIR/grid.pt" --steps 3200
 python ml/active-holds/registration/export.py --partial "$REGISTRATION_DIR/partial-board-model.ts"
-vp fmt "$REGISTRATION_DIR/candidate.ts" "$REGISTRATION_DIR/homewall-model.ts" "$REGISTRATION_DIR/partial-board-model.ts"
+python ml/active-holds/registration/train.py --rectified-from "$REGISTRATION_DIR/partial.pt" --steps 3000
+python ml/active-holds/registration/export.py --rectified "$REGISTRATION_DIR/rectified-board-model.ts"
+vp fmt "$REGISTRATION_DIR"/{candidate,homewall-model,partial-board-model,rectified-board-model}.ts
 ```
 
 The shared model samples training poses with extra weight for underrepresented layouts and higher confidence labels. It learns a board mask and two 25-bin coordinate distributions on 192-pixel letterboxed RGB inputs. The layout embedding offsets the deeper layers. Rotation, zoom, translation, stretch and exposure vary during training. The printed validation values cover up to four batches for monitoring progress. Use the entire tuning split for the decision below.
@@ -66,6 +68,18 @@ If placement fails or fewer than 70% of the local patches agree, the phone can t
 On Kilter Original a clipped view can line up on a repeated pattern. For a well-supported but ambiguous grid, compare the installed hold shapes up to two rows and columns away, including staggered offsets. Only move the grid when one offset has a distinct peak and the translated plane passes a fresh check. Show the correction for review.
 
 Measure cropped views and the untouched source set separately. Generate the crops after splitting, keep each original in its own partition, and report missed placements and empty searches in both denominators. Crops and originals are paired observations.
+
+### Oblique views
+
+A rough plane can estimate perspective even when it misses the holds. The phone [samples the frame](../../../packages/shared/active-holds/src/rectified-view.ts) as if looking at that plane straight on, with a 24-pixel border around a 144-pixel square. The [correction network](../../../packages/shared/active-holds/src/rectified-board-model.ts) predicts new correspondences. Map them back through the same plane, discard points outside the original image and check the fit against the original pixels. Only the grid changes. The scanner reads lights on the original frame.
+
+Start from the partial checkpoint and keep the same split. During training [perturb the plane](rectified_views.py) around the centre, including depth, scale, translation and shear. Use the corresponding transform for both the coordinates and the photo. Mask out padding. The monitoring batches use fixed perturbations. Retain checkpoints privately. Seeded GPU training can vary, so compare exported predictions and replay results when retraining.
+
+1. Preserve confident placements and successful closer or partial recoveries. A missing or weak original grid (score below 0.1) can use one rectified prediction. Require at least 24 initial cells and a distributed kit.
+2. If there is no grid and no rough plane reaches 0.135 support, try a wider view centred on the predicted board cells at 0.8×. Accept this only with the same evidence, agreement and margin as a partial recovery.
+3. Use the rough plane with the highest support for rectification. Require evidence of at least 4, agreement of at least 70% and a margin of at least 0.02. Replacing a weak placement also requires a larger margin and over 35% improvement in score. Every recovery needs review.
+
+There can be up to five predictions on a rejected frame. Measure time on rejected frames as well as successful ones. Check cancellation while resampling and during network inference.
 
 ## Evaluate a candidate
 

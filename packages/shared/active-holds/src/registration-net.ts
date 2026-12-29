@@ -8,6 +8,7 @@ const CHANNELS = 3;
 
 let network: Convolution[] | undefined;
 let partialNetwork: Convolution[] | undefined;
+let rectifiedNetwork: Convolution[] | undefined;
 
 export function lightPanelWeights() {
   return new Int8Array(bytes(homewallContrast).buffer);
@@ -124,6 +125,22 @@ export async function predictPartialBoard(prepared: BoardInput, layout: number, 
     partialNetwork ??= await expandLayers(partial.layers, pause);
   }
   return predict(prepared, partialNetwork, layout, pause);
+}
+
+/** Predict coordinates again after a rough plane has removed most of the perspective. */
+export async function predictRectifiedBoard(prepared: BoardInput, layout: number, pause: Pause) {
+  if (!prepared) {
+    return [];
+  }
+  if (!rectifiedNetwork) {
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    const rectified = await import('./rectified-board-model');
+    rectifiedNetwork ??= await expandLayers(rectified.layers, pause);
+  }
+  return predict(prepared, rectifiedNetwork, layout, pause);
 }
 
 /** Regress a board coordinate (u,v) at each point (x,y) of the stride-eight

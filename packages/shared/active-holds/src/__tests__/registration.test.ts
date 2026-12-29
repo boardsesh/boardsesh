@@ -1,13 +1,16 @@
 import { mapPoint } from '@boardsesh/spray-wall-geometry';
 import { describe, expect, it } from 'vitest';
 import { initialPlane, plausible } from '../board-fit';
+import { rectifiedView } from '../rectified-view';
 import { alignmentMargin, refinePlane } from '../refine-plane';
 import { canSkipReview, locateBoard } from '../registration';
 import {
   predictBoard,
   predictPartialBoard,
+  predictRectifiedBoard,
   prepareBoard,
   registrationProfile,
+  SIDE,
   type Prediction,
 } from '../registration-net';
 
@@ -139,6 +142,19 @@ describe('on-device weights', () => {
     const votes = await predictPartialBoard(image, layout, pause);
     expect(votes.length).toBeGreaterThan(0);
     expect(votes.every(({ u, v, weight }) => [u, v, weight].every(Number.isFinite))).toBe(true);
+  });
+
+  it('uses the quantised correction network to recover the centre in source coordinates', async () => {
+    const view = await rectifiedView(pattern(), identity, SIDE, pause);
+    const input = await prepareBoard(view.image, pause);
+    const votes = await predictRectifiedBoard(input, registrationProfile('kilter-1')!.index, pause);
+    expect(votes.length).toBeGreaterThan(0);
+    expect(votes.every(({ u, v, weight }) => [u, v, weight].every(Number.isFinite))).toBe(true);
+    const recovered = initialPlane(view.originalPositions(votes));
+    expect(recovered).not.toBeNull();
+    const [x, y] = mapPoint(recovered!.fit, 0.5, 0.5);
+    expect(x).toBeCloseTo(0.5, 1);
+    expect(y).toBeCloseTo(0.5, 1);
   });
 
   it('can interrupt a network pass and run a fresh one', async () => {
