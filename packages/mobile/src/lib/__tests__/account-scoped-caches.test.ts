@@ -6,6 +6,17 @@ vi.mock('../../settings', () => ({ clearSprayWallArchives: vi.fn() }));
 vi.mock('../discover/playlist-search', () => ({ clearRecentPlaylistSearches: vi.fn() }));
 vi.mock('../gym-map/gym-search-recents', () => ({ clearGymSearchRecents: vi.fn() }));
 vi.mock('../home-sections', () => ({ showFreshBetaByDefault: vi.fn() }));
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => ({
+    getString: (key: string) => disk.get(key),
+    // The `long-tasks` flag: only a launch with it on writes.
+    getBoolean: () => true,
+    set: (key: string, saved: string) => void disk.set(key, saved),
+    remove: (key: string) => disk.delete(key),
+    getAllKeys: () => [...disk.keys()],
+  }),
+}));
 vi.mock('../profile-summary/cache', () => ({ clearProfileSummaryCache: vi.fn() }));
 vi.mock('../profile-summary/choice-store', () => ({ clearRememberedProfileSummary: vi.fn() }));
 vi.mock('../profile-summary/points-shelf-memory', () => ({ clearPointsShelfMemory: vi.fn() }));
@@ -19,6 +30,8 @@ import { postFates } from '../climb-videos/post-fates';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { videoLogs } from '../climb-videos/video-logs';
+import { failed } from '../long-tasks/__tests__/task-fixture';
+import { longTasks } from '../long-tasks/registry';
 
 afterEach(clearAccountScopedCaches);
 
@@ -39,4 +52,14 @@ it('forgets which log a video is on, with the likes and comments of both', async
   expect(kept()).toEqual(['one', 1, 2]);
   clearAccountScopedCaches();
   expect([...kept(), videoLikes.get('send'), videoCommentCounts.get('send')]).toEqual(Array(5).fill(undefined));
+});
+
+it('leaves no long task in memory or on the phone', () => {
+  const kept = () => [...disk.keys()].filter((key) => key.startsWith('account:'));
+  longTasks.setOwner('alex');
+  longTasks.upsert(failed('one', { endedAt: Date.now() }));
+  expect([longTasks.ids(), kept()]).toEqual([['one'], ['account:alex']]);
+  clearAccountScopedCaches();
+  longTasks.setOwner('sam');
+  expect([longTasks.ids(), kept()]).toEqual([[], []]);
 });

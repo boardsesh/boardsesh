@@ -4,6 +4,7 @@ import { KeepScanRunning } from '../attempts/KeepScanRunning';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
+import { LongTasksRuntime } from '../../lib/long-tasks/LongTasksRuntime';
 import { CrewHolderSuspicionSync } from '../../providers/crew-holder-suspicion';
 import { VideoPostRuntime } from '../video-post/VideoPostRuntime';
 import { VideoWatchRuntime } from '../video-player/VideoWatchRuntime';
@@ -19,6 +20,8 @@ import { WorkoutRunSessionSync } from './WorkoutRunSessionSync';
 export function QueueRuntimes() {
   return (
     <>
+      {/* Whose long tasks may show. First, so the engines below find their account in place. */}
+      <LongTasksRuntime />
       {/* Rest timer runtime (#5378): mounts its queue/session subscriptions only
           once the flag is on AND a climber has armed the timer. Sits inside
           QueueProvider so it can advance the queue. */}
