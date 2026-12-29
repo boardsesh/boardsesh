@@ -63,7 +63,6 @@ export type TabLayoutViewProps = {
   deviceLayout: { isTablet: boolean; isPad: boolean; widthClass: string };
   showRecordBadge: boolean;
   hasLiveSession: boolean;
-  /** A video of theirs is on its way or didn't make it. */
   /** Long tasks on the Home tab: a ring or a "!", and what a screen reader hears. */
   homeTab?: HomeTabStatus;
   tabBarMinimizeBehavior: ComponentProps<typeof NativeTabs>['minimizeBehavior'];

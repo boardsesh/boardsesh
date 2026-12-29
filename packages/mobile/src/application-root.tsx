@@ -639,9 +639,6 @@ function RootLayout() {
                                                                           {/* Opens the Android nav bar's hide-on-scroll gate and shows the bar again on every route change. Null render. */}
                                                                           <TabBarVisibilityController />
                                                                           <OfflineSyncBridge />
-                                                                          {/* Holds the screen awake while a board download the
-                                                            climber started is running (#4310). Renders nothing
-                                                            and re-renders only when the lock changes hands. */}
                                                                           <OwnedSprayWallsOfflinePin />
                                                                           {/* Headless runtimes that need the queue and Bluetooth providers (QueueRuntimes.tsx). */}
                                                                           <QueueRuntimes />

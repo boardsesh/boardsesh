@@ -23,16 +23,17 @@ export function ReviewTurns(props: TurnProps) {
   const { t: common } = useTranslation('common');
   // There while the video is read or its clips are added.
   const task = useTurnTask(props, session);
-  if (session.scanning) {
+  // A video that is being read always has its task (`useTurnTask`).
+  if (session.scanning && task) {
     const stop = () => {
       session.stop();
       back();
     };
-    return task ? (
+    return (
       <Suspense fallback={null}>
         <FindTriesPage {...props} record={task} heading={common('longTasks.findingTries')} onCancel={stop} />
       </Suspense>
-    ) : null;
+    );
   }
   return <TurnEditor {...props} session={session} task={task} />;
 }

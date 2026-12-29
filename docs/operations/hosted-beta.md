@@ -600,7 +600,7 @@ screen below adds to it.
   background: the upload pauses and carries on when the app is back on screen. Android 14 and later keep it
   running, see below.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
-  (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
+  (`BGContinuedProcessingTask`, `modules/background-work`, `lib/long-tasks/background/`). It asks only with
   the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
   something left (`climber-asked.ts`). Coming back means from another app or the lock screen: closing Control Center
   or a sheet of the phone's own is not. A cold start with posts that go on by themselves doesn't ask. The app counts as
