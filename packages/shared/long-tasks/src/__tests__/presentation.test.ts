@@ -20,6 +20,7 @@ describe('the look of a state', () => {
     [{ is: 'queued' }, 'queued'],
     [{ is: 'running' }, 'running'],
     [{ is: 'waiting', reason: 'wifi' }, 'waiting'],
+    [{ is: 'waiting', reason: 'ahead-in-line', ahead: 3 }, 'queued'],
     [{ is: 'paused', by: 'system' }, 'paused-system'],
     [{ is: 'paused', by: 'heat' }, 'paused-system'],
     [{ is: 'paused', by: 'user' }, 'paused-user'],

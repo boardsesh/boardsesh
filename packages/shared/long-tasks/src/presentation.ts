@@ -13,6 +13,9 @@ export function taskLook(state: TaskState): TaskLook {
     case 'stopped':
     case 'failed':
       return 'failed';
+    case 'waiting':
+      // A place in line has nothing to do with the connection, so it wears the clock.
+      return state.reason === 'ahead-in-line' ? 'queued' : 'waiting';
     default:
       return state.is;
   }
