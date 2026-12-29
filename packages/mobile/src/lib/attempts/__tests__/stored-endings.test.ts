@@ -38,7 +38,9 @@ vi.mock('../../../../modules/video-intake/src/library', async () => ({
 import { Archive } from '../archive';
 import { createEndingScan } from '../ending-scan-engine';
 import { suggestedTrim } from '../ending-scan-readings';
+import { applyNews } from '../link-rows';
 import { stageReview } from '../review';
+import { scanRun } from '../scan-run';
 import { dropReadings } from '../stored-endings';
 
 const ids = ['a', 'b', 'c'].map((letter) => `${letter.repeat(8)}-0000-4000-8000-000000000000`);
@@ -84,7 +86,7 @@ async function phone() {
     await settled(archive);
     return { scan, clips };
   };
-  return { db, archive, rows, open, retire: () => (isCurrent = false) };
+  return { db, catalog, archive, rows, open, retire: () => (isCurrent = false) };
 }
 /** Everything asked of the archive so far is answered, and whoever asked has heard it. */
 async function settled(archive: Archive) {
@@ -122,16 +124,41 @@ describe('readings kept on the phone', () => {
     expect(later.state().run).toMatchObject({ status: 'done', checked: 3, total: 3 });
   });
 
-  it('waits for the archive when it is started right away', async () => {
+  it('does not begin a check when every video was checked before, also not right away', async () => {
     const { archive, open } = await phone();
     const { scan, clips } = await open([first, second]);
     await scan.start();
     await settled(archive);
+    const heard = vi.fn();
+    const stopHearing = [scanRun.subscribe(heard), scanRun.onEnded(heard)];
     const later = createEndingScan();
     later.look(archive, { clips });
     await later.start();
     expect(checkedIds()).toEqual([first, second]);
-    expect(later.state()).toMatchObject({ isRunning: false, run: { status: 'done', checked: 2 } });
+    expect(later.state()).toMatchObject({ isRunning: false, run: null });
+    expect(later.state().readings.size).toBe(2);
+    expect(heard).not.toHaveBeenCalled();
+    stopHearing.forEach((stop) => stop());
+  });
+
+  it('can still check when a screen fails on what was brought back', async () => {
+    const { archive, open } = await phone();
+    const { scan, clips } = await open([first]);
+    await scan.start();
+    await settled(archive);
+    const later = createEndingScan();
+    later.look(archive, { clips });
+    const stopHearing = later.subscribe(() => {
+      throw new Error('a screen');
+    });
+    await settled(archive);
+    stopHearing();
+    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+    expect(report.mock.calls[0][0].message).toBe('A video check could not be kept on the phone');
+    later.look(archive, { clips: [...clips, { ...clips[0], id: second }] });
+    await later.start();
+    expect(checkedIds()).toEqual([first, second]);
+    expect(later.state().run?.status).toBe('done');
   });
 
   it('keeps a warning about a read that was cut off, and checks that video again', async () => {
@@ -206,6 +233,45 @@ describe('what drops a reading', () => {
     expect((await open([first])).scan.state().readings.size).toBe(0);
   });
 
+  it('is an edit that cannot be stored, not a video that left and came back', async () => {
+    const { catalog, db, open, rows } = await phone();
+    const { link: address, version } = linked('photo-1', { durationMs: 20_000 });
+    db.prepare("INSERT INTO sources(id,link,version,state) VALUES (?,?,?,'gone')").run(
+      first,
+      address,
+      versionText({ durationMs: 20_000 }),
+    );
+    reading(db);
+    await applyNews(catalog, [{ id: first, link: address, state: 'here', version }]);
+    expect((await open([first])).scan.state().readings.size).toBe(1);
+    db.exec("UPDATE sources SET state='gone'");
+    await applyNews(catalog, [{ id: first, link: address, state: 'here', version: { ...version, durationMs: 0 } }]);
+    // The row still has the version from before, and is within reach again.
+    expect(db.prepare('SELECT state,version FROM sources').get()).toEqual({
+      state: 'here',
+      version: versionText({ durationMs: 20_000 }),
+    });
+    expect(rows()).toEqual([]);
+  });
+
+  it('is a copy in Boardsesh, or another source for the same video', async () => {
+    const { db, rows } = await phone();
+    link(db);
+    reading(db);
+    db.exec("UPDATE sources SET copy=NULL,state='here'");
+    expect(rows()).toHaveLength(1);
+    db.exec("UPDATE sources SET copy='kept'");
+    expect(rows()).toEqual([]);
+    reading(db);
+    // As the list of another phone brings it in (`link-list.ts`).
+    db.prepare("INSERT OR REPLACE INTO sources(id,link,version,state) VALUES (?,?,?,'unmatched')").run(
+      first,
+      'photo-1',
+      versionText({ durationMs: 20_000 }),
+    );
+    expect(rows()).toEqual([]);
+  });
+
   it('does not keep a reading of the version from before an edit', async () => {
     const { archive, db, open, rows } = await phone();
     const pending = Promise.withResolvers<EndingReading>();
@@ -265,6 +331,22 @@ describe('what drops a reading', () => {
     await archive.close();
     expect(rows()).toHaveLength(3);
   });
+});
+
+it('replaces a trigger with another body, and writes nothing when they are the same', async () => {
+  const { catalog, db, rows } = await phone();
+  const triggers = () => db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name").all();
+  const changes = () => db.prepare('PRAGMA schema_version').get();
+  const before = [triggers(), changes()];
+  await catalog.initialize('owner');
+  expect([triggers(), changes()]).toEqual(before);
+  db.exec(`DROP TRIGGER forget_ending;
+    CREATE TRIGGER forget_ending AFTER DELETE ON review BEGIN SELECT 1; END;`);
+  await catalog.initialize('owner');
+  expect(triggers()).toEqual(before[0]);
+  db.prepare("INSERT INTO review_endings(id,reading) VALUES (?,'{}')").run(first);
+  db.prepare('DELETE FROM review WHERE id=?').run(first);
+  expect(rows()).toEqual([]);
 });
 
 it('finishes the check in memory when nothing can be written, and says so once', async () => {

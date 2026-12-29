@@ -338,10 +338,10 @@ describe('checking how videos end with the app away', () => {
     expect(seen.ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
   });
 
-  it('says that nothing runs when the review closes mid-check', () => {
+  it('says that nothing runs when the review closes mid-check', async () => {
     native.reviewEnding.mockReturnValueOnce(new Promise(() => {}));
     const { result, unmount } = renderHook(() => useEndingScan(archive, clips, true));
-    act(() => {
+    await act(async () => {
       void result.current?.start();
     });
     unmount();

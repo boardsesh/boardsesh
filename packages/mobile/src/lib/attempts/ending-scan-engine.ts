@@ -23,7 +23,7 @@ import type { ReviewClip } from './review';
 import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
 import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
 import { scanRun } from './scan-run';
-import { keepReading, keepTrimAnswer, storedReadings } from './stored-endings';
+import { failedToKeep, keepReading, keepTrimAnswer, storedReadings } from './stored-endings';
 import type { Archive } from './use-archive';
 
 /**
@@ -191,9 +191,6 @@ export function createEndingScan() {
   /** Goes through the videos one at a time. Resolves with how the run ended, or null when somebody else ended it. */
   const readAll = async (archive: Archive, mine: Active): Promise<'done' | 'cooling' | 'interrupted' | null> => {
     const { signal } = mine.controller;
-    if (lookup) {
-      await lookup;
-    }
     const mayGoOn = () => !signal.aborted && archive.current() && mayScan();
     // A retry goes by what was known before it, not by what it finds on the way.
     const { remaining, checked } = view();
@@ -290,11 +287,14 @@ export function createEndingScan() {
         settle();
       }
     });
-    const all = Promise.all([lookup, answer]).then(() => {
-      if (lookup === all) {
-        lookup = null;
-      }
-    });
+    // Never rejects: a check waits for it, and goes by what is in memory when this goes wrong.
+    const all = Promise.all([lookup, answer])
+      .catch(() => failedToKeep(archive, 'read'))
+      .then(() => {
+        if (lookup === all) {
+          lookup = null;
+        }
+      });
     lookup = all;
   };
 
@@ -318,6 +318,14 @@ export function createEndingScan() {
    * after making room.
    */
   async function start(): Promise<void> {
+    const asked = state.archive;
+    // There may be nothing left to check, and then there is no run, no card and no row.
+    while (lookup) {
+      await lookup;
+    }
+    if (state.archive !== asked) {
+      return;
+    }
     const { archive, run } = state;
     const canStart = canCheckEndings() && !active && archive?.current() && AppState.currentState === 'active';
     if (!canStart || !archive || isBlocked?.() || view().remaining.length === 0) {

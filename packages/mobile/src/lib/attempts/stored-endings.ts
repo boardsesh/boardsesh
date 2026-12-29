@@ -1,6 +1,6 @@
 // What a check of how videos end found, kept beside the videos it is about: one row per video in review, in the
 // archive's own database on this phone. Never in the list for other phones, in personal storage or on the server.
-// The triggers in `catalog.ts` drop a row with its video, and as soon as the video itself is another one.
+// The triggers in `endings-schema.ts` drop a row with its video, and as soon as the video itself is another one.
 
 import type { VideoTrim } from '@boardsesh/video-edit';
 import type { Reading } from './ending-scan-readings';
@@ -111,7 +111,7 @@ function decode({ reading, isTrimUsed }: StoredRow, sourceRevision: number | und
 
 const reported = new WeakSet<Archive>();
 /** The check goes on in memory. Once per archive, and never with what SQLite said: that can carry a path. */
-function failed(archive: Archive, op: 'read' | 'write') {
+export function failedToKeep(archive: Archive, op: 'read' | 'write') {
   if (reported.has(archive) || !archive.current()) {
     return;
   }
@@ -154,7 +154,7 @@ export async function storedReadings(
       }
     });
   } catch {
-    failed(archive, 'read');
+    failedToKeep(archive, 'read');
     return new Map();
   }
   return found;
@@ -175,7 +175,7 @@ export async function keepReading(archive: Archive, id: string, reading: Reading
       }
     });
   } catch {
-    failed(archive, 'write');
+    failedToKeep(archive, 'write');
   }
 }
 
@@ -193,7 +193,7 @@ export async function keepTrimAnswer(
       ),
     );
   } catch {
-    failed(archive, 'write');
+    failedToKeep(archive, 'write');
   }
 }
 
