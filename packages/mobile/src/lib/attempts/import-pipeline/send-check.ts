@@ -13,7 +13,16 @@ const longestWaitMs = 4 * checkAgainMs;
 export type CheckPorts = {
   scan: Pick<
     typeof endingScan,
-    'state' | 'subscribe' | 'look' | 'known' | 'importView' | 'start' | 'clearRun' | 'dropImport' | 'putLast'
+    | 'state'
+    | 'subscribe'
+    | 'look'
+    | 'known'
+    | 'importView'
+    | 'start'
+    | 'clearRun'
+    | 'dropImport'
+    | 'putLast'
+    | 'onImportGoesOn'
   >;
   isLowPower: () => Promise<boolean>;
   subscribeLowPower: (listener: () => void) => () => void;
@@ -71,6 +80,7 @@ export class SendCheck {
   ) {
     this.leaves = [
       phone.scan.subscribe(() => this.hear()),
+      phone.scan.onImportGoesOn(() => void this.goOn()),
       app.subscribeFront(() => void this.start()),
       app.subscribeLibrary(() => void this.readAgain().catch(() => {})),
     ];
@@ -212,6 +222,20 @@ export class SendCheck {
       // Until it runs. The review that is open can refuse it, and lets it go on later.
       this.wait('busy');
       void scan.start('import', { isByItself: !this.takeTap() });
+    }
+  }
+
+  /** It made room for something else, and that is over. The same is asked as before any other start. */
+  private async goOn() {
+    if (this.resolve) {
+      await this.start();
+      return;
+    }
+    // The run had ended, and a tap started this check.
+    const { scan, isLowPower } = this.phone;
+    const isLow = await isLowPower().catch(() => false);
+    if (!isLow && !this.isClosed && scan.state().run?.status !== 'stopped') {
+      void scan.start('import', { isByItself: true });
     }
   }
 
