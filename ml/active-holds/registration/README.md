@@ -36,7 +36,9 @@ python ml/active-holds/registration/filters.py
 python ml/active-holds/registration/homewall.py .boardsesh/private/poses.json "$REGISTRATION_DIR/homewall-model.ts"
 python ml/active-holds/registration/train.py --steps 14000
 python ml/active-holds/registration/export.py "$REGISTRATION_DIR/candidate.ts"
-vp fmt "$REGISTRATION_DIR/candidate.ts" "$REGISTRATION_DIR/homewall-model.ts"
+python ml/active-holds/registration/train.py --partial-from "$REGISTRATION_DIR/grid.pt" --steps 3200
+python ml/active-holds/registration/export.py --partial "$REGISTRATION_DIR/partial-board-model.ts"
+vp fmt "$REGISTRATION_DIR/candidate.ts" "$REGISTRATION_DIR/homewall-model.ts" "$REGISTRATION_DIR/partial-board-model.ts"
 ```
 
 The shared model samples training poses with extra weight for underrepresented layouts and higher confidence labels. It learns a board mask and two 25-bin coordinate distributions on 192-pixel letterboxed RGB inputs. The layout embedding offsets the deeper layers. Rotation, zoom, translation, stretch and exposure vary during training. The printed validation values cover up to four batches for monitoring progress. Use the entire tuning split for the decision below.
@@ -53,7 +55,17 @@ If the first fit lacks spatial coverage, scores below 3 for evidence or beats a 
 
 If the original prediction fails to produce a usable plane, the phone can try a closer view once on that frame. This requires a distributed kit and between 10 and 192 predicted board cells out of 576. Centre a 1.43× crop on the mean of the predicted image positions, capping each vote's weight at 0.16. Average nine samples per pixel in a 192 × 192 square. Discard predictions on the padded border and project the others back into the original frame before fitting and checking the plane.
 
-Accept a recovered grid only with evidence of at least 5, local agreement of at least 75% and a margin of at least 0.08 over nearby offsets. Always show this grid for review. The full frame supplies the contrast checks, light scores and tap positions. An existing grid on the same frame never changes.
+Accept a recovered grid only with evidence of at least 5, local agreement of at least 75% and a margin of at least 0.08 over nearby offsets. Always show this grid for review. The full frame supplies the contrast checks, light scores and tap positions.
+
+### Partial boards
+
+Fine-tune the original checkpoint for 3,200 steps with the same manifest, layout order and train/tune split. Prepare the RGB cache, poses and upright dimensions (`sizes.npy`) together. Keep the original `grid.pt` for the first pass. The [second model](../../../packages/shared/active-holds/src/partial-board-model.ts) uses `partial.pt` and shares the original contrast filters. In half of each training batch, [clip the photo](partial_views.py) before letterboxing, favouring missing columns over missing rows. Apply the same transform to coordinate labels and mask out new padding in both pixels and board membership. Bilinear interpolation at the crop edge can include a neighbouring source pixel.
+
+If placement fails or fewer than 70% of the local patches agree, the phone can try the second model on the original input. A successful distant-board retry takes priority. Require at least 24 predicted cells and a distributed kit. A partial-board recovery needs evidence of at least 5, agreement of at least 75% and a margin of at least 0.04. Replacing a weak original fit also requires a larger margin and over 15% improvement in the placement score. Always ask the climber to check a recovered grid.
+
+On Kilter Original a clipped view can line up on a repeated pattern. For a well-supported but ambiguous grid, compare the installed hold shapes up to two rows and columns away, including staggered offsets. Only move the grid when one offset has a distinct peak and the translated plane passes a fresh check. Show the correction for review.
+
+Measure cropped views and the untouched source set separately. Generate the crops after splitting, keep each original in its own partition, and report missed placements and empty searches in both denominators. Crops and originals are paired observations.
 
 ## Evaluate a candidate
 

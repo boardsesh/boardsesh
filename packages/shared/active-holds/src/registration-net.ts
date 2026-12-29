@@ -7,6 +7,7 @@ export const SIDE = 192;
 const CHANNELS = 3;
 
 let network: Convolution[] | undefined;
+let partialNetwork: Convolution[] | undefined;
 
 export function lightPanelWeights() {
   return new Int8Array(bytes(homewallContrast).buffer);
@@ -20,9 +21,11 @@ export function registrationProfile(scope: string) {
   return { index, coefficients: new Int8Array(bytes(contrast[index]).buffer) };
 }
 
+type Pause = () => Promise<void> | null;
+
 /** Average the upright RGB pixels into the same black square used for training.
  * Padding is part of the input, not a shift of the original frame. */
-function input({ width, height, data }: PixelImage) {
+export async function prepareBoard({ width, height, data }: PixelImage, pause: Pause) {
   const scale = SIDE / Math.max(width, height);
   const cols = Math.round(width * scale);
   const rows = Math.round(height * scale);
@@ -35,6 +38,12 @@ function input({ width, height, data }: PixelImage) {
   let previous = 0;
   let texture = 0;
   for (let y = 0; y < rows; y++) {
+    if (y % 8 === 0) {
+      const pending = pause();
+      if (pending) {
+        await pending;
+      }
+    }
     const firstY = Math.floor((y * height) / rows);
     const endY = Math.max(firstY + 1, Math.floor(((y + 1) * height) / rows));
     let out = ((top + y) * SIDE + left) * CHANNELS;
@@ -65,6 +74,7 @@ function input({ width, height, data }: PixelImage) {
   return texture < rows * cols * 0.025 ? null : { pixels, left, top, cols, rows };
 }
 
+type BoardInput = Awaited<ReturnType<typeof prepareBoard>>;
 export type Prediction = { x: number; y: number; u: number; v: number; weight: number };
 
 function coordinate(logits: Float32Array, index: number) {
@@ -80,19 +90,55 @@ function coordinate(logits: Float32Array, index: number) {
   return { position: weighted / sum / 24, certainty: peak / sum };
 }
 
-/** Regress a board coordinate (u,v) at each point (x,y) of the stride-eight
- * output. Both frame axes use the longer side as their unit. */
-export async function predictBoard(image: PixelImage, layout: number, pause: () => Promise<void> | null) {
-  const prepared = input(image);
+async function expandLayers(encoded: typeof layers, pause: Pause) {
+  const result: Convolution[] = [];
+  for (const layer of encoded) {
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    result.push(expand(layer));
+  }
+  return result;
+}
+
+export async function predictBoard(prepared: BoardInput, layout: number, pause: Pause) {
   if (!prepared) {
     return [];
   }
+  network ??= await expandLayers(layers, pause);
+  return predict(prepared, network, layout, pause);
+}
+
+/** Same board coordinates and layout order, trained with edges outside the frame. */
+export async function predictPartialBoard(prepared: BoardInput, layout: number, pause: Pause) {
+  if (!prepared) {
+    return [];
+  }
+  if (!partialNetwork) {
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    const partial = await import('./partial-board-model');
+    partialNetwork ??= await expandLayers(partial.layers, pause);
+  }
+  return predict(prepared, partialNetwork, layout, pause);
+}
+
+/** Regress a board coordinate (u,v) at each point (x,y) of the stride-eight
+ * output. Both frame axes use the longer side as their unit. */
+async function predict(
+  prepared: NonNullable<BoardInput>,
+  model: Convolution[],
+  layout: number,
+  pause: () => Promise<void> | null,
+) {
   const { pixels, left, top, rows, cols } = prepared;
-  network ??= layers.map(expand);
   let source: Volume = { pixels, side: SIDE, depth: CHANNELS };
-  for (let j = 0; j < network.length; j++) {
-    const last = j === network.length - 1;
-    const layer = network[j];
+  for (let j = 0; j < model.length; j++) {
+    const last = j === model.length - 1;
+    const layer = model[j];
     const side = source.side / layer.stride;
     const depth = layer.channels;
     const dest = { pixels: new Float32Array(side * side * depth), side, depth };

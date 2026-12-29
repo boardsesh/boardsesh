@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { initialPlane, plausible } from '../board-fit';
 import { alignmentMargin, refinePlane } from '../refine-plane';
 import { canSkipReview, locateBoard } from '../registration';
-import { predictBoard, registrationProfile, type Prediction } from '../registration-net';
+import {
+  predictBoard,
+  predictPartialBoard,
+  prepareBoard,
+  registrationProfile,
+  type Prediction,
+} from '../registration-net';
 
 const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const plane = [0.48, 0.08, 0.01, -0.05, 0.85, 0.11, -0.02, 0.34, 1];
@@ -88,8 +94,55 @@ describe('on-device weights', () => {
     expect(result).toBeNull();
   });
 
-  it('can interrupt a network pass and run a fresh one', async () => {
+  it('recovers the correct column when an edge is missing from the Kilter Original view', async () => {
     const image = pattern();
+    const kernel = registrationProfile('kilter-1')!.coefficients;
+    for (const sign of [-1, 1]) {
+      const width = 216;
+      const start = sign === 1 ? 0 : image.width - width;
+      const pixels = new Uint8ClampedArray(width * image.height * 4);
+      for (let row = 0; row < image.height; row++) {
+        const first = (row * image.width + start) * 4;
+        pixels.set(image.data.subarray(first, first + width * 4), row * width * 4);
+      }
+      const shift = (sign * 32 - start) / image.height;
+      const result = await refinePlane(
+        { ...image, width, data: pixels },
+        [1, 0, shift, 0, 1, 0, 0, 0, 1],
+        kernel,
+        pause,
+        'kilter-1',
+      );
+      expect(result).toMatchObject({ corrected: true });
+      expect(mapPoint(result.fit, 0.5, 0.5)[0]).toBeCloseTo(0.5 - start / image.height, 2);
+    }
+  });
+
+  it('can stop while sampling rows of a frame', async () => {
+    let checks = 0;
+    await expect(
+      prepareBoard(pattern(), () => {
+        if (++checks === 3) {
+          throw new Error('Stopped');
+        }
+        return null;
+      }),
+    ).rejects.toThrow('Stopped');
+  });
+
+  it('loads the quantised partial model and yields during prediction', async () => {
+    const image = await prepareBoard(pattern(), pause);
+    const layout = registrationProfile('kilter-1')!.index;
+    await expect(predictPartialBoard(image, layout, () => Promise.reject(new Error('Stopped')))).rejects.toThrow(
+      'Stopped',
+    );
+    const votes = await predictPartialBoard(image, layout, pause);
+    expect(votes.length).toBeGreaterThan(0);
+    expect(votes.every(({ u, v, weight }) => [u, v, weight].every(Number.isFinite))).toBe(true);
+  });
+
+  it('can interrupt a network pass and run a fresh one', async () => {
+    const image = await prepareBoard(pattern(), pause);
     const layout = registrationProfile('kilter-1')!.index;
     let count = 0;
     await expect(

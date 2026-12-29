@@ -26,13 +26,14 @@ export async function locateBoard(
   pause: () => Promise<void> | null,
   installed: readonly [number, number][],
 ) {
-  const { registrationProfile, predictBoard, lightPanelWeights, SIDE } = await import('./registration-net');
+  const { registrationProfile, prepareBoard, predictBoard, predictPartialBoard, lightPanelWeights, SIDE } =
+    await import('./registration-net');
   const profile = registrationProfile(scope);
   if (!profile) {
     return undefined;
   }
   const weights = installedRegions(profile.coefficients, installed);
-  async function fit(votes: Prediction[], closer: boolean) {
+  async function fit(votes: Prediction[], source: 'original' | 'closer' | 'partial') {
     const coarse = initialPlane(votes);
     if (!coarse) {
       return null;
@@ -51,30 +52,51 @@ export async function locateBoard(
       return null;
     }
     const agreement = fine.support / fine.total;
-    // Reject weak or ambiguous recoveries. Even a clear match from the
-    // smaller view needs a human check before the app can use the grid.
-    if (closer && (fine.evidence < 5 || agreement < 0.75 || fine.margin < 0.08)) {
+    // Every recovery needs a human check. A partial wall has fewer
+    // positions to distinguish it from the same grid one column over.
+    const minimumMargin = source === 'partial' ? 0.04 : 0.08;
+    if (source !== 'original' && (fine.evidence < 5 || agreement < 0.75 || fine.margin < minimumMargin)) {
       return null;
     }
     const confident =
-      !closer &&
+      source === 'original' &&
+      !('corrected' in fine) &&
       canSkipReview(scope, coarse.support, fine.evidence, agreement, fine.margin) &&
       (fine === standard || confirmsHomewallBolts(image, fine.fit, installed));
     const score = Math.min(1, fine.evidence / 60) * agreement;
-    return { fit: fine.fit, confident, score };
+    return { fit: fine.fit, confident, score, margin: fine.margin, agreement };
   }
 
-  const votes = await predictBoard(image, profile.index, pause);
-  const original = await fit(votes, false);
-  if (original || !spansBoard(installed.filter(onPanel).map(([u, v]) => ({ u, v })))) {
+  // Reuse only within this frame. Neither model retains the climber's pixels.
+  const prepared = await prepareBoard(image, pause);
+  const votes = await predictBoard(prepared, profile.index, pause);
+  const original = await fit(votes, 'original');
+  if (original && (original.agreement >= 0.7 || original.confident)) {
     return original;
   }
-  const crop = await boardCrop(image, votes, SIDE, pause);
-  if (!crop) {
-    return null;
+  if (!spansBoard(installed.filter(onPanel).map(([u, v]) => ({ u, v })))) {
+    return original;
   }
-  const closer = await predictBoard(crop.image, profile.index, pause);
-  return fit(crop.originalPositions(closer), true);
+  if (!original) {
+    const crop = await boardCrop(image, votes, SIDE, pause);
+    if (crop) {
+      const closer = await predictBoard(await prepareBoard(crop.image, pause), profile.index, pause);
+      const recovered = await fit(crop.originalPositions(closer), 'closer');
+      if (recovered) {
+        return recovered;
+      }
+    }
+  }
+  // A clipped board still covers many of the network's 24 × 24 cells.
+  // Keep small, empty or textureless views out of this extra pass.
+  if (votes.length < 24) {
+    return original;
+  }
+  const partial = await fit(await predictPartialBoard(prepared, profile.index, pause), 'partial');
+  if (!partial || (original && (partial.margin <= original.margin || partial.score <= original.score * 1.15))) {
+    return original;
+  }
+  return partial;
 }
 
 function onPanel([u, v]: [number, number]) {

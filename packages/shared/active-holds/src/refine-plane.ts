@@ -166,27 +166,67 @@ export function alignmentMargin(pixels: Float32Array, weights: Int8Array, scope:
   if (!moon) {
     offsets.push(4 + 4 * WIDTH, 4 - 4 * WIDTH, -4 + 4 * WIDTH, -4 - 4 * WIDTH);
   }
-  const scores = offsets.map((offset) => {
-    let sum = 0;
-    let energy = 1;
-    let norm = 1;
-    let pos = 0;
-    for (let y = MARGIN + 1; y < MARGIN + SIDE; y += 2) {
-      let at = y * WIDTH + MARGIN + 1 + offset;
-      for (let x = 0; x < STRIDE; x++, at += 2) {
-        const weight = weights[pos++];
-        if (!weight) {
-          continue;
-        }
-        const sample = pixels[at];
-        sum += sample * weight;
-        norm += weight * weight;
-        energy += sample * sample;
+  const scores = offsets.map((offset) => correlation(pixels, weights, offset));
+  return scores[0] - Math.max(...scores.slice(1));
+}
+
+function correlation(pixels: Float32Array, weights: Int8Array, offset: number) {
+  let sum = 0;
+  let energy = 1;
+  let norm = 1;
+  let pos = 0;
+  for (let y = MARGIN + 1; y < MARGIN + SIDE; y += 2) {
+    let at = y * WIDTH + MARGIN + 1 + offset;
+    for (let x = 0; x < STRIDE; x++, at += 2) {
+      const weight = weights[pos++];
+      if (!weight) {
+        continue;
+      }
+      const sample = pixels[at];
+      sum += sample * weight;
+      norm += weight * weight;
+      energy += sample * sample;
+    }
+  }
+  return sum / Math.sqrt(energy * norm);
+}
+
+// A cropped Kilter Original can line up on the wrong set of bolts. Compare
+// the hold shapes across the visible panel up to two rows/columns away.
+async function strongerPattern(
+  pixels: Float32Array,
+  weights: Int8Array,
+  fit: Homography,
+  pause: () => Promise<void> | null,
+) {
+  let best = correlation(pixels, weights, 0);
+  let second = -Infinity;
+  let across = 0;
+  let down = 0;
+  for (let y = -MARGIN; y <= MARGIN; y += 4) {
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    for (let x = -MARGIN; x <= MARGIN; x += 4) {
+      if ((x === 0 && y === 0) || (x + y) % 8 !== 0) {
+        continue;
+      }
+      const score = correlation(pixels, weights, y * WIDTH + x);
+      if (score > best) {
+        second = best;
+        best = score;
+        across = x;
+        down = y;
+      } else {
+        second = Math.max(second, score);
       }
     }
-    return sum / Math.sqrt(energy * norm);
-  });
-  return scores[0] - Math.max(...scores.slice(1));
+  }
+  if ((!across && !down) || best < 0.4 || best - second < 0.08) {
+    return null;
+  }
+  return multiply(fit, [1, 0, across / SIDE, 0, 1, down / SIDE, 0, 0, 1]);
 }
 
 /** The network places the plane roughly. Find small displacements in rectified
@@ -222,10 +262,32 @@ export async function refinePlane(
   if (pending) {
     await pending;
   }
+  async function assess(plane: Homography, pixels: Float32Array) {
+    const final = await shifts(pixels, weights, 2, pause);
+    const margin = alignmentMargin(pixels, weights, scope);
+    const support = final.filter(({ x, y, u, v }) => Math.hypot(u - x, v - y) < 1.7 / SIDE);
+    const evidence = support.reduce((sum, match) => sum + match.weight ** 0.4, 0);
+    return { fit: plane, evidence, margin, support: support.length, total: final.length, spread: spansBoard(support) };
+  }
   const pixels = rectify(image, fit);
-  const final = await shifts(pixels, weights, 2, pause);
-  const margin = alignmentMargin(pixels, weights, scope);
-  const support = final.filter(({ x, y, u, v }) => Math.hypot(u - x, v - y) < 1.7 / SIDE);
-  const evidence = support.reduce((sum, match) => sum + match.weight ** 0.4, 0);
-  return { fit, evidence, margin, support: support.length, total: final.length, spread: spansBoard(support) };
+  const original = await assess(fit, pixels);
+  if (scope === 'kilter-1' && original.margin < 0.12 && original.evidence >= 12 && original.spread) {
+    const alternative = await strongerPattern(pixels, weights, fit, pause);
+    if (alternative && plausible(alternative)) {
+      const pending = pause();
+      if (pending) {
+        await pending;
+      }
+      const shifted = await assess(alternative, rectify(image, alternative));
+      if (
+        shifted.spread &&
+        shifted.evidence >= 12 &&
+        shifted.support >= shifted.total * 0.9 &&
+        shifted.margin >= 0.12
+      ) {
+        return { ...shifted, corrected: true };
+      }
+    }
+  }
+  return original;
 }

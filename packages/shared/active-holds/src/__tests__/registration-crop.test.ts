@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refinePlane } from '../refine-plane';
 import { locateBoard } from '../registration';
 import { boardCrop } from '../registration-crop';
-import { predictBoard, SIDE, type Prediction } from '../registration-net';
+import { predictBoard, predictPartialBoard, prepareBoard, SIDE, type Prediction } from '../registration-net';
 
 vi.mock('../registration-net', async (load) => ({
   ...(await load<typeof import('../registration-net')>()),
+  prepareBoard: vi.fn(async (image) => image),
   predictBoard: vi.fn(),
+  predictPartialBoard: vi.fn(),
 }));
 vi.mock('../refine-plane', () => ({ refinePlane: vi.fn() }));
 
@@ -62,12 +64,15 @@ describe('focusing the registration network', () => {
 });
 
 const prediction = vi.mocked(predictBoard);
+const partial = vi.mocked(predictPartialBoard);
 const refine = vi.mocked(refinePlane);
 const evidence = { evidence: 20, margin: 0.3, total: 24, support: 24, spread: true };
 
-describe('one retry per unaligned image', () => {
+describe('recovering a missing or uncertain grid', () => {
   beforeEach(() => {
+    vi.mocked(prepareBoard).mockClear();
     prediction.mockReset().mockResolvedValue(closeVotes);
+    partial.mockReset().mockResolvedValue([]);
     refine.mockReset().mockImplementation(async (_, fit) => ({ ...evidence, fit }));
   });
 
@@ -76,6 +81,7 @@ describe('one retry per unaligned image', () => {
     const result = await locateBoard(image, 'kilter-8', pause, installed);
     expect(result?.confident).toBe(false);
     expect(prediction).toHaveBeenCalledTimes(2);
+    expect(partial).not.toHaveBeenCalled();
     expect(prediction.mock.calls[1][0]).toMatchObject({ width: SIDE, height: SIDE });
     expect(refine.mock.calls[0][0]).toBe(image);
     for (const { x, y, u, v } of closeVotes) {
@@ -89,6 +95,52 @@ describe('one retry per unaligned image', () => {
     refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, margin: 0.03, fit }));
     expect((await locateBoard(image, 'kilter-1', pause, installed))?.confident).toBe(false);
     expect(prediction).toHaveBeenCalledOnce();
+    expect(partial).not.toHaveBeenCalled();
+  });
+
+  it('checks the full original image for a clipped board after a failed zoom', async () => {
+    prediction.mockResolvedValueOnce(closeVotes).mockResolvedValueOnce([]);
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, spread: false, fit }));
+    partial.mockResolvedValueOnce(closeVotes);
+    const result = await locateBoard(image, 'kilter-1', pause, installed);
+    expect(prepareBoard).toHaveBeenCalledTimes(2);
+    expect(partial.mock.calls[0][0]).toBe(prediction.mock.calls[0][0]);
+    expect(partial).toHaveBeenCalledWith(image, 0, pause);
+    expect(result?.confident).toBe(false);
+    expect(mapPoint(result!.fit, 0.5, 0.5)[0]).toBeCloseTo(0.5);
+  });
+
+  it('does not replace a weak fit without a distinct, well-supported improvement', async () => {
+    const weak = { ...evidence, support: 16, margin: 0.05 };
+    for (const fallback of [
+      { evidence: 4.99 },
+      { evidence: 15 },
+      { margin: 0.05 },
+      { support: 17 },
+      { spread: false },
+    ]) {
+      partial.mockResolvedValueOnce(closeVotes);
+      refine.mockImplementationOnce(async (_, fit) => ({ ...weak, fit }));
+      refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, ...fallback }));
+      expect((await locateBoard(image, 'kilter-1', pause, installed))?.score).toBeCloseTo((20 / 60) * (16 / 24));
+    }
+    expect(partial).toHaveBeenCalledTimes(5);
+  });
+
+  it('uses a better clipped view for review and propagates cancellation', async () => {
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, support: 16, margin: 0.02 }));
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit }));
+    partial.mockResolvedValueOnce(closeVotes);
+    expect(await locateBoard(image, 'kilter-1', pause, installed)).toMatchObject({ confident: false, score: 20 / 60 });
+    partial.mockRejectedValueOnce(new Error('Stopped'));
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, support: 16, margin: 0.02 }));
+    await expect(locateBoard(image, 'kilter-1', pause, installed)).rejects.toThrow('Stopped');
+  });
+
+  it('never skips review after correcting a repeated column pattern', async () => {
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, corrected: true }));
+    expect((await locateBoard(image, 'kilter-1', pause, installed))?.confident).toBe(false);
+    expect(partial).not.toHaveBeenCalled();
   });
 
   it('does not retry when only extensions would make the kit span the panel', async () => {
@@ -101,6 +153,7 @@ describe('one retry per unaligned image', () => {
     ];
     expect(await locateBoard(image, 'kilter-1', pause, [...installed.slice(0, 9), ...extensions])).toBeNull();
     expect(prediction).toHaveBeenCalledOnce();
+    expect(partial).not.toHaveBeenCalled();
   });
 
   it('can retry a rejected first fit but rejects ambiguous, weak or scattered recoveries', async () => {
