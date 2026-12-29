@@ -23,11 +23,11 @@ internal object JsTimers {
     class Held(val context: WeakReference<ReactContext>, val task: Int)
 
     /** Main thread only: `HeadlessJsTaskContext.startTask` asserts it. Null when JavaScript isn't there. */
-    fun hold(context: ReactContext): Held? {
+    fun hold(context: ReactContext, key: String = TASK_KEY): Held? {
         if (!context.hasActiveReactInstance()) return null
         return try {
-            // Allowed in the foreground: both start while the app is on screen.
-            val config = HeadlessJsTaskConfig(TASK_KEY, Arguments.createMap(), 0, true)
+            // Jobs and services can start while the app is on screen.
+            val config = HeadlessJsTaskConfig(key, Arguments.createMap(), 0, true)
             Held(WeakReference(context), HeadlessJsTaskContext.getInstance(context).startTask(config))
         } catch (error: RuntimeException) {
             Log.w(TAG, "JavaScript's timers are not held: ${error.javaClass.simpleName}")

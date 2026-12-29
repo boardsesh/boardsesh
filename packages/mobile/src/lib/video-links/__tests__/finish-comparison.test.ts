@@ -131,3 +131,11 @@ it('rejects partial, mixed, misaligned or missing processor evidence', () => {
   policy.openedMs++;
   expect(compareBackground(first, other)).toBeUndefined();
 });
+
+it('compares Android CPU checks only with the same model in the background', () => {
+  const android = run('androidCpu', 0.9, 0.3);
+  expect(foregroundBaseline(android)).toBe(true);
+  expect(compareBackground(android, android)).toContain('MoveNet CPU');
+  expect(compareBackground(android, run('cpu', 0.9, 0.3))).toBeUndefined();
+  expect(compareBackground(run('automatic', 0.9, 0.3), android)).toBeUndefined();
+});

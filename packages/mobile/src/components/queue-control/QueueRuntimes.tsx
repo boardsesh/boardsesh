@@ -62,7 +62,7 @@ export function QueueRuntimes() {
       <ArchiveRuntime />
       {/* Video imports as one pipeline (#9565). */}
       <ImportPipelineRuntime />
-      {/* The check of how videos end goes on with the phone locked, iOS 26 (one card with posting). */}
+      {/* Keep user-started checks running on supported phones, even when locked. */}
       <KeepScanRunning />
       <ReviewWallCache />
     </>

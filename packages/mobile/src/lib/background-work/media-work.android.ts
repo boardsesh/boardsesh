@@ -1,0 +1,82 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import { AppRegistry } from 'react-native';
+import type { NativeWork } from './share-work';
+
+type MediaScan = {
+  isAvailable(): boolean;
+  begin(id: number, title: string, line: string, channel: string | null): Promise<boolean>;
+  update(id: number, title: string, line: string, fraction: number): void;
+  end(id: number): void;
+  addListener(event: 'onScanExpired', listener: (event: { id: number }) => void): { remove(): void };
+};
+
+const service = requireOptionalNativeModule<MediaScan>('BoardseshMediaScan');
+let sequence = 0;
+let current: number | null = null;
+const timers = new Set<() => void>();
+
+function finished() {
+  current = null;
+  timers.forEach((release) => release());
+  timers.clear();
+}
+
+if (service) {
+  AppRegistry.registerHeadlessTask(
+    'BoardseshScanTimers',
+    () => () =>
+      new Promise<void>((resolve) => {
+        if (current === null) {
+          resolve();
+        } else {
+          timers.add(resolve);
+        }
+      }),
+  );
+}
+
+// A local scan can run offline, even while a network transfer is waiting for Wi-Fi.
+export const mediaWork: NativeWork = {
+  isAvailable: () => service?.isAvailable() ?? false,
+  async begin({ title, subtitle, channel }) {
+    if (!service || current !== null) {
+      return false;
+    }
+    const id = ++sequence;
+    current = id;
+    try {
+      if ((await service.begin(id, title, subtitle, channel ?? null)) && current === id) {
+        return true;
+      }
+    } catch {
+      // The review can still run while the app is in front.
+    }
+    if (current === id) {
+      finished();
+    }
+    return false;
+  },
+  update({ title, subtitle, fraction }) {
+    if (current !== null && title && subtitle) {
+      service?.update(current, title, subtitle, fraction);
+    }
+  },
+  end() {
+    if (current !== null) {
+      service?.end(current);
+    }
+    finished();
+  },
+  onExpired(listener) {
+    const subscription = service?.addListener('onScanExpired', ({ id }) => {
+      if (id === current) {
+        finished();
+        listener('system');
+      }
+    });
+    return () => subscription?.remove();
+  },
+  // Only the data transfer job has an action button and state to flush on expiry.
+  onAction: () => () => {},
+  onExpiring: () => () => {},
+};

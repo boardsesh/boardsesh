@@ -6,16 +6,18 @@ import {
   type VideoLink,
 } from '../../../../modules/video-intake/src/library-contract';
 import { summarizeFinishes } from '../finish-summary';
-import { canMeasureFinishes, measureFinishes, pickFinishBatch } from '../measure-finishes';
+import { canMeasureFinishes, measureFinishes, pickFinishBatch, retainFinishLinks } from '../measure-finishes';
 
 const scanner = vi.hoisted(() => ({
   readFinishMemory: vi.fn(),
   endingNeedsCooling: vi.fn(() => false),
   reserveEnding: vi.fn(() => 'reservation'),
   cancelEnding: vi.fn(),
-  reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
+  reviewOpenEnding: vi.fn<() => Promise<EndingReading & { device?: number }>>(),
 }));
 const photos = vi.hoisted(() => ({
+  held: vi.fn(),
+  forget: vi.fn(),
   access: vi.fn(),
   ask: vi.fn(),
   link: vi.fn(),
@@ -399,4 +401,20 @@ it('omits battery estimates across charger changes or missing readings', async (
   });
   expect((await run()).batteryDrop).toBeUndefined();
   expect(remove).toHaveBeenCalledTimes(2);
+});
+
+it('releases only discarded tester grants, then the selection on close', async () => {
+  photos.held.mockResolvedValueOnce([one.link, two.link]).mockResolvedValueOnce([one.link]);
+  await retainFinishLinks({ requested: 1, videos: [one] });
+  expect(photos.forget).toHaveBeenCalledWith('finish-timings', [two.link]);
+  await retainFinishLinks();
+  expect(photos.forget).toHaveBeenLastCalledWith('finish-timings', [one.link]);
+});
+
+it('uses the specific Android scan handle instead of its shared playback URI', async () => {
+  photos.open.mockImplementation(() => ({ opened: Promise.resolve({ ...movie, scanHandle: 'own-opening' }), release }));
+  scanner.reviewOpenEnding.mockResolvedValue({ device: 3 });
+  const measurement = await run();
+  expect(scanner.reviewOpenEnding).toHaveBeenCalledWith('reservation', 'own-opening');
+  expect(measurement.samples[0].policy?.device).toBe('androidCpu');
 });

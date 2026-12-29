@@ -1,13 +1,13 @@
 import { AppState } from 'react-native';
 import { scanFraction } from '../attempts/keep-scan-running';
-import { sharedWork } from '../background-work/shared-work';
+import { scanTasks } from '../background-work/shared-work';
 import { compareBackground, foregroundBaseline } from './finish-comparison';
 import { describeSkips } from './finish-skips';
 import type { FinishMeasurement } from './finish-summary';
 import { type FinishBatch, measureFinishes } from './measure-finishes';
 
 // A separate place on the shared card. Ending a test must never end a scan or an upload.
-const testWork = sharedWork.source('finish-comparison');
+const testWork = scanTasks.source('finish-comparison');
 // Expiry can clear the card while Photos or Vision is still unwinding on a previous tester screen.
 let comparing = false;
 const title = 'Comparing finish checks';

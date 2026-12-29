@@ -6,11 +6,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.system.ErrnoException
 import android.system.OsConstants
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.Executors
 
@@ -18,6 +20,7 @@ private const val OPEN_ATTEMPT_TREE = 27917
 
 class AttemptStorageModule : Module() {
     private val tree = AttemptTree()
+    private val scanner = EndingScanner()
     private val transfers = Executors.newSingleThreadExecutor()
     private val local = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -25,6 +28,34 @@ class AttemptStorageModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("BoardseshAttemptStorage")
+
+        // Opt-in tester diagnostics only. Sample this process's resident bytes and lifetime high-water mark.
+        Function("readFinishMemory") {
+            runCatching {
+                val totals = mutableMapOf<String, Double>()
+                File("/proc/self/status").forEachLine { line ->
+                    val key = when {
+                        line.startsWith("VmRSS:") -> "currentBytes"
+                        line.startsWith("VmHWM:") -> "lifetimePeakBytes"
+                        else -> return@forEachLine
+                    }
+                    totals[key] = line.substringAfter(':').trim().substringBefore(' ').toDouble() * 1024
+                }
+                totals.takeIf { "currentBytes" in it }
+            }.getOrNull()
+        }
+        Function("endingNeedsCooling") { heat(appContext.reactContext) >= PowerManager.THERMAL_STATUS_CRITICAL }
+        Function("reserveEnding") { scanner.reserve() }
+        Function("cancelEnding") { token: String -> scanner.cancel(token) }
+        AsyncFunction("reviewTurns") { token: String, owner: String, id: String, opening: String?, promise: Promise ->
+            review(token, promise, owner, id, opening, turns = true)
+        }
+        AsyncFunction("reviewEnding") { token: String, owner: String, id: String, promise: Promise ->
+            review(token, promise, owner, id)
+        }
+        AsyncFunction("reviewOpenEnding") { token: String, opening: String, promise: Promise ->
+            review(token, promise, opening = opening)
+        }
 
         AsyncFunction("directory") { owner: String, promise: Promise ->
             perform(owner, promise, deviceOnly = true) { files, _ ->
@@ -107,6 +138,7 @@ class AttemptStorageModule : Module() {
         }
 
         OnDestroy {
+            scanner.close()
             transfers.shutdownNow()
             local.shutdownNow()
             main.post {
@@ -114,6 +146,16 @@ class AttemptStorageModule : Module() {
                 selection = null
             }
             Unit
+        }
+    }
+
+    private fun review(
+        token: String, promise: Promise, owner: String? = null, id: String? = null,
+        opening: String? = null, turns: Boolean = false,
+    ) {
+        val context = appContext.reactContext?.applicationContext
+        scanner.start(token, { heat(context) }, { promise.resolve(it) }) { scan ->
+            scan.read(context ?: throw ScanInterrupted(), owner, id, opening, turns)
         }
     }
 

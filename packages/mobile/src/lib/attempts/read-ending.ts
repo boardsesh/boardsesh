@@ -7,9 +7,9 @@ import { whileScanRests } from './scan-rests';
 import { turnBreaks, type TurnResult } from './turns';
 import type { Archive } from './use-archive';
 
-/** The processor a video was read on (`PoseCompute.swift`), in the order of the native codes. */
-export type ReadDevice = 'automatic' | 'cpu' | 'neuralEngine';
-const DEVICES: readonly ReadDevice[] = ['automatic', 'cpu', 'neuralEngine'];
+/** The processor a video was read on (iOS Vision or Android MoveNet), in the order of the native codes. */
+export type ReadDevice = 'automatic' | 'cpu' | 'neuralEngine' | 'androidCpu';
+const DEVICES: readonly ReadDevice[] = ['automatic', 'cpu', 'neuralEngine', 'androidCpu'];
 /**
  * What the native side says beside a reading. `movedAway`: the read started in front and the app went to the
  * background before it was done, so native stopped it and kept nothing of it.
@@ -84,7 +84,7 @@ async function readPhotos<T>(
     if (durationMs === undefined) {
       return 'duration' as const;
     }
-    const raw = await read(video.uri, video.durationMs);
+    const raw = await read(video.scanHandle ?? video.uri, video.durationMs);
     if (!raw || signal.aborted || !archive.current()) {
       return undefined;
     }

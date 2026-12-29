@@ -12,11 +12,9 @@ import { scanNoticeWords } from './scan-notice-words';
 const isScanning = () => scanRun.now() !== null;
 
 /**
- * Asks the system to keep the app running while the iPhone checks how the climber's videos end, so the check carries
- * on with the phone locked, and says when it is done if they are not in the app by then. iOS 26 and later only:
- * Android has no such check. The phone also stays awake while it runs, whatever screen is open: before iOS 26 a phone
- * that locks itself pauses the check. With the `long-tasks` flag off it only runs while its review is in front.
- * With it on, `BackgroundPolicy` asks the system and says when it is done, and `KeepTasksAwake` keeps the phone awake.
+ * Android scans use a local foreground service independent of network transfers, even when an import owns the
+ * long-task row. With long tasks enabled, iOS shares a card through BackgroundPolicy and KeepTasksAwake handles
+ * the screen on both platforms.
  */
 export function KeepScanRunning() {
   const isAtWork = useSyncExternalStore(scanRun.subscribe, isScanning, isScanning);
@@ -24,12 +22,19 @@ export function KeepScanRunning() {
   const { t } = useTranslation('video');
   const say = useRef(t);
   say.current = t;
+  const { t: tCommon } = useTranslation('common');
+  const channel = useRef(tCommon);
+  channel.current = tCommon;
   useEffect(() => {
-    if (Platform.OS !== 'ios' || isLongTasksOn()) {
+    if (Platform.OS !== 'android' && isLongTasksOn()) {
       return;
     }
     return keepScanRunning({
       work: scanWork,
+      channel: () => {
+        const tCommon = channel.current;
+        return tCommon('backgroundWork.channel');
+      },
       scan: scanRun,
       app: {
         isFront: () => AppState.currentState === 'active',

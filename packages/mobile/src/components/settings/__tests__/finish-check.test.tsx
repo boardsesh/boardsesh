@@ -72,6 +72,7 @@ vi.mock('../../../lib/video-links/use-link-timings', () => ({
 }));
 vi.mock('../../../lib/video-links/measure-finishes', () => ({
   pickFinishBatch: phone.pick,
+  retainFinishLinks: vi.fn(),
   measureFinishes: phone.measure,
   canMeasureFinishes: () => phone.available,
 }));
@@ -140,16 +141,18 @@ afterEach(() => {
   expect(phone.changes.size).toBe(0);
 });
 
-it('keeps the entry off non-tester deep links, Android and incompatible binaries', () => {
+it('keeps the entry off non-tester deep links and incompatible binaries on both platforms', () => {
   phone.tester = false;
   const { rerender } = render(<VideoLinksScreen />);
   expect(screen.getByText('Redirected')).toBeTruthy();
   phone.tester = true;
   phone.platform.OS = 'android';
   rerender(<VideoLinksScreen />);
+  expect(screen.getByText('Time finish checks')).toBeTruthy();
+  phone.available = false;
+  rerender(<VideoLinksScreen />);
   expect(screen.queryByText('Time finish checks')).toBeNull();
   phone.platform.OS = 'ios';
-  phone.available = false;
   rerender(<VideoLinksScreen />);
   expect(screen.queryByText('Time finish checks')).toBeNull();
   expect(phone.pick).not.toHaveBeenCalled();

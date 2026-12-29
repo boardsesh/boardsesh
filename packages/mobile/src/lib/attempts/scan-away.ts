@@ -1,5 +1,5 @@
 // Whether the check of how videos end may go on, and how it goes on with the app in the background. In front it
-// always may. Behind only while the system keeps the app running for the check (`modules/background-work`, iOS 26),
+// always may. Behind only while the system keeps the app running for the check (`modules/background-work`),
 // which it does for a check that starts right after a tap (`keep-scan-running.ts`). Without that, leaving the app stops
 // the check, as it always did. The climber starts it again when they are back, and an import goes on by itself.
 
@@ -9,7 +9,7 @@ import { scanWork } from '../background-work/shared-work';
 export type AwayIO = {
   /** On the screen, or under the phone's own sheet. */
   isActive: () => boolean;
-  /** In another app or locked. The native side reads on another processor there (`PoseCompute.swift`). */
+  /** In another app or locked. iOS can use another processor there (`PoseCompute.swift`). */
   isBackground: () => boolean;
   /** The system keeps the app running. */
   isKeptRunning: () => boolean;

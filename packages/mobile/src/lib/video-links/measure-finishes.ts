@@ -28,12 +28,34 @@ export function canMeasureFinishes() {
   );
 }
 
-// iOS only. Pick a new set in memory rather than reusing the linked-video tester's saved list.
+// This test never reuses the linked-video tester's saved list.
 export type FinishBatch = {
   requested: number;
   videos: Pick<LinkedVideo, 'link' | 'version'>[];
   skipCounts?: SkipCounts;
 };
+
+// Android persists grants by holder. Queue releases behind in-flight links, also when leaving the
+// screen during a pick. A subsequent screen's pick waits for the old holder to give back its grants.
+let grants = Promise.resolve();
+
+export function retainFinishLinks(batch?: FinishBatch) {
+  const keep = new Set(batch?.videos.map(({ link }) => link));
+  grants = grants
+    .then(async () => {
+      if (!videoLibrary) {
+        return;
+      }
+      const unused = (await videoLibrary.held(holder)).filter((link) => !keep.has(link));
+      if (unused.length) {
+        await videoLibrary.forget(holder, unused);
+      }
+    })
+    .catch(() => {
+      // The next visit also cleans up links left by an interrupted test.
+    });
+  return grants;
+}
 
 export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch | 'access' | null> {
   if (!videoLibrary || !videoIntake || signal.aborted) {
@@ -59,7 +81,13 @@ export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch 
     if (signal.aborted || !requested || requested > limit) {
       return null;
     }
-    const linked = await videoLibrary.link(pick.job, holder);
+    const library = videoLibrary;
+    const linking = grants.then(() => (signal.aborted ? [] : library.link(pick.job, holder)));
+    grants = linking.then(
+      () => undefined,
+      () => undefined,
+    );
+    const linked = await linking;
     const videos: FinishBatch['videos'] = [];
     const skipCounts: SkipCounts = {};
     const taken = new Set<VideoLink>();
@@ -89,7 +117,7 @@ export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch 
     }
     return signal.aborted ? null : { requested, videos, skipCounts };
   } finally {
-    // iOS keeps no persistent holder. This only releases the picker's own job.
+    // This only releases the picker's own job.
     await videoIntake.release(pick.job);
   }
 }
@@ -161,7 +189,7 @@ async function timeVideo(
     let device: ReadDevice | undefined;
     const raw = await withEndingReservation(
       signal,
-      (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri),
+      (token) => attemptStorage!.reviewOpenEnding!(token, movie.scanHandle ?? movie.uri),
       (side) => {
         if (!side.movedAway) {
           device = side.device;
