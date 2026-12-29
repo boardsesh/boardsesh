@@ -89,23 +89,47 @@ export function isBackgrounded(): boolean {
  *
  * Synchronous, listeners included: when a system task expires, every guard reads
  * "stop" by the time this returns.
+ *
+ * Set one with the app ALREADY in the background only once the system task is
+ * confirmed running: it lets a cycle that was tearing down carry on.
+ *
+ * The caller releases it on every way out: completion, expiry, service timeout,
+ * sign-out, board removal. Sign-out also clears it here, as a backstop.
+ *
+ * Keys come from `offlineBoardKeyForBoard`. Any other shape matches no board.
  */
 export function setBackgroundHold(scopeKeys: ReadonlySet<string> | null): void {
+  if (replaceHold(scopeKeys)) {
+    notifyTeardown();
+  }
+}
+
+/**
+ * Sign-out's teardown: one notice, and no hold left behind. A release the caller
+ * missed must not leave the engine writing in the background with no system task.
+ */
+export function endHoldForSignOut(): void {
+  replaceHold(null);
+  notifyTeardown();
+}
+
+/** Returns whether a board lost its hold with the app in the background, which is a teardown. */
+function replaceHold(scopeKeys: ReadonlySet<string> | null): boolean {
   const previous = heldScopeKeys;
   // A copy: a caller editing its own set must not change the hold unannounced.
   heldScopeKeys = scopeKeys && scopeKeys.size > 0 ? new Set(scopeKeys) : null;
   if (!isAppBackgrounded || !previous) {
-    return;
+    return false;
   }
   const dropped = [...previous].filter((scopeKey) => !heldScopeKeys?.has(scopeKey));
   if (dropped.length === 0) {
-    return;
+    return false;
   }
   markCoverageEnded(dropped);
   for (const scopeKey of dropped) {
     holdExpiredAt.set(scopeKey, holdClock);
   }
-  notifyTeardown();
+  return true;
 }
 
 /**

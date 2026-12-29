@@ -524,12 +524,27 @@ SQLite statement dispatched as that happens crashes in expo-sqlite (Sentry BOARD
 the suspension, not the background. While an OS task keeps the process running, a download can go on.
 
 A **background hold** (`packages/shared/offline-sync/src/mutation-queue/background-guard.ts`) names the boards
-that may. Mobile sets it with `holdDownloadsInBackground(scopeKeys)` and ends it with `releaseBackgroundHold()`
+that may. Mobile sets it with `holdDownloadsInBackground(boards)` and ends it with `releaseBackgroundHold()`
 (`packages/mobile/src/offline/background-hold.ts`). **Nothing calls them yet**, so today every download still
 pauses in the background.
 
 **Who may set one.** Only a download a person started, and only while the system task that keeps the process
 alive is running for it. Never automatic sync, a refresh, or a board that downloads because a setting says so.
+
+**When.** Set it before the app leaves the foreground if you can. With the app already in the background, set it
+only once the system task is confirmed running: it lets a cycle that was tearing down carry on, and with no task
+behind it that is the suspension crash again.
+
+**Who releases it.** The caller, on every way out: completion, expiry, service timeout, sign-out and board
+removal. `setSigningOut(true)` also clears it, so a missed release cannot outlive the account. Nothing clears it
+for the other exits.
+
+**Pass boards, not keys.** `holdDownloadsInBackground` builds each key with `offlineBoardKeyForBoard`, the same
+encoding `syncEnabledBoards` holds. A key of another shape would match no board, and the download would pause
+with nothing to say why.
+
+**The cycle's global phases run too.** Under a hold, deletions and the user-table pulls also run in the
+background, for the whole account and not just the held board. That is by design: it is how deletes converge.
 
 What runs under a hold, with the app in the background:
 

@@ -11,7 +11,7 @@ import {
   shouldYield,
   wasHeldInBackground,
 } from '../background-guard';
-import { drainMutationQueue } from '../drainer';
+import { drainMutationQueue, setSigningOut } from '../drainer';
 import type { OfflineDatabase, QueryInvalidator } from '../../database';
 
 const HELD = 'kilter:1:5';
@@ -78,6 +78,34 @@ describe('teardown notices', () => {
     setBackgroundHold(new Set([HELD]));
     setBackgroundHold(new Set([HELD, OTHER]));
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('sign-out', () => {
+  afterEach(() => setSigningOut(false));
+
+  it('ends a hold nobody released', () => {
+    setBackgroundHold(new Set([HELD]));
+    const listener = vi.fn();
+    onTeardown(listener);
+
+    setSigningOut(true);
+    expect(listener).toHaveBeenCalledOnce();
+
+    setSigningOut(false);
+    setBackgrounded(true);
+    expect([shouldYield(), shouldYield(HELD)]).toEqual([true, true]);
+  });
+
+  it('ends it in the background with one notice, after the guards read "stop"', () => {
+    setBackgroundHold(new Set([HELD]));
+    setBackgrounded(true);
+    const seen: boolean[] = [];
+    onTeardown(() => seen.push(shouldYield(HELD)));
+
+    setSigningOut(true);
+
+    expect(seen).toEqual([true]);
   });
 });
 

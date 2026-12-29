@@ -7,11 +7,22 @@
 // ("Background hold").
 //
 // Nothing calls this yet, so the engine stops in the background as it always has.
-import { setBackgroundHold } from '@boardsesh/offline-sync';
+import { offlineBoardKeyForBoard, setBackgroundHold, type OfflineBoardLike } from '@boardsesh/offline-sync';
 
-/** Hold these boards ("boardType:layoutId:sizeId"). Replaces the previous hold; an empty list releases it. */
-export function holdDownloadsInBackground(scopeKeys: Iterable<string>): void {
-  setBackgroundHold(new Set(scopeKeys));
+/**
+ * Hold these boards. Replaces the previous hold; an empty list releases it.
+ *
+ * Takes boards, not keys: a key built differently from the ones in
+ * `syncEnabledBoards` would match nothing, and the download would just pause.
+ *
+ * With the app already in the background, call this only once the system task is
+ * confirmed running: it lets a sync that was stopping carry on.
+ *
+ * You own the release on every way out: completion, expiry, service timeout,
+ * sign-out and board removal.
+ */
+export function holdDownloadsInBackground(boards: readonly OfflineBoardLike[]): void {
+  setBackgroundHold(new Set(boards.map(offlineBoardKeyForBoard)));
 }
 
 /** End the hold. In the background, every guard in the engine reads "stop" by the time this returns. */

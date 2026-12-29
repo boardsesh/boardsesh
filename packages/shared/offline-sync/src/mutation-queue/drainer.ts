@@ -26,7 +26,7 @@ import { getLocalUserId } from '../sync/local-user-owner';
 
 import { advanceWipeEpoch, getWipeEpoch, resetWipeEpochsForTests } from './wipe-epochs';
 export { getWipeEpoch, getAccountWipeEpoch } from './wipe-epochs';
-import { isBackgrounded, notifyTeardown, resetBackgroundGuardForTests } from './background-guard';
+import { endHoldForSignOut, isBackgrounded, notifyTeardown, resetBackgroundGuardForTests } from './background-guard';
 export { isBackgrounded, onTeardown, setBackgrounded, shouldYield } from './background-guard';
 
 // Module-level singletons (drain flag, sign-out guard, wipe epoch): correct as
@@ -113,7 +113,7 @@ export function setSigningOut(value: boolean): void {
   }
   _isSigningOut = value;
   if (value) {
-    notifyTeardown();
+    endHoldForSignOut();
   }
 }
 
