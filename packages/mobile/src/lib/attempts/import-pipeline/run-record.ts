@@ -4,6 +4,7 @@ import type { SavedLink } from '../link-rows';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
 import { RunJournal, type StoredRun } from './journal';
+import { writePreset } from './preset-write';
 import {
   copiesIn,
   countOf,
@@ -62,6 +63,8 @@ export class RunRecord {
   cloud: CloudWatch | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
+  /** The videos that the preset was written to, or is being written to. */
+  private readonly presetOn = new Set<string>();
 
   constructor(
     readonly archive: Archive,
@@ -105,6 +108,7 @@ export class RunRecord {
       record.askForAccess();
     }
     record.write();
+    record.applyPreset();
     return record;
   }
 
@@ -209,6 +213,7 @@ export class RunRecord {
       this.askForAccess();
     }
     this.write();
+    this.applyPreset();
     return landed.length + repeats.length;
   }
 
@@ -269,6 +274,40 @@ export class RunRecord {
     const videos = this.run.videos.map((one, at) => (at === place ? { ...one, ...patch } : one));
     this.show({ videos });
     void this.journal.video(this.run.id, place, videos[place]);
+    this.applyPreset();
+  }
+
+  /**
+   * Each video gets the preset's climb as it comes in, not when the run ends: a run that is stopped, fails or dies with
+   * the app never gets that far. Also for a copy that lands after Stop. `archive.run` is asked at once, so whoever
+   * reads the review next sees it.
+   */
+  private applyPreset() {
+    const { preset, videos } = this.run;
+    const ids = videos.flatMap(({ state, clipId }) => {
+      const isIn = state === 'landed' || state === 'repeat';
+      return isIn && clipId !== null && !this.presetOn.has(clipId) ? [clipId] : [];
+    });
+    if (!preset || !ids.length) {
+      return;
+    }
+    ids.forEach((id) => this.presetOn.add(id));
+    void writePreset(this.archive, ids, preset)
+      .then(({ written }) => this.markPreset(written))
+      // The end of the run writes it again, and so does the next launch.
+      .catch(() => ids.forEach((id) => this.presetOn.delete(id)));
+  }
+
+  /** Their climb is the climber's own choice. Written video by video: a run that was replaced writes nothing. */
+  markPreset(written: ReadonlySet<string>) {
+    const isMine = ({ clipId, provenance }: RunVideo) => clipId !== null && written.has(clipId) && !provenance;
+    const places = this.run.videos.flatMap((one, place) => (isMine(one) ? [place] : []));
+    if (!places.length) {
+      return;
+    }
+    const videos = this.run.videos.map((one) => (isMine(one) ? { ...one, provenance: 'user' as const } : one));
+    this.show({ videos });
+    places.forEach((place) => void this.journal.video(this.run.id, place, videos[place]));
   }
 
   fail(place: number, problem: ImportProblem) {
@@ -288,6 +327,7 @@ export class RunRecord {
     this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
     this.askForAccess();
+    this.applyPreset();
   }
 
   replaceVideos(videos: readonly RunVideo[]) {

@@ -87,12 +87,13 @@ describe('a preset after a restart', () => {
   it('leaves the climb and the label that they gave meanwhile', async () => {
     const world = await ended({ preset });
     const [{ id }] = await world.archive.reviewClips();
-    await world.archive.updateReview([id], { project: climb('theirs') });
+    // It came in with the preset on it; they moved it and took the result off.
+    await world.archive.updateReview([id], { project: climb('theirs'), outcome: null });
     await world.pipeline.resume();
     await settle();
     expect(await world.archive.reviewClips()).toMatchObject([{ project: climb('theirs'), outcome: null }]);
     expect([...(world.run()?.match?.needLook ?? [])]).toEqual([id]);
-    expect(world.run()?.videos[0].provenance).toBeNull();
+    expect(world.run()?.videos[0].provenance).toBe('user');
     await world.archive.updateReview([id], { project: null, outcome: 'try' });
     world.restart();
     await world.pipeline.resume();

@@ -8,6 +8,7 @@ import { bringCopies, bringPicked } from './bring-in';
 import { finishRun } from './finish-run';
 import { RunJournal } from './journal';
 import type { PipelinePorts } from './ports';
+import { writePreset } from './preset-write';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
 import {
@@ -207,6 +208,14 @@ export function createImportPipeline(ports: PipelinePorts) {
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
     const stored = await new RunJournal(archive).read();
     if (!stored || !canResume(stored, Date.now())) {
+      if (stored?.preset) {
+        // It is over, and the app can have ended before the climb was on everything that came in.
+        await writePreset(
+          archive,
+          [...idsOf(stored.videos, 'landed'), ...idsOf(stored.videos, 'repeat')],
+          stored.preset,
+        );
+      }
       return 'nothing';
     }
     const access = await ports.access().catch(() => null);
