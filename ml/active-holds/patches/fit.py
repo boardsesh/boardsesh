@@ -1,4 +1,4 @@
-"""Fit the layout-conditioned LED scorer or the Homewall foot scorer."""
+"""Fit the general LED, point peak or Homewall foot scorer."""
 
 import argparse
 import json
@@ -108,7 +108,7 @@ def fit(directory, name, steps):
             raise ValueError("Confidence must be in (0,1].")
 
         def batch():
-            indices = rng.integers(examples, size=2048)
+            indices = rng.integers(examples, size=1024 if name == "peak" else 2048)
             return indices, images[indices]
 
     model = PatchNet(layouts).to(device, memory_format=torch.channels_last)
@@ -148,7 +148,7 @@ def fit(directory, name, steps):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("model", choices=["light", "foot"])
+    parser.add_argument("model", choices=["light", "foot", "peak"])
     parser.add_argument("--steps", type=int)
     options = parser.parse_args()
     fit(
