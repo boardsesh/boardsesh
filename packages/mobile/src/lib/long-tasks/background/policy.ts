@@ -4,9 +4,11 @@
 // own card (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`).
 // docs/mobile/long-running-tasks.md has the rules.
 
-import { movesByItself, type TaskKind, type TaskRecord } from '@boardsesh/long-tasks';
+import { movesByItself, type TaskRecord } from '@boardsesh/long-tasks';
 import type { CardFace } from '../../background-work/share-work';
 import type { LongTasks } from '../registry';
+import type { CardKinds } from './card-kinds';
+import { followTasks } from './follow-tasks';
 import type { Halts } from './halts';
 import { keepKindRunning, type Keeper } from './keep-kind-running';
 import { createTaskCard, type Translate } from './task-card';
@@ -21,43 +23,11 @@ export type PolicyIO = {
   /** The card of every source together (`shared-work.ts`). */
   shared: { describeWith: (face: (() => CardFace | null) | null) => void };
   halts: Pick<Halts, 'set'>;
+  cardKinds: Pick<CardKinds, 'readWith'>;
   app: AppInFront;
   translate: () => Translate;
   now?: () => number;
 };
-
-/** Hears every change of a task of these kinds, also of one that comes later. */
-function followTasks(tasks: PolicyIO['tasks'], kinds: ReadonlySet<TaskKind>, listener: () => void): () => void {
-  const leaves = new Map<string, () => void>();
-  const follow = () => {
-    const ids = new Set(
-      tasks.ids().filter((id) => {
-        const record = tasks.get(id);
-        return record !== undefined && kinds.has(record.kind);
-      }),
-    );
-    for (const [id, leave] of leaves) {
-      if (!ids.has(id)) {
-        leave();
-        leaves.delete(id);
-      }
-    }
-    for (const id of ids) {
-      if (!leaves.has(id)) {
-        leaves.set(id, tasks.subscribeTask(id, listener));
-      }
-    }
-  };
-  follow();
-  const leaveIds = tasks.subscribeIds(() => {
-    follow();
-    listener();
-  });
-  return () => {
-    leaveIds();
-    leaves.forEach((leave) => leave());
-  };
-}
 
 /** Starts the policy. Returns the way to stop it, which also lets the app go. */
 export function runBackgroundPolicy({
@@ -65,6 +35,7 @@ export function runBackgroundPolicy({
   tasks,
   shared,
   halts,
+  cardKinds,
   app,
   translate,
   now = Date.now,
@@ -88,6 +59,7 @@ export function runBackgroundPolicy({
     now,
   });
   shared.describeWith(() => (engaged().length > 0 ? card.face() : null));
+  cardKinds.readWith((asked) => engaged().some(({ kind }) => kind === asked));
 
   // One look for everything that changes together: an engine says that it is done, its adapter tells the registry, and
   // the message about it goes out, in whatever order.
@@ -162,5 +134,6 @@ export function runBackgroundPolicy({
     leaves.forEach((leave) => leave());
     keepers.forEach((keeper) => keeper.stop());
     shared.describeWith(null);
+    cardKinds.readWith(null);
   };
 }

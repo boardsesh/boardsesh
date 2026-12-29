@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+import { vi } from 'vitest';
+import type { VideoTick } from '../../../../db/queries/video-ticks-local';
+import type { OpenVideo, VideoOpening } from '../../../../../modules/video-intake/src/library-contract';
+import { files, here, library, phone } from '../../__tests__/linked-archive';
+import { linked } from '../../__tests__/linked-phone';
+import type { Archive } from '../../archive';
+import { CloudQueue, type CloudNetwork } from '../../cloud-queue';
+import type { Intake } from '../../import-job-state';
+import { pushBridge, type PipelineBridge } from '../bridge';
+import { createImportPipeline } from '../engine';
+import type { PipelinePorts } from '../ports';
+import type { PipelineOpening } from '../state';
+
+export const minute = 60_000;
+export const filmed = Date.parse('2026-06-01T18:00:00Z');
+
+/** What is in a copied file. The tests answer `lookAtVideo` from it. */
+type FileContent = 'empty' | { filmedMs: number };
+const contents = new Map<string, FileContent>();
+export async function lookAtFile(uri: string) {
+  const content = contents.get(uri);
+  return typeof content === 'object'
+    ? { video: { width: 720, height: 1280, seconds: 11 }, filmedMs: content.filmedMs }
+    : 'empty';
+}
+
+export const tick = (over: Partial<VideoTick> = {}): VideoTick => ({
+  uuid: 'tick',
+  climbedAt: new Date(filmed + minute).toISOString(),
+  climbUuid: 'tall',
+  climbName: 'Tall Order',
+  boardType: 'kilter',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: null,
+  status: 'attempt',
+  ...over,
+});
+
+/** What the providers of the app hand over: a server without logs. */
+export const bridge = (archive: PipelineBridge['archive'], over: Partial<PipelineBridge> = {}): PipelineBridge => ({
+  archive,
+  deletedTicks: new Set(),
+  readFeedPages: async () => [{ userAscentsFeed: { hasMore: false, items: [] } }],
+  readSessionLogNames: async () => [],
+  readKnownLogNames: () => undefined,
+  wall: null,
+  ...over,
+});
+
+/** Lets everything happen that needs no time. */
+export async function settle() {
+  for (let turn = 0; turn < 40; turn += 1) {
+    await vi.advanceTimersByTimeAsync(0);
+  }
+}
+
+/** Files that arrive when the test says so. */
+export function copies(count: number, over: Partial<Intake> = {}) {
+  type Load = { resolve: (file: { uri: string }) => void; reject: (error: unknown) => void };
+  const loads = new Map<number, Load>();
+  const intake = {
+    items: Array.from({ length: count }, () => ({ bytes: 100 })),
+    parallel: 4,
+    load: (index: number) => new Promise<{ uri: string }>((resolve, reject) => loads.set(index, { resolve, reject })),
+    onProgress: () => () => {},
+    discard: (uri: string) => void files.delete(uri),
+    release: vi.fn(),
+    ...over,
+  } satisfies Intake;
+  return {
+    intake,
+    land: async (index: number, content: FileContent = { filmedMs: filmed + index * 1000 }) => {
+      const uri = `cache/${randomUUID()}`;
+      files.set(uri, 1000 + index);
+      contents.set(uri, content);
+      loads.get(index)?.resolve({ uri });
+      await settle();
+    },
+    fail: async (index: number, code: string) => {
+      loads.get(index)?.reject(Object.assign(new Error('no'), { code }));
+      await settle();
+    },
+  };
+}
+
+/** The picker, answered with these. */
+export const picks = (intake: Intake) => async (opening: PipelineOpening) => {
+  opening.onPicked(intake.items.length);
+  return intake;
+};
+
+/** The picker, with videos that are linked while it is open. `rest` has to be copied. */
+export const linking =
+  (names: readonly string[], { rest, onLinked }: { rest?: Intake; onLinked?: (ids: string[]) => void } = {}) =>
+  async ({ archive, onPicked }: PipelineOpening) => {
+    const videos = names.map((name, index) => linked(name, {}, filmed + index * 1000));
+    here(...videos);
+    onPicked(names.length + (rest?.items.length ?? 0));
+    library.picked = videos.map((video, index) => ({ index, video }));
+    const taken = await archive.links.take('job');
+    const landed = taken.flatMap((one) => ('saved' in one && one.saved ? [one.saved.id] : []));
+    onLinked?.(landed);
+    return { ...(rest ?? copies(0).intake), linked: { landed, repeats: [] } };
+  };
+
+/** iCloud, over the real queue. */
+function cloudFor(onlyThere: ReadonlySet<string>, network: CloudNetwork) {
+  const openings = new Map<string, (video: OpenVideo) => void>();
+  const queue = new CloudQueue({
+    open: (id): VideoOpening => ({
+      opened: new Promise((resolve) => openings.set(id, resolve)),
+      onProgress: () => {},
+      release: () => {},
+    }),
+    network: async () => network,
+    onDone: () => {},
+  });
+  queue.setNetwork(network);
+  const downloads: ReturnType<PipelinePorts['cloud']> = {
+    queue,
+    gather: (_scope, ids, mayUseData) =>
+      queue.add(
+        ids.filter((id) => onlyThere.has(id)),
+        { mayUseData },
+      ),
+    isGathering: () => false,
+    subscribe: () => () => {},
+    allowData: (_scope, ids) =>
+      queue.add(
+        ids.filter((id) => queue.current().items.has(id)),
+        { mayUseData: true },
+      ),
+    cancelAll: vi.fn((_scope: string, ids: readonly string[]) => queue.cancel(...ids)),
+  };
+  const bring = (id: string) => openings.get(id)?.({ uri: id, durationMs: 1, isCopy: false });
+  return { downloads, bring };
+}
+
+/** An app on a phone, with its providers there. `restart` ends it and starts it again with the same database. */
+export async function aPhone(over: Partial<PipelinePorts> = {}) {
+  const opened = await phone();
+  pushBridge(bridge(opened.archive));
+  const app = {
+    archive: opened.archive as Archive | null,
+    isInFront: true,
+    isOffline: false,
+    ticks: [] as VideoTick[] | null,
+    room: 1e9,
+    onlyInCloud: new Set<string>(),
+    network: 'free' as CloudNetwork,
+  };
+  const readTicks = vi.fn(async () => app.ticks);
+  const listeners = { library: new Set<() => void>(), front: new Set<() => void>(), network: new Set<() => void>() };
+  const listenTo = (those: Set<() => void>) => (listener: () => void) => {
+    those.add(listener);
+    return () => {
+      those.delete(listener);
+    };
+  };
+  let clouds = new WeakMap<Archive, ReturnType<typeof cloudFor>>();
+  const cloudOf = (archive: Archive) => {
+    const cloud = clouds.get(archive) ?? cloudFor(app.onlyInCloud, app.network);
+    clouds.set(archive, cloud);
+    return cloud;
+  };
+  const ports: PipelinePorts = {
+    isOn: () => true,
+    library: () => (app.archive?.current() ? app.archive : null),
+    subscribeLibrary: listenTo(listeners.library),
+    isInFront: () => app.isInFront,
+    subscribeFront: listenTo(listeners.front),
+    subscribeNetwork: listenTo(listeners.network),
+    newId: randomUUID,
+    roomLeft: () => app.room,
+    access: async () => 'all',
+    giveAccess: null,
+    reopen: null,
+    cloud: (archive) => cloudOf(archive).downloads,
+    match: {
+      isOffline: () => app.isOffline,
+      readLocalTicks: readTicks,
+      readSessionLogNames: async () => [],
+    },
+    ...over,
+  };
+  const rows = (sql: string) =>
+    opened.db
+      .prepare(sql)
+      .all()
+      .map((row) => ({ ...row }));
+  const world = {
+    ...opened,
+    app,
+    readTicks,
+    pipeline: createImportPipeline(ports),
+    bring: (id: string) => cloudOf(world.archive).bring(id),
+    tell: async (what: keyof typeof listeners) => {
+      listeners[what].forEach((listener) => listener());
+      await settle();
+    },
+    run: () => world.pipeline.snapshot(),
+    states: () => world.pipeline.snapshot()?.videos.map(({ state }) => state),
+    storedRuns: () => rows('SELECT * FROM import_runs'),
+    storedVideos: () => rows('SELECT * FROM import_run_videos ORDER BY place'),
+    /** Nothing in memory is left. The database is. */
+    restart: (patch: Partial<PipelinePorts> = {}) => {
+      Object.values(listeners).forEach((those) => those.clear());
+      clouds = new WeakMap();
+      // The process that ended writes nothing any more.
+      vi.spyOn(world.archive, 'current').mockReturnValue(false);
+      world.archive = opened.reopen();
+      app.archive = world.archive;
+      pushBridge(bridge(world.archive));
+      world.pipeline = createImportPipeline({ ...ports, ...patch });
+    },
+  };
+  return world;
+}

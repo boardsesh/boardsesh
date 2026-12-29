@@ -34,7 +34,6 @@ import {
   startSyncScheduler as startSyncSchedulerCore,
   triggerSync as triggerSyncCore,
   pullSync as pullSyncCore,
-  setBackgrounded,
   isScopeDownloadComplete,
   type DrainOptions,
   type OutboxOwnerRefusal,
@@ -93,6 +92,7 @@ import {
   getPendingUserStartedDownloads,
   noteDownloadProgress,
 } from './download-keep-awake-store';
+import { trackAppAway } from './background-hold';
 import { backgroundHoldProps, downloadKeepAwakeProps } from './download-event-props';
 import { createSprayWallDeletedSink, sprayWallPhotoSink } from './spray-photo-sink';
 import { holdIndexSyncOptions } from './hold-index-parser';
@@ -711,16 +711,16 @@ export function __resetMeteredStateForTests(): void {
 import { warnCycleError } from './sync-cycle-errors';
 export { __resetCycleErrorDedupeForTests } from './sync-cycle-errors';
 
-// Feeds setBackgrounded() (Sentry BOARDSESH-AN), the metered-link flag above and
+// Feeds trackAppAway() (Sentry BOARDSESH-AN), the metered-link flag above and
 // the sync-write telemetry sink; call once for the app's lifetime — see
 // OfflineSyncBridge.
 export function startBackgroundTracking(): () => void {
   const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
     if (nextState === 'background') {
-      setBackgrounded(true);
+      trackAppAway(true);
     }
     if (nextState === 'active') {
-      setBackgrounded(false);
+      trackAppAway(false);
     }
   });
   const unsubscribeNetInfo = NetInfo.addEventListener((state) => {

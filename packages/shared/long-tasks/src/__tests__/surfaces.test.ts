@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SUMMARY, summarizeTasks, type TaskSummary } from '../summary';
-import { homeRow, homeTabIndicator, leadTaskId, ringStep, taskListItems } from '../surfaces';
+import {
+  homeRow,
+  homeTabIndicator,
+  leadTaskId,
+  ringStep,
+  settingsAttentionRow,
+  settingsRow,
+  taskListItems,
+  warningCount,
+} from '../surfaces';
 import type { TaskRecord } from '../types';
 import { fraction, task } from './task-fixture';
-import type { TaskSection } from '../sections';
+import { taskSection, type TaskSection } from '../sections';
 
 const summary = (changes: Partial<TaskSummary>): TaskSummary => ({ ...EMPTY_SUMMARY, ...changes });
 
@@ -91,6 +100,74 @@ describe('work nobody asked for', () => {
     expect(homeTabIndicator(summarizeTasks([automatic]))).toEqual({ kind: 'none' });
     expect(homeRow(summarizeTasks([automatic, mine]))).toMatchObject({ kind: 'active', others: 0 });
     expect(homeTabIndicator(summarizeTasks([automatic, mine]))).toEqual({ kind: 'ring', step: null });
+  });
+
+  const failure = { is: 'failed', reason: { namespace: 'common', key: 'why' }, isRetryable: true } as const;
+  const autoFailed = task('auto-failed', { origin: 'automatic', state: failure });
+  const autoStopped = task('auto-stopped', { origin: 'automatic', state: { is: 'stopped' } });
+  const failed = task('failed', { state: failure });
+  const stopped = task('stopped', { state: { is: 'stopped' } });
+  const running = task('running', { progress: fraction(0.5) });
+
+  it('fails without a word on Home, and is in Settings and the sheet', () => {
+    const alone = summarizeTasks([autoFailed]);
+    expect(warningCount(alone)).toBe(0);
+    expect(homeTabIndicator(alone)).toEqual({ kind: 'none' });
+    expect(homeRow(alone)).toEqual({ kind: 'hidden' });
+    expect(settingsAttentionRow(alone)).toEqual({ kind: 'needs-look', count: 1 });
+    expect(taskListItems(['auto-failed'], () => taskSection(autoFailed.state)).map(({ key }) => key)).toEqual([
+      'section:needs-look',
+      'auto-failed',
+    ]);
+  });
+
+  it('adds nothing to the warning about their own failure', () => {
+    const both = summarizeTasks([autoFailed, failed]);
+    expect(warningCount(both)).toBe(1);
+    expect(homeTabIndicator(both)).toEqual({ kind: 'attention' });
+    expect(homeRow(both)).toEqual({ kind: 'needs-look', count: 1 });
+    expect(settingsAttentionRow(both)).toEqual({ kind: 'needs-look', count: 2 });
+  });
+
+  it('is taken off once when it was stopped, also beside one they stopped', () => {
+    expect(warningCount(summarizeTasks([autoStopped]))).toBe(0);
+    const both = summarizeTasks([autoStopped, stopped]);
+    expect(both).toMatchObject({ needsLookCount: 2, stoppedCount: 1, automaticNeedsLookCount: 1 });
+    expect(warningCount(both)).toBe(0);
+    expect(homeRow(both)).toEqual({ kind: 'stopped', count: 1 });
+    expect(settingsAttentionRow(both)).toEqual({ kind: 'needs-look', count: 1 });
+    expect(warningCount(summarizeTasks([autoStopped, stopped, failed]))).toBe(1);
+  });
+
+  it('leaves the ring and both rows to what they have at work', () => {
+    const beside = summarizeTasks([autoFailed, running]);
+    expect(homeTabIndicator(beside)).toEqual({ kind: 'ring', step: 50 });
+    expect(homeRow(beside)).toMatchObject({ kind: 'active', others: 0, needsLook: 0 });
+    expect(settingsAttentionRow(beside)).toEqual(homeRow(beside));
+  });
+
+  it.each([[[]], [[failed]], [[stopped]], [[mine]], [[task('done', { state: { is: 'done' } })]]])(
+    'has the same row in Settings as on Home without any (%#)',
+    (records) => {
+      expect(settingsAttentionRow(summarizeTasks(records))).toEqual(homeRow(summarizeTasks(records)));
+    },
+  );
+});
+
+describe('the Settings row', () => {
+  const automatic = task('auto', { origin: 'automatic' });
+
+  it('leads to the sheet when only automatic work is there, which Home leaves out', () => {
+    const alone = summarizeTasks([automatic]);
+    expect(settingsRow(alone, 1)).toEqual({ kind: 'activity' });
+    expect(homeRow(alone)).toEqual({ kind: 'hidden' });
+  });
+
+  it('is the row on Home for anything the climber asked for, and gone with no task', () => {
+    const both = summarizeTasks([automatic, task('mine')]);
+    expect(settingsRow(both, 2)).toEqual(homeRow(both));
+    expect(settingsRow(summary({ worst: 'done' }), 1)).toEqual({ kind: 'finished' });
+    expect(settingsRow(EMPTY_SUMMARY, 0)).toEqual({ kind: 'hidden' });
   });
 });
 

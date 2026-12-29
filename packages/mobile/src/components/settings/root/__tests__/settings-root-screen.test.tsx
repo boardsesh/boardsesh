@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../task-progress/ActivitySheet', () => ({
   useActivitySheet: () => ({ open: () => {}, sheet: null }),
 }));
-vi.mock('../../../task-progress/use-running-now', () => ({ useRunningNow: () => null }));
+vi.mock('../../../task-progress/use-settings-activity', () => ({ useSettingsActivity: () => null }));
 vi.mock('../../../MoreForm', () => ({
   MoreForm: ({ model }: { model: MoreFormModel }) => {
     form.model = model;

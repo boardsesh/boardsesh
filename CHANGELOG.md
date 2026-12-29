@@ -20,6 +20,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Tap a climb in a wall's history on Android to open it. ([#9599](https://github.com/boardsesh/boardsesh/pull/9599))
 - The Spraywall hold editor's menu works on Android again: keep all maybes, hide them, preview or start over ([#9548](https://github.com/boardsesh/boardsesh/pull/9548))
   Cancel works again on Android while you trace or join holds
 - 17 missing MoonBoard Masters 2017 and 2019 benchmarks at 25° now show up, and repeat counts on 31 more benchmarks catch up ([#9561](https://github.com/boardsesh/boardsesh/pull/9561))

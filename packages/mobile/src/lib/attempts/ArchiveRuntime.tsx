@@ -7,18 +7,26 @@ import {
   isAuthCredentialGenerationCurrent,
   subscribeAuthCredentialGenerationChanges,
 } from '../auth-store';
+import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
+import { dropOldRuns, dropRuns } from './import-pipeline/journal';
+import { loginMark } from './import-pipeline/login-mark';
 import { dropReadings } from './stored-endings';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
 let closing = Promise.resolve();
+// At once and from the start of the app, so no import outlives its login, whatever becomes of the archive.
+subscribeAuthCredentialGenerationChanges(loginMark.forget);
 
-/** iOS stops the app with the screen, and the videos with it. Wherever they are in the app. */
+/**
+ * iOS stops the app with the screen, and the videos with it. Wherever they are in the app. With the `long-tasks` flag
+ * on `KeepTasksAwake` does this.
+ */
 function AwakeForCloud({ archive }: { archive: Archive }) {
   useKeepAwakeWhile(useIsCloudMoving(archive), 'icloud-videos');
   return null;
@@ -43,6 +51,9 @@ export function ArchiveRuntime() {
           return;
         }
         opened = await openArchive(current);
+        if (opened) {
+          void dropOldRuns(opened);
+        }
         if (current()) {
           publishArchive(opened);
         }
@@ -59,12 +70,15 @@ export function ArchiveRuntime() {
       cancelled = true;
       publishArchive(null);
       // Only a sign-in or a sign-out changes the credentials, never a refresh. The videos wait for their account.
-      // What was found about them doesn't.
+      // What was found about them doesn't, and neither does the import that brought them in.
       const isAccountGone = !isAuthCredentialGenerationCurrent(generation);
       closing = start
-        .then(() => {
+        .then(async () => {
           const archive = opened;
-          return archive?.close(isAccountGone ? () => dropReadings(archive) : undefined);
+          if (archive && isAccountGone) {
+            await dropRuns(archive);
+          }
+          await archive?.close(isAccountGone ? () => dropReadings(archive) : undefined);
         })
         .catch(() => {});
     };
@@ -146,5 +160,5 @@ export function ArchiveRuntime() {
       }
     };
   }, [archive]);
-  return archive ? <AwakeForCloud archive={archive} /> : null;
+  return archive && !isLongTasksOn() ? <AwakeForCloud archive={archive} /> : null;
 }

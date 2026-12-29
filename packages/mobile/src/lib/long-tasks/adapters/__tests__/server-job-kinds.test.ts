@@ -60,7 +60,7 @@ describe('bringing a logbook over', () => {
       state: expected,
       tier: SERVER,
       home: { path },
-      notifyOnDone: 'never',
+      notifyOnDone: 'failure-only',
     });
     expect(tasks.actionNames('logbook-import:kilter')).toBe(actions);
   });
@@ -118,7 +118,7 @@ describe('copying a MoonBoard logbook', () => {
       state: expected,
       tier: SERVER,
       home: { path: '/moonboard-import' },
-      notifyOnDone: 'never',
+      notifyOnDone: 'failure-only',
     });
     expect(tasks.actionNames('moonboard-import:one')).toBe(actions);
   });

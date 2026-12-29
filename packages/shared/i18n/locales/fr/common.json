@@ -1082,6 +1082,7 @@
         "climber-answer": "En attente de ta réponse",
         "server": "En attente de Boardsesh",
         "storage": "En attente de place sur ton téléphone",
+        "app-open": "En attente de l’ouverture de Boardsesh",
         "paused-system": "En pause",
         "paused-heat": "En pause le temps que ton téléphone refroidisse",
         "paused-user": "En pause",
@@ -1151,6 +1152,45 @@
         "waiting_other": "{{label}}, {{count}} tâches en attente",
         "needsLook_one": "{{label}}, {{count}} tâche à vérifier",
         "needsLook_other": "{{label}}, {{count}} tâches à vérifier"
+      },
+      "tellMe": {
+        "ask": "Préviens-moi quand c’est fini",
+        "settings": "Active les notifications dans les réglages"
+      },
+      "notice": {
+        "channel": "Tâches terminées",
+        "done": {
+          "posting_one": "Vidéo publiée",
+          "posting_other": "{{count}} vidéos publiées",
+          "download_one": "Téléchargement terminé",
+          "download_other": "{{count}} téléchargements terminés",
+          "import_one": "Import terminé",
+          "import_other": "{{count}} imports terminés",
+          "export_one": "Export terminé",
+          "export_other": "{{count}} exports terminés",
+          "check_one": "Vérification terminée",
+          "check_other": "{{count}} vérifications terminées",
+          "upload_one": "Transfert terminé",
+          "upload_other": "{{count}} transferts terminés",
+          "install_one": "Installation terminée",
+          "install_other": "{{count}} installations terminées"
+        },
+        "failed": {
+          "posting_one": "Impossible de publier la vidéo",
+          "posting_other": "Impossible de publier {{count}} vidéos",
+          "download_one": "Impossible de terminer le téléchargement",
+          "download_other": "Impossible de terminer {{count}} téléchargements",
+          "import_one": "Impossible de terminer l’import",
+          "import_other": "Impossible de terminer {{count}} imports",
+          "export_one": "Impossible de terminer l’export",
+          "export_other": "Impossible de terminer {{count}} exports",
+          "check_one": "Impossible de terminer la vérification",
+          "check_other": "Impossible de terminer {{count}} vérifications",
+          "upload_one": "Impossible de terminer le transfert",
+          "upload_other": "Impossible de terminer {{count}} transferts",
+          "install_one": "Impossible de terminer l’installation",
+          "install_other": "Impossible de terminer {{count}} installations"
+        }
       }
     }
   },
@@ -1654,6 +1694,10 @@
     "logbookImport": "Importation du carnet {{board}}",
     "findingHoldsOn": "Recherche des prises sur {{wall}}",
     "findingHolds": "Recherche des prises sur le Spraywall",
-    "dataExport": "Préparation des données {{board}}"
+    "dataExport": "Préparation des données {{board}}",
+    "boardDownload": "Téléchargement de {{board}}",
+    "boardDownloadUnnamed": "Téléchargement de ta board",
+    "boardDownloaded": "Board téléchargée",
+    "boardDownloadedNamed": "{{board}} est disponible hors ligne"
   }
 }

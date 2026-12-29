@@ -356,13 +356,10 @@ describe('when the hold ends in the background', () => {
           setBackgroundHold(null);
           if (returns) {
             // After the import's next guard read, before the phase handles it.
-            const rollback = db.execAsync.bind(db);
-            vi.spyOn(db, 'execAsync').mockImplementation(async (sql: string) => {
-              if (sql.startsWith('DETACH')) {
-                setBackgrounded(false);
-              }
-              return rollback(sql);
-            });
+            const open = db.withExclusiveTransactionAsync.bind(db);
+            vi.spyOn(db, 'withExclusiveTransactionAsync').mockImplementation((task) =>
+              open(task).finally(() => setBackgrounded(false)),
+            );
           }
         }
       },
@@ -400,6 +397,21 @@ describe('when the hold ends in the background', () => {
     expect(downloads).toHaveLength(1);
     expect(next.completed.mock.calls[0][0]).not.toHaveProperty('backgroundHeld');
     expect(await isScopeDownloadComplete(db, HELD)).toBe(true);
+  });
+
+  it('reports a board whose next step waits for the app as put off, not as out of time', async () => {
+    await db.runAsync("INSERT INTO board_climbs (uuid, board_type, layout_id) VALUES ('mine', 'kilter', 1)", []);
+    setBackgroundHold(new Set([HELD]));
+    const { source } = makeSource(() => setBackgrounded(true));
+
+    const { failed, lastFrame } = await pull(makeFetch().fetch, { enabledBoards: [HELD], snapshotSource: source });
+
+    expect(failed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ stage: 'import', reason: 'aborted-background', deferredToForeground: true }),
+    );
+    expect(failed.mock.calls[0][0]).not.toHaveProperty('holdExpired');
+    expect(await retryState(HELD)).toEqual(EMPTY_BOOTSTRAP_RETRY_STATE);
+    expect(lastFrame).toMatchObject({ interrupted: true });
   });
 
   it('does not import grades after the hold ended, although their transfer began in front', async () => {

@@ -1,5 +1,6 @@
 import { NO_NAME } from '../climb-name';
 import { prepareEndings } from './endings-schema';
+import { IMPORT_RUNS } from './import-pipeline/schema';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
 import { isUndated, savedInSession } from './review-session';
@@ -242,7 +243,8 @@ export class Catalog {
       WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;
     ${SOURCES}
-    ${NAMES}`);
+    ${NAMES}
+    ${IMPORT_RUNS}`);
     await prepareEndings(this.db);
   }
 

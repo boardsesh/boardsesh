@@ -15,6 +15,13 @@ const combine = (answers: UseQueryResult<NamedLog[]>[]) => ({
   answered: answers.filter(({ isPending }) => !isPending).length,
 });
 
+/** The names of one session. They don't change, so one answer does for every screen and for the import. */
+export const sessionLogNamesKey = (archive: Pick<Archive, 'key'>, sessionId: string) => [
+  'sessionLogNames',
+  archive.key,
+  sessionId,
+];
+
 /**
  * Names for the logs near these recordings whose board is not on the phone. Asks for the sessions those logs
  * are in, and never says when anything was filmed. Without an answer the logs stay as they are. Names that did
@@ -26,7 +33,7 @@ export function useLogNames(
   clips: readonly ReviewClip[],
   { enabled, offline }: { enabled: boolean; offline: boolean },
 ): { named: readonly VideoTick[]; isNaming: boolean } {
-  const { key, owner } = archive;
+  const { owner } = archive;
   // Text, because an answer on a video changes the list and none of its times. These stay on the phone.
   const filmed = clips.flatMap(({ filmedMs }) => filmedMs ?? []).join(' ');
   const sessions = useMemo(
@@ -35,7 +42,7 @@ export function useLogNames(
   );
   const { names, answered } = useQueries({
     queries: sessions.map((sessionId) => ({
-      queryKey: ['sessionLogNames', key, sessionId],
+      queryKey: sessionLogNamesKey(archive, sessionId),
       enabled: !offline,
       staleTime: Infinity,
       queryFn: ({ signal }: { signal: AbortSignal }) => readSessionLogNames(archive, sessionId, signal),

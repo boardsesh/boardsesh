@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import {
   homeRow,
+  settingsRow,
   taskLook,
   type HomeRow,
   type TaskLook,
@@ -10,7 +11,7 @@ import {
 import type { TaskWords } from './task-words';
 import type { TaskProgress } from './types';
 
-/** What the Home row and the Settings row say. */
+/** What the Home row says, and the Settings row for the same tasks. */
 export type RunningNow = {
   kind: Exclude<HomeRow['kind'], 'hidden'>;
   /** "Posting 3 videos and 2 more". */
@@ -23,14 +24,15 @@ export type RunningNow = {
   progress: TaskProgress;
 };
 
-/** `lead` is the first task in list order that the climber asked for (`leadTaskId`). */
+/** `lead` is the first task in list order that the climber asked for (`leadTaskId`). `rowOf` is whose row it is. */
 export function describeRunningNow(
   summary: TaskSummary,
   lead: TaskRecord | undefined,
   words: TaskWords,
   t: TFunction,
+  rowOf: typeof homeRow = homeRow,
 ): RunningNow | null {
-  const row = homeRow(summary);
+  const row = rowOf(summary);
   switch (row.kind) {
     case 'hidden':
       return null;
@@ -79,4 +81,14 @@ export function describeRunningNow(
       };
     }
   }
+}
+
+/** The Settings row. `taskCount` is every task there is, automatic ones too: those alone say only "Activity". */
+export function describeSettingsRow(
+  summary: TaskSummary,
+  taskCount: number,
+  running: RunningNow | null,
+  t: TFunction,
+): Pick<RunningNow, 'label' | 'count'> | null {
+  return settingsRow(summary, taskCount).kind === 'activity' ? { label: t('mobile.longTasks.sheet.title') } : running;
 }

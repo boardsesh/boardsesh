@@ -133,6 +133,46 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 **Change climb.** Select videos in Your videos to file them under another climb, or use **Change climb** in the ⋯ of the video in the player. It is the same chooser as in the review. `move-attempts.ts` moves all of them or none, gives them the next numbers on the new climb in the order they were filmed, and keeps the files, trims and results. Picking a log also links them to it. A video with a public copy stays where it is, because the copy is on that climb, so **Change climb** isn't in either menu for one. Personal storage takes the new climb over on the other phones, once they run an app that knows this change. Until then they show a sync problem for that video and keep the old climb: the file's digest says it is the same recording.
 
+### Import pipeline
+
+`lib/attempts/import-pipeline/` runs one import from the picker to the matched list, outside React, whatever screen is open. **Nothing starts it yet.** The review still runs its own steps, and `video-import-wizard` is off. With the flag off nothing runs and no row is written. It is read once per launch, like `long-tasks` ([mobile flags](../operations/feature-flags.md)).
+
+A run goes `picking` → `linking` → `copying` → `fetching-cloud` → `matching`, and ends in one of these:
+
+- `ready`: every video has a climb that the logbook found and a result, and nothing speaks against it.
+- `needs-look`: some don't, or did not come in. One broken video never fails the run.
+- `waiting`: a question is open, or not all of the logbook could be read. Everything that needs no answer is done by then.
+- `failed`, `stopped`: what is in stays in.
+
+It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and `matchClips`.
+
+**One import at a time.** The review and the pipeline share `import-job`. While a run brings in videos (picking to `fetching-cloud`), the review can't start an import, and while the review brings in videos a run can't start (`claimImports`, `isImportBusy`). A run that matches or waits blocks nobody. If it gets its yes to copies while the review is importing, its copies start once the review is through. Each start has an `ImportOwner` of its own. The pipeline only follows, stops and tries again the one it started itself.
+
+**Questions.** They hold up nothing else.
+
+- Up to 50 videos without a link are copied without asking, as long as 500 MB stays free. From 51 on none is copied before the climber says so, and the pick stays open for them. `copies` counts what came in as a copy, by reason.
+- Without room for copies, or after a no to them, videos that Boardsesh may not open ask for access.
+- Videos that are only in iCloud ask about mobile data.
+
+What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline, logs that were made or deleted on another device can be missing, so a match has `isOffline`: it is shown, nothing in it is `sure`, and the run matches again once the phone is back online.
+
+With `preset: { climb, outcome }` matching is skipped and each new video of the run gets that climb and result, still in review. A climb or a result that a video has already stays.
+
+**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, where the climb came from). Both are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
+
+**Signing out.** A run belongs to one sign-in, by a random mark on the phone (`login-mark.ts`). The mark is removed the moment the credentials change, and from then on no version of the app takes up that run. Its rows are deleted before the archive closes. When that fails, or the app ends first, they stay in that account's own archive, unread, until it is opened again, which deletes every run with another mark. If the phone can neither remove the mark nor delete the rows, and the app ends right then, the run can come back for the same account, never for another one.
+
+**After a restart** the run goes on once the app is in front, when it is under 7 days old and had not ended in `ready`, `failed` or `stopped`. When the climber opens the picker first, it waits, and comes back if they back out.
+
+- Only a video that the journal names belongs to the run. One that landed just before the app ended, with no word of it in the journal, is `lost`: it is in the review all the same, and a new pick recognises it.
+- Linking: before the picker's answer is written, everything is `lost`.
+- Copying: what landed stays. The rest is copied again by asset id, with full access to Photos. Otherwise it is `lost`.
+- Questions: more than 50 copies are asked about again when they can still be copied. Access is asked for again unless they said no or gave access to everything meanwhile. "Not on mobile data" is asked again too.
+- iCloud: whatever is still not on the phone is asked for again.
+- Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
+
+Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
+
 ### Reviewing likely sends on iPhone
 
 On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Closing the review stops the check and [keeps what it found](#what-a-check-leaves-on-the-phone), so the next one only reads the videos that are left. With the [`long-tasks` flag](../mobile/long-running-tasks.md#the-flag) on it goes on in the app instead, and the list shows how far it is when the review opens again. It then waits while the camera is open or a video is cut, drawn or joined, and goes on about a second after that, with the app in front. Opening a video, choosing a climb or importing more from the list pauses it, and **Stop** stops it. Leaving the app pauses it too, unless iOS keeps it running ([with the phone locked](#with-the-phone-locked)). **Try again** goes on from there. Saving a logged send marked **Check the finish** also keeps a local reminder to look at the video before posting.

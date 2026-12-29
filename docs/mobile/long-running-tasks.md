@@ -5,9 +5,9 @@ engine. This is the one place that knows about all of them, so one screen can li
 going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long-tasks/README.md)): states, progress,
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
-Posting videos, the check of how videos end and the work the server does
+Posting videos, the check of how videos end, making a board available offline and the work the server does
 ([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
-the first two also share [one background policy](#in-the-background), and the screens show the registry's tasks
+the first three also share [one background policy](#in-the-background), and the screens show the registry's tasks
 ([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing.
 
 ## What a task record is
@@ -77,7 +77,10 @@ Views render only: what a row says and which button it has come from pure functi
   trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
-- **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
+- **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
+  The one in Settings stays for automatic work alone, so the sheet can always be reached: it counts what needs a look
+  (`settingsAttentionRow`), and says only "Activity" when nothing does (`settingsRow`). Both hide with no task, and with
+  the flag off.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
   wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
@@ -86,8 +89,9 @@ Views render only: what a row says and which button it has come from pure functi
   dot is gone.
 - **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
   haptic plays when work the climber asked for finishes with the app in front.
-- **Automatic work** (`origin: 'automatic'`) is not in the summary: it never counts, warns or draws the tab's ring, and
-  never leads the Home row. In the sheet it comes last in its section.
+- **Automatic work** (`origin: 'automatic'`) never nags: it isn't counted as running or waiting, draws no ring and no "!" on
+  the tab, gives Home no row and never leads one. One that needs a look is in the summary, counted apart
+  (`automaticNeedsLookCount`), and shows in the sheet and in the Settings row. In the sheet it comes last in its section.
 
 A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
 
@@ -126,6 +130,7 @@ They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` c
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
 | `video-import` | `attempts/import-job.ts`                                                | `video-import:<start>-<count>`; Try again keeps that id  |
 | `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
+| `board-download` | `offline/download-lifecycle.ts` (which downloads there are) and `sync/download-activity-store.ts` (how far each is) | `board-download:<board type>:<layout>:<size>` |
 
 **`video-post`** is one row for everything the climber is posting, as in Your videos. A row that failed before a restart
 is taken over with its id, also when its first video is gone. One that went up leaves its row until the app closes.
@@ -164,6 +169,38 @@ new check after a restart only reads the ones that are left. The run itself is i
 Every scan row also has `open`. `resume` and `retry` do nothing while the review is open on a video, as the button in its
 list isn't there then.
 
+**`board-download`** is one row per board that is being made available offline. Its title names the board and its
+`subtitle` says the phase. It has a number only while the engine has one: the climbs that come page by page have none.
+
+| The sync says                                          | State                                | Actions          |
+| ------------------------------------------------------ | ------------------------------------ | ---------------- |
+| turned on, or another board goes first                 | queued                               | `stop`           |
+| downloading, unpacking, finishing                      | running                              | `stop`           |
+| no signal, unless it is unpacking                      | waiting for signal                   | `stop`           |
+| an automatic one on mobile data                        | waiting for Wi-Fi                    | `stop`           |
+| the app is away and the card isn't there               | [the reason](#what-a-stop-becomes)   | `stop`           |
+| the next step needs the app in front                   | waiting for the app to be open       | `stop`           |
+| broke off, and the climber asked for it                | failed                               | `retry`, `clear` |
+| broke off, and nobody asked for it                     | waiting for the server               | `stop`           |
+| on the phone                                           | done                                 | `clear`          |
+| turned off before it was done                          | stopped                              | `clear`          |
+
+- **Stop is the switch in My boards turned off.** What came in stays on the phone and turning it on again goes on from
+  there, so nothing asks first (`confirmStop: false`).
+- **A failed one goes on by itself too.** The sync tries again after 30 seconds. `retry` only makes it now. `clear` takes
+  the row away until the sync goes on with that board.
+- **A download nobody asked for is `automatic`**: one from "download new boards", or one whose tap
+  the app no longer knows of. It has a row, but isn't in the summary ("2 running") unless it needs a look, isn't on
+  the card and never notifies. In a section it comes after what the climber started. A tap on the board's switch makes
+  it theirs. The refresh of a board that is already on the phone has no request, so it has no row.
+- **The sync has all its downloads, failed ones too**, so a row it knows nothing of goes at the first look. That look
+  waits until the account in the registry is the one that owns the local database. A stopped row stays while the board
+  is off.
+
+With the flag on there is no floating pill: `OfflineDownloadPill` draws nothing and keeps no height free at the bottom, so
+a download shows on Home, in the sheet and in My boards. With it off the pill is as before. The bar and the spinner in
+My boards read the same store and look the same either way.
+
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 
 - `open` goes to the task's screen when a path can't. The review of a scan closes itself unless `openReview` opened it.
@@ -171,9 +208,12 @@ list isn't there then.
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
 
-**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
-`notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
-this changes, or the climber hears it twice.
+**Work on the card doesn't notify through the task.** Posting, the ending check and a board download say
+`notifyOnDone: 'never'`, because each has a message of its own that goes out right before the card ends (`notices` of its
+kind): `posted-video-notice.ts`, `scan-done-notice.ts` and `download-done-notice.ts` in `notifications/`. A general one
+too, and the climber hears it twice. A download only has one when it is done, they asked for it and they are away: a
+failed one is tried again by itself. See
+[when a task ends while they are away](#when-a-task-ends-while-they-are-away).
 
 **`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
 import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
@@ -183,7 +223,7 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
 | copies                                                  | running             | `stop`: keeps what is in                   |
 | Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
-| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
 | Stop, here or in the review                             | stopped             | `clear`                                    |
@@ -283,8 +323,8 @@ has to send), so their row opens the screen that asks. Nothing has `stop`: only 
 account, and its screen asks before it does that.
 
 The server already says when a logbook is in (`logbook_import_arrived`) and when a photo is through
-(`spray_wall_detection_completed`), so those three say `notifyOnDone: 'never'`. Neither says that one failed, and `never`
-covers that too. Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
+(`spray_wall_detection_completed`). Neither says that one failed, so those three say `notifyOnDone: 'failure-only'`.
+Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
 
 ## In the background
 
@@ -303,7 +343,11 @@ Each kind has one source of its own on the shared card (`background-work/shared-
 3. **Notify, then end.** The card stays until the phone has the message about the work, for three seconds at most.
    More work that comes in meanwhile keeps the same card.
 
-`automatic` work never asks for the card and never joins it.
+`automatic` work never asks for the card and never joins it. `summarizeTasks` leaves it out as well,
+but for one that needs a look: that is counted, whoever started it, and also apart in `automaticNeedsLookCount`. The
+activity sheet and the Settings row show it. `warningCount` takes it off for the Home tab and Home's row, because a
+warning there is only about what the climber asked for. An automatic board download says
+"waiting for the server" instead of failed, because the sync tries it again.
 
 **What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started
 last and how many more there are, "Posting 3 videos and 2 more", then that task's one number, or that it waits for
@@ -329,6 +373,42 @@ A pause ends the card with `end(false)`, because videos are left. That shows no 
 no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on
 its way has one. An iPhone has no button of ours, so there only a check that was stopped or set aside inside the app ends
 this way, as it did before.
+
+### Board downloads and the sync's hold
+
+The sync stops when the app is left, because SQLite work in an app that is being suspended crashes it. A
+[background hold](../data/offline-sync.md#background-hold-letting-a-download-you-started-keep-going) lets it go on with
+chosen boards. **A hold may be there only while the system keeps the app running for downloads.** So one file sets it,
+`download-hold.ts`, and it has one question: is `downloadWork` on the card, is the app away and is nobody signing out?
+If so it holds the boards the climber asked for that go on by themselves. Otherwise it lets go.
+
+It asks again, in the same call, at everything that can change the answer:
+
+| What happens                                     | What it hears                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| the app is left                                  | `onAppAway`, right before the engine hears it: the hold is there when it looks |
+| they are back                                    | `onAppAway`, right after the engine hears it                      |
+| the system says yes with the phone locked already | `onCardChange`; the engine had stopped, so it is woken           |
+| the system says no, or takes the card away       | `onCardChange`                                                    |
+| time is up                                       | `onExpiring`: lets go and does nothing else, there is half a second |
+| the next step needs the app in front             | nothing: [the sync lets go of that board itself](../data/offline-sync.md#background-hold-letting-a-download-you-started-keep-going) and takes no new hold for it |
+| done, failed, Stop, the board is removed         | the task changes                                                  |
+| sign-out, another account                        | the task goes; `setSigningOut(true)` clears the hold too          |
+
+Don't call `holdDownloadsInBackground` from anywhere else. `download-hold.test.ts` has a test for each way out, against
+the engine's own guard and write queue.
+
+On a bad network one percent can take minutes. So `subscribeDownloadTicks` also tells, every ten seconds, that bytes came
+in. Only the adapter and the kind ask for that, and only with the flag on. The pill and the switch never hear it.
+
+For the card, a download gives the bar a number where the row has none: it goes on a little with every page and never
+reaches the end. On Android the kind also says how many bytes there are while it downloads (`transfer`), and nothing
+while it unpacks, because that is work on the phone itself. Without signal a card that is there stays, but none is asked
+for.
+
+Where there is no card (before iOS 26 and before Android 14) the row says `needs-app-open`, and the download pauses with
+the phone locked as it always did. A board the sync put off until the app is in front (`isWaitingForForeground`) is
+`waiting` for `app-open`, not paused: it asks for no look and the row says to open Boardsesh.
 
 ### What a stop becomes
 
@@ -359,8 +439,8 @@ Work that sends nothing, such as unpacking a catalogue, runs under its own kind 
 
 ### Adding a kind
 
-Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `video-post-kind.ts` and
-`ending-scan-kind.ts` are the two there are.
+Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `video-post-kind.ts`,
+`ending-scan-kind.ts` and `board-download-kind.ts` are the three there are.
 
 - Give it a source of its own: `sharedWork.source('<kind>')`.
 - Give it a `button`: a verb with what it is about, short enough for a notification. Use the row's own key
@@ -369,6 +449,102 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 - Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
 - Set `canPause` only when `resume` really goes on from there.
 - Its engine must stop by itself when `isOnCard()` turns false with the app away. The policy stops no work.
+
+## When a task ends while they are away
+
+`EndedTaskNotices` (`packages/mobile/src/lib/long-tasks/notices/`) posts one message on the phone when a task ends with
+the app in the background. It is mounted once, in `QueueRuntimes`, and does nothing with the flag off. `shouldNotify` in
+`@boardsesh/long-tasks` is the only thing that decides:
+
+- **Away** is how things are when the task ends. Never with the app in front. The answer comes in that same call: iOS can
+  suspend the app at any wait, and the message would then show over the app once they are back. So what the phone allows is
+  read ahead, each time the app comes or goes (`notice-permission.ts`).
+- **It went well:** only after 30 seconds of work, and only for `when-away`.
+- **It failed:** always, for `when-away` and `failure-only`.
+- **Stopped, `never`, or `automatic`:** nothing.
+
+`watch-ended-tasks.ts` adds that it is said once. A task counts only when it was seen at work in this run of the app, so
+a row that came back after a restart is no news. After a message the task says nothing more until it is at work with the
+climber back in the app: an engine that tries again by itself stays quiet. A failure that the phone still shows is
+corrected. Going well after all is told once, however quick it was, in the place of the failure. Where a push tells that,
+or they saw it themselves, or the row is gone, the failure is only taken away.
+
+**Several that end within 2 seconds of each other are one message** (`ended-notices.ts`), when they ended the same way and
+are the same sort of work: "Finished 3 downloads". The first goes out at once as `long-task:<id>` and the next ones take
+its place. A tap on it opens the screen they share, or Settings, which has the Activity row.
+
+The title says what ended, by `taskActionObject` ("Finished your export", "Could not finish importing"), and the body is
+the row's own result or reason. Without a result it is the task's title, and for several it is all their titles. On Android it goes to the channel `boardsesh_work_done`. A tap runs the task's `open`,
+or opens its `home` when it has none or the app has started again since (`notifications/ended-task-tap.ts`).
+
+| Kind               | `notifyOnDone` | Who says that it went well                       | Who says that it failed            |
+| ------------------ | -------------- | ------------------------------------------------ | ---------------------------------- |
+| `video-post`       | `never`        | `posted-video-notice.ts`                         | the same notice                    |
+| `ending-scan`      | `never`        | `scan-done-notice.ts`                            | nobody: a check has no failed state |
+| `board-download`   | `never`        | `download-done-notice.ts`, for one they asked for | nobody: the sync tries again by itself |
+| `logbook-import`   | `failure-only` | the server's push `logbook_import_arrived`       | `EndedTaskNotices`                 |
+| `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
+| `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
+| `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
+| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
+
+**The app must be running, and must have heard.** Two limits follow:
+
+- `ServerJobsPoller` asks with the app in front only. So an end of a server job is told only when the answer comes in
+  just after they left. Usually they see it on the row when they are back. Telling them for certain takes a push from
+  the server, which does not exist for a failure or for an export.
+- The notices for posts and for the check go out where the system can keep the app running for them: iOS 26, and
+  Android 14 for posts. On an older phone the app stops with the screen and nothing is said, as before.
+
+**A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
+is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says
+`notifyOnDone: 'never'` and tells both ends through `notices`.** A board download tells only
+the good one, because the sync tries a failed one again. As a guard, `EndedTaskNotices` says nothing about a kind
+that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+
+### Asking for permission
+
+`TellMeRow` ("Tell me when it's done") is the only place in the long tasks that brings up the phone's question, and only
+on a tap. Nothing asks when a task starts or the app opens. It is under the tasks in the activity sheet and on a task's
+page:
+
+| Notifications are            | The row                                            |
+| ---------------------------- | -------------------------------------------------- |
+| not asked about yet          | "Tell me when it's done", which asks               |
+| refused                      | "Turn on notifications in Settings", which opens them |
+| on                           | gone                                               |
+| any, on Android 12 and older | never there: those phones have no such question    |
+
+It is only there while a task is at work that would tell them (`tells-when-done.ts`). That includes posts, the check
+and board downloads where their own notice can go out, and the imports, whose push needs the same permission. It leaves out an export: the
+app could not keep that promise, for the first limit above.
+
+## Keeping the screen on
+
+Some work stops when the phone locks. With the flag on, `KeepTasksAwake` (`lib/long-tasks/keep-awake/`) is the one place
+that holds the screen on for tasks. `awake-sources.ts` says per kind what it needs, and a new kind doesn't compile
+without an answer. It holds with the app in front and lets go when the work pauses, stops or ends, in the background and
+when it unmounts. With the flag off each component below does it as before.
+
+| Kind                              | What it needs                                      | With the flag off               |
+| --------------------------------- | -------------------------------------------------- | ------------------------------- |
+| `ending-scan`                     | on while a check runs (tag `ending-scan`)          | `KeepScanRunning`               |
+| `video-post`                      | on while a copy is made, not while it is sent (`video-post`) | `VideoPostRuntime`    |
+| `cloud-download`                  | on while a video comes in (`icloud-videos`)        | `ArchiveRuntime`                |
+| `board-download`                  | on as `offline/download-keep-awake.ts` says: 10 minutes at most, and not after a minute without progress (`offline-download`) | `OfflineDownloadKeepAwake` |
+| `video-import`, `find-tries`      | their page holds it while it is in front (`video-import`, `review-turns`) | the same |
+| `compare-export`, `reel-export`   | their page holds it while it is open (`compare-share`, `reel`) | the same            |
+| `wled-install`                    | the installer holds it while it writes             | the same                        |
+| jobs on the server, `file-logbook-import`, `spray-photo-upload` | nothing, as before   | the same                        |
+
+The one difference with the flag on: the first three also let go in the background. The wall display, the play drawer,
+the camera, the rest timer and Bluetooth have tags of their own, and the policy never touches those.
+
+## Waiting for the app to be open
+
+A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
+Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
+only where they have to press Resume.
 
 ## Writing an adapter
 
