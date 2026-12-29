@@ -6,6 +6,9 @@
     "mustBeSignedIn": "You must be signed in"
   },
   "mobile": {
+    "bottomActionBar": {
+      "suggested": "suggested"
+    },
     "shortLink": {
       "title": "Shared link",
       "unavailable": "This link is no longer available."

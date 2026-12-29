@@ -23,6 +23,7 @@ export {
   type TaskDismissAction,
   taskLook,
   taskPercent,
+  taskPhaseWords,
   taskRowActions,
   taskStatusParts,
   type StatusCopy,

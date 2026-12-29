@@ -686,6 +686,10 @@ The app supports two places for a sheet's or screen's actions, and only two.
    in the sheet's `footer`. The bar is safe-area aware, keyboard-aware as an option, and takes the
    platform's button look (Liquid Glass on iOS 26, Material 3 on Android and in the browser app).
 
+   An answer marked `suggested` is our guess, waiting for a tap: a dashed outline and no fill, whatever `emphasis`
+   says, with "suggested" added to its screen reader label. It keeps its slot's size. React Native draws it
+   (`SuggestedActionButton`) because neither SwiftUI's nor Compose's button can dash its outline.
+
 Two guards hold this. `no-bottom-footers.test.ts` fails on a new sheet `footer=` and on any file
 outside its allowlist that uses `BottomActionBar`, so each new bottom bar is a reviewed choice.
 `sheet-actions-in-top-bar.test.ts` fails on a body `Button` labelled Done, Cancel, Close, Save,

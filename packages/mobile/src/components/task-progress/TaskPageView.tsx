@@ -1,7 +1,7 @@
-import { memo, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { taskLook, taskPercent, type TaskRecord } from '@boardsesh/long-tasks';
+import { taskLook, taskPercent, taskPhaseWords, type TaskRecord } from '@boardsesh/long-tasks';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
@@ -15,6 +15,33 @@ export type TaskPageViewProps = {
   record: TaskRecord;
 };
 
+/**
+ * Speaks a new step, politely. Keyed on which words they are, not on what goes
+ * in them, so a count inside a phase doesn't talk on every tick.
+ */
+function usePhaseAnnouncement(record: TaskRecord, text: string | undefined) {
+  const words = taskPhaseWords(record);
+  const key = words ? `${words.namespace}:${words.key}` : null;
+  const heard = useRef({ id: record.id, key });
+  useEffect(() => {
+    const before = heard.current;
+    if (before.id !== record.id) {
+      heard.current = { id: record.id, key };
+      return;
+    }
+    // A pause has no phase: keep the last one, so resuming it says nothing.
+    if (!key || !text || before.key === key) {
+      return;
+    }
+    heard.current = { id: record.id, key };
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+    } else {
+      AccessibilityInfo.announceForAccessibility(text);
+    }
+  }, [record.id, key, text]);
+}
+
 /** One thing you wait on. No buttons in the body: Stop lives in the top bar. */
 export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPageViewProps) {
   const { systemColors } = useTheme();
@@ -22,6 +49,9 @@ export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPag
   const words = useTaskWords();
   const headline = words.title(record);
   const number = words.number(record);
+  const phaseWords = taskPhaseWords(record);
+  const phase = phaseWords ? words.say(phaseWords) : undefined;
+  usePhaseAnnouncement(record, phase);
   const percent = taskPercent(record);
   const progress = percent === null ? null : percent / 100;
   return (
@@ -45,6 +75,11 @@ export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPag
               </Text>
             ) : null}
           </View>
+          {phase ? (
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {phase}
+            </Text>
+          ) : null}
           <ProgressTrack
             decorative
             progress={progress}

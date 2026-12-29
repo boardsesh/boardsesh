@@ -6,6 +6,9 @@
     "mustBeSignedIn": "请先登录"
   },
   "mobile": {
+    "bottomActionBar": {
+      "suggested": "推荐"
+    },
     "shortLink": {
       "title": "分享链接",
       "unavailable": "此链接已失效。"

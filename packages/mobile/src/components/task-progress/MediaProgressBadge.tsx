@@ -4,6 +4,7 @@ import { taskLook, taskPercent, type TaskRecord } from '@boardsesh/long-tasks';
 import { useTask } from '../../lib/long-tasks/hooks';
 import { useTheme } from '../../providers/theme-provider';
 import { ProgressRing } from './ProgressRing';
+import { taskWaitingReason } from './task-state-look';
 import { useTaskWords } from './task-words';
 
 const DISC = 32;
@@ -21,6 +22,7 @@ export const MediaProgressBadgeView = memo(function MediaProgressBadgeView({ rec
       <ProgressRing
         size={28}
         look={taskLook(record.state)}
+        waitingFor={taskWaitingReason(record.state)}
         progress={percent === null ? null : percent / 100}
         accessibilityLabel={`${words.title(record)}. ${words.status(record)}`}
       />

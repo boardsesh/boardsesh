@@ -1,5 +1,5 @@
 import type { AccessibilityValue } from 'react-native';
-import type { TaskActionName, TaskKind, TaskLook } from '@boardsesh/long-tasks';
+import type { TaskActionName, TaskKind, TaskLook, TaskState, WaitingReason } from '@boardsesh/long-tasks';
 import type { IconName } from '../icon-map';
 import type { ProgressTone, TaskProgress } from './types';
 
@@ -21,8 +21,25 @@ const LOOKS: Record<TaskLook, TaskStateLook> = {
   done: { tone: 'done', glyph: 'confirm' },
 };
 
-export function taskStateLook(look: TaskLook): TaskStateLook {
-  return LOOKS[look];
+/** What a waiting task waits on, each as its own shape where the app has one. */
+export const WAITING_GLYPHS: Record<WaitingReason, IconName> = {
+  wifi: 'offline.unavailable',
+  signal: 'offline.unavailable',
+  // Needs the climber, not a connection.
+  'climber-answer': 'help',
+  server: 'server.unreachable',
+  storage: 'storage',
+  'ahead-in-line': 'clock',
+};
+
+/** `waitingFor` picks the glyph of a waiting task. */
+export function taskStateLook(look: TaskLook, waitingFor?: WaitingReason): TaskStateLook {
+  const stateLook = LOOKS[look];
+  return look === 'waiting' && waitingFor ? { ...stateLook, glyph: WAITING_GLYPHS[waitingFor] } : stateLook;
+}
+
+export function taskWaitingReason(state: TaskState): WaitingReason | undefined {
+  return state.is === 'waiting' ? state.reason : undefined;
 }
 
 /** Every trailing action is one glyph button, so all bars end on the same line. */

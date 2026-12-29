@@ -67,6 +67,11 @@ function runningParts(record: TaskRecord): readonly StatusPart[] {
   return parts.length > 0 ? parts : copy('working');
 }
 
+/** The step a task is at, to show on its own: the words of its current phase, else its subtitle. Only while running. */
+export function taskPhaseWords(record: TaskRecord): Words | undefined {
+  return record.state.is === 'running' ? phaseWords(record) : undefined;
+}
+
 /** The one status line, in parts to join with a middle dot. */
 export function taskStatusParts(record: TaskRecord): readonly StatusPart[] {
   const { state } = record;

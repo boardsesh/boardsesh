@@ -6,6 +6,7 @@ import {
   taskCapability,
   taskLook,
   taskPercent,
+  taskPhaseWords,
   taskRowActions,
   taskStatusParts,
 } from '../presentation';
@@ -154,5 +155,20 @@ describe('the rest of a row', () => {
     expect(taskAnnouncementKey(task('a', { state: { is: 'waiting', reason: 'wifi' } }))).not.toBe(
       taskAnnouncementKey(task('a', { state: { is: 'waiting', reason: 'signal' } })),
     );
+  });
+});
+
+describe("a page's phase line", () => {
+  const phases = [{ id: 'copy', weight: 1, words: words('copying') }];
+  const progress = { type: 'phases', phases, current: 0, phaseFraction: null } as const;
+
+  it('is the current phase, else the subtitle', () => {
+    expect(taskPhaseWords(task('a', { progress }))).toEqual(words('copying'));
+    expect(taskPhaseWords(task('a', { subtitle: words('unpacking') }))).toEqual(words('unpacking'));
+    expect(taskPhaseWords(task('a'))).toBeUndefined();
+  });
+
+  it('shows only while running', () => {
+    expect(taskPhaseWords(task('a', { progress, state: { is: 'paused', by: 'user' } }))).toBeUndefined();
   });
 });

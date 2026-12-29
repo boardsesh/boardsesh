@@ -77,6 +77,11 @@ Views render only: what a row says and which button it has come from pure functi
   trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
+- **A waiting row** shows what it waits on: `WAITING_GLYPHS` in `task-state-look.ts` has one glyph per
+  `WaitingReason`. `climber-answer` is a question mark, not the offline glyph.
+- **A task page** can carry a phase line between its headline and its track: the current phase's words, else the
+  subtitle, and only while the task runs (`taskPhaseWords`). The headline stays the task's title. A screen reader is
+  told of a new phase once; a count inside a phase says nothing.
 - **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
