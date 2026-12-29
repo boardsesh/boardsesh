@@ -1671,11 +1671,11 @@ export const SHARED_EVENTS = {
   // A bootstrap stage failed, or was cut short. Props: { scopeKey, stage:
   // 'manifest' | 'download' | 'import' | 'grades-download' | 'grades-import' |
   // 'board-removed' | 'abandoned', attempt, expected, reason, aborted,
-  // errorMessage, transferCompleted?, keepAwake?, suspendedMs? (iOS only), offlineEngineEnabled }.
-  // `keepAwake` and `suspendedMs` are defined on the Completed event above.
-  // Neither is sent on the three 'abandoned-*' reasons, where no attempt ran.
-  // On a `reason: 'aborted-background'` report, `suspendedMs` is how long the
-  // phone was away before the transfer was found dead.
+  // errorMessage, transferCompleted?, keepAwake?, suspendedMs? (iOS only), backgroundHeld?,
+  // holdExpired?, offlineEngineEnabled }. `keepAwake` and `suspendedMs` (see Completed) are absent on the
+  // three 'abandoned-*' reasons, where no attempt ran. On 'aborted-background', `suspendedMs` is how long
+  // the phone was away before the transfer was found dead. `backgroundHeld: true` (Completed too): ran in
+  // the background under a hold. `holdExpired: true`: that hold ended and stopped it. Absent, never false.
   // `expected: true` is a transport/reachability failure — a phone in a tunnel,
   // not a defect — and is the normal case, not an alarm. These previously went
   // only to Sentry, where they could not be joined to the funnel.

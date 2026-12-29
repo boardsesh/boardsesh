@@ -1036,9 +1036,11 @@ pre-import empty result set.
 
 - **Backgrounding: a pocketed phone pauses a download, it does not kill it (issue #4390)**. The rule
   `runBootstrapPhase` encodes is **start new work only in the foreground; never kill work already in
-  flight**. A wipe / sign-out / board removal still aborts the transfer the instant it lands — the rows
-  the artifact is for are being deleted, so its bytes are worthless — but a backgrounding does not. On
-  Android the process stays alive, so simply not cancelling is the whole fix there.
+  flight**. A **background hold** (`docs/data/offline-sync.md`, "Background hold") is the one exception: the
+  boards it names count as foreground until it ends. A wipe / sign-out / board removal still aborts the
+  transfer the instant it lands — the rows the artifact is for are being deleted, so its bytes are
+  worthless — but a backgrounding does not. On Android the process stays alive, so simply not cancelling is
+  the whole fix there.
 
   A failed transfer that leaves no file while the app is still in the background counts as a
   **pause**, regardless of cause. Once the app returns to the foreground, two conditions must

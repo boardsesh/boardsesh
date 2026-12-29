@@ -84,6 +84,7 @@ export {
   // (issue #4390).
   onTeardown,
 } from './mutation-queue/drainer';
+export { setBackgroundHold, shouldYield } from './mutation-queue/background-guard';
 export type {
   PurgeToken,
   DrainOptions,

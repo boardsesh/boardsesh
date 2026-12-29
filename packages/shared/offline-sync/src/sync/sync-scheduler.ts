@@ -17,7 +17,7 @@ import {
   type HoldIndexSyncOptions,
 } from './pull-client';
 import type { SnapshotSource, SnapshotBootstrapErrorReporter } from './snapshot-bootstrap';
-import { getAccountWipeEpoch, isBackgrounded, isSigningOut, onPurgeSettled } from '../mutation-queue/drainer';
+import { getAccountWipeEpoch, isSigningOut, onPurgeSettled, shouldYield } from '../mutation-queue/drainer';
 import { purgeNamespaceForScopeKey } from '../offline-board-key';
 
 /**
@@ -153,7 +153,7 @@ const INTERRUPTED_DOWNLOAD_RETRY_KEY = '__interrupted-download__';
 const CYCLE_RETRY_DELAY_MS = 30_000;
 
 function canResumeDownload(request: SyncRunRequest, accountEpoch: number, scopes: string[]): boolean {
-  if (isBackgrounded() || isSigningOut() || accountEpoch !== getAccountWipeEpoch()) {
+  if (shouldYield() || isSigningOut() || accountEpoch !== getAccountWipeEpoch()) {
     return false;
   }
   try {
@@ -161,7 +161,7 @@ function canResumeDownload(request: SyncRunRequest, accountEpoch: number, scopes
       return false;
     }
     const enabled = new Set(request.getEnabledBoards());
-    return scopes.some((scopeKey) => enabled.has(scopeKey));
+    return scopes.some((scopeKey) => enabled.has(scopeKey) && !shouldYield(scopeKey));
   } catch {
     // A failed readiness probe must not turn an expected interruption into a failed cycle.
     return false;

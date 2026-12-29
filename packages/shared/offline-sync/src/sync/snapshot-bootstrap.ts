@@ -35,10 +35,10 @@ import {
   snapshotSupplementCheckpoint,
   type SyncCheckpoint,
 } from './checkpoints';
-import { capturePurgeToken, hasPurgeLanded, isSigningOut } from '../mutation-queue/drainer';
+import type { BackgroundHoldTelemetry } from '../mutation-queue/background-guard';
 import { ARTIFACT_SCHEMA_VERSION } from '../db/migrations';
 import { applyBulkImportPragmas, applyBusyTimeout } from '../db/pragmas';
-import { runSnapshotTransaction, SnapshotWipedError } from './snapshot-transaction';
+import { assertImportMayContinue, beginSnapshotImport, runSnapshotTransaction } from './snapshot-transaction';
 import {
   BOOTSTRAP_ATTEMPTS_PREFIX,
   BOOTSTRAP_PAGED_FALLBACK_PREFIX,
@@ -53,7 +53,7 @@ import type { SnapshotBootstrapFailureReason } from './bootstrap-failure-reason'
 import { boardHidesWithdrawnClimbs, withdrawnClimbTombstoneSql } from './withdrawn-climb';
 import { syncTimestampKey } from './pull-write';
 
-export { SnapshotWipedError };
+export { SnapshotWipedError, SnapshotYieldedError } from './snapshot-transaction';
 
 /**
  * The two reference tables a WHOLE-LAYOUT snapshot carries; import order is
@@ -262,7 +262,7 @@ export interface SnapshotSource {
 }
 
 /** Where a bootstrap failed, for telemetry. */
-export type SnapshotBootstrapErrorReport = {
+export type SnapshotBootstrapErrorReport = BackgroundHoldTelemetry & {
   downloadContext?: import('./download-lifecycle').ScopeDownloadContext;
   scopeKey: string;
   downloadRequest?: DownloadRequestCorrelation;
@@ -1354,6 +1354,8 @@ export async function bootstrapScopeFromSnapshot(params: {
   snapshotSupplementViewerId?: string;
   /** Sync records its layout marker atomically with the checkpoints, before grades. */
   recordBootstrap?: { healed: boolean };
+  /** Stops the import between transactions; see SnapshotImportGuard. */
+  holdLapsed?: () => boolean;
   onSchemaDrift?: SchemaDriftReporter;
   /**
    * The scope's CURRENT board-table checkpoints, when it already has any (the
@@ -1400,8 +1402,7 @@ export async function bootstrapScopeFromSnapshot(params: {
   // rewind that moves the global cursor BACKWARDS (replaying more tombstones is
   // always safe under any purge). Only a purge covering this scope's layout can
   // invalidate any of it.
-  const startToken = capturePurgeToken();
-  const purgeKey = purgeNamespaceKey(scope);
+  const guard = beginSnapshotImport(purgeNamespaceKey(scope), params.holdLapsed);
 
   let watermarks: Record<SnapshotTableName, SyncCheckpoint> | null = null;
   let artifactBuiltAt: string | undefined;
@@ -1460,9 +1461,7 @@ export async function bootstrapScopeFromSnapshot(params: {
           }
         }
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
-          throw new SnapshotWipedError();
-        }
+        assertImportMayContinue(guard);
 
         // The import can take seconds on a big layout; don't let a concurrent
         // write on the app's main connection fail it with SQLITE_BUSY.
@@ -1503,7 +1502,7 @@ export async function bootstrapScopeFromSnapshot(params: {
 
         const runExclusive = async (write: () => Promise<void>): Promise<void> => {
           const { waitMs, heldMs } = await runSnapshotTransaction(
-            { db, txn, site: 'snapshot-import', startToken, purgeKey, sleep },
+            { db, txn, site: 'snapshot-import', guard, sleep },
             write,
           );
           importLockWaitMs += waitMs;
@@ -1678,6 +1677,7 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
   replayFromEpoch?: boolean;
   /** Only a verified layout imported from this same export proves the grades' climb coverage. */
   snapshotSupplement?: { viewerUserId: string; climbWatermark: SyncCheckpoint; artifactBuiltAt: string };
+  holdLapsed?: () => boolean;
   onSchemaDrift?: SchemaDriftReporter;
   batchRows?: number;
   onBatch?: (progress: SnapshotImportBatchProgress) => void;
@@ -1713,8 +1713,7 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
   // Same scoping argument as bootstrapScopeFromSnapshot: the INSERT is filtered
   // through gradesScopeFilter(scope) and the only checkpoint stamped is this
   // scope's grades cursor.
-  const startToken = capturePurgeToken();
-  const purgeKey = purgeNamespaceKey(scope);
+  const guard = beginSnapshotImport(purgeNamespaceKey(scope), params.holdLapsed);
 
   let watermark: SyncCheckpoint | null = null;
   let canSupplement = false;
@@ -1743,9 +1742,7 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
         canSupplement = params.snapshotSupplement?.artifactBuiltAt === snapshotMeta.builtAt;
         gradeColumns = await sharedColumns(txn, GRADES_TABLE, onSchemaDrift, snapshotMeta.schemaVersion, GRADES_ALIAS);
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
-          throw new SnapshotWipedError();
-        }
+        assertImportMayContinue(guard);
 
         await applyBusyTimeout(txn);
         // Select the watermark of the rows the batches below will import:
@@ -1792,10 +1789,7 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
       // still open.
       try {
         const runExclusive = async (write: () => Promise<void>): Promise<void> => {
-          const { heldMs } = await runSnapshotTransaction(
-            { db, txn, site: 'snapshot-grades', startToken, purgeKey, sleep },
-            write,
-          );
+          const { heldMs } = await runSnapshotTransaction({ db, txn, site: 'snapshot-grades', guard, sleep }, write);
           gradesLockMs = Math.max(gradesLockMs, heldMs);
         };
         assertSafeColumns(gradeColumns);
@@ -1839,9 +1833,7 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           cursor = boundary;
         }
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
-          throw new SnapshotWipedError();
-        }
+        assertImportMayContinue(guard);
 
         // Stamp only after every batch committed. A partial import safely replays.
         await runExclusive(async () => {

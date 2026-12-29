@@ -517,6 +517,56 @@ NetInfo cannot identify every costly hotspot. Measure actual transfer bytes and
 peak storage on both platforms using the [bulk validation plan](offline-bulk-validation.md)
 before changing the default.
 
+### Background hold: letting a download you started keep going
+
+By default the engine stops when the app goes to the background. iOS suspends the process within seconds, and a
+SQLite statement dispatched as that happens crashes in expo-sqlite (Sentry BOARDSESH-AN, #3755). The danger is
+the suspension, not the background. While an OS task keeps the process running, a download can go on.
+
+A **background hold** (`packages/shared/offline-sync/src/mutation-queue/background-guard.ts`) names the boards
+that may. Mobile sets it with `holdDownloadsInBackground(scopeKeys)` and ends it with `releaseBackgroundHold()`
+(`packages/mobile/src/offline/background-hold.ts`). **Nothing calls them yet**, so today every download still
+pauses in the background.
+
+**Who may set one.** Only a download a person started, and only while the system task that keeps the process
+alive is running for it. Never automatic sync, a refresh, or a board that downloads because a setting says so.
+
+What runs under a hold, with the app in the background:
+
+| Work                                                               | Runs?                                                                                          |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Deletions, user tables, coverage check                             | Yes. They come before a board's last pages, so the held board cannot finish without them.      |
+| The held boards: manifest, transfer, import, grades, paged crawl   | Yes                                                                                            |
+| Any other enabled board                                            | No. It is skipped, not the cycle. A transfer already in flight finishes and its file is kept.  |
+| The outbox                                                         | No. Queued ticks still wait for the foreground.                                                |
+
+A cycle that skipped a board ends as `interrupted`, so it does not move `lastSyncedAt`, and the next foreground
+picks the board up. Sign-out, an account wipe and removing the board all beat a hold. A transfer that fails
+under a hold is a real failure and spends its retry budget: the process was awake, so suspension did not kill it.
+
+Guards ask `shouldYield()` for work the whole cycle needs and `shouldYield(scopeKey)` for one board. Without a
+hold both are `isBackgrounded()`. The drainer reads `isBackgrounded()` directly.
+
+**When the task expires.** In this order:
+
+1. Drop the hold **synchronously** in the expiry handler. Every guard reads "stop" by the time the call returns,
+   and the teardown listeners have run. `setBackgrounded(true)` will not fire again, so the release has to.
+2. No new fetch, page or import transaction starts. A page on the wire is dropped and its cursor stays put.
+3. The transaction in progress commits or rolls back. An import stops before its next batch with
+   `SnapshotYieldedError`: no checkpoint, no retry budget spent, the downloaded file kept for the next cycle. At
+   most one short read can still follow. The last batch commits its checkpoints and marker together, so an
+   import that got that far stays imported.
+4. Do **not** close the database.
+5. Tell the OS the task is done when `pullSync` settles.
+
+An import that started in the foreground with no hold runs on in the background, as it did before holds existed.
+Only a board that lost its hold in the background during this cycle stops mid-import. That is the moment the OS
+is known to be about to suspend.
+
+`Offline Board Download Completed` and `Offline Board Download Failed` carry `backgroundHeld: true` when the
+board ran in the background under a hold in that cycle, and Failed carries `holdExpired: true` when the end of
+the hold is what stopped it. Both are absent otherwise.
+
 ### Keeping the screen awake during a download (#4310)
 
 A Kilter download is 110 MB plus an import and takes 20 to 60 seconds. In the 14 days to 2026-10-11, 17% of the
