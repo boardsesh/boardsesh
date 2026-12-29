@@ -181,6 +181,7 @@ export default defineConfig({
       './packages/shared/spray-wall-geometry/vite.config.ts',
       './packages/shared/video-compare/vite.config.ts',
       './packages/shared/video-edit/vite.config.ts',
+      './packages/shared/long-tasks/vite.config.ts',
       './packages/shared/board-look/vite.config.ts',
       './packages/shared/board-render/vite.config.ts',
       './packages/shared/frosted-bokeh/vite.config.ts',
@@ -1111,9 +1112,6 @@ export default defineConfig({
       'typecheck:hold-detection': {
         command: 'pnpm --filter @boardsesh/hold-detection run typecheck',
       },
-      'typecheck:spray-wall-geometry': {
-        command: 'pnpm --filter @boardsesh/spray-wall-geometry run typecheck',
-      },
       'typecheck:board-art-geometry': {
         command: 'pnpm --filter @boardsesh/board-art-geometry run typecheck',
         dependsOn: ['build:constants'],
@@ -1276,7 +1274,6 @@ export default defineConfig({
           'typecheck:board-art-geometry',
           'typecheck:hold-detection',
           'typecheck:hold-detector',
-          'typecheck:spray-wall-geometry',
           'typecheck:play-view',
           'typecheck:playback-react',
           'typecheck:profile-stats',

@@ -43,6 +43,7 @@
     "@boardsesh/kiosk": "workspace:*",
     "@boardsesh/led-controller": "workspace:*",
     "@boardsesh/logbook": "workspace:*",
+    "@boardsesh/long-tasks": "workspace:*",
     "@boardsesh/new-benchmarks": "workspace:*",
     "@boardsesh/offline-sync": "workspace:*",
     "@boardsesh/party-profile": "workspace:*",

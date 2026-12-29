@@ -633,7 +633,7 @@ screen below adds to it.
     itself when to ask and when it is done. The task begins with the first of them and ends with the last. With both
     at work the card has the title of the one that asked first and both lines: "Posting 1 of 2 · 40% · 3 of 12
     checked". The card never goes back: when one joins or leaves, it keeps what it showed and shares the rest
-    between those still at work (`card-progress.ts`). The task ends the way the last one to leave ended, so a check
+    between those still at work (`card-progress.ts` in `@boardsesh/long-tasks`). The task ends the way the last one to leave ended, so a check
     that paused earlier does not make a later finished post end as not done. Posting counts as kept running only
     while it is on the card itself (`isOnCard`): a task held for the check alone changes nothing for uploads or the
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).

@@ -14,8 +14,10 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'comp-scoring',
   'i18n',
   'email',
+  'spray-wall-geometry',
   'video-compare',
   'video-edit',
+  'long-tasks',
   'active-holds',
 ] as const;
 
