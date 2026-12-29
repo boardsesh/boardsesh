@@ -60,6 +60,12 @@ vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () =
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));
 const notified = vi.hoisted(() => vi.fn<(words: { title: string; body?: string }) => Promise<void>>(async () => {}));
 vi.mock('../../../../notifications/download-done-notice', () => ({ showDownloadDoneNotice: notified }));
+const general = vi.hoisted(() => vi.fn());
+vi.mock('../../../../notifications/ended-task-notice', () => ({
+  maySayNotices: async () => true,
+  showEndedTaskNotice: general,
+  dismissEndedTaskNotice: vi.fn(),
+}));
 vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 
 import { setBackgroundHold, shouldYield, type ScopeDownloadProgress } from '@boardsesh/offline-sync';
@@ -80,6 +86,7 @@ import {
   subscribeDownloadActivity,
 } from '../../../../sync/download-activity-store';
 import { connectBoardDownloads } from '../../adapters/board-download';
+import { EndedTaskNotices } from '../../notices/EndedTaskNotices';
 import { longTasks } from '../../registry';
 import { BackgroundPolicy } from '../BackgroundPolicy';
 
@@ -95,7 +102,12 @@ async function openApp(isOn: boolean, os = 'ios') {
   flag.isOn = isOn;
   phone.os = os;
   leave = connectBoardDownloads();
-  render(<BackgroundPolicy />);
+  render(
+    <>
+      <EndedTaskNotices />
+      <BackgroundPolicy />
+    </>,
+  );
   await settle();
 }
 async function turnOn(trigger: 'toggle' | 'auto-download-all') {
@@ -207,10 +219,14 @@ describe('with the flag on', () => {
   it('says once that the board is there to a climber who is away, and ends the card after that', async () => {
     let phoneHasIt = () => {};
     notified.mockImplementationOnce(() => new Promise<void>((resolve) => (phoneHasIt = resolve)));
+    const startedAt = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
     await openApp(true);
     await turnOn('toggle');
     await frame({ fraction: 0.4 });
     await go('background');
+    // Long enough for the general notice to tell it as well.
+    clock.mockReturnValue(startedAt + 60_000);
     await complete();
     expect(notified).toHaveBeenCalledExactlyOnceWith({
       title: 'longTasks.boardDownloaded',
@@ -221,8 +237,10 @@ describe('with the flag on', () => {
     phoneHasIt();
     await settle();
     expect(system.native.end).toHaveBeenCalledExactlyOnceWith(true);
+    clock.mockRestore();
     await go('active');
     expect(notified).toHaveBeenCalledOnce();
+    expect(general).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -250,9 +268,10 @@ describe('with the flag on', () => {
     await frame({ fraction: 0.4 });
     await ends();
     expect(notified).not.toHaveBeenCalled();
+    expect(general).not.toHaveBeenCalled();
   });
 
-  it('pauses a download whose next step needs the app, and goes on when it is back', async () => {
+  it('puts off a download whose next step needs the app, and goes on when it is back', async () => {
     await openApp(true);
     await turnOn('toggle');
     await frame({ phase: 'unpacking', fraction: 0.5 });
@@ -261,7 +280,7 @@ describe('with the flag on', () => {
     deferToForeground(KILTER);
     await settle();
     await settle();
-    expect(row()).toMatchObject({ state: { is: 'paused', by: 'system' }, tier: { is: 'needs-app-open' } });
+    expect(row()).toMatchObject({ state: { is: 'waiting', reason: 'app-open' }, tier: { is: 'needs-app-open' } });
     expect(system.native.end).toHaveBeenCalled();
     setBackgroundHold(new Set([KILTER]));
     expect(shouldYield()).toBe(true);

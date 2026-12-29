@@ -581,7 +581,7 @@ that hold ends. The index build stops after the short chunk it is in.
 `VACUUM` and the truncating checkpoint only run from the climber's own storage actions, and migrations only at launch.
 There is no `ANALYZE`. So a second size of a layout, a repair and an import that broke off half way wait for the app.
 `isWaitingForForeground(scopeKey)` says so, and `setBackgroundHold` refuses that board until the app is back
-(`deferToForeground`). The row in Long tasks is "paused by the system" for now.
+(`deferToForeground`). Its row says "Waiting for you to open Boardsesh".
 
 An import commits at most `SNAPSHOT_IMPORT_HELD_BATCH_ROWS` (500) rows at a time while it is held, and 5,000 as ever in
 front. The size is read before each batch. This is the fallback behind the interrupt described below. The slowest phone

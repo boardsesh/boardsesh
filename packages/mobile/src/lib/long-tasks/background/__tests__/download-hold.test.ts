@@ -22,6 +22,7 @@ import { shareWork } from '../../../background-work/share-work';
 import { fakePhone, task } from '../../__tests__/task-fixture';
 import { createLongTasks } from '../../registry';
 import { followDownloadHold } from '../download-hold';
+import { createCardKinds } from '../card-kinds';
 import { createHalts } from '../halts';
 import { runBackgroundPolicy } from '../policy';
 
@@ -76,6 +77,7 @@ function openApp() {
     tasks,
     shared,
     halts: createHalts(),
+    cardKinds: createCardKinds(),
     app: {
       isFront: () => !isAppAway(),
       isAway: isAppAway,

@@ -65,7 +65,7 @@ function fakeSync(phone = fakePhone()) {
     waitsForWifi: (scopeKey) => sync.needsWifi && !sync.taps.has(scopeKey),
     isOffline: () => sync.isOffline,
     isKeptRunning: () => sync.isKept,
-    halt: (scopeKey) => (sync.needsApp.has(scopeKey) ? haltedState('system') : sync.halt),
+    halt: (scopeKey) => (sync.needsApp.has(scopeKey) ? { is: 'waiting', reason: 'app-open' } : sync.halt),
     subscribe: [],
     stop: vi.fn(),
     retry: vi.fn(),
@@ -205,7 +205,7 @@ describe('what a row says', () => {
         sync.needsApp.add(KILTER);
         await moves({ phase: 'unpacking' });
       },
-      { state: { is: 'paused', by: 'system' }, tier: { is: 'needs-app-open' } },
+      { state: { is: 'waiting', reason: 'app-open' }, tier: { is: 'needs-app-open' } },
       'stop',
     ],
     [

@@ -1,14 +1,15 @@
 import { hasEnded, type TaskKind, type TaskRecord } from '@boardsesh/long-tasks';
-import { postingWork, scanWork } from '../../background-work/shared-work';
+import { downloadWork, postingWork, scanWork } from '../../background-work/shared-work';
 
 /**
  * The kinds that say `never` because a message of their own tells how they ended (`notifications/posted-video-notice.ts`,
- * `scan-done-notice.ts`). That one needs the phone's permission too, and only goes out where the system can keep the
+ * `scan-done-notice.ts`, `download-done-notice.ts`). That one needs the phone's permission too, and only goes out where the system can keep the
  * app running for them.
  */
 const OWN_NOTICE: Partial<Record<TaskKind, () => boolean>> = {
   'video-post': postingWork.isAvailable,
   'ending-scan': scanWork.isAvailable,
+  'board-download': downloadWork.isAvailable,
 };
 
 /**

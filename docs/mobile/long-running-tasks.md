@@ -178,7 +178,7 @@ list isn't there then.
 | no signal, unless it is unpacking                      | waiting for signal                   | `stop`           |
 | an automatic one on mobile data                        | waiting for Wi-Fi                    | `stop`           |
 | the app is away and the card isn't there               | [the reason](#what-a-stop-becomes)   | `stop`           |
-| the next step needs the app in front                   | paused by system                     | `stop`           |
+| the next step needs the app in front                   | waiting for the app to be open       | `stop`           |
 | broke off, and the climber asked for it                | failed                               | `retry`, `clear` |
 | broke off, and nobody asked for it                     | waiting for the server               | `stop`           |
 | on the phone                                           | done                                 | `clear`          |
@@ -406,7 +406,8 @@ while it unpacks, because that is work on the phone itself. Without signal a car
 for.
 
 Where there is no card (before iOS 26 and before Android 14) the row says `needs-app-open`, and the download pauses with
-the phone locked as it always did.
+the phone locked as it always did. A board the sync put off until the app is in front (`isWaitingForForeground`) is
+`waiting` for `app-open`, not paused: it asks for no look and the row says to open Boardsesh.
 
 ### What a stop becomes
 
@@ -479,6 +480,7 @@ or opens its `home` when it has none or the app has started again since (`notifi
 | ------------------ | -------------- | ------------------------------------------------ | ---------------------------------- |
 | `video-post`       | `never`        | `posted-video-notice.ts`                         | the same notice                    |
 | `ending-scan`      | `never`        | `scan-done-notice.ts`                            | nobody: a check has no failed state |
+| `board-download`   | `never`        | `download-done-notice.ts`, for one they asked for | nobody: the sync tries again by itself |
 | `logbook-import`   | `failure-only` | the server's push `logbook_import_arrived`       | `EndedTaskNotices`                 |
 | `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
 | `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
@@ -495,7 +497,8 @@ or opens its `home` when it has none or the app has started again since (`notifi
 
 **A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
 is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says
-`notifyOnDone: 'never'` and tells both ends through `notices`.** As a guard, `EndedTaskNotices` says nothing about a kind
+`notifyOnDone: 'never'` and tells both ends through `notices`.** A board download tells only
+the good one, because the sync tries a failed one again. As a guard, `EndedTaskNotices` says nothing about a kind
 that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
 
 ### Asking for permission
@@ -511,8 +514,8 @@ page:
 | on                           | gone                                               |
 | any, on Android 12 and older | never there: those phones have no such question    |
 
-It is only there while a task is at work that would tell them (`tells-when-done.ts`). That includes posts and the check
-where their own notice can go out, and the imports, whose push needs the same permission. It leaves out an export: the
+It is only there while a task is at work that would tell them (`tells-when-done.ts`). That includes posts, the check
+and board downloads where their own notice can go out, and the imports, whose push needs the same permission. It leaves out an export: the
 app could not keep that promise, for the first limit above.
 
 ## Keeping the screen on

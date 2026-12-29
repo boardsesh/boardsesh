@@ -90,7 +90,13 @@ describe('the row of a board download', () => {
       'running',
     ],
     ['without signal', download({ isOffline: true }), 'Waiting for signal', 'waiting'],
-    ['put off until the app is open', download({ halt: { is: 'paused', by: 'system' } }), 'Paused', 'paused-system'],
+    [
+      'put off until the app is open',
+      download({ halt: { is: 'waiting', reason: 'app-open' } }),
+      'Waiting for you to open Boardsesh',
+      'queued',
+    ],
+    ['stopped by the system', download({ halt: { is: 'paused', by: 'system' } }), 'Paused', 'paused-system'],
     [
       'too warm',
       download({ halt: { is: 'paused', by: 'heat' } }),
@@ -135,7 +141,7 @@ describe('the row of a board download', () => {
   });
 
   it('put off: asks to keep the app open, and has no Resume because it goes on by itself', () => {
-    const record = download({ halt: { is: 'paused', by: 'system' } });
+    const record = download({ halt: { is: 'waiting', reason: 'app-open' } });
     expect(words.capability(record)).toBe('Keep Boardsesh open until this finishes.');
     expect(taskRowActions(record, stop)).toEqual({ primary: 'stop', secondary: null });
   });
