@@ -1076,13 +1076,13 @@
         "finished": "Fertig"
       },
       "status": {
-        "queued": "Wartet auf den Start",
+        "queued": "Warten auf den Start",
         "wifi": "Warten auf WLAN",
         "signal": "Warten auf Empfang",
-        "climber-answer": "Wartet auf deine Antwort",
+        "climber-answer": "Warten auf deine Antwort",
         "server": "Warten auf Boardsesh",
         "storage": "Warten auf Speicherplatz auf deinem Handy",
-        "paused-system": "Pausiert. Öffne Boardsesh zum Fertigstellen.",
+        "paused-system": "Pausiert",
         "paused-heat": "Pausiert, bis dein Handy abgekühlt ist",
         "paused-user": "Pausiert",
         "stopped": "Gestoppt",

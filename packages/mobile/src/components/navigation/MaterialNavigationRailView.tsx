@@ -65,7 +65,10 @@ const RailItem = memo(function RailItem({
   const glyph = focused ? destination.icon : destination.iconInactive;
   const handlePress = useCallback(() => onPress(destination), [onPress, destination]);
   const tasks = useHomeTabStatus(destination.label, destination.segment === 'home');
-  const renderGlyph = (size: number) => <MaterialDesignIcon name={glyph} size={size} color={iconColor} />;
+  const renderGlyph = useCallback(
+    (size: number) => <MaterialDesignIcon name={glyph} size={size} color={iconColor} />,
+    [glyph, iconColor],
+  );
 
   return (
     <PressableSurface

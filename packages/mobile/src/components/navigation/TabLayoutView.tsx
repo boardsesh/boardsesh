@@ -4,7 +4,7 @@ import { homeTabImages } from '../task-progress/home-tab-icons';
 import { IDLE_HOME_TAB, type HomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import type { ComponentProps } from 'react';
+import { useCallback, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
 import {
@@ -28,6 +28,17 @@ const materialTabIcon =
   ({ focused, color, size }: TabIconProps) => (
     <MaterialDesignIcon name={focused ? active : inactive} color={color} size={size} />
   );
+
+const renderHomeGlyph = materialTabIcon('home', 'home-outline');
+
+/** The Home glyph with its ring. Its own component, so `renderIcon` holds between ticks and the ring's memo does. */
+function HomeTabIcon({ focused, color, size, indicator }: TabIconProps & { indicator: HomeTabStatus['indicator'] }) {
+  const renderIcon = useCallback(
+    (iconSize: number) => renderHomeGlyph({ focused, color, size: iconSize }),
+    [focused, color],
+  );
+  return <HomeTabGlyph indicator={indicator} size={size} renderIcon={renderIcon} />;
+}
 
 // HIG Tab bars: a selected tab shows the filled variant of its SF Symbol, an
 // unselected one the outline. Climbs keeps the plain magnifying glass, like
@@ -125,14 +136,7 @@ export function TabLayoutView({
     return undefined;
   };
   const homeImages = homeTabImages(homeTab.indicator);
-  const renderHomeIcon = materialTabIcon('home', 'home-outline');
-  const renderHomeTabIcon = ({ focused, color, size }: TabIconProps) => (
-    <HomeTabGlyph
-      indicator={homeTab.indicator}
-      size={size}
-      renderIcon={(iconSize) => renderHomeIcon({ focused, color, size: iconSize })}
-    />
-  );
+  const renderHomeTabIcon = (props: TabIconProps) => <HomeTabIcon {...props} indicator={homeTab.indicator} />;
   const tabScreens = [
     <Tabs.Screen
       key="home"

@@ -38,7 +38,7 @@ vi.mock('react-native', () => {
 });
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: {}, selection: {} }),
+  useTheme: () => ({ systemColors: {}, brandColors: {}, selection: {}, surfaces: { grouped: {} } }),
 }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
@@ -62,6 +62,10 @@ vi.mock('../../PressableSurface', () => ({
     ),
 }));
 vi.mock('../ProgressTrack', () => ({ ProgressTrack: () => null }));
+// The swipe and the hold menu have their own test (task-row-actions).
+vi.mock('../TaskSwipeRow', () => ({ TaskSwipeRow: ({ children }: { children?: ReactNode }) => children }));
+vi.mock('../../AppMenu', () => ({ AppMenu: ({ children }: { children?: ReactNode }) => children }));
+vi.mock('../../../lib/haptics', () => ({ hapticLight: () => {} }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../ChromeIconButton', () => ({
   useChromeIconButtonSize: () => 44,

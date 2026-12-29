@@ -1,7 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import type { TaskRecord } from '@boardsesh/long-tasks';
 import { clearFinishedTasks, useTaskListItems } from '../../lib/long-tasks/task-surfaces';
 import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
@@ -15,7 +13,8 @@ export type ActivitySheetProps = {
   onClose: () => void;
   /** After the sheet is off screen: the caller unmounts it, and may then navigate. */
   onDismissed: () => void;
-  onOpenTask: (home: TaskRecord['home']) => void;
+  /** A tap on a row that has somewhere to go. */
+  onOpenTask: (open: () => void) => void;
 };
 
 /** Everything that is running, waiting, stuck or just finished. */
@@ -60,21 +59,20 @@ export const ActivitySheet = memo(function ActivitySheet({
  */
 export function useActivitySheet() {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
-  const pendingHome = useRef<TaskRecord['home'] | null>(null);
+  const pendingOpen = useRef<(() => void) | null>(null);
   const open = useCallback(() => setPhase('open'), []);
   const close = useCallback(() => setPhase('closing'), []);
-  const openTask = useCallback((home: TaskRecord['home']) => {
-    pendingHome.current = home;
+  const openTask = useCallback((target: () => void) => {
+    pendingOpen.current = target;
     setPhase('closing');
   }, []);
   const dismissed = useCallback(() => {
+    const target = pendingOpen.current;
+    pendingOpen.current = null;
+    // Before clearing: a finished task's own `open` goes with its row.
+    target?.();
     clearFinishedTasks();
     setPhase('closed');
-    const home = pendingHome.current;
-    pendingHome.current = null;
-    if (home) {
-      router.push({ pathname: home.path, params: home.params } as Href);
-    }
   }, []);
   const sheet =
     phase === 'closed' ? null : (

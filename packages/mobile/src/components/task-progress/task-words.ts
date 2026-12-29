@@ -49,6 +49,7 @@ export function createTaskWords(t: TFunction) {
       .map((part) => sayPart(t, part))
       .join(' · ');
   return {
+    say: (words: Words) => say(t, words),
     title: (record: TaskRecord) => say(t, record.title),
     status,
     /** The one number of a page: a count, a percent or a place in line. */

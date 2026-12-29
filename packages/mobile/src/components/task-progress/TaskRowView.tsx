@@ -1,8 +1,25 @@
-import { memo, useMemo, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { taskLook, taskPercent, taskRowActions, type TaskActions, type TaskRecord } from '@boardsesh/long-tasks';
+import { memo, useCallback, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+} from 'react-native';
+import {
+  taskDismissActions,
+  taskLook,
+  taskPercent,
+  taskRowActions,
+  type TaskActions,
+  type TaskRecord,
+} from '@boardsesh/long-tasks';
+import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { AppMenu } from '../AppMenu';
+import type { AppMenuHandle } from '../AppMenu.types';
 import { ArtRow } from '../ArtRow';
 import { ROW_GUTTER } from '../art-slot';
 import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
@@ -10,6 +27,7 @@ import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { ProgressTrack } from './ProgressTrack';
 import { TaskRowArt } from './TaskRowArt';
+import { TaskSwipeRow, type TaskSwipeAction } from './TaskSwipeRow';
 import { progressAccessibilityValue, TASK_ACTION_ICONS, TASK_KIND_GLYPHS, taskStateLook } from './task-state-look';
 import { useTaskWords } from './task-words';
 
@@ -30,10 +48,11 @@ const STACKED_FONT_SCALE = 1.6;
 /**
  * One task: title, one status line, the track and one button. The row is one
  * progress element (title as label, status line as value); its button is a
- * second element of its own. The other action is on a long press.
+ * second element of its own. Stop and Clear are also a trailing swipe, a hold
+ * menu and screen reader actions.
  */
 export const TaskRowView = memo(function TaskRowView({ record, actions, art, onOpen, testID }: TaskRowViewProps) {
-  const { systemColors, brandColors } = useTheme();
+  const { systemColors, brandColors, surfaces } = useTheme();
   const { fontScale } = useWindowDimensions();
   const words = useTaskWords();
   const look = taskLook(record.state);
@@ -45,7 +64,7 @@ export const TaskRowView = memo(function TaskRowView({ record, actions, art, onO
   const status = words.status(record);
   const percent = taskPercent(record);
   const progress = percent === null ? null : percent / 100;
-  const { primary, secondary } = taskRowActions(record, actions);
+  const { primary } = taskRowActions(record, actions);
 
   const actionElement = useMemo(
     () =>
@@ -62,7 +81,56 @@ export const TaskRowView = memo(function TaskRowView({ record, actions, art, onO
   );
   const artElement = useMemo(() => <TaskRowArt art={art} glyph={TASK_KIND_GLYPHS[record.kind]} />, [art, record.kind]);
   const accessibilityValue = useMemo(() => progressAccessibilityValue(progress, status), [progress, status]);
-  const handleSecondary = useMemo(() => (secondary ? () => actions[secondary]?.() : undefined), [secondary, actions]);
+  const dismissNames = taskDismissActions(record, actions).join(',');
+  const dismissals: TaskSwipeAction[] = useMemo(
+    () =>
+      taskDismissActions(record, actions).map((name) => ({
+        name,
+        label: words.action(record, name),
+        icon: TASK_ACTION_ICONS[name],
+        run: () => actions[name]?.(),
+      })),
+    // Keyed on what is offered, not on the record: a tick must not rebuild the swipe panel.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [dismissNames, record.kind, actions, words],
+  );
+  const menuActions = useMemo(() => dismissals.map(({ label }) => ({ label, destructive: true })), [dismissals]);
+  const accessibilityActions = useMemo<AccessibilityActionInfo[] | undefined>(
+    () => (dismissals.length > 0 ? dismissals.map(({ name, label }) => ({ name, label })) : undefined),
+    [dismissals],
+  );
+  const handleAccessibilityAction = useCallback(
+    ({ nativeEvent }: AccessibilityActionEvent) =>
+      dismissals.find(({ name }) => name === nativeEvent.actionName)?.run(),
+    [dismissals],
+  );
+  const selectFromMenu = useCallback((index: number) => dismissals[index]?.run(), [dismissals]);
+
+  // iOS: the SwiftUI context menu owns the hold. Android: the row's own pressable wins the touch and hands it over.
+  const menuRef = useRef<AppMenuHandle | null>(null);
+  const openMenuFromHold = useCallback(() => {
+    hapticLight();
+    menuRef.current?.open();
+  }, []);
+  // Once anchored the row stays anchored, or losing the last action would remount it under a screen reader.
+  const anchored = useRef(false);
+  anchored.current ||= dismissals.length > 0;
+  const isAnchored = anchored.current;
+  const wrapTarget = useCallback(
+    (target: ReactElement) => (
+      <AppMenu
+        actions={menuActions}
+        onSelectIndex={selectFromMenu}
+        trigger="longPress"
+        menuKey={record.id}
+        menuRef={menuRef}
+        style={styles.menuAnchor}
+      >
+        {target}
+      </AppMenu>
+    ),
+    [menuActions, selectFromMenu, record.id],
+  );
 
   const row = (
     <ArtRow
@@ -75,8 +143,10 @@ export const TaskRowView = memo(function TaskRowView({ record, actions, art, onO
       accessibilityRole="progressbar"
       accessibilityValue={accessibilityValue}
       onPress={onOpen}
-      onLongPress={handleSecondary}
-      longPressAccessibilityLabel={secondary ? words.action(record, secondary) : undefined}
+      onLongPress={dismissals.length > 0 && Platform.OS === 'android' ? openMenuFromHold : undefined}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={handleAccessibilityAction}
+      wrapTarget={isAnchored ? wrapTarget : undefined}
       // A row with no action keeps a button's width, so the bars end on one line.
       accessory={largeText ? undefined : (actionElement ?? <View style={{ width: buttonSlot }} />)}
       subtitle={
@@ -96,19 +166,17 @@ export const TaskRowView = memo(function TaskRowView({ record, actions, art, onO
       }
     />
   );
-  if (!largeText || !actionElement) {
-    return row;
-  }
-  // Outside the row's element, or a screen reader could not reach the button.
   return (
-    <View>
+    <TaskSwipeRow rowKey={record.id} actions={dismissals} background={surfaces.grouped.card}>
       {row}
-      <View style={styles.stackedAction}>{actionElement}</View>
-    </View>
+      {/* Outside the row's element, or a screen reader could not reach the button. */}
+      {largeText && actionElement ? <View style={styles.stackedAction}>{actionElement}</View> : null}
+    </TaskSwipeRow>
   );
 });
 
 const styles = StyleSheet.create({
+  menuAnchor: { flex: 1, minWidth: 0 },
   under: { gap: spacing[1], alignSelf: 'stretch' },
   statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[1] },
   glyph: { paddingTop: 3 },

@@ -4,15 +4,20 @@ import { progressNumber, progressFraction, type ProgressNumber } from './progres
 import type { TaskActions, TaskKind, TaskRecord, TaskState, Words } from './types';
 
 /** The visual states. Running with no known fraction is the eighth, told apart by the fraction. */
-export type TaskLook = 'queued' | 'running' | 'waiting' | 'paused-system' | 'paused-user' | 'failed' | 'done';
+export type TaskLook =
+  | 'queued'
+  | 'running'
+  | 'waiting'
+  | 'paused-system'
+  | 'paused-user'
+  | 'stopped'
+  | 'failed'
+  | 'done';
 
 export function taskLook(state: TaskState): TaskLook {
   switch (state.is) {
     case 'paused':
       return state.by === 'user' ? 'paused-user' : 'paused-system';
-    case 'stopped':
-    case 'failed':
-      return 'failed';
     case 'waiting':
       // A place in line has nothing to do with the connection, so it wears the clock.
       return state.reason === 'ahead-in-line' ? 'queued' : 'waiting';
@@ -122,6 +127,17 @@ export function taskRowActions(record: TaskRecord, offered: TaskActions): TaskRo
   }
 }
 
+export type TaskDismissAction = 'stop' | 'clear';
+
+/**
+ * The ways to get rid of a task that the row offers: its swipe, its hold menu and its screen reader actions. Taken
+ * from the row's own two, so they never offer what the row wouldn't.
+ */
+export function taskDismissActions(record: TaskRecord, offered: TaskActions): readonly TaskDismissAction[] {
+  const { primary, secondary } = taskRowActions(record, offered);
+  return [primary, secondary].filter((name): name is TaskDismissAction => name === 'stop' || name === 'clear');
+}
+
 export type TaskActionObject = 'posting' | 'download' | 'import' | 'export' | 'check' | 'upload' | 'install';
 
 const ACTION_OBJECTS: Record<TaskKind, TaskActionObject> = {
@@ -147,13 +163,13 @@ export function taskActionObject(kind: TaskKind): TaskActionObject {
   return ACTION_OBJECTS[kind];
 }
 
-export type TaskCapability = 'keeps-going' | 'needs-app-open' | 'paused-system';
+export type TaskCapability = 'keeps-going' | 'needs-app-open';
 
-/** The one sentence about leaving the app. */
+/**
+ * The one sentence about leaving the app, for a screen inside it. "Open Boardsesh to finish" is the system card's
+ * sentence (`capability.paused-system`) and is never said here.
+ */
 export function taskCapability(record: TaskRecord): TaskCapability {
-  if (record.state.is === 'paused' && record.state.by === 'system') {
-    return 'paused-system';
-  }
   return record.tier.is;
 }
 

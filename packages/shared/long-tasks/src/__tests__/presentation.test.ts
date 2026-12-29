@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   taskActionObject,
+  taskDismissActions,
   taskAnnouncementKey,
   taskCapability,
   taskLook,
@@ -24,7 +25,7 @@ describe('the look of a state', () => {
     [{ is: 'paused', by: 'system' }, 'paused-system'],
     [{ is: 'paused', by: 'heat' }, 'paused-system'],
     [{ is: 'paused', by: 'user' }, 'paused-user'],
-    [{ is: 'stopped' }, 'failed'],
+    [{ is: 'stopped' }, 'stopped'],
     [failed, 'failed'],
     [{ is: 'done' }, 'done'],
   ])('%o', (state, look) => {
@@ -113,6 +114,13 @@ describe('the buttons', () => {
     expect(taskRowActions(task('a', { state: { is: 'done' } }), all).primary).toBeNull();
   });
 
+  it('offers Stop and Clear to dismiss with, and nothing else', () => {
+    expect(taskDismissActions(task('a', { canPause: true }), all)).toEqual(['stop']);
+    expect(taskDismissActions(task('a', { state: failed }), all)).toEqual(['clear']);
+    expect(taskDismissActions(task('a', { state: failed }), { clear: noop })).toEqual(['clear']);
+    expect(taskDismissActions(task('a', { state: { is: 'done' } }), all)).toEqual([]);
+  });
+
   it('names what a verb acts on', () => {
     expect(taskActionObject('video-post')).toBe('posting');
     expect(taskActionObject('board-download')).toBe('download');
@@ -123,7 +131,7 @@ describe('the rest of a row', () => {
   it('picks the sentence about leaving the app', () => {
     expect(taskCapability(task('a'))).toBe('keeps-going');
     expect(taskCapability(task('a', { tier: { is: 'needs-app-open' } }))).toBe('needs-app-open');
-    expect(taskCapability(task('a', { state: { is: 'paused', by: 'system' } }))).toBe('paused-system');
+    expect(taskCapability(task('a', { state: { is: 'paused', by: 'system' } }))).toBe('keeps-going');
   });
 
   it('fills a done bar and rounds down the rest', () => {

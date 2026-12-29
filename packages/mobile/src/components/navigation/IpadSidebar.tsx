@@ -72,7 +72,10 @@ const SidebarItem = memo(function SidebarItem({
   const handleFocus = useCallback(() => setIsFocused(true), []);
   const handleBlur = useCallback(() => setIsFocused(false), []);
   const tasks = useHomeTabStatus(destination.label, destination.segment === 'home');
-  const renderGlyph = (size: number) => <Icon name={destination.icon} size={size} color={tint} />;
+  const renderGlyph = useCallback(
+    (size: number) => <Icon name={destination.icon} size={size} color={tint} />,
+    [destination.icon, tint],
+  );
 
   return (
     <PressableSurface
