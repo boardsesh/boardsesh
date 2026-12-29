@@ -50,9 +50,9 @@ it('keeps a quiet way to the sheet for automatic work, with nothing on Home', ()
 it('shows nothing with the flag off, though the adapters fill the registry', () => {
   flag.isOn = false;
   const result = rows();
-  tick(() => {
-    longTasks.upsert(catalogue);
-    longTasks.upsert(task('mine'));
-  });
+  // Automatic work alone doesn't go through `useRunningNow`, so its check of the flag is not enough.
+  tick(() => longTasks.upsert(catalogue));
+  expect(result.current.settings).toBeNull();
+  tick(() => longTasks.upsert(task('mine')));
   expect(result.current.settings).toBeNull();
 });
