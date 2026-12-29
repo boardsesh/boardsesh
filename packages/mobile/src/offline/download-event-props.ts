@@ -19,9 +19,20 @@ export function downloadKeepAwakeProps(scopeKey: string): { keepAwake: boolean; 
   return Platform.OS === 'ios' ? { keepAwake, suspendedMs } : { keepAwake };
 }
 
-type HoldTelemetry = Pick<SnapshotBootstrapErrorReport & ScopeDownloadCompleteInfo, 'backgroundHeld' | 'holdExpired'>;
+type HoldTelemetry = Pick<
+  SnapshotBootstrapErrorReport & ScopeDownloadCompleteInfo,
+  'backgroundHeld' | 'holdExpired' | 'deferredToForeground'
+>;
 
 /** What the engine saw of a background hold. Absent, never false, so a download without one is unchanged. */
-export function backgroundHoldProps({ backgroundHeld, holdExpired }: HoldTelemetry): HoldTelemetry {
-  return { ...(backgroundHeld ? { backgroundHeld } : {}), ...(holdExpired ? { holdExpired } : {}) };
+export function backgroundHoldProps({
+  backgroundHeld,
+  holdExpired,
+  deferredToForeground,
+}: HoldTelemetry): HoldTelemetry {
+  return {
+    ...(backgroundHeld ? { backgroundHeld } : {}),
+    ...(holdExpired ? { holdExpired } : {}),
+    ...(deferredToForeground ? { deferredToForeground } : {}),
+  };
 }

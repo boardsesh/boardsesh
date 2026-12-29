@@ -1694,6 +1694,10 @@
     "logbookImport": "Importing your {{board}} logbook",
     "findingHoldsOn": "Finding holds on {{wall}}",
     "findingHolds": "Finding holds on your Spraywall",
-    "dataExport": "Getting your {{board}} data ready"
+    "dataExport": "Getting your {{board}} data ready",
+    "boardDownload": "Downloading {{board}}",
+    "boardDownloadUnnamed": "Downloading your board",
+    "boardDownloaded": "Downloaded your board",
+    "boardDownloadedNamed": "{{board}} is available offline"
   }
 }

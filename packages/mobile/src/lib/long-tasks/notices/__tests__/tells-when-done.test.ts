@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const work = vi.hoisted(() => ({ canKeepRunning: true }));
 vi.mock('../../../background-work/shared-work', () => {
   const source = { isAvailable: () => work.canKeepRunning };
-  return { postingWork: source, scanWork: source };
+  return { downloadWork: source, postingWork: source, scanWork: source };
 });
 vi.mock('react-native-mmkv', () => ({ createMMKV: () => ({}) }));
 
@@ -29,12 +29,19 @@ it.each<[string, TaskRecord, boolean]>([
   ['an export, which nobody asks about while they are away', task('a', { kind: 'data-export', ...onServer }), false],
   ['posting, which has a notice of its own', task('a', { notifyOnDone: 'never' }), true],
   ['a check, which has one too', task('a', { kind: 'ending-scan', notifyOnDone: 'never' }), true],
+  ['a board download, which has one too', task('a', { kind: 'board-download', notifyOnDone: 'never' }), true],
+  [
+    'a board nobody asked for',
+    task('a', { kind: 'board-download', notifyOnDone: 'never', origin: 'automatic' }),
+    false,
+  ],
   ['a kind without any', task('a', { kind: 'reel-export', notifyOnDone: 'never' }), false],
 ])('%s: %s', (_name, record, expected) => {
   expect(tellsWhenDone(record)).toBe(expected);
 });
 
-it('promises nothing for posting on a phone that stops the app', () => {
+it('promises nothing for posting or a download on a phone that stops the app', () => {
   work.canKeepRunning = false;
+  expect(tellsWhenDone(task('a', { kind: 'board-download', notifyOnDone: 'never' }))).toBe(false);
   expect(tellsWhenDone(task('a', { notifyOnDone: 'never' }))).toBe(false);
 });

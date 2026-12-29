@@ -22,6 +22,8 @@
 
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import { applyBusyTimeout } from '../db/pragmas';
+import { stopWithHold } from '../db/stop-with-hold';
+import { hasLostHold } from '../mutation-queue/background-guard';
 import { DELETIONS_CHECKPOINT_KEY, getCheckpointKey } from './checkpoints';
 import { DELETIONS_COVERAGE_EPOCH_FLOOR_MS, DELETIONS_COVERAGE_KEY, DELETIONS_COVERAGE_MAX_AGE_MS } from './retention';
 import { TABLE_CONFIGS, USER_DATA_TABLES } from './table-config';
@@ -159,7 +161,7 @@ export async function resetUserDataForLostCoverage(
 ): Promise<{ rowsCleared: number }> {
   let rowsCleared = 0;
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  const reset = async (txn: SqlExecutor): Promise<void> => {
     // These deletes can take a moment on a large logbook; don't lose the BEGIN
     // EXCLUSIVE to a straggling write on the main connection.
     await applyBusyTimeout(txn);
@@ -190,7 +192,9 @@ export async function resetUserDataForLostCoverage(
     // predates this moment — so the marker is honest, and a device whose
     // rebuild pull then fails does not wipe itself again on every trigger.
     await setDeletionsCoverageAt(txn, nowMs);
-  });
+  };
+  // Began with the app in front and a hold took over since: it stops with that hold, and all of it rolls back.
+  await db.withExclusiveTransactionAsync((connection) => stopWithHold(connection, hasLostHold, reset));
 
   return { rowsCleared };
 }

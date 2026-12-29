@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-29T13:29:58.995Z",
+  "generatedAt": "2026-12-29T22:01:07.369Z",
   "entries": [
+    {
+      "prNumber": 9599,
+      "category": "fixed",
+      "title": "Tap a climb in a wall's history on Android to open it.",
+      "mergedAt": "2026-12-29T21:13:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9599"
+    },
     {
       "prNumber": 9548,
       "category": "fixed",

@@ -20,9 +20,12 @@ export function ringStep(percent: number): RingStep {
   return quarter as RingStep;
 }
 
-/** What to warn about: what needs a look, less what the climber stopped themselves. */
-export function warningCount({ needsLookCount, stoppedCount }: TaskSummary): number {
-  return needsLookCount - stoppedCount;
+/**
+ * What to warn about: what needs a look, less what the climber stopped themselves and less what nobody asked for.
+ * `stoppedCount` has only their own, so a stopped automatic task is taken off once.
+ */
+export function warningCount({ needsLookCount, stoppedCount, automaticNeedsLookCount }: TaskSummary): number {
+  return needsLookCount - stoppedCount - automaticNeedsLookCount;
 }
 
 /** The work the Home tab counts: what this phone is doing. A server job would hold the ring for days. */
@@ -54,7 +57,7 @@ export type HomeRow =
   | { readonly kind: 'stopped'; readonly count: number }
   | { readonly kind: 'finished' };
 
-/** Home's row. Hidden with nothing that the climber asked for. */
+/** Home's row. Hidden with no task the climber asked for: automatic work never nags there. */
 export function homeRow(summary: TaskSummary): HomeRow {
   const atWork = summary.runningCount + summary.waitingCount;
   if (atWork > 0) {
@@ -74,15 +77,26 @@ export function homeRow(summary: TaskSummary): HomeRow {
   return summary.worst === null ? { kind: 'hidden' } : { kind: 'finished' };
 }
 
+/**
+ * Home's row, but with nothing at work it also counts automatic work that needs a look, so a failure nobody asked for
+ * isn't out of reach.
+ */
+export function settingsAttentionRow(summary: TaskSummary): HomeRow {
+  const row = homeRow(summary);
+  return row.kind === 'active' || summary.automaticNeedsLookCount === 0
+    ? row
+    : { kind: 'needs-look', count: warningCount(summary) + summary.automaticNeedsLookCount };
+}
+
 export type SettingsRow = HomeRow | { readonly kind: 'activity' };
 
 /**
- * The Settings row: Home's, and a quiet way to the sheet when only automatic work is there. That is not worth a row on
- * Home, but without this one nothing would lead to it. The summary leaves automatic work out, so `taskCount` counts
- * every task there is.
+ * The Settings row: `settingsAttentionRow`, and a quiet way to the sheet when only automatic work is there. That is not
+ * worth a row on Home, but without this one nothing would lead to it. The summary leaves automatic work out, so
+ * `taskCount` counts every task there is.
  */
 export function settingsRow(summary: TaskSummary, taskCount: number): SettingsRow {
-  const row = homeRow(summary);
+  const row = settingsAttentionRow(summary);
   return row.kind === 'hidden' && taskCount > 0 ? { kind: 'activity' } : row;
 }
 

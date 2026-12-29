@@ -59,6 +59,27 @@ let ownerId: string | null = null;
 let requests = new Map<string, DownloadRequest>();
 let fallbackIdSequence = 0;
 
+/** Told each request as it is now, its last state included. Null: another owner, so read all of them again. */
+type LifecycleListener = (request: DownloadRequest | null) => void;
+const listeners = new Set<LifecycleListener>();
+
+export function subscribeDownloadLifecycle(listener: LifecycleListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function tell(request: DownloadRequest | null): void {
+  for (const listener of listeners) {
+    try {
+      listener(request && { ...request });
+    } catch {
+      // Whoever shows a download must never prevent it from running or finishing.
+    }
+  }
+}
+
 function getStorage(): LifecycleStorage | null {
   if (storage === undefined) {
     try {
@@ -149,12 +170,18 @@ function persistRequests(): void {
   }
 }
 
+/** Whose requests these are. Null until the signed-in account owns the local database. */
+export function getDownloadLifecycleOwner(): string | null {
+  return ownerId;
+}
+
 /** Bind the authenticated identity before publishing a signed-in session. */
 export function setDownloadLifecycleOwner(userId: string | null): void {
   const nextOwnerId = userId || null;
   if (nextOwnerId === null) {
     ownerId = null;
     requests = new Map();
+    tell(null);
     return;
   }
   if (ownerId === nextOwnerId) {
@@ -164,6 +191,7 @@ export function setDownloadLifecycleOwner(userId: string | null): void {
   // Unknown pre-auth requests have no provable owner. Enabled scopes can be
   // recovered by the adapter after binding; their old timestamps are not reused.
   requests = readOwnedRequests(nextOwnerId);
+  tell(null);
 }
 
 function emit(request: DownloadRequest): void {
@@ -219,6 +247,7 @@ export function requestDownload(
   requests.set(scopeKey, request);
   persistRequests();
   emit(request);
+  tell(request);
   return { ...request };
 }
 
@@ -268,6 +297,7 @@ export function transitionDownload(
   }
   persistRequests();
   emit(next);
+  tell(next);
 }
 
 /** Account boundaries discard identities without attributing them to the next climber. */
@@ -275,6 +305,7 @@ export function resetDownloadLifecycle(): void {
   requests = new Map();
   ownerId = null;
   clearPersistedRequests();
+  tell(null);
 }
 
 /** A cold process loses memory while keeping the native store. */
