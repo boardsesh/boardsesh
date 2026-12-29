@@ -23,7 +23,7 @@
 
 import { Directory, File, FileMode, Paths, UploadTask } from 'expo-file-system';
 import { keptVideo } from './kept-videos';
-import { nativeUploads, sweepNativeUploads } from './native-uploads';
+import { nativeUploads } from './native-uploads';
 import type { PartSender } from './post-upload';
 
 const FOLDER = 'video-post-parts';
@@ -101,8 +101,6 @@ export const videoParts: PartSender = {
     }
   },
   sweep(isWanted) {
-    // Parts are counted from 1. Number 0 asks about the whole post.
-    sweepNativeUploads((postId) => isWanted(postId, 0));
     try {
       const parts = folder();
       for (const entry of parts.exists ? parts.list() : []) {

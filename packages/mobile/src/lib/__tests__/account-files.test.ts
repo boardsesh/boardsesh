@@ -22,7 +22,6 @@ vi.mock('react-native-mmkv', () => ({
 }));
 vi.mock('../video-post/native-uploads', () => ({
   nativeUploads: {},
-  sweepNativeUploads: () => {},
   stopNativeUploads,
 }));
 vi.mock('../auth-store', () => ({ getAuthToken: () => account.token() }));

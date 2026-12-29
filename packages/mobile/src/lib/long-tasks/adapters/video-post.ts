@@ -9,6 +9,7 @@ import { cutGoesOnAway } from '../../video-post/cut-goes-on';
 import { cutDone, cutWaitsForApp, isCutting, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
+import { allGoOnAlone } from '../../video-post/post-queue';
 import { postsOwner } from '../../video-post/posts-at-work';
 import { postingPause } from '../../video-post/posting-pause';
 import { postingRun } from '../../video-post/use-posting-now';
@@ -53,6 +54,7 @@ export const postingPhone = (): PostingPhone => ({
   canPause: Platform.OS === 'android' && isLongTasksOn(),
   isPaused: postingPause.isOn(),
   isMakingCopy: isCutting(),
+  goesOnAlone: allGoOnAlone(videoPosts.getState().posts, videoPosts.getState()),
 });
 
 const theApp = (): VideoPostIO => ({
