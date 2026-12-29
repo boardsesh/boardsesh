@@ -1,4 +1,5 @@
-import { initialPlane, spansBoard } from './board-fit';
+import type { Homography } from '@boardsesh/spray-wall-geometry';
+import { initialPlane, pooledPlane, spansBoard } from './board-fit';
 import type { PixelImage } from './features';
 import { chooseHomewallFit, confirmsHomewallBolts } from './homewall';
 import { rectifiedView } from './rectified-view';
@@ -9,6 +10,8 @@ import type { Prediction } from './registration-net';
 // These layouts had too few convincing views or too many disagreements
 // with the reference grid on the tuning set. Still offer the fitted grid.
 const REVIEW_ONLY = new Set(['decoy-2', 'moonboard-6', 'tension-11']);
+const MAX_PREDICTIONS = 5;
+type View = 'original' | 'closer' | 'partial' | 'wider' | 'rectified' | 'pooled';
 
 export function canSkipReview(scope: string, support: number, evidence: number, agreement: number, margin: number) {
   // Repeated rows on the full 2024 MoonBoard need a more distinct peak.
@@ -42,7 +45,13 @@ export async function locateBoard(
   }
   const weights = installedRegions(profile.coefficients, installed);
   const rough: NonNullable<ReturnType<typeof initialPlane>>[] = [];
-  async function fit(votes: Prediction[], source: 'original' | 'closer' | 'partial' | 'wider' | 'rectified') {
+  const views: Prediction[][] = [];
+  let predictions = 0;
+  async function fit(votes: Prediction[], source: View) {
+    predictions++;
+    if (source !== 'rectified' && source !== 'pooled') {
+      views.push(votes);
+    }
     const coarse = initialPlane(votes);
     if (!coarse) {
       return null;
@@ -127,7 +136,7 @@ export async function locateBoard(
   // The local contrast test can reject a plane that still describes
   // the tilt well enough to read the hold pattern from straight ahead.
   // If none of the rough planes is well supported, first try more space
-  // around the board. Spend at most one prediction on the straight view.
+  // around the board.
   if (!original && !rough.some(({ support }) => support >= 0.135)) {
     const wider = await boardCrop(image, votes, SIDE, pause, 'wider');
     if (wider) {
@@ -138,20 +147,33 @@ export async function locateBoard(
       }
     }
   }
+  const correct = async (plane: Homography, source: 'rectified' | 'pooled') => {
+    const view = await rectifiedView(image, plane, SIDE, pause);
+    const corrected = await predictRectifiedBoard(await prepareBoard(view.image, pause), profile.index, pause);
+    return fit(view.originalPositions(corrected), source);
+  };
   const strongest = rough.sort((a, b) => b.support - a.support)[0];
-  if (!strongest) {
+  if (strongest) {
+    const result = await correct(strongest.fit, 'rectified');
+    if (
+      result &&
+      (!original || (result.margin > original.margin && result.match.score > original.match.score * 1.35))
+    ) {
+      return result.match;
+    }
+  }
+  // No placement survived. A close-up and a wider view can recognise
+  // different rows. Give their combined estimate the stricter partial
+  // view checks, and stay within the same per-frame prediction limit.
+  if (firstMatch || predictions >= MAX_PREDICTIONS) {
     return firstMatch;
   }
-  const view = await rectifiedView(image, strongest.fit, SIDE, pause);
-  const corrected = await predictRectifiedBoard(await prepareBoard(view.image, pause), profile.index, pause);
-  const result = await fit(view.originalPositions(corrected), 'rectified');
-  if (
-    !result ||
-    (original && (result.margin <= original.margin || result.match.score <= original.match.score * 1.35))
-  ) {
-    return firstMatch;
+  const pooled = await pooledPlane(views, pause);
+  if (!pooled) {
+    return null;
   }
-  return result.match;
+  const recovered = await correct(pooled, 'pooled');
+  return recovered?.match ?? null;
 }
 
 function onPanel([u, v]: [number, number]) {

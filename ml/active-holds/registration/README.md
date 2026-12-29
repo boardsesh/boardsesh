@@ -75,9 +75,10 @@ A rough plane can estimate perspective even when it misses the holds. The phone 
 
 Start from the partial checkpoint and keep the same split. During training [perturb the plane](rectified_views.py) around the centre, including depth, scale, translation and shear. Use the corresponding transform for both the coordinates and the photo. Mask out padding. The monitoring batches use fixed perturbations. Retain checkpoints privately. Seeded GPU training can vary, so compare exported predictions and replay results when retraining.
 
-1. Preserve confident placements and successful closer or partial recoveries. A missing or weak original grid (score below 0.1) can use one rectified prediction. Require at least 24 initial cells and a distributed kit.
+1. Preserve confident placements and successful closer or partial recoveries. A missing or weak original grid (score below 0.1) can use a rectified prediction from a single rough fit. Only a missing grid can try a second rectified prediction from pooled views. Require at least 24 initial cells and a distributed kit.
 2. If there is no grid and no rough plane reaches 0.135 support, try a wider view centred on the predicted board cells at 0.8×. Accept this only with the same evidence, agreement and margin as a partial recovery.
 3. Use the rough plane with the highest support for rectification. Require evidence of at least 4, agreement of at least 70% and a margin of at least 0.02. Replacing a weak placement also requires a larger margin and over 35% improvement in score. Every recovery needs review.
+4. If no placement survived and fewer than five predictions ran, pool the unrectified views in original frame coordinates. Centre the correspondences and penalise the two depth terms in the least-squares fit. Require distributed inliers and plausible perspective. This estimate can only seed a fresh rectified prediction. Check that prediction against the original pixels with the stricter partial-view thresholds.
 
 There can be up to five predictions on a rejected frame. Measure time on rejected frames as well as successful ones. Check cancellation while resampling and during network inference.
 

@@ -1,4 +1,4 @@
-import { invert, mapPoint, type Homography } from '@boardsesh/spray-wall-geometry';
+import { invert, mapPoint, multiply, type Homography } from '@boardsesh/spray-wall-geometry';
 import type { Prediction } from './registration-net';
 
 // Solve the eight weighted normal equations with partial pivoting. Both
@@ -34,7 +34,7 @@ function solve(equations: Float64Array[]) {
   return [...equations.map((row) => row[8]), 1];
 }
 
-function leastSquares(matches: Prediction[], previous: Homography | null, radius: number) {
+function leastSquares(matches: Prediction[], previous: Homography | null, radius: number, depthPenalty = 0) {
   const equations = Array.from({ length: 8 }, () => new Float64Array(9));
   const add = (row: number[], weight: number) => {
     for (let i = 0; i < 8; i++) {
@@ -63,6 +63,9 @@ function leastSquares(matches: Prediction[], previous: Homography | null, radius
       equations[i][j] = equations[j][i];
     }
   }
+  // Restrain perspective when no single view has enough reliable points.
+  equations[6][6] += depthPenalty;
+  equations[7][7] += depthPenalty;
   return solve(equations);
 }
 
@@ -156,6 +159,67 @@ export function initialPlane(predictions: Prediction[]) {
     }
     const support = inliers.reduce((sum, match) => sum + match.weight, 0) / votes.length;
     return { fit, support, count: inliers.length };
+  } catch {
+    return null;
+  }
+}
+
+/** Combine weaker predictions already projected back to the same frame.
+ * Centre both coordinate systems on the visible part of the panel so the
+ * depth penalty acts locally even when most of the board is out of shot.
+ * This plane can only seed a new prediction, never place a grid directly. */
+export async function pooledPlane(
+  views: Prediction[][],
+  pause: () => Promise<void> | null,
+): Promise<Homography | null> {
+  const votes = views.flat().filter(({ weight }) => weight > 0.009);
+  if (votes.length < 12) {
+    return null;
+  }
+  const pending = pause();
+  if (pending) {
+    await pending;
+  }
+  const mass = votes.reduce((sum, vote) => sum + vote.weight, 0);
+  const centre = (axis: 'x' | 'y' | 'u' | 'v') => votes.reduce((sum, vote) => sum + vote[axis] * vote.weight, 0) / mass;
+  const x = centre('x');
+  const y = centre('y');
+  const u = centre('u');
+  const v = centre('v');
+  const centred = votes.map((vote) => ({
+    x: vote.x - x,
+    y: vote.y - y,
+    u: vote.u - u,
+    v: vote.v - v,
+    weight: vote.weight,
+  }));
+  // Several whole frames' worth of votes can take longer than a UI
+  // frame on a phone. Check cancellation between reweighting passes.
+  let local = leastSquares(centred, null, 1, 0.004);
+  for (const radius of [0.18, 0.12, 0.08, 0.06, 0.05, 0.04, 0.035]) {
+    if (!local) {
+      return null;
+    }
+    const next = pause();
+    if (next) {
+      await next;
+    }
+    local = leastSquares(centred, local, radius, 0.004);
+  }
+  if (!local) {
+    return null;
+  }
+  const inverse = multiply([1, 0, u, 0, 1, v, 0, 0, 1], multiply(local, [1, 0, -x, 0, 1, -y, 0, 0, 1]));
+  const inliers = votes.filter((vote) => {
+    const [a, b] = mapPoint(inverse, vote.x, vote.y);
+    return Math.hypot(a - vote.u, b - vote.v) < 0.06;
+  });
+  if (inliers.length < 10 || !spansBoard(inliers)) {
+    return null;
+  }
+  try {
+    const plane = invert(inverse);
+    return plausible(plane) ? plane : null;
   } catch {
     return null;
   }
