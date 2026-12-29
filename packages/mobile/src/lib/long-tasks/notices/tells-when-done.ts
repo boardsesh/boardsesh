@@ -1,5 +1,4 @@
 import { hasEnded, type TaskKind, type TaskRecord } from '@boardsesh/long-tasks';
-import { isImportWizardOn } from '../../attempts/import-pipeline/flag';
 import { downloadWork, postingWork, scanWork } from '../../background-work/shared-work';
 
 /**
@@ -11,8 +10,6 @@ const OWN_NOTICE: Partial<Record<TaskKind, () => boolean>> = {
   'video-post': postingWork.isAvailable,
   'ending-scan': scanWork.isAvailable,
   'board-download': downloadWork.isAvailable,
-  // `notifications/import-done-notice.ts`, for the import of the wizard. The one before it has none.
-  'video-import': isImportWizardOn,
 };
 
 /**

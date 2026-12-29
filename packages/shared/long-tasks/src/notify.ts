@@ -15,9 +15,8 @@ export type NotifyQuestion = {
 
 /**
  * Which notification a task that ended gets, if any. Each needs the climber away and permission given. `never` silences
- * all: the server already sends a push for the work it watches. `failure-only` silences just the success: another notice
- * says that one. `needs-look` is for a task that went as far as it can without the climber. That and a failure have no
- * floor. A task the climber stopped says nothing.
+ * all, `failure-only` just the success: another notice says that one. `needs-look` is for a task that went as far as it
+ * can without the climber. That and a failure have no floor. A task the climber stopped says nothing.
  */
 export function shouldNotify({
   record,

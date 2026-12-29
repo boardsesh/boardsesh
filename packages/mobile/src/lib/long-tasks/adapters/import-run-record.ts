@@ -64,7 +64,7 @@ function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
     return checkingState(around);
   }
   if (around.goesOnLater) {
-    return { is: 'paused', by: 'system' };
+    return { is: 'waiting', reason: 'app-open' };
   }
   switch (run.phase) {
     case 'waiting':
@@ -141,8 +141,7 @@ export function importRunFacts(run: ImportRun, around: RunSurroundings) {
     confirmStop: false,
     // The review can't open by its path: `open` does that. This is only where the videos end up.
     home: { path: '/my-attempts' },
-    // It has a message of its own (`import-run-notices.ts`), so the one that every task can get leaves it alone.
-    notifyOnDone: 'never',
+    notifyOnDone: 'when-away',
     // From the journal, so a row that comes back after a restart keeps its place.
     createdAt: run.startedAt,
   } as const;

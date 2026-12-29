@@ -66,7 +66,7 @@ describe('what an import is doing', () => {
       kind: 'video-import',
       createdAt: runOf().startedAt,
       home: { path: '/my-attempts' },
-      notifyOnDone: 'never',
+      notifyOnDone: 'when-away',
       title: words('arriving.title', { count: 12 }),
       confirmStop: false,
       canPause: false,
@@ -157,12 +157,12 @@ describe('an import that waits', () => {
 });
 
 describe('an import that is over', () => {
-  it('says that they are on their climbs, and leaves the message about it to its own notice', () => {
+  it('says that they are on their climbs', () => {
     const run = runOf({ phase: 'ready', videos: videos(12, 'landed'), match: matched(0) });
     expect(facts(run)).toMatchObject({
       state: { is: 'done' },
       title: words('run.onClimbs', { count: 12 }),
-      notifyOnDone: 'never',
+      notifyOnDone: 'when-away',
       canStop: false,
     });
     const again = runOf({ phase: 'ready', videos: videos(3, 'repeat'), match: matched(0) });
@@ -187,7 +187,10 @@ describe('an import that is over', () => {
   it('is stopped with how far it got, and paused while its copies come again', () => {
     expect(facts(runOf({ phase: 'stopped' }))).toMatchObject({ state: { is: 'stopped' }, canStop: false });
     const run = runOf({ phase: 'failed', videos: videos(1, 'failed', { problem: 'unreadable' }) });
-    expect(facts(run, { goesOnLater: true })).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: false });
+    expect(facts(run, { goesOnLater: true })).toMatchObject({
+      state: { is: 'waiting', reason: 'app-open' },
+      canStop: false,
+    });
   });
 });
 

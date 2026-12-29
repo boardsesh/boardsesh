@@ -223,59 +223,6 @@ too, and the climber hears it twice. A download only has one when it is done, th
 failed one is tried again by itself. See
 [when a task ends while they are away](#when-a-task-ends-while-they-are-away).
 
-**`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
-import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
-only got a link. The engine holds the picked files themselves, so no row is saved.
-
-| The import                                              | State               | Actions                                    |
-| ------------------------------------------------------- | ------------------- | ------------------------------------------ |
-| copies                                                  | running             | `stop`: keeps what is in                   |
-| Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
-| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
-| over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
-| over, every video in, or here already                   | done                | `clear`                                    |
-| Stop, here or in the review                             | stopped             | `clear`                                    |
-
-Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
-nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
-trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
-place of the last row.
-
-The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
-further, and at once when anything else changes. `updatedAt` moves with a new state, a thousandth of a file or a megabyte.
-
-**`cloud-download`** is a row of its own, not a phase of an import. An import copies what was picked, and when that is in
-iCloud, Photos fetches it inside the copy. This queue gets videos that are linked already, after **Get all** or **Get it
-now**, also with no import at all. Both can be on at once.
-
-| The queue                                         | State                | Actions          |
-| ------------------------------------------------- | -------------------- | ---------------- |
-| gets one, or looks for more                       | running              | `stop`           |
-| the phone hasn't said what it is connected to     | queued               | `stop`           |
-| on mobile data without a yes                      | waiting for Wi-Fi    | `stop`           |
-| no signal                                         | waiting for signal   | `stop`           |
-| nothing on its way, and the app is away           | paused by the system | `stop`           |
-| over, and some did not come                       | failed, with why     | `retry`, `clear` |
-| over, and they all came                           | done                 | `clear`          |
-| cancelled, in any place                           | stopped              | `clear`          |
-
-It has no number while **Get all** still looks for videos. `retry` never brings a yes to mobile data: the row then waits
-for Wi-Fi, and the question is in the list that its `home` opens.
-
-Both need the app open. Neither asks the system for time, and iOS cuts a download short once the app is out of sight.
-So both say `notifyOnDone: 'never'`: a word about it while they are away is no promise to make.
-
-**Away is not the same for the two**, and each adapter goes by its engine. The import tries a video again that broke off
-while the app was not `active`, also behind Control Centre or a question of the system. The iCloud queue only stops for
-the `background`. Paused by the system stands under "Needs a look", though both go on by themselves: that happens once
-the app is open again, and no waiting reason says so.
-
-**One video of these**, for a ring on its still: `useImportItemProgress(archive, id)` and `useCloudItemProgress(archive,
-id)` answer `{ look, progress }`, or null. A video of an import that isn't in yet has the id `importSlotId(slot)`, and
-after that the one of its clip. The pure half is `adapters/item-progress.ts`. No grid draws it yet.
-
-An engine that does one run at a time, keeps no times and forgets a run at its end can use `oneRow` (`one-row.ts`).
-
 **`video-import` from the review** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
 import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
 only got a link. The engine holds the picked files themselves, so no row is saved.
@@ -284,7 +231,7 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
 | copies                                                  | running             | `stop`: keeps what is in                   |
 | Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
-| over, and some broke off while the app was away         | paused by the system | `stop`; it tries them again on the way back |
+| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
 | Stop, here or in the review                             | stopped             | `clear`                                    |
@@ -341,7 +288,7 @@ know is shown as work, with no count.
 | ------------------------------------------------------ | -------------------------------- | ------------------------------- | --------------- |
 | the picker is open                                     | no row, or the one from before   |                                 |                 |
 | works on a step                                        | running                          | `stop`: keeps what is in        | `working`       |
-| copies broke off with the app away                     | paused by the system             | `stop`, or `clear` when nothing came in | `working` |
+| copies broke off with the app away                     | waiting for the app to be open   | `stop`, or `clear` when nothing came in | `working` |
 | the check is too hot, or can't run with the app away   | paused by heat, or by the system | `stop`                          | `working`       |
 | offline, the logbook can't be read, or matches again   | waiting for signal, for the server, or queued | `stop`             | `working`       |
 | a question is open, videos need a look, or some did not come in | waiting for the climber's answer | `stop`, `retry` when a copy can be tried again | `check` |
@@ -384,13 +331,11 @@ seconds since the start, as for every task (`shouldNotify`). A tap opens the ste
 that was told about is kept on the phone, so a restart doesn't tell it again. While the check is a step of a run, its own
 message (`scan-done-notice.ts`) stays away, and the system's card waits until the one of the run is out.
 
-`end-notices.ts` works for any kind that has no message of its own. An adapter connects it for its kind.
+The [general notice](#when-a-task-ends-while-they-are-away) leaves `video-import` out (`notices/own-notice.ts`), or the
+climber would hear it twice.
 
-**One message, not two.** The record says `never`, which keeps a notifier for every task (#9590) off this kind, and
-`end-notices.ts` reads its own records as `when-away`. That holds whichever of the two is in first.
-
-If the system card is asked for by the kind of a record, a `video-import` at its check has to ask for it too: there is no
-`ending-scan` row then.
+**To do with the `checking` phase.** `BackgroundPolicy` asks for the system card by the kind of a record. A `video-import`
+at its check has to ask for it too: there is no `ending-scan` row then.
 
 ## Jobs on the server
 
@@ -610,7 +555,8 @@ or opens its `home` when it has none or the app has started again since (`notifi
 | `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
 | `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
 | `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
-| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
+| `video-import`, a whole run | `when-away` | `import-run-notices.ts`, also when it needs them | `import-run-notices.ts`   |
+| `video-import` from the review, `cloud-download` | `never` | nobody: both need the app open | nobody                |
 
 **The app must be running, and must have heard.** Two limits follow:
 

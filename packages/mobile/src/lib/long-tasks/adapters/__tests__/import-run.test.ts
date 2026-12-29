@@ -161,8 +161,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
           queue,
           subscribe: (listener) => queue.subscribe(listener),
           add: vi.fn(),
-          cancel: (...ids) => queue.cancel(...ids),
-          stopAll: () => queue.cancel(...queue.current().items.keys()),
+          stopAll: (kept) => queue.cancel(...[...queue.current().items.keys()].filter((id) => !kept?.has(id))),
         },
       }),
       onLibraryChange: () => () => {},
@@ -404,14 +403,14 @@ describe('what the row can do', () => {
     expect(names()).toBe('clear,open');
   });
 
-  it('is paused while its copies wait for the app to come back', async () => {
+  it('waits while its copies need the app to come back', async () => {
     const world = await aPhone();
     const { only, names } = connect(world);
     const { intake, fail } = copies(1);
     await world.pipeline.start(picks(intake));
     appGoes('background');
     await fail(0, 'unreadable');
-    expect(only().state).toEqual({ is: 'paused', by: 'system' });
+    expect(only().state).toEqual({ is: 'waiting', reason: 'app-open' });
     // The pipeline has nothing to stop: all of it failed.
     expect(only().canStop).toBe(false);
     expect(names()).toBe('clear,open');
@@ -425,7 +424,7 @@ describe('what the row can do', () => {
     await land(0);
     appGoes('background');
     await fail(1, 'unreadable');
-    expect(only()).toMatchObject({ state: { is: 'paused', by: 'system' }, canStop: true });
+    expect(only()).toMatchObject({ state: { is: 'waiting', reason: 'app-open' }, canStop: true });
     expect(names()).toBe('stop,open');
   });
 });
