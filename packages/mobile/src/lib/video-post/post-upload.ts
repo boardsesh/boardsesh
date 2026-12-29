@@ -45,8 +45,6 @@ export type UploadRun = {
   onAllHandedOver: () => void;
   /** Nothing from that earlier start is on its way any more. */
   onSystemDone: () => void;
-  /** The app runs with a signal, so a go that breaks off says something about this video. */
-  isWatched: () => boolean;
 };
 
 export type UploadIO = {
@@ -170,7 +168,7 @@ export async function uploadPost(post: VideoPost, io: UploadIO, run: UploadRun):
     return { kind: 'failed', reason: 'file-gone' };
   }
   const { native } = io.parts;
-  if (post.isSentNatively && native?.isThere()) {
+  if (post.isSentNatively && native) {
     return uploadNatively(post, native, io, run);
   }
   const { signal, tell } = run;

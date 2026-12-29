@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { networkFor } from '../native-upload';
-import { fakeServer, MB, PART, PART_MS, restart, settle, signedIn, wait, type FakeApp } from './fake-phone';
+import { allGoOnAlone } from '../post-queue';
+import {
+  connectionLost,
+  fakeServer,
+  MB,
+  PART,
+  PART_MS,
+  restart,
+  settle,
+  signedIn,
+  wait,
+  type FakeApp,
+} from './fake-phone';
 import { fakeUploader, type FakeUploader } from './fake-uploader';
 
 beforeEach(() => void vi.useFakeTimers());
@@ -20,6 +32,7 @@ async function postOne(app: FakeApp, bytes = 30 * MB): Promise<string> {
   await settle();
   return id;
 }
+const goesOn = ({ engine }: FakeApp) => allGoOnAlone(engine.getState().posts, engine.getState());
 const lastHandover = ({ handovers }: FakeUploader) => handovers.at(-1)?.parts.map(({ number }) => number);
 /** Ready on the server, and looked at by the app. */
 async function goLive(app: FakeApp, id: string) {
@@ -34,7 +47,8 @@ describe('a video the native side sends', () => {
     expect(uploader.handovers).toHaveLength(1);
     expect(uploader.handovers[0]).toMatchObject({ id, partSize: PART, network: 'any' });
     expect(uploader.handovers[0]?.expiresAt).toBe(Date.now() + 24 * HOUR - 10 * 60_000);
-    expect(app.engine.getState().sending).toEqual({ id, allHandedOver: true });
+    expect(app.engine.getState().withNative).toEqual(new Map([[id, { goesOnAlone: true }]]));
+    expect(app.view(id)?.status).toMatchObject({ kind: 'uploading', safeToLeave: true });
     expect([app.sending.size, app.disk.parts.size]).toEqual([0, 0]);
     uploader.send(id, 1);
     expect(app.percent(id)).toBe(26);
@@ -57,7 +71,57 @@ describe('a video the native side sends', () => {
     const { app, uploader } = phoneWith();
     uploader.phone.goesOnAlone = false;
     const id = await postOne(app);
-    expect(app.engine.getState().sending).toEqual({ id, allHandedOver: false });
+    expect(app.view(id)?.status).toMatchObject({ kind: 'uploading', safeToLeave: false });
+    expect(goesOn(app)).toBe(false);
+    // The job began.
+    uploader.phone.goesOnAlone = true;
+    uploader.change(id, {});
+    expect(app.view(id)?.status).toMatchObject({ safeToLeave: true });
+    expect(goesOn(app)).toBe(true);
+  });
+});
+
+describe('several videos', () => {
+  it('are all handed over at once, and finish with the app closed', async () => {
+    const { app, uploader, server } = phoneWith();
+    const ids = [await postOne(app), await postOne(app), await postOne(app)];
+    expect(uploader.handovers.map(({ id }) => id)).toEqual(ids);
+    expect(ids.map(app.status)).toEqual(['uploading', 'uploading', 'uploading']);
+    expect(goesOn(app)).toBe(true);
+    app.close();
+    ids.forEach((id) => {
+      uploader.send(id);
+      server.finish(id, { state: 'READY', failure: null });
+    });
+    const again = restart(app);
+    await wait(60_000);
+    expect(ids.map(again.status)).toEqual(['live', 'live', 'live']);
+    expect(uploader.handovers).toHaveLength(3);
+    expect(uploader.ledgers.size).toBe(0);
+  });
+
+  it('keep their own progress, and one that stops leaves the others alone', async () => {
+    const { app, uploader } = phoneWith();
+    const [one, other] = [await postOne(app), await postOne(app)];
+    uploader.send(other, 2);
+    expect([app.percent(one), app.percent(other)]).toEqual([0, 53]);
+    uploader.change(one, { trouble: 'file-gone' });
+    app.engine.discard(one);
+    await settle();
+    expect(uploader.cancelled).toEqual([one]);
+    expect(uploader.ledgers.has(other)).toBe(true);
+    uploader.send(other);
+    await goLive(app, other);
+    expect(app.status(other)).toBe('live');
+  });
+
+  it('one that broke off is handed over again while the others go on', async () => {
+    const { app, uploader } = phoneWith();
+    const [one, other] = [await postOne(app), await postOne(app)];
+    uploader.change(one, { trouble: 'refused' });
+    await wait(1_000);
+    expect(uploader.handovers.map(({ id }) => id)).toEqual([one, other, one]);
+    expect(app.status(other)).toBe('uploading');
   });
 });
 
@@ -233,13 +297,76 @@ describe('mobile data', () => {
     expect(networkFor({ mobileData: 'unasked' }, 200 * MB)).toBe('unmetered');
   });
 
-  it('asks before a large one, and hands it over with the answer', async () => {
+  it('hands over a large one for Wi-Fi only, and asks meanwhile', async () => {
     const { app, uploader } = phoneWith({ phone: { metered: true } });
     const id = await postOne(app, 200 * MB);
-    expect(uploader.handovers).toHaveLength(0);
+    expect(uploader.handovers.map(({ network }) => network)).toEqual(['unmetered']);
+    expect(app.status(id)).toBe('mobile-data-question');
+    expect(goesOn(app)).toBe(true);
     app.engine.chooseData(id, 'allowed');
     await settle();
-    expect(uploader.handovers.at(-1)?.network).toBe('any');
+    expect(uploader.handovers.map(({ network }) => network)).toEqual(['unmetered', 'any']);
+    expect(app.status(id)).toBe('uploading');
+  });
+
+  it('hands over one that waits for Wi-Fi, which then goes up with the app closed', async () => {
+    const { app, uploader, server } = phoneWith({ phone: { metered: true } });
+    const id = await app.engine.post(app.pick(30 * MB, { waitForWifi: true }));
+    await settle();
+    expect(uploader.handovers.map(({ network }) => network)).toEqual(['unmetered']);
+    expect(app.status(id)).toBe('waiting-for-wifi');
+    app.close();
+    uploader.send(id);
+    server.finish(id, { state: 'READY', failure: null });
+    const again = restart(app);
+    await wait(10_000);
+    expect(again.status(id)).toBe('live');
+  });
+
+  it('stays on Wi-Fi when they go out of reach without an answer', async () => {
+    const { app, uploader } = phoneWith();
+    const id = await postOne(app, 200 * MB);
+    app.setPhone({ metered: true });
+    app.setPhone({ front: false });
+    await wait(60_000);
+    expect(uploader.handovers).toHaveLength(1);
+    expect(uploader.ledgers.get(id)?.network).toBe('unmetered');
+  });
+
+  it('takes mobile data without a question once little is left, as it does for a small one', async () => {
+    const { app, uploader } = phoneWith();
+    const id = await postOne(app, 60 * MB);
+    uploader.send(id, 3);
+    expect(uploader.handovers).toHaveLength(1);
+    app.setPhone({ metered: true });
+    await settle();
+    expect(uploader.handovers.map(({ network }) => network)).toEqual(['unmetered', 'any']);
+    expect(app.status(id)).toBe('uploading');
+  });
+
+  it('stops at once after "Wait for Wi-Fi", also when the server does not answer', async () => {
+    const { app, uploader, server } = phoneWith({ phone: { metered: true } });
+    const id = await postOne(app);
+    expect(uploader.ledgers.get(id)?.network).toBe('any');
+    server.trouble.push(connectionLost());
+    app.engine.chooseData(id, 'wait');
+    expect(uploader.ledgers.size).toBe(0);
+    await wait(2_000);
+    expect(uploader.ledgers.get(id)?.network).toBe('unmetered');
+    expect(app.status(id)).toBe('waiting-for-wifi');
+  });
+
+  it('stops an older choice that was still running at the start of the app', async () => {
+    const { app, uploader, server } = phoneWith();
+    const id = await postOne(app);
+    app.engine.chooseData(id, 'wait');
+    await settle();
+    const ledger = uploader.ledgers.get(id);
+    Object.assign(ledger ?? {}, { network: 'any' });
+    server.trouble.push(connectionLost());
+    restart(app);
+    await settle();
+    expect(uploader.ledgers.size).toBe(0);
   });
 
   it('starts over under another choice, and leaves nothing on mobile data', async () => {
@@ -301,6 +428,9 @@ describe('the flag changed between two starts', () => {
     uploader.phone.isOn = false;
     await postOne(app);
     expect(app.sending.size).toBeGreaterThan(0);
+    await wait(2 * PART_MS);
+    // Not one question over the bridge: nothing on this phone went the other way.
+    expect(uploader.sweeps.count).toBe(0);
     uploader.phone.isOn = true;
     const again = restart(app);
     await wait(60_000 + 10 * PART_MS);
@@ -314,6 +444,7 @@ describe('the flag changed between two starts', () => {
     uploader.send(id, 2);
     uploader.phone.isThere = false;
     const again = restart(app);
+    expect(again.engine.getState().posts[0]?.isSentNatively).toBe(false);
     await wait(60_000 + 10 * PART_MS);
     expect(again.server.rows.get(id)?.parts.size).toBe(4);
   });

@@ -76,6 +76,7 @@ describe('the rules with the app kept running', () => {
       phone,
       systemCarriesOn: false,
       sending: { id: 'a', allHandedOver: false },
+      withNative: new Map(),
       waitingToRetry: new Set(),
       pausedWhileAway: new Set(),
     });
