@@ -12,6 +12,7 @@ import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
+import { dropRuns } from './import-pipeline/journal';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
@@ -57,7 +58,16 @@ export function ArchiveRuntime() {
       }
       cancelled = true;
       publishArchive(null);
-      closing = start.then(() => opened?.close()).catch(() => {});
+      // Only a sign-in or a sign-out changes the credentials, never a refresh.
+      const isAccountGone = !isAuthCredentialGenerationCurrent(generation);
+      closing = start
+        .then(async () => {
+          if (opened && isAccountGone) {
+            await dropRuns(opened);
+          }
+          await opened?.close();
+        })
+        .catch(() => {});
     };
     const stop = subscribeAuthCredentialGenerationChanges(retire);
     return () => {

@@ -34,7 +34,10 @@ export type MatchInputs = MatcherSources & {
   filed: ReadonlyMap<string, FiledLog> | undefined;
   /** The logs on hand are complete from here on. */
   since: number;
+  /** Reads that gave no answer. What is missing because of them is not known, and not the same as empty. */
+  failed?: readonly MatchRead[];
 };
+export type MatchRead = 'logbook' | 'feed' | 'filed' | 'names' | 'displays';
 
 export type MatchResult = {
   matches: ReadonlyMap<string, ReviewMatch>;
@@ -153,19 +156,12 @@ export type MatchInputReaders = {
   /** Left out by a login without an archive, which has filed nothing. */
   readFiledOutcomes?: () => Promise<ReadonlyMap<string, FiledLog>>;
   readSessionLogNames: (sessionId: string) => Promise<readonly NamedLog[]>;
+  /** Names that arrived earlier. Offline they are all there is, as in `useLogNames`. */
+  readKnownLogNames?: (sessionId: string) => readonly NamedLog[] | undefined;
   readDisplays: () => readonly WallDisplay[] | Promise<readonly WallDisplay[]>;
   /** Logs whose deletion can still be undone. */
   deletedTicks?: ReadonlySet<string>;
 };
-
-/** A read that fails leaves its part out, the way the review screen carries on without it. */
-async function orNothing<Answer>(read: () => Answer | Promise<Answer>): Promise<Answer | undefined> {
-  try {
-    return await read();
-  } catch {
-    return undefined;
-  }
-}
 
 /** Everything `matchClips` needs, read once. Null when the account changed on the way. */
 export async function loadMatchInputs(readers: MatchInputReaders): Promise<MatchInputs | null> {
@@ -173,18 +169,32 @@ export async function loadMatchInputs(readers: MatchInputReaders): Promise<Match
   if (!isCurrent()) {
     return null;
   }
+  const failed = new Set<MatchRead>();
+  /** A read that fails leaves its part out, the way the review screen carries on without it, and says so. */
+  const orNothing = async <Answer>(part: MatchRead, read: () => Answer | Promise<Answer>) => {
+    try {
+      return await read();
+    } catch {
+      failed.add(part);
+      return undefined;
+    }
+  };
   const [local, pages, filed, displays] = await Promise.all([
-    orNothing(readers.readLocalTicks),
-    offline ? undefined : orNothing(readers.readFeedPages),
-    orNothing(async () => (await readers.readFiledOutcomes?.()) ?? new Map<string, FiledLog>()),
-    orNothing(readers.readDisplays),
+    orNothing('logbook', readers.readLocalTicks),
+    offline ? undefined : orNothing('feed', readers.readFeedPages),
+    orNothing('filed', async () => (await readers.readFiledOutcomes?.()) ?? new Map<string, FiledLog>()),
+    orNothing('displays', readers.readDisplays),
   ]);
   if (!isCurrent()) {
     return null;
   }
   const ticks = mergeTicks(local, pages, deletedTicks);
-  const sessions = offline || !filmedAt.length ? [] : sessionsToName(ticks, filmedAt, userId);
-  const names = await Promise.all(sessions.map((id) => orNothing(() => readers.readSessionLogNames(id))));
+  const sessions = filmedAt.length ? sessionsToName(ticks, filmedAt, userId) : [];
+  const nameLogs = async (id: string) => {
+    const asked = offline ? undefined : await orNothing('names', () => readers.readSessionLogNames(id));
+    return asked ?? readers.readKnownLogNames?.(id);
+  };
+  const names = await Promise.all(sessions.map(nameLogs));
   if (!isCurrent()) {
     return null;
   }
@@ -197,5 +207,6 @@ export async function loadMatchInputs(readers: MatchInputReaders): Promise<Match
     session,
     filed,
     since: loggedSince(local, pages),
+    failed: [...failed],
   };
 }

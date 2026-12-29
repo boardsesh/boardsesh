@@ -1,5 +1,6 @@
 import { ReviewWallCache } from '../../lib/attempts/match-wall-cache';
 import { ArchiveRuntime } from '../../lib/attempts/ArchiveRuntime';
+import { ImportPipelineRuntime } from '../../lib/attempts/import-pipeline/ImportPipelineRuntime';
 import { KeepScanRunning } from '../attempts/KeepScanRunning';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
@@ -50,6 +51,8 @@ export function QueueRuntimes() {
       {/* Climb videos (#9148): sends which ones they watched. */}
       <VideoWatchRuntime />
       <ArchiveRuntime />
+      {/* Video imports as one pipeline (#9565). Behind `video-import-wizard`, and no screen starts one yet. */}
+      <ImportPipelineRuntime />
       {/* The check of how videos end goes on with the phone locked, iOS 26 (one card with posting). */}
       <KeepScanRunning />
       <ReviewWallCache />

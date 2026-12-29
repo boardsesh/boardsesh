@@ -9,6 +9,8 @@ export type IntakeItem = {
   bytes?: number;
   takenMs?: number;
   durationMs?: number;
+  /** The phone's own id of it, for bringing it in again after a restart. Missing while its picker doesn't tell. */
+  assetId?: string;
   /** Known before it is asked for, so nobody asks. */
   problem?: 'damaged';
 };
@@ -68,7 +70,7 @@ export function showImport(next: ImportJob | null) {
   job = next;
   listeners.forEach((listener) => listener());
 }
-const subscribe = (listener: () => void) => {
+export const subscribeImport = (listener: () => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -77,7 +79,7 @@ const subscribe = (listener: () => void) => {
 export const importJob = () => job;
 /** The import that belongs to this library, on any screen. */
 export function useImportJob(archive: ImportArchive | null) {
-  const current = useSyncExternalStore(subscribe, importJob, () => null);
+  const current = useSyncExternalStore(subscribeImport, importJob, () => null);
   return current && current.archive === archive ? current : null;
 }
 export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';

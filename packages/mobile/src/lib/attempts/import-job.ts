@@ -21,7 +21,8 @@ import { bringInto } from './review-session';
 const quietMs = 5_000;
 /** How many videos that stopped moving may wait beside the ones that do move. */
 const mostStuck = 2;
-const reserve = 500 * 1024 * 1024;
+/** Stays free on the phone, whatever is copied. */
+export const reserve = 500 * 1024 * 1024;
 /** Which start the shown job belongs to. */
 let turn: symbol | null = null;
 let stopRunning: (() => void) | null = null;
@@ -50,6 +51,8 @@ export async function startImport(
   open: (wanted: () => boolean, onPicked: (count: number) => void) => Promise<Intake | null>,
   /** The session the import was opened from. */
   sessionId?: string,
+  /** Hears about every copy that came in, by its place in the intake's `items`, while the job is still running. */
+  onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void,
 ): Promise<'dismissed' | 'started' | false> {
   const job = importJob();
   if ((isImporting(job) && job?.archive.current()) || !archive.current()) {
@@ -122,6 +125,7 @@ export async function startImport(
     isShown: () => turn === mine,
     forget: stop,
     sessionId: intake.isRecovered ? undefined : sessionId,
+    onSettled,
   });
   return 'started';
 }
@@ -132,9 +136,10 @@ type Turn = {
   isShown: () => boolean;
   forget: () => void;
   sessionId?: string;
+  onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void;
 };
 
-function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget, sessionId }: Turn) {
+function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget, sessionId, onSettled }: Turn) {
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
     index,
@@ -253,8 +258,10 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       durationMs: video.seconds * 1000,
       recordedAt: filmedMs ?? undefined,
     };
-    if ((await archive.findRecording(source)) !== null) {
+    const known = await archive.findRecording(source);
+    if (known !== null) {
       repeats += 1;
+      onSettled?.(index, { id: known, isRepeat: true });
       return null;
     }
     if (wanted()) {
@@ -263,6 +270,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       if (sessionId) {
         bringInto(sessionId, id);
       }
+      onSettled?.(index, { id, isRepeat: false });
     }
     return null;
   }

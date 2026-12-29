@@ -130,6 +130,28 @@ describe('archive account and cloud lifetimes', () => {
     expect([asked.length, downloads.queue.current().items.size]).toEqual([2, 0]);
   });
 
+  it('drops the import of an account that leaves before its library closes, and only then', async () => {
+    const steps: string[] = [];
+    const open = phone.open.getMockImplementation();
+    phone.open.mockImplementation(async (current: () => boolean) => ({
+      ...(await open?.(current)),
+      run: () => Promise.reject(new Error('Archive closed')),
+      catalog: { db: { runAsync: async (sql: string) => void steps.push(sql) } },
+      close: async () => void steps.push('close'),
+    }));
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    screen.unmount();
+    await waitFor(() => expect(steps).toEqual(['close']));
+    render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    act(() => {
+      phone.generation += 1;
+      phone.authListeners.forEach((listener) => listener());
+    });
+    await waitFor(() => expect(steps).toEqual(['close', 'DELETE FROM import_runs', 'close']));
+  });
+
   it('remembers what the queue sends even when the library does not open', async () => {
     phone.open.mockRejectedValue(new Error('locked'));
     const screen = render(<ArchiveRuntime />);
