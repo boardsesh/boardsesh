@@ -1049,6 +1049,8 @@
       "repeats_other": "{{count}} 个视频之前已导入。",
       "title_one": "正在导入 {{count}} 个视频",
       "title_other": "正在导入 {{count}} 个视频",
+      "imported_one": "已导入 {{count}} 个视频",
+      "imported_other": "已导入 {{count}} 个视频",
       "cardLine": "{{done}}/{{total}}"
     },
     "entry": {

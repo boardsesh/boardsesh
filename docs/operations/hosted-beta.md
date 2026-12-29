@@ -616,7 +616,7 @@ screen below adds to it.
   - **A moment to save.** `onExpiring` comes right before `onExpired`, on both phones. Work can use it to write down
     how far it got, on the phone only: on Android the job's network is already gone. The task ends once every listener
     is done, and half a second after the stop at the latest. That number is unmeasured: it is a careful guess until the
-    real grace is timed on an iPhone. The app counts as no longer kept running from then on. Posts and the check don't
+    real grace is timed on an iPhone. The app counts as no longer kept running from then on, for each source on the card too (`isOnCard`). Posts and the check don't
     use it: their queues save as they go.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
@@ -645,6 +645,9 @@ screen below adds to it.
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
     The check, like posting, waits up to three seconds for its notification to reach the phone before it lets go.
     Cancel in the card stops both: neither asks again until the climber is back in the app.
+  - **With the `long-tasks` flag on** one policy does all this for every long-running task, by the same rules. The card
+    then names the task that started last and counts the others ("Posting 3 videos and 1 more"), and on Android it has a
+    Pause button for posting. See [long-running tasks](../mobile/long-running-tasks.md#in-the-background).
   - Below iOS 26, for posting below Android 14, and in a browser, the module says no and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `WorkJobService`). The app schedules it on the same taps, with the app on
@@ -692,8 +695,8 @@ screen below adds to it.
     [declaration](mobile-store-release.md#foreground-service-declaration) for the service.
   - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only
     calls `onAction`: the app decides what to do, and the job goes on until it does. Notices about work that ended
-    have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses either
-    yet.
+    have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses
+    that channel yet; the button only with the `long-tasks` flag on.
   - **No network, no job.** For posting, the system requires a network for this kind of job, so offline it never starts: the
     app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
     videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep

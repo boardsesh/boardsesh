@@ -1049,6 +1049,8 @@
       "repeats_other": "{{count}} vídeos ya estaban aquí.",
       "title_one": "Importando {{count}} vídeo",
       "title_other": "Importando {{count}} vídeos",
+      "imported_one": "{{count}} vídeo importado",
+      "imported_other": "{{count}} vídeos importados",
       "cardLine": "{{done}} de {{total}}"
     },
     "entry": {

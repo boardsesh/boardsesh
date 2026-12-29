@@ -1,7 +1,8 @@
 // The phone keeps the app running with one task at a time (`modules/background-work`). Posting videos and checking
 // how videos end can both want it, so each is a source with a handle of its own here, and the one task covers
 // whatever is at work. Each source still decides by itself when to ask and when it is done
-// (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`); this only shares the card.
+// (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`, or `long-tasks/background/` for all of them with
+// the `long-tasks` flag on); this only shares the card.
 //
 // Each source also says whether it transfers something or works on the phone itself (`mode`), and the native side hears
 // what everyone on the card needs together. Android keeps its foreground service while any source is local, and its
@@ -102,6 +103,9 @@ export type WorkHandle = {
 
 type Card = WorkWords & CardTaps & { fraction: number; transfer?: Transfer; need?: WorkNeed };
 
+/** What the card says and does as one, in place of what is put together from each source. */
+export type CardFace = WorkWords & { fraction: number; tapUrl: string | null; action: WorkAction | null };
+
 /** One source alone says what it says. Two or more: the title of the one that asked first, and each line. */
 export function mergedWords(cards: readonly Card[]): WorkWords {
   const [first] = cards;
@@ -179,8 +183,11 @@ export function shareWork(native: NativeWork) {
   let request: { answer: Promise<boolean>; needs: readonly WorkNeed[] } | null = null;
   /** How the last source to leave ended. The task ends that way: only those on the card when it ends count. */
   let lastSucceeded = true;
+  /** The sources that were on the card when the system said it lets the app go, until it has. Null at any other time. */
+  let expiringNames: readonly string[] | null = null;
+  let describe: (() => CardFace | null) | null = null;
   /** Read through a call: an await can change it. */
-  const isRunning = () => phase === 'running';
+  const isRunning = () => phase === 'running' && expiringNames === null;
   const tellChange = () => changeListeners.forEach((listener) => listener());
   const fractions = () => new Map([...cards].map(([name, { fraction }]) => [name, fraction]));
 
@@ -192,10 +199,11 @@ export function shareWork(native: NativeWork) {
       needs: mergedNeeds(all),
       ...mergedWords(all),
       ...mergedTaps(all),
+      ...describe?.(),
     };
   };
   const show = () => {
-    if (phase === 'running' && cards.size > 0) {
+    if (isRunning() && cards.size > 0) {
       native.update(card());
     }
   };
@@ -294,13 +302,20 @@ export function shareWork(native: NativeWork) {
     }
   });
   native.onExpiring(async (reason) => {
-    await Promise.allSettled(expiring.tell(cards.keys(), reason));
+    // Nobody is kept running from here on, as the module's own `isRunning` says, though `onExpired` is up to half a
+    // second away.
+    expiringNames = [...cards.keys()];
+    const saving = expiring.tell(expiringNames, reason);
+    tellChange();
+    await Promise.allSettled(saving);
   });
   native.onAction((action) => {
     actions.tell(cards.keys(), action);
   });
   native.onExpired((reason) => {
-    const told = [...cards.keys()];
+    // Also a source that let go in between: the system stopped it, whatever it made of that.
+    const told = expiringNames ?? [...cards.keys()];
+    expiringNames = null;
     phase = 'idle';
     cards.clear();
     answerSettled();
@@ -309,10 +324,18 @@ export function shareWork(native: NativeWork) {
   });
 
   return {
+    /** From now on the card says this instead, for as long as it isn't null. The bytes stay those of the sources. */
+    describeWith(face: (() => CardFace | null) | null): void {
+      describe = face;
+    },
     source(name: string): WorkHandle {
       return {
         isAvailable: native.isAvailable,
         async begin({ title, subtitle, channel, transfer, mode, localKind, ...taps }) {
+          if (expiringNames) {
+            // Nothing can join a task that ends, and no new one can start before it has.
+            return false;
+          }
           const before = cards.get(name);
           const isNew = before === undefined;
           const { tapUrl = before?.tapUrl, action = before?.action } = taps;
@@ -353,6 +376,10 @@ export function shareWork(native: NativeWork) {
           }
           lastSucceeded = succeeded;
           answer(name);
+          if (expiringNames) {
+            // The system ends the task itself, and says so.
+            return;
+          }
           if (phase !== 'running') {
             tellChange();
             return;

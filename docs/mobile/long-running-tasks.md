@@ -6,8 +6,9 @@ going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
 Posting videos, the check of how videos end and the work the server does
-([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). No screen reads it yet: that
-comes behind the `long-tasks` flag.
+([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
+the first two also share [one background policy](#in-the-background), and the screens show the registry's tasks
+([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing.
 
 ## What a task record is
 
@@ -64,6 +65,34 @@ A signed-in climber never sees another account's row. Three things hold that up:
 Nobody's rows stay through all of this. The rules every local read follows are in
 [offline reads](../data/offline-reads.md#the-auth-scoping-contract).
 
+## Where tasks show
+
+Views render only: what a row says and which button it has come from pure functions in `@boardsesh/long-tasks`
+(`presentation.ts`, `surfaces.ts`). The components are in `packages/mobile/src/components/task-progress/`.
+
+- **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
+  tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one. One
+  that offers `askBeforeClear` is left for the climber.
+- **A row** has one button. Where the button does something else (Pause, Resume, Try again), Stop or Clear is also a
+  trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
+  waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
+  the row does nothing and the sheet stays.
+- **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
+  The one in Settings stays for automatic work alone and then says only "Activity", so the sheet can always be reached
+  (`homeRow`, `settingsRow`). Both hide with no task, and with the flag off.
+- **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
+  (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
+  wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
+  the spoken count (it still warns when it fails); Home's row and the sheet show it. A task the climber stopped
+  themselves gets no "!" and no warning on Home, only "1 task stopped". With the flag on, the Profile tab's posting
+  dot is gone.
+- **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
+  haptic plays when work the climber asked for finishes with the app in front.
+- **Automatic work** (`origin: 'automatic'`) is not in the summary: it never counts, warns or draws the tab's ring, and
+  never leads the Home row. In the sheet it comes last in its section.
+
+A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
+
 ## The flag
 
 `isLongTasksOn()` is the only way to ask. It reads the kept value at the first question and gives that answer until
@@ -90,12 +119,15 @@ of it. The functions from `useTaskActions` stay the same and call the engine's n
 ## The adapters
 
 They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` connects them once, after
-`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls.
+`LongTasksRuntime`. Each has a `…-words.ts` next to it that turns its `Words` into a sentence with literal `t('…')` calls;
+`task-progress/task-words.ts` asks those first, so a new one is added there.
 
 | Kind          | Source engine                                                            | Id                                                       |
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
+| `video-import` | `attempts/import-job.ts`                                                | `video-import:<start>-<count>`; Try again keeps that id  |
+| `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
 
 **`video-post`** is one row for everything the climber is posting, as in Your videos. A row that failed before a restart
 is taken over with its id, also when its first video is gone. One that went up leaves its row until the app closes.
@@ -104,7 +136,9 @@ is taken over with its id, also when its first video is gone. One that went up l
 | The run says                                       | State                               | Actions                                          |
 | -------------------------------------------------- | ----------------------------------- | ------------------------------------------------ |
 | getting ready, or posting (also between two tries) | running                             | `stop`: takes back every video on its way        |
-| a copy waits for the climber to be back            | paused by the system                | `stop`                                           |
+| a copy waits for the climber to be back            | paused by the system, or [the reason](#what-a-stop-becomes) | `stop`                   |
+| stands still, with the app away and not kept running | [the reason](#what-a-stop-becomes) | `stop`                                          |
+| Pause on the notification (Android)                | paused by the user                  | `resume`, `stop`                                 |
 | asks about mobile data                             | waiting for the climber's answer    | `stop`                                           |
 | waits for Wi-Fi, or for signal                     | waiting for Wi-Fi, or for signal    | `stop`                                           |
 | nothing on its way, some failed                    | failed, with the reason of the post | `retry` when one can be, `clear` (asks first)    |
@@ -121,10 +155,10 @@ moment ago, and a copy that is made then goes on with the app away. Otherwise it
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |
-| running                                          | running              | `stop`            |
+| running                                          | running              | `pause`, `stop`   |
 | the phone is too hot                             | paused by heat       | `resume`, `stop`  |
 | the app was left without the card, Vision stopped, or it made room | paused by the system | `resume`, `stop`  |
-| the climber opened a video or chose a climb      | paused by the user   | `resume`, `stop`  |
+| the climber paused it, opened a video or chose a climb | paused by the user   | `resume`, `stop`  |
 | Stop                                             | stopped              | `retry`, `clear`  |
 | went through every video                         | done                 | `clear`           |
 
@@ -138,9 +172,61 @@ list isn't there then.
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
 
-**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
-`notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
-this changes, or the climber hears it twice.
+**Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each
+([when a task ends while they are away](#when-a-task-ends-while-they-are-away)). The general one would say it twice.
+
+**`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
+import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
+only got a link. The engine holds the picked files themselves, so no row is saved.
+
+| The import                                              | State               | Actions                                    |
+| ------------------------------------------------------- | ------------------- | ------------------------------------------ |
+| copies                                                  | running             | `stop`: keeps what is in                   |
+| Photos sent nothing for 5 seconds                       | running, says so    | `stop`                                     |
+| over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
+| over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
+| over, every video in, or here already                   | done                | `clear`                                    |
+| Stop, here or in the review                             | stopped             | `clear`                                    |
+
+Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
+nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
+trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
+place of the last row.
+
+The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
+further, and at once when anything else changes. `updatedAt` moves with a new state, a thousandth of a file or a megabyte.
+
+**`cloud-download`** is a row of its own, not a phase of an import. An import copies what was picked, and when that is in
+iCloud, Photos fetches it inside the copy. This queue gets videos that are linked already, after **Get all** or **Get it
+now**, also with no import at all. Both can be on at once.
+
+| The queue                                         | State                | Actions          |
+| ------------------------------------------------- | -------------------- | ---------------- |
+| gets one, or looks for more                       | running              | `stop`           |
+| the phone hasn't said what it is connected to     | queued               | `stop`           |
+| on mobile data without a yes                      | waiting for Wi-Fi    | `stop`           |
+| no signal                                         | waiting for signal   | `stop`           |
+| nothing on its way, and the app is away           | paused by the system | `stop`           |
+| over, and some did not come                       | failed, with why     | `retry`, `clear` |
+| over, and they all came                           | done                 | `clear`          |
+| cancelled, in any place                           | stopped              | `clear`          |
+
+It has no number while **Get all** still looks for videos. `retry` never brings a yes to mobile data: the row then waits
+for Wi-Fi, and the question is in the list that its `home` opens.
+
+Both need the app open. Neither asks the system for time, and iOS cuts a download short once the app is out of sight.
+So both say `notifyOnDone: 'never'`: a word about it while they are away is no promise to make.
+
+**Away is not the same for the two**, and each adapter goes by its engine. The import tries a video again that broke off
+while the app was not `active`, also behind Control Centre or a question of the system. The iCloud queue only stops for
+the `background`. Paused by the system stands under "Needs a look", though both go on by themselves: that happens once
+the app is open again, and no waiting reason says so.
+
+**One video of these**, for a ring on its still: `useImportItemProgress(archive, id)` and `useCloudItemProgress(archive,
+id)` answer `{ look, progress }`, or null. A video of an import that isn't in yet has the id `importSlotId(slot)`, and
+after that the one of its clip. The pure half is `adapters/item-progress.ts`. No grid draws it yet.
+
+An engine that does one run at a time, keeps no times and forgets a run at its end can use `oneRow` (`one-row.ts`).
 
 ## Jobs on the server
 
@@ -197,8 +283,186 @@ has to send), so their row opens the screen that asks. Nothing has `stop`: only 
 account, and its screen asks before it does that.
 
 The server already says when a logbook is in (`logbook_import_arrived`) and when a photo is through
-(`spray_wall_detection_completed`), so those three say `notifyOnDone: 'never'`. Neither says that one failed, and `never`
-covers that too. Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
+(`spray_wall_detection_completed`). Neither says that one failed, so those three say `notifyOnDone: 'failure-only'`.
+Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
+
+## In the background
+
+With the flag on, `BackgroundPolicy` asks the system to keep the app running for the tasks the climber started, with one
+card for all of them. It is in `packages/mobile/src/lib/long-tasks/background/`. With the flag off none of it runs:
+`KeepPostsRunning` and `KeepScanRunning` do what they did before. Each asks `isLongTasksOn()` once, so a launch has one
+or the other. [Hosted beta](../operations/hosted-beta.md#how-the-phone-keeps-an-upload-going) has what each system offers.
+
+Each kind has one source of its own on the shared card (`background-work/shared-work.ts`) and follows three rules
+(`keep-kind-running.ts`):
+
+1. **Asked in this session.** The card is only asked for with the app in front, after a tap or after coming back from
+   another app. Work that goes on by itself after a relaunch asks for nothing. Closing Control Center is not coming back.
+2. **Held back.** After the system stopped it or said no, not again until the climber has been away and is back, or asks
+   for something of that kind again with the app in front.
+3. **Notify, then end.** The card stays until the phone has the message about the work, for three seconds at most.
+   More work that comes in meanwhile keeps the same card.
+
+`automatic` work never asks for the card and never joins it.
+
+**What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started
+last and how many more there are, "Posting 3 videos and 2 more", then that task's one number, or that it waits for
+signal. A tap leads to its `home`. The bar never goes back when a task joins or leaves. A task that says nothing for a
+minute leaves the bar, not the card. Posting gives the bar a number of its own (`fraction`), because its row stands still
+while a copy is made.
+
+Reading one video can take half a minute in which the ending check's row says nothing new, and iOS may end a card that
+stands still. So its bar also moves within a video, once a second, by an estimate that never reaches the next video
+(`follow-scan.ts`).
+
+**The button** (Android) is only there when every task on the card does the same with it: all pause (`pause`, so they can
+go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwise there is none. One tap reaches every
+task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
+card it is "Pause all". The words come from the kind's `button`, and a kind without a word for it has no button.
+
+A paused ending check is set aside: going on reads no checked video again. Posting is paused by letting the upload queue
+think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
+card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
+to the app, or doing something with a post, lifts the pause.
+
+A pause ends the card with `end(false)`, because videos are left. That shows no failure on Android: the native `end` takes
+no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on
+its way has one. An iPhone has no button of ours, so there only a check that was stopped or set aside inside the app ends
+this way, as it did before.
+
+### What a stop becomes
+
+`halts.ts` keeps why each kind is no longer kept running, until the climber is back. An adapter reads it for a task that
+stands still because of it. In front the work goes on without the card, so a stop there halts nothing: only one with the
+climber away does.
+
+| `onExpired` says | The task is        | Where                                                                 |
+| ---------------- | ------------------ | --------------------------------------------------------------------- |
+| `system`         | paused by system   | every stop on an iPhone, also Cancel in its card; other stops on Android |
+| `heat`           | paused by heat     | Android                                                               |
+| `network`        | waiting for signal | Android                                                               |
+| `user`           | paused by user     | Android, when it says that the climber did it                         |
+
+A task that never had the card, or was told no, is paused by the system once the climber leaves. From `onExpiring` on
+nothing counts as kept running, though `onExpired` can be half a second later (`isOnCard` in `share-work.ts`).
+
+### Two rules for work on the phone itself
+
+Work that sends nothing, such as unpacking a catalogue, runs under its own kind of service on Android:
+
+- **Say something every few minutes, also when nothing changed.** Android stops local work that is silent for ten. The
+  policy sends an `update` every 60 seconds (`CARD_HEARTBEAT_MS`) while the kind is on the card, and stops with it. That
+  is a tenth of what Android allows, and also the time after which a silent task leaves the bar. It sends none once no
+  task of the kind has ticked for three minutes (`CARD_HUNG_MS`), so Android can still end work that hangs. The next tick
+  brings it back. An adapter must therefore tick (`updatedAt`) whenever its work comes further, however little.
+- **Call `end()` after a no.** The card can run for others while this one was refused. The policy does this.
+
+### Adding a kind
+
+Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `video-post-kind.ts` and
+`ending-scan-kind.ts` are the two there are.
+
+- Give it a source of its own: `sharedWork.source('<kind>')`.
+- Give it a `button`: a verb with what it is about, short enough for a notification. Use the row's own key
+  (`mobile.longTasks.actions.pause.<object>`), so the card and the row say the same words.
+- Leave `asked` out only when nothing but a tap ever starts the work.
+- Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
+- Set `canPause` only when `resume` really goes on from there.
+- Its engine must stop by itself when `isOnCard()` turns false with the app away. The policy stops no work.
+
+## When a task ends while they are away
+
+`EndedTaskNotices` (`packages/mobile/src/lib/long-tasks/notices/`) posts one message on the phone when a task ends with
+the app in the background. It is mounted once, in `QueueRuntimes`, and does nothing with the flag off. `shouldNotify` in
+`@boardsesh/long-tasks` is the only thing that decides:
+
+- **Away** is how things are when the task ends. Never with the app in front. The answer comes in that same call: iOS can
+  suspend the app at any wait, and the message would then show over the app once they are back. So what the phone allows is
+  read ahead, each time the app comes or goes (`notice-permission.ts`).
+- **It went well:** only after 30 seconds of work, and only for `when-away`.
+- **It failed:** always, for `when-away` and `failure-only`.
+- **Stopped, `never`, or `automatic`:** nothing.
+
+`watch-ended-tasks.ts` adds that it is said once. A task counts only when it was seen at work in this run of the app, so
+a row that came back after a restart is no news. After a message the task says nothing more until it is at work with the
+climber back in the app: an engine that tries again by itself stays quiet. A failure that the phone still shows is
+corrected. Going well after all is told once, however quick it was, in the place of the failure. Where a push tells that,
+or they saw it themselves, or the row is gone, the failure is only taken away.
+
+**Several that end within 2 seconds of each other are one message** (`ended-notices.ts`), when they ended the same way and
+are the same sort of work: "Finished 3 downloads". The first goes out at once as `long-task:<id>` and the next ones take
+its place. A tap on it opens the screen they share, or Settings, which has the Activity row.
+
+The title says what ended, by `taskActionObject` ("Finished your export", "Could not finish importing"), and the body is
+the row's own result or reason. Without a result it is the task's title, and for several it is all their titles. On Android it goes to the channel `boardsesh_work_done`. A tap runs the task's `open`,
+or opens its `home` when it has none or the app has started again since (`notifications/ended-task-tap.ts`).
+
+| Kind               | `notifyOnDone` | Who says that it went well                       | Who says that it failed            |
+| ------------------ | -------------- | ------------------------------------------------ | ---------------------------------- |
+| `video-post`       | `never`        | `posted-video-notice.ts`                         | the same notice                    |
+| `ending-scan`      | `never`        | `scan-done-notice.ts`                            | nobody: a check has no failed state |
+| `logbook-import`   | `failure-only` | the server's push `logbook_import_arrived`       | `EndedTaskNotices`                 |
+| `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
+| `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
+| `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
+| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
+
+**The app must be running, and must have heard.** Two limits follow:
+
+- `ServerJobsPoller` asks with the app in front only. So an end of a server job is told only when the answer comes in
+  just after they left. Usually they see it on the row when they are back. Telling them for certain takes a push from
+  the server, which does not exist for a failure or for an export.
+- The notices for posts and for the check go out where the system can keep the app running for them: iOS 26, and
+  Android 14 for posts. On an older phone the app stops with the screen and nothing is said, as before.
+
+**A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
+is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says
+`notifyOnDone: 'never'` and tells both ends through `notices`.** As a guard, `EndedTaskNotices` says nothing about a kind
+that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+
+### Asking for permission
+
+`TellMeRow` ("Tell me when it's done") is the only place in the long tasks that brings up the phone's question, and only
+on a tap. Nothing asks when a task starts or the app opens. It is under the tasks in the activity sheet and on a task's
+page:
+
+| Notifications are            | The row                                            |
+| ---------------------------- | -------------------------------------------------- |
+| not asked about yet          | "Tell me when it's done", which asks               |
+| refused                      | "Turn on notifications in Settings", which opens them |
+| on                           | gone                                               |
+| any, on Android 12 and older | never there: those phones have no such question    |
+
+It is only there while a task is at work that would tell them (`tells-when-done.ts`). That includes posts and the check
+where their own notice can go out, and the imports, whose push needs the same permission. It leaves out an export: the
+app could not keep that promise, for the first limit above.
+
+## Keeping the screen on
+
+Some work stops when the phone locks. With the flag on, `KeepTasksAwake` (`lib/long-tasks/keep-awake/`) is the one place
+that holds the screen on for tasks. `awake-sources.ts` says per kind what it needs, and a new kind doesn't compile
+without an answer. It holds with the app in front and lets go when the work pauses, stops or ends, in the background and
+when it unmounts. With the flag off each component below does it as before.
+
+| Kind                              | What it needs                                      | With the flag off               |
+| --------------------------------- | -------------------------------------------------- | ------------------------------- |
+| `ending-scan`                     | on while a check runs (tag `ending-scan`)          | `KeepScanRunning`               |
+| `video-post`                      | on while a copy is made, not while it is sent (`video-post`) | `VideoPostRuntime`    |
+| `cloud-download`                  | on while a video comes in (`icloud-videos`)        | `ArchiveRuntime`                |
+| `board-download`                  | on as `offline/download-keep-awake.ts` says: 10 minutes at most, and not after a minute without progress (`offline-download`) | `OfflineDownloadKeepAwake` |
+| `video-import`, `find-tries`      | their page holds it while it is in front (`video-import`, `review-turns`) | the same |
+| `compare-export`, `reel-export`   | their page holds it while it is open (`compare-share`, `reel`) | the same            |
+| `wled-install`                    | the installer holds it while it writes             | the same                        |
+| jobs on the server, `file-logbook-import`, `spray-photo-upload` | nothing, as before   | the same                        |
+
+The one difference with the flag on: the first three also let go in the background. The wall display, the play drawer,
+the camera, the rest timer and Bluetooth have tags of their own, and the policy never touches those.
+
+## Waiting for the app to be open
+
+A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
+Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
+only where they have to press Resume.
 
 ## Writing an adapter
 
@@ -267,6 +531,13 @@ export function connectPacking(): () => void {
 
 What to get right:
 
+- **The title starts with a verb**: "Downloading Kilter Board Original 12 x 12", never the board's name alone. A row is
+  read on its own, in the sheet, on Home and on the system card.
+- **A failed or stopped task offers `clear`.** It is the row's "Clear", on its button or its swipe: without it the
+  climber cannot dismiss the row.
+- **One success tap, not two.** The shared haptic taps when a `user` task turns `done` in front of the climber. An engine
+  that already taps on success (as `components/video-post/use-reel-link-sheet.tsx` does when a link is added) sets
+  `ownsSuccessTap: true` on its records.
 - **The id is the same after a restart**, and starts with the kind. That is how a job finds the row it left behind.
 - **Tell everything again when the owner changes** (`subscribeOwner`). What came before the account was known was
   refused.

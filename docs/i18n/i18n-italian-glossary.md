@@ -85,6 +85,9 @@ Never: _spray wall_, _spray-wall_, _parete spray_, _muro spray_. Never a bare _p
 | benchmark (curated reference climb)                      | Benchmark (kept in English)                   |
 | Verified (Kilter's mark)                                 | Verificato / Verificati                       |
 | campus (no feet)                                         | campus (kept in English)                      |
+| stop (a running task) | interrompere (Interrompi) |
+| pause / resume (a task) | mettere in pausa / riprendere |
+| try again | riprova |
 
 Kept in English by convention (technical board-config or loanwords): **layout**, **set / sets**, **beta**, **crew**, **flash**, **playlist**, **session**, **campus**, **kickboard**.
 

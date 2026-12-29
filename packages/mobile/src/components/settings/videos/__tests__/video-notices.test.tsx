@@ -40,6 +40,7 @@ vi.mock('../../../../notifications/device-registration', () => ({
 }));
 vi.mock('../../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => app.generation }));
 vi.mock('../../../../lib/auth-store', () => ({
+  getAuthToken: async () => 'token',
   isAuthCredentialGenerationCurrent: (generation: number) => generation === app.generation,
 }));
 vi.mock('../../../../lib/connectivity/use-connectivity', () => ({

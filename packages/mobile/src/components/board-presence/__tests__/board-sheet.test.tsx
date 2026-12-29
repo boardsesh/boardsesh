@@ -162,6 +162,7 @@ vi.mock('react-native', () => ({
     createElement('button', { onClick: onRefresh, 'aria-label': 'refresh' }),
 }));
 
+vi.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'div' }));
 vi.mock('@expo/ui/community/bottom-sheet', () => ({
   BottomSheetModal: forwardRef(
     (
@@ -179,9 +180,8 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
     },
   ),
   // Render the list inline so header + items + empty state appear in the DOM.
-  // "begin scroll" / "reach end" buttons surface `onScrollBeginDrag` /
-  // `onEndReached` for tests to trigger directly (real FlatList
-  // scroll-position math isn't exercised under jsdom).
+  // The "begin scroll" / "reach end" buttons fire `onScrollBeginDrag` / `onEndReached`
+  // directly, since jsdom has no real scroll positions.
   BottomSheetFlatList: ({
     data,
     renderItem,

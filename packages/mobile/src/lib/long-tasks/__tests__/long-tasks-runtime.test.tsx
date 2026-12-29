@@ -40,6 +40,8 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 vi.mock('../../feature-flag-overrides', () => ({ useFeatureFlagOverrides: () => app.overrides }));
 vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => app.isOn, longTasksFlag: flagStore }));
 vi.mock('../registry', () => ({ longTasks: { setOwner } }));
+// The success tap has its own test in task-surfaces.
+vi.mock('../use-task-completion-haptic', () => ({ useTaskCompletionHaptic: () => {} }));
 
 import { LongTasksRuntime } from '../LongTasksRuntime';
 

@@ -52,6 +52,7 @@ vi.mock('../../connectivity/connectivity-store', () => ({
   },
 }));
 import { watchPhone } from '../phone-state';
+import { postingPause } from '../posting-pause';
 
 const wifi: Network = { type: 'wifi', details: { isConnectionExpensive: false } };
 beforeEach(() => {
@@ -134,5 +135,21 @@ describe('watchPhone', () => {
     watchPhone(heard)();
     await subscribed();
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a pause by the climber for being away, in the app and kept running', async () => {
+    phone.known = wifi;
+    phone.keptRunning = true;
+    const heard = vi.fn();
+    const stop = watchPhone(heard);
+    await subscribed();
+    postingPause.start();
+    expect(heard).toHaveBeenLastCalledWith({ online: true, metered: false, front: false, keptRunning: false });
+    postingPause.lift();
+    expect(heard).toHaveBeenLastCalledWith({ online: true, metered: false, front: true, keptRunning: true });
+    stop();
+    postingPause.start();
+    expect(heard).toHaveBeenCalledTimes(3);
+    postingPause.lift();
   });
 });

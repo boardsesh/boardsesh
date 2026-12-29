@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_SUMMARY, summarizeTasks, type TaskSummary } from '../summary';
+import { homeRow, homeTabIndicator, leadTaskId, ringStep, settingsRow, taskListItems } from '../surfaces';
+import type { TaskRecord } from '../types';
+import { fraction, task } from './task-fixture';
+import type { TaskSection } from '../sections';
+
+const summary = (changes: Partial<TaskSummary>): TaskSummary => ({ ...EMPTY_SUMMARY, ...changes });
+
+describe('the Home tab', () => {
+  it.each([
+    [0, 0],
+    [24, 0],
+    [25, 25],
+    [74, 50],
+    [99, 75],
+    [100, 100],
+  ])('%i percent draws the %i step', (percent, step) => {
+    expect(ringStep(percent)).toBe(step);
+  });
+
+  it('draws nothing with no work, or only finished work', () => {
+    expect(homeTabIndicator(EMPTY_SUMMARY)).toEqual({ kind: 'none' });
+    expect(homeTabIndicator(summary({ worst: 'done' }))).toEqual({ kind: 'none' });
+  });
+
+  it('draws a ring, with no step while nothing knows how far it is', () => {
+    expect(homeTabIndicator(summary({ runningCount: 1, percent: 60 }))).toEqual({ kind: 'ring', step: 50 });
+    expect(homeTabIndicator(summary({ waitingCount: 1 }))).toEqual({ kind: 'ring', step: null });
+  });
+
+  it('does not warn about what the climber stopped', () => {
+    const stopped = { needsLookCount: 1, stoppedCount: 1, worst: 'stopped' } as const;
+    expect(homeTabIndicator(summary(stopped))).toEqual({ kind: 'none' });
+    expect(homeTabIndicator(summary({ ...stopped, runningCount: 1, percent: 30 }))).toEqual({ kind: 'ring', step: 25 });
+  });
+
+  it('still warns about a failure or a pause beside a stop', () => {
+    expect(homeTabIndicator(summary({ needsLookCount: 2, stoppedCount: 1 }))).toEqual({ kind: 'attention' });
+  });
+
+  it('leaves server jobs out of the ring', () => {
+    const serverOnly = { runningCount: 1, serverRunningCount: 1, percent: 40 };
+    expect(homeTabIndicator(summary(serverOnly))).toEqual({ kind: 'none' });
+    expect(homeRow(summary(serverOnly))).toMatchObject({ kind: 'active', others: 0, isRunning: true });
+  });
+
+  it('puts what needs a look first', () => {
+    expect(homeTabIndicator(summary({ runningCount: 2, needsLookCount: 1 }))).toEqual({ kind: 'attention' });
+  });
+});
+
+describe('the Running now row', () => {
+  it('counts the others beside the lead', () => {
+    expect(homeRow(summary({ runningCount: 2, waitingCount: 1, worst: 'waiting' }))).toEqual({
+      kind: 'active',
+      others: 2,
+      needsLook: 0,
+      isRunning: true,
+    });
+  });
+
+  it('turns to what needs a look once nothing is at work', () => {
+    expect(homeRow(summary({ needsLookCount: 2, worst: 'failed' }))).toEqual({ kind: 'needs-look', count: 2 });
+  });
+
+  it('counts stopped tasks without a warning, so the sheet stays reachable', () => {
+    expect(homeRow(summary({ needsLookCount: 2, stoppedCount: 2 }))).toEqual({ kind: 'stopped', count: 2 });
+    expect(homeRow(summary({ needsLookCount: 3, stoppedCount: 2 }))).toEqual({ kind: 'needs-look', count: 1 });
+    expect(homeRow(summary({ runningCount: 1, needsLookCount: 1, stoppedCount: 1 }))).toMatchObject({ needsLook: 0 });
+  });
+
+  it('stays for finished tasks and hides with none', () => {
+    expect(homeRow(summary({ worst: 'done' }))).toEqual({ kind: 'finished' });
+    expect(homeRow(EMPTY_SUMMARY)).toEqual({ kind: 'hidden' });
+  });
+});
+
+describe('work nobody asked for', () => {
+  const automatic = task('auto', { origin: 'automatic', progress: fraction(0.1) });
+  const mine = task('mine', { state: { is: 'queued' }, progress: { type: 'unknown' } });
+  const originIn = (records: readonly TaskRecord[]) => (id: string) => records.find((each) => each.id === id)?.origin;
+
+  it('never leads the row, also when it is in an earlier section than the climber’s', () => {
+    expect(leadTaskId(['auto', 'mine'], originIn([automatic, mine]))).toBe('mine');
+    expect(leadTaskId(['auto'], originIn([automatic]))).toBeUndefined();
+  });
+
+  it('is not counted and draws no ring', () => {
+    expect(homeRow(summarizeTasks([automatic]))).toEqual({ kind: 'hidden' });
+    expect(homeTabIndicator(summarizeTasks([automatic]))).toEqual({ kind: 'none' });
+    expect(homeRow(summarizeTasks([automatic, mine]))).toMatchObject({ kind: 'active', others: 0 });
+    expect(homeTabIndicator(summarizeTasks([automatic, mine]))).toEqual({ kind: 'ring', step: null });
+  });
+});
+
+describe('the Settings row', () => {
+  const automatic = task('auto', { origin: 'automatic' });
+
+  it('leads to the sheet when only automatic work is there, which Home leaves out', () => {
+    const alone = summarizeTasks([automatic]);
+    expect(settingsRow(alone, 1)).toEqual({ kind: 'activity' });
+    expect(homeRow(alone)).toEqual({ kind: 'hidden' });
+  });
+
+  it('is the row on Home for anything the climber asked for, and gone with no task', () => {
+    const both = summarizeTasks([automatic, task('mine')]);
+    expect(settingsRow(both, 2)).toEqual(homeRow(both));
+    expect(settingsRow(summary({ worst: 'done' }), 1)).toEqual({ kind: 'finished' });
+    expect(settingsRow(EMPTY_SUMMARY, 0)).toEqual({ kind: 'hidden' });
+  });
+});
+
+describe('the activity list', () => {
+  const sections: Record<string, TaskSection> = { a: 'finished', b: 'running', c: 'running', d: 'needs-look' };
+
+  it('groups by section in a fixed order and marks each card end', () => {
+    const items = taskListItems(['b', 'c', 'd', 'a', 'gone'], (id) => sections[id]);
+    expect(items.map((item) => item.key)).toEqual([
+      'section:running',
+      'b',
+      'c',
+      'section:needs-look',
+      'd',
+      'section:finished',
+      'a',
+    ]);
+    expect(items[1]).toMatchObject({ isFirst: true, isLast: false });
+    expect(items[2]).toMatchObject({ isFirst: false, isLast: true });
+  });
+
+  it('is empty with no tasks', () => {
+    expect(taskListItems([], () => undefined)).toEqual([]);
+  });
+});

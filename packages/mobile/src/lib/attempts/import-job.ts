@@ -10,6 +10,7 @@ import {
   isClaimed,
   isImportBusy,
   showImport,
+  tellImportComplete,
   type ImportArchive,
   type ImportJob,
   type ImportOwner,
@@ -411,6 +412,7 @@ function bringIn(
       const made = copies();
       // With Photos turned off they know, and they were told while it went on.
       if (!repeats && (!made || made.reason === 'access')) {
+        tellImportComplete(landed.length);
         forget();
         return;
       }

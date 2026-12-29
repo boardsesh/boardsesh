@@ -1063,7 +1063,136 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "longTasks": {
+      "sheet": {
+        "title": "Aktivität",
+        "close": "Schließen"
+      },
+      "sections": {
+        "running": "Läuft",
+        "waiting": "Wartet",
+        "needs-look": "Bitte ansehen",
+        "finished": "Fertig"
+      },
+      "status": {
+        "queued": "Warten auf den Start",
+        "wifi": "Warten auf WLAN",
+        "signal": "Warten auf Empfang",
+        "climber-answer": "Warten auf deine Antwort",
+        "server": "Warten auf Boardsesh",
+        "storage": "Warten auf Speicherplatz auf deinem Handy",
+        "app-open": "Warten, bis du Boardsesh öffnest",
+        "paused-system": "Pausiert",
+        "paused-heat": "Pausiert, bis dein Handy abgekühlt ist",
+        "paused-user": "Pausiert",
+        "stopped": "Gestoppt",
+        "done": "Fertig",
+        "working": "Läuft",
+        "count": "{{done}} von {{total}}",
+        "ahead_one": "{{count}} vor dir",
+        "ahead_other": "{{count}} vor dir",
+        "percent": "{{percent}} %"
+      },
+      "capability": {
+        "keeps-going": "Läuft weiter, wenn du Boardsesh verlässt.",
+        "needs-app-open": "Lass Boardsesh offen, bis das fertig ist.",
+        "paused-system": "Pausiert. Öffne Boardsesh zum Fertigstellen."
+      },
+      "actions": {
+        "stop": {
+          "posting": "Posten stoppen",
+          "download": "Download stoppen",
+          "import": "Import stoppen",
+          "export": "Export stoppen",
+          "check": "Prüfung stoppen",
+          "upload": "Upload stoppen",
+          "install": "Installation stoppen"
+        },
+        "pause": {
+          "posting": "Posten pausieren",
+          "download": "Download pausieren",
+          "import": "Import pausieren",
+          "export": "Export pausieren",
+          "check": "Prüfung pausieren",
+          "upload": "Upload pausieren",
+          "install": "Installation pausieren"
+        },
+        "resume": {
+          "posting": "Posten fortsetzen",
+          "download": "Download fortsetzen",
+          "import": "Import fortsetzen",
+          "export": "Export fortsetzen",
+          "check": "Prüfung fortsetzen",
+          "upload": "Upload fortsetzen",
+          "install": "Installation fortsetzen"
+        },
+        "retry": "Erneut versuchen",
+        "clear": "Entfernen"
+      },
+      "confirmStop": {
+        "title": "{{action}}?",
+        "message": "Was noch nicht fertig ist, geht verloren.",
+        "keep": "Weiterlaufen lassen"
+      },
+      "row": {
+        "runningNow": "Läuft gerade",
+        "andMore": "{{title}} und {{count}} weitere",
+        "needsLookDetail": "Tippe, um den Grund zu sehen.",
+        "finished": "Fertig",
+        "stopped_one": "{{count}} Aufgabe gestoppt",
+        "stopped_other": "{{count}} Aufgaben gestoppt",
+        "needsLook_one": "{{count}} Aufgabe zum Ansehen",
+        "needsLook_other": "{{count}} Aufgaben zum Ansehen"
+      },
+      "tab": {
+        "running_one": "{{label}}, {{count}} Aufgabe läuft",
+        "running_other": "{{label}}, {{count}} Aufgaben laufen",
+        "waiting_one": "{{label}}, {{count}} Aufgabe wartet",
+        "waiting_other": "{{label}}, {{count}} Aufgaben warten",
+        "needsLook_one": "{{label}}, {{count}} Aufgabe zum Ansehen",
+        "needsLook_other": "{{label}}, {{count}} Aufgaben zum Ansehen"
+      },
+      "tellMe": {
+        "ask": "Sag mir Bescheid, wenn es fertig ist",
+        "settings": "Benachrichtigungen in den Einstellungen einschalten"
+      },
+      "notice": {
+        "channel": "Fertige Aufgaben",
+        "done": {
+          "posting_one": "Video gepostet",
+          "posting_other": "{{count}} Videos gepostet",
+          "download_one": "Download abgeschlossen",
+          "download_other": "{{count}} Downloads abgeschlossen",
+          "import_one": "Import abgeschlossen",
+          "import_other": "{{count}} Importe abgeschlossen",
+          "export_one": "Export abgeschlossen",
+          "export_other": "{{count}} Exporte abgeschlossen",
+          "check_one": "Prüfung abgeschlossen",
+          "check_other": "{{count}} Prüfungen abgeschlossen",
+          "upload_one": "Upload abgeschlossen",
+          "upload_other": "{{count}} Uploads abgeschlossen",
+          "install_one": "Installation abgeschlossen",
+          "install_other": "{{count}} Installationen abgeschlossen"
+        },
+        "failed": {
+          "posting_one": "Video konnte nicht gepostet werden",
+          "posting_other": "{{count}} Videos konnten nicht gepostet werden",
+          "download_one": "Download konnte nicht abgeschlossen werden",
+          "download_other": "{{count}} Downloads konnten nicht abgeschlossen werden",
+          "import_one": "Import konnte nicht abgeschlossen werden",
+          "import_other": "{{count}} Importe konnten nicht abgeschlossen werden",
+          "export_one": "Export konnte nicht abgeschlossen werden",
+          "export_other": "{{count}} Exporte konnten nicht abgeschlossen werden",
+          "check_one": "Prüfung konnte nicht abgeschlossen werden",
+          "check_other": "{{count}} Prüfungen konnten nicht abgeschlossen werden",
+          "upload_one": "Upload konnte nicht abgeschlossen werden",
+          "upload_other": "{{count}} Uploads konnten nicht abgeschlossen werden",
+          "install_one": "Installation konnte nicht abgeschlossen werden",
+          "install_other": "{{count}} Installationen konnten nicht abgeschlossen werden"
+        }
+      }
+    }
   },
   "lightControl": {
     "turnOffAll": "Alle Lichter ausschalten",
@@ -1552,7 +1681,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "Läuft gerade"
+    "channel": "Läuft gerade",
+    "andMore_one": "{{title}} und {{count}} weitere Aufgabe",
+    "andMore_other": "{{title}} und {{count}} weitere Aufgaben",
+    "count": "{{done}} von {{total}}",
+    "percent": "{{percent}} %",
+    "signal": "Wartet auf Netz",
+    "pauseAll": "Alles pausieren",
+    "stopAll": "Alles stoppen"
   },
   "longTasks": {
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",
