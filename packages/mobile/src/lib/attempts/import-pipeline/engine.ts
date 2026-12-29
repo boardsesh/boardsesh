@@ -286,10 +286,19 @@ export function createImportPipeline(ports: PipelinePorts) {
     } else {
       const chosen = await ports.giveAccess();
       const saved = chosen.length ? await record.archive.links.add(chosen) : [];
-      if (live !== record || !record.archive.current()) {
+      const added = saved.flatMap((one) => one ?? []);
+      const { sessionId } = record.now;
+      if (!record.archive.current()) {
         return;
       }
-      record.addLinked(saved.flatMap((one) => one ?? []));
+      if (sessionId !== null) {
+        // They are in, also when the run was stopped meanwhile.
+        added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
+      }
+      if (live !== record) {
+        return;
+      }
+      record.addLinked(added);
     }
     if (!isWorking(record.now.phase)) {
       await carryOn(record);

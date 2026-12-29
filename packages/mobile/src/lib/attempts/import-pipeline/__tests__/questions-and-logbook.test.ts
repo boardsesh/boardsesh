@@ -5,6 +5,7 @@ import type { NoLinkReason } from '../../../../../modules/video-intake/src/libra
 import { stopImport } from '../../import-job';
 import type { Intake } from '../../import-job-state';
 import { linkPicked } from '../../link-picked';
+import { sessionItCameFrom } from '../../review-session';
 import { pushBridge } from '../bridge';
 import { matchRetryMs } from '../match-run';
 import type { PipelineOpening } from '../state';
@@ -167,7 +168,8 @@ describe('questions', () => {
     };
     const world = await aPhone({ giveAccess });
     world.app.room = 100;
-    await world.pipeline.start(refusing('access', 2));
+    const session = { id: 'evening', startedAt: null, endedAt: null };
+    await world.pipeline.start(refusing('access', 2), { session });
     await settle();
     expect(world.run()).toMatchObject({
       phase: 'waiting',
@@ -178,6 +180,7 @@ describe('questions', () => {
     await settle();
     expect(world.run()).toMatchObject({ phase: 'waiting', questions: [{ about: 'photos-access', count: 1 }] });
     expect(world.states()).toEqual(['landed', 'left-out']);
+    expect(sessionItCameFrom(world.run()?.videos[0].clipId ?? '')).toBe('evening');
     // It is asked again after a restart, unless they gave access to everything meanwhile.
     world.restart({ access: async () => 'all' });
     await world.pipeline.resume();
