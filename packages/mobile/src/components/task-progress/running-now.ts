@@ -6,7 +6,9 @@ import {
   type TaskLook,
   type TaskRecord,
   type TaskSummary,
+  type WaitingReason,
 } from '@boardsesh/long-tasks';
+import { taskWaitingReason } from './task-state-look';
 import type { TaskWords } from './task-words';
 import type { TaskProgress } from './types';
 
@@ -20,6 +22,8 @@ export type RunningNow = {
   label: string;
   count?: number;
   look: TaskLook;
+  /** What a `waiting` look waits on, for the ring's glyph. */
+  waitingFor?: WaitingReason;
   progress: TaskProgress;
 };
 
@@ -75,6 +79,7 @@ export function describeRunningNow(
         label: t('mobile.longTasks.row.runningNow'),
         count: row.others + 1,
         look: row.isRunning ? 'running' : taskLook(lead.state),
+        waitingFor: row.isRunning ? undefined : taskWaitingReason(lead.state),
         progress: summary.percent === null ? null : summary.percent / 100,
       };
     }

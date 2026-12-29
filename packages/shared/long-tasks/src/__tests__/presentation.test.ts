@@ -6,7 +6,7 @@ import {
   taskCapability,
   taskLook,
   taskPercent,
-  taskPhaseWords,
+  taskPhaseLine,
   taskRowActions,
   taskStatusParts,
 } from '../presentation';
@@ -163,12 +163,20 @@ describe("a page's phase line", () => {
   const progress = { type: 'phases', phases, current: 0, phaseFraction: null } as const;
 
   it('is the current phase, else the subtitle', () => {
-    expect(taskPhaseWords(task('a', { progress }))).toEqual(words('copying'));
-    expect(taskPhaseWords(task('a', { subtitle: words('unpacking') }))).toEqual(words('unpacking'));
-    expect(taskPhaseWords(task('a'))).toBeUndefined();
+    expect(taskPhaseLine(task('a', { progress }))).toEqual({ words: words('copying'), isShown: true });
+    expect(taskPhaseLine(task('a', { subtitle: words('unpacking') }))).toEqual({
+      words: words('unpacking'),
+      isShown: true,
+    });
+    expect(taskPhaseLine(task('a'))).toBeNull();
   });
 
-  it('shows only while running', () => {
-    expect(taskPhaseWords(task('a', { progress, state: { is: 'paused', by: 'user' } }))).toBeUndefined();
+  it('keeps its room, unshown, once the task stops running', () => {
+    expect(taskPhaseLine(task('a', { progress, state: { is: 'paused', by: 'user' } }))).toEqual({
+      words: words('copying'),
+      isShown: false,
+    });
+    const finished = { ...progress, current: phases.length };
+    expect(taskPhaseLine(task('a', { progress: finished }))).toEqual({ words: undefined, isShown: false });
   });
 });

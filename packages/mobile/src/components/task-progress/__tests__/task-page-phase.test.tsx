@@ -29,7 +29,8 @@ vi.mock('react-native', () => {
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+  Text: ({ children, style }: { children?: ReactNode; style?: { opacity?: number } }) =>
+    createElement('span', { 'data-opacity': style?.opacity }, children),
 }));
 vi.mock('../ProgressTrack', () => ({ ProgressTrack: () => createElement('hr') }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -80,9 +81,32 @@ describe('the phase line of a task page', () => {
     expect(text.indexOf('common:copying')).toBeLessThan(text.indexOf('<hr'));
   });
 
-  it('is left out while the task is not running', () => {
+  it('keeps its room but shows nothing while the task is not running', () => {
     render(page(task(0, 0.2, { state: { is: 'waiting', reason: 'wifi' } })));
-    expect(screen.queryByText('common:copying')).toBeNull();
+    expect(screen.getByText('common:copying').getAttribute('data-opacity')).toBe('0');
+  });
+
+  it('keeps a blank line once every phase is behind it', () => {
+    const { container } = render(page(task(phases.length, 1, { state: { is: 'done' } })));
+    expect(container.querySelector('span[data-opacity="0"]')?.textContent).toBe(' ');
+  });
+
+  it('has no line for a task with no phases and no subtitle', () => {
+    const { container } = render(page(task(0, 0, { progress: { type: 'unknown' } })));
+    expect(container.querySelector('span[data-opacity="0"]')).toBeNull();
+  });
+
+  it('announces two steps that share a key but name different things, and no new count', () => {
+    const step = (wall: string, count: number) =>
+      task(0, 0, {
+        progress: { type: 'unknown' },
+        subtitle: { namespace: 'common', key: 'on', params: { wall, count } },
+      });
+    const { rerender } = render(page(step('Garage', 1)));
+    rerender(page(step('Garage', 2)));
+    expect(speech.queued).not.toHaveBeenCalled();
+    rerender(page(step('Cave', 2)));
+    expect(speech.queued).toHaveBeenCalledTimes(1);
   });
 
   it('announces a new phase once, politely, and no tick', () => {

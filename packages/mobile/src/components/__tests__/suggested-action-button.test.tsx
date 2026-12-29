@@ -30,6 +30,7 @@ vi.mock('react-native', () => ({
         role: props.accessibilityRole,
         'aria-label': props.accessibilityLabel,
         'data-style': JSON.stringify(props.style?.({ pressed: false })),
+        'data-pressed-style': JSON.stringify(props.style?.({ pressed: true })),
       },
       props.children,
     ),
@@ -51,9 +52,10 @@ vi.mock('../Text', () => ({
 }));
 vi.mock('../Icon', () => ({ Icon: () => null }));
 import { SuggestedActionButton } from '../SuggestedActionButton';
-import { borderRadius } from '../../theme/tokens';
+import { borderRadius, opacity } from '../../theme/tokens';
 
-const styleOf = () => flattenStyle(JSON.parse(screen.getByRole('button').getAttribute('data-style') ?? 'null'));
+const styleOf = (attribute: 'data-style' | 'data-pressed-style' = 'data-style') =>
+  flattenStyle(JSON.parse(screen.getByRole('button').getAttribute(attribute) ?? 'null'));
 
 beforeEach(() => {
   device.os = 'ios';
@@ -84,6 +86,27 @@ describe('SuggestedActionButton', () => {
   ])('says it is suggested', (accessibilityLabel, spoken) => {
     render(createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn(), accessibilityLabel }));
     expect(screen.getByRole('button', { name: spoken })).toBeTruthy();
+  });
+
+  it.each([
+    ['ios', opacity.subtle],
+    ['web', opacity.subtle],
+    // Android shows its ripple instead.
+    ['android', undefined],
+  ])('dims under a press on %s', (os, pressed) => {
+    device.os = os;
+    render(createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn() }));
+    expect(styleOf().opacity).toBeUndefined();
+    expect(styleOf('data-pressed-style').opacity).toBe(pressed);
+  });
+
+  it('dims when disabled, but not while it loads', () => {
+    const { rerender } = render(
+      createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn(), disabled: true }),
+    );
+    expect(styleOf().opacity).toBe(opacity.disabled);
+    rerender(createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn(), disabled: true, loading: true }));
+    expect(styleOf().opacity).toBeUndefined();
   });
 
   it('confirms on a tap, but not while it loads', () => {

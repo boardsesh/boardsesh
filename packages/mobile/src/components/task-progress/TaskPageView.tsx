@@ -1,7 +1,14 @@
 import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { taskLook, taskPercent, taskPhaseWords, type TaskRecord } from '@boardsesh/long-tasks';
+import {
+  taskLook,
+  taskPercent,
+  taskPhaseLine,
+  type TaskPhaseLine,
+  type TaskRecord,
+  type Words,
+} from '@boardsesh/long-tasks';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
@@ -16,12 +23,17 @@ export type TaskPageViewProps = {
 };
 
 /**
- * Speaks a new step, politely. Keyed on which words they are, not on what goes
- * in them, so a count inside a phase doesn't talk on every tick.
+ * Which words a step says: its key and the text that goes in it (a wall, a
+ * board). Numbers are counts, left out so a count doesn't talk on every tick.
  */
-function usePhaseAnnouncement(record: TaskRecord, text: string | undefined) {
-  const words = taskPhaseWords(record);
-  const key = words ? `${words.namespace}:${words.key}` : null;
+function wordsKey({ namespace, key, params }: Words): string {
+  const named = Object.entries(params ?? {}).filter(([, param]) => typeof param === 'string');
+  return `${namespace}:${key}:${JSON.stringify(named.sort(([first], [second]) => first.localeCompare(second)))}`;
+}
+
+/** Speaks a new step, politely. */
+function usePhaseAnnouncement(record: TaskRecord, line: TaskPhaseLine | null, text: string | undefined) {
+  const key = line?.isShown && line.words ? wordsKey(line.words) : null;
   const heard = useRef({ id: record.id, key });
   useEffect(() => {
     const before = heard.current;
@@ -49,9 +61,10 @@ export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPag
   const words = useTaskWords();
   const headline = words.title(record);
   const number = words.number(record);
-  const phaseWords = taskPhaseWords(record);
-  const phase = phaseWords ? words.say(phaseWords) : undefined;
-  usePhaseAnnouncement(record, phase);
+  const phaseLine = taskPhaseLine(record);
+  // An unshown line still holds its words, so it is exactly as tall and the track stays put.
+  const phase = phaseLine?.words ? words.say(phaseLine.words) : undefined;
+  usePhaseAnnouncement(record, phaseLine, phase);
   const percent = taskPercent(record);
   const progress = percent === null ? null : percent / 100;
   return (
@@ -75,9 +88,13 @@ export const TaskPageView = memo(function TaskPageView({ hero, record }: TaskPag
               </Text>
             ) : null}
           </View>
-          {phase ? (
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {phase}
+          {phaseLine ? (
+            <Text
+              variant="subheadline"
+              color={systemColors.secondaryLabel}
+              style={phaseLine.isShown ? undefined : styles.unshown}
+            >
+              {phase ?? ' '}
             </Text>
           ) : null}
           <ProgressTrack
@@ -111,4 +128,5 @@ const styles = StyleSheet.create({
   headline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[3] },
   title: { flexShrink: 1 },
   number: { marginStart: 'auto', fontVariant: ['tabular-nums'] },
+  unshown: { opacity: 0 },
 });
