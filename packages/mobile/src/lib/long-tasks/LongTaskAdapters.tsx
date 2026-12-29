@@ -1,9 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { connectBoardDownloads } from './adapters/board-download';
 import { connectCloudDownloads } from './adapters/cloud-download';
 import { dataExportJobs } from './adapters/data-export';
 import { connectEndingScan } from './adapters/ending-scan';
+import { connectImportRun } from './adapters/import-run';
+import { connectImportNotices } from './adapters/import-run-notices';
 import { logbookImportJobs } from './adapters/logbook-import';
 import { moonboardImportJobs } from './adapters/moonboard-import';
 import { connectServerJobs } from './adapters/server-jobs';
@@ -21,9 +24,15 @@ const SERVER_JOBS = [logbookImportJobs, moonboardImportJobs, sprayDetectionJobs,
  */
 export function LongTaskAdapters() {
   const queryClient = useQueryClient();
+  const { t } = useTranslation('video');
+  const say = useRef(t);
+  say.current = t;
   useEffect(() => {
     const leave = [
       connectVideoPosts(),
+      // Before the rows it speaks for, so that none of them shows first.
+      connectImportRun(),
+      connectImportNotices(() => say.current),
       connectEndingScan(),
       connectBoardDownloads(),
       connectVideoImport(),

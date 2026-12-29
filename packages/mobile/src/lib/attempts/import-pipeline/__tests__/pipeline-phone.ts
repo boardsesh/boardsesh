@@ -8,7 +8,7 @@ import { linked } from '../../__tests__/linked-phone';
 import type { Archive } from '../../archive';
 import { CloudQueue, type CloudNetwork } from '../../cloud-queue';
 import type { Intake } from '../../import-job-state';
-import { readClip } from '../../types';
+import { readClip, type AttemptProject } from '../../types';
 import { pushBridge, type PipelineBridge } from '../bridge';
 import { createImportPipeline } from '../engine';
 import type { PipelinePorts } from '../ports';
@@ -40,6 +40,18 @@ export const tick = (over: Partial<VideoTick> = {}): VideoTick => ({
   status: 'attempt',
   ...over,
 });
+
+/** The climb of that log, as it is on a video. */
+export const tall: AttemptProject = {
+  boardName: 'kilter',
+  climbUuid: 'tall',
+  climbName: 'Tall Order',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: null,
+  tickUuid: null,
+};
 
 /** What the providers of the app hand over: a server without logs. */
 export const bridge = (archive: PipelineBridge['archive'], over: Partial<PipelineBridge> = {}): PipelineBridge => ({
@@ -217,6 +229,9 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     app,
     readTicks,
     pipeline: createImportPipeline(ports),
+    /** How many listen to changes of the library. */
+    listening: () => listeners.library.size,
+    cloud: () => cloudOf(world.archive).downloads,
     bring: (id: string) => cloudOf(world.archive).bring(id),
     tell: async (what: keyof typeof listeners) => {
       listeners[what].forEach((listener) => listener());

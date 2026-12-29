@@ -10,10 +10,14 @@ import type { RunRecord } from './run-record';
 import { idsOf, isWorking } from './state';
 import { rejudge, relook } from './verdict';
 
-/** Still online with the app's providers there, the run was not stopped, and the account is still the same. */
-function mayFile({ archive, judge, isRetired }: RunRecord, ports: PipelinePorts) {
-  const canRead = () => bridgeFor(archive) !== null && !ports.match.isOffline();
-  return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || canRead());
+/** Online, and with the app's providers there. */
+const canReadLogbook = ({ archive }: RunRecord, ports: PipelinePorts) =>
+  bridgeFor(archive) !== null && !ports.match.isOffline();
+
+/** The logbook is still within reach, the run was not stopped, and the account is still the same. */
+function mayFile(record: RunRecord, ports: PipelinePorts) {
+  const { archive, judge, isRetired } = record;
+  return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || canReadLogbook(record, ports));
 }
 
 /** Exactly what Save would file for it, and why. Null when it doesn't say which log it goes by. */
@@ -72,8 +76,16 @@ export async function fileSure(record: RunRecord, ports: PipelinePorts, isOurs: 
   }
 }
 
-/** The logbook as it is now. False when it could not be read in full, or when this work was overtaken. */
-export async function matchAgain(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean): Promise<boolean> {
+/**
+ * The logbook as it is now. False when this work was overtaken. One that could not be read in full takes the place of
+ * the one from before, because nothing may be filed by that. `isExtra`: nothing is, so that one stays, and it is false.
+ */
+export async function matchAgain(
+  record: RunRecord,
+  ports: PipelinePorts,
+  isOurs: () => boolean,
+  { isExtra = false } = {},
+): Promise<boolean> {
   const { archive, session } = record;
   const landed = idsOf(record.now.videos, 'landed');
   const ids = new Set(landed.filter((id) => !record.isFiled(id)));
@@ -82,6 +94,12 @@ export async function matchAgain(record: RunRecord, ports: PipelinePorts, isOurs
     return false;
   }
   const { judge, match, isReduced, isOffline } = found;
+  if (isExtra && !judge) {
+    return false;
+  }
+  if (judge) {
+    record.isLogbookOld = false;
+  }
   record.judge = judge;
   record.show({ isReduced, isOffline, ...(match && { match }) });
   return true;
@@ -97,10 +115,15 @@ async function lookOnce(record: RunRecord, ports: PipelinePorts) {
   if (record.isRetired || isWorking(record.now.phase) || !(await relook(record, isOurs))) {
     return;
   }
-  if (!ports.isOn() || !record.toFile().length) {
+  if (!ports.isOn()) {
     return;
   }
-  if (record.judge?.usesLogbook && !((await matchAgain(record, ports, isOurs)) && (await relook(record, isOurs)))) {
+  const isExtra = !record.toFile().length;
+  if (isExtra && !(record.isLogbookOld && !record.now.preset && canReadLogbook(record, ports))) {
+    return;
+  }
+  const isRead = !isExtra && !record.judge?.usesLogbook;
+  if (!isRead && !((await matchAgain(record, ports, isOurs, { isExtra })) && (await relook(record, isOurs)))) {
     return;
   }
   await fileSure(record, ports, isOurs);

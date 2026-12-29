@@ -4,6 +4,7 @@ import { task, words } from './task-fixture';
 
 const done = { state: { is: 'done' } } as const;
 const failed = { state: { is: 'failed', reason: words('longTasks.failed'), isRetryable: true } } as const;
+const asks = { state: { is: 'waiting', reason: 'climber-answer' } } as const;
 const LONG = SUCCESS_NOTICE_FLOOR_MS;
 
 type Row = [string, Partial<NotifyQuestion>, ReturnType<typeof shouldNotify>];
@@ -23,6 +24,9 @@ describe('which notification a task that ended gets', () => {
     ['a failure in front of the climber', { record: task('one', failed), wasAway: false }, null],
     ['a failure without permission', { record: task('one', failed), hasPermission: false }, null],
     ['automatic work that failed', { record: task('one', { ...failed, origin: 'automatic' }) }, null],
+    ['one that needs their answer, however quick', { record: task('one', asks), durationMs: 0 }, 'needs-look'],
+    ['one that asks in front of them', { record: task('one', asks), wasAway: false }, null],
+    ['one that waits for signal', { record: task('one', { state: { is: 'waiting', reason: 'signal' } }) }, null],
     [
       'done with another notice that says so',
       { record: task('one', { ...done, notifyOnDone: 'failure-only' }), durationMs: 10 * LONG },

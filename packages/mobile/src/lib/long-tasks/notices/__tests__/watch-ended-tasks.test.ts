@@ -27,7 +27,7 @@ function phone({ isAway = true, isAllowed = true, onCard }: Phone = {}) {
       tasks,
       isAway: () => now.isAway,
       hasPermission: () => now.isAllowed,
-      isOnCard: (kind) => kind === now.onCard,
+      hasOwnNotice: (kind) => kind === now.onCard,
       say,
       takeBack,
     });
@@ -204,7 +204,7 @@ describe('a kind on the system card with a notice of its own', () => {
       tasks: app.tasks,
       isAway: () => true,
       hasPermission: () => true,
-      isOnCard: app.cardKinds.has,
+      hasOwnNotice: app.cardKinds.has,
       say: said,
       takeBack: vi.fn(),
     });

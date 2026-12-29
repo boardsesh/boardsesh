@@ -36,6 +36,8 @@ vi.mock('@react-native-community/netinfo', () => ({
 }));
 
 import { connectCloudDownloads, type CloudDownloadIO } from '../cloud-download';
+import { publishRun } from '../run-owned-work';
+import { runOf, videos } from './import-run-fixture';
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const network = async (next: object) => {
@@ -101,6 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   leave();
+  publishRun(null);
   downloads.close();
   vi.useRealTimers();
 });
@@ -249,6 +252,30 @@ describe('getting videos from iCloud as a task', () => {
     expect(names()).toBe('clear');
     downloads.add(['c']);
     expect(only()).toMatchObject({ id: `cloud-download:${NOW}-2`, state: { is: 'running' } });
+  });
+
+  it('stops its own search next to an import, and nothing of what the import gets', async () => {
+    const { tasks, actions } = connect();
+    publishRun(runOf({ phase: 'fetching-cloud', videos: videos(3, 'landed') }));
+    const ofRun = ['clip-0', 'clip-1', 'clip-2'];
+    downloads.gather('import/one/1', ofRun, false);
+    await settle();
+    await breaks('clip-0', 'cloud');
+    expect(tasks.ids()).toEqual([]);
+    // A list with one of the videos of the import, one that is known to be in iCloud, and one that nobody asked about.
+    downloads.add(['a']);
+    downloads.gather('library', ['clip-0', 'a', 'b'], false);
+    actions().stop?.();
+    expect(downloads.isGathering('library')).toBe(false);
+    expect(downloads.isGathering('import/one/1')).toBe(true);
+    expect(tasks.get(tasks.ids()[0])?.state).toEqual({ is: 'stopped' });
+    // The import goes on looking, and nothing brings the others back.
+    await breaks('clip-1', 'cloud');
+    await breaks('clip-2', 'cloud');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([...downloads.queue.current().items.keys()]).toEqual(ofRun);
+    expect(openings.asked.map(({ id }) => id)).not.toContain('b');
+    expect(tasks.get(tasks.ids()[0])?.state).toEqual({ is: 'stopped' });
   });
 
   it('keeps the time of the last step, however often it looks', async () => {

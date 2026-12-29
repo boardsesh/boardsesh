@@ -90,6 +90,8 @@ export class RunRecord {
   /** While it looks for something to file, which it only does once at a time (`auto-file.ts`). */
   filing: Promise<void> | null = null;
   isFilingOwed = false;
+  /** There can be new logs about the videos that need a look, so `catchUp` reads the logbook again when it can. */
+  isLogbookOld = false;
   filings = new RunFilings();
 
   constructor(

@@ -106,6 +106,21 @@ it('makes one message of several downloads that end together, and names them', a
   });
 });
 
+it('leaves an import alone, which has a message of its own', async () => {
+  render(<EndedTaskNotices />);
+  await settle(() => {});
+  const run = { kind: 'video-import', notifyOnDone: 'when-away' } as const;
+  await settle(() => {
+    longTasks.upsert(task('video-import:one', run));
+    longTasks.upsert(
+      task('video-import:one', { ...run, state: { is: 'done' }, startedAt: NOW - 60_000, endedAt: NOW }),
+    );
+    longTasks.upsert(task('video-import:two', run));
+    longTasks.upsert(failed('video-import:two', run));
+  });
+  expect(phone.show).not.toHaveBeenCalled();
+});
+
 it('takes a failure back once its row is gone', async () => {
   render(<EndedTaskNotices />);
   await settle(() => {});

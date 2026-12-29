@@ -10,6 +10,7 @@ import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
 import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
+import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
@@ -36,6 +37,7 @@ const nothingOpen = () => {};
 /** One import at a time, outside React. It goes on whatever screen the climber is on, as long as the app runs. */
 export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
+  const needLook = createNeedLookWatch(ports);
   let live: RunRecord | null = null;
   let isListening = false;
   /** What the last launch left has not been taken up yet. */
@@ -54,6 +56,7 @@ export function createImportPipeline(ports: PipelinePorts) {
       claimImports(null);
       isClaiming = false;
     }
+    needLook.follow(live);
     tellListeners(listeners);
   };
   const snapshot = (): ImportRun | null => (live?.archive.current() ? live.now : null);
