@@ -34,13 +34,14 @@ export REGISTRATION_DIR="$PWD/.boardsesh/private/registration-run"
 python ml/active-holds/registration/prepare.py .boardsesh/private/poses.json
 python ml/active-holds/registration/filters.py
 python ml/active-holds/registration/homewall.py .boardsesh/private/poses.json "$REGISTRATION_DIR/homewall-model.ts"
+python ml/active-holds/registration/contrast.py .boardsesh/private/poses.json "$REGISTRATION_DIR/contrast-model.ts"
 python ml/active-holds/registration/train.py --steps 14000
 python ml/active-holds/registration/export.py "$REGISTRATION_DIR/candidate.ts"
 python ml/active-holds/registration/train.py --partial-from "$REGISTRATION_DIR/grid.pt" --steps 3200
 python ml/active-holds/registration/export.py --partial "$REGISTRATION_DIR/partial-board-model.ts"
 python ml/active-holds/registration/train.py --rectified-from "$REGISTRATION_DIR/partial.pt" --steps 3000
 python ml/active-holds/registration/export.py --rectified "$REGISTRATION_DIR/rectified-board-model.ts"
-vp fmt "$REGISTRATION_DIR"/{candidate,homewall-model,partial-board-model,rectified-board-model}.ts
+vp fmt "$REGISTRATION_DIR"/{candidate,homewall-model,contrast-model,partial-board-model,rectified-board-model}.ts
 ```
 
 The shared model samples training poses with extra weight for underrepresented layouts and higher confidence labels. It learns a board mask and two 25-bin coordinate distributions on 192-pixel letterboxed RGB inputs. The layout embedding offsets the deeper layers. Rotation, zoom, translation, stretch and exposure vary during training. The printed validation values cover up to four batches for monitoring progress. Use the entire tuning split for the decision below.
@@ -81,6 +82,14 @@ Start from the partial checkpoint and keep the same split. During training [pert
 4. If no placement survived and fewer than five predictions ran, pool the unrectified views in original frame coordinates. Centre the correspondences and penalise the two depth terms in the least-squares fit. Require distributed inliers and plausible perspective. This estimate can only seed a fresh rectified prediction. Check that prediction against the original pixels with the stricter partial-view thresholds.
 
 There can be up to five predictions on a rejected frame. Measure time on rejected frames as well as successful ones. Check cancellation while resampling and during network inference.
+
+### Different panel colours
+
+The same hold can be lighter or darker than the panel behind it. [Learn two alternate patterns](contrast.py) per layout from the upright training images. Use each file once at confidence 0.70 or above. Sample local contrast on a 72 × 72 grid, discard near-blank views and require at least 300 usable examples. Divide them into thirds by similarity to the primary filter, then cluster the normalised vectors by cosine similarity for up to 18 iterations. Export the groups seeded by the lowest and middle thirds. Each needs at least 80 examples. Downweight cells visible in fewer than half the views.
+
+Only a frame with no accepted grid can use these patterns. Rank the rough planes by network support, including the rectified predictions. Try both patterns on the strongest plane, then the first pattern on the runner-up. Mask out uninstalled patches. Stop at the first distributed fit with evidence of at least 4, agreement of at least 70% and a margin of at least 0.04. Always show this grid for review.
+
+Include up to three extra refinements in the timing check for failed placements. These reuse the frame and prior predictions. They require no extra seek or network inference.
 
 ## Evaluate a candidate
 

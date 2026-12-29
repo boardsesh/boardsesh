@@ -162,9 +162,36 @@ describe('recovering a missing or uncertain grid', () => {
     prediction.mockResolvedValueOnce(weak).mockResolvedValue([]);
     partial.mockResolvedValueOnce(weak);
     rectified.mockResolvedValueOnce(closeVotes);
-    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, margin: 0.03 }));
+    refine.mockImplementation(async (_, fit) => ({ ...evidence, fit, margin: 0.03 }));
     expect(await locateBoard(image, 'kilter-1', pause, installed)).toBeNull();
-    expect(refine).toHaveBeenCalledOnce();
+    // Only one rough plane. Both contrast patterns must also reject it.
+    expect(refine).toHaveBeenCalledTimes(3);
+    expect(rectified).toHaveBeenCalledOnce();
+  });
+
+  it('tries both contrast patterns on the strongest rough plane, always for review', async () => {
+    const weak = closeVotes.map((point) => ({ ...point, x: point.x / 2, weight: 0.1 }));
+    prediction.mockResolvedValueOnce(weak).mockResolvedValue([]);
+    partial.mockResolvedValueOnce(closeVotes);
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, spread: false, fit }));
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, spread: false, fit }));
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, margin: 0.039, fit }));
+    refine.mockImplementationOnce(async (_, fit) => ({
+      evidence: 4,
+      margin: 0.04,
+      total: 20,
+      support: 14,
+      spread: true,
+      fit,
+    }));
+    const result = await locateBoard(image, 'kilter-1', pause, installed);
+    expect(result?.confident).toBe(false);
+    expect(result?.score).toBeCloseTo((4 / 60) * 0.7);
+    expect(refine).toHaveBeenCalledTimes(4);
+    expect(refine.mock.calls[2][0]).toBe(image);
+    expect(refine.mock.calls[2][1]).toEqual(refine.mock.calls[1][1]);
+    expect(refine.mock.calls[3][2]).not.toEqual(refine.mock.calls[2][2]);
+    expect(mapPoint(result!.fit, 0.5, 0.5)[0]).toBeCloseTo(0.5);
   });
 
   it('never spends a sixth prediction on an unsuccessful frame', async () => {
@@ -268,13 +295,15 @@ describe('recovering a missing or uncertain grid', () => {
   });
 
   it('can retry a rejected first fit but rejects ambiguous, weak or scattered recoveries', async () => {
+    refine.mockImplementation(async (_, fit) => ({ ...evidence, fit, spread: false }));
     for (const reason of [{ evidence: 4.99 }, { margin: 0.079 }, { support: 17 }, { spread: false }]) {
       refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, spread: false }));
       refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, ...reason }));
       expect(await locateBoard(image, 'tension-9', pause, installed)).toBeNull();
     }
     expect(prediction).toHaveBeenCalledTimes(8);
-    expect(refine).toHaveBeenCalledTimes(8);
+    // Each attempt has two original checks and at most three contrast checks.
+    expect(refine).toHaveBeenCalledTimes(20);
   });
 
   it('propagates cancellation while sampling without starting the second network pass', async () => {

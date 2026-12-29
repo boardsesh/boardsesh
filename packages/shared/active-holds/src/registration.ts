@@ -1,5 +1,6 @@
 import type { Homography } from '@boardsesh/spray-wall-geometry';
 import { initialPlane, pooledPlane, spansBoard } from './board-fit';
+import { bytes } from './convolution';
 import type { PixelImage } from './features';
 import { chooseHomewallFit, confirmsHomewallBolts } from './homewall';
 import { rectifiedView } from './rectified-view';
@@ -12,6 +13,7 @@ import type { Prediction } from './registration-net';
 const REVIEW_ONLY = new Set(['decoy-2', 'moonboard-6', 'tension-11']);
 const MAX_PREDICTIONS = 5;
 type View = 'original' | 'closer' | 'partial' | 'wider' | 'rectified' | 'pooled';
+type RoughPlane = NonNullable<ReturnType<typeof initialPlane>>;
 
 export function canSkipReview(scope: string, support: number, evidence: number, agreement: number, margin: number) {
   // Repeated rows on the full 2024 MoonBoard need a more distinct peak.
@@ -44,7 +46,7 @@ export async function locateBoard(
     return undefined;
   }
   const weights = installedRegions(profile.coefficients, installed);
-  const rough: NonNullable<ReturnType<typeof initialPlane>>[] = [];
+  const rough: RoughPlane[] = [];
   const views: Prediction[][] = [];
   let predictions = 0;
   async function fit(votes: Prediction[], source: View) {
@@ -165,15 +167,58 @@ export async function locateBoard(
   // No placement survived. A close-up and a wider view can recognise
   // different rows. Give their combined estimate the stricter partial
   // view checks, and stay within the same per-frame prediction limit.
-  if (firstMatch || predictions >= MAX_PREDICTIONS) {
+  if (firstMatch) {
     return firstMatch;
   }
-  const pooled = await pooledPlane(views, pause);
-  if (!pooled) {
+  if (predictions < MAX_PREDICTIONS) {
+    const pooled = await pooledPlane(views, pause);
+    if (pooled) {
+      const recovered = await correct(pooled, 'pooled');
+      if (recovered) {
+        return recovered.match;
+      }
+    }
+  }
+  return recoverContrast(image, scope, pause, installed, rough);
+}
+
+/** The same hold shape can be light on dark plywood or dark on a light
+ * panel. Only reconsider rejected planes. Never skip review on a retry. */
+export async function recoverContrast(
+  image: PixelImage,
+  scope: string,
+  pause: () => Promise<void> | null,
+  installed: readonly [number, number][],
+  rough: readonly RoughPlane[],
+) {
+  if (!rough.length) {
     return null;
   }
-  const recovered = await correct(pooled, 'pooled');
-  return recovered?.match ?? null;
+  const { contrastPatterns } = await import('./contrast-model');
+  const patterns = contrastPatterns[scope] ?? [];
+  // Include the final rectified predictions when choosing the two best
+  // starting points. No new network pass or video frame is needed.
+  const [first, second] = [...rough].sort((a, b) => b.support - a.support);
+  const [low, middle] = patterns.map((pattern) => installedRegions(new Int8Array(bytes(pattern).buffer), installed));
+  for (const [plane, weights] of [
+    [first, low],
+    [first, middle],
+    [second, low],
+  ] as const) {
+    if (!plane || !weights) {
+      continue;
+    }
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    const fine = await refinePlane(image, plane.fit, weights, pause, scope);
+    const agreement = fine.support / fine.total;
+    if (fine.spread && fine.evidence >= 4 && agreement >= 0.7 && fine.margin >= 0.04) {
+      return { fit: fine.fit, confident: false, score: Math.min(1, fine.evidence / 60) * agreement };
+    }
+  }
+  return null;
 }
 
 function onPanel([u, v]: [number, number]) {
