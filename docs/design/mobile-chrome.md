@@ -457,7 +457,7 @@ row), with or without a climb on the wall. Only Climbs looks like this; the othe
 their titled bars.
 
 - **Empty title slot.** No "Climbs", no board name. The slot holds an empty `header` view whose
-  spoken label is "Climbs", so TalkBack still names the screen. Boards are switched from ⋮ → Switch board.
+  spoken label is "Climbs", so TalkBack still names the screen. Boards are switched from ⋮ → Change board.
 - **The climb on the wall** fills the title slot as a compact M3 pill (`WallStatusCapsule`'s
   Material skin) that says what the iOS capsule says, plus the climb's board art. It is 48dp
   tall, full radius, filled with the `live` amber so it reads as "lit" against the

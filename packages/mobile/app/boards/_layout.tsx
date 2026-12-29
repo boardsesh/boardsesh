@@ -66,7 +66,8 @@ function BoardsLayout() {
             const entry = readPickerEntry(route.params);
             const firstBoard = entry === 'first_board';
             return {
-              title: t('mobile.nav.boards'),
+              // A climber with no board yet has nothing to change.
+              title: entry === 'ordinary' ? t('userDrawer.changeBoard') : t('mobile.nav.boards'),
               // A modal now, not a tab: give it an explicit close button (iOS
               // swipe-to-dismiss alone isn't discoverable for a primary entry point).
               headerLeft: () => {

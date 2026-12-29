@@ -880,7 +880,7 @@
       },
       "link": {
         "title": "带上你的 {{boardName}} 完攀记录",
-        "body": "{{boardName}} 账户与 Boardsesh 账户是分开的。关联后，即可将完攀导入攀爬记录。",
+        "body": "{{boardName}} 账户与 Boardsesh 账户是分开的。关联后，即可将完攀导入攀爬记录，训练线路组导入为线路清单。",
         "footnote": "关联需要 {{boardName}} 用户名，而非邮箱。",
         "continue": "关联我的 {{boardName}} 账户",
         "skip": "暂时不用",

@@ -1614,7 +1614,7 @@ describe('BoardSheet', () => {
     );
     act(() => ref.current?.present());
     expect(container.querySelector('[data-icon="transfer"]')).toBeNull();
-    expect(queryByLabelText('mobile.boardPresence.switchBoardAria')).toBeNull();
+    expect(queryByLabelText('mobile.session.changeBoard')).toBeNull();
     expect(onSwitchBoard).not.toHaveBeenCalled();
   });
 

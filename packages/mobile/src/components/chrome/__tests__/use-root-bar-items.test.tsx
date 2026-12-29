@@ -212,7 +212,7 @@ describe('useClimbListBarItems', () => {
     expect(menu.menu.items.map((item) => item.label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     const [myClimbs, viewOptions, switchBoard] = menu.menu.items;
     if (myClimbs?.type === 'action') {
@@ -242,7 +242,7 @@ describe('useClimbListBarItems', () => {
     expect(menu.menu.items.map((item) => item.label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
   });
 
@@ -258,7 +258,7 @@ describe('useClimbListBarItems', () => {
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
       'mobile.boardPresence.wallDisplay.open',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     const wallDisplay = menu.menu.items.find((item) => item.label === 'mobile.boardPresence.wallDisplay.open');
     if (wallDisplay?.type !== 'action') {

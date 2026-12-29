@@ -247,7 +247,7 @@ describe('Climb list angle, history and options', () => {
     expect(state.menu?.actions.map(({ label }) => label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     expect(state.menu?.actions[0].dividerBefore).toBeUndefined();
     expect(state.menu?.actions[2].dividerBefore).toBe(true);
@@ -293,7 +293,7 @@ describe('Climb list angle, history and options', () => {
       expect(queryByText('35°')).toBeNull();
       expect(state.menu?.actions).toHaveLength(3);
       fireEvent.click(getByRole('button', { name: 'mobile.listOptions.viewOptions' }));
-      fireEvent.click(getByRole('button', { name: 'mobile.boardPresence.switchBoard' }));
+      fireEvent.click(getByRole('button', { name: 'mobile.session.changeBoard' }));
       expect(state.push.mock.calls).toEqual([['/(tabs)/climbs/settings/climb-list'], ['/boards']]);
     },
   );
@@ -304,7 +304,7 @@ describe('Climb list angle, history and options', () => {
       expect(state.menu?.actions.map(({ label }) => label)).toEqual([
         'mobile.listOptions.myClimbs',
         'mobile.listOptions.viewOptions',
-        'mobile.boardPresence.switchBoard',
+        'mobile.session.changeBoard',
       ]);
       unmount();
     }
@@ -317,7 +317,7 @@ describe('Climb list angle, history and options', () => {
     expect(state.menu?.actions.map(({ label }) => label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     // Switch board still opens its own group.
     expect(state.menu?.actions[2].dividerBefore).toBe(true);
@@ -332,7 +332,7 @@ describe('Climb list angle, history and options', () => {
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
       'mobile.boardPresence.wallDisplay.open',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     fireEvent.click(getByRole('button', { name: 'mobile.boardPresence.wallDisplay.open' }));
     expect(state.push).toHaveBeenCalledExactlyOnceWith('/wall-display');
@@ -402,7 +402,7 @@ describe('Climb list angle, history and options', () => {
       'Create a climb',
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     expect(state.menu?.actions[0].systemIcon).toBe('plus');
     state.menu?.onSelectIndex(0);
@@ -435,7 +435,7 @@ describe('Climb list angle, history and options', () => {
       'Create a climb',
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
     fireEvent.click(getByRole('button', { name: 'Create a climb' }));
     expect(onCreate).toHaveBeenCalledOnce();

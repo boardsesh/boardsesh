@@ -670,8 +670,6 @@
       "stripA11yHint": "Opens the wall climb",
       "stripAnnounce": "Now on the wall: {{name}}, {{grade}}",
       "stripAnnounceWithSender": "Now on the wall: {{name}}, {{grade}}, lit by {{sender}}",
-      "switchBoard": "Switch board",
-      "switchBoardAria": "Switch to a different board",
       "close": "Close",
       "setByLine": "Set by {{setter}}",
       "drivenByA11y": "{{name}} is lighting the wall. Open profile.",
@@ -1071,7 +1069,8 @@
       "chooseBoard": "Choose board",
       "noBoardSelected": "No board selected",
       "workoutStageRoundCount": "Climb {{climb}} of {{climbs}} · Round {{round}} of {{rounds}}",
-      "workoutStageRoundPosition": "{{stage}} · Climb {{climb}} of {{climbs}} · Round {{round}} of {{rounds}}"
+      "workoutStageRoundPosition": "{{stage}} · Climb {{climb}} of {{climbs}} · Round {{round}} of {{rounds}}",
+      "preOptionalNote": "Optional. Pick a climb and log it any time. Start a session for a workout or to climb with your crew."
     }
   },
   "playView": {
@@ -1160,7 +1159,6 @@
       "sheetStatusPreview": "Preview · not on the wall",
       "sheetStatusDriving": "You are driving the wall. Every climb you pick lights up.",
       "switchToBoard": "Switch to {{board}}",
-      "switchBoard": "Switch board",
       "youAreOn": "You're on {{board}}",
       "switchBoardHint": "Switches to {{board}}. This climb stays open.",
       "switchBoardPickerHint": "Opens your boards",

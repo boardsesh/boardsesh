@@ -670,8 +670,6 @@
       "stripA11yHint": "Ouvre le bloc du mur",
       "stripAnnounce": "Sur le mur maintenant : {{name}}, {{grade}}",
       "stripAnnounceWithSender": "Sur le mur maintenant : {{name}}, {{grade}}, allumé par {{sender}}",
-      "switchBoard": "Changer de mur",
-      "switchBoardAria": "Passer à un autre mur",
       "close": "Fermer",
       "setByLine": "Ouvert par {{setter}}",
       "drivenByA11y": "{{name}} allume le mur. Ouvre le profil.",
@@ -1071,7 +1069,8 @@
       "chooseBoard": "Choisir une board",
       "noBoardSelected": "Aucune board sélectionnée",
       "workoutStageRoundCount": "Bloc {{climb}} sur {{climbs}} · Tour {{round}} sur {{rounds}}",
-      "workoutStageRoundPosition": "{{stage}} · Bloc {{climb}} sur {{climbs}} · Tour {{round}} sur {{rounds}}"
+      "workoutStageRoundPosition": "{{stage}} · Bloc {{climb}} sur {{climbs}} · Tour {{round}} sur {{rounds}}",
+      "preOptionalNote": "Facultatif. Choisis un bloc et note-le quand tu veux. Lance une session pour un entraînement ou pour grimper avec ta crew."
     }
   },
   "playView": {
@@ -1160,7 +1159,6 @@
       "sheetStatusPreview": "Aperçu · pas au mur",
       "sheetStatusDriving": "Tu pilotes la board. Chaque bloc que tu choisis s'allume.",
       "switchToBoard": "Passer à {{board}}",
-      "switchBoard": "Changer de board",
       "youAreOn": "Tu es sur {{board}}",
       "switchBoardHint": "Passe à {{board}}. Ce bloc reste ouvert.",
       "switchBoardPickerHint": "Ouvre tes boards",

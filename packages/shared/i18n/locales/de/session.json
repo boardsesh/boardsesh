@@ -670,8 +670,6 @@
       "stripA11yHint": "Öffnet den Boulder an der Wand",
       "stripAnnounce": "Jetzt an der Wand: {{name}}, {{grade}}",
       "stripAnnounceWithSender": "Jetzt an der Wand: {{name}}, {{grade}}, beleuchtet von {{sender}}",
-      "switchBoard": "Board wechseln",
-      "switchBoardAria": "Zu einem anderen Board wechseln",
       "close": "Schließen",
       "setByLine": "Gebaut von {{setter}}",
       "drivenByA11y": "{{name}} beleuchtet die Wand. Profil öffnen.",
@@ -1071,7 +1069,8 @@
       "chooseBoard": "Board auswählen",
       "noBoardSelected": "Kein Board ausgewählt",
       "workoutStageRoundCount": "Boulder {{climb}} von {{climbs}} · Runde {{round}} von {{rounds}}",
-      "workoutStageRoundPosition": "{{stage}} · Boulder {{climb}} von {{climbs}} · Runde {{round}} von {{rounds}}"
+      "workoutStageRoundPosition": "{{stage}} · Boulder {{climb}} von {{climbs}} · Runde {{round}} von {{rounds}}",
+      "preOptionalNote": "Optional. Wähl einen Boulder und trag ihn jederzeit ein. Starte eine Session für ein Workout oder zum Klettern mit deiner Crew."
     }
   },
   "playView": {
@@ -1160,7 +1159,6 @@
       "sheetStatusPreview": "Vorschau · nicht am Board",
       "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet.",
       "switchToBoard": "Zu {{board}} wechseln",
-      "switchBoard": "Board wechseln",
       "youAreOn": "Jetzt aktiv: {{board}}",
       "switchBoardHint": "Wechselt zu {{board}}. Dieser Boulder bleibt offen.",
       "switchBoardPickerHint": "Öffnet deine Boards",

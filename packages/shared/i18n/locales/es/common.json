@@ -1205,7 +1205,7 @@
       },
       "link": {
         "title": "Trae contigo tus encadenes de {{boardName}}",
-        "body": "Tu cuenta de {{boardName}} es independiente de Boardsesh. Vincúlala para traer tus encadenes a tu logbook.",
+        "body": "Tu cuenta de {{boardName}} es independiente de Boardsesh. Vincúlala para traer tus encadenes a tu logbook y tus circuitos como playlists.",
         "footnote": "Para vincular necesitas tu usuario de {{boardName}}, no tu correo.",
         "continue": "Vincular mi cuenta de {{boardName}}",
         "skip": "Ahora no",

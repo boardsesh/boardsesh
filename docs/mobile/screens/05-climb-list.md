@@ -34,12 +34,12 @@ label names the active board. The four-square board glyph no longer represents h
   it, and keeps it on a fixed-angle board.
 - **History:** `clock.arrow.circlepath` on iOS and `history` on Android. The existing onboarding tip
   points to this control and calls it the clock.
-- **Options menu:** View options, then Switch board. Switch board opens the existing board picker.
+- **Options menu:** View options, then Change board. Change board opens the existing board picker.
 - **View options:** Pushes the existing climb-list settings within the Climbs navigation stack.
   Back returns to the same list, and settings keep their existing persistence.
-- **History sheet:** The pinned Switch board footer is removed so its space belongs to history.
+- **History sheet:** The pinned Change board footer is removed so its space belongs to history.
   The header, current climb, stats and history rows keep their existing layout. The iPad history
-  column retains its Switch board control.
+  column retains its Change board control.
 
 Use the shared native menu and toolbar primitives so iPhone, Material and iPad share the same
 actions with their platform's presentation. The history sheet and iPad column continue to share

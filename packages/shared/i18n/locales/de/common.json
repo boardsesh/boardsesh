@@ -880,7 +880,7 @@
       },
       "link": {
         "title": "Nimm deine {{boardName}}-Begehungen mit",
-        "body": "Dein {{boardName}}-Konto ist getrennt von Boardsesh. Verknüpfe es, um deine Begehungen in dein Routenbuch zu holen.",
+        "body": "Dein {{boardName}}-Konto ist getrennt von Boardsesh. Verknüpfe es, um deine Begehungen in dein Routenbuch und deine Circuits als Playlists zu holen.",
         "footnote": "Zum Verknüpfen brauchst du deinen {{boardName}}-Benutzernamen, nicht deine E-Mail.",
         "continue": "Mein {{boardName}}-Konto verknüpfen",
         "skip": "Jetzt nicht",

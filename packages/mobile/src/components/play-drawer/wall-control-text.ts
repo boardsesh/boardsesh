@@ -41,7 +41,7 @@ export type WallControlText = {
 /**
  * The most characters of a board's name Switch to {board} carries on the wall
  * button (#8510). Past it the label names the board's family ("Switch to
- * Kilter"), then just "Switch board". Counted on the name, not the label, so
+ * Kilter"), then just "Change board". Counted on the name, not the label, so
  * a longer verb ("Zu … wechseln") doesn't push every name out: in English,
  * "Switch to " plus 12 is the 22 characters the button was sized for.
  */
@@ -52,7 +52,7 @@ function fitsSwitchLabel(boardWord: string): boolean {
 }
 
 /**
- * Switch to {name}, then Switch to {brand}, then Switch board: the first that
+ * Switch to {name}, then Switch to {brand}, then Change board: the first that
  * fits and doesn't name where the climber already is. "Switch to Kilter" on a
  * Kilter would read as a tap that does nothing, so a word that is the active
  * board's family or name goes straight on to the next.
@@ -69,7 +69,7 @@ export function switchBoardLabel(t: TFunction, switchBoard: WallSwitchBoard | nu
       }
     }
   }
-  return t('playView.wallControl.switchBoard');
+  return t('mobile.session.changeBoard');
 }
 
 function labelText(

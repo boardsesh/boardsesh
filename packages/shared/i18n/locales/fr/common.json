@@ -880,7 +880,7 @@
       },
       "link": {
         "title": "Emporte tes croix {{boardName}} avec toi",
-        "body": "Ton compte {{boardName}} est distinct de Boardsesh. Lie-le pour ajouter tes croix à ton carnet.",
+        "body": "Ton compte {{boardName}} est distinct de Boardsesh. Lie-le pour ajouter tes croix à ton carnet et retrouver tes circuits en playlists.",
         "footnote": "Pour le lier, utilise ton identifiant {{boardName}}, pas ton e-mail.",
         "continue": "Lier mon compte {{boardName}}",
         "skip": "Pas maintenant",

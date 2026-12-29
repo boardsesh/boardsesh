@@ -178,7 +178,7 @@ describe('BoardImportPrompt', () => {
 
       await waitFor(() => {
         expect(mockShowMessage).toHaveBeenCalledWith(
-          'Tension linked. Your sends will appear after syncing.',
+          'Tension linked. Your sends and circuits will show up after syncing.',
           'success',
         );
       });

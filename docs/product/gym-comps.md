@@ -113,7 +113,7 @@ Never held:
 - the comp's lighting device: the phone a host marked with "This phone lights the board" for this comp (`useLightingCompUuid`, per account), even when the role read says that account is not staff. Its follower connects and drives on its own, and nothing here stops it;
 - a phone that is offline: the snapshot it has may be stale, so the rule fails open;
 - every flag-off phone;
-- the let-go actions (disconnect, release a wall, stop driving) and Switch board, which light nothing.
+- the let-go actions (disconnect, release a wall, stop driving) and Change board, which light nothing.
 
 A board the phone cannot answer for in 3 seconds is not held. The sheet, "Comp on now", has Open (to the Comp screen) as its top bar's brand capsule. It says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
 

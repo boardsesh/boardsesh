@@ -322,8 +322,8 @@
     },
     "boardMismatch": {
       "title": "切换到 {{board}} 以攀爬此线路清单",
-      "subtitle": "这些是 {{board}} 线路。切换训练板后即可加入队列。",
-      "cta": "切换训练板"
+      "subtitle": "这些是 {{board}} 线路。更换训练板后即可加入队列。",
+      "cta": "更换训练板"
     },
     "unrenderableClimb": {
       "subtitle": "此线路缺少训练板数据。"

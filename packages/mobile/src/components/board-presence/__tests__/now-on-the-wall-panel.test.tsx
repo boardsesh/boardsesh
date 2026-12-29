@@ -575,11 +575,11 @@ describe('NowOnTheWallPanel', () => {
     safeArea.insets = { top: 0, bottom: 34, left: 0, right: 0 };
     const { queryByLabelText, getByLabelText, rerender } = render(panelElement({ variant: 'sheet' }));
 
-    expect(queryByLabelText('mobile.boardPresence.switchBoardAria')).toBeNull();
+    expect(queryByLabelText('mobile.session.changeBoard')).toBeNull();
 
     rerender(panelElement({ variant: 'column' }));
 
-    expect(getByLabelText('mobile.boardPresence.switchBoardAria').getAttribute('data-padding-bottom')).toBe('46');
+    expect(getByLabelText('mobile.session.changeBoard').getAttribute('data-padding-bottom')).toBe('46');
   });
 
   it('pads the history list by the WINDOW inset without adding the tab bar (#3776)', () => {
@@ -595,7 +595,7 @@ describe('NowOnTheWallPanel', () => {
     // The inline column is not a sheet: it keeps the inset of the surface it sits in.
     rerender(panelElement({ variant: 'column' }));
 
-    expect(getByLabelText('mobile.boardPresence.switchBoardAria').getAttribute('data-padding-bottom')).toBe('151');
+    expect(getByLabelText('mobile.session.changeBoard').getAttribute('data-padding-bottom')).toBe('151');
   });
 
   // The point of this event is to be provable evidence that the tap reached JS.
@@ -608,7 +608,7 @@ describe('NowOnTheWallPanel', () => {
     const onSwitchBoard = vi.fn(() => callOrder.push('onSwitchBoard'));
 
     const { getByLabelText } = render(panelElement({ variant: 'column', onSwitchBoard }));
-    fireEvent.click(getByLabelText('mobile.boardPresence.switchBoardAria'));
+    fireEvent.click(getByLabelText('mobile.session.changeBoard'));
 
     expect(callOrder).toEqual(['track:Board Swap Tapped', 'onSwitchBoard']);
     expect(analytics.track).toHaveBeenCalledWith('Board Swap Tapped', expect.objectContaining({ historyCount: 2 }));

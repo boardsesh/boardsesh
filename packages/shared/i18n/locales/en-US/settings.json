@@ -203,7 +203,7 @@
       "kilterNewCopy": "Sign in with your Kilter email and password to pull your sends, attempts, ratings and circuits into Boardsesh.",
       "kilterSignIn": "Sign in to Kilter",
       "reconnect": "Reconnect",
-      "notConnected": "Not connected. Link your {{boardName}} account to bring your sends across, or import from a JSON export file.",
+      "notConnected": "Not connected. Link your {{boardName}} account to bring your sends and circuits across, or import from a JSON export file. Circuits become playlists.",
       "link": "Link",
       "import": "Import",
       "requestData": "Request your data",
@@ -243,7 +243,7 @@
       "submit": "Link Account",
       "submitting": "Linking...",
       "linkError": "Failed to link account",
-      "linkSuccess": "{{boardName}} linked. Your sends will appear after syncing.",
+      "linkSuccess": "{{boardName}} linked. Your sends and circuits will show up after syncing.",
       "accountAlreadyLinked": "Another Boardsesh member already has this account linked. If it's yours, unlink it from their account first, then try again."
     },
     "kilterLinkDialog": {
@@ -461,7 +461,7 @@
       "connected": "Connected",
       "notConnected": "Not connected",
       "kilterNotAllowed": "Kilter sync is not enabled for this account yet.",
-      "linkSuccess": "{{boardName}} linked. Your sends will appear after syncing.",
+      "linkSuccess": "{{boardName}} linked. Your sends and circuits will show up after syncing.",
       "unlinkSuccess": "{{boardName}} unlinked",
       "unlinkPartial": "{{boardName}} was removed here, but the provider session may still be live.",
       "invalidCredentials": "That username or password didn't work.",

@@ -203,7 +203,7 @@
       "kilterNewCopy": "Melde dich mit deiner Kilter-E-Mail-Adresse und deinem Passwort an und hol deine Begehungen, Versuche, Bewertungen und Circuits nach Boardsesh.",
       "kilterSignIn": "Bei Kilter anmelden",
       "reconnect": "Neu verbinden",
-      "notConnected": "Nicht verbunden. Verknüpf dein {{boardName}}-Konto, um deine Begehungen zu holen, oder importier eine JSON-Exportdatei.",
+      "notConnected": "Nicht verbunden. Verknüpf dein {{boardName}}-Konto, um deine Begehungen und Circuits zu holen, oder importier eine JSON-Exportdatei. Circuits werden zu Playlists.",
       "link": "Verknüpfen",
       "import": "Importieren",
       "requestData": "Daten anfordern",
@@ -243,7 +243,7 @@
       "submit": "Konto verknüpfen",
       "submitting": "Wird verknüpft...",
       "linkError": "Konto konnte nicht verknüpft werden",
-      "linkSuccess": "{{boardName}}-Konto verknüpft. Deine Begehungen erscheinen nach der Synchronisierung.",
+      "linkSuccess": "{{boardName}}-Konto verknüpft. Deine Begehungen und Circuits erscheinen nach der Synchronisierung.",
       "accountAlreadyLinked": "Ein anderes Boardsesh-Mitglied hat dieses Konto schon verknüpft. Wenn es deins ist, trenn es dort zuerst und versuch es dann nochmal."
     },
     "kilterLinkDialog": {
@@ -461,7 +461,7 @@
       "connected": "Verbunden",
       "notConnected": "Nicht verbunden",
       "kilterNotAllowed": "Die Kilter-Sync ist für dieses Konto noch nicht freigeschaltet.",
-      "linkSuccess": "{{boardName}}-Konto verknüpft. Deine Begehungen erscheinen nach der Synchronisierung.",
+      "linkSuccess": "{{boardName}}-Konto verknüpft. Deine Begehungen und Circuits erscheinen nach der Synchronisierung.",
       "unlinkSuccess": "{{boardName}} getrennt",
       "unlinkPartial": "{{boardName}} ist hier weg, beim Anbieter läuft die Sitzung aber vielleicht noch.",
       "invalidCredentials": "Benutzername oder Passwort hat nicht gepasst.",

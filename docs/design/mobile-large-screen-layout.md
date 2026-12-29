@@ -41,7 +41,7 @@ wider than tall and leaves a 600 pt board column beside the 400 pt panel; everyt
 and every phone included, is `stacked`, the board on top as before. Side by side, the board fits the
 column's full height with the title and the tick row under it, and `PlayerSidePanel` sits on the right:
 a segmented control for Up next (the queue sheet's own `QueueListBody`), Logbook (`LogbookSection`) and
-Beta (`BetaVideosSection`), opening on Up next, with Switch board at its foot where Music keeps AirPlay.
+Beta (`BetaVideosSection`), opening on Up next, with Change board at its foot where Music keeps AirPlay.
 The queue button then selects Up next instead of stacking the queue sheet over the player.
 
 ## Secondary surfaces on web and tablets

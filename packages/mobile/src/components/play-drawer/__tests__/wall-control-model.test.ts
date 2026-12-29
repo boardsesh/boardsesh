@@ -637,8 +637,8 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
       if (key === 'playView.wallControl.switchToBoard') {
         return `Switch to ${params?.board}`;
       }
-      if (key === 'playView.wallControl.switchBoard') {
-        return 'Switch board';
+      if (key === 'mobile.session.changeBoard') {
+        return 'Change board';
       }
       if (key === 'playView.wallControl.youAreOn') {
         return `You're on ${params?.board}`;
@@ -678,12 +678,12 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
       });
     });
 
-    it('falls back to the brand past 12 characters of name, then to Switch board', () => {
+    it('falls back to the brand past 12 characters of name, then to Change board', () => {
       // "Liz's garage spray" is 18.
       expect(switchTo("Liz's garage spray", 'Spraywall').label).toBe('Switch to Spraywall');
       // "Kilter Board Homewall" is 21; "Kilter" fits.
       expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker', TENSION_HERE).label).toBe('Switch to Kilter');
-      expect(switchTo('A very long board name here', 'An even longer brand name').label).toBe('Switch board');
+      expect(switchTo('A very long board name here', 'An even longer brand name').label).toBe('Change board');
       // 14 is past the budget; exactly 12 still fits.
       expect(switchTo('Moon 2024 Wall', 'MoonBoard').label).toBe('Switch to MoonBoard');
       expect(switchTo('Board 2024 X', 'Kilter').label).toBe('Switch to Board 2024 X');
@@ -697,9 +697,9 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
     it('never names the board the climber is already on', () => {
       // Another Kilter at the same gym: "Switch to Kilter" would read as a no-op.
       expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker', { name: 'Kilter', brand: 'Kilter' }).label).toBe(
-        'Switch board',
+        'Change board',
       );
-      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker').label).toBe('Switch board');
+      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker').label).toBe('Change board');
       // A name that fits and differs still names it.
       expect(switchTo('Main Kilter', 'Kilter').label).toBe('Switch to Main Kilter');
       // The same name as where the climber is, on another brand, falls to the brand.
