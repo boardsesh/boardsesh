@@ -182,6 +182,7 @@ export default function InstagramScreen({ source, generation, sequence, onClose 
             isSharing,
             waitingForPreview,
             percent: making?.percent ?? null,
+            isMade: making?.isMade,
             problem: words.problem,
             // Once is enough: the rules say it too.
             note: words.wrong ?? (hasShared ? null : t('post.people')),

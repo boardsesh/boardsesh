@@ -173,16 +173,6 @@ describe('what nobody asked for', () => {
   });
 });
 
-describe('what nobody asked for', () => {
-  it('is last in its section', () => {
-    const { registry } = setUp();
-    registry.upsert(task('automatic', { origin: 'automatic', startedAt: 1 }));
-    registry.upsert(task('mine', { startedAt: 2 }));
-    registry.upsert(task('waits', { state: { is: 'queued' } }));
-    expect(registry.ids()).toEqual(['mine', 'automatic', 'waits']);
-  });
-});
-
 describe('listeners', () => {
   it('find everything in place when they are told', () => {
     const { registry } = setUp();

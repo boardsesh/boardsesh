@@ -30,6 +30,7 @@ export const WAITING_GLYPHS: Record<WaitingReason, IconName> = {
   server: 'server.unreachable',
   storage: 'storage',
   'ahead-in-line': 'clock',
+  // Reads as queued, so this never shows today. Same shape as a place in line.
   'app-open': 'clock',
 };
 

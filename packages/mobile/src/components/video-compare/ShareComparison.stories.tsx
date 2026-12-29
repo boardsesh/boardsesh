@@ -94,7 +94,13 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   const photos = useStoryPhotos(onError);
   const [tools] = useState(() => fakeTools(ending));
   const [timeline] = useState(() => buildTimeline({ seconds: { a: VIDEO.seconds, b: VIDEO.seconds }, moves: MOVES }));
-  const shown = useRef<ShownPair | null>({ timeline, moves: MOVES, pause: noop });
+  const shown = useRef<ShownPair | null>(null);
+  useEffect(() => {
+    if (photos) {
+      const stills = async () => ({ a: { uri: photos[1] }, b: { uri: photos[2] } });
+      shown.current = { timeline, moves: MOVES, pause: noop, stills };
+    }
+  }, [photos, timeline]);
   const fade = useSharedValue(0.5);
   const comparison = useMemo(() => ({ ...PAIR, mode, other: isTheirs ? ADA : PAIR.other }), [mode, isTheirs]);
   const names = useMemo(
@@ -119,11 +125,11 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   const share = useCallback((destination: ShareDestination) => void pick(destination, BY), [pick]);
   const hasStarted = useRef(false);
   useEffect(() => {
-    if (starts && !hasStarted.current) {
+    if (starts && photos && !hasStarted.current) {
       hasStarted.current = true;
       share(starts);
     }
-  }, [starts, share]);
+  }, [starts, photos, share]);
   const isMaking = making !== null;
   useEffect(() => {
     if (isMaking) {
@@ -133,7 +139,14 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   if (making) {
     return (
       <AlwaysDark>
-        <SharingPage {...bar} making={making} percent={percent} onStanding={onStanding} onCancel={stop} />
+        <SharingPage
+          {...bar}
+          comparison={comparison}
+          making={making}
+          percent={percent}
+          onStanding={onStanding}
+          onCancel={stop}
+        />
       </AlwaysDark>
     );
   }

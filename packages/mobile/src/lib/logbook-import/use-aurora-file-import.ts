@@ -27,6 +27,8 @@ import {
   trackLogbookFileImportStarted,
   trackLogbookFileImportSucceeded,
 } from './logbook-import-analytics';
+import { fileImportTask, type FileImport, type ImportStep } from '../long-tasks/adapters/file-logbook-import';
+import { useScreenTask } from '../long-tasks/use-screen-task';
 import { isLogbookImportOnboardingLive } from './logbook-import-flag';
 import { LOGBOOK_IMPORTS_QUERY_KEY } from './use-logbook-imports';
 
@@ -37,11 +39,26 @@ export type AuroraFileImportPhase =
   | { kind: 'reading' }
   | { kind: 'preview'; preview: AuroraExportPreview; warning: string | null }
   /** `stepLabel` is the streamed step ("Importing ascents"), null before the first one. */
-  | { kind: 'importing'; stepLabel: string | null }
+  | { kind: 'importing'; stepLabel: string | null; step?: ImportStep }
   | { kind: 'complete'; imported: number; partial: boolean }
-  | { kind: 'error'; message: string };
+  /** `wasImporting`: it went wrong on its way in, and not while the file was read. */
+  | { kind: 'error'; message: string; wasImporting?: boolean };
 
 const IDLE: AuroraFileImportPhase = { kind: 'idle' };
+
+/** Null while nothing is brought in: choosing and reading a file takes a moment, and waits for the climber. */
+function importNow(phase: AuroraFileImportPhase): FileImport['now'] | null {
+  switch (phase.kind) {
+    case 'importing':
+      return { is: 'importing', step: phase.step ?? null };
+    case 'complete':
+      return { is: 'complete', imported: phase.imported, partial: phase.partial };
+    case 'error':
+      return phase.wasImporting ? { is: 'failed' } : null;
+    default:
+      return null;
+  }
+}
 
 /**
  * Pick an Aurora export file, preview its counts, then stream it in with the
@@ -182,7 +199,7 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
             return;
           }
           if (event.type === 'progress') {
-            setPhase({ kind: 'importing', stepLabel: auroraImportStepLabel(t, event.step) });
+            setPhase({ kind: 'importing', stepLabel: auroraImportStepLabel(t, event.step), step: event.step });
             return;
           }
           if (event.type === 'complete') {
@@ -196,12 +213,12 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
             invalidateOwnDataAfterImport(queryClient);
             return;
           }
-          setPhase({ kind: 'error', message: t('aurora.mobile.importFailed') });
+          setPhase({ kind: 'error', message: t('aurora.mobile.importFailed'), wasImporting: true });
         });
       } catch {
         end(null);
         if (current()) {
-          setPhase({ kind: 'error', message: t('aurora.mobile.importFailed') });
+          setPhase({ kind: 'error', message: t('aurora.mobile.importFailed'), wasImporting: true });
         }
       } finally {
         if (current()) {
@@ -210,6 +227,9 @@ export function useAuroraFileImport(brand: AuroraBoardName) {
       }
     })();
   }, [brand, queryClient, t]);
+
+  const now = importNow(phase);
+  useScreenTask(now && fileImportTask({ brand, path: '/import-logbook', now }));
 
   return { phase, pickFile, confirmImport };
 }
