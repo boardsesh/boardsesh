@@ -1,3 +1,4 @@
+import type { ScanRunStatus } from '../../../attempts/ending-scan-engine';
 import type { ImportRun, RunVideo, RunVideoState } from '../../../attempts/import-pipeline/state';
 import { NOW } from '../../__tests__/task-fixture';
 import type { RunSurroundings } from '../import-run-record';
@@ -22,12 +23,13 @@ export const runOf = (over: Partial<ImportRun> = {}): ImportRun => ({
   startedAt: NOW - 60_000,
   phase: 'copying',
   picked: 12,
-  progress: { linking: none, copying: none, 'fetching-cloud': none, matching: none },
+  progress: { linking: none, copying: none, 'fetching-cloud': none, matching: none, checking: none },
   videos: videos(12, 'unlanded'),
   copies: {},
   questions: [],
   waitingFor: null,
   match: null,
+  check: null,
   isReduced: false,
   isOffline: false,
   sessionId: null,
@@ -70,3 +72,33 @@ export const words = (key: string, params?: object) => ({
   key: `bulk.${key}`,
   ...(params && { params }),
 });
+
+/** The check of how videos end, which a test moves. */
+export function fakeScan(owner: string) {
+  const listeners = new Set<() => void>();
+  let run: { id: string; status: ScanRunStatus } | null = null;
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  return {
+    isOnCard: false,
+    run: () =>
+      run && {
+        ...run,
+        owner,
+        asker: 'review' as const,
+        checked: 1,
+        total: 3,
+        likely: 0,
+        startedAt: 1,
+        resumedAt: 1,
+        updatedAt: 1,
+      },
+    subscribe,
+    say: (id: string, status: ScanRunStatus) => {
+      run = { id, status };
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
