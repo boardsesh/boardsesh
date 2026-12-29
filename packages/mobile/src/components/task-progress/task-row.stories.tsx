@@ -2,10 +2,41 @@ import { StyleSheet, View } from 'react-native';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useTaskStoryArt } from '../../dev/fixtures/task-progress-art';
-import { STORY_ACTIONS, STORY_TASKS } from '../../dev/fixtures/task-progress-records';
+import { STORY_ACTIONS, STORY_TASKS, storyTask } from '../../dev/fixtures/task-progress-records';
 import { spacing } from '../../theme/tokens';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { TaskRowView } from './TaskRowView';
+
+const WAITING = (
+  [
+    ['wifi', 'Importing 12 videos'],
+    ['signal', 'Posting 3 videos'],
+    ['climber-answer', 'Posting a send'],
+    ['server', 'Making your video'],
+    ['storage', 'Downloading Kilter Board'],
+    ['ahead-in-line', 'Finding holds'],
+  ] as const
+).map(([reason, title]) =>
+  storyTask(reason, title, {
+    progress: { type: 'fraction', fraction: 0.4 },
+    state: reason === 'ahead-in-line' ? { is: 'waiting', reason, ahead: 2 } : { is: 'waiting', reason },
+  }),
+);
+
+function Waiting() {
+  return (
+    <StoryPage ground="grouped">
+      <StoryPageLabel>Waiting rows: one glyph per reason</StoryPageLabel>
+      <View style={styles.card}>
+        <InsetGroupedList>
+          {WAITING.map((record) => (
+            <TaskRowView key={record.id} record={record} actions={STORY_ACTIONS} />
+          ))}
+        </InsetGroupedList>
+      </View>
+    </StoryPage>
+  );
+}
 
 const EXPECTED = ['0', '1', '2', 'board'] as const;
 
@@ -43,6 +74,7 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => <States {...controls} />,
     },
+    waiting: { name: 'Waiting reasons', layout: 'fullscreen', render: () => <Waiting /> },
   },
 };
 export default stories;

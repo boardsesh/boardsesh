@@ -18,7 +18,7 @@ import type { Size } from './stage-layout';
 /** What the phone does for a share. A story and a test bring their own. */
 export const phoneTools = {
   canSaveVideo,
-  composePair: (...pair: Parameters<typeof composePair>) => whileScanRests(() => composePair(...pair)),
+  composePair: (...pair: Parameters<typeof composePair>) => whileScanRests(() => composePair(...pair), pair[1]?.signal),
   takePicture,
   kept: sharedVideoUri,
   sizeOf: sharedVideoSize,

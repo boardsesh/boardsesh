@@ -11,6 +11,7 @@ const wordsIn =
 export const commonWords = wordsIn('common');
 export const settingsWords = wordsIn('settings');
 export const boardsWords = wordsIn('boards');
+export const videoWords = wordsIn('video');
 
 /** Null for words of another kind of task, or of an older version of the app. */
 export function serverJobWords(

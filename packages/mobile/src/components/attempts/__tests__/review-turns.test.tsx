@@ -17,6 +17,7 @@ const phone = vi.hoisted(() => ({
   at: vi.fn(() => 8.5),
 }));
 type Wrapper = { children?: ReactNode };
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
   View: ({ children }: Wrapper) => <div>{children}</div>,
