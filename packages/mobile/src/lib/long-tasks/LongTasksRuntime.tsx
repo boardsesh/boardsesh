@@ -7,6 +7,7 @@ import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
 import { useKeepLaunchFlag } from './use-keep-launch-flag';
 import { useTaskCompletionHaptic } from './use-task-completion-haptic';
+import { countEndedTasks } from './count-ended-tasks';
 
 /**
  * Points the task registry at the signed-in account. The account comes from the token, not from `useStoredUserId`:
@@ -55,10 +56,12 @@ function useTaskOwner(): void {
 /**
  * Keeps the flag for the next launch and the registry on the signed-in account. Mounted before the runtimes of the
  * engines. The account is named with the flag off too, because the adapters always run (`LongTaskAdapters`); nothing is
- * written to the phone then.
+ * written to the phone then. It also counts how the tasks end, with the flag on.
  */
 export function LongTasksRuntime() {
   useKeepLaunchFlag('long-tasks', longTasksFlag);
+  // Before the owner is named, so no task is there before the count is.
+  useEffect(() => countEndedTasks(), []);
   useTaskOwner();
   useTaskCompletionHaptic();
   return null;
