@@ -3,13 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refinePlane } from '../refine-plane';
 import { locateBoard } from '../registration';
 import { boardCrop } from '../registration-crop';
-import { predictBoard, predictPartialBoard, prepareBoard, SIDE, type Prediction } from '../registration-net';
+import {
+  predictBoard,
+  predictPartialBoard,
+  predictRectifiedBoard,
+  prepareBoard,
+  SIDE,
+  type Prediction,
+} from '../registration-net';
 
 vi.mock('../registration-net', async (load) => ({
   ...(await load<typeof import('../registration-net')>()),
   prepareBoard: vi.fn(async (image) => image),
   predictBoard: vi.fn(),
   predictPartialBoard: vi.fn(),
+  predictRectifiedBoard: vi.fn(),
 }));
 vi.mock('../refine-plane', () => ({ refinePlane: vi.fn() }));
 
@@ -65,6 +73,7 @@ describe('focusing the registration network', () => {
 
 const prediction = vi.mocked(predictBoard);
 const partial = vi.mocked(predictPartialBoard);
+const rectified = vi.mocked(predictRectifiedBoard);
 const refine = vi.mocked(refinePlane);
 const evidence = { evidence: 20, margin: 0.3, total: 24, support: 24, spread: true };
 
@@ -73,6 +82,7 @@ describe('recovering a missing or uncertain grid', () => {
     vi.mocked(prepareBoard).mockClear();
     prediction.mockReset().mockResolvedValue(closeVotes);
     partial.mockReset().mockResolvedValue([]);
+    rectified.mockReset().mockResolvedValue([]);
     refine.mockReset().mockImplementation(async (_, fit) => ({ ...evidence, fit }));
   });
 
@@ -96,6 +106,106 @@ describe('recovering a missing or uncertain grid', () => {
     expect((await locateBoard(image, 'kilter-1', pause, installed))?.confident).toBe(false);
     expect(prediction).toHaveBeenCalledOnce();
     expect(partial).not.toHaveBeenCalled();
+    expect(rectified).not.toHaveBeenCalled();
+  });
+
+  it('uses the rough plane even if the local contrast check rejected it', async () => {
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, spread: false, fit }));
+    prediction.mockResolvedValueOnce(closeVotes).mockResolvedValueOnce([]);
+    rectified.mockResolvedValueOnce(
+      installed.map(([u, v]) => ({
+        x: 0.125 + u * 0.75,
+        y: 0.125 + v * 0.75,
+        u,
+        v,
+        weight: 0.5,
+      })),
+    );
+    const recovered = await locateBoard(image, 'kilter-1', pause, installed);
+    expect(rectified).toHaveBeenCalledOnce();
+    expect(recovered?.confident).toBe(false);
+    expect(refine.mock.calls[1][0]).toBe(image);
+    const [x, y] = mapPoint(recovered!.fit, 0.4, 0.6);
+    expect(x).toBeCloseTo(0.44, 5);
+    expect(y).toBeCloseTo(0.58, 5);
+  });
+
+  it('keeps a weak placement if the second view lacks a clear advantage', async () => {
+    const weak = { ...evidence, evidence: 5, margin: 0.05 };
+    for (const fallback of [{ evidence: 6 }, { margin: 0.05 }, { support: 16 }, { spread: false }]) {
+      rectified.mockResolvedValueOnce(closeVotes);
+      refine.mockImplementationOnce(async (_, fit) => ({ ...weak, fit }));
+      refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, ...fallback }));
+      expect((await locateBoard(image, 'kilter-1', pause, installed))?.score).toBeCloseTo(5 / 60);
+    }
+    expect(rectified).toHaveBeenCalledTimes(4);
+    expect(partial).not.toHaveBeenCalled();
+  });
+
+  it('combines weak views only as a seed and checks the grid against original pixels', async () => {
+    const weak = closeVotes.map((point) => ({ ...point, x: point.x / 2, weight: 0.015 }));
+    prediction.mockResolvedValueOnce(weak.filter(({ v }) => v < 0.35)).mockResolvedValue([]);
+    partial.mockResolvedValueOnce(weak.filter(({ v }) => v > 0.65));
+    rectified.mockResolvedValueOnce(closeVotes);
+    const recovered = await locateBoard(image, 'kilter-1', pause, installed);
+    expect(recovered?.confident).toBe(false);
+    expect(refine).toHaveBeenCalledOnce();
+    expect(refine.mock.calls[0][0]).toBe(image);
+    expect(rectified).toHaveBeenCalledOnce();
+    const [x, y] = mapPoint(recovered!.fit, 0.5, 0.5);
+    expect(x).toBeCloseTo(0.25, 5);
+    expect(y).toBeCloseTo(0.5, 5);
+  });
+
+  it('keeps a combined estimate out of the editor when the fresh check is ambiguous', async () => {
+    const weak = closeVotes.map((point) => ({ ...point, x: point.x / 2, weight: 0.015 }));
+    prediction.mockResolvedValueOnce(weak).mockResolvedValue([]);
+    partial.mockResolvedValueOnce(weak);
+    rectified.mockResolvedValueOnce(closeVotes);
+    refine.mockImplementationOnce(async (_, fit) => ({ ...evidence, fit, margin: 0.03 }));
+    expect(await locateBoard(image, 'kilter-1', pause, installed)).toBeNull();
+    expect(refine).toHaveBeenCalledOnce();
+  });
+
+  it('never spends a sixth prediction on an unsuccessful frame', async () => {
+    const weakPlane = closeVotes.map((point) => ({ ...point, x: point.x / 2, weight: 0.1 }));
+    prediction.mockResolvedValueOnce(weakPlane).mockResolvedValue([]);
+    partial.mockResolvedValueOnce(weakPlane);
+    refine.mockImplementation(async (_, fit) => ({ ...evidence, spread: false, fit }));
+    expect(await locateBoard(image, 'kilter-1', pause, installed)).toBeNull();
+    expect(prediction).toHaveBeenCalledTimes(3);
+    expect(partial).toHaveBeenCalledOnce();
+    expect(rectified).toHaveBeenCalledOnce();
+  });
+
+  it('cancels between pooled fitting passes before sampling a new view', async () => {
+    const weak = closeVotes.map((point) => ({ ...point, x: point.x / 2, weight: 0.015 }));
+    let pooling = false;
+    prediction
+      .mockResolvedValueOnce(weak)
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(async () => {
+        pooling = true;
+        return [];
+      });
+    partial.mockResolvedValueOnce(weak);
+    const stop = vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('Stopped'));
+    await expect(locateBoard(image, 'kilter-1', () => (pooling ? stop() : null), installed)).rejects.toThrow('Stopped');
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(rectified).not.toHaveBeenCalled();
+  });
+
+  it('allows a stronger view to correct a weak first fit and propagates cancellation', async () => {
+    const weak = { ...evidence, evidence: 4, margin: 0.02 };
+    refine.mockImplementationOnce(async (_, fit) => ({ ...weak, fit }));
+    rectified.mockResolvedValueOnce(closeVotes);
+    expect(await locateBoard(image, 'kilter-1', pause, installed)).toMatchObject({ confident: false, score: 20 / 60 });
+    refine.mockImplementationOnce(async (_, fit) => ({ ...weak, fit }));
+    rectified.mockRejectedValueOnce(new Error('Stopped'));
+    await expect(locateBoard(image, 'kilter-1', pause, installed)).rejects.toThrow('Stopped');
   });
 
   it('checks the full original image for a clipped board after a failed zoom', async () => {

@@ -1,32 +1,32 @@
 import type { PixelImage } from './features';
 import type { Prediction } from './registration-net';
 
-const ZOOM = 1.43;
-
-// Draw the smaller square straight into the network input size. Average
+// Draw the square straight into the network input size. Average
 // nine samples in each output pixel, using black for any missing border.
-function sampleIndices(centre: number, length: number, side: number) {
+function sampleIndices(centre: number, length: number, side: number, zoom: number) {
   const indices = new Int32Array(3 * side);
   for (let i = 0; i < indices.length; i++) {
-    const offset = ((i + 0.5) / indices.length - 0.5) / ZOOM;
+    const offset = ((i + 0.5) / indices.length - 0.5) / zoom;
     indices[i] = Math.floor((centre + offset) * length);
   }
   return indices;
 }
 
-/** If the first pass saw a small part of the frame as board, spend one
- * more prediction there. Keep the original frame for all physical checks. */
+/** Focus on a distant board or leave space around an off-centre close-up.
+ * Keep the original frame for all physical checks. */
 export async function boardCrop(
   { data, width, height }: PixelImage,
   votes: readonly Prediction[],
   side: number,
   pause: () => Promise<void> | null,
+  view: 'closer' | 'wider' = 'closer',
 ) {
   // The stride-eight predictor has 24 × 24 cells. A closer view helps
   // little if the board already covers more than a third of them.
-  if (votes.length < 10 || votes.length > 192) {
+  if (view === 'closer' ? votes.length < 10 || votes.length > 192 : votes.length < 24) {
     return null;
   }
+  const zoom = view === 'closer' ? 1.43 : 0.8;
   let mass = 0;
   let horizontal = 0;
   let vertical = 0;
@@ -43,8 +43,8 @@ export async function boardCrop(
   const centreX = horizontal / mass;
   const centreY = vertical / mass;
   const length = Math.max(width, height);
-  const columns = sampleIndices(centreX, length, side);
-  const rows = sampleIndices(centreY, length, side);
+  const columns = sampleIndices(centreX, length, side, zoom);
+  const rows = sampleIndices(centreY, length, side, zoom);
   const pixels = new Uint8ClampedArray(side * side * 4);
   let out = 0;
   for (let row = 0; row < side; row++) {
@@ -83,8 +83,8 @@ export async function boardCrop(
     originalPositions(predictions: readonly Prediction[]): Prediction[] {
       const positions: Prediction[] = [];
       for (const vote of predictions) {
-        const x = centreX + (vote.x - 0.5) / ZOOM;
-        const y = centreY + (vote.y - 0.5) / ZOOM;
+        const x = centreX + (vote.x - 0.5) / zoom;
+        const y = centreY + (vote.y - 0.5) / zoom;
         if (x >= 0 && x * length < width && y >= 0 && y * length < height) {
           positions.push({ ...vote, x, y });
         }

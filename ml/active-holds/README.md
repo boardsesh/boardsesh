@@ -32,6 +32,8 @@ When a distant board is hard to place, the phone can [look closer once](registra
 
 For [partial views](registration/README.md#partial-boards) a second model learns from cropped photos. It reuses the first model's input when the grid is missing or poorly supported. On Kilter Original the scanner also checks for a repeated hold pattern that can move every ring by two columns. Both kinds of recovery open for review.
 
+On [oblique views](registration/README.md#oblique-views) a rough estimate of the angle can help the phone find holds even if it cannot yet place the rings. The phone can try a wider frame and estimate the coordinates once more on a straightened view. It checks the result against the original frame and leaves the rings editable.
+
 The model includes Kilter Original and Homewall, Tension Original and both Tension 2 layouts, MoonBoard layouts 2–7, Decoy Dungeon Trainer and Grasshopper 2020. Decoy Dungeon Trainer, Tension 2 Spray and Mini MoonBoard 2020 always ask the climber to check the rings. They had too few strong matches or too many disagreements in calibration. For the other layouts without trained profiles the phone can suggest an editable grid when it sees four panel edges and enough contrast at the selected holds. An edge match always needs review. The offline HTML lab below uses manual references.
 
 ## Try a photo offline

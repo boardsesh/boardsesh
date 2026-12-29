@@ -1,6 +1,8 @@
-import { initialPlane, spansBoard } from './board-fit';
+import type { Homography } from '@boardsesh/spray-wall-geometry';
+import { initialPlane, pooledPlane, spansBoard } from './board-fit';
 import type { PixelImage } from './features';
 import { chooseHomewallFit, confirmsHomewallBolts } from './homewall';
+import { rectifiedView } from './rectified-view';
 import { refinePlane } from './refine-plane';
 import { boardCrop } from './registration-crop';
 import type { Prediction } from './registration-net';
@@ -8,6 +10,8 @@ import type { Prediction } from './registration-net';
 // These layouts had too few convincing views or too many disagreements
 // with the reference grid on the tuning set. Still offer the fitted grid.
 const REVIEW_ONLY = new Set(['decoy-2', 'moonboard-6', 'tension-11']);
+const MAX_PREDICTIONS = 5;
+type View = 'original' | 'closer' | 'partial' | 'wider' | 'rectified' | 'pooled';
 
 export function canSkipReview(scope: string, support: number, evidence: number, agreement: number, margin: number) {
   // Repeated rows on the full 2024 MoonBoard need a more distinct peak.
@@ -26,18 +30,33 @@ export async function locateBoard(
   pause: () => Promise<void> | null,
   installed: readonly [number, number][],
 ) {
-  const { registrationProfile, prepareBoard, predictBoard, predictPartialBoard, lightPanelWeights, SIDE } =
-    await import('./registration-net');
+  const {
+    registrationProfile,
+    prepareBoard,
+    predictBoard,
+    predictPartialBoard,
+    predictRectifiedBoard,
+    lightPanelWeights,
+    SIDE,
+  } = await import('./registration-net');
   const profile = registrationProfile(scope);
   if (!profile) {
     return undefined;
   }
   const weights = installedRegions(profile.coefficients, installed);
-  async function fit(votes: Prediction[], source: 'original' | 'closer' | 'partial') {
+  const rough: NonNullable<ReturnType<typeof initialPlane>>[] = [];
+  const views: Prediction[][] = [];
+  let predictions = 0;
+  async function fit(votes: Prediction[], source: View) {
+    predictions++;
+    if (source !== 'rectified' && source !== 'pooled') {
+      views.push(votes);
+    }
     const coarse = initialPlane(votes);
     if (!coarse) {
       return null;
     }
+    rough.push(coarse);
     const standard = await refinePlane(image, coarse.fit, weights, pause, scope);
     // Reuse the same network prediction and restart there, before the
     // standard filter could pull the grid into the gaps between holds.
@@ -54,8 +73,15 @@ export async function locateBoard(
     const agreement = fine.support / fine.total;
     // Every recovery needs a human check. A partial wall has fewer
     // positions to distinguish it from the same grid one column over.
-    const minimumMargin = source === 'partial' ? 0.04 : 0.08;
-    if (source !== 'original' && (fine.evidence < 5 || agreement < 0.75 || fine.margin < minimumMargin)) {
+    const minimumMargin = source === 'closer' ? 0.08 : 0.04;
+    if (source === 'rectified' && (fine.evidence < 4 || agreement < 0.7 || fine.margin < 0.02)) {
+      return null;
+    }
+    if (
+      source !== 'original' &&
+      source !== 'rectified' &&
+      (fine.evidence < 5 || agreement < 0.75 || fine.margin < minimumMargin)
+    ) {
       return null;
     }
     const confident =
@@ -67,12 +93,13 @@ export async function locateBoard(
     return { match: { fit: fine.fit, confident, score }, margin: fine.margin, agreement };
   }
 
-  // Reuse only within this frame. Neither model retains the climber's pixels.
+  // Reuse only within this frame. No model retains the climber's pixels.
   const prepared = await prepareBoard(image, pause);
   const votes = await predictBoard(prepared, profile.index, pause);
   const original = await fit(votes, 'original');
   const firstMatch = original?.match ?? null;
-  if (original && (original.agreement >= 0.7 || original.match.confident)) {
+  const tryPartial = !original || original.agreement < 0.7;
+  if (original && (original.match.confident || (!tryPartial && original.match.score >= 0.1))) {
     return firstMatch;
   }
   if (!spansBoard(installed.filter(onPanel).map(([u, v]) => ({ u, v })))) {
@@ -93,14 +120,60 @@ export async function locateBoard(
   if (votes.length < 24) {
     return firstMatch;
   }
-  const partial = await fit(await predictPartialBoard(prepared, profile.index, pause), 'partial');
-  if (
-    !partial ||
-    (original && (partial.margin <= original.margin || partial.match.score <= original.match.score * 1.15))
-  ) {
+  if (tryPartial) {
+    const partial = await fit(await predictPartialBoard(prepared, profile.index, pause), 'partial');
+    if (
+      partial &&
+      (!original || (partial.margin > original.margin && partial.match.score > original.match.score * 1.15))
+    ) {
+      return partial.match;
+    }
+  }
+  if (firstMatch && firstMatch.score >= 0.1) {
     return firstMatch;
   }
-  return partial.match;
+
+  // The local contrast test can reject a plane that still describes
+  // the tilt well enough to read the hold pattern from straight ahead.
+  // If none of the rough planes is well supported, first try more space
+  // around the board.
+  if (!original && !rough.some(({ support }) => support >= 0.135)) {
+    const wider = await boardCrop(image, votes, SIDE, pause, 'wider');
+    if (wider) {
+      const retry = await predictBoard(await prepareBoard(wider.image, pause), profile.index, pause);
+      const recovered = await fit(wider.originalPositions(retry), 'wider');
+      if (recovered) {
+        return recovered.match;
+      }
+    }
+  }
+  const correct = async (plane: Homography, source: 'rectified' | 'pooled') => {
+    const view = await rectifiedView(image, plane, SIDE, pause);
+    const corrected = await predictRectifiedBoard(await prepareBoard(view.image, pause), profile.index, pause);
+    return fit(view.originalPositions(corrected), source);
+  };
+  const strongest = rough.sort((a, b) => b.support - a.support)[0];
+  if (strongest) {
+    const result = await correct(strongest.fit, 'rectified');
+    if (
+      result &&
+      (!original || (result.margin > original.margin && result.match.score > original.match.score * 1.35))
+    ) {
+      return result.match;
+    }
+  }
+  // No placement survived. A close-up and a wider view can recognise
+  // different rows. Give their combined estimate the stricter partial
+  // view checks, and stay within the same per-frame prediction limit.
+  if (firstMatch || predictions >= MAX_PREDICTIONS) {
+    return firstMatch;
+  }
+  const pooled = await pooledPlane(views, pause);
+  if (!pooled) {
+    return null;
+  }
+  const recovered = await correct(pooled, 'pooled');
+  return recovered?.match ?? null;
 }
 
 function onPanel([u, v]: [number, number]) {

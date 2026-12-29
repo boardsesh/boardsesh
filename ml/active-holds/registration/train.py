@@ -11,6 +11,7 @@ import torch
 from partial_views import partial_views, visible
 from prepare import LAYOUTS, directory, load_samples
 from prepare import SIDE as SOURCE
+from rectified_views import photo_mask, rectified_views
 from torch import nn
 from torch.nn import functional as F
 
@@ -48,10 +49,16 @@ class Net(nn.Module):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=14000)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--partial-from",
         type=Path,
         help="Fine-tune this checkpoint with cropped and regular views",
+    )
+    mode.add_argument(
+        "--rectified-from",
+        type=Path,
+        help="Fine-tune this checkpoint to correct rough board planes",
     )
     parser.add_argument(
         "--device",
@@ -70,7 +77,8 @@ def main():
     if device == "mps":
         torch.backends.mps.allow_fp16_reduced_precision_reduction = True
     poses, images = load_samples()
-    sizes = np.load(out / "sizes.npy") if args.partial_from else None
+    checkpoint = args.rectified_from or args.partial_from
+    sizes = np.load(out / "sizes.npy") if checkpoint else None
     crops = np.random.default_rng(835)
     planes = poses[:, 3:].reshape(-1, 3, 3)
     ids = poses[:, 0].astype(int)
@@ -83,13 +91,15 @@ def main():
     sampling /= sampling.sum()
     val = np.where(poses[:, 2] == 0)[0]
     network = Net().to(device, memory_format=torch.channels_last)
-    if args.partial_from:
+    if checkpoint:
         network.load_state_dict(
-            torch.load(args.partial_from, weights_only=True, map_location="cpu")
+            torch.load(checkpoint, weights_only=True, map_location="cpu")
         )
     batch_size = 96
     steps = args.steps
     rate = 0.0006 if args.partial_from else 0.004
+    if args.rectified_from:
+        rate = 0.0018
     optimizer = torch.optim.AdamW(network.parameters(), lr=rate, weight_decay=0.0002)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
         optimizer, rate, steps, pct_start=0.08, div_factor=6, final_div_factor=10
@@ -105,9 +115,7 @@ def main():
     cell = xy[:, ::8, ::8].reshape(3, -1)
     axis = torch.arange(BINS, device=device)[None, :, None]
 
-    # Transform the plane with the same crop, stretch and rotation as the
-    # image. A label outside the board contributes only to the mask loss.
-    def batch(indices, train):
+    def upright(indices, train):
         n = len(indices)
         if train:
             theta = np.random.normal(0, 0.048, n)
@@ -126,17 +134,34 @@ def main():
         transform[:, 1, 1] = transform[:, 0, 0] * stretch
         transform[:, 1, 0] = -transform[:, 0, 1] / stretch
         transform[:, :2, 2] = 112 + shift - transform[:, :2, :2].sum(2) * (SIDE / 2)
-        cropped = n // 2 if train and sizes is not None else 0
+        cropped = n // 2 if train and args.partial_from else 0
+        rectangles = None
         if cropped:
             transform[:cropped], rectangles = partial_views(
                 sizes[indices[:cropped]], SOURCE, SIDE, crops
             )
         inverse = np.linalg.inv(planes[indices]) @ transform
+        return transform, inverse, rectangles
+
+    # Transform the plane with the same view as the image. A label outside
+    # the visible board contributes only to the mask loss.
+    def batch(indices, train):
+        n = len(indices)
+        rectangles = None
+        if args.rectified_from:
+            # The monitoring set should see the same perturbations each time.
+            rng = crops if train else np.random.default_rng(720)
+            transform, inverse = rectified_views(planes[indices], SIDE, rng)
+        else:
+            transform, inverse, rectangles = upright(indices, train)
+        cropped = 0 if rectangles is None else len(rectangles)
         proj = inverse @ cell
         uv = proj[:, :2, :] / np.maximum(proj[:, 2:, :], 1e-6)
         mask = ((uv >= 0.01) & (uv <= 0.99)).all(1) & (proj[:, 2, :] > 0)
         if cropped:
             mask[:cropped] &= visible(rectangles, cell)
+        if args.rectified_from:
+            mask &= photo_mask(transform, cell, sizes[indices], SOURCE)
         cut = (ids[indices] == LAYOUTS.index("tension-9"))[:, None]
         mask &= ~cut | ((uv[:, 0, :] > 0.19) & (uv[:, 0, :] < 0.81))
         mask &= (ids[indices] != LAYOUTS.index("kilter-8"))[:, None] | (
@@ -145,9 +170,14 @@ def main():
         coords = tensor(uv.clip(0, 1)) * (BINS - 1)
         keep = tensor(mask)
         img = tensor(images[indices]).permute(0, 3, 1, 2)
-        where = (tensor(transform[:, :2, :] / 112) @ grid).transpose(1, 2).reshape(
-            n, SIDE, SIDE, 2
-        ) - 1
+        if args.rectified_from:
+            raw = tensor(transform) @ grid
+            sampling_grid = raw[:, :2] / raw[:, 2:].clamp(min=0.02) / 112 - 1
+            where = sampling_grid.clamp(-3, 3).transpose(1, 2).reshape(n, SIDE, SIDE, 2)
+        else:
+            where = (tensor(transform[:, :2, :] / 112) @ grid).transpose(1, 2).reshape(
+                n, SIDE, SIDE, 2
+            ) - 1
         # Sample before masking. The first and last visible pixel can blend
         # with a neighbour just outside the crop in the same photograph.
         img = F.grid_sample(img, where, align_corners=False)
@@ -196,6 +226,8 @@ def main():
         )
 
     tag = "partial" if args.partial_from else "grid"
+    if args.rectified_from:
+        tag = "rectified"
     t0 = time.time()
     for step in range(1, steps + 1):
         optimizer.zero_grad(set_to_none=True)
