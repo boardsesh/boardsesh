@@ -1,6 +1,7 @@
 import type { ScopeDownloadProgress } from '@boardsesh/offline-sync';
 import type { Words } from '@boardsesh/long-tasks';
 import type { TFunction } from 'i18next';
+import type { DownloadNoticeWords } from '../../../notifications/download-done-notice';
 import { boardsWords, commonWords } from './server-job-words';
 
 // The words of a board on its way to the phone. Apart from the title they are the ones the pill and My Boards use, so
@@ -23,6 +24,12 @@ export const WAITING_WORDS = boardsWords('mobile.offline.pill.waiting');
 export const WIFI_WORDS = boardsWords('mobile.offline.waitingForWifi');
 export const FAILED_WORDS = boardsWords('mobile.offline.pill.failed');
 export const DONE_WORDS = boardsWords('mobile.offline.available');
+
+/** What the phone says once a board is on it, to a climber who is not in the app. */
+export const downloadNoticeWords = (t: TFunction<'common'>, board: string | null): DownloadNoticeWords => ({
+  title: t('longTasks.boardDownloaded'),
+  ...(board === null ? {} : { body: t('longTasks.boardDownloadedNamed', { board }) }),
+});
 
 /** Null for words of another kind of task, or of an older version of the app. */
 export function boardDownloadWords(

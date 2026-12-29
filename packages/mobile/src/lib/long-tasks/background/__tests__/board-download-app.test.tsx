@@ -58,6 +58,8 @@ vi.mock('../../../video-post/use-posting-now', () => ({
 }));
 vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () => ({ posts: [] }) } }));
 vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNotice: vi.fn() }));
+const notified = vi.hoisted(() => vi.fn<(words: { title: string; body?: string }) => Promise<void>>(async () => {}));
+vi.mock('../../../../notifications/download-done-notice', () => ({ showDownloadDoneNotice: notified }));
 vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 
 import { setBackgroundHold, shouldYield, type ScopeDownloadProgress } from '@boardsesh/offline-sync';
@@ -119,6 +121,12 @@ async function frame(change: Partial<ScopeDownloadProgress>) {
       ...change,
     },
   });
+  await settle();
+}
+async function complete() {
+  clearUserStartedDownload(KILTER);
+  transitionDownload(requestDownload(KILTER, 'toggle'), 'completed', { completionSource: 'download' });
+  await settle();
   await settle();
 }
 async function go(state: 'active' | 'background') {
@@ -190,13 +198,58 @@ describe('with the flag on', () => {
     });
     await go('background');
     expect(shouldYield(KILTER)).toBe(false);
-    clearUserStartedDownload(KILTER);
-    transitionDownload(requestDownload(KILTER, 'toggle'), 'completed', { completionSource: 'download' });
-    await settle();
-    await settle();
+    await complete();
     expect(row()?.state.is).toBe('done');
     expect(system.native.end).toHaveBeenCalledWith(true);
     expect(shouldYield()).toBe(true);
+  });
+
+  it('says once that the board is there to a climber who is away, and ends the card after that', async () => {
+    let phoneHasIt = () => {};
+    notified.mockImplementationOnce(() => new Promise<void>((resolve) => (phoneHasIt = resolve)));
+    await openApp(true);
+    await turnOn('toggle');
+    await frame({ fraction: 0.4 });
+    await go('background');
+    await complete();
+    expect(notified).toHaveBeenCalledExactlyOnceWith({
+      title: 'longTasks.boardDownloaded',
+      body: 'longTasks.boardDownloadedNamed Kilter',
+    });
+    expect(row()).toMatchObject({ state: { is: 'done' }, notifyOnDone: 'never' });
+    expect(system.native.end).not.toHaveBeenCalled();
+    phoneHasIt();
+    await settle();
+    expect(system.native.end).toHaveBeenCalledExactlyOnceWith(true);
+    await go('active');
+    expect(notified).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['one they watched', 'toggle', async () => complete()],
+    [
+      'one nobody asked for',
+      'auto-download-all',
+      async () => {
+        await go('background');
+        await complete();
+      },
+    ],
+    [
+      'one that broke off',
+      'toggle',
+      async () => {
+        await go('background');
+        transitionDownload(requestDownload(KILTER, 'toggle'), 'failed', { reason: 'network' });
+        await settle();
+      },
+    ],
+  ] as const)('says nothing about %s', async (_name, trigger, ends) => {
+    await openApp(true);
+    await turnOn(trigger);
+    await frame({ fraction: 0.4 });
+    await ends();
+    expect(notified).not.toHaveBeenCalled();
   });
 
   it('pauses a download whose next step needs the app, and goes on when it is back', async () => {

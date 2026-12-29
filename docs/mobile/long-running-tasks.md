@@ -199,9 +199,11 @@ The pill in My boards and the spinner on the switch read the same store and look
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
 
-**Posting and the ending check don't notify through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
-`notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
-this changes, or the climber hears it twice. A board download has no message yet, so one they asked for says `when-away`.
+**Work on the card doesn't notify through the task.** Posting, the ending check and a board download say
+`notifyOnDone: 'never'`, because each has a message of its own that goes out right before the card ends (`notices` of its
+kind): `posted-video-notice.ts`, `scan-done-notice.ts` and `download-done-notice.ts` in `notifications/`. A general one
+too, and the climber hears it twice. A download only has one when it is done, they asked for it and they are away: a
+failed one is tried again by itself.
 
 ## Jobs on the server
 
