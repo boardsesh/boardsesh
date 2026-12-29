@@ -5,6 +5,7 @@ import {
   type OpenVideo,
   type VideoLink,
 } from '../../../../modules/video-intake/src/library-contract';
+import { isPhoneNeeded } from '../../attempts/scan-rests';
 import { summarizeFinishes } from '../finish-summary';
 import { canMeasureFinishes, measureFinishes, pickFinishBatch, retainFinishLinks } from '../measure-finishes';
 
@@ -417,4 +418,17 @@ it('uses the specific Android scan handle instead of its shared playback URI', a
   const measurement = await run();
   expect(scanner.reviewOpenEnding).toHaveBeenCalledWith('reservation', 'own-opening');
   expect(measurement.samples[0].policy?.device).toBe('androidCpu');
+});
+
+it('makes an active review rest until a cancelled tester run releases the reader', async () => {
+  const stop = new AbortController();
+  const resting = vi.fn();
+  scanner.reviewOpenEnding.mockImplementationOnce(async () => {
+    resting(isPhoneNeeded());
+    stop.abort();
+    return {};
+  });
+  expect((await run(stop.signal)).status).toBe('stopped');
+  expect(resting).toHaveBeenCalledWith(true);
+  expect(isPhoneNeeded()).toBe(false);
 });

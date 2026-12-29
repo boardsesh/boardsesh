@@ -10,6 +10,7 @@ import {
   type VideoLink,
 } from '../../../modules/video-intake/src/library';
 import { finishDurationMs, photosScanIssue, type ReadDevice, withEndingReservation } from '../attempts/read-ending';
+import { needPhone } from '../attempts/scan-rests';
 import { finishDecision } from './finish-accuracy';
 import { watchFinishMemory } from './finish-memory';
 import { countSkip, type FinishSkip, type SkipCounts } from './finish-skips';
@@ -264,6 +265,8 @@ export async function measureFinishes(
   } catch {
     stayedUnplugged = false;
   }
+  // A closed review may still be scanning. Let it resume when the tester releases the native reader.
+  const releasePhone = needPhone();
   try {
     const before = await unpluggedLevel();
     const readMemory = attemptStorage?.readFinishMemory?.bind(attemptStorage);
@@ -310,6 +313,7 @@ export async function measureFinishes(
       memory,
     };
   } finally {
+    releasePhone();
     monitor?.stop();
     listener?.remove();
   }
