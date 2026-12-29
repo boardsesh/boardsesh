@@ -57,24 +57,21 @@ function progressToSave(progress: Progress): Progress {
   return fraction === null ? { type: 'unknown' } : { type: 'fraction', fraction };
 }
 
+function toSavedRow(record: TaskRecord) {
+  const { id, kind, title, subtitle, state, origin, home, createdAt, startedAt, updatedAt, endedAt } = record;
+  const progress = progressToSave(record.progress);
+  return { id, kind, title, subtitle, progress, state, origin, home, createdAt, startedAt, updatedAt, endedAt };
+}
+
+/** Whether saving the second would change nothing but the time of its last tick. */
+export function isSavedTheSame(first: TaskRecord, second: TaskRecord): boolean {
+  const withoutTick = (record: TaskRecord) => JSON.stringify({ ...toSavedRow(record), updatedAt: null });
+  return withoutTick(first) === withoutTick(second);
+}
+
 /** One owner's rows as they are saved. Null when there is nothing to save. */
 export function saveTasks(records: readonly TaskRecord[], now: number): string | null {
-  const tasks = worthKeeping(records, now).map(
-    ({ id, kind, title, subtitle, progress, state, origin, home, createdAt, startedAt, updatedAt, endedAt }) => ({
-      id,
-      kind,
-      title,
-      subtitle,
-      state,
-      origin,
-      home,
-      createdAt,
-      startedAt,
-      updatedAt,
-      endedAt,
-      progress: progressToSave(progress),
-    }),
-  );
+  const tasks = worthKeeping(records, now).map(toSavedRow);
   return tasks.length === 0 ? null : JSON.stringify({ version: VERSION, tasks });
 }
 

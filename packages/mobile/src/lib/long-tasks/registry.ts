@@ -1,10 +1,13 @@
 import {
   createTaskRegistry,
   type TaskActions,
+  type TaskKind,
   type TaskRegistry,
   type TaskRegistryOptions,
 } from '@boardsesh/long-tasks';
-import { isKeptState } from './saved-tasks';
+import { isLongTasksOn } from './long-tasks-flag';
+import { OWNERLESS_KINDS } from './ownerless-kinds';
+import { isKeptState, isSavedTheSame } from './saved-tasks';
 import { createTaskStorage, type TaskStorage } from './task-storage';
 
 // The app's tasks: the shared registry, plus whose tasks may be in it and what outlives a restart.
@@ -28,7 +31,11 @@ function createSignal() {
   };
 }
 
-export type LongTasksOptions = TaskRegistryOptions & { readonly storage: TaskStorage };
+export type LongTasksOptions = TaskRegistryOptions & {
+  readonly storage: TaskStorage;
+  /** Whether rows may be written to the phone. Reading and forgetting always may. */
+  readonly maySave: () => boolean;
+};
 
 export type LongTasks = Omit<TaskRegistry, 'reset'> & {
   /**
@@ -36,6 +43,12 @@ export type LongTasks = Omit<TaskRegistry, 'reset'> & {
    * restart, which can only be cleared until its adapter does this. False when there is no such task.
    */
   readonly adopt: (id: string, actions: TaskActions) => boolean;
+  /**
+   * Drops the rows of this kind that came back after a restart and that nobody knows: not in `claimedIds`, and not
+   * upserted or adopted since. For an adapter whose engine keeps its own tasks, once that engine has loaded them and
+   * again after `subscribeOwner`. Without it, a row the engine finished with would stay as a ghost.
+   */
+  readonly dropUnclaimed: (kind: TaskKind, claimedIds: Iterable<string>) => void;
   /** Which actions the task has right now, joined by commas: the same text until one comes or goes. */
   readonly actionNames: (id: string) => string;
   /** Told when any task gets an action it didn't have, or loses one. */
@@ -50,10 +63,12 @@ export type LongTasks = Omit<TaskRegistry, 'reset'> & {
   readonly forgetAccounts: () => void;
 };
 
-export function createLongTasks({ storage, ...options }: LongTasksOptions): LongTasks {
+export function createLongTasks({ storage, maySave, ...options }: LongTasksOptions): LongTasks {
   const registry = createTaskRegistry(options);
   const actionSignal = createSignal();
   const ownerSignal = createSignal();
+  /** Rows from an earlier run that no adapter has said anything about yet. */
+  const unclaimedIds = new Set<string>();
   let owner: string | null = null;
   let isDeviceRestored = false;
 
@@ -72,6 +87,9 @@ export function createLongTasks({ storage, ...options }: LongTasksOptions): Long
   };
 
   const save = (savedOwner: string | null) => {
+    if (!maySave()) {
+      return;
+    }
     const records = registry.ids().flatMap((id) => registry.get(id) ?? []);
     storage.write(
       savedOwner,
@@ -81,6 +99,7 @@ export function createLongTasks({ storage, ...options }: LongTasksOptions): Long
 
   const remove = (id: string) => {
     const record = registry.get(id);
+    unclaimedIds.delete(id);
     telling(id, () => registry.remove(id));
     if (record && isKeptState(record)) {
       save(record.owner);
@@ -90,6 +109,10 @@ export function createLongTasks({ storage, ...options }: LongTasksOptions): Long
   const restore = (restoredOwner: string | null) => {
     for (const record of storage.read(restoredOwner)) {
       const { id } = record;
+      if (restoredOwner === null && !OWNERLESS_KINDS.has(record.kind)) {
+        continue;
+      }
+      unclaimedIds.add(id);
       telling(id, () => registry.upsert(record, { clear: () => remove(id) }));
     }
   };
@@ -119,12 +142,19 @@ export function createLongTasks({ storage, ...options }: LongTasksOptions): Long
       if (record.owner !== null && record.owner !== owner) {
         return;
       }
+      if (record.owner === null && !OWNERLESS_KINDS.has(record.kind)) {
+        if (__DEV__) {
+          console.warn(`[long-tasks] refused a ${record.kind} task without an owner`);
+        }
+        return;
+      }
       restoreDevice();
       const before = registry.get(record.id);
+      unclaimedIds.delete(record.id);
       telling(record.id, () => registry.upsert(record, actions));
       const isKept = isKeptState(record);
       const wasKept = before !== undefined && isKeptState(before);
-      if (isKept !== wasKept || (isKept && before?.state.is !== record.state.is)) {
+      if (isKept !== wasKept || (isKept && wasKept && !isSavedTheSame(before, record))) {
         save(record.owner);
       }
     },
@@ -133,8 +163,13 @@ export function createLongTasks({ storage, ...options }: LongTasksOptions): Long
       if (!record) {
         return false;
       }
+      unclaimedIds.delete(id);
       telling(id, () => registry.upsert(record, { ...registry.actions(id), ...actions }));
       return true;
+    },
+    dropUnclaimed(kind, claimedIds) {
+      const claimed = new Set(claimedIds);
+      [...unclaimedIds].filter((id) => registry.get(id)?.kind === kind && !claimed.has(id)).forEach(remove);
     },
     remove,
     actionNames,
@@ -175,4 +210,5 @@ export const longTasks: LongTasks = createLongTasks({
     return () => clearTimeout(timer);
   },
   storage: createTaskStorage(Date.now),
+  maySave: isLongTasksOn,
 });

@@ -15,8 +15,10 @@ string, because a record outlives a change of language. The params end up on the
 row shows and nothing else: no tokens, no email, no URL.
 
 `owner` is the account the task belongs to. Null means it belongs to nobody, such as writing software to an LED
-controller. Anyone holding the phone may see such a row, so it never says anything about an account. Don't use null
-for "I don't know who yet".
+controller. Anyone holding the phone may see such a row, and it outlives a sign-out. So only the kinds in
+`OWNERLESS_KINDS` (`ownerless-kinds.ts`) may have it: `wled-install`. The registry refuses a null owner on any other
+kind, with a warning in a dev build. Don't use null for "I don't know who yet". A board download is not on the list,
+because the sync only starts for a signed-in account.
 
 ## The engines are the source of truth
 
@@ -33,16 +35,23 @@ sooner or later say something else.
 
 - `task-storage.ts` keeps one list per owner in the MMKV instance `boardsesh-long-tasks-v1`: `account:<user id>`, and
   `device` for nobody's.
-- It is written when a task becomes failed or stopped, and when it leaves that state or is removed. Never on a tick.
+- It is written when a task becomes failed or stopped, when what such a row says changes (another reason, another
+  title), and when it leaves that state or is removed. Never on a tick.
+- Nothing is written in a launch with the flag off. Reading, and forgetting an account, always work.
 - At most 50 rows per owner, the newest ones, for 7 days.
 - A list of another version, a kind this version doesn't know and a row it can't read are dropped. The other rows stay.
 - A row that comes back has one action, `clear`. An adapter that can do more says so with `adopt`.
+- **Offer "Try again" when `useTaskActions(id).retry` is there, never from the record.** A failed row that comes back
+  still says `isRetryable: true`, because the failure was that kind, but until its adapter adopts it nothing would
+  happen on a press.
 
 ## Whose rows may show
 
 A signed-in climber never sees another account's row. Three things hold that up:
 
-1. `LongTasksRuntime` calls `setOwner` with the signed-in account, once it knows who that is. That drops every other
+1. `LongTasksRuntime` calls `setOwner` with the signed-in account, read from the token (`readTaskOwner`) and read again
+   when the credentials change. Never from `useStoredUserId`: its cached answer can still be the account before
+   (#6824), and that would bring back their rows and delete this climber's. `setOwner` drops every other
    account's rows, from memory and from the phone, and brings this one's back.
 2. `upsert` refuses a record of any other account. An engine can be a step behind a sign-out.
 3. `clearAccountScopedCaches` calls `forgetAccounts`. It runs at every account boundary: a manual or forced sign-out
@@ -56,7 +65,12 @@ Nobody's rows stay through all of this. The rules every local read follows are i
 
 `isLongTasksOn()` is the only way to ask. It reads the kept value at the first question and gives that answer until
 the app starts again, because a run must not change sides half way. `LongTasksRuntime` keeps PostHog's answer for the
-next launch. See [feature flags](../operations/feature-flags.md#mobile-flags).
+next launch.
+
+As a kill switch it is slow. Turned off in PostHog, a phone hears it in its next launch and goes by it in the one after
+that, so off takes two launches, and a phone that is offline goes on with what it has. The kept answer is per phone, not
+per account: after a sign-out the next climber starts with the last one's answer until a launch of their own has heard
+PostHog. See [feature flags](../operations/feature-flags.md#mobile-flags).
 
 ## Reading it in a component
 
@@ -144,6 +158,12 @@ What to get right:
 - **The id is the same after a restart**, and starts with the kind. That is how a job finds the row it left behind.
 - **Tell everything again when the owner changes** (`subscribeOwner`). What came before the account was known was
   refused.
+- **Drop the ghosts when the engine keeps its own tasks**, failed ones included. A row can come back that the engine has
+  since finished or deleted. Once the engine has loaded, and again in `subscribeOwner`, tell the registry which ids the
+  engine still has: `longTasks.dropUnclaimed('video-post', engine.posts().map(({ id }) => taskId(id)))`. That drops the
+  rows of that kind from an earlier run that are not on the list and were not upserted or adopted since. Not before the
+  engine has loaded: an empty list drops them all. An engine that forgets its failed tasks, like the one above, doesn't
+  call it.
 - **Every upsert brings the actions that fit the state.** Without any, the old ones stay. They replace what was there,
   so a failed task needs its own `clear`; `adopt` adds to what is there.
 - **Set `updatedAt` to the time of the tick.** The system card tells a slow task from a stuck one by it.

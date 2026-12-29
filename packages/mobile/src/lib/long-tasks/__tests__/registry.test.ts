@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { failed, fakePhone, launch, NOW, stopped, task } from './task-fixture';
 
+const NOBODYS = { owner: null, kind: 'wled-install' } as const;
+
 describe('what outlives a restart', () => {
   it('writes when a task ends badly and when it is over with, never on a tick', () => {
     const phone = fakePhone();
@@ -20,6 +22,54 @@ describe('what outlives a restart', () => {
     tasks.upsert(task('one', { state: { is: 'queued' } }));
     expect(phone.writes).toHaveLength(2);
     expect(launch(phone, 'alex').ids()).toEqual([]);
+  });
+
+  it('writes again when what a kept row says changes', () => {
+    const phone = fakePhone();
+    const tasks = launch(phone, 'alex');
+    tasks.upsert(failed('one'));
+    phone.writes.length = 0;
+    const noSpace = {
+      is: 'failed',
+      reason: { namespace: 'common', key: 'longTasks.noSpace' },
+      isRetryable: false,
+    } as const;
+    tasks.upsert(failed('one', { state: noSpace }));
+    tasks.upsert(failed('one', { state: noSpace, title: { namespace: 'common', key: 'longTasks.renamed' } }));
+    tasks.upsert(
+      failed('one', { state: noSpace, title: { namespace: 'common', key: 'longTasks.renamed' }, canStop: false }),
+    );
+    expect(phone.writes).toHaveLength(2);
+    const back = launch(phone, 'alex').get('one');
+    expect([back?.state, back?.title.key]).toEqual([noSpace, 'longTasks.renamed']);
+  });
+
+  it('writes nothing in a launch with the flag off, but still reads and forgets', () => {
+    const phone = fakePhone();
+    launch(phone, 'alex').upsert(failed('one'));
+    phone.writes.length = 0;
+    const tasks = launch(phone, 'alex', () => false);
+    expect(tasks.ids()).toEqual(['one']);
+    tasks.upsert(failed('two'));
+    tasks.remove('one');
+    expect(phone.writes).toEqual([]);
+    tasks.forgetAccounts();
+    expect(phone.disk.size).toBe(0);
+  });
+
+  it('drops the rows of a kind that its engine no longer knows, for good', () => {
+    const phone = fakePhone();
+    const before = launch(phone, 'alex');
+    ['ghost', 'listed', 'told', 'adopted'].forEach((id) => before.upsert(failed(id)));
+    before.upsert(failed('other', { kind: 'data-export' }));
+    const tasks = launch(phone, 'alex');
+    tasks.upsert(failed('told'));
+    tasks.upsert(failed('new'));
+    tasks.adopt('adopted', { retry: vi.fn() });
+    tasks.dropUnclaimed('video-post', ['listed']);
+    const left = ['adopted', 'listed', 'new', 'other', 'told'];
+    expect([...tasks.ids()].sort()).toEqual(left);
+    expect([...launch(phone, 'alex').ids()].sort()).toEqual(left);
   });
 
   it('brings a row back with nothing to do but clear it, for good', () => {
@@ -52,9 +102,9 @@ describe('what outlives a restart', () => {
 
   it('does not write over the rows of nobody it has not read yet', () => {
     const phone = fakePhone();
-    launch(phone, null).upsert(failed('before', { owner: null }));
+    launch(phone, null).upsert(failed('before', NOBODYS));
     const tasks = launch(phone);
-    tasks.upsert(stopped('now', { owner: null }));
+    tasks.upsert(stopped('now', NOBODYS));
     expect([...launch(phone, null).ids()].sort()).toEqual(['before', 'now']);
   });
 });
@@ -63,9 +113,24 @@ describe('whose tasks there are', () => {
   it('lets in the tasks of the account and of nobody', () => {
     const tasks = launch(fakePhone(), 'alex');
     tasks.upsert(task('hers'));
-    tasks.upsert(task('nobodys', { owner: null }));
+    tasks.upsert(task('nobodys', NOBODYS));
     tasks.upsert(task('his', { owner: 'sam' }));
     expect([...tasks.ids()].sort()).toEqual(['hers', 'nobodys']);
+  });
+
+  it('refuses a task of nobody unless its kind has nothing to do with an account', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const phone = fakePhone();
+    const tasks = launch(phone, null);
+    tasks.upsert(failed('post', { owner: null }));
+    tasks.upsert(failed('download', { owner: null, kind: 'board-download' }));
+    tasks.upsert(failed('light', NOBODYS));
+    expect(tasks.ids()).toEqual(['light']);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+    // One that got onto the phone some other way doesn't come back either.
+    phone.storage().write(null, [failed('post', { owner: null })]);
+    expect(launch(phone, null).ids()).toEqual([]);
   });
 
   it('forgets an account in memory and on the phone, and its engine a step behind', () => {
@@ -73,7 +138,7 @@ describe('whose tasks there are', () => {
     const tasks = launch(phone, 'alex');
     tasks.upsert(task('running'));
     tasks.upsert(failed('failed'));
-    tasks.upsert(failed('nobodys', { owner: null }));
+    tasks.upsert(failed('nobodys', NOBODYS));
 
     tasks.forgetAccounts();
     tasks.upsert(failed('late'));

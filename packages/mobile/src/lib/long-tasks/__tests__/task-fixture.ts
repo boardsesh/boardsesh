@@ -69,8 +69,8 @@ export function fakePhone() {
 }
 
 /** The app from its start: only what is on the phone is the same as before. */
-export function launch(phone: ReturnType<typeof fakePhone>, owner?: string | null): LongTasks {
-  const tasks = createLongTasks({ now: () => NOW, schedule: () => () => {}, storage: phone.storage() });
+export function launch(phone: ReturnType<typeof fakePhone>, owner?: string | null, maySave = () => true): LongTasks {
+  const tasks = createLongTasks({ now: () => NOW, schedule: () => () => {}, storage: phone.storage(), maySave });
   if (owner !== undefined) {
     tasks.setOwner(owner);
   }

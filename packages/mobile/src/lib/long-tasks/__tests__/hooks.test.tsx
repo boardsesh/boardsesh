@@ -48,6 +48,17 @@ it('draws only the row of the task that ticked', () => {
   expect(draws).toEqual(['one']);
 });
 
+it('draws only the row whose action came or went', () => {
+  longTasks.upsert(failed('one'), {});
+  longTasks.upsert(failed('two'), {});
+  render(<List />);
+  draws = [];
+  act(() => {
+    longTasks.adopt('one', { retry: vi.fn() });
+  });
+  expect(draws).toEqual(['one']);
+});
+
 it('gives the same list until a task comes or goes', () => {
   longTasks.upsert(at('one', 0.1));
   const { result, rerender } = renderHook(() => useTaskIds());
