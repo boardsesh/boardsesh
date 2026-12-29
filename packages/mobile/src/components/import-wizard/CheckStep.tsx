@@ -101,8 +101,10 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
       label={t('bulk.position', { index: videoIds.indexOf(shown) + 1, total: videoIds.length })}
     />
   ) : null;
-  const lineOf = ({ label, detail }: CheckAnswer, isNamed: boolean) =>
-    join(isNamed ? null : textOf(label), detail ? textOf(detail) : null);
+  const reasonOf = ({ label }: CheckAnswer) =>
+    label.key === 'bulk.same' ? t('check.whichClimb.previous') : textOf(label);
+  const lineOf = (one: CheckAnswer, isNamed: boolean) =>
+    join(isNamed ? null : reasonOf(one), one.detail ? textOf(one.detail) : null);
   if (card.answers.some(({ climb }) => climb) || card.type === 'which-climb') {
     return (
       <CheckView

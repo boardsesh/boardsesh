@@ -1396,6 +1396,7 @@
   },
   "check": {
     "whichClimb": {
+      "previous": "Same climb as the video before",
       "question_one": "Which climb is this?",
       "question_other": "Which climb is in these {{count}} videos?",
       "other": "Choose another climb"

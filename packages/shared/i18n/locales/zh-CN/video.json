@@ -1396,6 +1396,7 @@
   },
   "check": {
     "whichClimb": {
+      "previous": "与上一个视频是同一条线路",
       "question_one": "这是哪条线路？",
       "question_other": "这 {{count}} 个视频拍的是哪条线路？",
       "other": "选择其他线路"

@@ -177,17 +177,19 @@ function Check({ photos, is, notice }: CheckProps) {
   );
   const climbs = (
     <InsetGroupedList>
-      {[t('bulk.wall', { time }), t('bulk.logged', { time: '18:52' }), t('bulk.same')].map((reason, index) => (
-        <ClimbAnswerRowView
-          key={reason}
-          id={String(index)}
-          name={IMPORT_CLIMBS[index].name}
-          line={['Kilter Board Original', '40°', reason].join(' · ')}
-          grade={gradeOf(index)}
-          picture={picture(index)}
-          onAnswer={noop}
-        />
-      ))}
+      {[t('bulk.wall', { time }), t('bulk.logged', { time: '18:52' }), t('check.whichClimb.previous')].map(
+        (reason, index) => (
+          <ClimbAnswerRowView
+            key={reason}
+            id={String(index)}
+            name={IMPORT_CLIMBS[index].name}
+            line={['Kilter Board Original', '40°', reason].join(' · ')}
+            grade={gradeOf(index)}
+            picture={picture(index)}
+            onAnswer={noop}
+          />
+        ),
+      )}
       <InsetGroupedActionRow icon="search" label={t('check.whichClimb.other')} onPress={noop} />
     </InsetGroupedList>
   );

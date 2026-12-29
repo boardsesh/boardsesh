@@ -1396,6 +1396,7 @@
   },
   "check": {
     "whichClimb": {
+      "previous": "Même bloc que la vidéo d’avant",
       "question_one": "C’est quel bloc ?",
       "question_other": "Quel bloc voit-on dans ces {{count}} vidéos ?",
       "other": "Choisir un autre bloc"
