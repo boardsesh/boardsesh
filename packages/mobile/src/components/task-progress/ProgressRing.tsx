@@ -11,13 +11,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
+import type { TaskLook } from '@boardsesh/long-tasks';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useTheme } from '../../providers/theme-provider';
 import { springs, timing } from '../../theme/animations';
 import { Icon } from '../Icon';
 import { useProgressRailColor } from './ProgressTrack';
 import { taskStateLook } from './task-state-look';
-import type { TaskProgress, TaskState } from './types';
+import type { TaskProgress } from './types';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -29,9 +30,11 @@ const TURN_MS = 1100;
 
 export type ProgressRingProps = {
   size?: ProgressRingSize;
-  state: TaskState;
+  look: TaskLook;
   progress: TaskProgress;
   accessibilityLabel: string;
+  /** Inside a button, row or tab that already says it. */
+  decorative?: boolean;
 };
 
 /**
@@ -40,20 +43,21 @@ export type ProgressRingProps = {
  */
 export const ProgressRing = memo(function ProgressRing({
   size = 20,
-  state,
+  look,
   progress,
   accessibilityLabel,
+  decorative = false,
 }: ProgressRingProps) {
   const { systemColors, brandColors } = useTheme();
   const reduceMotion = useReduceMotion();
   const railColor = useProgressRailColor();
-  const { glyph, tone } = taskStateLook(state);
+  const { glyph, tone } = taskStateLook(look);
   const stroke = size === 28 ? 3 : 2.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const isTurning = state === 'running' && progress === null;
+  const isTurning = look === 'running' && progress === null;
   const resolveShare = () => {
-    if (state === 'done') {
+    if (look === 'done') {
       return 1;
     }
     if (progress === null) {
@@ -72,35 +76,45 @@ export const ProgressRing = memo(function ProgressRing({
   const shareSV = useSharedValue(share);
   const turnSV = useSharedValue(0);
   const glyphSV = useSharedValue(1);
-  const previousState = useRef(state);
+  const previousLook = useRef(look);
+  const pulseSV = useSharedValue(1);
 
   useEffect(() => {
     shareSV.value = reduceMotion ? share : withTiming(share, { duration: timing.normal });
   }, [share, shareSV, reduceMotion]);
 
   useEffect(() => {
-    if (!isTurning || reduceMotion) {
-      turnSV.value = 0;
+    turnSV.value = 0;
+    pulseSV.value = 1;
+    if (!isTurning) {
       return;
+    }
+    // Unknown length: the arc turns, or with Reduce Motion stays put and pulses.
+    if (reduceMotion) {
+      pulseSV.value = withRepeat(withTiming(0.4, { duration: TURN_MS }), -1, true);
+      return () => cancelAnimation(pulseSV);
     }
     turnSV.value = withRepeat(withTiming(1, { duration: TURN_MS, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(turnSV);
-  }, [isTurning, reduceMotion, turnSV]);
+  }, [isTurning, reduceMotion, turnSV, pulseSV]);
 
   // The completion beat plays only on the change to done, never on a row that mounts done.
   useEffect(() => {
-    const finished = state === 'done' && previousState.current !== 'done';
-    previousState.current = state;
+    const finished = look === 'done' && previousLook.current !== 'done';
+    previousLook.current = look;
     if (!finished) {
       glyphSV.value = 1;
       return;
     }
     glyphSV.value = 0;
     glyphSV.value = reduceMotion ? withTiming(1, { duration: timing.slow }) : withSpring(1, springs.bouncy);
-  }, [state, reduceMotion, glyphSV]);
+  }, [look, reduceMotion, glyphSV]);
 
   const arcProps = useAnimatedProps(() => ({ strokeDashoffset: circumference * (1 - shareSV.value) }), [circumference]);
-  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turnSV.value * 360}deg` }] }));
+  const turnStyle = useAnimatedStyle(() => ({
+    opacity: pulseSV.value,
+    transform: [{ rotate: `${turnSV.value * 360}deg` }],
+  }));
   const glyphStyle = useAnimatedStyle(
     () => ({ opacity: glyphSV.value, transform: [{ scale: reduceMotion ? 1 : 0.4 + 0.6 * glyphSV.value }] }),
     [reduceMotion],
@@ -109,7 +123,9 @@ export const ProgressRing = memo(function ProgressRing({
 
   return (
     <View
-      accessible
+      accessible={!decorative}
+      accessibilityElementsHidden={decorative}
+      importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={percent === undefined ? undefined : { min: 0, max: 100, now: percent }}

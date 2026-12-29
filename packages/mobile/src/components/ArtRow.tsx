@@ -75,7 +75,7 @@ export type ArtRowProps = {
   longPressAccessibilityLabel?: string;
   /** Without it, VoiceOver reads the row's text in order. */
   accessibilityLabel?: string;
-  /** For a row with no press, such as a task's progress. Memoise the value. */
+  /** Replaces a pressable row's `button` role too, such as a task's progress bar. Memoise the value. */
   accessibilityRole?: AccessibilityRole;
   accessibilityValue?: AccessibilityValue;
   /**
@@ -263,7 +263,8 @@ export const ArtRow = memo(function ArtRow({
         delayLongPress={delayLongPress}
         feedback="opacity"
         rippleColor={systemColors.label as string}
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole ?? 'button'}
+        accessibilityValue={accessibilityValue}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
         accessibilityActions={accessibilityActions}

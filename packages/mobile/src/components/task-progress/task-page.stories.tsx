@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
+import type { TaskRecord } from '@boardsesh/long-tasks';
 import { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StoryFootage } from '../../dev/stories/StoryFootage';
@@ -10,40 +11,38 @@ import { useTheme } from '../../providers/theme-provider';
 import { overlays, spacing } from '../../theme/tokens';
 import { SCAN_BAND_HEIGHT, SprayScanBand } from '../outline-editor/SprayScanBand';
 import { SheetTopBar } from '../SheetTopBar';
-import { TaskPage, type TaskPageProps } from './TaskPage';
+import { storyTask } from '../../dev/fixtures/task-progress-records';
+import { TaskPageView } from './TaskPageView';
 
 const noop = () => {};
 
 type Kind = 'posting' | 'compare' | 'spray';
 
-const PAGES: Record<Kind, Omit<TaskPageProps, 'hero'> & { title: string; stop: string }> = {
+const PAGES: Record<Kind, { title: string; stop: string; record: TaskRecord }> = {
   posting: {
     title: 'Posting',
     stop: 'Stop posting',
-    headline: 'Posting 3 videos',
-    state: 'running',
-    progress: 0.42,
-    number: '2 of 3',
-    sentence: 'Keeps going if you leave Boardsesh.',
+    record: storyTask('posting', 'Posting 3 videos', {
+      progress: { type: 'units', done: 2, total: 3, unit: 'videos' },
+    }),
   },
   compare: {
     title: 'Compare',
-    stop: 'Stop video',
-    headline: 'Making your video',
-    state: 'running',
-    progress: 0.64,
-    number: '64%',
-    sentence: 'Keep Boardsesh open until this finishes.',
+    stop: 'Stop export',
+    record: storyTask('compare', 'Making your video', {
+      kind: 'compare-export',
+      progress: { type: 'fraction', fraction: 0.64 },
+      tier: { is: 'needs-app-open' },
+    }),
   },
   spray: {
     title: 'New wall',
-    stop: 'Stop scan',
-    headline: 'Finding holds',
+    stop: 'Stop check',
     // Still in line: no track, since there is no work to show yet.
-    state: 'queued',
-    progress: null,
-    number: '3 ahead of you',
-    sentence: 'Keeps going if you leave Boardsesh.',
+    record: storyTask('spray', 'Finding holds', {
+      kind: 'spray-detection',
+      state: { is: 'waiting', reason: 'ahead-in-line', ahead: 3 },
+    }),
   },
 };
 
@@ -82,7 +81,7 @@ function Page({ kind, onReady, onError }: StoryRenderControls & { kind: Kind }) 
   if (!photos) {
     return null;
   }
-  const { title, stop, ...page } = PAGES[kind];
+  const { title, stop, record } = PAGES[kind];
   const resolveHero = (): ReactNode => {
     if (kind === 'spray') {
       return <ScanHero uri={photos[0]} onDisplay={onReady} onError={onError} />;
@@ -112,7 +111,7 @@ function Page({ kind, onReady, onError }: StoryRenderControls & { kind: Kind }) 
         leading={{ kind: 'close', onPress: noop }}
         trailing={{ kind: 'forward', label: stop, onPress: noop }}
       />
-      <TaskPage {...page} hero={resolveHero()} />
+      <TaskPageView record={record} hero={resolveHero()} />
     </View>
   );
 }

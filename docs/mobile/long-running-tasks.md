@@ -7,7 +7,8 @@ the system card, when to notify. The app's half is `packages/mobile/src/lib/long
 
 Posting videos, the check of how videos end and the work the server does
 ([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
-the first two also share [one background policy](#in-the-background). No screen reads the registry yet.
+the first two also share [one background policy](#in-the-background), and the screens show the registry's tasks
+([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing.
 
 ## What a task record is
 
@@ -63,6 +64,24 @@ A signed-in climber never sees another account's row. Three things hold that up:
 
 Nobody's rows stay through all of this. The rules every local read follows are in
 [offline reads](../data/offline-reads.md#the-auth-scoping-contract).
+
+## Where tasks show
+
+Views render only: what a row says and which button it has come from pure functions in `@boardsesh/long-tasks`
+(`presentation.ts`, `surfaces.ts`). The components are in `packages/mobile/src/components/task-progress/`.
+
+- **Activity sheet.** Running, Waiting, Needs a look, Finished. The list changes only when a task changes section; a
+  tick draws one row. Finished tasks are cleared when the sheet closes, through the engine's `clear` when it has one.
+- **A row** has one button. The other action (Stop beside Pause, Clear beside Try again) is on a long press and in the
+  screen reader's actions. A tap opens the record's `home`.
+- **Home and Settings** have a "Running now" row that opens the sheet. Both hide with no task.
+- **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
+  (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
+  wins over progress. With the flag on, the Profile tab's posting dot is gone.
+- **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
+  haptic plays when work the climber asked for finishes with the app in front.
+
+A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
 
 ## The flag
 

@@ -29,24 +29,19 @@ const onHome = (name: string, row: RowProps) => ({
 const stories: StoryModule = {
   title: 'Task progress / Global: Home row',
   stories: {
-    running: onHome('Running now among the Home notices', {
+    running: onHome('Several tasks', {
       title: 'Posting 3 videos and 2 more',
       detail: '2 of 3 · Keeps going if you leave Boardsesh.',
-      state: 'running',
+      look: 'running',
       progress: 0.6,
     }),
     attention: onHome('Something needs a look', {
-      title: "1 video didn't post",
-      detail: 'Tap to try again.',
-      state: 'failed',
+      title: '1 task needs a look',
+      detail: 'Tap to see why.',
+      look: 'failed',
       progress: null,
     }),
-    single: onHome('One task', {
-      title: 'Posting 3 videos',
-      detail: '2 of 3 · Keeps going if you leave Boardsesh.',
-      state: 'running',
-      progress: 0.6,
-    }),
+    finished: onHome('Finished', { title: 'Finished', look: 'done', progress: 1 }),
   },
 };
 export default stories;

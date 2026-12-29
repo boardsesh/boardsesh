@@ -1,6 +1,7 @@
 import type { AccessibilityValue } from 'react-native';
+import type { TaskActionName, TaskKind, TaskLook } from '@boardsesh/long-tasks';
 import type { IconName } from '../icon-map';
-import type { ProgressTone, TaskActionKind, TaskProgress, TaskState } from './types';
+import type { ProgressTone, TaskProgress } from './types';
 
 export type TaskStateLook = {
   tone: ProgressTone;
@@ -8,28 +9,46 @@ export type TaskStateLook = {
   glyph: IconName | null;
 };
 
-const LOOKS: Record<TaskState, TaskStateLook> = {
+const LOOKS: Record<TaskLook, TaskStateLook> = {
   queued: { tone: 'frozen', glyph: 'clock' },
   running: { tone: 'active', glyph: null },
   waiting: { tone: 'frozen', glyph: 'offline.unavailable' },
-  pausedSystem: { tone: 'frozen', glyph: 'pause' },
-  pausedUser: { tone: 'frozen', glyph: 'pause' },
+  'paused-system': { tone: 'frozen', glyph: 'info' },
+  'paused-user': { tone: 'frozen', glyph: 'pause' },
   failed: { tone: 'error', glyph: 'warning' },
   done: { tone: 'done', glyph: 'confirm' },
 };
 
-export function taskStateLook(state: TaskState): TaskStateLook {
-  return LOOKS[state];
+export function taskStateLook(look: TaskLook): TaskStateLook {
+  return LOOKS[look];
 }
 
 /** Every trailing action is one glyph button, so all bars end on the same line. */
-export const TASK_ACTION_ICONS: Record<TaskActionKind, IconName> = {
+export const TASK_ACTION_ICONS: Record<TaskActionName, IconName> = {
   stop: 'stop.fill',
   pause: 'pause',
   resume: 'play.fill',
   retry: 'refresh',
   clear: 'close',
-  open: 'play.circle',
+};
+
+/** A record carries no picture, so a row without one shows what kind of work it is. */
+export const TASK_KIND_GLYPHS: Record<TaskKind, IconName> = {
+  'video-post': 'video',
+  'video-import': 'video',
+  'cloud-download': 'offline.download',
+  'ending-scan': 'search',
+  'find-tries': 'search',
+  'compare-export': 'compare',
+  'reel-export': 'video',
+  'board-download': 'offline.download',
+  'logbook-import': 'logbook',
+  'moonboard-import': 'logbook',
+  'spray-detection': 'photo',
+  'data-export': 'upload',
+  'file-logbook-import': 'logbook',
+  'spray-photo-upload': 'photo',
+  'wled-install': 'lightbulb',
 };
 
 /** What a screen reader hears for a bar: the percent when there is one, and the status line. */

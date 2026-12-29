@@ -114,7 +114,7 @@ export function MaterialTabBarView({
             rippleBorderless
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={label}
+            accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
             style={styles.item}
           >
             <View style={styles.indicator}>

@@ -3,6 +3,8 @@ import { memo, useCallback, useMemo, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SidebarDestinations } from './SidebarDestinations';
+import { HomeTabGlyph } from '../task-progress/HomeTabGlyph';
+import { useHomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 import { useTheme } from '../../providers/theme-provider';
 import { SIDEBAR_WIDTH } from '../../theme/layout';
 import { material, spacing } from '../../theme/tokens';
@@ -62,6 +64,8 @@ const RailItem = memo(function RailItem({
   const labelColor = focused ? m3.onSurface : m3.onSurfaceVariant;
   const glyph = focused ? destination.icon : destination.iconInactive;
   const handlePress = useCallback(() => onPress(destination), [onPress, destination]);
+  const tasks = useHomeTabStatus(destination.label, destination.segment === 'home');
+  const renderGlyph = (size: number) => <MaterialDesignIcon name={glyph} size={size} color={iconColor} />;
 
   return (
     <PressableSurface
@@ -70,13 +74,13 @@ const RailItem = memo(function RailItem({
       rippleBorderless
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
-      accessibilityLabel={destination.label}
+      accessibilityLabel={tasks.spoken ?? destination.label}
       // Locale-independent handle for an Android tablet screenshot/maestro flow.
       testID={`tablet-rail-${destination.segment}`}
       style={styles.item}
     >
       <View style={[styles.indicator, focused ? { backgroundColor: m3.secondaryContainer } : null]}>
-        <MaterialDesignIcon name={glyph} size={RAIL_ICON_SIZE} color={iconColor} />
+        <HomeTabGlyph indicator={tasks.indicator} size={RAIL_ICON_SIZE} renderIcon={renderGlyph} />
       </View>
       <Text variant="caption2" color={labelColor} numberOfLines={2} style={styles.label}>
         {destination.label}
