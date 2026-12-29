@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isIconAction, taskStateLook } from '../task-state-look';
+import { progressAccessibilityValue, TASK_ACTION_ICONS, taskStateLook } from '../task-state-look';
 import type { TaskState } from '../types';
 
 describe('taskStateLook', () => {
@@ -11,9 +11,20 @@ describe('taskStateLook', () => {
     expect(taskStateLook('running').glyph).toBeNull();
   });
 
-  it('keeps words on the actions that need them', () => {
-    expect(isIconAction('stop')).toBe(true);
-    expect(isIconAction('retry')).toBe(false);
-    expect(isIconAction('clear')).toBe(false);
+  it('gives every action a glyph, so each trailing slot is one button', () => {
+    expect(TASK_ACTION_ICONS).toEqual({
+      stop: 'stop.fill',
+      pause: 'pause',
+      resume: 'play.fill',
+      retry: 'refresh',
+      clear: 'close',
+      open: 'play.circle',
+    });
+  });
+
+  it('speaks a percent only when there is one', () => {
+    expect(progressAccessibilityValue(0.6, '2 of 3')).toEqual({ min: 0, max: 100, now: 60, text: '2 of 3' });
+    expect(progressAccessibilityValue(null, '3 ahead of you')).toEqual({ text: '3 ahead of you' });
+    expect(progressAccessibilityValue(1.4, undefined)).toEqual({ min: 0, max: 100, now: 100, text: undefined });
   });
 });

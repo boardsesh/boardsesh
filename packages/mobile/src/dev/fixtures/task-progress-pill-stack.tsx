@@ -10,20 +10,12 @@ import { ActivityPill } from '../../components/task-progress/ActivityPill';
 const noop = () => {};
 
 /** Story only: everything that already floats above the tab bar, with the pill on top. */
-export function GlobalPillStack({ collapsed, bottom }: { collapsed: boolean; bottom: number }) {
+export function GlobalPillStack({ failure, bottom }: { failure: string | null; bottom: number }) {
   const { systemColors, brandColors } = useTheme();
   const surface = { backgroundColor: systemColors.secondaryBackground, borderColor: systemColors.separator };
   return (
     <View pointerEvents="box-none" style={[styles.stack, { bottom: bottom + spacing[2] }]}>
-      <ActivityPill
-        title="Posting 3 videos and 2 more"
-        state="running"
-        progress={0.6}
-        collapsed={collapsed}
-        onPress={noop}
-        onHide={noop}
-        hideLabel="Hide activity"
-      />
+      {failure ? <ActivityPill title={failure} onPress={noop} onHide={noop} hideLabel="Hide" /> : null}
       <View style={[styles.card, surface]}>
         <Icon name="offline.unavailable" size={16} color={brandColors.warning} />
         <Text variant="footnote">You're offline. Sends save on this phone.</Text>

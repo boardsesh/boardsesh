@@ -11,15 +11,25 @@ import Animated, {
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
+import { progressAccessibilityValue } from './task-state-look';
 import type { ProgressTone, TaskProgress } from './types';
 
 export const TRACK_HEIGHT = 4;
+/** The unfilled part is half as thick as the fill, so progress reads without colour. */
+const RAIL_HEIGHT = 2;
 const TRACK_GAP = 2;
 /** The unknown-length segment, as a share of the track, and one sweep across it. */
 const SEGMENT_SHARE = 0.3;
 const SWEEP_MS = 1200;
-/** A paused or waiting bar keeps its fill, dimmed. */
-const FROZEN_OPACITY = 0.55;
+
+/**
+ * The unfilled colour of a bar or ring: 3:1 or better on the card in both schemes
+ * (`tertiaryFill` is about 1.3:1).
+ */
+export function useProgressRailColor(): ColorValue {
+  const { systemColors, brandColors, colorScheme } = useTheme();
+  return colorScheme === 'dark' ? brandColors.historyFill : systemColors.secondaryLabel;
+}
 
 export type ProgressTrackProps = {
   progress: TaskProgress;
@@ -27,17 +37,21 @@ export type ProgressTrackProps = {
   accessibilityLabel: string;
   /** Spoken in place of a percent: "3 of 12", "Waiting for Wi-Fi". */
   valueText?: string;
+  /** Inside a row or page that is itself the progress element. */
+  decorative?: boolean;
 };
 
 /**
- * The one progress bar: 4 pt, rounded, a 2 pt gap between the fill and the rest
- * of the track. It keeps its height in every state, so a row never jumps.
+ * The one progress bar: a 4 pt fill, a 2 pt gap, a 2 pt rail. It keeps its height
+ * in every state, so a row never jumps. With no total and nothing moving there
+ * is no rail at all: an empty one, or a still segment, would read as a fraction.
  */
 export const ProgressTrack = memo(function ProgressTrack({
   progress,
   tone = 'active',
   accessibilityLabel,
   valueText,
+  decorative = false,
 }: ProgressTrackProps) {
   const { systemColors, brandColors } = useTheme();
   const fill = {
@@ -48,40 +62,40 @@ export const ProgressTrack = memo(function ProgressTrack({
   }[tone];
   const isSweeping = progress === null && tone === 'active';
   const percent = progress === null ? null : Math.round(Math.min(Math.max(progress, 0), 1) * 100);
-  const trackColor = systemColors.tertiaryFill;
+  const railColor = useProgressRailColor();
+
+  const resolveBar = () => {
+    if (isSweeping) {
+      return <SweepingSegment color={fill} railColor={railColor} />;
+    }
+    if (percent === null) {
+      return null;
+    }
+    return (
+      <>
+        {percent > 0 ? <View style={[styles.piece, { width: `${percent}%`, backgroundColor: fill }]} /> : null}
+        {percent >= 100 ? null : <View style={[styles.rail, styles.rest, { backgroundColor: railColor }]} />}
+      </>
+    );
+  };
 
   return (
     <View
-      accessible
+      accessible={!decorative}
+      accessibilityElementsHidden={decorative}
+      importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={percent === null ? { text: valueText } : { min: 0, max: 100, now: percent, text: valueText }}
+      accessibilityValue={progressAccessibilityValue(progress, valueText)}
       style={styles.box}
     >
-      {isSweeping ? (
-        <SweepingSegment color={fill} trackColor={trackColor} />
-      ) : (
-        <>
-          {percent !== null && percent > 0 ? (
-            <View
-              style={[
-                styles.piece,
-                { width: `${percent}%`, backgroundColor: fill },
-                tone === 'frozen' ? styles.frozen : null,
-              ]}
-            />
-          ) : null}
-          {percent !== null && percent >= 100 ? null : (
-            <View style={[styles.piece, styles.rest, { backgroundColor: trackColor }]} />
-          )}
-        </>
-      )}
+      {resolveBar()}
     </View>
   );
 });
 
 /** Unknown length: a 30% segment sweeping, or with Reduce Motion a still one that pulses. */
-function SweepingSegment({ color, trackColor }: { color: ColorValue; trackColor: ColorValue }) {
+function SweepingSegment({ color, railColor }: { color: ColorValue; railColor: ColorValue }) {
   const reduceMotion = useReduceMotion();
   const [width, setWidth] = useState(0);
   const phase = useSharedValue(0);
@@ -107,16 +121,18 @@ function SweepingSegment({ color, trackColor }: { color: ColorValue; trackColor:
   );
 
   return (
-    <View style={[styles.piece, styles.rest, styles.clip, { backgroundColor: trackColor }]} onLayout={handleLayout}>
+    <View style={[styles.piece, styles.rest, styles.clip]} onLayout={handleLayout}>
+      <View style={[styles.sweepRail, { backgroundColor: railColor }]} />
       <Animated.View style={[styles.piece, { width: segment, backgroundColor: color }, segmentStyle]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', gap: TRACK_GAP, height: TRACK_HEIGHT, alignSelf: 'stretch' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: TRACK_GAP, height: TRACK_HEIGHT, alignSelf: 'stretch' },
   piece: { height: TRACK_HEIGHT, borderRadius: borderRadius.sm },
+  rail: { height: RAIL_HEIGHT, borderRadius: borderRadius.sm },
   rest: { flex: 1 },
   clip: { overflow: 'hidden' },
-  frozen: { opacity: FROZEN_OPACITY },
+  sweepRail: { position: 'absolute', left: 0, right: 0, top: (TRACK_HEIGHT - RAIL_HEIGHT) / 2, height: RAIL_HEIGHT },
 });
