@@ -18,7 +18,7 @@ const KIND = 'cloud-download';
 
 type Library = {
   owner: string;
-  downloads: Pick<CloudDownloads, 'add' | 'cancel' | 'stopAll' | 'subscribe'> & {
+  downloads: Pick<CloudDownloads, 'add' | 'stopAll' | 'subscribe'> & {
     queue: Pick<CloudDownloads['queue'], 'current' | 'isOpen' | 'subscribe'>;
   };
 };
@@ -202,7 +202,7 @@ export function connectCloudDownloads(io: CloudDownloadIO = theApp()): () => voi
     stillOut = idsOf(items, isUnsettled);
     const facts = cloudDownloadFacts(items, isOpen, io.isAway());
     // Stop is for this row. What an import still gets goes on.
-    const stop = () => (downloadsOfRun().size === 0 ? downloads.stopAll() : downloads.cancel(...stillOut));
+    const stop = () => downloads.stopAll(downloadsOfRun());
     row.tell({ ...facts, id: runId, owner }, progressMark(items), { stop });
   };
 
