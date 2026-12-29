@@ -158,7 +158,7 @@ export class SendCheck {
     const isFree =
       !this.isClosed && !this.resolve && archive === this.archive && !isRunning && run?.status !== 'stopped';
     const isLeft = () => this.phone.scan.importView().remaining.some(({ id }) => ids.has(id));
-    return isFree && this.hold !== 'low-power' && this.hasLeft() && isLeft();
+    return isFree && this.hold !== 'low-power' && !this.isPaused() && this.hasLeft() && isLeft();
   }
 
   /** Resolves when all of them were read, the climber stopped it, or the phone saves power. */
@@ -176,6 +176,12 @@ export class SendCheck {
     });
   }
 
+  /** The climber paused it in the list of tasks, and goes on there. */
+  private isPaused() {
+    const { run } = this.phone.scan.state();
+    return run?.asker === 'import' && run.status === 'set-aside' && run.isPaused === true;
+  }
+
   private decide() {
     if (!this.resolve) {
       return;
@@ -188,6 +194,8 @@ export class SendCheck {
     } else if (run?.status === 'stopped' && run.asker === 'import') {
       this.isStopped = true;
       this.end();
+    } else if (this.isPaused()) {
+      this.wait('paused');
     } else if (!this.app.isInFront()) {
       this.wait('away');
     } else if (run?.asker !== 'import' || run.status === 'done') {
@@ -225,7 +233,7 @@ export class SendCheck {
 
   private async start() {
     const { scan, isLowPower } = this.phone;
-    if (this.isStarting || !this.resolve || scan.state().isRunning) {
+    if (this.isStarting || !this.resolve || scan.state().isRunning || this.isPaused()) {
       return;
     }
     this.isStarting = true;
@@ -233,7 +241,7 @@ export class SendCheck {
     // So that the engine has nothing left to wait for, and starts for this run or not at all.
     await scan.known();
     this.isStarting = false;
-    if (!this.resolve || scan.state().isRunning) {
+    if (!this.resolve || scan.state().isRunning || this.isPaused()) {
       return;
     }
     if (isLow) {

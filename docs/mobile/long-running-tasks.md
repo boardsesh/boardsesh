@@ -77,6 +77,12 @@ Views render only: what a row says and which button it has come from pure functi
   trailing swipe, a hold menu and a screen reader action. A row with one action has only its button. Where an action offers `askBeforeClear`, Clear asks in a dialog and
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
+- **A waiting row** shows what it waits on: `WAITING_GLYPHS` in `task-state-look.ts` has one glyph per
+  `WaitingReason`. `climber-answer` is a question mark, not the offline glyph.
+- **A task page** can carry a phase line between its headline and its track: the current phase's words, else the
+  subtitle (`taskPhaseLine`). It shows only while the task runs, and keeps its room otherwise so the track doesn't
+  jump. The headline stays the task's title. A screen reader is told of a new phase once: a new key, or new text in
+  its params. A number in them is a count and says nothing.
 - **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
   The one in Settings stays for automatic work alone, so the sheet can always be reached: it counts what needs a look
   (`settingsAttentionRow`), and says only "Activity" when nothing does (`settingsRow`). Both hide with no task, and with
@@ -365,7 +371,8 @@ go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwi
 task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
 card it is "Pause all". The words come from the kind's `button`, and a kind without a word for it has no button.
 
-A paused ending check is set aside: going on reads no checked video again. Posting is paused by letting the upload queue
+A paused ending check is set aside: going on reads no checked video again. One that belongs to an import stays paused too,
+until **Resume**. When an import goes on with its check by itself, that check has no place on the card. Posting is paused by letting the upload queue
 think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
 card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
 to the app, or doing something with a post, lifts the pause.

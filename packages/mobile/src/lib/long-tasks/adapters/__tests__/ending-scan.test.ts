@@ -117,7 +117,7 @@ describe('the check of how videos end as a task', () => {
     tasks.actions('ending-scan:1').stop?.();
     expect(scan.stop).toHaveBeenCalledOnce();
     tasks.actions('ending-scan:1').pause?.();
-    expect(scan.setAside).toHaveBeenCalledOnce();
+    expect(scan.setAside).toHaveBeenCalledExactlyOnceWith({ isPause: true });
     say(run({ status: 'cooling' }));
     tasks.actions('ending-scan:1').resume?.();
     say(run({ status: 'stopped' }));

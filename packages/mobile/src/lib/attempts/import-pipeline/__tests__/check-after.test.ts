@@ -274,3 +274,28 @@ describe('after it made room for something else', () => {
     expect(reads).toHaveLength(1);
   });
 });
+
+describe('a pause in the list of tasks', () => {
+  it('holds until they go on there, also when the app comes back or the review closes', async () => {
+    const world = await anIPhone();
+    await world.bringIn(2);
+    const detach = world.scan().guard(() => false);
+    world.scan().setAside({ isPause: true });
+    expect(world.check()?.hold).toBe('paused');
+    detach();
+    await world.go('background');
+    await world.go('active');
+    await world.tell('library');
+    await vi.advanceTimersByTimeAsync(10 * checkAgainMs);
+    expect(reads).toHaveLength(1);
+    expect(world.run()).toMatchObject({ phase: 'checking', check: { hold: 'paused' } });
+    void world.scan().start('import');
+    await settle();
+    expect(world.checks()).toEqual(['reading', 'waiting']);
+    // A pause of long ago holds nothing any more.
+    await world.go('background');
+    await world.go('active');
+    expect(reads).toHaveLength(3);
+    expect(world.scan().state().isRunning).toBe(true);
+  });
+});

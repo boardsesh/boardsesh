@@ -263,7 +263,7 @@ export function createEndingScan() {
         ? state.requested
         : new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]));
     const isSameRun = run && run.asker === asker && run.status !== 'done';
-    const current = isSameRun ? { ...run, resumedAt } : newScanRun(archive.owner, asker);
+    const current = isSameRun ? { ...run, isPaused: false, resumedAt } : newScanRun(archive.owner, asker);
     const [next] = remaining;
     if (mustRest(asker) && next) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
@@ -422,9 +422,14 @@ export function createEndingScan() {
         show({ run: { ...state.run, status: 'stopped', updatedAt: Date.now() } });
       }
     },
-    /** The climber went on to something in the review that the check can't run beside. */
-    setAside: () => {
-      waitsForReview ||= askerNow() === 'import' && (active !== null || stopWaiting !== null);
+    /** The climber went on to something in the review that the check can't run beside, or paused it (`isPause`). */
+    setAside: ({ isPause = false } = {}) => {
+      if (isPause) {
+        waitsForReview = false;
+        state = { ...state, run: state.run && { ...state.run, isPaused: true } };
+      } else {
+        waitsForReview ||= askerNow() === 'import' && (active !== null || stopWaiting !== null);
+      }
       noLongerWaits();
       pauseAs('set-aside');
     },
