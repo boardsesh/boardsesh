@@ -158,7 +158,12 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | Stop, here or in the review                             | stopped             | `clear`                                    |
 
 Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
-nothing: what is in stays, and the rest is still in their photos. The next import takes the place of the last row.
+nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
+trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
+place of the last row.
+
+The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
+further, and at once when anything else changes. `updatedAt` moves with a new state, a thousandth of a file or a megabyte.
 
 **`cloud-download`** is a row of its own, not a phase of an import. An import copies what was picked, and when that is in
 iCloud, Photos fetches it inside the copy. This queue gets videos that are linked already, after **Get all** or **Get it
@@ -179,7 +184,12 @@ It has no number while **Get all** still looks for videos. `retry` never brings 
 for Wi-Fi, and the question is in the list that its `home` opens.
 
 Both need the app open. Neither asks the system for time, and iOS cuts a download short once the app is out of sight.
-Both say `notifyOnDone: 'when-away'`, because no other notice covers them.
+So both say `notifyOnDone: 'never'`: a word about it while they are away is no promise to make.
+
+**Away is not the same for the two**, and each adapter goes by its engine. The import tries a video again that broke off
+while the app was not `active`, also behind Control Centre or a question of the system. The iCloud queue only stops for
+the `background`. Paused by the system stands under "Needs a look", though both go on by themselves: that happens once
+the app is open again, and no waiting reason says so.
 
 **One video of these**, for a ring on its still: `useImportItemProgress(archive, id)` and `useCloudItemProgress(archive,
 id)` answer `{ look, progress }`, or null. A video of an import that isn't in yet has the id `importSlotId(slot)`, and

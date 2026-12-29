@@ -122,7 +122,7 @@ describe('getting videos from iCloud as a task', () => {
       canStop: true,
       confirmStop: false,
       home: { path: '/my-attempts' },
-      notifyOnDone: 'when-away',
+      notifyOnDone: 'never',
     });
     expect(names()).toBe('stop');
     latest('a').progress(0.5);
@@ -192,6 +192,19 @@ describe('getting videos from iCloud as a task', () => {
     expect(only().state).toEqual({ is: 'paused', by: 'system' });
     await appGoes('active');
     expect(only().state).toEqual({ is: 'running' });
+  });
+
+  it('is not away behind Control Centre or a question of the system, as the queue has it', async () => {
+    const { only } = connect();
+    downloads.add(['a', 'b', 'c']);
+    await appGoes('inactive');
+    await lands('a');
+    // The next one still starts, and what breaks off has failed: nothing brings it back by itself.
+    expect(downloads.queue.current().items.get('c')?.state).toBe('fetching');
+    expect(only().state).toEqual({ is: 'running' });
+    await lands('b');
+    await breaks('c', 'cancelled');
+    expect(only().state.is).toBe('failed');
   });
 
   it('says what did not come, and Try again is the same task without a yes to mobile data', async () => {

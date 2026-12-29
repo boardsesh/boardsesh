@@ -21,6 +21,9 @@ import { openImported } from './open-imported';
 import { importFailedWords, importWords } from './video-import-words';
 
 const KIND = 'video-import';
+/** The phone tells about every file up to 4 times a second, and several come in side by side. */
+const LOOK_EVERY_MS = 250;
+const MEGABYTE = 1024 * 1024;
 
 export type VideoImportIO = {
   tasks: LongTasks;
@@ -45,6 +48,8 @@ const theApp = (): VideoImportIO => ({
     const current = currentArchive();
     return current && current === archive ? current.owner : null;
   },
+  // As `import-job.ts` has it: a video that breaks off behind Control Centre or a question of the system (`inactive`) is
+  // tried again too, once the app is active. The iCloud queue goes by another rule.
   isAway: () => AppState.currentState !== 'active',
   isIos: Platform.OS === 'ios',
   actions: { stop: stopImport, retry: retryImport, open: () => void openImported() },
@@ -64,15 +69,40 @@ function progressOf({ phase, landed, repeats, total, slots }: ImportJob): Progre
   return { type: 'units', done: landed.length + repeats + Math.min(0.99, inTheAir), total, unit: 'videos' };
 }
 
-/** Bytes too: Android doesn't always know how long a file is. One that only started came no further. */
+/**
+ * A step is a thousandth of the file or a megabyte, and not every report of the phone. Megabytes too: Android doesn't
+ * always know how long a file is. One that only started came no further.
+ */
 const progressMark = ({ landed, repeats, slots }: ImportJob) =>
   JSON.stringify([
     landed.length,
     repeats,
     slots
       .filter((slot) => isLoading(slot) && (slot.fraction !== null || slot.received !== null))
-      .map(({ index, fraction, received }) => [index, fraction, received]),
+      .map(({ index, fraction, received }) => [
+        index,
+        fraction === null ? null : Math.floor(fraction * 1000),
+        received === null ? null : Math.floor(received / MEGABYTE),
+      ]),
   ]);
+
+/** Nothing but how far the videos on their way are. The engine keeps the slots in their order. */
+const hasOnlyMoved = (before: ImportJob, job: ImportJob) =>
+  before.phase === job.phase &&
+  before.total === job.total &&
+  before.repeats === job.repeats &&
+  before.landed.length === job.landed.length &&
+  before.slots.length === job.slots.length &&
+  job.slots.every((slot, at) => {
+    const slotBefore = before.slots[at];
+    return (
+      slot === slotBefore ||
+      (slot.index === slotBefore.index &&
+        slot.state === slotBefore.state &&
+        slot.slow === slotBefore.slow &&
+        slot.problem === slotBefore.problem)
+    );
+  });
 
 function stateOf({ phase, slots, landed, repeats }: ImportJob, goesOnLater: boolean): TaskState {
   if (phase !== 'done') {
@@ -109,8 +139,8 @@ export function videoImportFacts(job: ImportJob, goesOnLater: boolean, isIos: bo
     confirmStop: false,
     // The review can't open by its path: `open` does that. This is only where the videos end up.
     home: { path: '/my-attempts' },
-    // No other notice says it.
-    notifyOnDone: 'when-away',
+    // It needs the app open, so nobody is promised a word about it while they are away.
+    notifyOnDone: 'never',
   } as const;
 }
 
@@ -124,14 +154,27 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
   let runId: string | null = null;
   let runs = 0;
   let landedAtEnd: number | null = null;
+  /** They cleared the row of this run. The import itself is still in the review, with its Try again. */
+  let isCleared = false;
+  let lookedAt = 0;
+  let nextLook: ReturnType<typeof setTimeout> | null = null;
   /** Failed while the app was away. The import tries these again by itself when the climber is back. */
   let leftBehind: ReadonlySet<number> = new Set();
+
+  /** Ending the import would forget videos that can still come in, so only the row goes. */
+  const clearRow = () => {
+    isCleared = true;
+    row.drop();
+  };
 
   const actionsOf = (state: TaskState): RowActions => {
     if (state.is === 'running' || state.is === 'paused') {
       return { stop, open };
     }
-    return { clear: stop, open, ...(state.is === 'failed' && state.isRetryable && { retry }) };
+    if (state.is === 'failed' && state.isRetryable) {
+      return { clear: clearRow, open, retry };
+    }
+    return { clear: stop, open };
   };
 
   /** The engine forgot the import. */
@@ -140,7 +183,8 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
     if (!before || !record) {
       return;
     }
-    if (before.phase === 'done') {
+    // Over and dismissed, or it ended because its account left: then nobody stopped it.
+    if (before.phase === 'done' || io.owner(before) === null) {
       row.drop();
       return;
     }
@@ -153,7 +197,16 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
     row.tell(ended, 'over', { clear: row.drop, open });
   };
 
+  const cancelNextLook = () => {
+    if (nextLook !== null) {
+      clearTimeout(nextLook);
+      nextLook = null;
+    }
+  };
+
   const look = () => {
+    cancelNextLook();
+    lookedAt = io.now();
     const job = io.job();
     if (job?.phase === 'choosing') {
       // Nothing is on its way yet. An import that failed is still there when they back out.
@@ -175,6 +228,8 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
       runId = `${KIND}:${io.now()}-${runs}`;
       leftBehind = new Set();
     }
+    // Trying again in the review brings the row back.
+    isCleared &&= !isNew && job.phase === 'done';
     const failedBefore = new Set(isNew ? [] : before?.slots.flatMap((slot) => (isBehind(slot) ? slot.index : [])));
     leftBehind = new Set(
       job.slots.flatMap((slot) => {
@@ -184,15 +239,32 @@ export function connectVideoImport(io: VideoImportIO = theApp()): () => void {
     );
     const owner = io.owner(job);
     if (runId === null || owner === null) {
+      row.drop();
+      return;
+    }
+    if (isCleared) {
       return;
     }
     const facts = videoImportFacts(job, io.isAway() && leftBehind.size > 0, isIos);
     row.tell({ ...facts, id: runId, owner }, progressMark(job), actionsOf(facts.state));
   };
+
+  /** What only came further can wait a moment. Anything else shows at once. */
+  const hear = () => {
+    const job = io.job();
+    const wait = LOOK_EVERY_MS - (io.now() - lookedAt);
+    if (!job || !shown || isPicking || wait <= 0 || !hasOnlyMoved(shown, job)) {
+      look();
+    } else {
+      // A clock set back would make this long.
+      nextLook ??= setTimeout(look, Math.min(wait, LOOK_EVERY_MS));
+    }
+  };
   look();
   const leave = [
     row.leave,
-    io.subscribe(look),
+    cancelNextLook,
+    io.subscribe(hear),
     io.onComplete((landed) => {
       landedAtEnd = landed;
     }),

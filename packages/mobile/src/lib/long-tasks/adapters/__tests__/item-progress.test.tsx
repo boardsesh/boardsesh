@@ -52,6 +52,25 @@ describe('how far one video is', () => {
     expect(importItemProgress(null, 'clip-1')).toBeNull();
   });
 
+  it('goes through an import once, however many stills ask about it', () => {
+    const slots = Array.from({ length: 200 }, (_, index) => slot(index, { state: 'loading', fraction: 0.1 }));
+    const current = job(slots, ['clip-1']);
+    const read = vi.fn(() => slots);
+    Object.defineProperty(current, 'slots', { get: read });
+    slots.forEach((one) => expect(importItemProgress(current, importSlotId(one))?.look).toBe('running'));
+    expect(importItemProgress(current, 'clip-1')?.look).toBe('done');
+    expect(importItemProgress(current, 'nobody')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the same answer for a video that did not move, also in the next job', () => {
+    const [still, moving] = [0, 1].map((index) => slot(index, { state: 'loading', fraction: 0.1 }));
+    const before = job([still, moving]);
+    const after = job([still, { ...moving, fraction: 0.2 }]);
+    expect(importItemProgress(after, 'slot:0')).toBe(importItemProgress(before, 'slot:0'));
+    expect(importItemProgress(after, 'slot:1')).toEqual({ look: 'running', progress: 0.2 });
+  });
+
   const inCloud: [CloudItem | null, ItemProgress | null][] = [
     [null, null],
     [

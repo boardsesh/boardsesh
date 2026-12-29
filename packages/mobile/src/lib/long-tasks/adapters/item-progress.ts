@@ -18,31 +18,44 @@ const DONE: ItemProgress = { look: 'done', progress: 1 };
 /** The id of a video that isn't in yet. Once it is, it has the id of its clip. */
 export const importSlotId = ({ index }: Pick<ImportSlot, 'index'>) => `slot:${index}`;
 
-/** What the import has about one video. The same object until something about this one changes. */
-export function importItem(job: ImportJob | null, itemId: string): ImportSlot | 'landed' | null {
-  return job?.slots.find((slot) => importSlotId(slot) === itemId) ?? (job?.landed.includes(itemId) ? 'landed' : null);
-}
+/** The engine keeps the slot of a video that didn't move, so the answer about it stays the same object too. */
+const loadingProgress = new WeakMap<ImportSlot, ItemProgress>();
 
-export function slotProgress(item: ImportSlot | 'landed' | null): ItemProgress | null {
-  if (item === null) {
-    return null;
-  }
-  if (item === 'landed') {
-    return DONE;
-  }
-  switch (item.state) {
+function slotProgress(slot: ImportSlot): ItemProgress {
+  switch (slot.state) {
     case 'waiting':
       return QUEUED;
-    case 'loading':
-      return { look: 'running', progress: item.fraction };
+    case 'loading': {
+      const progress = loadingProgress.get(slot) ?? { look: 'running', progress: slot.fraction };
+      loadingProgress.set(slot, progress);
+      return progress;
+    }
     case 'failed':
       return FAILED;
   }
 }
 
-/** One video of an import, by the id of its clip or by `importSlotId`. Null for one it doesn't have. */
+/** Made once per job, because every still on screen asks about each one. */
+const progressByJob = new WeakMap<ImportJob, ReadonlyMap<string, ItemProgress>>();
+
+function progressById(job: ImportJob): ReadonlyMap<string, ItemProgress> {
+  const known = progressByJob.get(job);
+  if (known) {
+    return known;
+  }
+  const made = new Map<string, ItemProgress>();
+  job.landed.forEach((id) => made.set(id, DONE));
+  job.slots.forEach((slot) => made.set(importSlotId(slot), slotProgress(slot)));
+  progressByJob.set(job, made);
+  return made;
+}
+
+/**
+ * One video of an import, by the id of its clip or by `importSlotId`. Null for one it doesn't have. The same object
+ * until something about this video changes.
+ */
 export const importItemProgress = (job: ImportJob | null, itemId: string): ItemProgress | null =>
-  slotProgress(importItem(job, itemId));
+  (job && progressById(job).get(itemId)) ?? null;
 
 /** One video in the iCloud queue. Null when nobody asked for it. */
 export function cloudItemProgress(item: CloudItem | null): ItemProgress | null {

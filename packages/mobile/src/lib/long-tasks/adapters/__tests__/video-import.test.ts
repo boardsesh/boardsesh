@@ -81,6 +81,9 @@ const library = {
   importForReview: async () => ({ id: `clip-${clips++}` }) as never,
 };
 const settle = () => vi.advanceTimersByTimeAsync(0);
+/** Until the adapter looks again at what only came further. */
+const nextLook = () => vi.advanceTimersByTimeAsync(250);
+let libraryOwner: string | null = 'alex';
 const appGoes = (state: string) => {
   phone.app.currentState = state;
   phone.app.listeners.forEach((listener) => listener(state));
@@ -93,7 +96,7 @@ function connect(tasks = launch(fakePhone(), 'alex')) {
     job: importJob,
     subscribe: subscribeImport,
     onComplete: onImportComplete,
-    owner: () => 'alex',
+    owner: () => libraryOwner,
     isAway: () => phone.app.currentState !== 'active',
     isIos: true,
     actions: { stop: stopImport, retry: retryImport, open },
@@ -117,6 +120,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   clips = 0;
+  libraryOwner = 'alex';
   phone.app.currentState = 'active';
   phone.look.mockResolvedValue({ video: { width: 720, height: 1280, seconds: 11 }, filmedMs: 1000 });
   library.findRecording.mockResolvedValue(null);
@@ -151,10 +155,11 @@ describe('importing videos as a task', () => {
       canPause: false,
       confirmStop: false,
       home: { path: '/my-attempts' },
-      notifyOnDone: 'when-away',
+      notifyOnDone: 'never',
     });
     expect(names()).toBe('stop,open');
     moves(0, 0.5);
+    await nextLook();
     expect(only().progress).toMatchObject({ done: 0.5 });
     await lands(0);
     expect(only().progress).toMatchObject({ done: 1 });
@@ -177,6 +182,7 @@ describe('importing videos as a task', () => {
     await startImport(library, async () => intake);
     expect(only().progress).toEqual({ type: 'unknown' });
     moves(0, 0.4);
+    await nextLook();
     expect(only().progress).toEqual({ type: 'fraction', fraction: 0.4 });
   });
 
@@ -192,7 +198,7 @@ describe('importing videos as a task', () => {
     expect(only().subtitle).toEqual(words('waiting'));
     expect(tasks.tickedAt(id)).toBe(NOW + 1000);
     // Too little to see, and still a step.
-    moves(0, 0.2001);
+    moves(0, 0.202);
     expect(tasks.tickedAt(id)).toBe(NOW + 6000);
     expect(only().subtitle).toBeUndefined();
   });
@@ -253,6 +259,110 @@ describe('importing videos as a task', () => {
     expect(only()).toMatchObject({ id, state: { is: 'running' } });
     await lands(0);
     expect(only().state.is).toBe('done');
+  });
+
+  it('goes on by itself after Control Centre or a question of the system too, as the import does', async () => {
+    const { only } = connect();
+    const { intake, fails, lands } = picker(1);
+    await startImport(library, async () => intake);
+    appGoes('inactive');
+    expect(only().state.is).toBe('running');
+    await fails(0, 'cancelled');
+    expect(only().state).toEqual({ is: 'paused', by: 'system' });
+    appGoes('active');
+    expect(only().state.is).toBe('running');
+    await lands(0);
+    expect(only().state.is).toBe('done');
+  });
+
+  it('looks 4 times a second while videos only come further, and at once when one is in', async () => {
+    const { tasks, only } = connect();
+    const { intake, moves, lands } = picker(2);
+    await startImport(library, async () => intake);
+    const upsert = vi.spyOn(tasks, 'upsert');
+    for (let step = 1; step <= 100; step += 1) {
+      await vi.advanceTimersByTimeAsync(10);
+      moves(0, step / 200);
+    }
+    expect(upsert).toHaveBeenCalledTimes(4);
+    await nextLook();
+    expect(only().progress).toMatchObject({ done: 0.5 });
+    upsert.mockClear();
+    moves(0, 0.9);
+    expect(upsert).not.toHaveBeenCalled();
+    await lands(0);
+    expect(only().progress).toMatchObject({ done: 1 });
+    // The look that was still to come went with it.
+    upsert.mockClear();
+    await nextLook();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('moves its time with a step, and not with every report', async () => {
+    const { tasks, only } = connect();
+    const { intake, moves } = picker(2);
+    await startImport(library, async () => intake);
+    const { id } = only();
+    const megabyte = 1024 * 1024;
+    const tickAfter = async (fraction: number | null, bytes: number | null) => {
+      moves(0, fraction, bytes);
+      await vi.advanceTimersByTimeAsync(1000);
+      return tasks.tickedAt(id)! - NOW;
+    };
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await tickAfter(0.5, null)).toBe(1000);
+    expect(await tickAfter(0.5001, null)).toBe(1000);
+    expect(await tickAfter(0.5011, null)).toBe(3000);
+    expect(await tickAfter(null, 5 * megabyte)).toBe(4000);
+    expect(await tickAfter(null, 5 * megabyte + 100)).toBe(4000);
+    expect(await tickAfter(null, 6 * megabyte)).toBe(6000);
+  });
+
+  it('clears only the row while a video can still come in, and trying again in the review brings it back', async () => {
+    const { tasks, only, actions } = connect();
+    const { intake, fails, lands } = picker(1);
+    await startImport(library, async () => intake);
+    await fails(0, 'offline');
+    actions().clear?.();
+    expect(tasks.ids()).toEqual([]);
+    expect(importJob()?.slots).toHaveLength(1);
+    // The picker opens and closes: still the same import.
+    await startImport(library, async () => null);
+    expect(tasks.ids()).toEqual([]);
+    retryImport();
+    expect(only().state.is).toBe('running');
+    await lands(0);
+    expect(only().state.is).toBe('done');
+  });
+
+  it('shows new videos after the row of an earlier import was cleared', async () => {
+    const { only, actions } = connect();
+    const first = picker(1);
+    await startImport(library, async () => first.intake);
+    await first.fails(0, 'offline');
+    actions().clear?.();
+    await startImport(library, async () => picker(2).intake);
+    expect(only()).toMatchObject({ title: words('title', 2), state: { is: 'running' } });
+  });
+
+  it('takes its row away when the library is no longer theirs, before the registry hears of it', async () => {
+    const { tasks, only } = connect();
+    const { intake, moves } = picker(2);
+    await startImport(library, async () => intake);
+    expect(only().state.is).toBe('running');
+    libraryOwner = null;
+    moves(0, 0.5);
+    await nextLook();
+    expect(tasks.owner()).toBe('alex');
+    expect(tasks.ids()).toEqual([]);
+  });
+
+  it('leaves no stopped row when the import ended because its library went', async () => {
+    const { tasks } = connect();
+    await startImport(library, async () => picker(2).intake);
+    libraryOwner = null;
+    stopImport();
+    expect(tasks.ids()).toEqual([]);
   });
 
   it('has failed when the phone filled up with the app away', async () => {

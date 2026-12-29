@@ -45,6 +45,8 @@ const theApp = (): CloudDownloadIO => ({
     return library;
   },
   onLibraryChange: subscribeArchive,
+  // As `cloud-downloads.ts` has it: only the background holds the queue. Behind Control Centre or a question of the system
+  // (`inactive`) it goes on as before. The import goes by another rule.
   isAway: () => AppState.currentState === 'background',
   now: Date.now,
 });
@@ -115,8 +117,8 @@ export function cloudDownloadFacts(items: Items, isOpen: boolean, isAway: boolea
     confirmStop: false,
     // The list with that line, which also asks about mobile data.
     home: { path: '/my-attempts' },
-    // No other notice says it.
-    notifyOnDone: 'when-away',
+    // It needs the app open, so nobody is promised a word about it while they are away.
+    notifyOnDone: 'never',
   } as const;
 }
 
