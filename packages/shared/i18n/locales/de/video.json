@@ -8,6 +8,7 @@
     "invalid": "Prüfe die vier Ecken und versuche es erneut.",
     "review": "Der Scan bleibt auf deinem Gerät. Tippe auf Griffe, um sie hinzuzufügen oder zu entfernen.",
     "missing": "Die LEDs sind kaum zu erkennen. Probiere ein anderes Bild oder wähle die Griffe von Hand.",
+    "possible": "Diese Boulder könnten zum Bild passen. Prüfe vor der Auswahl die Griffe.",
     "manual": "Auf der Board-Skizze wählen",
     "manualHint": "Tippe auf mindestens drei Griffe, um den Boulder zu finden.",
     "chosen": "Gewählte Griffe · {{holds}}",

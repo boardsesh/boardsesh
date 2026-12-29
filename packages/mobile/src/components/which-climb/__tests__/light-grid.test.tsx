@@ -95,7 +95,12 @@ function scan(ids: number[], emitters: number[], offset = 0, allowPair = false) 
   const lineUp: LineUp = { board: corners, frame: corners.map(([x, y]) => [x / width, (y + 180) / width]) };
   const target = mini(ids);
   const show = (allowed: boolean) => (
-    <LightGrid target={target} scan={{ lineUp, frame }} allowPair={allowed}>
+    <LightGrid
+      target={target}
+      scan={{ lineUp, frame }}
+      allowPair={allowed}
+      suggestions={() => <p>Frame suggestions</p>}
+    >
       {(selected, evidence) => (
         <p data-testid="mode" data-mode={evidence ? 'scan' : 'manual'}>
           {selected.join(',')}
@@ -109,8 +114,29 @@ function scan(ids: number[], emitters: number[], offset = 0, allowPair = false) 
 
 const tap = (id: number) => act(() => app.grid!.onHold(id));
 
+it('suggests only on untouched empty scans and restores suggestions after undo', () => {
+  scan(
+    Array.from({ length: 30 }, (_, index) => index + 1),
+    [],
+  );
+  const suggestions = () => screen.queryByText('Frame suggestions');
+  expect(suggestions()).toBeTruthy();
+  fireEvent.click(screen.getByText('Look for dim lights'));
+  expect(suggestions()).toBeNull();
+  fireEvent.click(screen.getByText(/normal/i));
+  expect(suggestions()).toBeTruthy();
+  tap(1);
+  expect(suggestions()).toBeNull();
+  tap(1);
+  expect(suggestions()).toBeNull();
+  fireEvent.click(screen.getByText('Undo'));
+  fireEvent.click(screen.getByText('Undo'));
+  expect(suggestions()).toBeTruthy();
+});
+
 it('offers a strong pair to history only and drops that exception on a hand edit', () => {
   scan([1, 13, 25, 122], [1, 25], 0, true);
+  expect(screen.queryByText('Frame suggestions')).toBeNull();
   expect(screen.getByTestId('mode').textContent).toBe('1,25');
   tap(13);
   expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('manual');

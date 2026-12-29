@@ -4,6 +4,7 @@ import type { BoardHoldTarget } from '../create-board-holds';
 import { isSoundLineUp, type LineUp, type Point } from './board-line-up';
 import { cornerHolds, mainPanelHeight } from './corner-holds';
 import type { LitHoldTarget } from './lit-targets';
+import { scanPause } from './scan-pause';
 
 type Guess = { lineUp: LineUp; confident: boolean; score: number };
 
@@ -71,22 +72,7 @@ export async function autoLineUp(image: PixelImage, target: LitHoldTarget, signa
     return null;
   }
 
-  // Give the scrubber, board picker and Back button a turn during inference.
-  let deadline = performance.now() + 12;
-  const pause = () => {
-    if (signal.aborted) {
-      throw new Error('Alignment cancelled');
-    }
-    if (performance.now() < deadline) {
-      return null;
-    }
-    return new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
-      if (signal.aborted) {
-        throw new Error('Alignment cancelled');
-      }
-      deadline = performance.now() + 12;
-    });
-  };
+  const pause = scanPause(signal);
   const installed = holds.map((hold) => layoutPoint(target, hold));
   const match = await locateBoard(image, `${boardName}-${layoutId}`, pause, installed).catch((error: unknown) => {
     if (signal.aborted) {

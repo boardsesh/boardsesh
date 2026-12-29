@@ -1,4 +1,4 @@
-import { DEFAULT_THRESHOLD, type LightSignal } from '@boardsesh/active-holds';
+import { DEFAULT_THRESHOLD, type FrameRanking, type LightSignal } from '@boardsesh/active-holds';
 import {
   getBoardCapabilities,
   getLayoutById,
@@ -14,6 +14,7 @@ import { litHoldCandidates, type LitCandidate } from '../../db/queries/lit-hold-
 import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
 import { mergeLitSides } from './lit-sides';
 import type { LitHistory } from './lit-history';
+import { supportsMoonFrame } from './moon-frame';
 import { isCurrentWall, localCatalogue, litMirrorMap, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
 
@@ -53,12 +54,51 @@ export async function searchLitHolds(
   side: LitOrientation = 'filmed',
   history?: LitHistory,
 ): Promise<LitHoldMatch[]> {
+  return searchPositions(target, holdIds, signals, side, history);
+}
+
+const MIN_FRAME_SUPPORT = 10;
+
+/** Visual suggestions never become selected holds or exact matches. */
+export async function searchMoonFrame(target: LitHoldTarget, frame: FrameRanking) {
+  if (!supportsMoonFrame(target)) {
+    return [];
+  }
+  const allowed = positionsFor(target);
+  const { anchors, weights } = frame;
+  const positions = Object.entries(weights);
+  if (
+    anchors.length < 2 ||
+    anchors.length > 5 ||
+    new Set(anchors).size !== anchors.length ||
+    anchors.some((id) => !allowed.has(id) || !(weights[id] > 0)) ||
+    positions.length > 24 ||
+    positions.some(([id, weight]) => !allowed.has(Number(id)) || !(weight > 0 && weight <= 13)) ||
+    positions.reduce((sum, [, weight]) => sum + weight, 0) < MIN_FRAME_SUPPORT
+  ) {
+    return [];
+  }
+  const matches = await searchPositions(target, [], undefined, 'filmed', undefined, frame);
+  return matches.map(({ kind, board, key, climb }) => ({ kind, board, key, climb }));
+}
+
+async function searchPositions(
+  target: LitHoldTarget,
+  holdIds: readonly number[],
+  signals: readonly LightSignal[] | undefined,
+  side: LitOrientation,
+  history: LitHistory | undefined,
+  frame?: FrameRanking,
+): Promise<LitHoldMatch[]> {
   const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
   const allowed = positionsFor(target);
   const selected = new Set(holdIds);
   const pair = selected.size === 2 && !!history?.size;
-  if ((!pair && selected.size < 3) || [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))) {
+  if (
+    (!frame && !pair && selected.size < 3) ||
+    [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))
+  ) {
     return [];
   }
   const catalogue = await localCatalogue(target.generation);
@@ -110,7 +150,7 @@ export async function searchLitHolds(
         marked,
         installed,
         roles,
-        { boardName, angleBound },
+        { boardName, angleBound, frame },
         lights,
         shortlist,
       );
@@ -157,6 +197,13 @@ export async function searchLitHolds(
     }
     const catalogueIds = parseClimbFrameHoldIds(frames);
     const positions = new Set(reflected && mirror ? [...catalogueIds].map((id) => mirror.get(id)!) : catalogueIds);
+    if (frame && !matches.length) {
+      // Popularity can break a tie, but cannot qualify a weak frame.
+      const support = [...positions].reduce((sum, id) => sum + (frame.weights[id] ?? 0), 0);
+      if (support < MIN_FRAME_SUPPORT) {
+        return [];
+      }
+    }
     const missingIds = [...positions].filter((id) => !selected.has(id));
     const skippedIds = [...selected].filter((id) => !positions.has(id));
     const atAngle = matchAngle === angle ? board : { ...board, config: { ...board.config, angle: matchAngle } };
@@ -169,6 +216,9 @@ export async function searchLitHolds(
       skippedIds,
       missingIds,
     });
+    if (frame && matches.length === 3) {
+      break;
+    }
   }
   return (await isCurrentWall(catalogue, target)) && catalogue.isCurrent() ? matches : [];
 }

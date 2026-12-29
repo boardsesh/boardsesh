@@ -1,4 +1,4 @@
-import { DEFAULT_THRESHOLD, lightRanking, type LightSignal } from '@boardsesh/active-holds';
+import { DEFAULT_THRESHOLD, lightRanking, type FrameRanking, type LightSignal } from '@boardsesh/active-holds';
 import { effectiveStatsSql, type JoinAndWhere } from './search-climbs-local';
 
 export type LitCandidate = {
@@ -25,12 +25,17 @@ export function litHoldCandidates(
   selected: ReadonlySet<number>,
   allowed: ReadonlySet<number>,
   roles: readonly string[],
-  { boardName, angleBound }: { boardName: string; angleBound: boolean },
+  { boardName, angleBound, frame }: { boardName: string; angleBound: boolean; frame?: FrameRanking },
   evidence?: readonly LightSignal[],
   history?: ReadonlyMap<string, number>,
 ) {
   const popularity = effectiveStatsSql('ascensionist_count', angleBound, boardName);
-  const ranking = evidence && lightRanking(evidence);
+  // Frame suggestions have no selected lights. The shortlist must still
+  // contain two distinct positions from the strongest five in the frame.
+  if (frame && (boardName !== 'moonboard' || selected.size || evidence || history)) {
+    throw new Error('Frame suggestions require an unmarked MoonBoard');
+  }
+  const ranking = frame ?? (evidence && lightRanking(evidence));
   // A second, bounded lookup starts at the recorded UUIDs, then uses
   // the catalogue primary key. All visibility and kit filters still apply.
   const restricted = !!history && !!evidence;
@@ -54,7 +59,7 @@ export function litHoldCandidates(
   // Reject unrelated climbs before splitting frames or checking the kit.
   // The complete p…r token keeps e.g. p1 distinct from p10.
   const overlaps = anchors?.map(() => '(instr(c.frames, ?) > 0)').join(' + ');
-  const prefilter = anchors ? `(${overlaps || '0'}) >= 3 AND` : '';
+  const prefilter = anchors ? `(${overlaps || '0'}) >= ${frame ? 2 : 3} AND` : '';
   // On the short UUID list, count both sets of anchors after grouping positions.
   // A regular dim match still earns a bonus. Only strong picks loosen the minimum.
   const historyScores = restricted
@@ -63,8 +68,9 @@ export function litHoldCandidates(
         count(*) FILTER (WHERE placement IN (SELECT value FROM json_each(?))) AS strong`
     : '';
   const matches = restricted ? '((anchors >= 3 AND shared >= ?) OR (strong >= 2 AND shared >= ?))' : 'shared >= ?';
+  const sameHolds = frame ? '0' : '(shared = ? AND placements = shared)';
   const scores = ranking
-    ? `(shared = ? AND placements = shared) AS sameHolds,
+    ? `${sameHolds} AS sameHolds,
         (support - 0.8 * placements + ${popularityBonus}${restricted ? ' + bonus' : ''}) AS supportScore`
     : '0 AS sameHolds, 0 AS supportScore';
   // Validate every placement and role before limiting the results. Group
@@ -99,14 +105,14 @@ export function litHoldCandidates(
     ...joinBinds,
     ...(anchors?.map((id) => `p${id}r`) ?? []),
     ...whereBinds,
-    JSON.stringify([...selected]),
+    JSON.stringify(frame?.anchors ?? [...selected]),
     JSON.stringify(ranking?.weights ?? {}),
     ...(restricted ? [JSON.stringify(ranking?.anchors ?? []), JSON.stringify(strong)] : []),
     allowFallback ? fallbackMinimum : required,
     // Recording history can also qualify with two strong lights and at most three omissions.
     ...(restricted ? [Math.max(2, Math.ceil(selected.size / 2), selected.size - 3)] : []),
     ...(allowFallback ? [required] : []),
-    ...(ranking ? [selected.size] : []),
+    ...(ranking && !frame ? [selected.size] : []),
   ];
   return { sql, params };
 }

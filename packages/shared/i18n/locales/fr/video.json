@@ -8,6 +8,7 @@
     "invalid": "Vérifie les quatre coins et réessaie.",
     "review": "Le scan reste sur ton appareil. Touche les prises pour les ajouter ou les retirer.",
     "missing": "Les LED sont peu visibles. Essaie une autre image ou sélectionne les prises à la main.",
+    "possible": "Ces blocs pourraient correspondre à cette image. Vérifie les prises avant de choisir.",
     "manual": "Choisir sur le plan de la board",
     "manualHint": "Touche au moins trois prises pour retrouver le bloc.",
     "chosen": "Prises choisies · {{holds}}",

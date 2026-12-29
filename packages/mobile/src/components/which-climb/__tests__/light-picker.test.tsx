@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { LitHoldTarget } from '../../../lib/which-climb/lit-holds';
@@ -7,6 +7,9 @@ import type { LightGrid } from '../LightGrid';
 import LightPicker from '../LightPicker';
 
 const search = vi.hoisted(() => vi.fn());
+const readFrame = vi.hoisted(() => vi.fn());
+const frameSearch = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/which-climb/moon-frame', () => ({ readMoonFrame: readFrame }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock(
@@ -23,18 +26,23 @@ vi.mock('../use-light-frame', () => ({ useLightFrame: () => ({}) }));
 vi.mock('../../../lib/which-climb/lit-holds', () => ({
   litMirrorMap: () => new Map(ids.map((id) => [id, 100 - id])),
   searchLitHolds: search,
+  searchMoonFrame: frameSearch,
 }));
 const ids = [1, 2, 3, 4];
 const evidence = [3, 2, 1, 4, 5].map((holdId, index) => ({ holdId, score: 0.99 - index * 0.1 }));
 const picks = { ids, evidence: evidence as typeof evidence | undefined };
 vi.mock('../LightGrid', () => ({
-  LightGrid: ({ children, allowPair }: ComponentProps<typeof LightGrid>) =>
-    picks.ids.length >= 3 || (allowPair && picks.ids.length === 2) ? children(picks.ids, picks.evidence) : null,
+  LightGrid: ({ children, allowPair, suggestions }: ComponentProps<typeof LightGrid>) =>
+    picks.ids.length >= 3 || (allowPair && picks.ids.length === 2)
+      ? children(picks.ids, picks.evidence)
+      : !picks.ids.length && suggestions?.(evidence),
 }));
 
 afterEach(() => {
   cleanup();
   search.mockReset();
+  readFrame.mockReset();
+  frameSearch.mockReset();
   Object.assign(picks, { ids, evidence });
 });
 
@@ -57,6 +65,37 @@ function picker(target: LitHoldTarget, history?: ComponentProps<typeof LightPick
     />
   );
 }
+
+it('keeps frame suggestions separate from marked holds and cancels stale inference', async () => {
+  const target = { rows: 12 } as LitHoldTarget;
+  picks.ids = [];
+  const ranking = { anchors: [1, 2], weights: { 1: 7, 2: 4 } };
+  let finish!: (result: typeof ranking) => void;
+  readFrame
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(ranking);
+  frameSearch.mockResolvedValue([{ key: 'first', kind: 'climb', board: {} }]);
+  const view = render(picker(target));
+  await waitFor(() => expect(readFrame).toHaveBeenCalledOnce());
+  const signal = readFrame.mock.calls[0][4] as AbortSignal;
+  view.rerender(picker(target));
+  expect(signal.aborted).toBe(true);
+  await act(async () => finish(ranking));
+  expect(frameSearch).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Possible climbs from this frame/)).toBeTruthy();
+  expect(frameSearch).toHaveBeenCalledWith(target, ranking);
+  expect(screen.getByText('original')).toBeTruthy();
+  expect(screen.queryByText('Same holds')).toBeNull();
+  expect(search).not.toHaveBeenCalled();
+  picks.ids = [3];
+  view.rerender(picker(target));
+  expect(screen.queryByText('original')).toBeNull();
+});
 
 it('labels the basis for a two-light match and clears it when the history changes', async () => {
   const target = { rows: null } as LitHoldTarget;

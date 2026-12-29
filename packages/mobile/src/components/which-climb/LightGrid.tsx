@@ -11,6 +11,7 @@ import { useHoldColorOverrides } from '../../lib/hold-color-overrides';
 import { fitFrame, type LineUp } from '../../lib/which-climb/board-line-up';
 import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
 import { frameLights } from '../../lib/which-climb/frame-lights';
+import { supportsMoonFrame } from '../../lib/which-climb/moon-frame';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -26,6 +27,7 @@ type Props = {
   allowPair?: boolean;
   /** No scan on a bare map, including sparse walls without four distinct holds. */
   scan?: { lineUp: LineUp; frame: VideoGridFrame };
+  suggestions?: (cells: readonly LightSignal[]) => ReactNode;
   children: (ids: number[], evidence?: LightSignal[]) => ReactNode;
 };
 
@@ -41,7 +43,7 @@ function rectangle(width: number, height: number): LineUp['board'] {
 }
 
 /** Edit a separate set of local picks so a prediction never starts a server-side count or changes manual filters. */
-export function LightGrid({ target, scan, allowPair, children }: Props) {
+export function LightGrid({ target, scan, allowPair, children, suggestions }: Props) {
   const { t } = useTranslation('video');
   const { bottom } = useSafeAreaInsets();
   const { overrides } = useHoldColorOverrides();
@@ -166,6 +168,7 @@ export function LightGrid({ target, scan, allowPair, children }: Props) {
         {ids.length >= 3 || searchPair
           ? children(ids, edits.length ? undefined : evidence)
           : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
+        {scan && cells && !ids.length && !edits.length && !dim && supportsMoonFrame(target) && suggestions?.(cells)}
       </ScrollView>
     </ReadableColumn>
   );
