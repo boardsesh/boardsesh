@@ -234,7 +234,9 @@ Open a video in review and choose **⋯ → Find tries**. On a supported iPhone 
 
 Photos can list a slightly different length or show part of a video in slow motion. **Find tries** accepts a difference of up to 50 milliseconds or a verified slow-motion edit. It uses the full movie at normal speed for previews, manual splits and copies. The scanner must agree with the opened movie to within one millisecond. If the preview opens on a different timeline, tap **Try again** before selecting clips. Boardsesh checks the edit and the opened length again before copying. Without a verified playback length, manual splits still require the movie and listing to agree within one millisecond.
 
-1. Tap **Before the break** and **After the break** to check who was climbing. **Play clip** returns to the whole part.
+Suggested clips start playing near a detected reach. The first preview starts up to five seconds before its last cue. Later previews usually start 1.5 seconds before the first cue after the break. For a late cue the preview starts earlier to leave five seconds to watch, or plays the whole clip if it's shorter. A manual split or join brings previews back to the start until you reset the breaks. Skipping ahead for playback never changes the copy.
+
+1. Tap **Before the break** and **After the break** to check who was climbing. Tap **From start** to see the whole part before selecting it.
 2. Tap **Join with next** if a rest interrupted one try. For a missed changeover, pause or drag to where the next try starts and tap **Split here**. Leave at least a second on either side. A split that is too close to an end leaves the video paused where it was.
 3. Use **Next clip** and **Select clip** to choose what to keep. Changing a boundary clears the selection for the affected clips.
 4. Tap **Add selected clips**. Each selection becomes a private copy with sound. The original stays in review. Stopping leaves completed copies in review. If you retry here, only outstanding selections are copied.

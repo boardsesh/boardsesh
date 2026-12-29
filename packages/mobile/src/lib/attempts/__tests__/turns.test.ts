@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitAt, turnBreaks, turnLoop, turnRanges } from '../turns';
+import { splitAt, turnBreaks, turnLoop, turnPreviewStart, turnRanges } from '../turns';
 
 const reading = {
   count: 2,
@@ -57,6 +57,25 @@ describe('private split suggestions', () => {
     for (const time of [0, 0.99, 2.01, 3, 3.999, 9.01, Infinity, NaN]) {
       expect(splitAt(breaks, 10000, time)).toBeUndefined();
     }
+  });
+
+  it('opens before the first late reach, then at the return into each following part', () => {
+    const breaks = [
+      { before: 13000, at: 20000, after: 28050 },
+      { before: 46000, at: 50000, after: 59111 },
+    ];
+    const ranges = turnRanges(breaks, 60000);
+    expect(ranges.map((part, index) => turnPreviewStart(part, breaks, index))).toEqual([8, 6.55, 5]);
+  });
+
+  it('starts at zero for short clips, early reaches and missing or out-of-range cues', () => {
+    const part = { startMs: 10000, endMs: 20000 };
+    for (const after of [undefined, 9000, 10500, 20000, NaN]) {
+      expect(turnPreviewStart(part, [{ at: 10000, after }], 1)).toBe(0);
+    }
+    expect(turnPreviewStart({ startMs: 0, endMs: 10000 }, [{ at: 10000, before: 3000 }], 0)).toBe(0);
+    expect(turnPreviewStart({ startMs: 10000, endMs: 13999 }, [{ at: 10000, after: 13000 }], 1)).toBe(0);
+    expect(turnPreviewStart(part, [], 1)).toBe(0);
   });
 
   it('plays the cue only in its own part even after a manual split', () => {

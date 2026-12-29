@@ -49,6 +49,20 @@ export function turnRanges(breaks: readonly TurnBreak[], duration: number): Vide
   return points.slice(1).map((endMs, index) => ({ startMs: points[index], endMs }));
 }
 
+/** Seconds into the part, for playback only. Keep at least five seconds to watch.
+ * The first part has only a late reach. In later parts use the return after the
+ * preceding break, so another effort in the same part doesn't hide the first. */
+export function turnPreviewStart(part: VideoTrim, breaks: readonly TurnBreak[], index: number): number {
+  const { startMs, endMs } = part;
+  const cue = index === 0 ? breaks[0]?.before : breaks[index - 1]?.after;
+  if (cue === undefined || !Number.isSafeInteger(cue) || cue < startMs || cue >= endMs) {
+    return 0;
+  }
+  // Allow time for a short first try even if the scanner picked up a retry.
+  const leadMs = index === 0 ? 5000 : 1500;
+  return Math.max(0, Math.min(endMs - 5000, cue - leadMs) - startMs) / 1000;
+}
+
 export function turnKey({ startMs, endMs }: VideoTrim) {
   return startMs + '-' + endMs;
 }

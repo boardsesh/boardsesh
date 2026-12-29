@@ -11,6 +11,7 @@ import { ReviewTurns } from '../ReviewTurns';
 const phone = vi.hoisted(() => ({
   change: (_state: string) => {},
   playable: true,
+  reduced: false,
   wrongTimeline: false,
   /** The second of the part that they are looking at. */
   at: vi.fn(() => 8.5),
@@ -40,7 +41,7 @@ vi.mock('react-i18next', () => ({
     t: (key: string, fields?: Record<string, number>) => [key, ...Object.values(fields ?? {})].join(' '),
   }),
 }));
-vi.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
+vi.mock('react-native-reanimated', () => ({ useReducedMotion: () => phone.reduced }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../lib/attempts/read-ending', () => ({ readTurns: vi.fn() }));
@@ -128,6 +129,7 @@ const open = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   phone.playable = true;
+  phone.reduced = false;
   phone.wrongTimeline = false;
   scan.mockResolvedValue({ breaks });
   copy.mockResolvedValue(undefined);
@@ -141,6 +143,54 @@ describe('check and split a shared recording', () => {
     const [[, box], [, content]] = JSON.parse(screen.getByTestId('turn-tools').dataset.styles ?? '');
     // The strip at the bottom of this phone is 34, and nothing to press is in it.
     expect([box.marginBottom, content.paddingBottom]).toEqual([-34, 50]);
+  });
+
+  it('starts near a reach without changing the full clip or selecting it', async () => {
+    await open();
+    expect(preview()).toEqual({ kept: { start: 0, end: 20 }, seconds: 20, from: 7, loop: null, runs: true });
+    expect(screen.getByText('turns.previewHint')).toBeDefined();
+    expect(button('copy 0').disabled).toBe(true);
+    tap('next');
+    expect(preview()).toEqual({ kept: { start: 20, end: 50 }, seconds: 30, from: 6.5, loop: null, runs: true });
+    tap('select');
+    tap('preview');
+    expect(preview()).toMatchObject({ from: 0, loop: null });
+    expect(screen.getByText('turns.found')).toBeDefined();
+    tap('next');
+    expect(preview()).toMatchObject({ from: 2.5, loop: null });
+    tap('previous');
+    expect(preview()).toMatchObject({ from: 6.5 });
+    tap('copy 1');
+    expect(copy.mock.calls[0][2]).toEqual([{ startMs: 20000, endMs: 50000 }]);
+  });
+
+  it('keeps reduced-motion previews paused and starts over after leaving a loop', async () => {
+    phone.reduced = true;
+    await open();
+    expect(preview()).toMatchObject({ from: 7, runs: false });
+    tap('after');
+    expect(preview()).toMatchObject({ from: 6.75, loop: [6.75, 9.25], runs: false });
+    expect(screen.queryByText('turns.previewHint')).toBeNull();
+    tap('preview');
+    expect(preview()).toMatchObject({ from: 0, loop: null, runs: false });
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('splits at the playhead without adding the opening offset and resets to scanned cues', async () => {
+    await open();
+    tap('next');
+    expect(preview().from).toBe(6.5);
+    phone.at.mockReturnValueOnce(0.2);
+    tap('split');
+    expect(preview()).toMatchObject({ from: 0.2, runs: false });
+    expect(screen.queryByText('turns.previewHint')).toBeNull();
+    phone.at.mockReturnValueOnce(8.5);
+    tap('split');
+    expect(preview()).toMatchObject({ kept: { start: 20, end: 28.5 }, from: 0 });
+    tap('next');
+    expect(preview()).toMatchObject({ kept: { start: 28.5, end: 50 }, from: 0 });
+    tap('reset');
+    expect(preview()).toMatchObject({ kept: { start: 0, end: 20 }, from: 7 });
   });
 
   it('shows either side of the same break and copies only the chosen full part', async () => {
@@ -171,7 +221,7 @@ describe('check and split a shared recording', () => {
     await open();
     tap('select');
     tap('join');
-    expect(preview()).toMatchObject({ kept: { start: 0, end: 50 }, loop: null });
+    expect(preview()).toMatchObject({ kept: { start: 0, end: 50 }, from: 0, loop: null });
     expect(button('copy 0').disabled).toBe(true);
     tap('select');
     tap('reset');

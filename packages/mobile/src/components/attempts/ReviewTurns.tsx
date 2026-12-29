@@ -72,10 +72,10 @@ function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnPro
   const { progress, suggestions, added, error, openedMs } = session;
   const durationMs = openedMs ?? clip.durationMs;
   const cuts = useTurnCuts({ durationMs, suggestions, added });
-  const { hasCuts, kept, loop, pausedAt } = cuts;
+  const { hasCuts, kept, loop, pausedAt, openingAt } = cuts;
   const start: WatchPlace =
     pausedAt === undefined
-      ? { opening: { at: loop?.[0] ?? 0, rate: 1, loop }, runs: hasCuts && !reduced }
+      ? { opening: { at: openingAt, rate: 1, loop }, runs: hasCuts && !reduced }
       : { opening: { at: pausedAt, rate: 1 }, runs: false };
   const page = useRef<ClipPageHandle>(null);
   const [isLoaded, setLoaded] = useState(false);

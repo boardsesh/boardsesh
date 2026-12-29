@@ -39,6 +39,8 @@ export function TurnTools({ cuts, error, hasAdded, hasFailed, canSplit, onSplit,
   const time = formatMoment(current.startMs / 1000) + ' – ' + formatMoment(current.endMs / 1000);
   const select = isSelected ? t('turns.selected') : t('turns.select');
   const instructions = error ? t('turns.manual') : t('turns.none');
+  const skipsAhead = cuts.openingAt > 0 && !cuts.loop && cuts.pausedAt === undefined;
+  const review = skipsAhead ? t('turns.previewHint') : t('turns.found');
   if (!hasCuts && current.endMs < 2000) {
     return (
       <Text accessibilityRole="alert" color={colors.secondaryLabel}>
@@ -98,7 +100,7 @@ export function TurnTools({ cuts, error, hasAdded, hasFailed, canSplit, onSplit,
         </>
       ) : null}
       <Text color={colors.secondaryLabel} variant="footnote">
-        {hasCuts ? t('turns.found') : instructions}
+        {hasCuts ? review : instructions}
       </Text>
       <View style={styles.row}>
         <Button variant="text" title={t('turns.split')} disabled={!canSplit} onPress={onSplit} testID="turn-split" />
