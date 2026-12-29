@@ -430,6 +430,13 @@ Reading one video can take half a minute in which the ending check's row says no
 stands still. So its bar also moves within a video, once a second, by an estimate that never reaches the next video
 (`follow-scan.ts`).
 
+**One keeper for each video.** A video that the native uploader has goes on without the app, so it is no part of the card
+(`video-post/card-run.ts`): not of its words, its count, its bar or its bytes. The card is there while a video is made ready or handed
+over, and for one that the app sends itself. With the last of those gone it ends, and well, without a message. Android then has the
+notification of the upload job. When the job is stopped the video needs the app, and is part of the card again.
+The row in Your videos still counts all of them. So does the message at the end: JavaScript says it once for the whole run, as a message on the
+phone when the app still runs in the background, or else as the toast at the next start. The native side never says that a video is up.
+
 **The button** (Android) is only there when every task on the card does the same with it: all pause (`pause`, so they can
 go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwise there is none. One tap reaches every
 task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
@@ -439,7 +446,8 @@ A paused ending check is set aside: going on reads no checked video again. One t
 until **Resume**. When an import goes on with its check by itself, that check has no place on the card. Posting is paused by letting the upload queue
 think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
 card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
-to the app, or doing something with a post, lifts the pause.
+to the app, or doing something with a post, lifts the pause. A pause doesn't hold what the native uploader has, so with only such
+videos left there is no pause.
 
 A pause ends the card with `end(false)`, because videos are left. That shows no failure on Android: the native `end` takes
 no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on

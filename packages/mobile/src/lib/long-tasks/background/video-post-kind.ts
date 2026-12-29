@@ -1,16 +1,21 @@
 import { hasEnded } from '@boardsesh/long-tasks';
 import { postingWork } from '../../background-work/shared-work';
+import { cardRun } from '../../video-post/card-run';
 import { cardFraction, isStill, tallyTransfer, type PostedNotice } from '../../video-post/background-card';
 import { onClimberAsked } from '../../video-post/climber-asked';
 import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { postingPause } from '../../video-post/posting-pause';
 import { postingRun } from '../../video-post/use-posting-now';
-import { videoPosts } from '../../video-post/video-posts';
+import { postingPhone } from '../adapters/video-post';
+import { postingRecord } from '../adapters/video-post-record';
 import { videoPostWords } from '../adapters/video-post-words';
 import { followPostedRuns } from './posted-notices';
 import type { BackgroundKind, Message } from './types';
 
-/** Posting videos in the background. `notify` tells the phone how a run ended. */
+/**
+ * Posting videos in the background. `notify` tells the phone how a run ended: all of it, so also the videos that went
+ * up without the card. The rest is only about the videos that need the app (`card-run.ts`).
+ */
 export function videoPostKind(notify: (notice: PostedNotice) => ReturnType<Message>): BackgroundKind {
   const tally = tallyTransfer();
   let failedAtBegin = 0;
@@ -32,22 +37,30 @@ export function videoPostKind(notify: (notice: PostedNotice) => ReturnType<Messa
     // Not from the state: one video can wait for an answer while another goes up.
     isMoving: ({ state }) =>
       !hasEnded(state) &&
-      (postingPause.isOn() ? postingPause.isFinishingCopy() : !isStill(postingRun.now(), cutWaitsForApp())),
+      (postingPause.isOn() ? postingPause.isFinishingCopy() : !isStill(cardRun.now(), cutWaitsForApp())),
+    forCard(record) {
+      const now = cardRun.now();
+      const { id, owner, updatedAt } = record;
+      const every = postingRun.now();
+      return now === null || (now.total === every?.total && now.onTheirWay === every.onTheirWay)
+        ? record
+        : postingRecord(now, cardRun.views(), postingPhone(), { id, owner, before: record, at: updatedAt }).record;
+    },
     // The row counts what is up. Making a copy can take minutes in which that stands still.
     fraction: () => {
-      const now = postingRun.now();
+      const now = cardRun.now();
       return now ? cardFraction(now, cutDone()) : 0;
     },
-    changes: [postingRun.subscribe, subscribeCutDone, subscribeCutting, postingPause.subscribe],
-    transfer: () => tally.look(videoPosts.getState().posts, (postingRun.now()?.preparing ?? 0) > 0),
+    changes: [cardRun.subscribe, subscribeCutDone, subscribeCutting, postingPause.subscribe],
+    transfer: () => tally.look(cardRun.uploads(), (cardRun.now()?.preparing ?? 0) > 0),
     onBegin: () => {
       tally.reset();
-      failedAtBegin = postingRun.now()?.failed ?? 0;
+      failedAtBegin = cardRun.now()?.failed ?? 0;
     },
     // One that failed before this card is no failure of it. False after a pause too, with videos left: Android's
     // notification goes without a word either way, and an iPhone has no pause for posts.
     hasSucceeded: () => {
-      const now = postingRun.now();
+      const now = cardRun.now();
       return now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin);
     },
     notices: (say) => followPostedRuns(postingRun, (notice) => say(() => notify(notice))),
