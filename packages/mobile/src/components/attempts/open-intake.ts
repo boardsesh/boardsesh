@@ -99,13 +99,19 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
       })
     : null;
   const toCopy = linking && new Set(linking.toCopy);
+  const causes = new Map(linking?.toCopy.map((index, place) => [index, linking.causes?.[place]]));
   const items = toCopy ? picked.items.filter(({ index }) => toCopy.has(index)) : picked.items;
   const reason = way.kind === 'copy' ? way.reason : linking?.copyReason;
   return {
     isRecovered,
     ...(linking ? { linked: { landed: linking.landed, repeats: linking.repeats } } : {}),
     ...(reason ? { copyReason: reason } : {}),
-    items: items.map(({ bytes, takenMs, durationMs }) => ({ bytes, takenMs, durationMs })),
+    items: items.map(({ index, bytes, takenMs, durationMs }) => ({
+      bytes,
+      takenMs,
+      durationMs,
+      cause: causes.get(index),
+    })),
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
     load: (index) => native.load(job, items[index].index),

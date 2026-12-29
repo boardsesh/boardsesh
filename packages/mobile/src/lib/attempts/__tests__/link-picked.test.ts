@@ -37,7 +37,12 @@ describe('a pick that becomes links', () => {
       .mockResolvedValueOnce([landed(0), refused(1, 'access'), refused(2, 'access')])
       .mockResolvedValueOnce([landed(0, true), landed(1), refused(2, 'access')]);
     ask.mockResolvedValueOnce('access').mockResolvedValueOnce('copy');
-    expect(await link(3)).toEqual({ landed: ['video-0', 'video-1'], repeats: [], toCopy: [2] });
+    expect(await link(3)).toEqual({
+      landed: ['video-0', 'video-1'],
+      repeats: [],
+      toCopy: [2],
+      causes: ['access'],
+    });
     expect(ask.mock.calls.map(([{ count }]) => count)).toEqual([2, 1]);
   });
 

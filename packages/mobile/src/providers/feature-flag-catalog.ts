@@ -334,6 +334,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
       'One place for work that takes a while: posting videos, board downloads, imports and exports. Nothing on screen uses it yet. Read once per launch from the value the last launch kept, so a change here or in PostHog counts from the next start: force-quit the app and open it again. A POSITIVE rollout flag: unresolved or off keeps every screen as it is.',
     defaultEnabled: false,
   },
+  {
+    key: 'video-import-wizard',
+    label: 'Video import wizard',
+    description:
+      'Runs a video import as one pipeline that goes on without its screen and picks up after a restart. No screen starts one yet. Read once per launch from the value the last launch kept: after a change, force-quit the app and open it again. A POSITIVE rollout flag: unresolved or off keeps the import as it is, and nothing is written.',
+    defaultEnabled: false,
+  },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
 // The literal key union (e.g. `'garmin-watch'`), preserved via the

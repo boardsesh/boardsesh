@@ -1,0 +1,336 @@
+import { retryOwnImport, stopOwnImport } from '../import-job';
+import { claimImports, isImportBusy, subscribeImport } from '../import-job-state';
+import type { Archive } from '../archive';
+import { bringInto } from '../review-session';
+import { tellListeners } from '../tell-listeners';
+import { subscribeBridge } from './bridge';
+import { bringCopies, bringPicked } from './bring-in';
+import { finishRun } from './finish-run';
+import { RunJournal } from './journal';
+import type { PipelinePorts } from './ports';
+import { canResume, planResume } from './resume-plan';
+import { RunRecord } from './run-record';
+import {
+  idsOf,
+  isBringingIn,
+  isWorking,
+  type ImportRun,
+  type OpenPicked,
+  type PipelineAnswer,
+  type StartOptions,
+} from './state';
+
+/** `unavailable`: nobody is signed in, or this phone keeps no videos. */
+export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
+/** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
+export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
+
+/** After a restart no pick is open any more. */
+const nothingOpen = () => {};
+
+/** One import at a time, outside React. It goes on whatever screen the climber is on, as long as the app runs. */
+export function createImportPipeline(ports: PipelinePorts) {
+  const listeners = new Set<() => void>();
+  let live: RunRecord | null = null;
+  let isListening = false;
+  /** What the last launch left has not been taken up yet. */
+  let isResumeOwed = false;
+  let isClaiming = false;
+  /** While the picker is open: gives the run from before its place back. */
+  let closePicking: (() => void) | null = null;
+  let resuming: Promise<ResumeOutcome> | null = null;
+
+  const tell = () => {
+    // First, so that nobody who hears about it starts another import.
+    if (live && isBringingIn(live.now.phase) && !live.isRetired) {
+      claimImports(live.claim);
+      isClaiming = true;
+    } else if (isClaiming) {
+      claimImports(null);
+      isClaiming = false;
+    }
+    tellListeners(listeners);
+  };
+  const snapshot = (): ImportRun | null => (live?.archive.current() ? live.now : null);
+  const put = (record: RunRecord | null) => {
+    live = record;
+    tell();
+  };
+  const onChangeOf = (id: string) => () => {
+    if (live?.now.id === id) {
+      tell();
+    }
+  };
+  const carryOn = (record: RunRecord, from: 'cloud' | 'matching' = 'cloud') => finishRun(record, ports, from);
+
+  const endsOf = (record: RunRecord) => ({
+    onOver: (isCut: boolean) => {
+      if (isCut) {
+        halt(record);
+      } else {
+        void carryOn(record);
+      }
+    },
+    onBusy: () => {
+      record.takeTurn();
+      record.enter('copying');
+    },
+  });
+
+  function halt(record: RunRecord) {
+    record.cloud?.stop();
+    record.retire();
+    record.enter('stopped', { questions: [], waitingFor: null });
+  }
+
+  /** Whatever it waited for can be here now. */
+  const lookAgain = () => {
+    if (!live) {
+      return;
+    }
+    if (!live.archive.current()) {
+      // Another login never sees it, not even that it was there. `ArchiveRuntime` drops its journal.
+      live.retire();
+      put(null);
+    } else if (live.now.waitingFor === 'logbook') {
+      void carryOn(live, 'matching');
+    }
+  };
+  function listen() {
+    if (isListening) {
+      return;
+    }
+    isListening = true;
+    ports.subscribeLibrary(lookAgain);
+    ports.subscribeNetwork(lookAgain);
+    ports.subscribeFront(() => {
+      if (isResumeOwed) {
+        void resume();
+      } else {
+        lookAgain();
+      }
+    });
+    // The review was bringing in videos.
+    subscribeImport(() => {
+      if (isResumeOwed && !live && !isImportBusy()) {
+        void resume();
+      }
+    });
+    subscribeBridge(lookAgain);
+  }
+
+  async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
+    if (!ports.isOn()) {
+      return 'off';
+    }
+    const archive = ports.library();
+    if (!archive) {
+      return 'unavailable';
+    }
+    if (live && isWorking(live.now.phase)) {
+      return 'busy';
+    }
+    listen();
+    const id = ports.newId();
+    const record = new RunRecord(archive, { id, startedAt: Date.now() }, options, onChangeOf(id));
+    // Backing out of the picker leaves the last run as it was.
+    const before = live;
+    const putBack = () => {
+      if (closePicking === putBack) {
+        closePicking = null;
+      }
+      record.retire();
+      if (live === record) {
+        put(before?.archive.current() ? before : null);
+      }
+      if (isResumeOwed && !live) {
+        void resume();
+      }
+    };
+    closePicking = putBack;
+    put(record);
+    try {
+      const outcome = await bringPicked(record, open, ports.roomLeft, {
+        ...endsOf(record),
+        onTaken: () => {
+          isResumeOwed = false;
+          before?.retire();
+        },
+      });
+      if (outcome === false) {
+        putBack();
+        return 'busy';
+      }
+      if (outcome === 'dismissed') {
+        if (!record.now.picked) {
+          putBack();
+          return 'dismissed';
+        }
+        if (record.now.phase === 'stopped') {
+          return 'dismissed';
+        }
+        // All of them were left out.
+        void carryOn(record);
+      }
+      return 'started';
+    } catch (failure) {
+      if (!record.now.picked) {
+        // No picker, or no room for more links. Whoever asked for it says so.
+        putBack();
+        throw failure;
+      }
+      before?.retire();
+      record.enter('failed');
+      return 'started';
+    }
+  }
+
+  /** Keeps what is in. */
+  function stop() {
+    if (!live || ['ready', 'failed', 'stopped'].includes(live.now.phase)) {
+      return;
+    }
+    const record = live;
+    const { phase } = record.now;
+    if (phase !== 'picking') {
+      halt(record);
+    }
+    if (record.importing) {
+      stopOwnImport(record.importing);
+    }
+    if (phase === 'picking') {
+      // The phone can take a while to close its picker, and nobody waits for that.
+      closePicking?.();
+    }
+  }
+
+  async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
+    const stored = await new RunJournal(archive).read();
+    if (!stored || !canResume(stored, Date.now())) {
+      return 'nothing';
+    }
+    const access = await ports.access().catch(() => null);
+    if (!archive.current()) {
+      return 'nothing';
+    }
+    if (live || isImportBusy()) {
+      // Backing out of the picker brings this one back. Once something is chosen there, that takes its place.
+      isResumeOwed = !live?.now.picked;
+      return 'busy';
+    }
+    const { reopen } = ports;
+    const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
+    const record = RunRecord.from(archive, stored, { videos, canGiveAccess: access !== 'all' }, onChangeOf(stored.id));
+    if (stored.sessionId !== null) {
+      idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
+    }
+    put(record);
+    const reopened = (places: readonly number[]) => async () => {
+      const assetIds = places.flatMap((place) => videos[place].assetId ?? []);
+      return reopen ? reopen(archive, assetIds) : null;
+    };
+    if (held.length) {
+      record.hold({ places: held, bytes: null, open: reopened(held), release: nothingOpen });
+    }
+    const again = { places: reload, open: reopened(reload), release: nothingOpen };
+    if (reload.length && (await bringCopies(record, again, endsOf(record)))) {
+      return 'resumed';
+    }
+    void carryOn(record);
+    return 'resumed';
+  }
+
+  /** Tries what failed again, or takes up what the last launch left. */
+  async function resume(): Promise<ResumeOutcome> {
+    if (!ports.isOn()) {
+      return 'off';
+    }
+    listen();
+    if (live) {
+      if (isWorking(live.now.phase)) {
+        isResumeOwed ||= !live.now.picked;
+        return 'busy';
+      }
+      return live.importing && retryOwnImport(live.importing) ? 'resumed' : 'nothing';
+    }
+    const archive = ports.library();
+    if (!archive) {
+      return 'nothing';
+    }
+    isResumeOwed = true;
+    if (!ports.isInFront()) {
+      return 'later';
+    }
+    if (isImportBusy()) {
+      return 'busy';
+    }
+    isResumeOwed = false;
+    resuming ??= resumeStored(archive)
+      .catch(() => 'nothing' as const)
+      .finally(() => {
+        resuming = null;
+      });
+    return resuming;
+  }
+
+  async function answer(reply: PipelineAnswer): Promise<void> {
+    const record = live;
+    if (!record?.archive.current() || !record.now.questions.some(({ about }) => about === reply.about)) {
+      return;
+    }
+    if (reply.about === 'mobile-data') {
+      record.isDataRefused = reply.answer === 'wait';
+      record.answered('mobile-data');
+      if (reply.answer === 'use-data') {
+        record.cloud?.allowData();
+      }
+    } else if (reply.about === 'copies') {
+      const held = record.takeHeld(reply.answer === 'copy' ? 'unlanded' : 'left-out');
+      if (held && reply.answer === 'copy') {
+        if (!(await bringCopies(record, held, endsOf(record)))) {
+          await carryOn(record);
+        }
+        return;
+      }
+    } else if (reply.answer === 'leave' || !ports.giveAccess) {
+      record.goWithoutAccess();
+    } else {
+      const chosen = await ports.giveAccess();
+      const saved = chosen.length ? await record.archive.links.add(chosen) : [];
+      const added = saved.flatMap((one) => one ?? []);
+      const { sessionId } = record.now;
+      if (!record.archive.current()) {
+        return;
+      }
+      if (sessionId !== null) {
+        // They are in, also when the run was stopped meanwhile.
+        added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
+      }
+      if (live !== record || record.isRetired) {
+        return;
+      }
+      record.addLinked(added);
+    }
+    if (isWorking(record.now.phase)) {
+      // What works on it began without this. It isn't overtaken, because it can be a long way on.
+      record.isPassOwed = true;
+    } else {
+      await carryOn(record);
+    }
+  }
+
+  return {
+    start,
+    stop,
+    resume,
+    answer,
+    snapshot,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+export type ImportPipeline = ReturnType<typeof createImportPipeline>;

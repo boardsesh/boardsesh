@@ -13,10 +13,14 @@ import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
+import { dropOldRuns, dropRuns } from './import-pipeline/journal';
+import { loginMark } from './import-pipeline/login-mark';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
 let closing = Promise.resolve();
+// At once and from the start of the app, so no import outlives its login, whatever becomes of the archive.
+subscribeAuthCredentialGenerationChanges(loginMark.forget);
 
 /**
  * iOS stops the app with the screen, and the videos with it. Wherever they are in the app. With the `long-tasks` flag
@@ -46,6 +50,9 @@ export function ArchiveRuntime() {
           return;
         }
         opened = await openArchive(current);
+        if (opened) {
+          void dropOldRuns(opened);
+        }
         if (current()) {
           publishArchive(opened);
         }
@@ -61,7 +68,16 @@ export function ArchiveRuntime() {
       }
       cancelled = true;
       publishArchive(null);
-      closing = start.then(() => opened?.close()).catch(() => {});
+      // Only a sign-in or a sign-out changes the credentials, never a refresh.
+      const isAccountGone = !isAuthCredentialGenerationCurrent(generation);
+      closing = start
+        .then(async () => {
+          if (opened && isAccountGone) {
+            await dropRuns(opened);
+          }
+          await opened?.close();
+        })
+        .catch(() => {});
     };
     const stop = subscribeAuthCredentialGenerationChanges(retire);
     return () => {

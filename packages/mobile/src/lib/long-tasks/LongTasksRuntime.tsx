@@ -1,33 +1,12 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../../providers/auth-provider';
-import { useFeatureFlag, useFeatureFlagsFresh } from '../../providers/feature-flags-provider';
 import { subscribeAuthCredentialGenerationChanges } from '../auth-store';
-import { useFeatureFlagOverrides } from '../feature-flag-overrides';
 import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
+import { useKeepLaunchFlag } from './use-keep-launch-flag';
 import { useTaskCompletionHaptic } from './use-task-completion-haptic';
-
-/** Keeps the flag's answer for the next launch. Only a fresh one: a timeout or an old bag says nothing new. */
-function useKeepLongTasksFlag(): void {
-  const isEnabled = useFeatureFlag('long-tasks') === true;
-  const isFresh = useFeatureFlagsFresh();
-  const { overrides, loaded } = useFeatureFlagOverrides();
-  const override = overrides['long-tasks'];
-  const pinned = typeof override === 'boolean' ? override : null;
-  useEffect(() => {
-    if (loaded) {
-      longTasksFlag.keepOverride(pinned);
-    }
-  }, [loaded, pinned]);
-  useEffect(() => {
-    // While a tester has a switch set, the flag says what the switch says, not what PostHog does.
-    if (loaded && pinned === null && isFresh) {
-      longTasksFlag.keepAnswer(isEnabled);
-    }
-  }, [loaded, pinned, isFresh, isEnabled]);
-}
 
 /**
  * Points the task registry at the signed-in account. The account comes from the token, not from `useStoredUserId`:
@@ -79,7 +58,7 @@ function useTaskOwner(): void {
  * written to the phone then.
  */
 export function LongTasksRuntime() {
-  useKeepLongTasksFlag();
+  useKeepLaunchFlag('long-tasks', longTasksFlag);
   useTaskOwner();
   useTaskCompletionHaptic();
   return null;
