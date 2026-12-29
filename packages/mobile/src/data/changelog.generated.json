@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-29T12:22:07.447Z",
+  "generatedAt": "2026-12-29T13:29:58.995Z",
   "entries": [
+    {
+      "prNumber": 9548,
+      "category": "fixed",
+      "title": "The Spraywall hold editor's menu works on Android again: keep all maybes, hide them, preview or start over",
+      "mergedAt": "2026-12-29T12:53:40Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9548",
+      "body": "Cancel works again on Android while you trace or join holds"
+    },
+    {
+      "prNumber": 9561,
+      "category": "fixed",
+      "title": "17 missing MoonBoard Masters 2017 and 2019 benchmarks at 25° now show up, and repeat counts on 31 more benchmarks catch up",
+      "mergedAt": "2026-12-29T12:34:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9561"
+    },
     {
       "prNumber": 9544,
       "category": "new",
