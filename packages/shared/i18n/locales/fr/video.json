@@ -1052,6 +1052,28 @@
       "imported_one": "{{count}} vidéo importée",
       "imported_other": "{{count}} vidéos importées"
     },
+    "run": {
+      "getting": "Récupération des vidéos",
+      "bringing": "Importation des vidéos",
+      "bringingCount": "{{done}} sur {{total}} importées",
+      "cloudCount": "{{done}} sur {{total}} téléchargées depuis iCloud",
+      "matching": "Recherche dans ton carnet",
+      "checking": "Recherche de croix",
+      "checkingCount": "Recherche de croix, {{done}} sur {{total}}",
+      "working": "Traitement de tes vidéos",
+      "ready_one": "{{count}} vidéo prête",
+      "ready_other": "{{count}} vidéos prêtes",
+      "onClimbs_one": "{{count}} vidéo est sur tes blocs",
+      "onClimbs_other": "{{count}} vidéos sont sur tes blocs",
+      "needLook_one": "{{count}} à regarder",
+      "needLook_other": "{{count}} à regarder",
+      "needLookAlone_one": "{{count}} vidéo à regarder",
+      "needLookAlone_other": "{{count}} vidéos à regarder",
+      "question": "Une question pour toi",
+      "leftOut_one": "{{count}} vidéo n’a pas été importée",
+      "leftOut_other": "{{count}} vidéos n’ont pas été importées",
+      "both": "{{first}}. {{second}}."
+    },
     "entry": {
       "match": "On les associe aux blocs que tu as notés",
       "pick": "Choisis le bloc de chaque vidéo",

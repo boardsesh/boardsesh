@@ -171,6 +171,8 @@ With `preset: { climb, outcome }` matching is skipped and each new video of the 
 - iCloud: whatever is still not on the phone is asked for again.
 - Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
 
+**What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens the review with the step to show (`working`, `check` or `done`), which today's review doesn't read yet.
+
 Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
 
 ### Reviewing likely sends on iPhone

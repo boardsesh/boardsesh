@@ -1052,6 +1052,28 @@
       "imported_one": "{{count}} Video ist importiert",
       "imported_other": "{{count}} Videos sind importiert"
     },
+    "run": {
+      "getting": "Videos werden geholt",
+      "bringing": "Videos werden importiert",
+      "bringingCount": "{{done}} von {{total}} importiert",
+      "cloudCount": "{{done}} von {{total}} aus iCloud geladen",
+      "matching": "Abgleich mit deinem Routenbuch",
+      "checking": "Begehungen werden gesucht",
+      "checkingCount": "Begehungen werden gesucht, {{done}} von {{total}}",
+      "working": "Deine Videos werden bearbeitet",
+      "ready_one": "{{count}} Video ist bereit",
+      "ready_other": "{{count}} Videos sind bereit",
+      "onClimbs_one": "{{count}} Video ist bei deinen Bouldern",
+      "onClimbs_other": "{{count}} Videos sind bei deinen Bouldern",
+      "needLook_one": "{{count}} braucht einen Blick",
+      "needLook_other": "{{count}} brauchen einen Blick",
+      "needLookAlone_one": "{{count}} Video braucht einen Blick",
+      "needLookAlone_other": "{{count}} Videos brauchen einen Blick",
+      "question": "Eine Frage an dich",
+      "leftOut_one": "{{count}} Video wurde nicht importiert",
+      "leftOut_other": "{{count}} Videos wurden nicht importiert",
+      "both": "{{first}}. {{second}}."
+    },
     "entry": {
       "match": "Wir ordnen sie deinen eingetragenen Bouldern zu",
       "pick": "Wähle für jedes Video den Boulder",

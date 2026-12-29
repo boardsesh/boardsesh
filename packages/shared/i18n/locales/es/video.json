@@ -1052,6 +1052,28 @@
       "imported_one": "{{count}} vídeo importado",
       "imported_other": "{{count}} vídeos importados"
     },
+    "run": {
+      "getting": "Preparando los vídeos",
+      "bringing": "Importando los vídeos",
+      "bringingCount": "Importados {{done}} de {{total}}",
+      "cloudCount": "{{done}} de {{total}} descargados de iCloud",
+      "matching": "Buscando en tu logbook",
+      "checking": "Buscando encadenes",
+      "checkingCount": "Buscando encadenes, {{done}} de {{total}}",
+      "working": "Trabajando en tus vídeos",
+      "ready_one": "{{count}} vídeo listo",
+      "ready_other": "{{count}} vídeos listos",
+      "onClimbs_one": "{{count}} vídeo ya está en tus bloques",
+      "onClimbs_other": "{{count}} vídeos ya están en tus bloques",
+      "needLook_one": "{{count}} necesita un vistazo",
+      "needLook_other": "{{count}} necesitan un vistazo",
+      "needLookAlone_one": "{{count}} vídeo necesita un vistazo",
+      "needLookAlone_other": "{{count}} vídeos necesitan un vistazo",
+      "question": "Tenemos una pregunta para ti",
+      "leftOut_one": "{{count}} vídeo no se ha importado",
+      "leftOut_other": "{{count}} vídeos no se han importado",
+      "both": "{{first}}. {{second}}."
+    },
     "entry": {
       "match": "Los asociamos a los bloques que registraste",
       "pick": "Elige el bloque de cada uno",

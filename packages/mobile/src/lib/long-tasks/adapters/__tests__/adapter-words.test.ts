@@ -7,6 +7,7 @@ import { importFailure } from '../../../attempts/import-failure';
 import { intakeProblems } from '../../../attempts/import-job-state';
 import { cloudDownloadWords, cloudWords } from '../cloud-download-words';
 import { endingScanWords } from '../ending-scan-words';
+import { importRunWords, leftOverWords, runWords } from '../import-run-words';
 import { importFailedWords, importWords, videoImportWords } from '../video-import-words';
 import { failedWords, videoPostWords, videoWords } from '../video-post-words';
 
@@ -60,4 +61,28 @@ it('has the other words of an import and of iCloud', () => {
   }
   expect(videoImportWords(t, cloudWords('full'))).toBeNull();
   expect(cloudDownloadWords(t, importWords('full'))).toBeNull();
+});
+
+it('has the words of a whole import, in one or two sentences', () => {
+  const says = (words: Parameters<typeof importRunWords>[1]) => importRunWords(t, words);
+  for (const key of ['getting', 'bringing', 'matching', 'checking', 'working', 'question']) {
+    expect(says(runWords(key))).toEqual(expect.any(String));
+  }
+  for (const key of ['ready', 'onClimbs', 'needLookAlone', 'leftOut']) {
+    expect(says(runWords(key, { count: 2 }))).toContain('{{count}}');
+  }
+  // Keys that have no plural form, though they have numbers.
+  const plain = ((key: string, params: object) => `${String(read(key))} ${JSON.stringify(params)}`) as never;
+  for (const key of ['bringingCount', 'cloudCount', 'checkingCount']) {
+    expect(importRunWords(plain, runWords(key, { done: 3, total: 12 }))).toMatch(
+      /\{\{done\}\}.*\{\{total\}\}.* \{"done":3/,
+    );
+  }
+  const both = ((key: string, params?: object) =>
+    key === 'bulk.run.both' ? Object.values(params ?? {}).join('. ') : key) as never;
+  expect(importRunWords(both, leftOverWords(9, 'needLook', 3))).toBe('bulk.run.ready. bulk.run.needLook');
+  expect(importRunWords(both, leftOverWords(9, 'question', 1))).toBe('bulk.run.ready. bulk.run.question');
+  expect(importRunWords(both, leftOverWords(9, 'leftOut', 2))).toBe('bulk.run.ready. bulk.run.leftOut');
+  expect(leftOverWords(0, 'needLook', 3)).toEqual(runWords('needLookAlone', { count: 3 }));
+  expect(says(importWords('title', 2))).toBeNull();
 });

@@ -196,6 +196,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     app,
     readTicks,
     pipeline: createImportPipeline(ports),
+    cloud: () => cloudOf(world.archive).downloads,
     bring: (id: string) => cloudOf(world.archive).bring(id),
     tell: async (what: keyof typeof listeners) => {
       listeners[what].forEach((listener) => listener());

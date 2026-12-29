@@ -20,7 +20,7 @@ notification. It has no React, no storage and no platform calls: the clock and t
   back when tasks join or leave. A task with no tick for a minute leaves the mean but stays on the card. The last one
   is never left out. Automatic work never joins.
 - **Notifications.** `shouldNotify` says yes only when the climber was away and gave permission. Success also needs 30
-  seconds of work, failure doesn't. `notifyOnDone: 'never'` and automatic work say nothing either way.
+  seconds of work. A failure doesn't, and neither does a task that needs the climber's answer to go on (`needs-look`). `notifyOnDone: 'never'` and automatic work say nothing either way.
 - **Sections.** `taskSection` puts a task the system or heat paused, or one that waits for the climber's answer, under
   "needs a look". One the climber paused is only waiting.
 - **Words are keys.** Records carry i18n keys and params, never rendered strings.

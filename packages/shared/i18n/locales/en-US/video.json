@@ -1052,6 +1052,28 @@
       "imported_one": "{{count}} video imported",
       "imported_other": "{{count}} videos imported"
     },
+    "run": {
+      "getting": "Getting videos",
+      "bringing": "Bringing videos in",
+      "bringingCount": "Bringing in {{done}} of {{total}}",
+      "cloudCount": "{{done}} of {{total}} in from iCloud",
+      "matching": "Matching your logbook",
+      "checking": "Checking for sends",
+      "checkingCount": "Checking for sends, {{done}} of {{total}}",
+      "working": "Working on your videos",
+      "ready_one": "{{count}} video ready",
+      "ready_other": "{{count}} videos ready",
+      "onClimbs_one": "{{count}} video is on your climbs",
+      "onClimbs_other": "{{count}} videos are on your climbs",
+      "needLook_one": "{{count}} needs a look",
+      "needLook_other": "{{count}} need a look",
+      "needLookAlone_one": "{{count}} video needs a look",
+      "needLookAlone_other": "{{count}} videos need a look",
+      "question": "One question for you",
+      "leftOut_one": "{{count}} video wasn’t imported",
+      "leftOut_other": "{{count}} videos weren’t imported",
+      "both": "{{first}}. {{second}}."
+    },
     "entry": {
       "match": "Match them to the climbs you logged",
       "pick": "Pick the climb for each one",
