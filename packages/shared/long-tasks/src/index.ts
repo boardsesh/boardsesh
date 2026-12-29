@@ -44,4 +44,5 @@ export {
   type HomeTabIndicator,
   type RingStep,
   type TaskListItem,
+  leadTaskId,
 } from './surfaces';

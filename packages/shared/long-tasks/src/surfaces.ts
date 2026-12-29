@@ -1,6 +1,7 @@
 // What the places outside one task show: the Home tab's ring, the "Running now" row and the activity sheet's list.
 import type { TaskSection } from './sections';
 import type { TaskSummary } from './summary';
+import type { TaskRecord } from './types';
 
 export type RingStep = 0 | 25 | 50 | 75 | 100;
 
@@ -71,6 +72,17 @@ export function homeRow(summary: TaskSummary): HomeRow {
     return { kind: 'stopped', count: summary.stoppedCount };
   }
   return summary.worst === null ? { kind: 'hidden' } : { kind: 'finished' };
+}
+
+/**
+ * The task the "Running now" row names: the first in list order that the climber asked for. Never an automatic one,
+ * also when it sorts before theirs by being in an earlier section.
+ */
+export function leadTaskId(
+  ids: readonly string[],
+  originOfId: (id: string) => TaskRecord['origin'] | undefined,
+): string | undefined {
+  return ids.find((id) => originOfId(id) === 'user');
 }
 
 export type TaskListItem =
