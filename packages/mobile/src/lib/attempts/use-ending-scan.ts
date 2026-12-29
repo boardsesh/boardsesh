@@ -57,10 +57,10 @@ function useSuggestedTrims(clips: readonly ReviewClip[], checked: ScanView['chec
  * does neither: the check goes on (`ending-scan-engine.ts`). With the `long-tasks` flag off nothing would show it then,
  * so there it ends with the review. What it found by then is kept with the videos either way.
  */
-function useTellScan(archive: Archive, clips: readonly ReviewClip[], outcomes: Outcomes | undefined, enabled: boolean) {
+function useTellScan(archive: Archive, clips: readonly ReviewClip[], outcomes: Outcomes | undefined, mayGoOn: boolean) {
   /** The archive whose videos this review has seen. A review that opens has none yet, whatever is being checked. */
   const seen = useRef<Archive | null>(null);
-  const wasEnabled = useRef(false);
+  const couldGoOn = useRef(false);
   useEffect(() => {
     if (clips.length > 0) {
       seen.current = archive;
@@ -72,20 +72,27 @@ function useTellScan(archive: Archive, clips: readonly ReviewClip[], outcomes: O
     if (seen.current !== archive) {
       return;
     }
-    if (wasEnabled.current && !enabled) {
+    if (couldGoOn.current && !mayGoOn) {
       endingScan.setAside();
     }
-    wasEnabled.current = enabled;
-  }, [archive, clips, enabled]);
+    couldGoOn.current = mayGoOn;
+  }, [archive, clips, mayGoOn]);
   useEffect(
     () => () => {
       if (!isLongTasksOn()) {
-        endingScan.forget();
+        endingScan.closeReview();
       }
     },
     [],
   );
 }
+
+type Place = {
+  /** The check that runs goes on here, also where none can be started: while the list is saved. */
+  goesOn?: boolean;
+  /** The video in the player. */
+  openId?: string;
+};
 
 /** Hints of the check, for the review that shows them. No file paths, automatic answers, logbook writes or posting. */
 export function useEndingScan(
@@ -94,14 +101,23 @@ export function useEndingScan(
   enabled: boolean,
   outcomes?: Outcomes,
   isLocked?: () => boolean,
+  { goesOn = false, openId }: Place = {},
 ) {
   const available = canCheckEndings();
   const state = useSyncExternalStore(endingScan.subscribe, endingScan.state, endingScan.state);
-  useTellScan(archive, clips, outcomes, enabled);
+  const mayGoOn = enabled || goesOn;
+  useTellScan(archive, clips, outcomes, mayGoOn);
+  useEffect(() => {
+    if (openId) {
+      endingScan.putLast(openId);
+    }
+  }, [openId]);
   const isBlocked = useRef<() => boolean>(() => false);
   useEffect(() => {
-    isBlocked.current = () => !enabled || !!isLocked?.();
-  }, [enabled, isLocked]);
+    isBlocked.current = () => !mayGoOn || !!isLocked?.();
+    // An import that waited for the climber to come back to the list.
+    endingScan.freeForImport();
+  }, [mayGoOn, enabled, isLocked]);
   useEffect(() => endingScan.guard(() => isBlocked.current()), []);
 
   const owned = state.archive === archive && archive.current() ? state : undefined;
@@ -140,6 +156,8 @@ export function useEndingScan(
     interrupted: !!paused,
     cooling: !!paused && checked.interrupted.get(paused.id) === 'cooling',
     trims,
+    // Save leaves this one for the next time.
+    ...(owned?.readingId && { readingId: owned.readingId }),
     ...(checked.verifiedOpenings.size && { verifiedOpenings: checked.verifiedOpenings }),
     ...(checked.playbackLengths.size && { playbackLengths: checked.playbackLengths }),
     hints,

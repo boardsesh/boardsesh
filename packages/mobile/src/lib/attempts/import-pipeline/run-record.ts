@@ -3,6 +3,7 @@ import type { ImportOwner, ImportProblem, Intake } from '../import-job-state';
 import type { SavedLink } from '../link-rows';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
+import type { SendCheck } from './send-check';
 import { RunJournal, type StoredRun } from './journal';
 import {
   copiesIn,
@@ -60,6 +61,9 @@ export class RunRecord {
   leaveCopies: (() => void) | null = null;
   held: HeldCopies | null = null;
   cloud: CloudWatch | null = null;
+  check: SendCheck | null = null;
+  /** They picked or answered, and the app was in front since. Only then the system may be asked for its card. */
+  isAfterTap = false;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
 
@@ -82,6 +86,7 @@ export class RunRecord {
       questions: [],
       waitingFor: null,
       match: null,
+      check: null,
       isReduced: false,
       isOffline: false,
       sessionId: opened?.id ?? null,
@@ -164,6 +169,7 @@ export class RunRecord {
       return;
     }
     this.isBegun = true;
+    this.isAfterTap = true;
     this.show({
       phase: 'linking',
       picked,
@@ -313,6 +319,7 @@ export class RunRecord {
     this.leaveCopies?.();
     this.leaveCopies = null;
     this.cloud?.close();
+    this.check?.close();
     this.letGo();
   }
 }

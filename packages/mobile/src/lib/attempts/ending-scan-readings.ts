@@ -191,6 +191,20 @@ export function viewScan({ clips, readings, outcomes, isRunning, requested }: Sc
 }
 export type ScanView = ReturnType<typeof viewScan>;
 
+/**
+ * The same about the videos of an import, in the order they are read. Without those that the climber answered. Nobody
+ * tapped for this check, so a video that could not be read isn't tried again by itself.
+ */
+export function viewImportScan(
+  known: Pick<ScanInputs, 'clips' | 'readings' | 'outcomes'>,
+  last: ReadonlySet<string>,
+): ScanView {
+  const view = viewScan({ ...known, isRunning: true });
+  const left = view.remaining.filter(({ id }) => !view.checked.skipped.has(id));
+  const remaining = [...left.filter(({ id }) => !last.has(id)), ...left.filter(({ id }) => last.has(id))];
+  return { ...view, remaining, done: view.targets.length - remaining.length };
+}
+
 /** A pause while this video was read, or before it was. No new evidence about this version: keep the verified replay
  * and any earlier bystander warning through another tap while still hot, or after the app left mid-read and could not
  * read it again. */

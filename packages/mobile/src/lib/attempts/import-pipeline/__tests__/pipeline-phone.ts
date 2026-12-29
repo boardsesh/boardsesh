@@ -178,6 +178,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     access: async () => 'all',
     giveAccess: null,
     reopen: null,
+    check: null,
     cloud: (archive) => cloudOf(archive).downloads,
     match: {
       isOffline: () => app.isOffline,

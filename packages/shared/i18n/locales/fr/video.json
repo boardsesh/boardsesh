@@ -1013,7 +1013,7 @@
     "saveNone": "Enregistrer",
     "saveHint": "Les enregistre dans « Tes vidéos »",
     "saveNoneHint": "Choisis un bloc, puis Enchaîné ou Essai.",
-    "scanningSave": "Tu pourras enregistrer quand ce sera fini.",
+    "scanningSave": "La vidéo en cours de vérification attend ton prochain enregistrement.",
     "confirm": "Confirmer",
     "change": "Changer",
     "changeClimb": "Change le bloc",
