@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createElement } from 'react';
+import { createElement, useEffect } from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { IntegrationExportResult, IntegrationStatus } from '@boardsesh/shared-schema';
 
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   dismiss: vi.fn(),
   resolveFull: vi.fn(),
   useStravaPrompt: vi.fn(),
+  onScreen: true,
   sync: vi.fn(),
   refetchStatuses: vi.fn(),
   slotsEnabled: [] as boolean[],
@@ -44,6 +45,16 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../lib/integrations/strava', () => ({ connectStrava: mocks.connectStrava }));
 vi.mock('../../../lib/integrations/use-strava-prompt', () => ({ useStravaPrompt: mocks.useStravaPrompt }));
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: (enabled: boolean, onExposed: () => void) => {
+    useEffect(() => {
+      if (enabled && mocks.onScreen) {
+        onExposed();
+      }
+    }, [enabled, onExposed]);
+    return { viewRef: { current: null }, onLayout: () => {} };
+  },
+}));
 vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
   useStravaSlots: (enabled: boolean) => {
     mocks.slotsEnabled.push(enabled);
@@ -88,6 +99,7 @@ function click(container: HTMLElement, label: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.slotsEnabled = [];
+  mocks.onScreen = true;
   mocks.slots = {
     data: { provider: 'STRAVA', available: true, unavailableReason: null, remainingSlots: 7 },
     isFetched: true,
@@ -124,6 +136,13 @@ describe('PostSessionStravaPrompt', () => {
     expect(phase(container)).toBe('offer');
     expect(container.querySelector('[data-slots]')?.getAttribute('data-slots')).toBe('7');
     expect(mocks.useStravaPrompt).toHaveBeenLastCalledWith({ shown: true, remainingSlots: 7 });
+  });
+
+  it('does not count an offer the climber has not scrolled to', () => {
+    mocks.onScreen = false;
+    const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
+    expect(phase(container)).toBe('offer');
+    expect(mocks.useStravaPrompt).toHaveBeenLastCalledWith({ shown: false, remainingSlots: 7 });
   });
 
   it('shows nothing until the slots answer, so the spots line never pops in', () => {

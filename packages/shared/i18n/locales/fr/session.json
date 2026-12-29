@@ -656,8 +656,8 @@
       "undoAria": "Remettre les blocs dans la file"
     },
     "queueSnackbar": {
-      "added_one": "Le bloc passe en dernier",
-      "added_other": "{{count}} blocs passent en dernier",
+      "added_one": "Ajouté à la fin",
+      "added_other": "{{count}} blocs ajoutés à la fin",
       "playingNext_one": "Le bloc passe juste après",
       "playingNext_other": "{{count}} blocs passent juste après",
       "open": "Ouvrir",

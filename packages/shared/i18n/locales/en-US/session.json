@@ -656,8 +656,8 @@
       "undoAria": "Put the climbs back in the queue"
     },
     "queueSnackbar": {
-      "added_one": "Playing last",
-      "added_other": "{{count}} climbs playing last",
+      "added_one": "Added to the end",
+      "added_other": "{{count}} climbs added to the end",
       "playingNext_one": "Playing next",
       "playingNext_other": "{{count}} climbs playing next",
       "open": "Open",

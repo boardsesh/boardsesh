@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
  * their actions. This split avoids a circular provider dependency.
  *
  * It drives two independent snackbars:
- *   - "Playing next" / "Playing last" (Open → opens the queue sheet)
+ *   - "Playing next" / "Added to the end" (Open → opens the queue sheet)
  *   - "Wall changed · Undo"  (Undo → re-lights the previous wall climb)
  * Each has its own visible/nonce pair so showing one doesn't disturb the other.
  */

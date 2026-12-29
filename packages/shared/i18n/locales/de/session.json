@@ -656,8 +656,8 @@
       "undoAria": "Boulder zurück in die Warteschlange"
     },
     "queueSnackbar": {
-      "added_one": "Boulder kommt als Letztes dran",
-      "added_other": "{{count}} Boulder kommen als Letztes dran",
+      "added_one": "Ans Ende gesetzt",
+      "added_other": "{{count}} Boulder ans Ende gesetzt",
       "playingNext_one": "Boulder kommt als Nächstes dran",
       "playingNext_other": "{{count}} Boulder kommen als Nächstes dran",
       "open": "Öffnen",

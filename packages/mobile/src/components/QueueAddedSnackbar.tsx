@@ -23,7 +23,7 @@ type QueueAddedSnackbarProps = {
   onOpen: () => void;
   duration?: number;
   /** `kind: 'playNext'` confirms a Play next ("Playing next"). Defaults to the
-   *  Play last confirmation ("Playing last"). */
+   *  Play last confirmation ("Added to the end"). */
   queueAdded?: QueueAddedSnackbarOptions;
 };
 
@@ -43,7 +43,7 @@ function snackbarMessage(t: TFunction<'session'>, queueAdded: QueueAddedSnackbar
 }
 
 /**
- * Bottom-anchored "Playing next · Open" / "Playing last · Open" snackbar that floats just above
+ * Bottom-anchored "Playing next · Open" / "Added to the end · Open" snackbar that floats just above
  * the persistent queue bar. Rendered inside DrawerHostProvider so it can read
  * the queue state (to drop lower when the bar is hidden) and bind "Open" to the
  * host's `openQueueSheet`. Routes to a Material 3 Paper Snackbar on the Material

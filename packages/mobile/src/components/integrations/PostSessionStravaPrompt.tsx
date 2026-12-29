@@ -19,6 +19,7 @@ import {
   useSyncSessionToIntegration,
 } from '../../lib/graphql/hooks/use-integrations';
 import { connectStrava } from '../../lib/integrations/strava';
+import { useViewportExposure } from '../../lib/offline-nudges/use-viewport-exposure';
 import { useStravaPrompt } from '../../lib/integrations/use-strava-prompt';
 import { SessionShareCardSheet } from './SessionShareCard';
 import { StravaOnboardingCard } from './StravaOnboardingCard';
@@ -52,7 +53,13 @@ export function PostSessionStravaPrompt({
   const slotsOpen = slots.data?.available !== false;
   const remainingSlots = slots.data?.remainingSlots ?? null;
 
-  const prompt = useStravaPrompt({ shown: phase === 'offer' && slotsSettled && slotsOpen, remainingSlots });
+  // The offer sits below the recap, so mounting is not being seen: only a card
+  // the climber scrolled to spends one of their few showings.
+  const offerDrawn = phase === 'offer' && slotsSettled && slotsOpen;
+  const [seen, setSeen] = useState(false);
+  const markSeen = useCallback(() => setSeen(true), []);
+  const { viewRef, onLayout } = useViewportExposure(offerDrawn && !seen, markSeen);
+  const prompt = useStravaPrompt({ shown: offerDrawn && seen, remainingSlots });
   const { accept, dismiss, resolveFull } = prompt;
 
   const { data: statuses, refetch: refetchStatuses } = useIntegrationStatuses();
@@ -192,6 +199,8 @@ export function PostSessionStravaPrompt({
         onNever={handleNever}
         onAcknowledgeFull={handleAcknowledgeFull}
         onOpenCard={handleOpenCard}
+        viewRef={viewRef}
+        onLayout={onLayout}
         style={style}
       />
       {phase === 'connected' ? (
