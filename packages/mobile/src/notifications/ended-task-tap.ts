@@ -6,7 +6,8 @@ import type { Notification } from 'expo-notifications';
 /** The type of the message on this phone, never of a push. */
 export const ENDED_TASK_NOTICE = 'long_task_ended';
 
-export type EndedTaskTap = { taskId: string; home: { path: string; params?: Record<string, string> } | null };
+/** `taskId` is null for a message about several tasks. */
+export type EndedTaskTap = { taskId: string | null; home: { path: string; params?: Record<string, string> } | null };
 
 const isObject = (candidate: unknown): candidate is Record<string, unknown> =>
   typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate);
@@ -27,8 +28,8 @@ function homeOf(stored: unknown): EndedTaskTap['home'] {
 /** Null for any other message. */
 export function endedTaskTapOf(notification: Notification): EndedTaskTap | null {
   const payload = notification.request.content.data;
-  if (payload?.type !== ENDED_TASK_NOTICE || typeof payload.taskId !== 'string') {
+  if (payload?.type !== ENDED_TASK_NOTICE) {
     return null;
   }
-  return { taskId: payload.taskId, home: homeOf(payload.home) };
+  return { taskId: typeof payload.taskId === 'string' ? payload.taskId : null, home: homeOf(payload.home) };
 }

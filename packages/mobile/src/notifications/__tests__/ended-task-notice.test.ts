@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   os: 'ios',
   permission: vi.fn(),
   schedule: vi.fn(),
+  dismiss: vi.fn(),
   ask: vi.fn(),
   channel: vi.fn(),
   listen: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('react-native-mmkv', () => ({ createMMKV: () => ({}) }));
 vi.mock('expo-notifications', () => ({
   getPermissionsAsync: mocks.permission,
   scheduleNotificationAsync: mocks.schedule,
+  dismissNotificationAsync: mocks.dismiss,
   requestPermissionsAsync: mocks.ask,
   addNotificationResponseReceivedListener: mocks.listen,
   addNotificationReceivedListener: mocks.listen,
@@ -32,14 +34,14 @@ vi.mock('../../../modules/background-work/src/index', () => ({
 }));
 
 import { task } from '../../lib/long-tasks/__tests__/task-fixture';
-import { maySayNotices, showEndedTaskNotice } from '../ended-task-notice';
+import { dismissEndedTaskNotice, maySayNotices, showEndedTaskNotice } from '../ended-task-notice';
 import { ENDED_TASK_NOTICE } from '../ended-task-tap';
 import { resolveNotificationRoute, setupNotificationHandlers } from '../handlers';
 
 const words = { title: 'Finished your export', body: 'Ready to save', channel: 'Finished work' };
 const HOME = { path: '/settings/export', params: { board: 'kilter' } };
-const tapped = (payload: Record<string, unknown>, identifier = 'one') =>
-  ({ request: { identifier, content: { data: payload } } }) as unknown as Notification;
+const tapped = (payload: Record<string, unknown>, identifier = 'one', date = 1) =>
+  ({ date, request: { identifier, content: { data: payload } } }) as unknown as Notification;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -53,9 +55,10 @@ describe('the message that a task ended', () => {
     ['android', { channelId: 'boardsesh_work_done' }],
   ])('goes out at once, on the done channel (%s)', async (os, trigger) => {
     mocks.os = os;
-    await showEndedTaskNotice(task('a', { home: HOME }), words);
+    await showEndedTaskNotice('long-task:a', [task('a', { home: HOME })], words);
     expect(mocks.channel).toHaveBeenCalledWith('Finished work');
     expect(mocks.schedule).toHaveBeenCalledExactlyOnceWith({
+      identifier: 'long-task:a',
       content: {
         title: 'Finished your export',
         body: 'Ready to save',
@@ -67,7 +70,18 @@ describe('the message that a task ended', () => {
 
   it('keeps a phone that refuses to itself', async () => {
     mocks.schedule.mockRejectedValue(new Error('no'));
-    await expect(showEndedTaskNotice(task('a'), words)).resolves.toBeUndefined();
+    mocks.dismiss.mockRejectedValue(new Error('no'));
+    await expect(showEndedTaskNotice('long-task:a', [task('a')], words)).resolves.toBeUndefined();
+    await expect(dismissEndedTaskNotice('long-task:a')).resolves.toBeUndefined();
+    expect(mocks.dismiss).toHaveBeenCalledExactlyOnceWith('long-task:a');
+  });
+
+  it.each([
+    ['their one screen', HOME, HOME],
+    ['the settings, with the row for every task, when they differ', { path: '/boards' }, { path: '/settings' }],
+  ])('leads from several tasks to %s', async (_name, other, home) => {
+    await showEndedTaskNotice('long-task:a', [task('a', { home: HOME }), task('b', { home: other })], words);
+    expect(mocks.schedule.mock.lastCall?.[0].content.data).toEqual({ type: ENDED_TASK_NOTICE, home });
   });
 
   it.each([
@@ -112,5 +126,26 @@ describe('a tap on it', () => {
     if (!hasOpened) {
       expect(router.push).toHaveBeenCalledWith({ pathname: HOME.path, params: HOME.params });
     }
+  });
+
+  it('counts again for a later message in the same place, and once for each', () => {
+    const onEndedTask = vi.fn(() => true);
+    setupNotificationHandlers({ push: vi.fn() }, { onEndedTask });
+    const [hear] = mocks.listen.mock.calls[0] as [(tap: NotificationResponse) => void];
+    for (const date of [1, 1, 2]) {
+      hear({ notification: tapped(payload, 'long-task:a', date) } as unknown as NotificationResponse);
+    }
+    expect(onEndedTask).toHaveBeenCalledTimes(2);
+  });
+
+  it('about several tasks opens the home and asks no task', () => {
+    const router = { push: vi.fn() };
+    const onEndedTask = vi.fn(() => true);
+    setupNotificationHandlers(router, { onEndedTask });
+    const [hear] = mocks.listen.mock.calls[0] as [(tap: NotificationResponse) => void];
+    const several = tapped({ type: ENDED_TASK_NOTICE, home: { path: '/settings' } }, 'long-task:several');
+    hear({ notification: several } as unknown as NotificationResponse);
+    expect(onEndedTask).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledOnce();
   });
 });

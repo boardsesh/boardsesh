@@ -170,7 +170,10 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     if (options.canNavigate === false) {
       return;
     }
-    const identifier = response.notification.request.identifier;
+    const endedTask = endedTaskTapOf(response.notification);
+    // A later message about the same task has the same identifier, and its tap counts too.
+    const { date, request } = response.notification;
+    const identifier = endedTask ? `${request.identifier}@${date}` : request.identifier;
     if (consumedResponses.has(identifier)) {
       return;
     }
@@ -180,8 +183,7 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
       options.onVideoComment?.(videoComment);
       return;
     }
-    const endedTask = endedTaskTapOf(response.notification);
-    if (endedTask && options.onEndedTask?.(endedTask.taskId)) {
+    if (endedTask?.taskId && options.onEndedTask?.(endedTask.taskId)) {
       consumedResponses.add(identifier);
       return;
     }

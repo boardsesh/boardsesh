@@ -376,17 +376,25 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 the app in the background. It is mounted once, in `QueueRuntimes`, and does nothing with the flag off. `shouldNotify` in
 `@boardsesh/long-tasks` is the only thing that decides:
 
-- **Away** is how things were when the task ended. Never with the app in front.
+- **Away** is how things are when the task ends. Never with the app in front. The answer comes in that same call: iOS can
+  suspend the app at any wait, and the message would then show over the app once they are back. So what the phone allows is
+  read ahead, each time the app comes or goes (`notice-permission.ts`).
 - **It went well:** only after 30 seconds of work, and only for `when-away`.
 - **It failed:** always, for `when-away` and `failure-only`.
 - **Stopped, `never`, or `automatic`:** nothing.
 
 `watch-ended-tasks.ts` adds that it is said once. A task counts only when it was seen at work in this run of the app, so
 a row that came back after a restart is no news. After a message the task says nothing more until it is at work with the
-climber back in the app: an engine that tries again by itself stays quiet.
+climber back in the app: an engine that tries again by itself stays quiet. A failure that the phone still shows is
+corrected. Going well after all is told once, however quick it was, in the place of the failure. Where a push tells that,
+or they saw it themselves, or the row is gone, the failure is only taken away.
+
+**Several that end within 2 seconds of each other are one message** (`ended-notices.ts`), when they ended the same way and
+are the same sort of work: "Finished 3 downloads". The first goes out at once as `long-task:<id>` and the next ones take
+its place. A tap on it opens the screen they share, or Settings, which has the Activity row.
 
 The title says what ended, by `taskActionObject` ("Finished your export", "Could not finish importing"), and the body is
-the row's own result or reason. On Android it goes to the channel `boardsesh_work_done`. A tap runs the task's `open`,
+the row's own result or reason. Without a result it is the task's title, and for several it is all their titles. On Android it goes to the channel `boardsesh_work_done`. A tap runs the task's `open`,
 or opens its `home` when it has none or the app has started again since (`notifications/ended-task-tap.ts`).
 
 | Kind               | `notifyOnDone` | Who says that it went well                       | Who says that it failed            |
@@ -407,7 +415,9 @@ or opens its `home` when it has none or the app has started again since (`notifi
   Android 14 for posts. On an older phone the app stops with the screen and nothing is said, as before.
 
 **A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
-is `notices` of its `BackgroundKind` ("notify, then end"), so such a kind says `never` here and nothing is told twice.
+is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says
+`notifyOnDone: 'never'` and tells both ends through `notices`.** As a guard, `EndedTaskNotices` says nothing about a kind
+that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
 
 ### Asking for permission
 

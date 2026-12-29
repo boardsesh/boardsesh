@@ -1485,22 +1485,36 @@
       "notice": {
         "channel": "Tareas terminadas",
         "done": {
-          "posting": "Vídeos publicados",
-          "download": "Descarga terminada",
-          "import": "Importación terminada",
-          "export": "Exportación terminada",
-          "check": "Revisión terminada",
-          "upload": "Subida terminada",
-          "install": "Instalación terminada"
+          "posting_one": "Vídeo publicado",
+          "posting_other": "{{count}} vídeos publicados",
+          "download_one": "Descarga terminada",
+          "download_other": "{{count}} descargas terminadas",
+          "import_one": "Importación terminada",
+          "import_other": "{{count}} importaciones terminadas",
+          "export_one": "Exportación terminada",
+          "export_other": "{{count}} exportaciones terminadas",
+          "check_one": "Revisión terminada",
+          "check_other": "{{count}} revisiones terminadas",
+          "upload_one": "Subida terminada",
+          "upload_other": "{{count}} subidas terminadas",
+          "install_one": "Instalación terminada",
+          "install_other": "{{count}} instalaciones terminadas"
         },
         "failed": {
-          "posting": "No se ha podido terminar la publicación",
-          "download": "No se ha podido terminar la descarga",
-          "import": "No se ha podido terminar la importación",
-          "export": "No se ha podido terminar la exportación",
-          "check": "No se ha podido terminar la revisión",
-          "upload": "No se ha podido terminar la subida",
-          "install": "No se ha podido terminar la instalación"
+          "posting_one": "No se ha podido publicar el vídeo",
+          "posting_other": "No se han podido publicar {{count}} vídeos",
+          "download_one": "No se ha podido terminar la descarga",
+          "download_other": "No se han podido terminar {{count}} descargas",
+          "import_one": "No se ha podido terminar la importación",
+          "import_other": "No se han podido terminar {{count}} importaciones",
+          "export_one": "No se ha podido terminar la exportación",
+          "export_other": "No se han podido terminar {{count}} exportaciones",
+          "check_one": "No se ha podido terminar la revisión",
+          "check_other": "No se han podido terminar {{count}} revisiones",
+          "upload_one": "No se ha podido terminar la subida",
+          "upload_other": "No se han podido terminar {{count}} subidas",
+          "install_one": "No se ha podido terminar la instalación",
+          "install_other": "No se han podido terminar {{count}} instalaciones"
         }
       }
     }

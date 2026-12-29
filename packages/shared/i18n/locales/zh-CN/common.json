@@ -1136,22 +1136,36 @@
       "notice": {
         "channel": "已完成的任务",
         "done": {
-          "posting": "视频已发布",
-          "download": "下载已完成",
-          "import": "导入已完成",
-          "export": "导出已完成",
-          "check": "检查已完成",
-          "upload": "上传已完成",
-          "install": "安装已完成"
+          "posting_one": "视频已发布",
+          "posting_other": "{{count}} 个视频已发布",
+          "download_one": "下载已完成",
+          "download_other": "{{count}} 项下载已完成",
+          "import_one": "导入已完成",
+          "import_other": "{{count}} 项导入已完成",
+          "export_one": "导出已完成",
+          "export_other": "{{count}} 项导出已完成",
+          "check_one": "检查已完成",
+          "check_other": "{{count}} 项检查已完成",
+          "upload_one": "上传已完成",
+          "upload_other": "{{count}} 项上传已完成",
+          "install_one": "安装已完成",
+          "install_other": "{{count}} 项安装已完成"
         },
         "failed": {
-          "posting": "未能完成发布",
-          "download": "未能完成下载",
-          "import": "未能完成导入",
-          "export": "未能完成导出",
-          "check": "未能完成检查",
-          "upload": "未能完成上传",
-          "install": "未能完成安装"
+          "posting_one": "视频未能发布",
+          "posting_other": "{{count}} 个视频未能发布",
+          "download_one": "下载未能完成",
+          "download_other": "{{count}} 项下载未能完成",
+          "import_one": "导入未能完成",
+          "import_other": "{{count}} 项导入未能完成",
+          "export_one": "导出未能完成",
+          "export_other": "{{count}} 项导出未能完成",
+          "check_one": "检查未能完成",
+          "check_other": "{{count}} 项检查未能完成",
+          "upload_one": "上传未能完成",
+          "upload_other": "{{count}} 项上传未能完成",
+          "install_one": "安装未能完成",
+          "install_other": "{{count}} 项安装未能完成"
         }
       }
     }
