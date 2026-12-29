@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { ProfileBadge } from '../../components/navigation/tab-badge';
 import type { HomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 
 /**
@@ -27,8 +26,6 @@ export type ComponentStory = {
   tab?: 'home' | 'record' | 'discover' | 'profile' | 'climbs';
   /** False for a pushed view whose Material tab bar sits in flow. */
   tabRoot?: boolean;
-  /** The dot on Profile: a video of theirs is on its way, or didn't go up. */
-  profileBadge?: ProfileBadge;
   /** The long-task ring on the Home tab. */
   homeTab?: HomeTabStatus;
 };

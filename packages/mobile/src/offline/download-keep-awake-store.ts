@@ -4,7 +4,7 @@
 //
 // The sync adapter feeds every progress frame in through `noteDownloadProgress`.
 // A frame costs a few comparisons here and reaches React only when the answer
-// flips: `OfflineDownloadKeepAwake` subscribes to one boolean, so a download
+// flips: `KeepTasksAwake` subscribes to one boolean, so a download
 // emitting two frames a second re-renders nothing. The rules themselves are the
 // pure functions in `download-keep-awake.ts`.
 

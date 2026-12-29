@@ -1,18 +1,17 @@
-import { createMMKV } from 'react-native-mmkv';
+import type { createMMKV } from 'react-native-mmkv';
 
-// The `long-tasks` flag as this launch goes by it. PostHog answers a moment after the start, and by then work may
-// already run in the background the old way or the new way. So an answer is kept for the NEXT launch, and this one
-// goes by what the last one kept. Nothing kept is off.
+// A feature flag as this launch goes by it, for a choice that can't change half way, such as who sends a video.
+// PostHog answers a moment after the start, and by then work may already run one way. So an answer is kept for the
+// NEXT launch, and this one goes by what the last one kept. Nothing kept is off.
 
 type FlagStorage = Pick<ReturnType<typeof createMMKV>, 'getBoolean' | 'set' | 'remove'>;
 
-const STORAGE_ID = 'boardsesh-long-tasks-flag-v1';
 /** What PostHog last said. */
 const ANSWER_KEY = 'answer';
 /** The tester's own switch, while there is one. It wins. */
 const OVERRIDE_KEY = 'override';
 
-export function createLaunchFlag(open: () => FlagStorage = () => createMMKV({ id: STORAGE_ID })) {
+export function createLaunchFlag(open: () => FlagStorage) {
   let opened: FlagStorage | null = null;
   let isOnThisLaunch: boolean | null = null;
   const storage = () => (opened ??= open());
@@ -50,8 +49,3 @@ export function createLaunchFlag(open: () => FlagStorage = () => createMMKV({ id
 }
 
 export type LaunchFlag = ReturnType<typeof createLaunchFlag>;
-
-export const longTasksFlag = createLaunchFlag();
-
-/** Whether this launch runs its long tasks the new way. The same answer until the app starts again. */
-export const isLongTasksOn = (): boolean => longTasksFlag.isOn();

@@ -1,10 +1,7 @@
 import { liveNotice, type PostedNotice } from '../../video-post/background-card';
 import type { PostingRun } from '../../video-post/posting-now';
 
-/**
- * Says once per run how it ended: one didn't go up, or else what went up. The same as `video-post/background-work.ts`
- * does with the `long-tasks` flag off, which goes with the flag.
- */
+/** Says once per run how it ended: one didn't go up, or else what went up. */
 export function followPostedRuns(posting: PostingRun, tell: (notice: PostedNotice) => void): () => void {
   let wasOnTheirWay = (posting.now()?.onTheirWay ?? 0) > 0;
   let failedBefore = posting.now()?.failed ?? 0;

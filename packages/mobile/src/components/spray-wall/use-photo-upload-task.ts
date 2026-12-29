@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { photoUploadTask, type PhotoUpload } from '../../lib/long-tasks/adapters/spray-photo-upload';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { useScreenTask } from '../../lib/long-tasks/use-screen-task';
 import type { AddWallState } from './add-wall-machine';
 
@@ -26,7 +25,7 @@ export function usePhotoUploadTask(state: Uploading, resetOfWallUuid: string | n
   const now = uploadNow(state);
   const [isOver, setIsOver] = useState(false);
   useEffect(() => {
-    if (now !== 'sent' || !isLongTasksOn()) {
+    if (now !== 'sent') {
       return;
     }
     const timer = setTimeout(() => setIsOver(true), SENT_SHOWS_MS);

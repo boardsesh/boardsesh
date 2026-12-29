@@ -13,7 +13,6 @@ import { fetchSprayImportProgress, SPRAY_IMPORT_PROGRESS_POLL_MS } from '../spra
 import { SPRAY_DETECTION_QUERY_KEY, SPRAY_IMPORT_PROGRESS_QUERY_KEY } from '../spray/spray-detection-query-keys';
 import { fetchUserDataExport, USER_DATA_EXPORT_POLL_MS } from '../user-data-export-status';
 import { useTask, useTaskIds } from './hooks';
-import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks } from './registry';
 
 /** How often to ask about a job that nothing changed about for `SLOW_AFTER_MS`, or when the last question failed. */
@@ -163,9 +162,8 @@ function JobPolls() {
 
 /**
  * Follows the jobs on the server once their screens are closed, so that a row moves on and a finished export is told
- * about. MoonBoard's copy has a poller of its own (`MoonBoardImportStatusPoller`). With `long-tasks` off this asks for
- * nothing, and those jobs are followed by their screens alone.
+ * about. MoonBoard's copy has a poller of its own (`MoonBoardImportStatusPoller`).
  */
 export function ServerJobsPoller() {
-  return isLongTasksOn() ? <JobPolls /> : null;
+  return <JobPolls />;
 }

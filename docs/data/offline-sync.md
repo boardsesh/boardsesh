@@ -527,10 +527,10 @@ A **background hold** (`packages/shared/offline-sync/src/mutation-queue/backgrou
 that may. Mobile sets it with `holdDownloadsInBackground(boards)` and ends it with `releaseBackgroundHold()`
 (`packages/mobile/src/offline/background-hold.ts`).
 
-**One caller sets it:** `packages/mobile/src/lib/long-tasks/background/download-hold.ts`, and only with the
-`long-tasks` flag on. The boards it holds are the downloads on the system's card, for as long as that card is there
+**One caller sets it:** `packages/mobile/src/lib/long-tasks/background/download-hold.ts`, and nothing else does.
+The boards it holds are the downloads on the system's card, for as long as that card is there
 and the app is away. [Long-running tasks](../mobile/long-running-tasks.md#board-downloads-and-the-syncs-hold) lists
-every way in and out. With the flag off, or on a phone without such a card (before iOS 26 and before Android 14),
+every way in and out. On a phone without such a card (before iOS 26 and before Android 14),
 every download pauses in the background.
 
 **Who may set one.** Only a download a person started, and only while the system task that keeps the process
@@ -627,8 +627,8 @@ iOS people who started one had it cut off by the phone locking (`aborted-backgro
 took 493 s against 44.5 s for a clean run. So the app holds the screen on while a download a person started is
 running. `expo-keep-awake` was already in the binary; this is JavaScript only.
 
-`OfflineDownloadKeepAwake` (`packages/mobile/src/components/offline-download-keep-awake.tsx`) is mounted at the
-root beside `OfflineSyncBridge`. It renders nothing and calls `useKeepAwakeWhile(active, 'offline-download')`.
+`KeepTasksAwake` (`packages/mobile/src/lib/long-tasks/keep-awake/`) is mounted in
+`QueueRuntimes`. It renders nothing and, for a board download, calls `useKeepAwakeWhile(active, 'offline-download')`.
 `active` is one boolean from `packages/mobile/src/offline/download-keep-awake-store.ts`, and the component
 re-renders only when it flips. All four of these have to hold (`shouldKeepScreenAwake` in
 `download-keep-awake.ts`):

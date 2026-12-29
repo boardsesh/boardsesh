@@ -10,7 +10,6 @@ vi.mock('react-i18next', () => {
   const t = (key: string, params?: { label: string; count: number }) => `${key}|${params?.label}|${params?.count}`;
   return { useTranslation: () => ({ t }) };
 });
-vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => true }));
 
 import { longTasks } from '../registry';
 import { useHomeTabStatus } from '../use-home-tab-status';

@@ -4,10 +4,9 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { ctrl, api } = vi.hoisted(() => ({
-  ctrl: { longTasks: true, imports: true, generation: 1 },
+  ctrl: { imports: true, generation: 1 },
   api: { exports: vi.fn(), spray: vi.fn(), imports: vi.fn() },
 }));
-vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => ctrl.longTasks }));
 vi.mock('../../logbook-import/logbook-import-flag', () => ({
   useLogbookImportOnboardingEnabled: () => ctrl.imports,
 }));
@@ -180,15 +179,5 @@ describe('following jobs on the server with their screens closed', () => {
     act(() => longTasks.forgetAccounts());
     await wait(60_000);
     expect(api.exports).not.toHaveBeenCalled();
-  });
-
-  it('asks nothing at all with long tasks off', async () => {
-    ctrl.longTasks = false;
-    render(app());
-    hear(EXPORT_KEY, exportThatIs('generating'));
-    hear(DETECTION_KEY, detectionThatIs('running'));
-    hear(IMPORTS_KEY, [importThatIs('kilter', 'COPYING')]);
-    await wait(10 * 60_000);
-    expect([api.exports, api.spray, api.imports].flatMap(({ mock }) => mock.calls)).toEqual([]);
   });
 });

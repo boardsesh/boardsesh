@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The copy for Instagram as a long-running task. Without the `long-tasks` flag it is in instagram-screen.test.tsx.
+// The copy for Instagram as a long-running task.
 import { app, closed, open, share } from './instagram-screen-harness';
 import { add, hasButton, inBar, onVideo, says } from './editor-harness';
 import { act, screen } from '@testing-library/react';
@@ -7,8 +7,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { longTasks } from '../../../lib/long-tasks/registry';
 import { native, pressBack } from '../../video-post/__tests__/fake-native';
 
-const flag = vi.hoisted(() => ({ isOn: true }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
 
 type Drawn = Awaited<ReturnType<typeof app.draw>>;
@@ -23,16 +21,8 @@ const row = () => longTasks.ids().map((id) => longTasks.get(id))[0];
 const tell = (fraction: number) => act(() => app.drawn.at(-1)?.onProgress?.(fraction));
 
 beforeEach(() => {
-  flag.isOn = true;
   native.said.length = 0;
   longTasks.setOwner('alex');
-});
-
-it('stays in the editor with the flag off, and has no row', async () => {
-  flag.isOn = false;
-  await start();
-  expect(screen.queryByTestId('reel-making')).toBeTruthy();
-  expect(longTasks.ids()).toEqual([]);
 });
 
 it('is a page with the video on it, one number, the sentence, and Cancel as the only way out', async () => {

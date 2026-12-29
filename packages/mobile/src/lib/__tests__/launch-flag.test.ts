@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createLaunchFlag } from '../long-tasks-flag';
+import { createLaunchFlag } from '../launch-flag';
 
 function phone() {
   const kept = new Map<string, boolean>();

@@ -28,7 +28,6 @@ import {
 import { downloadWork } from '../../background-work/shared-work';
 import { getConnectivitySnapshot, subscribeConnectivity } from '../../connectivity/connectivity-store';
 import { halts } from '../background/halts';
-import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks, type LongTasks } from '../registry';
 import {
   DOWNLOAD_KIND,
@@ -99,10 +98,10 @@ const theApp = (): BoardDownloadIO => ({
     if (isWaitingForForeground(scopeKey)) {
       return { is: 'waiting', reason: 'app-open' };
     }
-    return isLongTasksOn() && isAppAway() && !isKeptRunning() ? haltedState(halts.of(DOWNLOAD_KIND) ?? 'system') : null;
+    return isAppAway() && !isKeptRunning() ? haltedState(halts.of(DOWNLOAD_KIND) ?? 'system') : null;
   },
   subscribe: [
-    (listener) => (isLongTasksOn() ? subscribeDownloadTicks : subscribeDownloadActivity)(listener),
+    subscribeDownloadTicks,
     // The sync lets go of a board by itself when its next step needs the app in front.
     onTeardown,
     subscribeWaitingForWifi,

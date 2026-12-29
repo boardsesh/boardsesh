@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useTaskWords } from '../../../components/task-progress/task-words';
 import { dismissEndedTaskNotice, maySayNotices, showEndedTaskNotice } from '../../../notifications/ended-task-notice';
 import { cardKinds } from '../background/card-kinds';
-import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
 import { createEndedNotices } from './ended-notices';
 import { followNoticePermission } from './notice-permission';
@@ -13,7 +12,7 @@ import { watchEndedTasks } from './watch-ended-tasks';
 
 /**
  * Tells a climber who is away how a task ended, for every kind without a message of its own (`notifyOnDone`). Mounted
- * once. Only in a launch with the `long-tasks` flag on, and it never asks for permission: `TellMeRow` does.
+ * once. It never asks for permission: `TellMeRow` does.
  */
 export function EndedTaskNotices() {
   const { t } = useTranslation('common');
@@ -21,9 +20,6 @@ export function EndedTaskNotices() {
   const latest = useRef({ t, words });
   latest.current = { t, words };
   useEffect(() => {
-    if (!isLongTasksOn()) {
-      return;
-    }
     const permission = followNoticePermission(maySayNotices, (listener) => {
       const subscription = AppState.addEventListener('change', listener);
       return () => subscription.remove();

@@ -78,7 +78,7 @@ function Turns({ suggestions, added = NOT_YET, error, onReady, onError }: TurnsP
   );
 }
 
-/** The page with the `long-tasks` flag on: a video that is looked through, or its clips on their way. */
+/** The page: a video that is looked through, or its clips on their way. */
 function Wait({ added, onReady, onError }: StoryRenderControls & { added?: number }) {
   const { t } = useTranslation('common');
   const photos = useStoryPhotos(onError);

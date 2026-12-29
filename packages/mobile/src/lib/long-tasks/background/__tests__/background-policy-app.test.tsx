@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-// One launch has one card policy: the old one of each engine, or the one for every task. Everything here is the app's
-// own code, down to the native module.
+// The policy as the app mounts it. Everything here is the app's own code, down to the native module.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PostingNow } from '../../../video-post/posting-now';
 import type { fakeNativeWork } from '../../../background-work/__tests__/fake-native-work';
 
-const flag = vi.hoisted(() => ({ isOn: false }));
 const phone = vi.hoisted(() => ({
   os: 'ios',
   currentState: 'active',
@@ -31,8 +29,6 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
-vi.mock('../../long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../../../../../modules/background-work/src/index', async () => {
   const { fakeNativeWork: create } = await import('../../../background-work/__tests__/fake-native-work');
   const work = create();
@@ -56,8 +52,6 @@ vi.mock('../../../../notifications/posted-video-notice', () => ({ showPostedNoti
 vi.mock('../../../../notifications/download-done-notice', () => ({ showDownloadDoneNotice: vi.fn() }));
 vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 
-import { KeepScanRunning } from '../../../../components/attempts/KeepScanRunning';
-import { KeepPostsRunning } from '../../../../components/video-post/KeepPostsRunning';
 import { scanRun } from '../../../attempts/scan-run';
 import { sharedWork } from '../../../background-work/shared-work';
 import { climberAsked } from '../../../video-post/climber-asked';
@@ -78,16 +72,9 @@ const go = async (state: string) => {
 };
 
 /** The app opens, and they tap Post. */
-async function post(isOn: boolean, os = 'ios') {
-  flag.isOn = isOn;
+async function post(os = 'ios') {
   phone.os = os;
-  render(
-    <>
-      <BackgroundPolicy />
-      <KeepPostsRunning />
-      <KeepScanRunning />
-    </>,
-  );
+  render(<BackgroundPolicy />);
   posting.now = run({ percent: 40 }) satisfies PostingNow;
   longTasks.upsert(task('a', { title: { namespace: 'video', key: 'postingNow.title' }, canPause: os === 'android' }), {
     pause: () => {},
@@ -110,38 +97,9 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('with the flag off', () => {
-  it('has the cards of before, merged as before', async () => {
-    await post(false);
-    expect(asked()).toEqual(['postingNow.cardTitle']);
-    const check = scanRun.begin({ checked: 1, total: 4 });
-    await settle();
-    expect(system.native.update.mock.lastCall?.[0]).toMatchObject({
-      title: 'postingNow.cardTitle',
-      subtitle: 'postingNow.cardLine · bulk.cardLine',
-      action: null,
-    });
-    scanRun.end(check, { finished: false, checked: 1, likely: 0 });
-    expect(describeWith).not.toHaveBeenCalled();
-  });
-
-  it.each(['network', 'heat', 'system'] as const)('halts and pauses nothing after a stop for %s', async (reason) => {
-    await post(false, 'android');
-    await go('background');
-    system.expiring(reason);
-    expect(postingPhone()).toMatchObject({ isKeptRunning: false, halt: null });
-    system.expired(reason);
-    await settle();
-    expect(postingPhone()).toMatchObject({ isKeptRunning: false, halt: null, canPause: false, isPaused: false });
-    expect(halts.of('video-post')).toBeNull();
-    system.tap('pause');
-    expect(postingPhone().isPaused).toBe(false);
-  });
-});
-
-describe('with the flag on', () => {
+describe('the background policy in the app', () => {
   it('has one card that says what the registry does, and no other', async () => {
-    await post(true);
+    await post();
     expect(asked()).toEqual(['postingNow.title']);
     expect(describeWith).toHaveBeenCalledOnce();
     cleanup();
@@ -149,7 +107,7 @@ describe('with the flag on', () => {
   });
 
   it('halts the row for the reason that Android gives', async () => {
-    await post(true, 'android');
+    await post('android');
     expect(system.native.begin.mock.lastCall?.[0].action?.label).toBe('mobile.longTasks.actions.pause.posting');
     expect(postingPhone()).toMatchObject({ halt: null, canPause: true });
     await go('background');
@@ -162,7 +120,7 @@ describe('with the flag on', () => {
   });
 
   it('has a check of endings on an iPhone only', async () => {
-    await post(true, 'android');
+    await post('android');
     const check = scanRun.begin({ checked: 1, total: 4 });
     longTasks.upsert(task('s', { kind: 'ending-scan' }));
     await settle();

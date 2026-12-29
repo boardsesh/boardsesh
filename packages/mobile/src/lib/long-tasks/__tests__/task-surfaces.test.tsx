@@ -10,7 +10,6 @@ vi.mock('react-native-mmkv', () => ({
 vi.mock('react-native', () => ({ AppState: { currentState: 'active' } }));
 vi.mock('expo-router', () => ({ router: { push } }));
 vi.mock('../../haptics', () => ({ hapticSuccess: vi.fn() }));
-vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => true }));
 
 import { longTasks } from '../registry';
 import { clearFinishedTasks, taskOpenTarget, useTaskListItems } from '../task-surfaces';

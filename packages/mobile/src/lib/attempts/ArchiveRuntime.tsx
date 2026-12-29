@@ -1,31 +1,19 @@
 import { AppState } from 'react-native';
 import { useEffect, useSyncExternalStore } from 'react';
-import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useAuth } from '../../providers/auth-provider';
 import {
   captureAuthCredentialGeneration,
   isAuthCredentialGenerationCurrent,
   subscribeAuthCredentialGenerationChanges,
 } from '../auth-store';
-import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
-import { useIsCloudMoving } from './use-cloud-downloads';
 
 let closing = Promise.resolve();
-
-/**
- * iOS stops the app with the screen, and the videos with it. Wherever they are in the app. With the `long-tasks` flag
- * on `KeepTasksAwake` does this.
- */
-function AwakeForCloud({ archive }: { archive: Archive }) {
-  useKeepAwakeWhile(useIsCloudMoving(archive), 'icloud-videos');
-  return null;
-}
 
 /** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
@@ -141,5 +129,5 @@ export function ArchiveRuntime() {
       }
     };
   }, [archive]);
-  return archive && !isLongTasksOn() ? <AwakeForCloud archive={archive} /> : null;
+  return null;
 }

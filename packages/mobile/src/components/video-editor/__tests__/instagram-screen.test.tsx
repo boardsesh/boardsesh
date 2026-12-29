@@ -4,9 +4,11 @@
 import { app, closed, kept, makes, open, openedThere, share, source, target } from './instagram-screen-harness';
 import { add, button, choose, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { stickersOf } from '@boardsesh/video-edit';
 import { native, pressBack } from '../../video-post/__tests__/fake-native';
+
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ TRACK_CLOSES_MS: 0, letTrackClose: async () => {} }));
 
 const send = (tries: number) => ({
   climb_uuid: 'abc',

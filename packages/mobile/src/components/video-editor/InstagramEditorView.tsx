@@ -4,9 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import { cardOf, drawnLength, MOST_STICKERS, SHORTEST_MS, stickersOf, type VideoTrim } from '@boardsesh/video-edit';
-import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
-import { announceQueued } from '../../lib/announce-queued';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { isTooLongForReels } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { ChromeIconButton } from '../ChromeIconButton';
@@ -15,7 +12,6 @@ import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
-import { STRIP_HEIGHT } from '../video-compare/StripStills';
 import type { EditPlayback } from '../video-post/edit-playback';
 import { useSavedTrimNote } from '../video-post/SavedTrimNote';
 import { usePageTop } from '../video-post/use-page-top';
@@ -142,7 +138,6 @@ export function InstagramEditorView({
   const trimNote = useSavedTrimNote(savedTrim, edit.trim);
   const said = problem ?? sharing.note;
   const { isSharing, percent } = sharing;
-  const hasPage = percent !== null && isLongTasksOn();
   const stage = (
     <EditorStage
       edit={edit}
@@ -155,13 +150,13 @@ export function InstagramEditorView({
       video={video}
       notice={notice}
       onPlay={playback.toggle}
-      hasProgress={!hasPage}
+      hasProgress={percent === null}
       onStickerShown={onStickerShown}
       onStickerFailed={onStickerFailed}
     />
   );
   // From in here, so whatever they were doing is still there after a Cancel.
-  if (hasPage) {
+  if (percent !== null) {
     return (
       <ReelExportPage percent={percent} isMade={sharing.isMade ?? false} onCancel={onCancel}>
         {stage}
@@ -239,17 +234,13 @@ export function InstagramEditorView({
               {said}
             </CompareText>
           ) : null}
-          {percent === null ? (
-            <InstagramRow
-              edit={edit}
-              tools={tools}
-              canOpen={canOpen}
-              onAdd={() => setAdding(true)}
-              onTrimCrop={onTrimCrop}
-            />
-          ) : (
-            <MakingRow percent={percent} />
-          )}
+          <InstagramRow
+            edit={edit}
+            tools={tools}
+            canOpen={canOpen}
+            onAdd={() => setAdding(true)}
+            onTrimCrop={onTrimCrop}
+          />
         </ReadableColumn>
       </View>
       {words ? <TextEntry words={words} onCancel={stopWriting} onDone={tools.finishWriting} /> : null}
@@ -284,21 +275,6 @@ export function InstagramEditorView({
   );
 }
 
-/** In place of the row, so the video keeps its size. The work stops when the phone locks, so the screen stays on. */
-function MakingRow({ percent }: { percent: number }) {
-  const { t } = useTranslation('video');
-  useKeepAwakeWhile(true, 'reel');
-  const spoken = t('sent.makingSpoken');
-  useEffect(() => announceQueued(spoken), [spoken]);
-  return (
-    <View style={styles.making} testID="reel-making">
-      <CompareText variant="subheadline" numeric color={storyColors.label} style={styles.said}>
-        {t('sent.making', { percent })}
-      </CompareText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
   column: { flex: 1, gap: spacing[1], paddingHorizontal: spacing[2] },
@@ -313,6 +289,5 @@ const styles = StyleSheet.create({
   position: { flexShrink: 1 },
   skip: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, marginTop: spacing[1] },
-  making: { height: STRIP_HEIGHT, justifyContent: 'center' },
   said: { textAlign: 'center' },
 });

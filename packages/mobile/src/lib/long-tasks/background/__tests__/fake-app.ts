@@ -41,7 +41,6 @@ export async function fakeApp({
     now: Date.now,
     schedule: () => () => {},
     storage: fakePhone().storage(),
-    maySave: () => false,
   });
   tasks.setOwner('alex');
   const app = { state: 'active', changed: signal() };

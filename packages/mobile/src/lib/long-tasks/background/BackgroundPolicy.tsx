@@ -15,7 +15,6 @@ import {
 import { showScanDoneNotice } from '../../../notifications/scan-done-notice';
 import { downloadWork, sharedWork } from '../../background-work/shared-work';
 import { downloadNoticeWords } from '../adapters/board-download-words';
-import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
 import { cardKinds } from './card-kinds';
 import { boardDownloadKind } from './board-download-kind';
@@ -37,7 +36,7 @@ const phoneApp: AppInFront = {
 
 /**
  * Keeps the app running in the background for every long-running task the climber started, with one card for all of
- * them. Only in a launch with the `long-tasks` flag on: otherwise `KeepPostsRunning` and `KeepScanRunning` do it.
+ * them.
  */
 export function BackgroundPolicy() {
   const { t } = useTranslation(['video', 'common', 'boards']);
@@ -45,9 +44,6 @@ export function BackgroundPolicy() {
   const say = useRef({ t, tCommon });
   say.current = { t, tCommon };
   useEffect(() => {
-    if (!isLongTasksOn()) {
-      return;
-    }
     const posts = videoPostKind((notice) =>
       showPostedNotice(notice, (shown) => postedNoticeWords(say.current.t, shown)),
     );

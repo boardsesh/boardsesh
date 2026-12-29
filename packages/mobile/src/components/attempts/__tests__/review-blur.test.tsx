@@ -9,19 +9,12 @@ import { scanRun } from '../../../lib/attempts/scan-run';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { useVideoReview } from '../use-video-review';
 
-const flag = vi.hoisted(() => ({ isOn: false }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
-
 afterEach(() => {
   cleanup();
   endingScan.forget();
 });
 
-it.each([
-  [false, 'ends'],
-  [true, 'goes on'],
-])('with the long-tasks flag %s, the check %s when another screen covers the review', async (isOn) => {
-  flag.isOn = isOn;
+it('goes on with the check when another screen covers the review', async () => {
   const clips = [{ id: 'one', filmedMs: 1, durationMs: 20_000, outcome: null, project: null } as unknown as ReviewClip];
   matches.mockReturnValue({ matches: new Map(), outcomes: new Map(), logs: new Map(), sends: [], recent: [] });
   reviewEnding.mockReturnValue(new Promise(() => {}));
@@ -39,5 +32,5 @@ it.each([
   act(() => void result.current.endings?.start());
   expect(scanRun.now()).toEqual({ checked: 0, total: 1 });
   rerender(false);
-  expect(scanRun.now() !== null).toBe(isOn);
+  expect(scanRun.now()).not.toBeNull();
 });

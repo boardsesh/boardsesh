@@ -28,10 +28,9 @@ const ONE: PostingNow = {
   waiting: 0,
   percent: 43,
 };
-const row = (name: string, changes: Partial<PostingNow>, more: Partial<ComponentStory> = {}): ComponentStory => ({
+const row = (name: string, changes: Partial<PostingNow>): ComponentStory => ({
   name,
   layout: 'fullscreen',
-  ...more,
   render: () => (
     <StoryPage ground="grouped">
       <PostingRowView posting={{ ...ONE, ...changes }} onOpen={noop} />
@@ -123,12 +122,6 @@ const stories: StoryModule = {
     rowNoSignal: row('Row: no signal', { line: 'signal' }),
     rowFailed: row('Row: one failed', { line: 'failed', total: 0, onTheirWay: 0, failed: 1, percent: null }),
     rowMixed: row('Row: one goes up and one failed', { number: 1, total: 2, onTheirWay: 2, failed: 1 }),
-    tabDot: row('The dot on Profile', {}, { tab: 'profile', profileBadge: 'posting' }),
-    tabDotFailed: row(
-      'The dot on Profile when one failed',
-      { line: 'failed', total: 0, onTheirWay: 0, failed: 1, percent: null },
-      { tab: 'profile', profileBadge: 'failed' },
-    ),
     sheetUploading: sheet('Sheet: one goes up', { stage: UPLOADING, percent: 43 }),
     sheetSeveral: sheet(
       'Sheet: one goes up, one waits, one is made ready',

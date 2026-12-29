@@ -1,8 +1,7 @@
 // The phone keeps the app running with one task at a time (`modules/background-work`). Posting videos and checking
 // how videos end can both want it, so each is a source with a handle of its own here, and the one task covers
 // whatever is at work. Each source still decides by itself when to ask and when it is done
-// (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`, or `long-tasks/background/` for all of them with
-// the `long-tasks` flag on); this only shares the card.
+// (`long-tasks/background/`); this only shares the card.
 //
 // Each source also says whether it transfers something or works on the phone itself (`mode`), and the native side hears
 // what everyone on the card needs together. Android keeps its foreground service while any source is local, and its

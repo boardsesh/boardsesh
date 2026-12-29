@@ -13,7 +13,6 @@ import {
 import { canBeInCloud } from '../../lib/attempts/cloud-video';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
@@ -93,12 +92,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const endings = useEndingScan(
     archive,
     clips,
-    // The check goes on when the climber leaves the review, once there is a list of tasks to see it in.
-    (focused || isLongTasksOn()) &&
-      !splitting &&
-      (place.screen === 'list' || isAlone) &&
-      !inbox.busy &&
-      !isImporting(job),
+    // Not by `focused`: the check goes on when the climber leaves the review, and the list of tasks shows it.
+    !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
     outcomes,
     isLocked,
   );

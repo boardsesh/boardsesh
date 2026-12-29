@@ -10,8 +10,6 @@ const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('react-native-mmkv', () => ({
   createMMKV: () => ({
     getString: (key: string) => disk.get(key),
-    // The `long-tasks` flag: only a launch with it on writes.
-    getBoolean: () => true,
     set: (key: string, saved: string) => void disk.set(key, saved),
     remove: (key: string) => disk.delete(key),
     getAllKeys: () => [...disk.keys()],

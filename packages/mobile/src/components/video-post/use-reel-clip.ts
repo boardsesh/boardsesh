@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import { drawnLength, trimLength, type VideoEdit } from '@boardsesh/video-edit';
 import type { VideoCutResult } from '../../../modules/video-cut/src';
 import { letTrackClose } from '../../lib/long-tasks/let-track-close';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
@@ -133,7 +132,7 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
           copy.release(false);
           throw new Error('The exported video length differs from the edit');
         }
-        if (isSaid && isLongTasksOn() && !signal.aborted) {
+        if (isSaid && !signal.aborted) {
           setMade(true);
           await letTrackClose(signal);
         }

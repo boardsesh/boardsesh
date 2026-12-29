@@ -1,4 +1,4 @@
-import { FIRST_VIDEO_MS, scanFraction } from '../../attempts/keep-scan-running';
+import { FIRST_VIDEO_MS, scanFraction } from '../../attempts/scan-fraction';
 import type { ScanNow } from '../../attempts/scan-run';
 
 type Subscribe = (listener: () => void) => () => void;
@@ -12,7 +12,7 @@ const TICK_MS = 1000;
 
 /**
  * How far the check of how videos end is, also within a video: reading a long one takes half a minute in which the row
- * says nothing new, and iOS may end a card that stands still. It is the estimate of `attempts/keep-scan-running.ts`:
+ * says nothing new, and iOS may end a card that stands still. It is the estimate of `attempts/scan-fraction.ts`:
  * the time on this video against what one took so far, and never as far as the next video. So a check that hangs does
  * come to a stop. The timer only runs while a check is on the card.
  */

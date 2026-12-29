@@ -70,9 +70,9 @@ export const AWAKE: Readonly<Record<TaskKind, AwakeSource | 'its-own' | 'never'>
   'video-import': 'its-own',
   // `use-turn-review`, with that page in front.
   'find-tries': 'its-own',
-  // `SharingPage`, for as long as it is open.
+  // `CompareExportPage`, for as long as it is open.
   'compare-export': 'its-own',
-  // `InstagramEditorView`, for as long as it is open.
+  // `ReelExportPage`, for as long as it is open.
   'reel-export': 'its-own',
   // `wled-installer/native.ts`, while it writes.
   'wled-install': 'its-own',

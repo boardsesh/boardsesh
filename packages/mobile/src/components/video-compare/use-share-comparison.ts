@@ -8,7 +8,6 @@ import type { VideoCutErrorCode } from '../../../modules/video-cut/src';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { letTrackClose } from '../../lib/long-tasks/let-track-close';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { trackVideoImport } from '../../lib/track-video-import';
 import type { Comparison } from '../../lib/video-compare/comparison';
@@ -267,13 +266,11 @@ export function useShareComparison({
         }
         return;
       }
-      if (isLongTasksOn()) {
-        setMaking((last) => last && { ...last, isMade: true });
-        await letTrackClose(stopping.signal);
-        if (stopping.signal.aborted) {
-          over();
-          return;
-        }
+      setMaking((last) => last && { ...last, isMade: true });
+      await letTrackClose(stopping.signal);
+      if (stopping.signal.aborted) {
+        over();
+        return;
       }
       over();
       await handOver(uri, destination);

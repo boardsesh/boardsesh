@@ -16,7 +16,6 @@ import { postingRun } from '../../video-post/use-posting-now';
 import { videoPostActions } from '../../video-post/use-video-posts';
 import { postViews, videoPosts } from '../../video-post/video-posts';
 import { halts } from '../background/halts';
-import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { canRetry, endedRecord, failedPosts, postingRecord, type PostingPhone, type Told } from './video-post-record';
 import { videoWords } from './video-post-words';
@@ -40,7 +39,6 @@ export type VideoPostIO = {
 
 const isKeptRunning = () => postingWork.isOnCard() || postingWork.isBeginning();
 
-/** With the `long-tasks` flag off nothing halts and nothing pauses: the row says what it said before there was a policy. */
 export const postingPhone = (): PostingPhone => ({
   isKeptRunning: isKeptRunning(),
   cutGoesOn: cutGoesOnAway(),
@@ -48,10 +46,9 @@ export const postingPhone = (): PostingPhone => ({
   cutDone: cutDone(),
   isIos: Platform.OS === 'ios',
   // Never asked, or told no, is up to the system too.
-  halt:
-    isLongTasksOn() && AppState.currentState === 'background' && !isKeptRunning() ? (halts.of(KIND) ?? 'system') : null,
+  halt: AppState.currentState === 'background' && !isKeptRunning() ? (halts.of(KIND) ?? 'system') : null,
   // iOS sends what it has on its own, so a pause there would not be one.
-  canPause: Platform.OS === 'android' && isLongTasksOn(),
+  canPause: Platform.OS === 'android',
   isPaused: postingPause.isOn(),
   isMakingCopy: isCutting(),
   goesOnAlone: allGoOnAlone(videoPosts.getState().posts, videoPosts.getState()),

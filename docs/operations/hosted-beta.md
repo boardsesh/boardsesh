@@ -649,7 +649,7 @@ screen below adds to it.
     cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
     The check, like posting, waits up to three seconds for its notification to reach the phone before it lets go.
     Cancel in the card stops both: neither asks again until the climber is back in the app.
-  - **With the `long-tasks` flag on** one policy does all this for every long-running task, by the same rules. The card
+  - One policy (`long-tasks/background/`) does all this for every long-running task, by the same rules. The card
     then names the task that started last and counts the others ("Posting 3 videos and 1 more"), and on Android it has a
     Pause button for posting. See [long-running tasks](../mobile/long-running-tasks.md#in-the-background).
   - Below iOS 26, for posting below Android 14, and in a browser, the module says no and nothing above changes.
@@ -700,7 +700,7 @@ screen below adds to it.
   - **What other work can use.** The module also takes one button for the notification, Pause or Stop. A tap only
     calls `onAction`: the app decides what to do, and the job goes on until it does. Notices about work that ended
     have a channel of their own, `DONE_CHANNEL_ID`, which exists after `ensureDoneChannel(name)`. Nothing uses
-    that channel yet; the button only with the `long-tasks` flag on.
+    that channel yet.
   - **No network, no job.** For posting, the system requires a network for this kind of job, so offline it never starts: the
     app hears no within five seconds and the cut waits for the app as before, with "Keep Boardsesh open." in Your
     videos. Losing the signal mid-cut stops the job (`onStopJob`): its notification goes, the row says "Keep

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// Finding the tries in one long video as a long-running task. Without the `long-tasks` flag it is in
-// review-turns.test.tsx, where the editor is as well.
+// Finding the tries in one long video as a long-running task.
+// The editor is in review-turns.test.tsx.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentProps, type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => true }));
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('react-native', async () => ({
   ...(await import('../../video-post/__tests__/fake-native')).reactNative,
 }));

@@ -45,7 +45,6 @@ function openApp() {
     now: Date.now,
     schedule: () => () => {},
     storage: fakePhone().storage(),
-    maySave: () => false,
   });
   tasks.setOwner('alex');
   const asked = new Set<() => void>();

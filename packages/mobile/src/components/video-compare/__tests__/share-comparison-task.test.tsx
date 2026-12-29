@@ -12,7 +12,6 @@ import type { ShareTools } from '../make-shared-video';
 import type { TryStills } from '../try-stills';
 
 const { app } = vi.hoisted(() => ({ app: { isOn: true } }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => app.isOn }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: () => {} }));
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
@@ -95,7 +94,6 @@ const makeIt = async (result: Shown) => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  app.isOn = true;
   saveVideo.mockClear();
   composePair.mockClear();
   stills.mockReset().mockResolvedValue({ a: { uri: 'a.jpg' } });
@@ -146,13 +144,4 @@ it('hands nothing over after a Cancel in that moment', async () => {
   act(() => result.current.stop());
   await act(() => vi.advanceTimersByTimeAsync(TRACK_CLOSES_MS));
   expect([result.current.making, saveVideo.mock.calls.length]).toEqual([null, 0]);
-});
-
-it('waits for nothing at the end with the flag off', async () => {
-  app.isOn = false;
-  const result = show();
-  await tapPhotos(result);
-  expect(result.current.making).not.toBeNull();
-  await makeIt(result);
-  expect([result.current.making, saveVideo.mock.calls.length]).toEqual([null, 1]);
 });

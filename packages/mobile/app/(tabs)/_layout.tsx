@@ -26,10 +26,8 @@ import { getAppEntryTab } from '../../src/lib/app-entry-route';
 import { useBluetoothConnectedStatus } from '../../src/lib/ble/bluetooth-status-store';
 import { useActiveBoard } from '../../src/lib/graphql/use-active-board';
 import { usePendingBoardSyncPoll } from '../../src/lib/integrations/use-pending-board-sync-poll';
-import { isLongTasksOn } from '../../src/lib/long-tasks/long-tasks-flag';
 import { useHomeTabStatus } from '../../src/lib/long-tasks/use-home-tab-status';
 import { isAccessoryHiddenRoute } from '../../src/lib/route-segments';
-import { usePostingState } from '../../src/lib/video-post/use-posting-now';
 import { useWallDisplayOpen } from '../../src/lib/wall-display-presence';
 import { useBoardPresenceControls } from '../../src/providers/board-presence-provider';
 import { useQueueSessionId } from '../../src/providers/queue-provider';
@@ -105,10 +103,6 @@ export default function TabLayout() {
   );
   const hasLiveSession = sessionId !== null;
   const showRecordBadge = isBluetoothConnected || hasLiveSession;
-  // One word, so a percent of an upload never draws the tabs again.
-  const postingState = usePostingState();
-  // With long tasks on, the Home tab reports posting: two tabs would say the same thing.
-  const profileBadge = isLongTasksOn() ? null : postingState;
   const homeTab = useHomeTabStatus(t('mobile.nav.home'));
   // Keep blurred tabs' native (Fabric) trees resident on Android so a tab switch is a
   // re-attach, not a createNode/completeRoot rebuild (#3153). Android-only: an iPhone
@@ -232,7 +226,6 @@ export default function TabLayout() {
           deviceLayout={deviceLayout}
           showRecordBadge={showRecordBadge}
           hasLiveSession={hasLiveSession}
-          profileBadge={profileBadge}
           homeTab={homeTab}
           tabBarMinimizeBehavior={tabBarMinimizeBehavior}
           accessoryNativeProps={accessoryNativeProps}

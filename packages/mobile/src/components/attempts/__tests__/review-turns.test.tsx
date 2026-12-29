@@ -17,6 +17,8 @@ const phone = vi.hoisted(() => ({
   at: vi.fn(() => 8.5),
 }));
 type Wrapper = { children?: ReactNode };
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ letTrackClose: async () => {} }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
   View: ({ children }: Wrapper) => <div>{children}</div>,
@@ -46,6 +48,14 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../lib/attempts/read-ending', () => ({ readTurns: vi.fn() }));
 vi.mock('../../../lib/attempts/copy-turns', () => ({ copyTurns: vi.fn() }));
+vi.mock('../FindTriesPage', () => ({
+  default: ({ heading, onCancel }: { heading: string; onCancel: () => void }) => (
+    <>
+      <div>{heading}</div>
+      <button onClick={onCancel}>stop</button>
+    </>
+  ),
+}));
 vi.mock('../../Text', () => ({ Text: ({ children }: Wrapper) => <span>{children}</span> }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => (
@@ -338,11 +348,11 @@ describe('check and split a shared recording', () => {
     await waitFor(() => expect(button('split').disabled).toBe(false));
   });
 
-  it('stops a scan on exit and never copies anything by default', () => {
+  it('stops a scan on exit and never copies anything by default', async () => {
     scan.mockReturnValueOnce(new Promise<never>(() => {}));
     const { unmount } = render(<ReviewTurns {...props} />);
     const signal = scan.mock.calls[0][2];
-    tap('stop');
+    fireEvent.click(await screen.findByRole('button', { name: 'stop' }));
     expect(signal.aborted).toBe(true);
     expect(props.back).toHaveBeenCalledOnce();
     unmount();
@@ -356,7 +366,7 @@ describe('check and split a shared recording', () => {
     await open();
     tap('select');
     tap('copy 1');
-    expect(screen.getByText('turns.copying 1 1')).toBeDefined();
+    expect(await screen.findByText('longTasks.addingClips')).toBeDefined();
     await act(async () => phone.change('background'));
     expect(copy.mock.calls[0][3].aborted).toBe(true);
     expect(props.onReview).not.toHaveBeenCalled();

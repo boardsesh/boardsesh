@@ -5,12 +5,10 @@ import type { TaskRecord } from '@boardsesh/long-tasks';
 import { AppState } from 'react-native';
 import { track } from '../analytics';
 import { observeTask, type TaskRun } from './ended-task-event';
-import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks, type LongTasks } from './registry';
 
 export type EndedTasksIO = {
   tasks: Pick<LongTasks, 'get' | 'ids' | 'subscribeIds' | 'subscribeTask'>;
-  isOn: () => boolean;
   isAway: () => boolean;
   /** Told when the app goes to the background. */
   onAway: (listener: () => void) => () => void;
@@ -20,7 +18,6 @@ export type EndedTasksIO = {
 
 const theApp = (): EndedTasksIO => ({
   tasks: longTasks,
-  isOn: isLongTasksOn,
   isAway: () => AppState.currentState === 'background',
   onAway: (listener) => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -37,9 +34,6 @@ const theApp = (): EndedTasksIO => ({
 type Followed = { record: TaskRecord | undefined; run: TaskRun | null; leave: () => void };
 
 export function watchEndedTasks(io: EndedTasksIO = theApp()): () => void {
-  if (!io.isOn()) {
-    return () => {};
-  }
   const { tasks } = io;
   const followed = new Map<string, Followed>();
 

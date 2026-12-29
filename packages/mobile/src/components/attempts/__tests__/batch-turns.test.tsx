@@ -8,9 +8,6 @@ import { phone as photosPhone } from '../../../lib/attempts/__tests__/ending-pho
 import { longTasks } from '../../../lib/long-tasks/registry';
 import { useVideoReview } from '../use-video-review';
 
-const flag = vi.hoisted(() => ({ isOn: false }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
-
 const clip = (id: string, patch?: Partial<ReviewClip>): ReviewClip => ({
   id,
   durationMs: 90000,
@@ -370,19 +367,17 @@ it('rejects a stale source and closes an editor after an edit', async () => {
   expect(result.current.batchTurns).toMatchObject({ pending: 2, found: 0 });
 });
 
-it.each([true, false])('has a row while it looks, which stops it, with the flag at %s', async (isOn) => {
-  flag.isOn = isOn;
+it('has a row while it looks, which stops it', async () => {
   longTasks.setOwner('alex');
   const finish = delay();
   const { result } = await review();
   expect(longTasks.ids()).toEqual([]);
   act(() => result.current.batchTurns?.start());
   const row = longTasks.get('find-tries:batch');
-  expect(row?.progress).toEqual(isOn ? { type: 'units', done: 0, total: 2, unit: 'videos' } : undefined);
+  expect(row?.progress).toEqual({ type: 'units', done: 0, total: 2, unit: 'videos' });
   await act(async () => {
     longTasks.actions('find-tries:batch').stop?.();
     finish(empty);
   });
   expect(longTasks.ids()).toEqual([]);
-  flag.isOn = false;
 });

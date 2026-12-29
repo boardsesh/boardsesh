@@ -7,6 +7,8 @@ import { act } from '@testing-library/react';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../../lib/long-tasks/let-track-close', () => ({ TRACK_CLOSES_MS: 0, letTrackClose: async () => {} }));
+
 const privateSend = { isPosted: false, isLent: true };
 async function openFirst() {
   const onNext = vi.fn();

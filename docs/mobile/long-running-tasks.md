@@ -6,9 +6,10 @@ going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
 Posting videos, the check of how videos end, making a board available offline and the work the server does
-([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
-the first three also share [one background policy](#in-the-background), and the screens show the registry's tasks
-([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing.
+([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). The first three also share
+[one background policy](#in-the-background), and the screens show the registry's tasks
+([where tasks show](#where-tasks-show)). With no task in the registry they draw nothing. This is the only way the app
+shows long work and keeps it running.
 
 ## What a task record is
 
@@ -40,8 +41,6 @@ sooner or later say something else.
   `device` for nobody's.
 - It is written when a task becomes failed or stopped, when what such a row says changes (another reason, another
   title), and when it leaves that state or is removed. Never on a tick.
-- Nothing is written in a launch with the flag off. Reading, and forgetting an account, always work. The adapters run
-  either way (`LongTaskAdapters`), and so does the owner, so the rows are in memory with nothing showing them.
 - At most 50 rows per owner, the newest ones, for 7 days.
 - A list of another version, a kind this version doesn't know and a row it can't read are dropped. The other rows stay.
 - A row that comes back has one action, `clear`. An adapter that can do more says so with `adopt`.
@@ -60,7 +59,7 @@ A signed-in climber never sees another account's row. Three things hold that up:
 2. `upsert` refuses a record of any other account. An engine can be a step behind a sign-out.
 3. `clearAccountScopedCaches` calls `forgetAccounts`. It runs at every account boundary: a manual or forced sign-out
    (`runSignedOutCleanup` in `auth-provider.tsx`), an expired session, a change of account and a start with nobody
-   signed in. It works with the flag off too, so an earlier launch leaves nothing behind.
+   signed in.
 
 Nobody's rows stay through all of this. The rules every local read follows are in
 [offline reads](../data/offline-reads.md#the-auth-scoping-contract).
@@ -79,13 +78,12 @@ Views render only: what a row says and which button it has come from pure functi
   the row does nothing and the sheet stays.
 - **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for
   (`homeRow`). The one in Settings also stays for automatic work that needs a look, and for automatic work alone says only
-  "Activity", so the sheet can always be reached (`settingsRow`). Both hide with no task, and with the flag off.
+  "Activity", so the sheet can always be reached (`settingsRow`). Both hide with no task.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
   wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
   the spoken count (it still warns when it fails); Home's row and the sheet show it. A task the climber stopped
-  themselves gets no "!" and no warning on Home, only "1 task stopped". With the flag on, the Profile tab's posting
-  dot is gone.
+  themselves gets no "!" and no warning on Home, only "1 task stopped".
 - **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
   haptic plays when work the climber asked for finishes with the app in front.
 - **Automatic work** (`origin: 'automatic'`) never nags: it isn't counted as running or waiting, draws no ring and no "!" on
@@ -93,17 +91,6 @@ Views render only: what a row says and which button it has come from pure functi
   (`automaticNeedsLookCount`), and shows in the sheet and in the Settings row. In the sheet it comes last in its section.
 
 A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
-
-## The flag
-
-`isLongTasksOn()` is the only way to ask. It reads the kept value at the first question and gives that answer until
-the app starts again, because a run must not change sides half way. `LongTasksRuntime` keeps PostHog's answer for the
-next launch.
-
-As a kill switch it is slow. Turned off in PostHog, a phone hears it in its next launch and goes by it in the one after
-that, so off takes two launches, and a phone that is offline goes on with what it has. The kept answer is per phone, not
-per account: after a sign-out the next climber starts with the last one's answer until a launch of their own has heard
-PostHog. See [feature flags](../operations/feature-flags.md#mobile-flags).
 
 ## Reading it in a component
 
@@ -155,7 +142,7 @@ parts on the server (`allGoOnAlone`). After Stop in Android's task manager, or w
 
 **`ending-scan`** is one row per check. What it found is in memory only, so no row is saved
 (`MEMORY_ONLY_KINDS` in `saved-tasks.ts`). It makes room for the camera and for a cut, a drawn copy or a comparison
-(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check ends with its review.
+(`attempts/scan-rests.ts`) and goes on by itself after that.
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |
@@ -197,7 +184,7 @@ list isn't there then.
   waits until the account in the registry is the one that owns the local database. A stopped row stays while the board
   is off.
 
-The pill in My boards and the spinner on the switch read the same store and look the same with the flag on.
+The pill in My boards and the spinner on the switch read the same store.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 
@@ -326,10 +313,8 @@ Nothing tells about an export, so that one says `when-away`. `server-job-words.t
 
 ## In the background
 
-With the flag on, `BackgroundPolicy` asks the system to keep the app running for the tasks the climber started, with one
-card for all of them. It is in `packages/mobile/src/lib/long-tasks/background/`. With the flag off none of it runs:
-`KeepPostsRunning` and `KeepScanRunning` do what they did before. Each asks `isLongTasksOn()` once, so a launch has one
-or the other. [Hosted beta](../operations/hosted-beta.md#how-the-phone-keeps-an-upload-going) has what each system offers.
+`BackgroundPolicy` asks the system to keep the app running for the tasks the climber started, with one
+card for all of them. It is in `packages/mobile/src/lib/long-tasks/background/`. [Hosted beta](../operations/hosted-beta.md#how-the-phone-keeps-an-upload-going) has what each system offers.
 
 Each kind has one source of its own on the shared card (`background-work/shared-work.ts`) and follows three rules
 (`keep-kind-running.ts`):
@@ -397,7 +382,7 @@ Don't call `holdDownloadsInBackground` from anywhere else. `download-hold.test.t
 the engine's own guard and write queue.
 
 On a bad network one percent can take minutes. So `subscribeDownloadTicks` also tells, every ten seconds, that bytes came
-in. Only the adapter and the kind ask for that, and only with the flag on. The pill and the switch never hear it.
+in. Only the adapter and the kind ask for that. The pill and the switch never hear it.
 
 For the card, a download gives the bar a number where the row has none: it goes on a little with every page and never
 reaches the end. On Android the kind also says how many bytes there are while it downloads (`transfer`), and nothing
@@ -451,7 +436,7 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 ## When a task ends while they are away
 
 `EndedTaskNotices` (`packages/mobile/src/lib/long-tasks/notices/`) posts one message on the phone when a task ends with
-the app in the background. It is mounted once, in `QueueRuntimes`, and does nothing with the flag off. `shouldNotify` in
+the app in the background. It is mounted once, in `QueueRuntimes`. `shouldNotify` in
 `@boardsesh/long-tasks` is the only thing that decides:
 
 - **Away** is how things are when the task ends. Never with the app in front. The answer comes in that same call: iOS can
@@ -516,24 +501,23 @@ app could not keep that promise, for the first limit above.
 
 ## Keeping the screen on
 
-Some work stops when the phone locks. With the flag on, `KeepTasksAwake` (`lib/long-tasks/keep-awake/`) is the one place
-that holds the screen on for tasks. `awake-sources.ts` says per kind what it needs, and a new kind doesn't compile
-without an answer. It holds with the app in front and lets go when the work pauses, stops or ends, in the background and
-when it unmounts. With the flag off each component below does it as before.
+Some work stops when the phone locks. `KeepTasksAwake` (`lib/long-tasks/keep-awake/`) is the one place that holds the
+screen on for tasks. `awake-sources.ts` says per kind what it needs, and a new kind doesn't compile without an answer.
+It holds with the app in front and lets go when the work pauses, stops or ends, in the background and when it unmounts.
 
-| Kind                              | What it needs                                      | With the flag off               |
-| --------------------------------- | -------------------------------------------------- | ------------------------------- |
-| `ending-scan`                     | on while a check runs (tag `ending-scan`)          | `KeepScanRunning`               |
-| `video-post`                      | on while a copy is made, not while it is sent (`video-post`) | `VideoPostRuntime`    |
-| `cloud-download`                  | on while a video comes in (`icloud-videos`)        | `ArchiveRuntime`                |
-| `board-download`                  | on as `offline/download-keep-awake.ts` says: 10 minutes at most, and not after a minute without progress (`offline-download`) | `OfflineDownloadKeepAwake` |
-| `video-import`, `find-tries`      | their page holds it while it is in front (`video-import`, `review-turns`) | the same |
-| `compare-export`, `reel-export`   | their page holds it while it is open (`compare-share`, `reel`) | the same            |
-| `wled-install`                    | the installer holds it while it writes             | the same                        |
-| jobs on the server, `file-logbook-import`, `spray-photo-upload` | nothing, as before   | the same                        |
+| Kind                              | What it needs                                      |
+| --------------------------------- | -------------------------------------------------- |
+| `ending-scan`                     | on while a check runs (tag `ending-scan`)          |
+| `video-post`                      | on while a copy is made, not while it is sent (`video-post`) |
+| `cloud-download`                  | on while a video comes in (`icloud-videos`)        |
+| `board-download`                  | on as `offline/download-keep-awake.ts` says: 10 minutes at most, and not after a minute without progress (`offline-download`) |
+| `video-import`, `find-tries`      | their page holds it while it is in front (`video-import`, `review-turns`) |
+| `compare-export`, `reel-export`   | their page holds it while it is open (`compare-share`, `reel`) |
+| `wled-install`                    | the installer holds it while it writes             |
+| jobs on the server, `file-logbook-import`, `spray-photo-upload` | nothing |
 
-The one difference with the flag on: the first three also let go in the background. The wall display, the play drawer,
-the camera, the rest timer and Bluetooth have tags of their own, and the policy never touches those.
+The wall display, the play drawer, the camera, the rest timer and Bluetooth have tags of their own, and the policy
+never touches those.
 
 ## Waiting for the app to be open
 
@@ -672,7 +656,9 @@ A ledger that makes no sense goes. One that the phone won't open just now stays,
 - Force stop in Android's settings, or Stop in its task manager, does the same. Swiping it away from Recents doesn't.
 - A video that is still being made ready needs the app.
 
-**The flag** counts from the next launch, like `long-tasks`. A post remembers the way it started (`isSentNatively`) and finishes
+**The flag** counts from the next launch (`lib/launch-flag.ts`): the app reads the kept answer once, because a run must
+not change sides half way. `LongTasksRuntime` keeps PostHog's answer for the next launch. As a kill switch it is slow:
+off takes two launches. See [feature flags](../operations/feature-flags.md#mobile-flags). A post remembers the way it started (`isSentNatively`) and finishes
 that way, whatever the flag says by then. In a build without the native side JavaScript finishes it. In a browser there is none
 (`native-uploads.web.ts`).
 
@@ -775,7 +761,6 @@ Some work lives in a hook of the screen that shows it, and stops when the screen
 so the hook says what it is at with `useScreenTask(task | null)` (`lib/long-tasks/use-screen-task.ts`). Its row goes
 when the hook says null or the screen closes. `open` on the row goes back to the screen with `router.dismissTo`, so what
 was opened over it closes and the work goes on. Progress is told at most four times a second, a change of state at once.
-With the flag off the hook does nothing.
 
 | Kind                  | Source                                                         | Id                                    | Actions                                 | Where          |
 | --------------------- | -------------------------------------------------------------- | ------------------------------------- | --------------------------------------- | -------------- |
@@ -804,4 +789,4 @@ only button. A hero that shows a video frame goes in a `PostHogMaskView`. The co
 pictures are read when its players are ready, never at the tap on Share: the video that is made then needs the decoders.
 
 What comes next (the share sheet, Instagram, sorting the clips) would cover a track that never closed. `letTrackClose(signal)`
-waits 450 ms for it, and not at all with the flag off. A Cancel in that moment still counts, so look at the signal after it.
+waits 450 ms for it. A Cancel in that moment still counts, so look at the signal after it.

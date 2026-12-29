@@ -5,8 +5,8 @@ import type { FeatureFlagKey } from '../../providers/feature-flag-catalog';
 import { useFeatureFlag, useFeatureFlagsFresh } from '../../providers/feature-flags-provider';
 import { subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { useFeatureFlagOverrides } from '../feature-flag-overrides';
+import type { LaunchFlag } from '../launch-flag';
 import { nativeUploadFlag } from '../video-post/native-upload-flag';
-import { longTasksFlag, type LaunchFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
 import { useTaskCompletionHaptic } from './use-task-completion-haptic';
@@ -77,12 +77,10 @@ function useTaskOwner(): void {
 }
 
 /**
- * Keeps the flags for the next launch and the registry on the signed-in account. Mounted before the runtimes of the
- * engines. The account is named with `long-tasks` off too, because the adapters always run (`LongTaskAdapters`); nothing is
- * written to the phone then. It also counts how the tasks end, with the flag on.
+ * Keeps the registry on the signed-in account, counts how the tasks end, and keeps the native uploader's flag for the
+ * next launch. Mounted before the runtimes of the engines.
  */
 export function LongTasksRuntime() {
-  useKeepLaunchFlag('long-tasks', longTasksFlag);
   useKeepLaunchFlag('native-video-upload', nativeUploadFlag);
   // Before the owner is named, so no task is there before the watcher is.
   useEffect(() => watchEndedTasks(), []);

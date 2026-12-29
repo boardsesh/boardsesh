@@ -5,11 +5,10 @@ import { failed, fakePhone, launch, NOW, stopped, task } from './task-fixture';
 vi.mock('react-native', () => ({ AppState: { currentState: 'active', addEventListener: vi.fn() } }));
 vi.mock('../../analytics', () => ({ track: vi.fn() }));
 
-function setUp({ isOn = true, phone = fakePhone() } = {}) {
+function setUp({ phone = fakePhone() } = {}) {
   const tasks = launch(phone);
   const app = { isAway: false, goAway: () => {} };
   const send = vi.fn<EndedTasksIO['send']>();
-  const subscribeIds = vi.spyOn(tasks, 'subscribeIds');
   const onAway = vi.fn((listener: () => void) => {
     app.goAway = () => {
       app.isAway = true;
@@ -21,14 +20,13 @@ function setUp({ isOn = true, phone = fakePhone() } = {}) {
   });
   const leave = watchEndedTasks({
     tasks,
-    isOn: () => isOn,
     isAway: () => app.isAway,
     onAway,
     send,
     now: () => NOW,
   });
   const outcomes = () => send.mock.calls.map(([, properties]) => properties.outcome);
-  return { tasks, app, send, leave, outcomes, subscribeIds, onAway };
+  return { tasks, app, send, leave, outcomes };
 }
 
 const done = (id: string) => task(id, { state: { is: 'done' }, endedAt: NOW });
@@ -94,16 +92,6 @@ describe('the watcher of ended tasks', () => {
     tasks.upsert(task('a'));
     leave();
     tasks.upsert(done('a'));
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('does not listen with the flag off', () => {
-    const { tasks, send, subscribeIds, onAway } = setUp({ isOn: false });
-    tasks.setOwner('alex');
-    tasks.upsert(task('a'));
-    tasks.upsert(done('a'));
-    expect(subscribeIds).not.toHaveBeenCalled();
-    expect(onAway).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 });

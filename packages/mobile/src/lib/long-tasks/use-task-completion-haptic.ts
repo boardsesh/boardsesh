@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { hapticSuccess } from '../haptics';
-import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks, type LongTasks } from './registry';
 
 /**
@@ -56,10 +55,5 @@ export function watchTaskCompletions(tasks: LongTasks, isInFront: () => boolean,
 }
 
 export function useTaskCompletionHaptic(): void {
-  useEffect(() => {
-    if (!isLongTasksOn()) {
-      return;
-    }
-    return watchTaskCompletions(longTasks, () => AppState.currentState === 'active', hapticSuccess);
-  }, []);
+  useEffect(() => watchTaskCompletions(longTasks, () => AppState.currentState === 'active', hapticSuccess), []);
 }

@@ -328,13 +328,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'long-tasks',
-    label: 'Long-running tasks',
-    description:
-      'One place for work that takes a while: posting videos, board downloads, imports and exports. Nothing on screen uses it yet. Read once per launch from the value the last launch kept, so a change here or in PostHog counts from the next start: force-quit the app and open it again. A POSITIVE rollout flag: unresolved or off keeps every screen as it is.',
-    defaultEnabled: false,
-  },
-  {
     key: 'native-video-upload',
     label: 'Native video upload',
     description:

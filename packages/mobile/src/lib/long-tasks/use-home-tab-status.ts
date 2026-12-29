@@ -7,7 +7,6 @@ import {
   type HomeTabIndicator,
   type TaskSummary,
 } from '@boardsesh/long-tasks';
-import { isLongTasksOn } from './long-tasks-flag';
 import { longTasks } from './registry';
 
 export type HomeTabStatus = {
@@ -31,7 +30,7 @@ function snapshotOf(summary: TaskSummary): string {
   );
 }
 
-const readSnapshot = () => (isLongTasksOn() ? snapshotOf(longTasks.summary()) : '');
+const readSnapshot = () => snapshotOf(longTasks.summary());
 const silent = () => () => {};
 
 /**
@@ -40,9 +39,8 @@ const silent = () => () => {};
  */
 export function useHomeTabStatus(label: string, enabled = true): HomeTabStatus {
   const { t } = useTranslation('common');
-  const listening = enabled && isLongTasksOn();
-  const read = listening ? readSnapshot : () => '';
-  const snapshot = useSyncExternalStore(listening ? longTasks.subscribeSummary : silent, read, read);
+  const read = enabled ? readSnapshot : () => '';
+  const snapshot = useSyncExternalStore(enabled ? longTasks.subscribeSummary : silent, read, read);
   const [finishing, setFinishing] = useState(false);
   const [previous, setPrevious] = useState(snapshot);
 

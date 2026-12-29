@@ -7,7 +7,6 @@ import {
   type TaskRegistryOptions,
   type Words,
 } from '@boardsesh/long-tasks';
-import { isLongTasksOn } from './long-tasks-flag';
 import { OWNERLESS_KINDS } from './ownerless-kinds';
 import { isKeptState, isSavedTheSame } from './saved-tasks';
 import { createTaskStorage, type TaskStorage } from './task-storage';
@@ -43,8 +42,6 @@ function createSignal() {
 
 export type LongTasksOptions = TaskRegistryOptions & {
   readonly storage: TaskStorage;
-  /** Whether rows may be written to the phone. Reading and forgetting always may. */
-  readonly maySave: () => boolean;
 };
 
 export type LongTasks = Omit<TaskRegistry, 'reset' | 'upsert' | 'actions'> & {
@@ -77,7 +74,7 @@ export type LongTasks = Omit<TaskRegistry, 'reset' | 'upsert' | 'actions'> & {
   readonly forgetAccounts: () => void;
 };
 
-export function createLongTasks({ storage, maySave, ...options }: LongTasksOptions): LongTasks {
+export function createLongTasks({ storage, ...options }: LongTasksOptions): LongTasks {
   const registry = createTaskRegistry(options);
   const actionSignal = createSignal();
   const ownerSignal = createSignal();
@@ -103,9 +100,6 @@ export function createLongTasks({ storage, maySave, ...options }: LongTasksOptio
   };
 
   const save = (savedOwner: string | null) => {
-    if (!maySave()) {
-      return;
-    }
     const records = registry.ids().flatMap((id) => registry.get(id) ?? []);
     storage.write(
       savedOwner,
@@ -227,5 +221,4 @@ export const longTasks: LongTasks = createLongTasks({
     return () => clearTimeout(timer);
   },
   storage: createTaskStorage(Date.now),
-  maySave: isLongTasksOn,
 });

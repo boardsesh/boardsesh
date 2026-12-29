@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { VideoThumbnail } from 'expo-video';
-
-const flag = vi.hoisted(() => ({ isOn: true }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 
 import type { ComparedVideo } from '../../../lib/video-compare/comparison';
 import { applyPlayerTrim } from '../player-trim';
@@ -13,9 +10,6 @@ import { takeTryStills, useTryStills } from '../try-stills';
 const still = (name: string) => ({ name }) as unknown as VideoThumbnail;
 const player = (take: () => Promise<VideoThumbnail[]>) => ({ generateThumbnailsAsync: vi.fn(take) });
 const videos = { a: { seconds: 7 }, b: { seconds: 20 } };
-beforeEach(() => {
-  flag.isOn = true;
-});
 afterEach(cleanup);
 
 it('takes the middle of each try, in the time of its file', async () => {
@@ -43,12 +37,4 @@ it('reads them once, when the players are ready, and never when they are asked f
   rerender({ ready: true });
   expect(await result.current()).toEqual({ a: { name: 'a' } });
   expect(players.a.generateThumbnailsAsync).toHaveBeenCalledOnce();
-});
-
-it('reads nothing with the flag off', () => {
-  flag.isOn = false;
-  const players = { a: player(async () => []), b: player(async () => []) };
-  const { result, rerender } = open(players);
-  rerender({ ready: true });
-  expect([result.current(), players.a.generateThumbnailsAsync.mock.calls.length]).toEqual([undefined, 0]);
 });

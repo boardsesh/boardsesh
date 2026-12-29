@@ -5,7 +5,6 @@ import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { copyTurns } from '../../lib/attempts/copy-turns';
 import { readTurns, type TurnScan } from '../../lib/attempts/read-ending';
 import { letTrackClose } from '../../lib/long-tasks/let-track-close';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { turnKey, type TurnSuggestions } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -104,7 +103,7 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview, sugge
           setProgress({ index: Math.min(completed + 1, parts.length), total: parts.length });
         }
       });
-      if (!controller.signal.aborted && isLongTasksOn()) {
+      if (!controller.signal.aborted) {
         setProgress({ index: parts.length, total: parts.length, isOver: true });
         await letTrackClose(controller.signal);
       }

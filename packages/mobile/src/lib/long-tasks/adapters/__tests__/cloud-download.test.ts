@@ -280,15 +280,4 @@ describe('getting videos from iCloud as a task', () => {
     tasks.setOwner('alex');
     expect(tasks.ids()).toEqual([]);
   });
-
-  it('writes nothing with the flag off, and stops listening', async () => {
-    const disk = fakePhone();
-    const { tasks, only } = connect(launch(disk, 'alex', () => false));
-    downloads.add(['a']);
-    leave();
-    const { id } = only();
-    await breaks('a', 'gone');
-    expect(tasks.get(id)?.state.is).toBe('running');
-    expect(disk.writes).toEqual([]);
-  });
 });

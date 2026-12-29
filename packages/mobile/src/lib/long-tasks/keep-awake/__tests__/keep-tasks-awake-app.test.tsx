@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-// With the flag off each component holds the screen for its own work, as it always did. With it on the policy does, by
-// the same engines and under the same names, and never both.
+// The screen is held for the engines' own work, as the app mounts it.
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const flag = vi.hoisted(() => ({ isOn: false }));
 const phone = vi.hoisted(() => ({ currentState: 'active', listeners: new Set<(state: string) => void>() }));
 const screen = vi.hoisted(() => ({ holds: [] as string[] }));
 const download = vi.hoisted(() => ({ isActive: false, listeners: new Set<() => void>() }));
@@ -37,11 +35,6 @@ vi.mock('expo-keep-awake', () => ({
     screen.holds = screen.holds.filter((held) => held !== tag);
   },
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
-vi.mock('../../../background-work/shared-work', () => ({ scanWork: {} }));
-vi.mock('../../../attempts/keep-scan-running', () => ({ keepScanRunning: vi.fn() }));
-vi.mock('../../../../notifications/scan-done-notice', () => ({ showScanDoneNotice: vi.fn() }));
 vi.mock('../../../../offline/download-keep-awake-store', () => ({
   isDownloadKeepAwakeActive: () => download.isActive,
   subscribeDownloadKeepAwake: listenTo(download.listeners),
@@ -54,22 +47,11 @@ vi.mock('../../../attempts/cloud-downloads', () => ({
   }),
 }));
 
-import { KeepScanRunning } from '../../../../components/attempts/KeepScanRunning';
-import { OfflineDownloadKeepAwake } from '../../../../components/offline-download-keep-awake';
 import { scanRun } from '../../../attempts/scan-run';
 import { whileCutting } from '../../../video-post/cutting';
 import { KeepTasksAwake } from '../KeepTasksAwake';
 
-const open = (isOn: boolean) => {
-  flag.isOn = isOn;
-  return render(
-    <>
-      <KeepTasksAwake />
-      <KeepScanRunning />
-      <OfflineDownloadKeepAwake />
-    </>,
-  );
-};
+const open = () => render(<KeepTasksAwake />);
 const setDownload = (isActive: boolean) =>
   act(() => {
     download.isActive = isActive;
@@ -97,9 +79,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe.each([false, true])('with the flag on: %s', (isOn) => {
+describe('the screen while long tasks run', () => {
   it('holds the screen for a check and a download, each once and each until its end', () => {
-    open(isOn);
+    open();
     expect(screen.holds).toEqual([]);
     const endScan = beginScan();
     setDownload(true);
@@ -111,18 +93,16 @@ describe.each([false, true])('with the flag on: %s', (isOn) => {
   });
 
   it('leaves nothing held when the app closes its screens', () => {
-    const { unmount } = open(isOn);
+    const { unmount } = open();
     const endScan = beginScan();
     setDownload(true);
     unmount();
     expect(screen.holds).toEqual([]);
     endScan();
   });
-});
 
-describe('with the flag on', () => {
   it('lets go in the background, and holds on again after it', () => {
-    open(true);
+    open();
     const endScan = beginScan();
     go('inactive');
     expect(screen.holds).toEqual(['ending-scan']);
@@ -134,7 +114,7 @@ describe('with the flag on', () => {
   });
 
   it('holds on while a copy is made for a post, also one that fails', async () => {
-    open(true);
+    open();
     let fail = () => {};
     const cut = whileCutting(() => new Promise<void>((_resolve, reject) => (fail = () => reject(new Error('full')))));
     expect(screen.holds).toEqual(['video-post']);
@@ -144,7 +124,7 @@ describe('with the flag on', () => {
   });
 
   it('holds on while a video comes from iCloud, and lets go when the account leaves', () => {
-    open(true);
+    open();
     const tell = (listeners: Set<() => void>) => act(() => listeners.forEach((listener) => listener()));
     cloud.archive = {};
     tell(cloud.archiveListeners);

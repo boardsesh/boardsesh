@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
-// What is in place of the videos while one is made of them: today's page with the `long-tasks` flag off, and the page
-// of a long-running task with it on.
+// What is in place of the videos while one is made of them: the page of a long-running task.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { native, resetNative } from '../../video-post/__tests__/fake-native';
 
 const { app } = vi.hoisted(() => ({
-  app: { isOn: true, awake: [] as string[], said: [] as string[], images: [] as object[], stood: 0 },
+  app: { awake: [] as string[], said: [] as string[], images: [] as object[], stood: 0 },
 }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => app.isOn }));
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('./fake-reanimated')).reanimated,
@@ -85,19 +84,11 @@ const numbers = (container: HTMLElement) => container.textContent?.match(/\d+ ?%
 
 beforeEach(() => {
   resetNative();
-  Object.assign(app, { isOn: true, awake: [], said: [], images: [], stood: 0 });
+  Object.assign(app, { awake: [], said: [], images: [], stood: 0 });
   cancel.mockClear();
   longTasks.setOwner('alex');
 });
 afterEach(cleanup);
-
-it('is the page from before with the flag off, and no row', () => {
-  app.isOn = false;
-  const { container } = render(page());
-  expect(container.textContent).toContain('Split · 0:24 · keep Boardsesh open');
-  expect(screen.queryByTestId('tries-hero')).toBeNull();
-  expect([app.stood, app.awake[0], longTasks.ids()]).toEqual([1, 'compare-share', []]);
-});
 
 describe('as a long-running task', () => {
   it('has one number, the sentence, and Cancel in the bar as the only button', () => {

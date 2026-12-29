@@ -65,8 +65,6 @@ it.each<[string, string, string[]]>([
   ['row-no-signal', 'Waiting for signal', []],
   ['row-failed', '1 didn’t go up', []],
   ['row-mixed', '1 didn’t go up', []],
-  ['tab-dot', 'Posting your video', []],
-  ['tab-dot-failed', '1 didn’t go up', []],
   ['sheet-uploading', 'Posting, 43%.', ['Stop posting']],
   ['sheet-several', 'Keep Boardsesh open until it starts posting.', ['Stop posting', 'Stop posting', 'Stop posting']],
   ['sheet-no-log', 'Only you: your log didn’t save', ['Change log']],
@@ -84,4 +82,4 @@ it.each<[string, string, string[]]>([
   expect([onReady.mock.calls.length > 0, onError.mock.calls.length]).toEqual([key.startsWith('sheet'), 0]);
 });
 
-it('has a story for each of them here', () => expect(registry).toHaveLength(19));
+it('has a story for each of them here', () => expect(registry).toHaveLength(17));

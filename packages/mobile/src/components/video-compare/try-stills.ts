@@ -2,7 +2,6 @@ import type { ImageProps } from 'expo-image';
 import type { VideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useRef } from 'react';
 import { SIDES, type Side } from '@boardsesh/video-compare';
-import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { fileTime } from './player-trim';
 
 /** A picture of each try. One that could not be read is left out. */
@@ -38,7 +37,7 @@ export async function takeTryStills(players: Players, videos: Lengths): Promise<
 export function useTryStills(players: Players, videos: Lengths, ready: boolean): () => Promise<TryStills> | undefined {
   const taken = useRef<{ players: Players; stills: Promise<TryStills> } | null>(null);
   useEffect(() => {
-    if (ready && isLongTasksOn() && taken.current?.players !== players) {
+    if (ready && taken.current?.players !== players) {
       taken.current = { players, stills: takeTryStills(players, videos) };
     }
   }, [players, videos, ready]);

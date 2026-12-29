@@ -4,7 +4,6 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { fakeNativeWork } from '../../../background-work/__tests__/fake-native-work';
 
-const flag = vi.hoisted(() => ({ isOn: false }));
 const phone = vi.hoisted(() => ({
   os: 'ios',
   currentState: 'active',
@@ -46,7 +45,6 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'request' }));
 vi.mock('../../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../../offline/turn-off-offline-board', () => ({ turnOffOfflineBoard: vi.fn() }));
-vi.mock('../../long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('../../../../../modules/background-work/src/index', async () => {
   const { fakeNativeWork: create } = await import('../../../background-work/__tests__/fake-native-work');
   const work = create();
@@ -91,8 +89,7 @@ const row = () => longTasks.get(`board-download:${KILTER}`);
 const card = () => system.native.update.mock.lastCall?.[0];
 let leave = () => {};
 
-async function openApp(isOn: boolean, os = 'ios') {
-  flag.isOn = isOn;
+async function openApp(os = 'ios') {
   phone.os = os;
   leave = connectBoardDownloads();
   render(<BackgroundPolicy />);
@@ -152,24 +149,11 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
-describe('with the flag off', () => {
-  it.each(['ios', 'android'])('asks for no card, and the sync stops as it always has (%s)', async (os) => {
-    await openApp(false, os);
-    await turnOn('toggle');
-    await frame({ fraction: 0.4 });
-    await go('background');
-    expect(system.native.begin).not.toHaveBeenCalled();
-    expect([shouldYield(), shouldYield(KILTER)]).toEqual([true, true]);
-    // The pill reads this, and says the same with the flag on.
-    expect(getDownloadActivity()).toMatchObject({ status: 'active', progress: { fraction: 0.4 } });
-  });
-});
-
-it.each([false, true])('draws the pill only for what it shows, also in a long percent (flag %s)', async (isOn) => {
+it('draws the pill only for what it shows, also in a long percent', async () => {
   // Before the app is there: the adapter keeps the clock it starts with.
   const startedAt = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
-  await openApp(isOn);
+  await openApp();
   await turnOn('toggle');
   await frame({ fraction: 0.4, wireBytesDone: 1 });
   const drawn = vi.fn();
@@ -180,12 +164,12 @@ it.each([false, true])('draws the pill only for what it shows, also in a long pe
   clock.mockRestore();
   stopDrawing();
   expect(drawn).not.toHaveBeenCalled();
-  expect(longTasks.tickedAt(row()?.id ?? '') !== tickedAt).toBe(isOn);
+  expect(longTasks.tickedAt(row()?.id ?? '')).not.toBe(tickedAt);
 });
 
-describe('with the flag on', () => {
+describe('the download card', () => {
   it('has one card that follows the row, and goes on with the phone locked until it is done', async () => {
-    await openApp(true);
+    await openApp();
     await turnOn('toggle');
     expect(system.native.begin).toHaveBeenCalledOnce();
     expect(row()).toMatchObject({ origin: 'user', tier: { is: 'keeps-going', via: 'system-card' } });
@@ -207,7 +191,7 @@ describe('with the flag on', () => {
   it('says once that the board is there to a climber who is away, and ends the card after that', async () => {
     let phoneHasIt = () => {};
     notified.mockImplementationOnce(() => new Promise<void>((resolve) => (phoneHasIt = resolve)));
-    await openApp(true);
+    await openApp();
     await turnOn('toggle');
     await frame({ fraction: 0.4 });
     await go('background');
@@ -245,7 +229,7 @@ describe('with the flag on', () => {
       },
     ],
   ] as const)('says nothing about %s', async (_name, trigger, ends) => {
-    await openApp(true);
+    await openApp();
     await turnOn(trigger);
     await frame({ fraction: 0.4 });
     await ends();
@@ -253,7 +237,7 @@ describe('with the flag on', () => {
   });
 
   it('puts off a download whose next step needs the app, and goes on when it is back', async () => {
-    await openApp(true);
+    await openApp();
     await turnOn('toggle');
     await frame({ phase: 'unpacking', fraction: 0.5 });
     await go('background');
@@ -271,7 +255,7 @@ describe('with the flag on', () => {
 
   it('says that the app has to stay open where the phone has no card', async () => {
     system.native.isAvailable.mockReturnValue(false);
-    await openApp(true, 'android');
+    await openApp('android');
     await turnOn('toggle');
     await frame({ fraction: 0.4 });
     expect(row()?.tier).toEqual({ is: 'needs-app-open' });
@@ -282,7 +266,7 @@ describe('with the flag on', () => {
   });
 
   it('gives an automatic download no card, no hold and no place in the count', async () => {
-    await openApp(true);
+    await openApp();
     await turnOn('auto-download-all');
     expect(row()).toMatchObject({ origin: 'automatic', state: { is: 'waiting', reason: 'wifi' } });
     await frame({ fraction: 0.4 });
@@ -294,7 +278,7 @@ describe('with the flag on', () => {
   });
 
   it('tells Android the bytes while it downloads, and none while it unpacks', async () => {
-    await openApp(true, 'android');
+    await openApp('android');
     await turnOn('toggle');
     expect(system.native.begin.mock.lastCall?.[0].transfer).toEqual({ total: null, sent: 0 });
     await frame({ fraction: 0.4, wireBytes: 1000, wireBytesDone: 400 });
@@ -304,7 +288,7 @@ describe('with the flag on', () => {
   });
 
   it('moves the bar with every page where the row has no number', async () => {
-    await openApp(true);
+    await openApp();
     await turnOn('toggle');
     await frame({ phase: 'finishing', fraction: 0.5 });
     const before = card()?.fraction ?? 0;

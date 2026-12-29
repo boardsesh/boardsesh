@@ -3,8 +3,6 @@ import { cleanup, renderHook } from '@testing-library/react';
 import type { ImportResult } from '@boardsesh/shared-schema';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const flag = vi.hoisted(() => ({ isOn: true }));
-vi.mock('../../long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-router', () => ({ router: { dismissTo: () => {} } }));
 
@@ -24,7 +22,6 @@ const show = (dialog: Dialog) => renderHook(useFileImportTask, { initialProps: d
 const ID = 'file-logbook-import:kilter';
 
 beforeEach(() => {
-  flag.isOn = true;
   longTasks.setOwner('alex');
 });
 afterEach(cleanup);
@@ -45,10 +42,4 @@ it('says that it failed on its way in, and nothing of a file that was wrong', ()
   expect(longTasks.ids()).toEqual([]);
   rerender({ ...PICKING, phase: 'error' });
   expect(longTasks.get(ID)?.state.is).toBe('failed');
-});
-
-it('has no row with the flag off', () => {
-  flag.isOn = false;
-  show({ ...PICKING, phase: 'importing' });
-  expect(longTasks.ids()).toEqual([]);
 });

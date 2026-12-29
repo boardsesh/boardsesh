@@ -22,8 +22,6 @@ const cfg = vi.hoisted(() => ({
   // mounts the accessory only when the real resolver also sees the Liquid Glass bar.
   nativeAccessoryActive: true,
   hasCurrentClimb: false,
-  posting: null as 'posting' | 'failed' | null,
-  longTasks: false,
   homeTab: { indicator: { kind: 'none' } } as import('../../../src/lib/long-tasks/use-home-tab-status').HomeTabStatus,
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   // Whether the device can render real iOS 26 glass chrome. The native tab bar
@@ -109,9 +107,6 @@ vi.mock('../../../src/lib/ble/bluetooth-status-store', () => ({
   useBluetoothConnectedStatus: () => cfg.bluetoothConnected,
 }));
 
-vi.mock('../../../src/lib/video-post/use-posting-now', () => ({ usePostingState: () => cfg.posting }));
-
-vi.mock('../../../src/lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => cfg.longTasks }));
 vi.mock('../../../src/lib/long-tasks/use-home-tab-status', () => ({
   IDLE_HOME_TAB: { indicator: { kind: 'none' } },
   useHomeTabStatus: () => cfg.homeTab,
@@ -301,8 +296,6 @@ describe('TabLayout', () => {
     cfg.jsQueueReserve = 0;
     cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
-    cfg.posting = null;
-    cfg.longTasks = false;
     cfg.homeTab = { indicator: { kind: 'none' } };
     cfg.sessionId = null;
     cfg.nativeAccessoryActive = true;
@@ -335,15 +328,6 @@ describe('TabLayout', () => {
     expect(home?.querySelector('[data-icon]')?.getAttribute('data-src')).toBe('{"default":1,"selected":2}');
   });
 
-  it('leaves posting to the Home tab once long tasks are on', () => {
-    cfg.posting = 'failed';
-    const profileDots = () =>
-      render(<TabLayout />).container.querySelectorAll('[data-trigger="profile"] [data-badge]').length;
-    expect(profileDots()).toBe(1);
-    cfg.longTasks = true;
-    expect(profileDots()).toBe(0);
-  });
-
   it.each([
     { platform: 'ios' as const, nativeTabBar: true, isTablet: false },
     { platform: 'ios' as const, nativeTabBar: true, isTablet: true },
@@ -362,7 +346,6 @@ describe('TabLayout', () => {
         }}
         showRecordBadge={false}
         hasLiveSession={false}
-        profileBadge={null}
         tabBarMinimizeBehavior={undefined}
         accessoryNativeProps={undefined}
         prominentClimbsTab={false}
@@ -1351,41 +1334,15 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tabs="true"]')?.getAttribute('data-badge-background-color')).toBe(color);
   });
 
-  // `badgeBackgroundColor` above is a navigator-wide DEFAULT: it tints every
-  // trigger's badge, so Profile's dot has Record's colour. A third badged tab would
-  // inherit it as well; this list is where that has to be a decision.
-  it('has a dot on Record and on Profile at most', () => {
+  // `badgeBackgroundColor` above is a navigator-wide DEFAULT: it tints every trigger's badge. A second badged tab
+  // would inherit Record's colour; this list is where that has to be a decision.
+  it('has a dot on Record only', () => {
     cfg.bluetoothConnected = true;
     cfg.sessionId = 'session-1';
-    cfg.posting = 'posting';
     const { container } = render(<TabLayout />);
     const badged = [...container.querySelectorAll('[data-badge="true"]')].map((badge) =>
       badge.closest('[data-trigger]')?.getAttribute('data-trigger'),
     );
-    expect(badged).toEqual(['record', 'profile']);
-  });
-
-  it('puts a dot without a number on Profile while a video of theirs is on its way or failed', () => {
-    const profileBadge = (container: HTMLElement) =>
-      container.querySelector('[data-trigger="profile"] [data-badge="true"]');
-    const { container, rerender } = render(<TabLayout />);
-    expect(profileBadge(container)).toBeNull();
-    for (const state of ['posting', 'failed', null] as const) {
-      cfg.posting = state;
-      rerender(<TabLayout key={state} />);
-      expect(profileBadge(container)?.textContent?.trim()).toBe(state ? '' : undefined);
-    }
-  });
-
-  it('gives the JS-Tabs Profile the same dot', () => {
-    cfg.variant = 'material';
-    const badge = () => cfg.materialScreens.find((screen) => screen.name === 'profile')?.options?.tabBarBadge;
-    const { rerender } = render(<TabLayout />);
-    expect(badge()).toBeUndefined();
-    for (const state of ['posting', 'failed'] as const) {
-      cfg.posting = state;
-      rerender(<TabLayout key={state} />);
-      expect(badge()).toBe(state);
-    }
+    expect(badged).toEqual(['record']);
   });
 });

@@ -425,15 +425,6 @@ describe('importing videos as a task', () => {
     expect(tasks.ids()).toEqual([]);
   });
 
-  it('writes nothing with the flag off', async () => {
-    const disk = fakePhone();
-    connect(launch(disk, 'alex', () => false));
-    const { intake, fails } = picker(1);
-    await startImport(library, async () => intake);
-    await fails(0, 'unreadable');
-    expect(disk.writes).toEqual([]);
-  });
-
   it('goes to the review, and stops listening', async () => {
     const { tasks, actions } = connect();
     await startImport(library, async () => picker(1).intake);

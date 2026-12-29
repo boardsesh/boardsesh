@@ -2,8 +2,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const flag = vi.hoisted(() => ({ isOn: true }));
-vi.mock('../../../lib/long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => flag.isOn }));
 vi.mock('expo-router', () => ({ router: { dismissTo: () => {} } }));
 
 import { longTasks } from '../../../lib/long-tasks/registry';
@@ -19,7 +17,6 @@ const show = (first: State) =>
   renderHook((now: State) => usePhotoUploadTask(now, null, retry), { initialProps: first });
 
 beforeEach(() => {
-  flag.isOn = true;
   vi.useFakeTimers();
   retry.mockClear();
   longTasks.setOwner('alex');
@@ -58,11 +55,5 @@ it('sends it again from the row after it failed', () => {
 
 it('says nothing about a photo that was there before', () => {
   show(state({}, { versionId: 'photo' }));
-  expect(longTasks.ids()).toEqual([]);
-});
-
-it('has no row with the flag off', () => {
-  flag.isOn = false;
-  show(state({ running: true, attempts: 1 }));
   expect(longTasks.ids()).toEqual([]);
 });

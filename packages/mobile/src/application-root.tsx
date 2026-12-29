@@ -65,7 +65,6 @@ import { PersistentQueueBar } from './components/queue-control/persistent-queue-
 import { TabBarVisibilityController } from './components/navigation/TabBarVisibilityController';
 import { UserDrawerProvider } from './components/user-drawer/UserDrawerProvider';
 import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-sync-bridge';
-import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
 import { ensurePlayDrawerSectionsLoaded } from './lib/play-drawer-sections-preference';
@@ -643,7 +642,6 @@ function RootLayout() {
                                                                           {/* Holds the screen awake while a board download the
                                                             climber started is running (#4310). Renders nothing
                                                             and re-renders only when the lock changes hands. */}
-                                                                          <OfflineDownloadKeepAwake />
                                                                           <OwnedSprayWallsOfflinePin />
                                                                           {/* Headless runtimes that need the queue and Bluetooth providers (QueueRuntimes.tsx). */}
                                                                           <QueueRuntimes />

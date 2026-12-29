@@ -3,7 +3,6 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const phone = vi.hoisted(() => ({
-  isOn: true,
   currentState: 'background',
   show: vi.fn(),
   dismiss: vi.fn(),
@@ -25,7 +24,6 @@ vi.mock('react-i18next', () => ({
     t: (key: string, params?: { count?: number }) => (params?.count === undefined ? key : `${key} ${params.count}`),
   }),
 }));
-vi.mock('../../long-tasks-flag', () => ({ isLongTasksOn: () => phone.isOn }));
 vi.mock('../../../../notifications/ended-task-notice', () => ({
   maySayNotices: phone.may,
   showEndedTaskNotice: phone.show,
@@ -42,7 +40,7 @@ const settle = (change: () => void) => act(async () => change());
 beforeEach(() => {
   vi.clearAllMocks();
   phone.may.mockResolvedValue(true);
-  Object.assign(phone, { isOn: true, currentState: 'background' });
+  Object.assign(phone, { currentState: 'background' });
   longTasks.setOwner('alex');
 });
 afterEach(async () => {
@@ -117,10 +115,7 @@ it('takes a failure back once its row is gone', async () => {
   expect(phone.dismiss).toHaveBeenCalledExactlyOnceWith('long-task:a');
 });
 
-it.each([
-  ['the flag off', { isOn: false }],
-  ['the app in front', { currentState: 'active' }],
-])('says nothing with %s', async (_name, state) => {
+it.each([['the app in front', { currentState: 'active' }]])('says nothing with %s', async (_name, state) => {
   Object.assign(phone, state);
   render(<EndedTaskNotices />);
   await settle(() => {});

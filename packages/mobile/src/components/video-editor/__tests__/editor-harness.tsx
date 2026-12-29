@@ -6,6 +6,7 @@ import type { VideoEdit } from '@boardsesh/video-edit';
 // The editor on a picked video, for its tests. Import this before anything of the app: it is what puts the
 // stand-ins in place.
 
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,

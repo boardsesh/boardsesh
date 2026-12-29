@@ -1,4 +1,4 @@
-// The climber paused posting with the button on the system's notification (Android, `long-tasks` flag). The upload
+// The climber paused posting with the button on the system's notification (Android). The upload
 // queue then treats the phone as away (`phone-state.ts`): it stops where it is, keeps what the server has, and goes on
 // from there. In memory only, so it never outlives the app. A copy that is being made is finished first, with the app
 // kept running for that one alone, and then waits.

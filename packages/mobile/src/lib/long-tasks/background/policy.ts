@@ -1,7 +1,6 @@
 // Which long-running tasks keep the app running in the background, and what the system's one card says about them. The
 // rules for asking and letting go are in `keep-kind-running.ts`, one keeper for each kind; the words and the progress
-// come from the registry (`task-card.ts`). With the `long-tasks` flag off none of this runs, and each engine has its
-// own card (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`).
+// come from the registry (`task-card.ts`).
 // docs/mobile/long-running-tasks.md has the rules.
 
 import { movesByItself, type TaskRecord } from '@boardsesh/long-tasks';
@@ -96,6 +95,7 @@ export function runBackgroundPolicy({
           // The request has no fraction, so the first news always follows it.
           shown = null;
           const { title = '', subtitle = '', tapUrl = null, action = null } = card.face() ?? {};
+          // i18n-keep common.backgroundWork.channel
           const channel = translate().tCommon('backgroundWork.channel');
           return { title, subtitle, tapUrl, action, channel, transfer: kind.transfer?.() };
         },

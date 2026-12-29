@@ -4,7 +4,6 @@
 
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
-import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
 import { subscribeArchive } from './changes';
 import {
   pausedReading,
@@ -69,9 +68,6 @@ const NO_VIDEOS: Videos = { clips: [] };
 /** This build can look at how a video ends. */
 export const canCheckEndings = () =>
   !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
-
-/** With the flag off the check ends with its review, so it never meets what it would make room for. */
-const mustRest = () => isLongTasksOn() && isPhoneNeeded();
 
 function createEndingScan() {
   const listeners = new Set<() => void>();
@@ -144,7 +140,7 @@ function createEndingScan() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = (isFront = AppState.currentState === 'active') => {
       clearTimeout(timer);
-      if (isFront && !mustRest()) {
+      if (isFront && !isPhoneNeeded()) {
         timer = setTimeout(() => {
           noLongerWaits();
           void start();
@@ -267,7 +263,7 @@ function createEndingScan() {
     );
     const current = run && run.status !== 'done' ? { ...run, resumedAt } : newRun(archive.owner);
     const [next] = remaining;
-    if (mustRest() && next) {
+    if (isPhoneNeeded() && next) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
       state = { ...state, readings, requested, run: current };
       show({ run: counted('interrupted') });
@@ -279,7 +275,7 @@ function createEndingScan() {
       token: scanRun.begin({ checked: done, total: targets.length }),
       stopHearingApp: stopWhenAway(() => pauseAs('interrupted')),
       stopHearingWork: subscribePhoneNeeded(() => {
-        if (mustRest()) {
+        if (isPhoneNeeded()) {
           pauseAs('interrupted');
           goOnWhenFree();
         }
