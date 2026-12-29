@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-29T07:03:13.489Z",
+  "generatedAt": "2026-12-29T09:26:46.049Z",
   "entries": [
+    {
+      "prNumber": 9553,
+      "category": "fixed",
+      "title": "Lists that fail to load no longer claim you have 0 climbs",
+      "mergedAt": "2026-12-29T09:23:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9553"
+    },
     {
       "prNumber": 9508,
       "category": "fixed",

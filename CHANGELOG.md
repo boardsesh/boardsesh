@@ -19,6 +19,7 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Lists that fail to load no longer claim you have 0 climbs ([#9553](https://github.com/boardsesh/boardsesh/pull/9553))
 - Left the camera running? Your iPhone can replay a quick finish so you can choose Send or Attempt. ([#9508](https://github.com/boardsesh/boardsesh/pull/9508))
 - Find your climb when reflections add extra rings to a video scan. ([#9539](https://github.com/boardsesh/boardsesh/pull/9539))
 - Denied Bluetooth on Android? Boards now tells you what's missing and takes you to Settings when that's the only way back ([#9511](https://github.com/boardsesh/boardsesh/pull/9511))
