@@ -5,7 +5,8 @@ engine. This is the one place that knows about all of them, so one screen can li
 going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long-tasks/README.md)): states, progress,
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
-Posting videos and the check of how videos end are connected ([the adapters](#the-adapters)). No screen reads it yet: that
+Posting videos, the check of how videos end and the work the server does
+([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). No screen reads it yet: that
 comes behind the `long-tasks` flag.
 
 ## What a task record is
@@ -140,6 +141,51 @@ list isn't there then.
 **Neither notifies through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each:
 `notifications/posted-video-notice.ts` and `notifications/scan-done-notice.ts`. A general one must replace those before
 this changes, or the climber hears it twice.
+
+## Jobs on the server
+
+Some work runs on the server and the app only watches. `adapters/server-jobs.ts` is one adapter for all of it, with a
+small file per kind that says which queries to read and what their data means. Its engine is the query cache.
+
+| Kind               | Queries it reads                                                    | Id                                                         |
+| ------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `logbook-import`   | `logbookImports`, without its MoonBoard row                         | `logbook-import:<brand>`                                   |
+| `moonboard-import` | `moonboardImportStatus`                                             | `moonboard-import:<request id>`                            |
+| `spray-detection`  | `spray-wall-detection` (the wizard), `sprayImportProgress` (My Boards) | `spray-detection:<wall>:<photo version>`                |
+| `data-export`      | `userDataExport`                                                    | `data-export:<board>:<week>`                               |
+
+- **It never asks the server anything.** A job moves when a hook that owns its query hears something. Kilter, Tension
+  and the other Aurora boards are polled by the Home card and the import screens, MoonBoard by a poller at the app's
+  root. The holds of a Spraywall and an export are polled on their own screens only, so with those closed a row shows
+  what was last heard. A row at work goes once its answer leaves the cache, half an hour after its last reader.
+- **The newest answer that covers a job decides.** Two queries can know the same job, and one answer can be about one
+  job or about all of them. A job that an answer covers and leaves out is gone. That also tells which saved rows are
+  ghosts, so `dropUnclaimed` runs after the first answer and never before it.
+- **Only a job that was seen at work gets an end.** The server says "done" for good, and a failed login stays failed for
+  months. A row they cleared doesn't come back. The cost: a job that fails while the app is closed has no row at the
+  next start, only what its own screen says.
+- **A failed job that went through after all takes its row away.**
+- **Answers from before a change of account don't count.** The cache is emptied a moment after the account changes.
+- **No server says how far it is**, so progress is unknown. "3 ahead of you" is `ahead` of `ahead-in-line`.
+
+| State                             | `logbook-import`         | `moonboard-import` | `spray-detection`               | `data-export` |
+| --------------------------------- | ------------------------ | ------------------ | ------------------------------- | ------------- |
+| queued                            | `QUEUED`                 | `pending`          | `pending`, or first in line     |               |
+| waiting, with how many are ahead  |                          |                    | `pending` with a place in line  |               |
+| waiting for the server            |                          | `retryable`        | `pending` with a time to retry  |               |
+| running                           | `COPYING`                | `running`          | `running`                       | `generating`  |
+| done                              | `DONE`                   | `complete`         | `done`, `ready`                 | `ready`       |
+| failed                            | `FAILED`, `NEEDS_RELINK` | `needs-attention`  | `failed`                        | `failed`      |
+| stopped                           |                          | `cancelled`        | `cancelled`                     |               |
+
+Every row that ended has `clear`, which throws nothing away. `retry` is there for a photo, and for a MoonBoard copy whose
+login still works. The others need something from the climber first (a sign-in, or a yes about changes this phone still
+has to send), so their row opens the screen that asks. Nothing has `stop`: only MoonBoard could, by unlinking the
+account, and its screen asks before it does that.
+
+The server already says when a logbook is in (`logbook_import_arrived`) and when a photo is through
+(`spray_wall_detection_completed`), so those three say `notifyOnDone: 'never'`. Neither says that one failed, and `never`
+covers that too. Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
 
 ## Writing an adapter
 

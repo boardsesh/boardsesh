@@ -1525,5 +1525,11 @@
   },
   "backgroundWork": {
     "channel": "进行中"
+  },
+  "longTasks": {
+    "logbookImport": "正在导入你的 {{board}} 攀爬记录",
+    "findingHoldsOn": "正在识别 {{wall}} 上的岩点",
+    "findingHolds": "正在识别你的 Spraywall 上的岩点",
+    "dataExport": "正在准备你的 {{board}} 数据"
   }
 }

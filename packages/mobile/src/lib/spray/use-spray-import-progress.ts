@@ -6,8 +6,9 @@ import type { SprayWallImportProgress, UserBoard } from '@boardsesh/shared-schem
 import { GET_SPRAY_IMPORT_PROGRESS } from '@boardsesh/graphql/operations/spray-detection';
 import { getHttpClient } from '../graphql/client';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { SPRAY_IMPORT_PROGRESS_QUERY_KEY } from './spray-detection-query-keys';
 
-export const SPRAY_IMPORT_PROGRESS_QUERY_KEY = ['sprayImportProgress'] as const;
+export { SPRAY_IMPORT_PROGRESS_QUERY_KEY };
 
 /** One small status read for the displayed boards, never a poll in each row. */
 export function useSprayImportProgress(boards: UserBoard[]) {

@@ -19,20 +19,14 @@ import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } fr
 import { openUserDataExportDownload } from '../../user-data-export-download';
 import { UserDataExportActionError } from '../../user-data-export-action';
 import { getHttpClient } from '../client';
+import { userDataExportQueryKey } from './user-data-export-query-keys';
 
 export { UserDataExportActionError } from '../../user-data-export-action';
 
 export const USER_DATA_EXPORT_POLL_MS = 5_000;
 export const USER_DATA_EXPORT_POLL_LIMIT_MS = 5 * 60_000;
 
-export function userDataExportQueryKey(
-  userId: string,
-  credentialGeneration: number,
-  boardType: BoardName,
-  period: string | null = null,
-) {
-  return ['userDataExport', userId, credentialGeneration, boardType, period] as const;
-}
+export { userDataExportQueryKey };
 
 type ExportActionScope = {
   userId: string;

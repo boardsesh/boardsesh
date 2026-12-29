@@ -23,7 +23,7 @@ export function QueueRuntimes() {
     <>
       {/* Whose long tasks may show. First, so the engines below find their account in place. */}
       <LongTasksRuntime />
-      {/* Video posts and the check of how videos end, told to that registry. */}
+      {/* Video posts, the check of how videos end and jobs on the server, told to that registry. */}
       <LongTaskAdapters />
       {/* Rest timer runtime (#5378): mounts its queue/session subscriptions only
           once the flag is on AND a climber has armed the timer. Sits inside
