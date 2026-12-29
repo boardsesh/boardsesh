@@ -2,7 +2,7 @@ import { lightSearch } from '@boardsesh/active-holds';
 import { autoLineUp } from './auto-line-up';
 import { isLinedUp, isSoundLineUp } from './board-line-up';
 import type { LitHoldTarget } from './lit-targets';
-import { scanLineUp } from './scan-line-up';
+import { frameLights } from './frame-lights';
 import { readGridVideo, type ReadFrame, type VideoGridFrame } from './video-grid-frame';
 
 export type BoardFrame = NonNullable<Awaited<ReturnType<typeof autoLineUp>>> & {
@@ -67,7 +67,7 @@ async function sharpestFirst(times: number[], read: ReadFrame, signal: AbortSign
 // a reflection. Beyond that, extra picks can also be noise.
 function visibleLights(frame: VideoGridFrame, target: LitHoldTarget, grid: BoardFrame['lineUp']) {
   try {
-    return Math.min(4, lightSearch(scanLineUp(frame, target, grid), false).selected.size);
+    return Math.min(4, lightSearch(frameLights(frame, target, grid), false).selected.size);
   } catch {
     // A scan failure shouldn't cost the climber an editable grid.
     return 0;

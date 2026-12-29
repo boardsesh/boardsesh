@@ -10,7 +10,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { useHoldColorOverrides } from '../../lib/hold-color-overrides';
 import { fitFrame, type LineUp } from '../../lib/which-climb/board-line-up';
 import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
-import { scanLineUp } from '../../lib/which-climb/scan-line-up';
+import { frameLights } from '../../lib/which-climb/frame-lights';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -66,7 +66,7 @@ export function LightGrid({ target, scan, children }: Props) {
       return [];
     }
     try {
-      return scanLineUp(frame, target, lineUp);
+      return frameLights(frame, target, lineUp);
     } catch {
       return null;
     }
