@@ -1,5 +1,4 @@
-import type { ReviewMatch } from '../attempts/match-clips';
-import type { AttemptProject } from '../attempts/types';
+import type { ReviewCandidate, ReviewMatch } from '../attempts/match-clips';
 import type { SearchedBoard } from './searched-boards';
 
 type Hint = { source: 'log' | 'display'; bonus: number };
@@ -11,13 +10,21 @@ export function litHistory(
   match: ReviewMatch | undefined,
   board: SearchedBoard,
   confirmedWallUuid?: string,
+  otherKits?: ReadonlySet<number>,
 ): LitHistory {
   const hints = new Map<string, Hint>();
   if (!match) {
     return hints;
   }
   const { boardName, layoutId } = board.config;
-  const include = (project: AttemptProject, source: Hint['source'], bonus: number) => {
+  const include = (
+    { project, boardId }: Pick<ReviewCandidate, 'project' | 'boardId'>,
+    source: Hint['source'],
+    bonus: number,
+  ) => {
+    if (boardId && otherKits?.has(boardId)) {
+      return;
+    }
     const { climbUuid } = project;
     if (project.boardName !== boardName || project.layoutId !== layoutId || !climbUuid) {
       return;
@@ -31,23 +38,20 @@ export function litHistory(
 
   // A typical strong light contributes 7–10 points. A log from the same
   // day is a small tie breaker, a nearby tick is worth about one light.
-  for (const project of match.dayLogs ?? []) {
-    include(project, 'log', 3);
+  for (const candidate of match.dayLogs ?? []) {
+    include(candidate, 'log', 3);
   }
   for (const candidate of match.session ?? []) {
-    include(candidate.project, 'log', 6);
+    include(candidate, 'log', 6);
   }
   for (const candidate of [match.suggested, ...match.candidates]) {
     if (candidate && candidate.tickAt !== null) {
-      include(candidate.project, 'log', 10);
-    } else if (
-      confirmedWallUuid &&
-      confirmedWallUuid === match.wallUuid &&
-      candidate &&
-      candidate.wallAt !== null &&
-      candidate.project.climbName.trim()
-    ) {
-      include(candidate.project, 'display', 7);
+      include(candidate, 'log', 10);
+    }
+  }
+  if (confirmedWallUuid && confirmedWallUuid === match.wallUuid) {
+    for (const project of match.displayed ?? []) {
+      include({ project }, 'display', 7);
     }
   }
   return hints;
@@ -55,10 +59,15 @@ export function litHistory(
 
 /** Multiple boards in a day's logbook don't identify where this clip was filmed. */
 export function loggedLayout(match?: ReviewMatch) {
-  const projects = match?.session?.length ? match.session.map(({ project }) => project) : match?.dayLogs;
-  const first = projects?.[0];
+  const logs = match?.session?.length ? match.session : match?.dayLogs;
+  const first = logs?.[0]?.project;
   return first &&
-    projects.every(({ boardName, layoutId }) => boardName === first.boardName && layoutId === first.layoutId)
+    logs.every(({ project }) => project.boardName === first.boardName && project.layoutId === first.layoutId)
     ? first
     : undefined;
+}
+
+/** Only a single board ID identifies the physical kit. */
+export function loggedBoardId(match?: ReviewMatch) {
+  return match?.loggedBoardIds?.length === 1 ? match.loggedBoardIds[0] : undefined;
 }

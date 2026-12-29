@@ -105,6 +105,7 @@ vi.mock('../use-searched-boards', () => ({
   useSearchedBoards: () => ({
     boards: [],
     walls: app.walls,
+    knownWalls: app.walls,
     hasNone: false,
     isLoading: false,
     hasFailed: false,

@@ -5,7 +5,6 @@ import type {
   UserBoard,
   ClimbSearchInput,
   Grade,
-  MyBoardsInput,
   SearchBoardsInput,
   PopularBoardConfigsInput,
   CreateBoardInput,
@@ -103,7 +102,6 @@ import { fetchBoardsForObservedSerials } from '../../ble/observed-board-matches'
 import {
   GET_PROFILE,
   UPDATE_PROFILE,
-  GET_MY_BOARDS,
   GET_BOARD,
   GET_BOARDS_BY_SERIAL_NUMBERS,
   GET_POPULAR_BOARD_CONFIGS,
@@ -123,7 +121,6 @@ import {
   END_SESSION,
   type GetProfileQueryResponse,
   type UpdateProfileMutationResponse,
-  type GetMyBoardsQueryResponse,
   type GetBoardQueryResponse,
   type GetBoardsBySerialNumbersQueryResponse,
   type GetPopularBoardConfigsQueryResponse,
@@ -199,14 +196,7 @@ export function useUpdateProfile() {
 // shape can't drift apart. Re-exported here for callers already on this barrel.
 export { myBoardsQueryKey };
 
-export function useMyBoards(input?: MyBoardsInput, options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: myBoardsQueryKey(input),
-    queryFn: () => getHttpClient().request<GetMyBoardsQueryResponse>(GET_MY_BOARDS, { input }),
-    select: (data) => data.myBoards,
-    enabled: options?.enabled ?? true,
-  });
-}
+export { useMyBoards } from './use-my-boards';
 
 /**
  * One board by uuid. `staleTime: 0` makes this read refetch on arrival even

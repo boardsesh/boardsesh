@@ -119,6 +119,39 @@ describe('batch reads', () => {
     expect(result.current.matches.size).toBe(8);
   });
 
+  it('keeps a synced board ID on the matching local tick only, outside the filed project', async () => {
+    const archive = owner();
+    const row = {
+      uuid: 'log',
+      climbedAt: new Date(now).toISOString(),
+      climbUuid: 'tall',
+      climbName: 'Tall Order',
+      boardType: 'kilter',
+      layoutId: 8,
+      angle: 40,
+      isMirror: true,
+      status: 'send',
+    };
+    const other = { ...row, uuid: 'edited', climbUuid: 'new' };
+    const items = [
+      { ...row, boardId: 19 },
+      { ...row, uuid: 'edited', boardId: 30 },
+    ];
+    sources.feed.mockReturnValue({
+      isLoading: false,
+      data: { pages: [{ userAscentsFeed: { items, hasMore: false } }] },
+    });
+    sources.readVideoTicksLocal.mockResolvedValue([row, other]);
+    fetchHistoryPage.mockResolvedValue({ entries: [] });
+    const { result } = renderHook(() => useReviewMatches(archive, clips), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const match = result.current.matches.get(clips[0].id)!;
+    expect(match.candidates.map(({ boardId }) => boardId)).toEqual([19, undefined]);
+    expect(match.dayLogs?.[0].boardId).toBe(19);
+    expect(match.session?.[0].boardId).toBe(19);
+    expect(match.candidates[0].project).not.toHaveProperty('boardId');
+  });
+
   it('calls no log the closest or the next when a closer one can be on a page that is not here', async () => {
     const hour = 60 * 60_000;
     const row = (uuid: string, at: number) => ({

@@ -10,6 +10,7 @@ import * as sharedActivityFeed from '@boardsesh/graphql/operations/activity-feed
 import * as sharedBetaLinks from '@boardsesh/graphql/operations/beta-links';
 import * as sharedBoardPresence from '@boardsesh/graphql/operations/board-presence';
 import * as sharedBoards from '@boardsesh/graphql/operations/boards';
+import * as sharedVideoBoards from '@boardsesh/graphql/operations/video-boards';
 import * as sharedFavorites from '@boardsesh/graphql/operations/favorites';
 import * as sharedGyms from '@boardsesh/graphql/operations/gyms';
 import * as sharedIntegrations from '@boardsesh/graphql/operations/integrations';
@@ -57,6 +58,7 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/beta-links': sharedBetaLinks,
   '@boardsesh/graphql/operations/board-presence': sharedBoardPresence,
   '@boardsesh/graphql/operations/boards': sharedBoards,
+  '@boardsesh/graphql/operations/video-boards': sharedVideoBoards,
   '@boardsesh/graphql/operations/favorites': sharedFavorites,
   '@boardsesh/graphql/operations/gyms': sharedGyms,
   '@boardsesh/graphql/operations/integrations': sharedIntegrations,

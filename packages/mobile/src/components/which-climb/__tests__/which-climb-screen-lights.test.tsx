@@ -44,7 +44,7 @@ async function scan() {
 }
 
 describe('matching lights from the same grid as manual holds', () => {
-  it('uses the physical wall to distinguish two sizes on the same layout', async () => {
+  it.each(['display', 'log'])('uses the %s to distinguish two sizes on the same layout', async (source) => {
     download('tension');
     const larger = { ...CAVE, uuid: 'larger', name: 'Other size', sizeId: 2 };
     const target = app.targets[0];
@@ -52,9 +52,17 @@ describe('matching lights from the same grid as manual holds', () => {
       ...app.targets,
       { ...target, board: { ...target.board, key: 'larger', config: { ...target.board.config, sizeId: 2 } } },
     ];
-    app.walls = [larger, CAVE];
+    app.walls = [
+      { ...larger, boardId: 11 },
+      { ...CAVE, boardId: 12 },
+    ];
     const display = { ...evidence, tickAt: null, wallAt: clip.filmedMs };
-    open({ match: { suggested: display, candidates: [display], wallUuid: CAVE.uuid } });
+    open({
+      match:
+        source === 'display'
+          ? { suggested: display, candidates: [display], wallUuid: CAVE.uuid, displayed: [display.project] }
+          : { suggested: null, candidates: [], dayLogs: [{ ...evidence, boardId: 12 }], loggedBoardIds: [12] },
+    });
     const editor = await edit();
     expect(screen.getByText('recording on Cave of 2: nothing')).toBeTruthy();
     expect(editor.getAttribute('data-pair')).toBe('true');
@@ -63,9 +71,26 @@ describe('matching lights from the same grid as manual holds', () => {
     expect(editor.getAttribute('data-pair')).toBe('false');
   });
 
+  it('opens the wall lit at filming ahead of an earlier tick on another kit', async () => {
+    app.walls = [{ ...CAVE, boardId: 11, uuid: 'other', sizeId: 2, name: 'Other size' }, CAVE];
+    const display = { ...evidence, tickAt: null, wallAt: clip.filmedMs };
+    const earlier = { ...evidence, boardId: 11, tickAt: clip.filmedMs! - 9 * 60_000 };
+    open({
+      match: {
+        suggested: display,
+        candidates: [display, earlier],
+        loggedBoardIds: [11],
+        wallUuid: CAVE.uuid,
+        displayed: [display.project],
+      },
+    });
+    await edit();
+    expect(screen.getByText('recording on Cave of 2: nothing')).toBeTruthy();
+  });
+
   it('starts on the only layout logged that day when the nearby log is missing', async () => {
     app.walls = [GARAGE, CAVE];
-    open({ match: { suggested: null, candidates: [], dayLogs: [evidence.project] } });
+    open({ match: { suggested: null, candidates: [], dayLogs: [evidence] } });
     await edit();
     expect(screen.getByText('recording on Cave of 2: nothing')).toBeTruthy();
   });

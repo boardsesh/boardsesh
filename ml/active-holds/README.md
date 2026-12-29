@@ -10,6 +10,8 @@ The [catalogue query](../../packages/mobile/src/db/queries/lit-hold-candidates.t
 
 ### Recording history
 
+The video roster requests physical board IDs on its usual saved-board read. Keep an ID from the owner’s ascent feed alongside the matching local tick. A single known ID near filming can distinguish two kits on the same layout. Without a nearby tick or display, try the matching session, then the filming day. Conflicting IDs in the same window do not identify the kit. Drop hints known to come from a different kit if the climber changes boards. The selected board and its manual picks stay fixed as the history loads.
+
 For an untouched scan, the importer can also search [a short list of climb IDs](../../packages/mobile/src/lib/which-climb/lit-history.ts) from the signed-in climber’s local logbook and recent board displays. It uses the filming timestamp in the phone’s local time zone. The nearest eligible logs get 10 points, other logs in the session get 6 and logs elsewhere on that day get 3. A named display near filming gets 7 only if one saved board ID and the selected layout, size and sets agree. Use the strongest bonus once per climb.
 
 The short list uses the same visibility, layout and installed hold checks as the catalogue. A climb qualifies with the usual evidence or with two marked positions among the strongest five scoring at least 0.7 each. In the latter case it must include at least half the marks and can omit at most three. A scan with only two marks searches the short list alone. Manual picks always require three positions and every pick must match.

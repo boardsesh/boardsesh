@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoTick } from '../../../db/queries/video-ticks-local';
 import { createReviewMatcher, type WallDisplay } from '../../attempts/match-clips';
-import { litHistory, loggedLayout } from '../lit-history';
+import { litHistory, loggedBoardId, loggedLayout } from '../lit-history';
 
 const target = {
   key: 'home',
@@ -63,6 +63,40 @@ describe('recording-specific evidence for matching lights', () => {
     expect(match?.suggested).toBeNull();
   });
 
+  it('prefers one logged board close to filming over conflicting IDs that day', () => {
+    const morning = { ...tick('a', filmedMs - 4 * 3600_000), boardId: 1 };
+    const evening = { ...tick('b', filmedMs + 4 * 3600_000), boardId: 2 };
+    const nearby = { ...tick('c', filmedMs), boardId: 2 };
+    const review = (...logs: VideoTick[]) => createReviewMatcher(logs, [])([clip]).matches.get(clip.id);
+    expect(loggedBoardId(review(morning))).toBe(1);
+    expect(loggedBoardId(review(morning, evening))).toBeUndefined();
+    expect(loggedBoardId(review(morning, evening, nearby))).toBe(2);
+    expect(loggedBoardId(review(morning, { ...nearby, boardId: -2 }))).toBe(1);
+    expect(loggedBoardId(review(nearby, { ...morning, climbedAt: nearby.climbedAt }))).toBeUndefined();
+    expect([...litHistory(review(morning, evening, nearby), target, undefined, new Set([2])).keys()]).toEqual(['a']);
+  });
+
+  it('counts an unnamed tick on another board before choosing a session kit', () => {
+    const logs = [
+      { ...tick('a', filmedMs - 20 * 60_000), sessionId: 'same', boardId: 10 },
+      { ...tick('b', filmedMs + 20 * 60_000), sessionId: 'same', boardId: 11, climbName: null },
+    ];
+    const match = createReviewMatcher(logs, [])([clip]).matches.get(clip.id);
+    expect(match?.session).toHaveLength(1);
+    expect(loggedBoardId(match)).toBeUndefined();
+  });
+
+  it('checks board conflicts beyond the six visible suggestions', () => {
+    const attempts = Array.from({ length: 7 }, (_, index) => ({
+      ...tick('climb-' + index, filmedMs + index * 1000),
+      boardId: index < 6 ? 10 : 11,
+    }));
+    const match = createReviewMatcher(attempts, [])([clip]).matches.get(clip.id);
+    expect(match?.candidates).toHaveLength(6);
+    expect(match?.candidates.every(({ boardId }) => boardId === 10)).toBe(true);
+    expect(loggedBoardId(match)).toBeUndefined();
+  });
+
   it('counts repeated attempts once and gives closer logs stronger weight', () => {
     const logs = [
       tick('other', filmedMs - 5 * 3600_000),
@@ -88,7 +122,7 @@ describe('recording-specific evidence for matching lights', () => {
       tick('tomorrow', new Date(2025, 8, 8, 0, 25).getTime()),
     ];
     const match = createReviewMatcher(logs, [])([recording]).matches.get(clip.id);
-    expect(match?.dayLogs?.map(({ climbUuid }) => climbUuid)).toEqual(['today']);
+    expect(match?.dayLogs?.map(({ project }) => project.climbUuid)).toEqual(['today']);
   });
 
   it('keeps owner logs but excludes a different kit and redacted displays', () => {
@@ -104,6 +138,15 @@ describe('recording-specific evidence for matching lights', () => {
     const privateOnly = createReviewMatcher([], [hidden])([clip]).matches.get(clip.id);
     expect(privateOnly?.wallUuid).toBeUndefined();
     expect(litHistory(privateOnly, target, 'gym').size).toBe(0);
+  });
+
+  it('keeps independent display evidence when a matching log belongs to another kit', () => {
+    const log = { ...tick('lit', filmedMs), boardId: 42 };
+    const shown = createReviewMatcher([log], [wall])([clip]).matches.get(clip.id);
+    expect(litHistory(shown, target, 'gym', new Set([42])).get('lit')).toEqual({ source: 'display', bonus: 7 });
+    const hidden = { ...wall, project: { ...wall.project, climbName: '' } };
+    const redacted = createReviewMatcher([log], [hidden])([clip]).matches.get(clip.id);
+    expect(litHistory(redacted, target, 'gym', new Set([42])).size).toBe(0);
   });
 
   it('keeps the logbook label when a display adds support to a day log', () => {

@@ -8,6 +8,8 @@ import { readProject, validTimestamp, type AttemptProject } from './types';
 
 export type ReviewCandidate = {
   project: AttemptProject;
+  /** The wall on the owner's tick, kept separate from the project saved with a video. */
+  boardId?: number;
   wallAt: number | null;
   tickAt: number | null;
   /** The wall never said at which angle or in which direction it was lit, so these are guesses. */
@@ -24,9 +26,13 @@ export type ReviewMatch = {
   /** Every climb logged in the session this recording belongs to, in the order they were logged. */
   session?: readonly ReviewCandidate[];
   /** Local search hints only. A day in the logbook is never a filing suggestion. */
-  dayLogs?: readonly AttemptProject[];
+  dayLogs?: readonly ReviewCandidate[];
+  /** Board IDs for the narrowest available time window, before filtering logs for display. */
+  loggedBoardIds?: readonly number[];
   /** Only when the nearby board displays identify one physical wall. */
   wallUuid?: string;
+  /** Keep display visibility separate from a tick that may name the same climb. */
+  displayed?: readonly AttemptProject[];
 };
 /** What the logbook says about one tick, for working out which recording shows the send. */
 export type LoggedTick = { at: number; status: TickStatus };
@@ -39,7 +45,7 @@ export type WallDisplay = {
   angleKnown: boolean;
 };
 type Recording = Pick<ReviewClip, 'id' | 'filmedMs' | 'durationMs'>;
-type Evidence = { project: AttemptProject; at: number; status?: TickStatus; wall?: WallDisplay };
+type Evidence = { project: AttemptProject; at: number; status?: TickStatus; wall?: WallDisplay; boardId?: number };
 type Ranked = { candidate: ReviewCandidate; distance: number; eligible: boolean; status?: TickStatus };
 
 const minute = 60_000;
@@ -66,7 +72,13 @@ function tickEvidence(tick: VideoTick): Evidence | null {
       tickUuid: tick.uuid,
       sessionId: tick.sessionId ?? null,
     });
-    return { project, at, status: tick.status };
+    const boardId = tick.boardId;
+    return {
+      project,
+      at,
+      status: tick.status,
+      ...(boardId && boardId > 0 && Number.isSafeInteger(boardId) && { boardId }),
+    };
   } catch {
     // A pending temp ID, bad date or malformed row cannot anchor a recording.
     return null;
@@ -186,7 +198,12 @@ function sessionOf(sessions: Map<string, LoggedSession>, start: number, opened?:
   return best?.session;
 }
 
-const logged = ({ project, at }: Evidence): ReviewCandidate => ({ project, wallAt: null, tickAt: at });
+const logged = ({ project, at, boardId }: Evidence): ReviewCandidate => ({
+  project,
+  wallAt: null,
+  tickAt: at,
+  ...(boardId && { boardId }),
+});
 
 /** A project is often logged once, after the last try. Point early recordings at that log without choosing it. */
 function nextLog(session: LoggedSession, events: Evidence[], start: number, end: number) {
@@ -257,6 +274,10 @@ function litAtStart(displays: WallDisplay[], ticks: Evidence[], start: number): 
   return { project: { ...project, tickUuid: null, sessionId: null }, wallAt, tickAt: null };
 }
 
+function boardIdsOf(ticks: readonly Pick<Evidence, 'boardId'>[]) {
+  return [...new Set(ticks.flatMap(({ boardId }) => (boardId ? [boardId] : [])))];
+}
+
 function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const start = clip.filmedMs;
   if (!validTimestamp(start) || !validTimestamp(clip.durationMs)) {
@@ -266,7 +287,7 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   const { ticks, displays } = nearby(events, start, end);
   const ranked: Ranked[] = [];
   const corroborated = new Set<WallDisplay>();
-  for (const { project, at, status } of ticks) {
+  for (const { project, at, status, boardId } of ticks) {
     // A log can land while the camera is running. Logs before a clip are
     // useful, but weaker than a log just after the finish.
     const gap = Math.max(start - at, at - end, 0);
@@ -281,6 +302,7 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
         layoutId: project.layoutId ?? display?.project.layoutId ?? null,
       },
       tickAt: at,
+      ...(boardId && { boardId }),
       wallAt: display?.wallAt ?? null,
     };
     const distance = gap + (at < start ? minute : 0);
@@ -323,12 +345,16 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   // Even a wall that wins by minutes must agree on the setup when a log competes.
   const useClosest = clear && (pick.candidate.tickAt !== null || !ticks.length);
   const walls = new Set(displays.map((wall) => wall.wallUuid));
+  const boardIds = boardIdsOf(ticks);
+  const displayed = displays.flatMap(({ project }) => (project.climbName.trim() ? [project] : []));
   return {
     suggested: useClosest ? pick.candidate : litAtStart(displays, ticks, start),
     candidates: ranked.slice(0, 6).map(({ candidate }) => candidate),
+    ...(boardIds.length > 0 && { loggedBoardIds: boardIds }),
     ...(walls.size === 1 &&
-      displays.some(({ project }) => project.climbName.trim()) && {
+      displayed.length > 0 && {
         wallUuid: displays[0].wallUuid,
+        displayed: displayed.slice(0, 6),
       }),
   };
 }
@@ -373,7 +399,7 @@ export function createReviewMatcher(
   }
   // Share one slice per local calendar day across a batch. Midnight to
   // midnight can be 23 or 25 hours. Never substitute the date of import.
-  const days = new Map<number, AttemptProject[]>();
+  const days = new Map<number, ReviewCandidate[]>();
   function logsThatDay(start: number) {
     const day = new Date(start);
     const midnight = day.setHours(0, 0, 0, 0);
@@ -383,14 +409,14 @@ export function createReviewMatcher(
     }
     // Some time zones skip 00:00. Do not carry that day's 01:00 into tomorrow.
     const until = day.setHours(24, 0, 0, 0);
-    const projects: AttemptProject[] = [];
+    const logs: ReviewCandidate[] = [];
     for (let i = firstAtOrAfter(events, midnight); i < events.length && events[i].at < until; i++) {
       if (!events[i].wall) {
-        projects.push(events[i].project);
+        logs.push(logged(events[i]));
       }
     }
-    days.set(midnight, projects);
-    return projects;
+    days.set(midnight, logs);
+    return logs;
   }
   return (clips: readonly Recording[]) => {
     const matches = new Map<string, ReviewMatch>();
@@ -406,6 +432,14 @@ export function createReviewMatcher(
       }
       if (session) {
         match.session = session.ticks.filter(({ project }) => project.climbName).map(logged);
+      }
+      if (!match.loggedBoardIds && !match.wallUuid) {
+        // An unnamed tick may contradict the named logs in the same session.
+        const ids = boardIdsOf(session?.ticks ?? []);
+        const known = ids.length ? ids : boardIdsOf(match.dayLogs ?? []);
+        if (known.length) {
+          match.loggedBoardIds = known;
+        }
       }
       // A log close enough to be a candidate already explains the recording.
       if (validTimestamp(start) && !match.candidates.some(({ tickAt }) => tickAt !== null)) {

@@ -5,6 +5,8 @@ import { TICK_GROUP_SQL, VISIBLE_TICK_SQL } from './tick-twins-local';
 export type VideoTick = {
   uuid: string;
   boardType: string;
+  /** Supplied by the owner's ascent feed when available. The offline tick table only has the family. */
+  boardId?: number | null;
   climbUuid: string;
   climbName: string | null;
   layoutId: number | null;

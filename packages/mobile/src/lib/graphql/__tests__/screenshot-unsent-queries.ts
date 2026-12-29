@@ -192,6 +192,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetUserLoggedSetters',
   // Scoped offline registration only; mobile library/picker use GetAllUserPlaylists.
   'GetUserPlaylists',
+  // Only when choosing a climb for a video. Capture flows never import or reassign clips.
+  'GetVideoBoards',
   // The full-screen gym map's place card (/gym-map); no capture flow opens it.
   'GymBoardSetups',
   // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.

@@ -166,6 +166,7 @@ export function useReviewMatches(
       if (remote && remote.boardType === row.boardType && remote.climbUuid === row.climbUuid) {
         byUuid.set(row.uuid, {
           ...row,
+          boardId: remote.boardId,
           climbName: row.climbName || remote.climbName,
           layoutId: row.layoutId ?? remote.layoutId,
           sessionId: row.sessionId ?? remote.sessionId,

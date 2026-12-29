@@ -4,7 +4,7 @@ import { countFilteredHolds } from '@boardsesh/climb-filters';
 import type { AttemptProject } from '../../lib/attempts/types';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { sameWall, sharedBoardConfig } from '../../lib/boards/shared-climb';
-import { litHistory, loggedLayout } from '../../lib/which-climb/lit-history';
+import { litHistory, loggedBoardId, loggedLayout } from '../../lib/which-climb/lit-history';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
 import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
@@ -44,7 +44,7 @@ const likeliest = ({ current, match }: KnownClimbs): AttemptProject | undefined 
 
 /** The holds that are marked in a video, and whether they are being marked right now. */
 export function useHoldSearch(known: KnownClimbs, isOffline: boolean, downloads: readonly LitHoldTarget[]) {
-  const { walls } = useSearchedBoards(isOffline);
+  const { walls, knownWalls } = useSearchedBoards(isOffline);
   const boards = useMemo(() => {
     const available = boardsAsBuilt(walls);
     // Downloads can outlive the list of recent board cards. Don't merge different kits on one layout.
@@ -61,27 +61,36 @@ export function useHoldSearch(known: KnownClimbs, isOffline: boolean, downloads:
 
   const climb = likeliest(known);
   const wallUuid = known.match?.wallUuid;
-  const filmed = wallUuid && walls.find((wall) => wall.uuid === wallUuid);
+  const filmed = walls.find((wall) => wall.uuid === wallUuid);
+  const boardId = loggedBoardId(known.match);
+  const logged = boardId ? walls.find((wall) => wall.boardId === boardId) : undefined;
+  const preferDisplay = known.match?.suggested?.tickAt === null;
+  const identified = (preferDisplay ? [filmed, logged] : [logged, filmed]).find(
+    (wall) => wall && wall.boardType === climb?.boardName && wall.layoutId === climb.layoutId,
+  );
   // The board the video is most likely of, and else the one they are on.
   const guess =
-    (filmed && filmed.boardType === climb?.boardName && filmed.layoutId === climb.layoutId
-      ? boards.find(({ config }) => sameWall(config, sharedBoardConfig(filmed)))
-      : undefined) ??
+    (identified && boards.find(({ config }) => sameWall(config, sharedBoardConfig(identified)))) ??
     boards.find(({ config }) => config.boardName === climb?.boardName && config.layoutId === climb.layoutId) ??
     boards.at(0);
   const guessed = useMemo(() => (guess ? { board: guess, holds: {} } : null), [guess]);
   const draft = given ?? guessed;
   // The same layout can be installed on several different sizes or sets.
-  // Switching kits should keep the climber's own logs but drop the display.
+  // Drop history tied to another kit when the climber switches walls.
   const confirmedWall =
     filmed && given && sameWall(given.board.config, sharedBoardConfig(filmed)) ? filmed.uuid : undefined;
   const history = useMemo(() => {
     if (!given || known.isMatching || !known.match) {
       return undefined;
     }
-    const hints = litHistory(known.match, given.board, confirmedWall);
+    const otherKits = new Set(
+      knownWalls.flatMap((wall) =>
+        wall.boardId && !sameWall(given.board.config, sharedBoardConfig(wall)) ? [wall.boardId] : [],
+      ),
+    );
+    const hints = litHistory(known.match, given.board, confirmedWall, otherKits);
     return hints.size ? hints : undefined;
-  }, [given, known.match, known.isMatching, confirmedWall]);
+  }, [given, known.match, known.isMatching, confirmedWall, knownWalls]);
 
   /** The search that is on the screen, until it is counted. */
   const search = useRef<{ holds: number; results: number } | null>(null);
