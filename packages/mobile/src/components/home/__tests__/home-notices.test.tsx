@@ -33,6 +33,8 @@ vi.mock('../HomeSupportCard', () => ({
   useHomeSupportNotice: () => fake.support,
   HomeSupportCard: card('support'),
 }));
+// Its own component, with its own gate; not one of the one-at-a-time notices.
+vi.mock('../../task-progress/HomeRunningNow', () => ({ HomeRunningNow: () => null }));
 vi.mock('../../AppStorePrompt', () => ({ AppStorePrompt: card('store-prompt') }));
 
 import { HomeNotices } from '../HomeNotices';

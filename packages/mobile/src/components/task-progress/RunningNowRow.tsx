@@ -8,22 +8,17 @@ import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { ProgressRing } from './ProgressRing';
-import type { TaskProgress, TaskState } from './types';
+import type { RunningNow } from './running-now';
 
-export type RunningNowRowProps = {
-  /** "Posting 3 videos and 2 more". */
-  title: string;
-  detail?: string;
-  state: TaskState;
-  progress: TaskProgress;
+export type RunningNowRowProps = Pick<RunningNow, 'title' | 'detail' | 'look' | 'progress'> & {
   onPress: () => void;
 };
 
-/** Global surface candidate A: one of Home's notices, opening the activity sheet. */
+/** One of Home's notices, opening the activity sheet. */
 export const RunningNowRow = memo(function RunningNowRow({
   title,
   detail,
-  state,
+  look,
   progress,
   onPress,
 }: RunningNowRowProps) {
@@ -37,12 +32,13 @@ export const RunningNowRow = memo(function RunningNowRow({
           accessibilityRole="button"
           accessibilityLabel={detail ? `${title}. ${detail}` : title}
           style={styles.row}
+          testID="running-now-row"
         >
-          {state === 'failed' ? (
+          {look === 'failed' ? (
             // Something needs a look: a different shape, not a red ring.
             <Icon name="warning" size={24} color={brandColors.error} maxFontSizeMultiplier={1} />
           ) : (
-            <ProgressRing size={28} state={state} progress={progress} accessibilityLabel={title} />
+            <ProgressRing size={28} look={look} progress={progress} accessibilityLabel={title} decorative />
           )}
           <View style={styles.text}>
             <Text variant="headline">{title}</Text>

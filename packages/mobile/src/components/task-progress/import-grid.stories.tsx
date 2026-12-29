@@ -1,21 +1,29 @@
 import { StyleSheet, View } from 'react-native';
+import type { TaskRecord } from '@boardsesh/long-tasks';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useTaskStoryArt } from '../../dev/fixtures/task-progress-art';
+import { storyTask } from '../../dev/fixtures/task-progress-records';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { MediaProgressBadge } from './MediaProgressBadge';
-import type { TaskProgress, TaskState } from './types';
+import { MediaProgressBadgeView } from './MediaProgressBadge';
 
-const ITEMS: { state: TaskState; progress: TaskProgress; label: string }[] = [
-  { state: 'done', progress: 1, label: 'Video 1, imported' },
-  { state: 'done', progress: 1, label: 'Video 2, imported' },
-  { state: 'done', progress: 1, label: 'Video 3, imported' },
-  { state: 'running', progress: 0.7, label: 'Video 4, importing' },
-  { state: 'running', progress: 0.25, label: 'Video 5, importing' },
-  { state: 'running', progress: null, label: 'Video 6, reading' },
-  { state: 'waiting', progress: null, label: 'Video 7, waiting for Wi-Fi' },
-  { state: 'failed', progress: 0.4, label: 'Video 8, did not import' },
-  { state: 'queued', progress: null, label: 'Video 9, queued' },
+const video = (index: number, state: TaskRecord['state'], fraction?: number) =>
+  storyTask(`video-${index}`, `Video ${index}`, {
+    kind: 'video-import',
+    state,
+    progress: fraction === undefined ? { type: 'unknown' } : { type: 'fraction', fraction },
+  });
+
+const ITEMS: readonly TaskRecord[] = [
+  video(1, { is: 'done' }),
+  video(2, { is: 'done' }),
+  video(3, { is: 'done' }),
+  video(4, { is: 'running' }, 0.7),
+  video(5, { is: 'running' }, 0.25),
+  video(6, { is: 'running' }),
+  video(7, { is: 'waiting', reason: 'wifi' }),
+  video(8, { is: 'stopped' }, 0.4),
+  video(9, { is: 'queued' }),
 ];
 const EXPECTED = ITEMS.map((_, index) => String(index));
 
@@ -28,11 +36,11 @@ function ImportGrid(controls: StoryRenderControls) {
     <StoryPage ground="grouped">
       <StoryPageLabel>Importing 9 videos</StoryPageLabel>
       <View style={styles.grid}>
-        {ITEMS.map(({ label, ...item }, index) => (
-          <View key={label} style={styles.cell}>
+        {ITEMS.map((record, index) => (
+          <View key={record.id} style={styles.cell}>
             <View style={styles.still}>{art.still(index)}</View>
             <View style={styles.badge}>
-              <MediaProgressBadge {...item} accessibilityLabel={label} />
+              <MediaProgressBadgeView record={record} />
             </View>
           </View>
         ))}

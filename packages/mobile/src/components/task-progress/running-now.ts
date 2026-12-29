@@ -1,0 +1,73 @@
+import type { TFunction } from 'i18next';
+import {
+  homeRow,
+  taskLook,
+  type HomeRow,
+  type TaskLook,
+  type TaskRecord,
+  type TaskSummary,
+} from '@boardsesh/long-tasks';
+import type { TaskWords } from './task-words';
+import type { TaskProgress } from './types';
+
+/** What the Home row and the Settings row say. */
+export type RunningNow = {
+  kind: Exclude<HomeRow['kind'], 'hidden'>;
+  /** "Posting 3 videos and 2 more". */
+  title: string;
+  detail?: string;
+  /** The Settings row: a short label and how many. */
+  label: string;
+  count?: number;
+  look: TaskLook;
+  progress: TaskProgress;
+};
+
+/** `lead` is the first task in list order: the one that started first of those running. */
+export function describeRunningNow(
+  summary: TaskSummary,
+  lead: TaskRecord | undefined,
+  words: TaskWords,
+  t: TFunction,
+): RunningNow | null {
+  const row = homeRow(summary);
+  switch (row.kind) {
+    case 'hidden':
+      return null;
+    case 'finished':
+      return {
+        kind: row.kind,
+        title: t('mobile.longTasks.row.finished'),
+        label: t('mobile.longTasks.row.finished'),
+        look: 'done',
+        progress: 1,
+      };
+    case 'needs-look':
+      return {
+        kind: row.kind,
+        title: t('mobile.longTasks.row.needsLook', { count: row.count }),
+        detail: t('mobile.longTasks.row.needsLookDetail'),
+        label: t('mobile.longTasks.sections.needs-look'),
+        count: row.count,
+        look: 'failed',
+        progress: null,
+      };
+    case 'active': {
+      if (!lead) {
+        return null;
+      }
+      const title = words.title(lead);
+      const second =
+        row.needsLook > 0 ? t('mobile.longTasks.row.needsLook', { count: row.needsLook }) : words.capability(lead);
+      return {
+        kind: row.kind,
+        title: row.others > 0 ? t('mobile.longTasks.row.andMore', { title, count: row.others }) : title,
+        detail: `${words.status(lead)} · ${second}`,
+        label: t('mobile.longTasks.row.runningNow'),
+        count: row.others + 1,
+        look: row.isRunning ? 'running' : taskLook(lead.state),
+        progress: summary.percent === null ? null : summary.percent / 100,
+      };
+    }
+  }
+}

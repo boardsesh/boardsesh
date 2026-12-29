@@ -26,6 +26,7 @@ import type { ReactNode } from 'react';
  * screen and both renderers.
  */
 export type MoreIconName =
+  | 'activity'
   | 'integrations'
   | 'boardLook'
   | 'accessibility'

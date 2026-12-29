@@ -40,26 +40,57 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ b
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {}, selection: {} }),
 }));
-vi.mock('../../Card', () => ({
-  Card: ({ children }: { children?: ReactNode }) => createElement('section', null, children),
-}));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../NavigationChevron', () => ({ NavigationChevron: () => null }));
-vi.mock('../../PressableSurface', () => ({ PressableSurface: () => null }));
+vi.mock('../../InsetGroupedCell', () => ({ SEPARATOR_INSETS: {} }));
+vi.mock('../../Card', () => ({ Card: () => null }));
+// A row with a long press is a pressable: it must still be the one progress element.
+vi.mock('../../PressableSurface', () => ({
+  PressableSurface: ({ children, accessibilityRole, accessibilityLabel, accessibilityValue }: ViewProps) =>
+    createElement(
+      'div',
+      {
+        'data-accessible': 'true',
+        role: accessibilityRole,
+        'aria-label': accessibilityLabel,
+        'data-value': accessibilityValue ? JSON.stringify(accessibilityValue) : undefined,
+      },
+      children,
+    ),
+}));
 vi.mock('../ProgressTrack', () => ({ ProgressTrack: () => null }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../ChromeIconButton', () => ({
   useChromeIconButtonSize: () => 44,
   ChromeIconButton: ({ accessibilityLabel }: { accessibilityLabel: string }) =>
     createElement('button', { 'aria-label': accessibilityLabel }),
 }));
 
-import { TaskPage } from '../TaskPage';
-import { TaskRow } from '../TaskRow';
+import { TaskPageView } from '../TaskPageView';
+import { TaskRowView } from '../TaskRowView';
+import type { TaskRecord } from '@boardsesh/long-tasks';
 
-const action = { kind: 'pause' as const, label: 'Pause posting', onPress: () => {} };
+const record: TaskRecord = {
+  id: 'video-post:1',
+  kind: 'video-post',
+  owner: 'climber',
+  title: { namespace: 'common', key: 'posting' },
+  progress: { type: 'units', done: 2, total: 3, unit: 'videos' },
+  state: { is: 'running' },
+  tier: { is: 'keeps-going', via: 'server' },
+  origin: 'user',
+  canStop: true,
+  canPause: true,
+  confirmStop: false,
+  home: { path: '/you' },
+  notifyOnDone: 'never',
+  createdAt: 1,
+  updatedAt: 1,
+};
+const actions = { pause: () => {}, stop: () => {} };
 const value = () => JSON.parse(screen.getByRole('progressbar').getAttribute('data-value') ?? 'null');
 
 afterEach(() => {
@@ -67,37 +98,29 @@ afterEach(() => {
   ctrl.fontScale = 1;
 });
 
-describe('TaskRow accessibility', () => {
+describe('a task row for a screen reader', () => {
   it.each([1, 2])('is one progressbar with its button outside it (font scale %s)', (fontScale) => {
     ctrl.fontScale = fontScale;
-    render(<TaskRow title="Posting 3 videos" status="2 of 3" state="running" progress={0.6} action={action} />);
-    const bar = screen.getByRole('progressbar', { name: 'Posting 3 videos' });
+    render(<TaskRowView record={record} actions={actions} />);
+    const bar = screen.getByRole('progressbar', { name: 'common:posting' });
     expect(bar.getAttribute('data-accessible')).toBe('true');
-    expect(value()).toEqual({ min: 0, max: 100, now: 60, text: '2 of 3' });
-    const button = screen.getByRole('button', { name: 'Pause posting' });
+    expect(value()).toEqual({ min: 0, max: 100, now: 66, text: 'mobile.longTasks.status.count' });
+    const button = screen.getByRole('button', { name: 'mobile.longTasks.actions.pause.posting' });
     expect(bar.contains(button)).toBe(false);
   });
 
   it('speaks the status line when there is no percent', () => {
-    render(<TaskRow title="Finding holds" status="3 ahead of you" state="queued" progress={null} />);
-    expect(value()).toEqual({ text: '3 ahead of you' });
+    render(<TaskRowView record={{ ...record, progress: { type: 'unknown' } }} actions={{}} />);
+    expect(value()).toEqual({ text: 'mobile.longTasks.status.working' });
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 
-describe('TaskPage accessibility', () => {
+describe('a task page for a screen reader', () => {
   it('is one progressbar labelled by the headline', () => {
-    render(
-      <TaskPage
-        hero={null}
-        headline="Posting 3 videos"
-        state="running"
-        progress={0.6}
-        number="2 of 3"
-        sentence="Go."
-      />,
-    );
-    const bar = screen.getByRole('progressbar', { name: 'Posting 3 videos' });
+    render(<TaskPageView hero={null} record={record} />);
+    const bar = screen.getByRole('progressbar', { name: 'common:posting' });
     expect(bar.getAttribute('data-accessible')).toBe('true');
-    expect(value()).toEqual({ min: 0, max: 100, now: 60, text: '2 of 3' });
+    expect(value()).toEqual({ min: 0, max: 100, now: 66, text: 'mobile.longTasks.status.count' });
   });
 });

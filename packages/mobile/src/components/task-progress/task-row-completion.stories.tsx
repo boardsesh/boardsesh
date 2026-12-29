@@ -1,23 +1,20 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
-import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { StoryModule } from '../../dev/stories/types';
+import { STORY_ACTIONS, storyTask } from '../../dev/fixtures/task-progress-records';
 import { hapticSuccess } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { InsetGroupedList } from '../InsetGroupedList';
-import { TaskRow } from './TaskRow';
-import { useTaskStoryArt } from '../../dev/fixtures/task-progress-art';
+import { TaskRowView } from './TaskRowView';
 
-const EXPECTED = ['0'] as const;
-const noop = () => {};
 const STEPS = 3;
 const STEP_MS = 1200;
 /** A beat on the finished row before the loop starts over. */
 const HOLD_TICKS = 3;
 
 /** Loops: 0 of 3, up to done, hold, again. `frozen` stops on the finished row. */
-function Completion({ frozen, ...controls }: StoryRenderControls & { frozen: boolean }) {
-  const art = useTaskStoryArt(EXPECTED, controls);
+function Completion({ frozen }: { frozen: boolean }) {
   const [tick, setTick] = useState(frozen ? STEPS : 1);
   useEffect(() => {
     if (frozen) {
@@ -32,26 +29,17 @@ function Completion({ frozen, ...controls }: StoryRenderControls & { frozen: boo
       hapticSuccess();
     }
   }, [isDone, frozen]);
-  if (!art) {
-    return null;
-  }
+  const record = storyTask('completion', isDone ? 'Posted 3 videos' : 'Posting 3 videos', {
+    canPause: true,
+    progress: { type: 'units', done: Math.min(tick, STEPS), total: STEPS, unit: 'videos' },
+    state: { is: isDone ? 'done' : 'running' },
+  });
   return (
     <StoryPage ground="grouped">
       <StoryPageLabel>{frozen ? 'Finished' : 'Running to done'}</StoryPageLabel>
       <View style={styles.card}>
         <InsetGroupedList>
-          <TaskRow
-            title={isDone ? 'Posted 3 videos' : 'Posting 3 videos'}
-            status={isDone ? 'Posted' : `${tick} of ${STEPS}`}
-            state={isDone ? 'done' : 'running'}
-            progress={isDone ? 1 : tick / STEPS}
-            art={art.still(0)}
-            action={
-              isDone
-                ? { kind: 'open', label: 'Watch video', onPress: noop }
-                : { kind: 'pause', label: 'Pause posting', onPress: noop }
-            }
-          />
+          <TaskRowView record={record} actions={STORY_ACTIONS} />
         </InsetGroupedList>
       </View>
     </StoryPage>
@@ -61,18 +49,8 @@ function Completion({ frozen, ...controls }: StoryRenderControls & { frozen: boo
 const stories: StoryModule = {
   title: 'Task progress / Completion',
   stories: {
-    live: {
-      name: 'Runs to done, on a loop',
-      layout: 'fullscreen',
-      readiness: 'explicit',
-      render: (controls) => <Completion {...controls} frozen={false} />,
-    },
-    done: {
-      name: 'Done',
-      layout: 'fullscreen',
-      readiness: 'explicit',
-      render: (controls) => <Completion {...controls} frozen />,
-    },
+    live: { name: 'Runs to done, on a loop', layout: 'fullscreen', render: () => <Completion frozen={false} /> },
+    done: { name: 'Done', layout: 'fullscreen', render: () => <Completion frozen /> },
   },
 };
 export default stories;

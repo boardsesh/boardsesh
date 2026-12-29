@@ -1,4 +1,7 @@
 import { MaterialDesignIcon } from '../MaterialDesignIcon';
+import { HomeTabGlyph } from '../task-progress/HomeTabGlyph';
+import { homeTabImages } from '../task-progress/home-tab-icons';
+import { IDLE_HOME_TAB, type HomeTabStatus } from '../../lib/long-tasks/use-home-tab-status';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { ComponentProps } from 'react';
@@ -56,6 +59,8 @@ export type TabLayoutViewProps = {
   hasLiveSession: boolean;
   /** A video of theirs is on its way or didn't make it. */
   profileBadge: ProfileBadge;
+  /** Long tasks on the Home tab: a ring or a "!", and what a screen reader hears. */
+  homeTab?: HomeTabStatus;
   tabBarMinimizeBehavior: ComponentProps<typeof NativeTabs>['minimizeBehavior'];
   accessoryNativeProps: ComponentProps<typeof NativeTabs>['unstable_nativeProps'];
   prominentClimbsTab: boolean;
@@ -79,6 +84,7 @@ export function TabLayoutView({
   showRecordBadge,
   hasLiveSession,
   profileBadge,
+  homeTab = IDLE_HOME_TAB,
   tabBarMinimizeBehavior,
   accessoryNativeProps,
   prominentClimbsTab,
@@ -118,11 +124,24 @@ export function TabLayoutView({
     }
     return undefined;
   };
+  const homeImages = homeTabImages(homeTab.indicator);
+  const renderHomeIcon = materialTabIcon('home', 'home-outline');
+  const renderHomeTabIcon = ({ focused, color, size }: TabIconProps) => (
+    <HomeTabGlyph
+      indicator={homeTab.indicator}
+      size={size}
+      renderIcon={(iconSize) => renderHomeIcon({ focused, color, size: iconSize })}
+    />
+  );
   const tabScreens = [
     <Tabs.Screen
       key="home"
       name="home"
-      options={{ title: t('mobile.nav.home'), tabBarIcon: materialTabIcon('home', 'home-outline') }}
+      options={{
+        title: t('mobile.nav.home'),
+        tabBarIcon: renderHomeTabIcon,
+        tabBarAccessibilityLabel: homeTab.spoken,
+      }}
     />,
     <Tabs.Screen
       key="record"
@@ -280,8 +299,13 @@ export function TabLayoutView({
         <NativeTabs.BottomAccessory key="queue-bottom-accessory">{accessory}</NativeTabs.BottomAccessory>
       ) : null}
 
-      <NativeTabs.Trigger name="home">
-        <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.home} md="home" />
+      <NativeTabs.Trigger name="home" accessibilityLabel={homeTab.spoken}>
+        {/* The native bar draws pictures only, so progress is a pre-drawn icon per quarter. */}
+        {homeImages ? (
+          <NativeTabs.Trigger.Icon src={homeImages} renderingMode="template" md="home" />
+        ) : (
+          <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.home} md="home" />
+        )}
         <NativeTabs.Trigger.Label>{t('mobile.nav.home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
