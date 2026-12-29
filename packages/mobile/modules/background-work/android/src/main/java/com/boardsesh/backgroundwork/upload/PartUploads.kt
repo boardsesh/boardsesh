@@ -1,6 +1,7 @@
 package com.boardsesh.backgroundwork.upload
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 internal class PartRequest(
     val postId: String,
@@ -14,13 +15,19 @@ internal class PartRequest(
 
 /** Sends one part. It answers through `PartUploads.sent` and `PartUploads.ended`, on a thread of its own. */
 internal interface PartTransport {
+    /** There is a network this may use right now. */
+    fun hasNetwork(network: UploadNetwork): Boolean
     fun start(task: Int, request: PartRequest)
     fun cancel(task: Int)
 }
 
 /** The phone's side: when the app may send, and the job that lets it. */
 internal interface UploadHost {
+    /** The clock on the wall, in milliseconds since 1970. Only for when links run out. */
     fun now(): Long
+
+    /** Milliseconds since the phone started. For everything that waits. */
+    fun elapsed(): Long
 
     /** The app is on screen, or a job of ours for this network runs. */
     fun maySend(network: UploadNetwork): Boolean
@@ -52,12 +59,17 @@ internal class PartUploads(
 ) {
     private val lock = Any()
 
-    /** All guarded by `lock`. */
-    private val ledgers = mutableMapOf<String, PartLedger>()
-    private var isLoaded = false
-    private var lastTask = 0
+    /**
+     * Changed only under `lock`, and then the whole map. So whoever just looks, such as JavaScript's own thread, never
+     * waits for a ledger that is being written.
+     */
+    @Volatile private var ledgers = emptyMap<String, PartLedger>()
+    @Volatile private var isLoaded = false
     /** Bytes on their way, by request. */
-    private val inTheAir = mutableMapOf<Int, Long>()
+    private val inTheAir = ConcurrentHashMap<Int, Long>()
+
+    // The rest only under `lock`.
+    private var lastTask = 0
     private val lastTold = mutableMapOf<String, Long>()
     /** Where there was no network just now, and until when it isn't tried again. */
     private val noNetworkUntil = mutableMapOf<UploadNetwork, Long>()
@@ -68,7 +80,7 @@ internal class PartUploads(
         val old = ledgers[handover.postId]
         val new = if (old?.isSameFile(handover) == true) old.take(handover) else PartLedger.of(handover)
         files.save(new)
-        ledgers[new.postId] = new
+        ledgers = ledgers + (new.postId to new)
         stop(old?.tasks.orEmpty() - new.tasks.toSet())
         noNetworkUntil.clear()
         pump()
@@ -76,17 +88,12 @@ internal class PartUploads(
 
     class State(val ledger: PartLedger, val inTheAir: Long, val goesOnAlone: Boolean)
 
-    fun read(postId: String, owner: String): State? = synchronized(lock) {
-        load()
-        val ledger = ledgers[postId]?.takeIf { it.owner == owner } ?: return null
-        State(ledger, bytesInTheAir(ledger), ledger.trouble == null && (ledger.isDone || host.isCovered(ledger.network)))
+    fun read(postId: String, owner: String): State? {
+        val ledger = look()[postId]?.takeIf { it.owner == owner } ?: return null
+        return State(ledger, bytesInTheAir(ledger), ledger.trouble == null && (ledger.isDone || host.isCovered(ledger.network)))
     }
 
-    val postIds: List<String>
-        get() = synchronized(lock) {
-            load()
-            ledgers.keys.toList()
-        }
+    val postIds: List<String> get() = look().keys.toList()
 
     fun cancel(postId: String) = synchronized(lock) {
         load()
@@ -105,6 +112,7 @@ internal class PartUploads(
         noNetworkUntil.clear()
         ledgers.values.filter { it.failedTries > 0 }.forEach { keep(it.tryNow()) }
         pump()
+        tellAll()
     }
 
     /** A job began, or a pause is over. */
@@ -113,38 +121,35 @@ internal class PartUploads(
         pump()
     }
 
-    /** The system ended the job. True when it has to run again. */
-    fun jobStopped(network: UploadNetwork): Boolean = synchronized(lock) {
+    /** The system ended a job. What it was sending starts again under the next one, unless something else lets it go on. */
+    fun jobStopped() = synchronized(lock) {
         load()
-        val left = ledgers.values.filter { it.network == network && it.hasWork }
-        if (!host.maySend(network)) {
-            left.forEach { ledger ->
-                keep(ledger.forgetTasks())
-                stop(ledger.tasks)
-            }
+        ledgers.values.filter { it.isSending && !host.maySend(it.network) }.forEach { ledger ->
+            keep(ledger.forgetTasks())
+            stop(ledger.tasks)
         }
-        left.isNotEmpty()
+        pump()
+        // Whether they go on without the app can be another answer now.
+        tellAll()
     }
 
     /** What the notification of the job for this network says, and how far it is, from 0 to 1. */
-    fun card(network: UploadNetwork): Pair<UploadWords, Double>? = synchronized(lock) {
-        load()
-        val left = ledgers.values.filter { it.network == network && it.hasWork }
+    fun card(network: UploadNetwork): Pair<UploadWords, Double>? {
+        val left = look().values.filter { it.network == network && it.hasWork }
         val words = left.firstOrNull()?.words ?: return null
-        words to left.sumOf { it.landedBytes + bytesInTheAir(it) }.toDouble() / left.sumOf { it.bytes }
+        return words to left.sumOf { it.landedBytes + bytesInTheAir(it) }.toDouble() / left.sumOf { it.bytes }
     }
 
-    fun bytesLeft(network: UploadNetwork): Long = synchronized(lock) {
-        ledgers.values.filter { it.network == network && it.hasWork }.sumOf { it.bytes - it.landedBytes }
-    }
+    fun bytesLeft(network: UploadNetwork): Long =
+        look().values.filter { it.network == network && it.hasWork }.sumOf { it.bytes - it.landedBytes }
 
     // From the transport
 
     fun sent(postId: String, task: Int, bytes: Long) = synchronized(lock) {
         if (ledgers[postId]?.tasks?.contains(task) != true) return
         inTheAir[task] = bytes
-        val now = host.now()
-        if (now - (lastTold[postId] ?: 0) >= TELL_EVERY_MS) {
+        val now = host.elapsed()
+        if (now - (lastTold[postId] ?: -TELL_EVERY_MS) >= TELL_EVERY_MS) {
             lastTold[postId] = now
             host.onChange(postId)
         }
@@ -153,25 +158,31 @@ internal class PartUploads(
     fun ended(postId: String, number: Int, task: Int, answer: PartAnswer) = synchronized(lock) {
         inTheAir.remove(task)
         val old = ledgers[postId] ?: return
-        val new = old.ended(number, task, answer, host.now()) ?: return
+        val new = old.ended(number, task, answer, host.elapsed()) ?: return
         keep(new)
         stop(old.tasks - new.tasks.toSet() - task)
-        if (answer is PartAnswer.NoNetwork) noNetworkUntil[new.network] = host.now() + LOOK_FOR_NETWORK_EVERY_MS
+        if (answer is PartAnswer.NoNetwork) noNetworkUntil[new.network] = host.elapsed() + LOOK_FOR_NETWORK_EVERY_MS
         host.onChange(postId)
         pump()
+    }
+
+    /** What is known, without waiting for anything but the first look at the phone. */
+    private fun look(): Map<String, PartLedger> {
+        if (!isLoaded) synchronized(lock) { load() }
+        return ledgers
     }
 
     // Under the lock
 
     private fun load() {
         if (isLoaded) return
+        ledgers = files.load().associateBy { it.postId }
         isLoaded = true
-        files.load().associateByTo(ledgers) { it.postId }
     }
 
     /** Not saved only costs a part sent twice, after the process ended. */
     private fun keep(ledger: PartLedger) {
-        ledgers[ledger.postId] = ledger
+        ledgers = ledgers + (ledger.postId to ledger)
         try {
             files.save(ledger)
         } catch (_: IOException) {
@@ -180,7 +191,8 @@ internal class PartUploads(
     }
 
     private fun remove(postId: String) {
-        val tasks = ledgers.remove(postId)?.tasks.orEmpty()
+        val tasks = ledgers[postId]?.tasks.orEmpty()
+        ledgers = ledgers - postId
         lastTold.remove(postId)
         files.remove(postId)
         stop(tasks)
@@ -191,17 +203,20 @@ internal class PartUploads(
         transport.cancel(task)
     }
 
+    private fun tellAll() = ledgers.values.filter { it.hasWork }.forEach { host.onChange(it.postId) }
+
     private fun bytesInTheAir(ledger: PartLedger) = ledger.tasks.sumOf { inTheAir[it] ?: 0L }
 
     /** Starts what can start, and says what is left. */
     private fun pump() {
-        val now = host.now()
-        ledgers.values.filter { it.isExpired(now) }.forEach { ledger ->
+        val now = host.elapsed()
+        ledgers.values.filter { it.isExpired(host.now(), now) }.forEach { ledger ->
             keep(ledger.stop(UploadTrouble.EXPIRED))
             stop(ledger.tasks)
             host.onChange(ledger.postId)
         }
-        ledgers.keys.toList().forEach { postId -> startParts(postId, now) }
+        // The one handed over first goes first, so one video is done before the next begins.
+        ledgers.values.sortedBy { it.expiresAt }.map { it.postId }.forEach { postId -> startParts(postId, now) }
         val goes = UploadNetwork.entries.mapNotNull { network ->
             nextGoIn(network, now).also { host.plan(network, it) }.takeIf { host.maySend(network) }
         }
@@ -212,7 +227,12 @@ internal class PartUploads(
         while (ledgers.values.sumOf { it.tasks.size } < AT_ONCE) {
             val ledger = ledgers.getValue(postId)
             val part = ledger.next ?: return
-            if (!host.maySend(ledger.network) || startsAt(ledger) > now) return
+            if (!host.maySend(ledger.network) || pauseLeft(ledger, now) > 0) return
+            // Asked first: nothing is written down for a look that finds no Wi-Fi, four times a minute.
+            if (!transport.hasNetwork(ledger.network)) {
+                noNetworkUntil[ledger.network] = now + LOOK_FOR_NETWORK_EVERY_MS
+                return
+            }
             val task = ++lastTask
             keep(ledger.started(part.number, task))
             val request = PartRequest(
@@ -223,12 +243,13 @@ internal class PartUploads(
         }
     }
 
-    private fun startsAt(ledger: PartLedger) = maxOf(ledger.notBefore, noNetworkUntil[ledger.network] ?: 0)
+    private fun pauseLeft(ledger: PartLedger, now: Long) =
+        maxOf(ledger.pauseLeft(now), (noNetworkUntil[ledger.network] ?: 0) - now, 0)
 
     /** Null when nothing is left for this network. */
     private fun nextGoIn(network: UploadNetwork, now: Long): Long? = ledgers.values
         .filter { it.network == network && it.hasWork }
-        .minOfOrNull { if (it.isSending) 0 else maxOf(0, startsAt(it) - now) }
+        .minOfOrNull { if (it.isSending) 0 else pauseLeft(it, now) }
 
     companion object {
         /** A phone's upload is seldom fast enough for more, and each one more is lost when it breaks off. */

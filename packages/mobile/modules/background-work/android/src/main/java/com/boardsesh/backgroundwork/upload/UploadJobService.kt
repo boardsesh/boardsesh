@@ -18,6 +18,6 @@ class UploadJobService : JobService() {
     override fun onStopJob(params: JobParameters): Boolean {
         val isByClimber =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && params.stopReason == JobParameters.STOP_REASON_USER
-        return PartUploader.of(this).onStop(params) && !isByClimber
+        return PartUploader.of(this).onStop(params, isByClimber)
     }
 }
