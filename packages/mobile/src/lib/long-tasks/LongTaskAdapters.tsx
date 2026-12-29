@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { connectBoardDownloads } from './adapters/board-download';
 import { connectCloudDownloads } from './adapters/cloud-download';
 import { dataExportJobs } from './adapters/data-export';
 import { connectEndingScan } from './adapters/ending-scan';
@@ -33,6 +34,7 @@ export function LongTaskAdapters() {
       connectImportRun(),
       connectImportNotices(() => say.current),
       connectEndingScan(),
+      connectBoardDownloads(),
       connectVideoImport(),
       connectCloudDownloads(),
       connectServerJobs(queryClient, SERVER_JOBS),

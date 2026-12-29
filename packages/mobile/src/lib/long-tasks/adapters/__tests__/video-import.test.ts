@@ -1,3 +1,4 @@
+import { taskSection } from '@boardsesh/long-tasks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { retryImport, startImport, stopImport } from '../../../attempts/import-job';
 import {
@@ -253,7 +254,9 @@ describe('importing videos as a task', () => {
     const { id } = only();
     appGoes('background');
     await fails(0, 'unreadable');
-    expect(only()).toMatchObject({ id, state: { is: 'paused', by: 'system' }, canStop: true });
+    expect(only()).toMatchObject({ id, state: { is: 'waiting', reason: 'app-open' }, canStop: true });
+    // Under Waiting and not under Needs a look: there is nothing for them to do.
+    expect(taskSection(only().state)).toBe('waiting');
     expect(names()).toBe('stop,open');
     appGoes('active');
     expect(only()).toMatchObject({ id, state: { is: 'running' } });
@@ -268,7 +271,7 @@ describe('importing videos as a task', () => {
     appGoes('inactive');
     expect(only().state.is).toBe('running');
     await fails(0, 'cancelled');
-    expect(only().state).toEqual({ is: 'paused', by: 'system' });
+    expect(only().state).toEqual({ is: 'waiting', reason: 'app-open' });
     appGoes('active');
     expect(only().state.is).toBe('running');
     await lands(0);

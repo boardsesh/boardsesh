@@ -7,6 +7,8 @@ import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
 import { LongTaskAdapters } from '../../lib/long-tasks/LongTaskAdapters';
 import { BackgroundPolicy } from '../../lib/long-tasks/background/BackgroundPolicy';
+import { KeepTasksAwake } from '../../lib/long-tasks/keep-awake/KeepTasksAwake';
+import { EndedTaskNotices } from '../../lib/long-tasks/notices/EndedTaskNotices';
 import { LongTasksRuntime } from '../../lib/long-tasks/LongTasksRuntime';
 import { CrewHolderSuspicionSync } from '../../providers/crew-holder-suspicion';
 import { VideoPostRuntime } from '../video-post/VideoPostRuntime';
@@ -29,6 +31,10 @@ export function QueueRuntimes() {
       <LongTaskAdapters />
       {/* Keeps the app running for them, with one card. After them: it goes by what they tell. */}
       <BackgroundPolicy />
+      {/* Keeps the screen on for those that stop when the phone locks. */}
+      <KeepTasksAwake />
+      {/* Tells a climber who is away how the others ended. */}
+      <EndedTaskNotices />
       {/* Rest timer runtime (#5378): mounts its queue/session subscriptions only
           once the flag is on AND a climber has armed the timer. Sits inside
           QueueProvider so it can advance the queue. */}

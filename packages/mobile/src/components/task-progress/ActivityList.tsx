@@ -14,6 +14,8 @@ export type ActivityListProps = {
   items: readonly TaskListItem[];
   /** Stable between renders; the row it returns reads its own task. */
   renderTask: (id: string) => ReactElement;
+  /** Under the last section. */
+  footer?: ReactElement;
 };
 
 const SheetList = BottomSheetFlatList as unknown as React.ComponentType<FlatListProps<TaskListItem>>;
@@ -45,7 +47,7 @@ const TaskCell = memo(function TaskCell({
 });
 
 /** Running, waiting, needs a look, finished: virtualised, one card per section. */
-export const ActivityList = memo(function ActivityList({ items, renderTask }: ActivityListProps) {
+export const ActivityList = memo(function ActivityList({ items, renderTask, footer }: ActivityListProps) {
   const { t } = useTranslation('common');
   const insets = useSafeAreaInsets();
   const renderItem = useCallback(
@@ -62,6 +64,8 @@ export const ActivityList = memo(function ActivityList({ items, renderTask }: Ac
       data={items}
       renderItem={renderItem}
       keyExtractor={itemKey}
+      ListFooterComponent={footer}
+      ListFooterComponentStyle={styles.footer}
       contentContainerStyle={{ paddingBottom: insets.bottom + spacing[6] }}
     />
   );
@@ -69,6 +73,7 @@ export const ActivityList = memo(function ActivityList({ items, renderTask }: Ac
 
 const styles = StyleSheet.create({
   cell: { marginHorizontal: spacing[4], overflow: 'hidden' },
+  footer: { marginHorizontal: spacing[4], marginTop: spacing[6] },
   first: { borderTopLeftRadius: borderRadius.lg, borderTopRightRadius: borderRadius.lg },
   last: { borderBottomLeftRadius: borderRadius.lg, borderBottomRightRadius: borderRadius.lg },
   separator: { height: StyleSheet.hairlineWidth, marginStart: spacing[4] },

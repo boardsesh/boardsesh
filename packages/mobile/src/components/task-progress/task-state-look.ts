@@ -30,6 +30,7 @@ export const WAITING_GLYPHS: Record<WaitingReason, IconName> = {
   server: 'server.unreachable',
   storage: 'storage',
   'ahead-in-line': 'clock',
+  'app-open': 'clock',
 };
 
 /** `waitingFor` picks the glyph of a waiting task. */

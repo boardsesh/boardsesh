@@ -350,12 +350,15 @@ export function createImportPipeline(ports: PipelinePorts) {
         // They are in, also when the run was stopped meanwhile.
         added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
       }
-      if (live !== record) {
+      if (live !== record || record.isRetired) {
         return;
       }
       record.addLinked(added);
     }
-    if (!isWorking(record.now.phase)) {
+    if (isWorking(record.now.phase)) {
+      // What works on it began without this. It isn't overtaken, because it can be a long way on.
+      record.isPassOwed = true;
+    } else {
       await carryOn(record);
     }
   }

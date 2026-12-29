@@ -357,7 +357,8 @@ verdict submission, or returning to the previous update track.
 content in a separate dialog window. The app-level `GestureHandlerRootView` does not cover
 that window. A sheet containing RNGH gestures must put a local `GestureHandlerRootView`
 **inside** the native sheet, around its content, with `flex: 1` for bounded sheet content.
-`QueueSheet` does this on Android only (#5923); iOS and web retain their existing hierarchy.
+`QueueSheet` (#5923) and `BoardSheet` do this on Android only; iOS and web retain their existing
+hierarchy.
 Keep row gesture composition and refs intact rather than changing tap/hold arbitration.
 
 For #5923, native pointer traces on Android API 36 showed holds entering the Expo dialog

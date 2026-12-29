@@ -13,6 +13,7 @@ describe('which notification a task that ended gets', () => {
   it.each<Row>([
     ['a long task done while away', {}, 'success'],
     ['one just under the floor', { durationMs: LONG - 1 }, null],
+    ['a quick one that the phone says has failed', { durationMs: 0, isFailureUp: true }, 'success'],
     ['done in front of the climber', { wasAway: false }, null],
     ['done without permission', { hasPermission: false }, null],
     ['done and asked never to say so', { record: task('one', { ...done, notifyOnDone: 'never' }) }, null],
@@ -26,6 +27,21 @@ describe('which notification a task that ended gets', () => {
     ['one that needs their answer, however quick', { record: task('one', asks), durationMs: 0 }, 'needs-look'],
     ['one that asks in front of them', { record: task('one', asks), wasAway: false }, null],
     ['one that waits for signal', { record: task('one', { state: { is: 'waiting', reason: 'signal' } }) }, null],
+    [
+      'done with another notice that says so',
+      { record: task('one', { ...done, notifyOnDone: 'failure-only' }), durationMs: 10 * LONG },
+      null,
+    ],
+    [
+      'a quick failure that no other notice tells',
+      { record: task('one', { ...failed, notifyOnDone: 'failure-only' }), durationMs: 0 },
+      'failure',
+    ],
+    [
+      'that failure in front of the climber',
+      { record: task('one', { ...failed, notifyOnDone: 'failure-only' }), wasAway: false },
+      null,
+    ],
     ['a task the climber stopped', { record: task('one', { state: { is: 'stopped' } }) }, null],
     ['a task still running', { record: task('one') }, null],
   ])('%s', (_name, changes, expected) => {

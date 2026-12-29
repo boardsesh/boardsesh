@@ -19,8 +19,8 @@ export function taskLook(state: TaskState): TaskLook {
     case 'paused':
       return state.by === 'user' ? 'paused-user' : 'paused-system';
     case 'waiting':
-      // A place in line has nothing to do with the connection, so it wears the clock.
-      return state.reason === 'ahead-in-line' ? 'queued' : 'waiting';
+      // Neither has anything to do with the connection, so they wear the clock.
+      return state.reason === 'ahead-in-line' || state.reason === 'app-open' ? 'queued' : 'waiting';
     default:
       return state.is;
   }
@@ -33,6 +33,7 @@ export type StatusCopy =
   | 'climber-answer'
   | 'server'
   | 'storage'
+  | 'app-open'
   | 'paused-system'
   | 'paused-heat'
   | 'paused-user'

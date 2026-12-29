@@ -381,7 +381,7 @@ In `packages/mobile/src/components/`, each with a story (`dev/stories/<id>`). Re
 - **`TextAction`**: a borderless accent text button that adds no height to its row; 44pt (Liquid Glass) / 48dp (Material) target.
 - **Card actions sit at the trailing edge, near the thumb** (`CardActionRow`): the primary last, a quieter one just before it. At large text, or when the labels don't fit, they stack full width with the primary on top.
 - **Sheet and modal actions live in the top bar** (`SheetTopBar` or `useHeaderActions`): way out leading, one primary trailing. Never put Done, Cancel or a primary button after the body text. The only other place is `BottomActionBar`, for a decision screen (equal answers, nothing to edit) or a quick repeated commit like logging an ascent, and only in allowlisted files. See [mobile-sheets-vs-routes.md](../mobile/mobile-sheets-vs-routes.md), "Where actions go".
-- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one.
+- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one. So is an offer that depends on a state and goes once it is taken, such as "Tell me when it's done" under the activity sheet's tasks.
 - **`ArtRow`**: a row leading with art (board, playlist, icon); `selected` takes `theme.selection`; presses dip in opacity, never scale.
 - **`StatusPill`**: something you can't tap; never shrinks or truncates.
 - **`EmptyState`**: `screen`, `section` or `quiet` (one footnote line plus a `TextAction`).

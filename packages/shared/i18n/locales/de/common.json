@@ -1085,6 +1085,7 @@
         "climber-answer": "Warten auf deine Antwort",
         "server": "Warten auf Boardsesh",
         "storage": "Warten auf Speicherplatz auf deinem Handy",
+        "app-open": "Warten, bis du Boardsesh öffnest",
         "paused-system": "Pausiert",
         "paused-heat": "Pausiert, bis dein Handy abgekühlt ist",
         "paused-user": "Pausiert",
@@ -1154,6 +1155,45 @@
         "waiting_other": "{{label}}, {{count}} Aufgaben warten",
         "needsLook_one": "{{label}}, {{count}} Aufgabe zum Ansehen",
         "needsLook_other": "{{label}}, {{count}} Aufgaben zum Ansehen"
+      },
+      "tellMe": {
+        "ask": "Sag mir Bescheid, wenn es fertig ist",
+        "settings": "Benachrichtigungen in den Einstellungen einschalten"
+      },
+      "notice": {
+        "channel": "Fertige Aufgaben",
+        "done": {
+          "posting_one": "Video gepostet",
+          "posting_other": "{{count}} Videos gepostet",
+          "download_one": "Download abgeschlossen",
+          "download_other": "{{count}} Downloads abgeschlossen",
+          "import_one": "Import abgeschlossen",
+          "import_other": "{{count}} Importe abgeschlossen",
+          "export_one": "Export abgeschlossen",
+          "export_other": "{{count}} Exporte abgeschlossen",
+          "check_one": "Prüfung abgeschlossen",
+          "check_other": "{{count}} Prüfungen abgeschlossen",
+          "upload_one": "Upload abgeschlossen",
+          "upload_other": "{{count}} Uploads abgeschlossen",
+          "install_one": "Installation abgeschlossen",
+          "install_other": "{{count}} Installationen abgeschlossen"
+        },
+        "failed": {
+          "posting_one": "Video konnte nicht gepostet werden",
+          "posting_other": "{{count}} Videos konnten nicht gepostet werden",
+          "download_one": "Download konnte nicht abgeschlossen werden",
+          "download_other": "{{count}} Downloads konnten nicht abgeschlossen werden",
+          "import_one": "Import konnte nicht abgeschlossen werden",
+          "import_other": "{{count}} Importe konnten nicht abgeschlossen werden",
+          "export_one": "Export konnte nicht abgeschlossen werden",
+          "export_other": "{{count}} Exporte konnten nicht abgeschlossen werden",
+          "check_one": "Prüfung konnte nicht abgeschlossen werden",
+          "check_other": "{{count}} Prüfungen konnten nicht abgeschlossen werden",
+          "upload_one": "Upload konnte nicht abgeschlossen werden",
+          "upload_other": "{{count}} Uploads konnten nicht abgeschlossen werden",
+          "install_one": "Installation konnte nicht abgeschlossen werden",
+          "install_other": "{{count}} Installationen konnten nicht abgeschlossen werden"
+        }
       }
     }
   },
@@ -1657,6 +1697,10 @@
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",
     "findingHoldsOn": "Griffe auf {{wall}} werden gesucht",
     "findingHolds": "Griffe auf deiner Spraywall werden gesucht",
-    "dataExport": "Deine {{board}}-Daten werden vorbereitet"
+    "dataExport": "Deine {{board}}-Daten werden vorbereitet",
+    "boardDownload": "{{board}} wird heruntergeladen",
+    "boardDownloadUnnamed": "Dein Board wird heruntergeladen",
+    "boardDownloaded": "Board heruntergeladen",
+    "boardDownloadedNamed": "{{board}} ist offline verfügbar"
   }
 }

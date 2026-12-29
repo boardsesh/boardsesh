@@ -36,7 +36,7 @@ import {
   getBootstrapMetadataByScope,
   estimateScopeDownload,
 } from '@boardsesh/offline-sync';
-import { reportAbandonedDownloadOnDisable } from '../../src/offline/abandoned-download-terminals';
+import { turnOffOfflineBoard } from '../../src/offline/turn-off-offline-board';
 import { useOfflineDatabase } from '../../src/db/use-offline-database';
 import { useOfflineSchemaDowngrade } from '../../src/db/use-offline-schema-downgrade';
 import { useBoardDownloads } from '../../src/offline/use-board-downloads';
@@ -46,15 +46,9 @@ import { useDownloadedScopeKeys } from '../../src/offline/use-downloaded-scope-k
 import { useRememberDownloadedBoards } from '../../src/offline/use-remember-downloaded-boards';
 import { useSnapshotSource } from '../../src/offline/use-snapshot-source';
 import { formatBytes } from '../../src/lib/format-bytes';
-import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { track } from '../../src/lib/analytics';
-import { isOfflineEngineEnabled } from '../../src/lib/offline-engine';
 import {
   getSetting,
   useSetting,
-  setOfflineBoardEnabled,
-  forgetDownloadTrigger,
-  forgetOfflineBoardScope,
   useOfflineBoards,
   offlineBoardKeyForBoard,
   offlineBoardScopeForBoard,
@@ -334,56 +328,16 @@ export default function ManageBoards() {
       const key = offlineBoardKeyForBoard(board);
       const alreadyEnabled = getSetting('syncEnabledBoards').includes(key);
       if (alreadyEnabled) {
-        // Read the live frame before disabling; telemetry keeps the last visible progress.
-        const liveProgress = boardDownloadProgress({
-          scopeKey: key,
-          isSyncing: getSyncStatusSnapshot().isSyncing,
-          currentTable: getSyncStatusSnapshot().progress?.currentTable ?? null,
-          phase: getSyncStatusSnapshot().progress?.phase ?? null,
-          download: getSyncStatusSnapshot().progress?.download,
-          snapshot: getSyncStatusSnapshot().progress?.snapshot,
-          // The progress hook is permanently true on native. Keeping the value
-          // explicit here makes the cancellation telemetry contract obvious.
-          progressEnabled: downloadProgressEnabled,
-        });
-        // Disabling just drops the setting entry; the cached rows + checkpoint stay
-        // so re-enabling resumes instantly, so no confirm is needed.
-        setOfflineBoardEnabled(scope, false);
-        // Drop the offline picker's snapshots for this scope too, so it stops
-        // offering a board the user just opted out of.
-        forgetOfflineBoardScope(scope);
-        // …and its pending download attribution, so a later re-enable is attributed
-        // to the tap that actually caused it rather than to this abandoned one.
-        forgetDownloadTrigger(key);
-        track(SHARED_EVENTS.OfflineBoardToggled, {
-          scopeKey: key,
-          enabled: false,
-          source: 'manage',
-          offlineEngineEnabled: isOfflineEngineEnabled(),
-        });
-        if (liveProgress) {
-          track(SHARED_EVENTS.OfflineBoardDownloadCancelled, {
-            scopeKey: key,
-            source: 'manage',
-            stage: liveProgress.stage,
-            fraction: liveProgress.fraction,
-            bytesDone: liveProgress.bytesDone,
-            offlineEngineEnabled: isOfflineEngineEnabled(),
-          });
-        }
-        // The funnel's terminal (issue #4452). Turning a board off deletes
-        // nothing, so there is no teardown to hang this off — but the scope has
-        // just left `syncEnabledBoards`, and pullSync only ever visits enabled
-        // scopes, so this download is over for good. Reported and its markers
-        // cleared, so a re-enable opens a fresh Started → Completed pair rather
-        // than resuming a funnel this tap ended.
-        await reportAbandonedDownloadOnDisable(db, key);
+        await turnOffOfflineBoard(
+          { scope, scopeKey: key },
+          { source: 'manage', progressEnabled: downloadProgressEnabled, db },
+        );
         return;
       }
       // Size quote + confirm + enable, shared with the discovery-nudge surfaces.
       await confirmAndDownload(board, { trigger: 'toggle', source: 'manage' });
     },
-    [confirmAndDownload, db, router, unfinishedWallUuids],
+    [confirmAndDownload, db, downloadProgressEnabled, router, unfinishedWallUuids],
   );
 
   // The escape from a board that settled onto the slow crawl (issue #4313).

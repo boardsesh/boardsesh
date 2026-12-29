@@ -27,6 +27,7 @@ describe('taskStateLook', () => {
       server: 'server.unreachable',
       storage: 'storage',
       'ahead-in-line': 'clock',
+      'app-open': 'clock',
     };
     expect(WAITING_GLYPHS).toEqual(expected);
     for (const [reason, glyph] of Object.entries(expected)) {

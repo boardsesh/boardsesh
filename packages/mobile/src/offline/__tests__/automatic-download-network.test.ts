@@ -8,6 +8,7 @@ import {
   shouldDeferDownload,
   updateDownloadNetwork,
   useWaitingForWifi,
+  wakeDownloads,
 } from '../automatic-download-network';
 
 const requests = vi.hoisted(() => new Map<string, Pick<DownloadRequest, 'trigger' | 'origin' | 'scopeKey'>>());
@@ -102,6 +103,15 @@ describe('mobile board download admission', () => {
     updateDownloadNetwork(wifi);
     expect(wake).toHaveBeenCalledOnce();
     unsubscribe();
+  });
+
+  it('wakes when asked, also on a mobile connection, and not after leaving', () => {
+    const wake = vi.fn();
+    const unsubscribe = onAutomaticDownloadReady(wake);
+    wakeDownloads();
+    unsubscribe();
+    wakeDownloads();
+    expect(wake).toHaveBeenCalledOnce();
   });
 
   it('uses the persisted tap when a launch loses the request ledger', () => {

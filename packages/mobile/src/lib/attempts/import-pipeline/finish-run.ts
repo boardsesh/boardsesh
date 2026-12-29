@@ -25,7 +25,11 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
   record.endIfDone();
 }
 
-async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>) {
+async function fetchFromCloud(
+  record: RunRecord,
+  ports: PipelinePorts,
+  { landed, isOurs }: { landed: ReadonlySet<string>; isOurs: () => boolean },
+) {
   const { archive } = record;
   // What this run filed already is still to be fetched.
   const saved = await archive.run(() => archive.catalog.byIds([...landed].filter((id) => record.isFiled(id))));
@@ -33,6 +37,9 @@ async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: R
     ...(await archive.reviewClips()),
     ...saved.map(({ id, link }) => ({ id, link, missing: link !== 'here' })),
   ];
+  if (!isOurs()) {
+    return;
+  }
   const linked = clips.flatMap(({ id, link, missing }) => (link && !missing && landed.has(id) ? [id] : []));
   if (!linked.length) {
     return;
@@ -76,14 +83,18 @@ export function canKnowMore({ archive, now }: RunRecord, ports: PipelinePorts) {
 
 /** What a run does once nothing is copied any more. Called again whenever more came in or can be known. */
 export async function finishRun(record: RunRecord, ports: PipelinePorts, from: 'cloud' | 'matching') {
+  if (record.isRetired) {
+    return;
+  }
   const isOurs = record.takeTurn();
+  record.isPassOwed = false;
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
   const toSort = new Set(idsToSort(record.now));
   let check: SendCheck | null = null;
   try {
     if (landed.size && from === 'cloud') {
-      await fetchFromCloud(record, ports, landed);
+      await fetchFromCloud(record, ports, { landed, isOurs });
     }
     if (!isOurs()) {
       return;
@@ -126,6 +137,11 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     const needLook = new Set([...toSort].filter((id) => !record.isFiled(id)));
     const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
+  }
+  if (record.isPassOwed) {
+    // Before it ends, so that nobody takes it for done.
+    void finishRun(record, ports, 'cloud');
+    return;
   }
   if (record.cloud) {
     showCloud(record, record.cloud);
