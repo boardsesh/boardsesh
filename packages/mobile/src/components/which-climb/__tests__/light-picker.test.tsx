@@ -13,34 +13,39 @@ vi.mock(
   '../../ActivityIndicator',
   async () => (await import('../../video-post/__tests__/fake-native')).controls.ActivityIndicator,
 );
+vi.mock(
+  '../../SegmentedControl',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.SegmentedControl,
+);
 vi.mock('../../Button', async () => (await import('../../share-video/__tests__/fake-app')).controls.Button);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../use-light-frame', () => ({ useLightFrame: () => ({}) }));
 vi.mock('../../../lib/which-climb/lit-holds', () => ({
-  mirrorLitHolds: (_target: LitHoldTarget, ids: number[]) => ids.map((id) => 100 - id),
+  litMirrorMap: () => new Map(ids.map((id) => [id, 100 - id])),
   searchLitHolds: search,
 }));
 const ids = [1, 2, 3, 4];
 const evidence = [3, 2, 1, 4, 5].map((holdId, index) => ({ holdId, score: 0.99 - index * 0.1 }));
+const picks = { ids, evidence: evidence as typeof evidence | undefined };
 vi.mock('../LightGrid', () => ({
-  LightGrid: ({ children }: ComponentProps<typeof LightGrid>) => children(ids, evidence),
+  LightGrid: ({ children }: ComponentProps<typeof LightGrid>) =>
+    picks.ids.length >= 3 ? children(picks.ids, picks.evidence) : null,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  search.mockReset();
+  Object.assign(picks, { ids, evidence });
+});
 
-it('mirrors the signals with the picks and names the differences on the filmed side', async () => {
-  const target = { rows: null } as LitHoldTarget;
-  const match = { key: 'candidate', kind: 'climb', board: {}, exact: false };
-  search
-    .mockResolvedValueOnce([{ ...match, skippedIds: [4], missingIds: [5] }])
-    .mockResolvedValueOnce([{ ...match, skippedIds: [99, 96], missingIds: [95] }]);
+function picker(target: LitHoldTarget) {
   const corners: [number, number][] = [
     [0, 0],
     [1, 0],
     [1, 1],
     [0, 1],
   ];
-  render(
+  return (
     <LightPicker
       source={{ key: 'local', uri: 'file:///test' }}
       target={target}
@@ -48,18 +53,52 @@ it('mirrors the signals with the picks and names the differences on the filmed s
       atSeconds={0}
       disabled={false}
       renderClimb={(item) => <p>{item.kind === 'climb' && item.board.isMirror ? 'reflected' : 'original'}</p>}
-    />,
+    />
   );
+}
+
+it('starts on both sides and keeps labels and signals in filmed coordinates when switching', async () => {
+  const target = { rows: null } as LitHoldTarget;
+  const match = { key: 'candidate', kind: 'climb', board: {}, exact: false };
+  search
+    .mockResolvedValueOnce([{ ...match, skippedIds: [4], missingIds: [5] }])
+    .mockResolvedValueOnce([{ ...match, board: { isMirror: true }, skippedIds: [1, 4], missingIds: [5] }])
+    .mockResolvedValueOnce([{ ...match, skippedIds: [], missingIds: [] }]);
+  render(picker(target));
   expect(await screen.findByText('Leaves out #4')).toBeTruthy();
   expect(screen.getByText('Also uses #5')).toBeTruthy();
   expect(screen.queryByText('Same holds')).toBeNull();
-  fireEvent.click(screen.getByText('Search mirrored'));
+  expect(search).toHaveBeenCalledWith(target, ids, evidence, 'both');
+  expect(screen.getByRole('radio', { name: 'Both' }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('radio', { name: 'Mirrored' }));
   expect(await screen.findByText('Leaves out #1, #4')).toBeTruthy();
   expect(screen.getByText('Also uses #5')).toBeTruthy();
   expect(screen.getByText('reflected')).toBeTruthy();
-  expect(search).toHaveBeenLastCalledWith(
-    target,
-    [99, 98, 97, 96],
-    evidence.map(({ holdId, score }) => ({ holdId: 100 - holdId, score })),
-  );
+  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'mirrored');
+  fireEvent.click(screen.getByRole('radio', { name: 'As filmed' }));
+  expect(await screen.findByText('original')).toBeTruthy();
+  expect(search).toHaveBeenLastCalledWith(target, ids, evidence, 'filmed');
+});
+
+it('keeps an explicit direction while replacing a third ring and undoing both edits', async () => {
+  const target = { rows: null } as LitHoldTarget;
+  picks.ids = [1, 2, 3];
+  search.mockResolvedValue([]);
+  const { rerender } = render(picker(target));
+  fireEvent.click(screen.getByRole('radio', { name: 'Mirrored' }));
+  const update = (marked: number[], automatic = false) => {
+    picks.ids = marked;
+    picks.evidence = automatic ? evidence : undefined;
+    rerender(picker(target));
+  };
+  update([1, 2]);
+  expect(screen.queryByRole('radio')).toBeNull();
+  update([1, 2, 4]);
+  expect(await screen.findByText(/No matches/)).toBeTruthy();
+  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 4], undefined, 'mirrored');
+  update([1, 2]);
+  update([1, 2, 3], true);
+  expect(screen.getByRole('radio', { name: 'Mirrored' }).getAttribute('aria-checked')).toBe('true');
+  expect(await screen.findByText(/No matches/)).toBeTruthy();
+  expect(search).toHaveBeenLastCalledWith(target, [1, 2, 3], evidence, 'mirrored');
 });

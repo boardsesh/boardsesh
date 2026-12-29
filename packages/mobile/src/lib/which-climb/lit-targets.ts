@@ -263,8 +263,8 @@ export async function listLitHoldTargets(
   return catalogue.isCurrent() ? targets : [];
 }
 
-/** Reflect the filmed placements through the same map used to draw a mirrored climb. */
-export function mirrorLitHolds(target: LitHoldTarget, ids: readonly number[]): number[] | null {
+/** Use only reciprocal pairs present on this board, including centre holds. */
+export function litMirrorMap(target: LitHoldTarget): ReadonlyMap<number, number> | null {
   const { config } = target.board;
   if (target.rows !== null || !boardSupportsMirroring(config.boardName, config.layoutId)) {
     return null;
@@ -275,10 +275,25 @@ export function mirrorLitHolds(target: LitHoldTarget, ids: readonly number[]): n
   }
   const mirror = getMirrorHoldIds(render);
   const occupied = new Set(target.geometry.holdTargets.map(({ id }) => id));
+  const pairs = new Map<number, number>();
+  for (const id of occupied) {
+    const partner = mirror.get(id);
+    if (partner !== undefined && occupied.has(partner) && mirror.get(partner) === id) {
+      pairs.set(id, partner);
+    }
+  }
+  return pairs;
+}
+
+export function mirrorLitHolds(target: LitHoldTarget, ids: readonly number[]): number[] | null {
+  const mirror = litMirrorMap(target);
+  if (!mirror) {
+    return null;
+  }
   const reversed: number[] = [];
   for (const id of ids) {
     const partner = mirror.get(id);
-    if (partner === undefined || !occupied.has(id) || !occupied.has(partner) || mirror.get(partner) !== id) {
+    if (partner === undefined) {
       return null;
     }
     reversed.push(partner);

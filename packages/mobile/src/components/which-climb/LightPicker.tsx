@@ -4,10 +4,17 @@ import { Text } from '../Text';
 import type { LineUp } from '../../lib/which-climb/board-line-up';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { holdName, type LightSignal } from '@boardsesh/active-holds';
-import { mirrorLitHolds, searchLitHolds, type LitHoldTarget, type LitHoldMatch } from '../../lib/which-climb/lit-holds';
+import {
+  litMirrorMap,
+  searchLitHolds,
+  type LitHoldTarget,
+  type LitHoldMatch,
+  type LitOrientation,
+} from '../../lib/which-climb/lit-holds';
 import type { ClimbItem } from '../../lib/which-climb/which-climb-list';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
+import { SegmentedControl } from '../SegmentedControl';
 import { View } from 'react-native';
 import { storyColors as colors } from '../story-player/story-palette';
 import { LightGrid } from './LightGrid';
@@ -25,58 +32,75 @@ type Props = {
 };
 
 type ResultsProps = { target: LitHoldTarget; ids: number[]; evidence?: LightSignal[]; renderClimb: RenderClimb };
-function Results({ target, ids, evidence, renderClimb }: ResultsProps) {
+function SearchGrid({
+  target,
+  scan,
+  renderClimb,
+}: Pick<Props, 'target' | 'renderClimb'> & { scan?: { lineUp: LineUp; frame: VideoGridFrame } }) {
   const { t } = useTranslation('video');
-  const [mirror, setMirror] = useState(false);
-  const canMirror = useMemo(() => mirrorLitHolds(target, []) !== null, [target]);
-  const queryIds = useMemo(() => (mirror ? mirrorLitHolds(target, ids) : ids), [target, mirror, ids]);
-  const queryEvidence = useMemo(() => {
-    if (!mirror || !evidence) {
-      return evidence;
-    }
-    const partners = mirrorLitHolds(
-      target,
-      evidence.map(({ holdId }) => holdId),
-    );
-    return partners?.map((holdId, index) => ({ holdId, score: evidence[index].score }));
-  }, [target, mirror, evidence]);
+  // Keep the chosen direction through a correction that temporarily drops below three holds.
+  const [side, setSide] = useState<LitOrientation>('both');
+  const partners = useMemo(() => litMirrorMap(target), [target]);
   return (
-    <>
-      {canMirror && (
-        <Button
-          title={mirror ? t('lights.original') : t('lights.mirror')}
-          variant="tonal"
-          size="small"
-          onPress={() => setMirror(!mirror)}
-        />
-      )}
-      {queryIds ? (
-        <>
-          {mirror && <Text color={colors.secondaryLabel}>{t('lights.mirrorHint')}</Text>}
-          <Matches
-            key={String(mirror) + String(!!queryEvidence) + queryIds.join(',')}
-            target={target}
-            ids={queryIds}
-            evidence={queryEvidence}
-            mirror={mirror}
-            renderClimb={renderClimb}
-          />
-        </>
-      ) : (
-        <Text color={colors.secondaryLabel}>{t('lights.mirrorMissing')}</Text>
-      )}
-    </>
+    <LightGrid target={target} scan={scan}>
+      {(ids, evidence) => {
+        const canMirror = partners !== null;
+        const mirror = canMirror && side === 'mirrored';
+        const chooseSide = canMirror && !!evidence;
+        const orientation = mirror || chooseSide ? side : 'filmed';
+        const canSearch = !mirror || ids.every((id) => partners.has(id));
+        return (
+          <>
+            {chooseSide && (
+              <SegmentedControl
+                accessibilityLabel={t('lights.orientation')}
+                options={[
+                  { key: 'both', label: t('lights.both') },
+                  { key: 'filmed', label: t('lights.filmed') },
+                  { key: 'mirrored', label: t('attempts.mirror') },
+                ]}
+                selectedKey={side}
+                onSelect={setSide}
+              />
+            )}
+            {canMirror && !chooseSide && (
+              <Button
+                title={mirror ? t('lights.original') : t('lights.mirror')}
+                variant="tonal"
+                size="small"
+                onPress={() => setSide(mirror ? 'filmed' : 'mirrored')}
+              />
+            )}
+            {canSearch ? (
+              <>
+                {mirror && <Text color={colors.secondaryLabel}>{t('lights.mirrorHint')}</Text>}
+                <Matches
+                  key={orientation + String(!!evidence) + ids.join(',')}
+                  target={target}
+                  ids={ids}
+                  evidence={evidence}
+                  orientation={orientation}
+                  renderClimb={renderClimb}
+                />
+              </>
+            ) : (
+              <Text color={colors.secondaryLabel}>{t('lights.mirrorMissing')}</Text>
+            )}
+          </>
+        );
+      }}
+    </LightGrid>
   );
 }
 
-function Matches({ target, ids, evidence, renderClimb, mirror }: ResultsProps & { mirror: boolean }) {
+function Matches({ target, ids, evidence, renderClimb, orientation }: ResultsProps & { orientation: LitOrientation }) {
   const { t } = useTranslation('video');
   const [matches, setMatches] = useState<LitHoldMatch[] | null>();
   useEffect(() => {
     // A couple of quick corrections should cost one catalogue read.
     let current = true;
     const timer = setTimeout(() => {
-      void searchLitHolds(target, ids, evidence).then(
+      void searchLitHolds(target, ids, evidence, orientation).then(
         (found) => {
           if (current) {
             setMatches(found);
@@ -93,7 +117,7 @@ function Matches({ target, ids, evidence, renderClimb, mirror }: ResultsProps & 
       current = false;
       clearTimeout(timer);
     };
-  }, [target, ids, evidence]);
+  }, [target, ids, evidence, orientation]);
   if (matches === undefined) {
     return <ActivityIndicator accessibilityLabel={t('share.loading')} />;
   }
@@ -101,8 +125,7 @@ function Matches({ target, ids, evidence, renderClimb, mirror }: ResultsProps & 
     return <Text color={colors.secondaryLabel}>{matches ? t('lights.noMatch') : t('lights.failed')}</Text>;
   }
   function label(positions: number[]) {
-    const displayed = mirror ? (mirrorLitHolds(target, positions) ?? positions) : positions;
-    return displayed.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ');
+    return positions.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ');
   }
   return (
     <>
@@ -123,7 +146,7 @@ function Matches({ target, ids, evidence, renderClimb, mirror }: ResultsProps & 
               {t('lights.extras', { holds: label(match.missingIds) })}
             </Text>
           )}
-          {renderClimb(mirror ? { ...match, board: { ...match.board, isMirror: true } } : match)}
+          {renderClimb(match)}
         </View>
       ))}
     </>
@@ -139,24 +162,14 @@ function ScannedGrid({ source, target, lineUp, atSeconds, aligned, renderClimb }
   if (!frame) {
     return <Text>{t('lights.unavailable')}</Text>;
   }
-  return (
-    <LightGrid target={target} scan={{ lineUp, frame }}>
-      {(ids, evidence) => <Results target={target} ids={ids} evidence={evidence} renderClimb={renderClimb} />}
-    </LightGrid>
-  );
+  return <SearchGrid target={target} scan={{ lineUp, frame }} renderClimb={renderClimb} />;
 }
 
 export default function LightPicker(props: Props) {
   const { target, lineUp, renderClimb, disabled } = props;
   return (
     <View style={{ flex: 1 }} pointerEvents={disabled ? 'none' : 'auto'}>
-      {lineUp ? (
-        <ScannedGrid {...props} lineUp={lineUp} />
-      ) : (
-        <LightGrid target={target}>
-          {(ids) => <Results target={target} ids={ids} renderClimb={renderClimb} />}
-        </LightGrid>
-      )}
+      {lineUp ? <ScannedGrid {...props} lineUp={lineUp} /> : <SearchGrid target={target} renderClimb={renderClimb} />}
     </View>
   );
 }

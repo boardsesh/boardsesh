@@ -12,10 +12,13 @@ import { isBoardDownloadedLocally } from '../../db/queries/board-download-status
 import { getClimbLocal } from '../../db/queries/get-climb-local';
 import { litHoldCandidates, type LitCandidate } from '../../db/queries/lit-hold-candidates';
 import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
-import { isCurrentWall, localCatalogue, type LitHoldTarget } from './lit-targets';
+import { mergeLitSides } from './lit-sides';
+import { isCurrentWall, localCatalogue, litMirrorMap, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
 
-export { listLitHoldTargets, mirrorLitHolds, type LitHoldTarget } from './lit-targets';
+export { listLitHoldTargets, litMirrorMap, mirrorLitHolds, type LitHoldTarget } from './lit-targets';
+
+export type LitOrientation = 'both' | 'filmed' | 'mirrored';
 
 export type LitHoldMatch = Extract<ClimbItem, { kind: 'climb' }> & {
   exact: boolean;
@@ -46,6 +49,7 @@ export async function searchLitHolds(
   target: LitHoldTarget,
   holdIds: readonly number[],
   signals?: readonly LightSignal[],
+  side: LitOrientation = 'filmed',
 ): Promise<LitHoldMatch[]> {
   const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
@@ -73,33 +77,45 @@ export async function searchLitHolds(
     signals.slice(0, 3).every(({ holdId, score }) => selected.has(holdId) && score >= 0.05) &&
     signals.every(({ holdId, score }) => allowed.has(holdId) && score > 0 && score <= 1);
   const evidence = canRank ? signals : undefined;
-  const holdsFilter: HoldsFilter = {};
-  if (!evidence) {
-    for (const id of [...selected].slice(0, 8)) {
-      holdsFilter[id] = { ANY: 'include' };
-    }
-  }
   const angleBound = getBoardCapabilities(boardName).angleBoundClimbs;
-  const filters = buildJoinAndWhere(
-    { ...board.config, boulders: true, holdsFilter, crossAngleStats: angleBound },
-    viewerId,
-  );
-
   // MoonBoard also has live-only roles. On other boards keep every product's
   // valid roles, e.g. both Original and Homewall use the Kilter catalogue.
-  const roles =
-    boardName === 'moonboard' ? Object.values(STATE_TO_PRIMARY_CODE.moonboard) : Object.keys(HOLD_STATE_MAP[boardName]);
-  const { sql, params } = litHoldCandidates(
-    filters,
-    selected,
-    allowed,
-    roles.map(String),
-    { boardName, angleBound },
-    evidence,
-  );
-  const candidates = await db.getAllAsync<LitCandidate>(sql, params);
+  const roles = (
+    boardName === 'moonboard' ? Object.values(STATE_TO_PRIMARY_CODE.moonboard) : Object.keys(HOLD_STATE_MAP[boardName])
+  ).map(String);
+  function read(marked: ReadonlySet<number>, installed: ReadonlySet<number>, lights?: readonly LightSignal[]) {
+    const holdsFilter: HoldsFilter = {};
+    if (!lights) {
+      for (const id of [...marked].slice(0, 8)) {
+        holdsFilter[id] = { ANY: 'include' };
+      }
+    }
+    const filters = buildJoinAndWhere(
+      { ...board.config, boulders: true, holdsFilter, crossAngleStats: angleBound },
+      viewerId,
+    );
+    const { sql, params } = litHoldCandidates(filters, marked, installed, roles, { boardName, angleBound }, lights);
+    return db.getAllAsync<LitCandidate>(sql, params);
+  }
+
+  const asFilmed = side === 'mirrored' ? [] : await read(selected, allowed, evidence);
+  if (!catalogue.isCurrent()) {
+    return [];
+  }
+  const mirror = side === 'mirrored' || (side === 'both' && evidence) ? litMirrorMap(target) : null;
+  let mirrored: LitCandidate[] = [];
+  if (mirror && [...selected].every((id) => mirror.has(id))) {
+    const picks = new Set([...selected].map((id) => mirror.get(id)!));
+    const reflected = evidence?.flatMap(({ holdId, score }) => {
+      const partner = mirror.get(holdId);
+      return partner === undefined ? [] : [{ holdId: partner, score }];
+    });
+    // Exclude climbs with unmappable extra holds before applying the SQL limit.
+    mirrored = await read(picks, new Set(mirror.keys()), reflected);
+  }
+  const candidates = mergeLitSides(asFilmed, mirrored);
   const matches: LitHoldMatch[] = [];
-  for (const { uuid, frames, setAngle } of candidates) {
+  for (const { uuid, frames, setAngle, reflected } of candidates) {
     if (!catalogue.isCurrent()) {
       return [];
     }
@@ -111,13 +127,15 @@ export async function searchLitHolds(
     if (!climb || climb.frames !== frames || climb.is_draft || climb.is_hidden) {
       continue;
     }
-    const positions = new Set(parseClimbFrameHoldIds(frames));
+    const catalogueIds = parseClimbFrameHoldIds(frames);
+    const positions = new Set(reflected && mirror ? [...catalogueIds].map((id) => mirror.get(id)!) : catalogueIds);
     const missingIds = [...positions].filter((id) => !selected.has(id));
     const skippedIds = [...selected].filter((id) => !positions.has(id));
+    const atAngle = matchAngle === angle ? board : { ...board, config: { ...board.config, angle: matchAngle } };
     matches.push({
       kind: 'climb',
       key: `climb:${board.key}:${uuid}`,
-      board: matchAngle === angle ? board : { ...board, config: { ...board.config, angle: matchAngle } },
+      board: reflected ? { ...atAngle, isMirror: true } : atAngle,
       climb,
       exact: missingIds.length === 0 && skippedIds.length === 0,
       skippedIds,
