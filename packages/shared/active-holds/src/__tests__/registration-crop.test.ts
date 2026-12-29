@@ -106,6 +106,7 @@ describe('recovering a missing or uncertain grid', () => {
     expect(prepareBoard).toHaveBeenCalledTimes(2);
     expect(partial.mock.calls[0][0]).toBe(prediction.mock.calls[0][0]);
     expect(partial).toHaveBeenCalledWith(image, 0, pause);
+    expect(Object.keys(result!).sort()).toEqual(['confident', 'fit', 'score']);
     expect(result?.confident).toBe(false);
     expect(mapPoint(result!.fit, 0.5, 0.5)[0]).toBeCloseTo(0.5);
   });

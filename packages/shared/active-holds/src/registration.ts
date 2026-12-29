@@ -64,18 +64,19 @@ export async function locateBoard(
       canSkipReview(scope, coarse.support, fine.evidence, agreement, fine.margin) &&
       (fine === standard || confirmsHomewallBolts(image, fine.fit, installed));
     const score = Math.min(1, fine.evidence / 60) * agreement;
-    return { fit: fine.fit, confident, score, margin: fine.margin, agreement };
+    return { match: { fit: fine.fit, confident, score }, margin: fine.margin, agreement };
   }
 
   // Reuse only within this frame. Neither model retains the climber's pixels.
   const prepared = await prepareBoard(image, pause);
   const votes = await predictBoard(prepared, profile.index, pause);
   const original = await fit(votes, 'original');
-  if (original && (original.agreement >= 0.7 || original.confident)) {
-    return original;
+  const firstMatch = original?.match ?? null;
+  if (original && (original.agreement >= 0.7 || original.match.confident)) {
+    return firstMatch;
   }
   if (!spansBoard(installed.filter(onPanel).map(([u, v]) => ({ u, v })))) {
-    return original;
+    return firstMatch;
   }
   if (!original) {
     const crop = await boardCrop(image, votes, SIDE, pause);
@@ -83,20 +84,23 @@ export async function locateBoard(
       const closer = await predictBoard(await prepareBoard(crop.image, pause), profile.index, pause);
       const recovered = await fit(crop.originalPositions(closer), 'closer');
       if (recovered) {
-        return recovered;
+        return recovered.match;
       }
     }
   }
   // A clipped board still covers many of the network's 24 × 24 cells.
   // Keep small, empty or textureless views out of this extra pass.
   if (votes.length < 24) {
-    return original;
+    return firstMatch;
   }
   const partial = await fit(await predictPartialBoard(prepared, profile.index, pause), 'partial');
-  if (!partial || (original && (partial.margin <= original.margin || partial.score <= original.score * 1.15))) {
-    return original;
+  if (
+    !partial ||
+    (original && (partial.margin <= original.margin || partial.match.score <= original.match.score * 1.15))
+  ) {
+    return firstMatch;
   }
-  return partial;
+  return partial.match;
 }
 
 function onPanel([u, v]: [number, number]) {
