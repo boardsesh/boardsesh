@@ -1,29 +1,51 @@
-import { retryImport, stopImport } from '../import-job';
-import { canRetry, importJob } from '../import-job-state';
+import { retryOwnImport, stopOwnImport } from '../import-job';
+import { claimImports, isImportBusy, subscribeImport } from '../import-job-state';
 import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
+import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
-import { bringAgain, bringPicked } from './bring-in';
+import { bringCopies, bringPicked } from './bring-in';
 import { finishRun } from './finish-run';
 import { RunJournal } from './journal';
 import type { PipelinePorts } from './ports';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
-import { idsOf, isWorking, type ImportRun, type OpenPicked, type PipelineAnswer, type StartOptions } from './state';
+import {
+  idsOf,
+  isLive,
+  isWorking,
+  type ImportRun,
+  type OpenPicked,
+  type PipelineAnswer,
+  type StartOptions,
+} from './state';
 
 /** `unavailable`: nobody is signed in, or this phone keeps no videos. */
 export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
-export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' /** Once the app is in front. */ | 'later';
+/** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
+export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
 
 /** One import at a time, outside React. It goes on whatever screen the climber is on, as long as the app runs. */
 export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
   let live: RunRecord | null = null;
   let isListening = false;
-  let resumesInFront = false;
+  /** What the last launch left has not been taken up yet. */
+  let isResumeOwed = false;
+  let isClaiming = false;
   let resuming: Promise<ResumeOutcome> | null = null;
 
-  const tell = () => listeners.forEach((listener) => listener());
+  const tell = () => {
+    // First, so that nobody who hears about it starts another import.
+    if (live && isLive(live.now.phase) && !live.isRetired) {
+      claimImports(live.claim);
+      isClaiming = true;
+    } else if (isClaiming) {
+      claimImports(null);
+      isClaiming = false;
+    }
+    tellListeners(listeners);
+  };
   const snapshot = (): ImportRun | null => (live?.archive.current() ? live.now : null);
   const put = (record: RunRecord | null) => {
     live = record;
@@ -77,20 +99,19 @@ export function createImportPipeline(ports: PipelinePorts) {
     ports.subscribeLibrary(lookAgain);
     ports.subscribeNetwork(lookAgain);
     ports.subscribeFront(() => {
-      if (resumesInFront) {
+      if (isResumeOwed) {
         void resume();
       } else {
         lookAgain();
       }
     });
-    subscribeBridge(() => {
-      const isDone = live?.now.phase === 'ready' || live?.now.phase === 'needs-look';
-      if (live?.isReduced && isDone) {
-        void carryOn(live, 'matching');
-      } else {
-        lookAgain();
+    // The review was bringing in videos.
+    subscribeImport(() => {
+      if (isResumeOwed && !live && !isImportBusy()) {
+        void resume();
       }
     });
+    subscribeBridge(lookAgain);
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
@@ -105,7 +126,6 @@ export function createImportPipeline(ports: PipelinePorts) {
       return 'busy';
     }
     listen();
-    resumesInFront = false;
     const id = ports.newId();
     const record = new RunRecord(archive, { id, startedAt: Date.now() }, options, onChangeOf(id));
     // Backing out of the picker leaves the last run as it was.
@@ -115,12 +135,18 @@ export function createImportPipeline(ports: PipelinePorts) {
       if (live === record) {
         put(before?.archive.current() ? before : null);
       }
+      if (isResumeOwed && !live) {
+        void resume();
+      }
     };
     put(record);
     try {
       const outcome = await bringPicked(record, open, ports.roomLeft, {
         ...endsOf(record),
-        onTaken: () => before?.retire(),
+        onTaken: () => {
+          isResumeOwed = false;
+          before?.retire();
+        },
       });
       if (outcome === false) {
         putBack();
@@ -157,42 +183,47 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
     const record = live;
     const { phase } = record.now;
-    const isBringing = record.leaveCopies !== null || phase === 'picking' || phase === 'linking';
     if (phase === 'picking') {
       // `start` puts back what was there before.
       record.retire();
     } else {
       halt(record);
     }
-    if (isBringing) {
-      stopImport();
+    if (record.importing) {
+      stopOwnImport(record.importing);
     }
   }
 
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
-    const journal = new RunJournal(archive);
-    const stored = await journal.read();
+    const stored = await new RunJournal(archive).read();
     if (!stored || !canResume(stored, Date.now())) {
       return 'nothing';
     }
-    const clips = await archive.reviewClips();
-    const { reopen } = ports;
-    const mayReload = reopen !== null && (await ports.access().catch(() => null)) === 'all';
-    if (live || !archive.current()) {
-      // They started another one meanwhile, or they are gone.
+    const access = await ports.access().catch(() => null);
+    if (!archive.current()) {
       return 'nothing';
     }
-    const { videos, reload } = planResume(stored, clips, mayReload);
-    const record = RunRecord.from(archive, stored, videos, onChangeOf(stored.id));
+    if (live || isImportBusy()) {
+      // Backing out of the picker brings this one back. Once something is chosen there, that takes its place.
+      isResumeOwed = !live?.now.picked;
+      return 'busy';
+    }
+    const { reopen } = ports;
+    const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
+    const record = RunRecord.from(archive, stored, { videos, canGiveAccess: access !== 'all' }, onChangeOf(stored.id));
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
     }
     put(record);
-    if (reload.length && reopen) {
-      record.enter('copying');
-      if (await bringAgain(record, reload, (assetIds) => reopen(archive, assetIds), endsOf(record))) {
-        return 'resumed';
-      }
+    const reopened = (places: readonly number[]) => async () => {
+      const assetIds = places.flatMap((place) => videos[place].assetId ?? []);
+      return reopen ? reopen(archive, assetIds) : null;
+    };
+    if (held.length) {
+      record.hold({ places: held, bytes: null, open: reopened(held), release: () => {} });
+    }
+    if (reload.length && (await bringCopies(record, reload, reopened(reload), endsOf(record)))) {
+      return 'resumed';
     }
     void carryOn(record);
     return 'resumed';
@@ -206,23 +237,23 @@ export function createImportPipeline(ports: PipelinePorts) {
     listen();
     if (live) {
       if (isWorking(live.now.phase)) {
+        isResumeOwed ||= !live.now.picked;
         return 'busy';
       }
-      if (live.leaveCopies && importJob()?.slots.some(canRetry)) {
-        retryImport();
-        return 'resumed';
-      }
-      return 'nothing';
+      return live.importing && retryOwnImport(live.importing) ? 'resumed' : 'nothing';
     }
     const archive = ports.library();
     if (!archive) {
       return 'nothing';
     }
+    isResumeOwed = true;
     if (!ports.isInFront()) {
-      resumesInFront = true;
       return 'later';
     }
-    resumesInFront = false;
+    if (isImportBusy()) {
+      return 'busy';
+    }
+    isResumeOwed = false;
     resuming ??= resumeStored(archive)
       .catch(() => 'nothing' as const)
       .finally(() => {
@@ -236,15 +267,22 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (!record?.archive.current() || !record.now.questions.some(({ about }) => about === reply.about)) {
       return;
     }
-    const without = () => record.now.questions.filter(({ about }) => about !== reply.about);
     if (reply.about === 'mobile-data') {
       record.isDataRefused = reply.answer === 'wait';
-      record.show({ questions: without() });
+      record.answered('mobile-data');
       if (reply.answer === 'use-data') {
         record.cloud?.allowData();
       }
+    } else if (reply.about === 'copies') {
+      const held = record.takeHeld(reply.answer === 'copy' ? 'unlanded' : 'left-out');
+      if (held && reply.answer === 'copy') {
+        if (!(await bringCopies(record, held.places, held.open, endsOf(record)))) {
+          await carryOn(record);
+        }
+        return;
+      }
     } else if (reply.answer === 'leave' || !ports.giveAccess) {
-      record.show({ questions: without() });
+      record.goWithoutAccess();
     } else {
       const chosen = await ports.giveAccess();
       const saved = chosen.length ? await record.archive.links.add(chosen) : [];

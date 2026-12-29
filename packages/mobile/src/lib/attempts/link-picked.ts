@@ -29,6 +29,8 @@ export type Picked = {
   repeats: readonly string[];
   /** Places in the pick of the ones that have to be copied. */
   toCopy: readonly number[];
+  /** Why each of `toCopy` has no link. Missing without any. */
+  causes?: readonly NoLinkReason[];
   /** Missing when the climber asked for all of the copies. */
   copyReason?: CopyReason;
 };
@@ -125,10 +127,12 @@ export async function linkPicked({ links, job, indexes, sizeOf, ask, wanted, giv
   const isTold = !isMany && forced.length > 0;
   // The reason is said about all of them, so one of another kind makes it the general one.
   const areAllInCloud = inCloud.length === toCopy.length;
+  const copied = wanted() ? toCopy.sort((one, other) => one - other) : [];
   return {
     landed: [...landed.values()],
     repeats: [...repeats.values()],
-    toCopy: wanted() ? toCopy.sort((one, other) => one - other) : [],
+    toCopy: copied,
+    ...(copied.length ? { causes: copied.map((index) => refusals.get(index) ?? 'unsupported') } : {}),
     ...(isTold ? { copyReason: areAllInCloud ? ('cloud' as const) : ('unsupported' as const) } : {}),
   };
 }

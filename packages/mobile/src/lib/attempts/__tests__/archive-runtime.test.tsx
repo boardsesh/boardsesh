@@ -3,6 +3,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveRuntime } from '../ArchiveRuntime';
 import { cloudDownloads } from '../cloud-downloads';
+import { loginMark } from '../import-pipeline/login-mark';
 import type { Archive } from '../use-archive';
 import { fakeOpenings } from './fake-opening';
 import { currentArchive } from '../use-archive';
@@ -135,21 +136,27 @@ describe('archive account and cloud lifetimes', () => {
     const open = phone.open.getMockImplementation();
     phone.open.mockImplementation(async (current: () => boolean) => ({
       ...(await open?.(current)),
-      run: () => Promise.reject(new Error('Archive closed')),
+      key: 'key',
+      run: (task: () => Promise<void>) => (current() ? task() : Promise.reject(new Error('Archive closed'))),
       catalog: { db: { runAsync: async (sql: string) => void steps.push(sql) } },
       close: async () => void steps.push('close'),
     }));
+    const others = 'DELETE FROM import_runs WHERE login IS NOT ?';
     const screen = render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     screen.unmount();
-    await waitFor(() => expect(steps).toEqual(['close']));
+    await waitFor(() => expect(steps).toEqual([others, 'close']));
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
+    const mark = loginMark.make();
     act(() => {
       phone.generation += 1;
       phone.authListeners.forEach((listener) => listener());
+      // At once, whatever becomes of the archive.
+      expect(loginMark.current()).toBeNull();
     });
-    await waitFor(() => expect(steps).toEqual(['close', 'DELETE FROM import_runs', 'close']));
+    await waitFor(() => expect(steps).toEqual([others, 'close', others, 'DELETE FROM import_runs', 'close', others]));
+    expect(loginMark.make()).not.toBe(mark);
   });
 
   it('remembers what the queue sends even when the library does not open', async () => {

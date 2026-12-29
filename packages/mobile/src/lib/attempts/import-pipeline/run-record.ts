@@ -1,16 +1,16 @@
 import type { Archive } from '../archive';
-import type { ImportProblem, Intake } from '../import-job-state';
+import type { ImportOwner, ImportProblem, Intake } from '../import-job-state';
 import type { SavedLink } from '../link-rows';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
-import type { answerLinks } from './link-answers';
 import { RunJournal, type StoredRun } from './journal';
 import {
+  copiesIn,
   countOf,
   endOf,
+  needsAccess,
   noProgress,
   type CountedPhase,
-  type ForcedCopies,
   type ImportRun,
   type PhaseCount,
   type PipelineQuestion,
@@ -24,9 +24,21 @@ const video = (state: RunVideo['state'], over: Partial<RunVideo> = {}): RunVideo
   clipId: null,
   assetId: null,
   problem: null,
+  cause: null,
   provenance: null,
   ...over,
 });
+const several = (count: number, state: RunVideo['state'], over?: Partial<RunVideo>) =>
+  Array.from({ length: Math.max(0, count) }, () => video(state, over));
+
+/** Copies that wait for a yes. */
+export type HeldCopies = {
+  /** Where they are in `videos`. */
+  places: readonly number[];
+  bytes: number | null;
+  open: () => Promise<Intake | null>;
+  release: () => void;
+};
 
 /**
  * One run: what is shown of it, and what is written down. Nothing is written before the picker closed with videos,
@@ -40,13 +52,16 @@ export class RunRecord {
   private isOver = false;
   /** Of the work that is going on. Work that is overtaken finds another one here and leaves. */
   private turn = Symbol('turn');
+  /** Tells its imports from those of the review, and of another run. */
+  private readonly key = Symbol('run');
+  /** The import it started last. */
+  importing: ImportOwner | null = null;
   /** Follows its copies in `import-job`, while there are any. */
   leaveCopies: (() => void) | null = null;
+  held: HeldCopies | null = null;
   cloud: CloudWatch | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
-  /** Matched without what the providers know. */
-  isReduced = false;
 
   constructor(
     readonly archive: Archive,
@@ -67,19 +82,28 @@ export class RunRecord {
       questions: [],
       waitingFor: null,
       match: null,
+      isReduced: false,
       sessionId: opened?.id ?? null,
       preset: preset ?? null,
     };
   }
 
   /** One from the journal. The times of its session were only in memory, so its own logs decide. */
-  static from(archive: Archive, stored: StoredRun, videos: readonly RunVideo[], onChange: () => void) {
+  static from(
+    archive: Archive,
+    stored: StoredRun,
+    { videos, canGiveAccess }: { videos: readonly RunVideo[]; canGiveAccess: boolean },
+    onChange: () => void,
+  ) {
     const { sessionId, preset } = stored;
     const session = sessionId === null ? undefined : { id: sessionId, startedAt: null, endedAt: null };
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
     record.isBegun = true;
-    record.run = { ...record.run, ...stored, videos };
-    void record.journal.videos(record.run);
+    record.run = { ...record.run, ...stored, videos, copies: copiesIn(videos) };
+    if (canGiveAccess) {
+      record.askForAccess();
+    }
+    record.write();
     return record;
   }
 
@@ -96,9 +120,22 @@ export class RunRecord {
     return this.isOver;
   }
 
+  /** So that `import-job` knows it from anything else that is started, also by this run. */
+  nextImport(): ImportOwner {
+    this.importing = { run: this.key };
+    return this.importing;
+  }
+  get claim() {
+    return { archive: this.archive, run: this.key };
+  }
+
+  private write() {
+    void this.journal.save(this.run);
+  }
+
   /** In memory only. */
   show(patch: Partial<ImportRun>) {
-    this.run = { ...this.run, ...patch };
+    this.run = { ...this.run, ...patch, ...(patch.videos && { copies: copiesIn(patch.videos) }) };
     this.onChange();
   }
 
@@ -129,13 +166,17 @@ export class RunRecord {
     this.show({
       phase: 'linking',
       picked,
+      videos: several(picked, 'unlanded'),
       progress: { ...this.run.progress, linking: { done: 0, total: picked } },
     });
-    void this.journal.begin(this.run);
+    this.write();
   }
 
   /** What became of the pick. Answers at which place in `videos` its copies start. */
-  opened({ linked, items, isRecovered }: Intake, answers: ReturnType<typeof answerLinks>, copies: ForcedCopies) {
+  opened(
+    { linked, items, isRecovered, copyReason }: Intake,
+    { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean },
+  ) {
     const { landed = [], repeats = [] } = linked ?? {};
     const known = landed.length + repeats.length + items.length;
     // An older picker doesn't say before it is through.
@@ -144,30 +185,77 @@ export class RunRecord {
       return 0;
     }
     const total = Math.max(this.run.picked, known);
-    const videos = [
-      ...landed.map((clipId) => video('landed', { clipId })),
-      ...repeats.map((clipId) => video('repeat', { clipId })),
-      ...items.map(({ assetId = null }) => video('unlanded', { assetId })),
-      ...Array.from({ length: total - known }, () => video('left-out')),
-    ];
-    const withoutAccess = answers.withoutAccess();
+    const toAccess = Math.min(withoutAccess, total - known);
+    const copy = isHeld ? 'held' : 'unlanded';
     this.show({
-      videos,
+      videos: [
+        ...landed.map((clipId) => video('landed', { clipId })),
+        ...repeats.map((clipId) => video('repeat', { clipId })),
+        ...items.map(({ assetId = null, cause = copyReason ?? null }) => video(copy, { assetId, cause })),
+        ...several(toAccess, 'left-out', { cause: 'access' }),
+        ...several(total - known - toAccess, 'left-out'),
+      ],
       picked: total,
-      copies,
-      questions: withoutAccess && !this.isOver ? [{ about: 'photos-access', count: withoutAccess }] : [],
       progress: {
         ...this.run.progress,
         linking: { done: landed.length + repeats.length, total },
-        copying: { done: 0, total: items.length },
+        copying: { done: 0, total: isHeld ? 0 : items.length },
       },
       // Chosen in an earlier import, before Android ended the app. Not for this climb or this session.
       ...(isRecovered ? { preset: null, sessionId: null } : {}),
     });
-    // One write for all of it, also for the preset that a recovered pick has to lose.
-    void (isRecovered ? this.journal.begin(this.run) : this.journal.phase(this.run));
-    void this.journal.videos(this.run);
+    if (!this.isOver) {
+      this.askForAccess();
+    }
+    this.write();
     return landed.length + repeats.length;
+  }
+
+  private ask(question: PipelineQuestion) {
+    this.show({ questions: [...this.run.questions.filter(({ about }) => about !== question.about), question] });
+  }
+  answered(answered: PipelineQuestion['about']) {
+    this.show({ questions: this.run.questions.filter(({ about }) => about !== answered) });
+  }
+  /** Again after every change to what is left out. */
+  private askForAccess() {
+    const count = this.run.videos.filter(needsAccess).length;
+    if (count) {
+      this.ask({ about: 'photos-access', count });
+    } else {
+      this.answered('photos-access');
+    }
+  }
+  /** They are not asked again, also not after a restart. */
+  goWithoutAccess() {
+    this.replaceVideos(this.run.videos.map((one) => (needsAccess(one) ? { ...one, cause: null } : one)));
+    this.answered('photos-access');
+  }
+
+  /** Copies nothing before they say so. */
+  hold(held: HeldCopies) {
+    this.held = held;
+    this.ask({ about: 'copies', count: held.places.length, bytes: held.bytes });
+  }
+  /** The pick can close. */
+  letGo() {
+    this.held?.release();
+    this.held = null;
+  }
+  /** Their answer. It takes the copies off hold. */
+  takeHeld(state: 'unlanded' | 'left-out'): HeldCopies | null {
+    const { held } = this;
+    this.held = null;
+    this.answered('copies');
+    if (held) {
+      const places = new Set(held.places);
+      this.replaceVideos(this.run.videos.map((one, place) => (places.has(place) ? { ...one, state } : one)));
+      if (state === 'left-out') {
+        held.release();
+        this.askForAccess();
+      }
+    }
+    return held;
   }
 
   settle(place: number, patch: Partial<RunVideo>) {
@@ -187,23 +275,17 @@ export class RunRecord {
   /** Videos that they gave access to. They take the places that were left out, and more can come along. */
   addLinked(saved: readonly SavedLink[]) {
     const linked = saved.map(({ id, isRepeat }) => video(isRepeat ? 'repeat' : 'landed', { clipId: id }));
-    const { videos, questions, picked } = this.run;
-    const filled = videos.map((one) => (one.state === 'left-out' ? (linked.shift() ?? one) : one));
+    const { videos, picked } = this.run;
+    const filled = videos.map((one) => (needsAccess(one) ? (linked.shift() ?? one) : one));
     const all = [...filled, ...linked];
-    const left = countOf(all, 'left-out');
-    this.show({
-      picked: Math.max(picked, all.length),
-      questions: questions.flatMap((question): PipelineQuestion[] => {
-        const count = question.about === 'photos-access' ? Math.min(left, question.count) : question.count;
-        return count ? [{ ...question, count }] : [];
-      }),
-    });
+    this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
+    this.askForAccess();
   }
 
   replaceVideos(videos: readonly RunVideo[]) {
     this.show({ videos });
-    void this.journal.videos(this.run);
+    this.write();
   }
 
   hasLeftToDo() {
@@ -230,5 +312,6 @@ export class RunRecord {
     this.leaveCopies?.();
     this.leaveCopies = null;
     this.cloud?.close();
+    this.letGo();
   }
 }

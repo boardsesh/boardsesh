@@ -5,7 +5,7 @@ import { readClips } from '../review-groups';
 import type { ReviewClip } from '../review';
 import type { ReviewSession } from '../review-session';
 import { backfillWallHistory } from '../wall-backfill';
-import { bridgeFor } from './bridge';
+import { bridgeFor, type PipelineBridge } from './bridge';
 import { unmatched, type RunMatch } from './state';
 
 /** A read that fails is tried again after each of these. Then the run waits for the signal, or for the app. */
@@ -30,8 +30,11 @@ type Matching = {
 
 const pause = (delayMs: number) => new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 
-function readersFor(archive: Archive, ports: MatchPorts, clips: readonly ReviewClip[], session?: ReviewSession) {
-  const bridge = bridgeFor(archive);
+function readersFor(
+  { archive, ports, session }: Matching,
+  bridge: PipelineBridge | null,
+  clips: readonly ReviewClip[],
+) {
   return {
     userId: archive.owner,
     isCurrent: () => archive.current(),
@@ -70,31 +73,35 @@ async function askWall(archive: Archive, isWanted: () => boolean) {
 
 /**
  * Null when nobody wants it any more. A logbook that could not be read is not an empty one, so nothing is sure and
- * `isLogbookKnown` is false.
+ * `isLogbookKnown` is false. The same without the app's providers (`isReduced`): they know which logs are being
+ * deleted, and read the newest ones.
  */
-export async function matchRun({ archive, ports, ids, session, isWanted }: Matching): Promise<RunMatch | null> {
+export async function matchRun(matching: Matching): Promise<{ match: RunMatch; isReduced: boolean } | null> {
+  const { archive, ports, ids, isWanted } = matching;
   if (!ports.isOffline()) {
     await askWall(archive, isWanted);
   }
   for (let attempt = 0; isWanted(); attempt += 1) {
     const clips = await archive.reviewClips().catch(() => null);
-    const inputs = clips && isWanted() ? await loadMatchInputs(readersFor(archive, ports, clips, session)) : null;
+    const bridge = bridgeFor(archive);
+    const isReduced = bridge === null;
+    const inputs = clips && isWanted() ? await loadMatchInputs(readersFor(matching, bridge, clips)) : null;
     if (!isWanted()) {
       break;
     }
-    const isKnown = inputs !== null && inputs.since !== Infinity && !inputs.failed?.length;
-    if (!isKnown && attempt < matchRetryMs.length) {
+    const isKnown = !isReduced && inputs !== null && inputs.since !== Infinity && !inputs.failed?.length;
+    // Trying again doesn't bring the providers. The run hears it when they are here.
+    if (!isKnown && !isReduced && attempt < matchRetryMs.length) {
       await pause(matchRetryMs[attempt]);
       continue;
     }
     if (!clips || !inputs) {
-      return unmatched({ isLogbookKnown: false, sure: new Set(), needLook: ids });
+      return { match: unmatched({ isLogbookKnown: false, sure: new Set(), needLook: ids }), isReduced };
     }
     const match = matchClips(inputs, clips);
     const { sure, needLook } = divide(clips, ids, match);
-    return isKnown
-      ? { ...match, isLogbookKnown: true, sure, needLook }
-      : { ...match, isLogbookKnown: false, sure: new Set(), needLook: new Set([...sure, ...needLook]) };
+    const known = isKnown ? { sure, needLook } : { sure: new Set<string>(), needLook: new Set([...sure, ...needLook]) };
+    return { match: { ...match, isLogbookKnown: isKnown, ...known }, isReduced };
   }
   return null;
 }

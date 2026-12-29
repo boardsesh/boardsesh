@@ -1,9 +1,11 @@
+import { notifyArchive } from '../changes';
+import { editReview, type ReviewClip } from '../review';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
 import { matchRun } from './match-run';
 import type { PipelinePorts } from './ports';
 import type { RunRecord } from './run-record';
-import { idsOf, isWorking, unmatched, type PipelineQuestion, type RunMatch } from './state';
+import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
 function showCloud(record: RunRecord, cloud: CloudWatch) {
@@ -38,25 +40,44 @@ async function fetchFromCloud(record: RunRecord, ports: PipelinePorts, landed: R
   await cloud.fetch(linked);
 }
 
-/** The climb is known, so it goes on the videos the way a tap in the review would put it there. */
-async function applyPreset(record: RunRecord, landed: ReadonlySet<string>): Promise<RunMatch | null> {
-  const { archive, now } = record;
-  if (!now.preset) {
-    return null;
+type Answers = { project: string | null; outcome: ReviewClip['outcome'] };
+
+/**
+ * The climb is known, so it goes on the videos the way a tap in the review would put it there. Only on the ones that
+ * this run brought in, and a climb or a label that somebody gave one of them since stays.
+ */
+async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { climb, outcome }: ClimbPreset) {
+  const { archive } = record;
+  const { db } = archive.catalog;
+  const written = new Set<string>();
+  const sure = new Set<string>();
+  const needLook = new Set<string>();
+  await archive.run(async () => {
+    await archive.transaction(async () => {
+      for (const id of landed) {
+        const answers = await db.getFirstAsync<Answers>(
+          "SELECT project,outcome FROM review WHERE id=? AND state IN ('ready','missing')",
+          [id],
+        );
+        if (answers && answers.project === null) {
+          await editReview(db, id, { project: climb, outcome: answers.outcome ?? outcome });
+          written.add(id);
+        }
+        if (answers) {
+          (answers.project === null || answers.outcome ? sure : needLook).add(id);
+        }
+      }
+    });
+  });
+  if (written.size) {
+    notifyArchive();
+    record.replaceVideos(
+      record.now.videos.map((one) =>
+        one.clipId !== null && written.has(one.clipId) ? { ...one, provenance: 'user' } : one,
+      ),
+    );
   }
-  const { climb, outcome } = now.preset;
-  const clips = (await archive.reviewClips()).filter(({ id }) => landed.has(id));
-  const open = clips.flatMap(({ id, project }) => (project ? [] : [id]));
-  if (open.length) {
-    await archive.updateReview(open, { project: climb, outcome });
-  }
-  const written = new Set(open);
-  record.replaceVideos(
-    record.now.videos.map((one) =>
-      one.clipId !== null && written.has(one.clipId) ? { ...one, provenance: 'user' } : one,
-    ),
-  );
-  return unmatched({ isLogbookKnown: true, sure: new Set(clips.map(({ id }) => id)), needLook: new Set() });
+  return unmatched({ isLogbookKnown: true, sure, needLook });
 }
 
 /** What a run does once nothing is copied any more. Called again whenever more came in or can be known. */
@@ -74,15 +95,14 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (landed.size) {
       record.enter('matching');
       record.count('matching', { done: 0, total: landed.size });
-      record.isReduced = !record.now.preset && bridgeFor(archive) === null;
       const { session, now } = record;
-      const match = now.preset
-        ? await applyPreset(record, landed)
+      const found = now.preset
+        ? { match: await applyPreset(record, landed, now.preset), isReduced: false }
         : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
-      if (!isOurs()) {
+      if (!isOurs() || !found) {
         return;
       }
-      record.show({ match });
+      record.show(found);
       record.count('matching', { done: landed.size, total: landed.size });
     }
   } catch {
@@ -96,7 +116,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     showCloud(record, record.cloud);
   }
   record.end();
-  if (record.isReduced && landed.size && bridgeFor(archive)) {
+  if (record.now.isReduced && landed.size && bridgeFor(archive)) {
     // It came while this was being matched without it.
     void finishRun(record, ports, 'matching');
   }

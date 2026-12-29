@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { here } from '../../__tests__/linked-archive';
 import { linked } from '../../__tests__/linked-phone';
+import type { NoLinkReason } from '../../../../../modules/video-intake/src/library-contract';
 import { stopImport } from '../../import-job';
+import type { Intake } from '../../import-job-state';
 import { linkPicked } from '../../link-picked';
-import { pushBridge, type PipelineBridge } from '../bridge';
+import { pushBridge } from '../bridge';
 import { matchRetryMs } from '../match-run';
 import type { PipelineOpening } from '../state';
-import { aPhone, copies, filmed, linking, minute, settle, tick } from './pipeline-phone';
+import { aPhone, bridge, copies, filmed, linking, lookAtFile, minute, settle, tick } from './pipeline-phone';
 
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));
-vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: async () => 'empty' }));
+vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: filmed + 60 * minute });
@@ -23,34 +25,129 @@ afterEach(() => {
 });
 
 /** The real `linkPicked`, on a phone that links none of them. */
-const refusing = (reason: 'access' | 'room' | 'unsupported', count: number) => async (opening: PipelineOpening) => {
-  opening.onPicked(count);
-  const indexes = Array.from({ length: count }, (_, index) => index);
-  const { toCopy, landed, repeats, copyReason } = await linkPicked({
-    links: { take: async () => indexes.map((index) => ({ index, reason })) },
-    job: 'job',
-    indexes,
-    sizeOf: () => 100,
-    ask: opening.ask,
-    wanted: opening.wanted,
-    giveAccess: async () => {},
-  });
-  return { ...copies(toCopy.length).intake, copyReason, linked: { landed, repeats } };
+const refusing =
+  (reason: NoLinkReason, count: number, { land, sizeOf = () => 100, ...over }: Refusal = {}) =>
+  async (opening: PipelineOpening) => {
+    opening.onPicked(count);
+    const indexes = Array.from({ length: count }, (_, index) => index);
+    const { toCopy, causes, landed, repeats, copyReason } = await linkPicked({
+      links: { take: async () => indexes.map((index) => ({ index, reason })) },
+      job: 'job',
+      indexes,
+      sizeOf,
+      ask: opening.ask,
+      wanted: opening.wanted,
+      giveAccess: async () => {},
+    });
+    const items = toCopy.map((_, place) => ({ bytes: sizeOf(), cause: causes?.[place], assetId: `asset-${place}` }));
+    const files = copies(toCopy.length, { items, copyReason, linked: { landed, repeats }, ...over });
+    land?.(files);
+    return files.intake;
+  };
+type Refusal = Partial<Intake> & {
+  land?: (files: ReturnType<typeof copies>) => void;
+  sizeOf?: () => number | undefined;
 };
 
 describe('questions', () => {
   it.each([
-    ['access', 3, { access: 3 }],
-    ['room', 2, { room: 2 }],
+    ['access', 3],
+    ['room', 2],
     // Few enough for `linkPicked` to copy without asking.
-    ['unsupported', 4, { unsupported: 4 }],
-    ['unsupported', 60, { unsupported: 60 }],
-  ] as const)('copies what gives no link (%s, %i) by itself, and counts why', async (reason, count, counted) => {
+    ['unsupported', 4],
+    ['cloud', 50],
+  ] as const)('copies what gives no link (%s, %i) by itself, and counts why once it is in', async (reason, count) => {
     const world = await aPhone();
-    await world.pipeline.start(refusing(reason, count));
+    let files: ReturnType<typeof copies> | undefined;
+    await world.pipeline.start(refusing(reason, count, { land: (made) => (files = made) }));
     await settle();
-    expect(world.run()).toMatchObject({ phase: 'copying', copies: counted, questions: [] });
-    expect(JSON.parse(String(world.storedRuns()[0].copies))).toEqual(counted);
+    expect(world.run()).toMatchObject({ phase: 'copying', copies: {}, questions: [] });
+    await files?.land(0);
+    expect(world.run()?.copies).toEqual({ [reason]: 1 });
+    await files?.fail(1, 'offline');
+    expect(world.run()?.copies).toEqual({ [reason]: 1 });
+    expect(world.storedVideos()[0]).toMatchObject({ state: 'landed', cause: reason });
+  });
+
+  describe('when more than 50 can only be copied', () => {
+    it.each([
+      ['unsupported', 100, 5100],
+      ['room', 100, 5100],
+      // What an iPhone says about them.
+      ['unsupported', undefined, null],
+    ] as const)('copies none before they say so (%s)', async (reason, size, bytes) => {
+      const world = await aPhone();
+      let files: ReturnType<typeof copies> | undefined;
+      const load = vi.fn((): Promise<never> => new Promise(() => {}));
+      await world.pipeline.start(refusing(reason, 51, { sizeOf: () => size, load, land: (made) => (files = made) }));
+      await settle();
+      expect(world.run()).toMatchObject({
+        phase: 'waiting',
+        waitingFor: 'answer',
+        questions: [{ about: 'copies', count: 51, bytes }],
+      });
+      expect(load).not.toHaveBeenCalled();
+      expect(files?.intake.release).not.toHaveBeenCalled();
+      void world.pipeline.answer({ about: 'copies', answer: 'copy' });
+      await settle();
+      expect(world.run()).toMatchObject({
+        phase: 'copying',
+        questions: [],
+        progress: { copying: { done: 0, total: 51 } },
+      });
+      expect(load).toHaveBeenCalled();
+    });
+
+    it('takes in what is linked meanwhile, and leaves the others out when they say so', async () => {
+      const world = await aPhone();
+      world.app.ticks = [tick()];
+      const { intake } = copies(51, { items: Array.from({ length: 51 }, () => ({ cause: 'unsupported' as const })) });
+      await world.pipeline.start(linking(['one'], { rest: intake }));
+      await settle();
+      expect(world.run()).toMatchObject({ phase: 'waiting', questions: [{ about: 'copies', count: 51 }] });
+      expect(world.run()?.match?.sure.size).toBe(1);
+      await world.pipeline.answer({ about: 'copies', answer: 'leave' });
+      expect(world.run()).toMatchObject({ phase: 'needs-look', questions: [], copies: {} });
+      expect(world.states()?.filter((state) => state === 'left-out')).toHaveLength(51);
+      expect(intake.release).toHaveBeenCalledOnce();
+    });
+
+    it('offers access instead of the copies they said no to', async () => {
+      const world = await aPhone();
+      await world.pipeline.start(refusing('access', 60));
+      await settle();
+      await world.pipeline.answer({ about: 'copies', answer: 'leave' });
+      expect(world.run()?.questions).toEqual([{ about: 'photos-access', count: 60 }]);
+      await world.pipeline.answer({ about: 'photos-access', answer: 'leave' });
+      expect(world.run()).toMatchObject({ phase: 'failed', questions: [] });
+    });
+
+    it('gives the pick back when the run is stopped before an answer', async () => {
+      const world = await aPhone();
+      let files: ReturnType<typeof copies> | undefined;
+      await world.pipeline.start(refusing('unsupported', 51, { land: (made) => (files = made) }));
+      await settle();
+      world.pipeline.stop();
+      expect(world.run()?.phase).toBe('stopped');
+      expect(files?.intake.release).toHaveBeenCalledOnce();
+    });
+
+    it('asks again after a restart, and copies none by itself', async () => {
+      const world = await aPhone();
+      await world.pipeline.start(refusing('unsupported', 51));
+      await settle();
+      const again = copies(51);
+      const reopen = vi.fn(async () => again.intake);
+      world.restart({ reopen });
+      await world.pipeline.resume();
+      await settle();
+      expect(world.run()?.questions).toMatchObject([{ about: 'copies', count: 51 }]);
+      expect(reopen).not.toHaveBeenCalled();
+      void world.pipeline.answer({ about: 'copies', answer: 'copy' });
+      await settle();
+      await again.land(0);
+      expect(world.run()).toMatchObject({ phase: 'copying', copies: { unsupported: 1 } });
+    });
   });
 
   it('says that nothing came in when there is no room for copies', async () => {
@@ -81,9 +178,24 @@ describe('questions', () => {
     await settle();
     expect(world.run()).toMatchObject({ phase: 'waiting', questions: [{ about: 'photos-access', count: 1 }] });
     expect(world.states()).toEqual(['landed', 'left-out']);
+    // It is asked again after a restart, unless they gave access to everything meanwhile.
+    world.restart({ access: async () => 'all' });
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()?.questions).toEqual([]);
+    world.db.prepare("UPDATE import_runs SET phase='waiting'").run();
+    world.restart({ access: async () => 'limited' });
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'waiting', questions: [{ about: 'photos-access', count: 1 }] });
     void world.pipeline.answer({ about: 'photos-access', answer: 'leave' });
     await settle();
     expect(world.run()).toMatchObject({ phase: 'needs-look', questions: [] });
+    // They said no, also for the next start.
+    world.restart({ access: async () => 'limited' });
+    await world.pipeline.resume();
+    await settle();
+    expect(world.run()?.questions).toEqual([]);
   });
 
   it('matches while videos wait for Wi-Fi, and fetches them once mobile data is fine', async () => {
@@ -118,15 +230,6 @@ describe('questions', () => {
   });
 });
 
-const bridge = (archive: PipelineBridge['archive'], over: Partial<PipelineBridge> = {}): PipelineBridge => ({
-  archive,
-  deletedTicks: new Set(),
-  readFeedPages: async () => [{ userAscentsFeed: { hasMore: false, items: [] } }],
-  readSessionLogNames: async () => [],
-  readKnownLogNames: () => undefined,
-  wall: null,
-  ...over,
-});
 const everyRetry = async () => {
   await vi.advanceTimersByTimeAsync(matchRetryMs.reduce((sum, delay) => sum + delay, 0));
   await settle();
@@ -147,6 +250,7 @@ describe('a logbook that is not known', () => {
 
   it('waits on a phone without a logbook until the providers can ask the server', async () => {
     const world = await aPhone();
+    pushBridge(null);
     world.app.ticks = null;
     await world.pipeline.start(linking(['one']));
     await settle();
@@ -175,12 +279,26 @@ describe('a logbook that is not known', () => {
 });
 
 describe('without the React side', () => {
-  it('matches with the phone alone, and again once the providers are there', async () => {
+  it('only shows what the phone found, and is sure once the providers are there', async () => {
     const world = await aPhone();
+    pushBridge(null);
     world.app.ticks = [tick()];
     await world.pipeline.start(linking(['one']));
     await settle();
-    expect(world.run()?.phase).toBe('ready');
+    expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'logbook', isReduced: true });
+    expect([world.run()?.match?.matches.size, world.run()?.match?.sure.size]).toEqual([1, 0]);
+    pushBridge(bridge(world.archive));
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'ready', isReduced: false });
+    expect(world.run()?.match?.sure.size).toBe(1);
+  });
+
+  it('never matches with a log that is being deleted', async () => {
+    const world = await aPhone();
+    pushBridge(null);
+    world.app.ticks = [tick()];
+    await world.pipeline.start(linking(['one']));
+    await settle();
     pushBridge(bridge(world.archive, { deletedTicks: new Set(['tick']) }));
     await settle();
     expect(world.run()?.phase).toBe('needs-look');
@@ -193,6 +311,6 @@ describe('without the React side', () => {
     pushBridge(bridge(other.archive, { deletedTicks: new Set(['tick']) }));
     await world.pipeline.start(linking(['one']));
     await settle();
-    expect(world.run()?.phase).toBe('ready');
+    expect(world.run()).toMatchObject({ isReduced: true, match: { matches: { size: 1 } } });
   });
 });

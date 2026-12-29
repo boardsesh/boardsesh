@@ -1,5 +1,6 @@
 import type { Archive } from '../archive';
 import type { MatchInputReaders } from '../match-inputs';
+import { tellListeners } from '../tell-listeners';
 import type { backfillWallHistory } from '../wall-backfill';
 
 /** What only the app's providers know. Matching goes without it, and is done again once it is here. */
@@ -19,7 +20,7 @@ const listeners = new Set<() => void>();
 
 export function pushBridge(next: PipelineBridge | null) {
   pushed = next;
-  listeners.forEach((listener) => listener());
+  tellListeners(listeners);
 }
 export const bridgeFor = (archive: Archive) => (pushed?.archive === archive ? pushed : null);
 export function subscribeBridge(listener: () => void) {

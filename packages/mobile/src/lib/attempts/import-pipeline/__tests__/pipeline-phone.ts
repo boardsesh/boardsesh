@@ -7,6 +7,7 @@ import { linked } from '../../__tests__/linked-phone';
 import type { Archive } from '../../archive';
 import { CloudQueue, type CloudNetwork } from '../../cloud-queue';
 import type { Intake } from '../../import-job-state';
+import { pushBridge, type PipelineBridge } from '../bridge';
 import { createImportPipeline } from '../engine';
 import type { PipelinePorts } from '../ports';
 import type { PipelineOpening } from '../state';
@@ -35,6 +36,17 @@ export const tick = (over: Partial<VideoTick> = {}): VideoTick => ({
   isMirror: false,
   sessionId: null,
   status: 'attempt',
+  ...over,
+});
+
+/** What the providers of the app hand over: a server without logs. */
+export const bridge = (archive: PipelineBridge['archive'], over: Partial<PipelineBridge> = {}): PipelineBridge => ({
+  archive,
+  deletedTicks: new Set(),
+  readFeedPages: async () => [{ userAscentsFeed: { hasMore: false, items: [] } }],
+  readSessionLogNames: async () => [],
+  readKnownLogNames: () => undefined,
+  wall: null,
   ...over,
 });
 
@@ -127,9 +139,10 @@ function cloudFor(onlyThere: ReadonlySet<string>, network: CloudNetwork) {
   return { downloads, bring };
 }
 
-/** An app on a phone. `restart` ends it and starts it again with the same database. */
+/** An app on a phone, with its providers there. `restart` ends it and starts it again with the same database. */
 export async function aPhone(over: Partial<PipelinePorts> = {}) {
   const opened = await phone();
+  pushBridge(bridge(opened.archive));
   const app = {
     archive: opened.archive as Archive | null,
     isInFront: true,
@@ -200,6 +213,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
       vi.spyOn(world.archive, 'current').mockReturnValue(false);
       world.archive = opened.reopen();
       app.archive = world.archive;
+      pushBridge(bridge(world.archive));
       world.pipeline = createImportPipeline({ ...ports, ...patch });
     },
   };

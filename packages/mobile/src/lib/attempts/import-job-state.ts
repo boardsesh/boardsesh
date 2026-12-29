@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { Archive } from './archive';
+import type { NoLinkReason } from '../../../modules/video-intake/src/library-contract';
 import type { CopyReason } from './link-picked';
+import { tellListeners } from './tell-listeners';
 
 /** Why one video did not come through. The phone's own message can name the file, so it never gets here. */
 export const intakeProblems = ['offline', 'full', 'unreadable', 'cancelled', 'lost'] as const;
@@ -11,6 +13,8 @@ export type IntakeItem = {
   durationMs?: number;
   /** The phone's own id of it, for bringing it in again after a restart. Missing while its picker doesn't tell. */
   assetId?: string;
+  /** Why there is no link to it. Missing when nobody tried to link it. */
+  cause?: NoLinkReason;
   /** Known before it is asked for, so nobody asks. */
   problem?: 'damaged';
 };
@@ -46,7 +50,11 @@ export type ImportSlot = Omit<IntakeItem, 'problem'> & {
   slow: boolean;
   problem?: ImportProblem;
 };
+/** A new one for each start, so that whoever follows their copies never takes others for theirs. */
+export type ImportOwner = { readonly run: symbol };
 export type ImportJob = {
+  /** Missing for an import that the review started. */
+  owner?: ImportOwner;
   archive: ImportArchive;
   /** `choosing`: the picker is open. `done`: nothing is running, and there is something left to say. */
   phase: 'choosing' | 'importing' | 'done';
@@ -68,7 +76,7 @@ let job: ImportJob | null = null;
 
 export function showImport(next: ImportJob | null) {
   job = next;
-  listeners.forEach((listener) => listener());
+  tellListeners(listeners);
 }
 export const subscribeImport = (listener: () => void) => {
   listeners.add(listener);
@@ -77,12 +85,22 @@ export const subscribeImport = (listener: () => void) => {
   };
 };
 export const importJob = () => job;
+
+type Claim = { archive: Pick<ImportArchive, 'current'>; run: symbol };
+let claim: Claim | null = null;
+/** For as long as an import pipeline is at work, also between its copies, nobody else brings in videos. */
+export const claimImports = (next: Claim | null) => {
+  claim = next;
+};
+export const isClaimed = (owner?: ImportOwner) => claim !== null && claim.archive.current() && claim.run !== owner?.run;
 /** The import that belongs to this library, on any screen. */
 export function useImportJob(archive: ImportArchive | null) {
   const current = useSyncExternalStore(subscribeImport, importJob, () => null);
   return current && current.archive === archive ? current : null;
 }
 export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
+/** There is no room for another import. One of an account that left doesn't count. */
+export const isImportBusy = () => isImporting(job) && job?.archive.current() === true;
 /** It ended without some of the videos. */
 export const hasFailed = (current: ImportJob | null) => current?.phase === 'done' && current.slots.length > 0;
 

@@ -1,7 +1,8 @@
 import { startImport } from '../import-job';
-import { importJob, subscribeImport, type Intake } from '../import-job-state';
+import { importJob, subscribeImport, type ImportOwner, type Intake, type IntakeItem } from '../import-job-state';
+import { mostCopies } from '../link-picked';
 import { answerLinks } from './link-answers';
-import type { RunRecord } from './run-record';
+import type { HeldCopies, RunRecord } from './run-record';
 import type { OpenPicked } from './state';
 
 type Ends = {
@@ -11,8 +12,11 @@ type Ends = {
   onBusy: () => void;
 };
 
-/** Follows the copies of `import-job`. `places` says where each of them is in the run's `videos`. */
-function followCopies(record: RunRecord, places: readonly number[], { onOver, onBusy }: Ends) {
+/**
+ * Follows the copies that were started with this owner, and no others. The review can bring videos into the same
+ * library. `places` says where each of ours is in the run's `videos`.
+ */
+function followCopies(record: RunRecord, owner: ImportOwner, places: readonly number[], { onOver, onBusy }: Ends) {
   let state: 'new' | 'busy' | 'over' = 'new';
   const leave = () => {
     stop();
@@ -20,11 +24,11 @@ function followCopies(record: RunRecord, places: readonly number[], { onOver, on
   };
   const look = () => {
     const job = importJob();
-    if (job?.phase === 'choosing') {
+    const isOurs = job?.owner === owner;
+    if (!isOurs && job?.phase === 'choosing') {
       // The picker is open for more. These come back when nothing is chosen there.
       return;
     }
-    const isOurs = job?.archive === record.archive;
     if (isOurs && job.phase === 'importing') {
       if (state !== 'busy') {
         state = 'busy';
@@ -56,6 +60,9 @@ const settleIn =
     record.count('copying', { done: done + 1, total });
   };
 
+const bytesOf = (items: readonly IntakeItem[]) =>
+  items.reduce<number | null>((sum, { bytes }) => (sum === null || bytes === undefined ? null : sum + bytes), 0);
+
 /** The picker, the links, and the copies of the rest. Answers like `startImport`, as soon as the copies are started. */
 export async function bringPicked(
   record: RunRecord,
@@ -67,6 +74,7 @@ export async function bringPicked(
   const { archive } = record;
   const answers = answerLinks(roomLeft);
   const places: number[] = [];
+  const held: HeldCopies[] = [];
   const openFor = async (wanted: () => boolean, onPicked: (count: number) => void) => {
     const intake = await open({
       archive,
@@ -77,39 +85,64 @@ export async function bringPicked(
         onPicked(count);
       },
     });
-    if (intake) {
-      const first = record.opened(intake, answers, answers.copiesOf(intake));
-      places.push(...intake.items.map((_, index) => first + index));
-      if (record.now.picked) {
-        onTaken();
-      }
+    if (!intake) {
+      return null;
     }
-    return intake;
+    const { items, release, isCopied } = intake;
+    // The files of an older picker are here already, so there is nothing left to ask.
+    const isHeld = !isCopied && items.length > mostCopies;
+    const first = record.opened(intake, { withoutAccess: answers.withoutAccess(), isHeld });
+    const own = items.map((_, index) => first + index);
+    if (record.now.picked) {
+      onTaken();
+    }
+    if (!isHeld || !wanted()) {
+      places.push(...own);
+      return intake;
+    }
+    held.push({ places: own, bytes: bytesOf(items), open: async () => intake, release });
+    // The pick stays open for them, and the links go on.
+    return { ...intake, items: [], release: () => {} };
   };
-  const outcome = await startImport(archive, openFor, record.session?.id, settleIn(record, places));
-  if (outcome === 'started' && !record.isRetired) {
-    followCopies(record, places, ends);
+  const owner = record.nextImport();
+  const outcome = await startImport(archive, openFor, record.session?.id, {
+    owner,
+    onSettled: settleIn(record, places),
+  });
+  if (record.isRetired) {
+    held.forEach(({ release }) => release());
+    return outcome;
+  }
+  held.forEach((copies) => record.hold(copies));
+  if (outcome === 'started') {
+    followCopies(record, owner, places, ends);
   }
   return outcome;
 }
 
-/** After a restart: the videos at these places again, by the phone's ids. */
-export async function bringAgain(
+/** The copies at these places: after a yes, or by the phone's ids after a restart. False when none of them started. */
+export async function bringCopies(
   record: RunRecord,
   places: readonly number[],
-  reopen: (assetIds: readonly string[]) => Promise<Intake | null>,
+  open: () => Promise<Intake | null>,
   ends: Ends,
 ) {
-  const assetIds = places.flatMap((place) => record.now.videos[place]?.assetId ?? []);
   const { archive, session } = record;
+  record.takeTurn();
+  record.enter('copying');
   record.count('copying', { done: 0, total: places.length });
-  const outcome = await startImport(archive, () => reopen(assetIds), session?.id, settleIn(record, places)).catch(
-    () => false as const,
-  );
+  const owner = record.nextImport();
+  const outcome = await startImport(archive, open, session?.id, {
+    owner,
+    onSettled: settleIn(record, places),
+  }).catch(() => 'dismissed' as const);
+  if (record.isRetired) {
+    return true;
+  }
   if (outcome !== 'started') {
     places.forEach((place) => record.fail(place, 'lost'));
     return false;
   }
-  followCopies(record, places, ends);
+  followCopies(record, owner, places, ends);
   return true;
 }

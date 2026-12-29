@@ -19,6 +19,8 @@ export const runPhases = [...workPhases, 'waiting', 'ready', 'needs-look', 'fail
 export type RunPhase = (typeof runPhases)[number];
 
 export const isWorking = (phase: RunPhase) => workPhases.some((one) => one === phase);
+/** It still goes on, by itself or once it has its answer. Nobody else brings in videos then. */
+export const isLive = (phase: RunPhase) => isWorking(phase) || phase === 'waiting';
 
 /** Why a video was copied that nobody asked to copy. */
 export const copyCauses = ['access', 'room', 'cloud', 'unsupported'] as const;
@@ -27,9 +29,10 @@ export type ForcedCopies = Partial<Record<CopyCause, number>>;
 
 /**
  * - `lost`: only picking it again brings it in.
- * - `left-out`: it could only come in as a copy, and there is no room for one.
+ * - `held`: it can only come in as a copy, and there are so many that they are asked first.
+ * - `left-out`: it could only come in as a copy, and there is no room for one or they said no.
  */
-export const videoStates = ['unlanded', 'landed', 'repeat', 'failed', 'lost', 'left-out'] as const;
+export const videoStates = ['unlanded', 'held', 'landed', 'repeat', 'failed', 'lost', 'left-out'] as const;
 export type RunVideoState = (typeof videoStates)[number];
 /** Who decided on its climb and label. Null until somebody did. */
 export const provenances = ['auto', 'log', 'user'] as const;
@@ -41,6 +44,8 @@ export type RunVideo = {
   /** The phone's own id of it. Null while the picker doesn't tell. */
   assetId: string | null;
   problem: ImportProblem | null;
+  /** Why it gets a copy instead of a link. Null for a link, and when they chose copies. */
+  cause: CopyCause | null;
   provenance: Provenance | null;
 };
 
@@ -48,16 +53,19 @@ export type PipelineQuestion =
   /** They are only in iCloud, and the phone is on mobile data. */
   | { about: 'mobile-data'; count: number }
   /** Boardsesh may not open them, and there is no room for copies. */
-  | { about: 'photos-access'; count: number };
+  | { about: 'photos-access'; count: number }
+  /** So many can only come in as copies that nothing is copied before they say so. `bytes` is null when unknown. */
+  | { about: 'copies'; count: number; bytes: number | null };
 export type PipelineAnswer =
   | { about: 'mobile-data'; answer: 'use-data' | 'wait' }
-  | { about: 'photos-access'; answer: 'give-access' | 'leave' };
+  | { about: 'photos-access'; answer: 'give-access' | 'leave' }
+  | { about: 'copies'; answer: 'copy' | 'leave' };
 
 /** Every video goes on this climb, so nothing is matched. */
 export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' };
 
 export type RunMatch = MatchResult & {
-  /** The logbook was read. Without it nothing is `sure`, and the matches are only good to show. */
+  /** All of the logbook that can be read was. Without it nothing is `sure`, and the matches are only good to show. */
   isLogbookKnown: boolean;
   sure: ReadonlySet<string>;
   needLook: ReadonlySet<string>;
@@ -82,12 +90,15 @@ export type ImportRun = {
   picked: number;
   progress: Readonly<Record<CountedPhase, PhaseCount>>;
   videos: readonly RunVideo[];
+  /** What is in as a copy that nobody asked for. */
   copies: ForcedCopies;
   /** Open questions, which hold nothing else up. */
   questions: readonly PipelineQuestion[];
   /** Only while `phase` is `waiting`. */
   waitingFor: 'answer' | 'logbook' | null;
   match: RunMatch | null;
+  /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
+  isReduced: boolean;
   sessionId: string | null;
   preset: ClimbPreset | null;
 };
@@ -119,6 +130,18 @@ export const idsOf = (videos: readonly RunVideo[], state: RunVideoState): string
   videos.flatMap((video) => (video.state === state && video.clipId !== null ? [video.clipId] : []));
 export const countOf = (videos: readonly RunVideo[], ...states: RunVideoState[]) =>
   videos.filter(({ state }) => states.includes(state)).length;
+
+export function copiesIn(videos: readonly RunVideo[]): ForcedCopies {
+  const counts: ForcedCopies = {};
+  videos.forEach(({ state, cause }) => {
+    if (state === 'landed' && cause) {
+      counts[cause] = (counts[cause] ?? 0) + 1;
+    }
+  });
+  return counts;
+}
+/** Giving access can still bring these in. */
+export const needsAccess = ({ state, cause }: RunVideo) => state === 'left-out' && cause === 'access';
 
 /** Where a run stands once nothing works on it. */
 export function endOf({ videos, questions, match }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {

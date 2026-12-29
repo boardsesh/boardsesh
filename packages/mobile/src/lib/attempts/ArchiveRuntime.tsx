@@ -12,11 +12,14 @@ import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
 import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
-import { dropRuns } from './import-pipeline/journal';
+import { dropOldRuns, dropRuns } from './import-pipeline/journal';
+import { loginMark } from './import-pipeline/login-mark';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 import { useIsCloudMoving } from './use-cloud-downloads';
 
 let closing = Promise.resolve();
+// At once and from the start of the app, so no import outlives its login, whatever becomes of the archive.
+subscribeAuthCredentialGenerationChanges(loginMark.forget);
 
 /** iOS stops the app with the screen, and the videos with it. Wherever they are in the app. */
 function AwakeForCloud({ archive }: { archive: Archive }) {
@@ -43,6 +46,9 @@ export function ArchiveRuntime() {
           return;
         }
         opened = await openArchive(current);
+        if (opened) {
+          void dropOldRuns(opened);
+        }
         if (current()) {
           publishArchive(opened);
         }

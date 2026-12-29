@@ -29,12 +29,19 @@ export class CloudWatch {
     this.round += 1;
     this.scope = `import/${this.runId}/${this.round}`;
     const { downloads } = this;
-    const listen = () => this.look();
+    // The queue tells about a new run before it is known that these are being looked for.
+    let isAsked = false;
+    const listen = () => {
+      if (isAsked) {
+        this.look();
+      }
+    };
     const leaves = [downloads.subscribe(listen), downloads.queue.subscribe(listen)];
     this.leave = () => leaves.forEach((stop) => stop());
     return new Promise((resolve) => {
       this.resolve = resolve;
       downloads.gather(this.scope, ids, false);
+      isAsked = true;
       this.look();
     });
   }

@@ -7,16 +7,19 @@ import {
   canRetry,
   importJob,
   intakeProblems,
-  isImporting,
+  isClaimed,
+  isImportBusy,
   showImport,
   type ImportArchive,
   type ImportJob,
+  type ImportOwner,
   type ImportProblem,
   type ImportSlot,
   type Intake,
   type IntakeProblem,
 } from './import-job-state';
 import { bringInto } from './review-session';
+import { tellSafely } from './tell-listeners';
 
 const quietMs = 5_000;
 /** How many videos that stopped moving may wait beside the ones that do move. */
@@ -40,10 +43,31 @@ export function stopImport() {
 export function retryImport() {
   runAgain?.();
 }
+/** The same, and only for the import that was started with this owner. */
+export function stopOwnImport(owner: ImportOwner) {
+  if (importJob()?.owner === owner) {
+    stopImport();
+  }
+}
+/** False when there is nothing to try again, or it is not theirs. */
+export function retryOwnImport(owner: ImportOwner): boolean {
+  const job = importJob();
+  if (job?.owner !== owner || job.phase !== 'done' || !job.slots.some(canRetry)) {
+    return false;
+  }
+  retryImport();
+  return true;
+}
+
+type Following = {
+  owner?: ImportOwner;
+  /** Hears about every copy that came in, by its place in the intake's `items`, while the job is still running. */
+  onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void;
+};
 
 /**
  * Opens the picker and brings the videos in while the climber does something else. One at a time per phone:
- * `false` when another import is still running. `dismissed` when nothing was picked.
+ * `false` when another import is still running, or a pipeline that is not `owner`'s is at work. `dismissed` when nothing was picked.
  */
 export async function startImport(
   archive: ImportArchive,
@@ -51,11 +75,10 @@ export async function startImport(
   open: (wanted: () => boolean, onPicked: (count: number) => void) => Promise<Intake | null>,
   /** The session the import was opened from. */
   sessionId?: string,
-  /** Hears about every copy that came in, by its place in the intake's `items`, while the job is still running. */
-  onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void,
+  { owner, onSettled }: Following = {},
 ): Promise<'dismissed' | 'started' | false> {
   const job = importJob();
-  if ((isImporting(job) && job?.archive.current()) || !archive.current()) {
+  if (isImportBusy() || isClaimed(owner) || !archive.current()) {
     return false;
   }
   // What still failed keeps its Try again until new videos were really chosen.
@@ -90,7 +113,7 @@ export async function startImport(
   };
   stopRunning = drop;
   runAgain = null;
-  const chosen: ImportJob = { archive, phase: 'choosing', total: 0, landed: [], repeats: 0, slots: [] };
+  const chosen: ImportJob = { owner, archive, phase: 'choosing', total: 0, landed: [], repeats: 0, slots: [] };
   showImport(chosen);
   let intake: Intake | null;
   try {
@@ -125,21 +148,25 @@ export async function startImport(
     isShown: () => turn === mine,
     forget: stop,
     sessionId: intake.isRecovered ? undefined : sessionId,
+    owner,
     onSettled,
   });
   return 'started';
 }
 
-type Turn = {
+type Turn = Following & {
   wanted: () => boolean;
   /** False while the picker is open for more videos. */
   isShown: () => boolean;
   forget: () => void;
   sessionId?: string;
-  onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void;
 };
 
-function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forget, sessionId, onSettled }: Turn) {
+function bringIn(
+  archive: ImportArchive,
+  intake: Intake,
+  { wanted, isShown, forget, sessionId, owner, onSettled }: Turn,
+) {
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
     index,
@@ -175,6 +202,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
   const publish = () => {
     const isRunning = running > 0 || slots.some(({ state }) => state === 'waiting');
     showImport({
+      owner,
       archive,
       total,
       repeats,
@@ -261,7 +289,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
     const known = await archive.findRecording(source);
     if (known !== null) {
       repeats += 1;
-      onSettled?.(index, { id: known, isRepeat: true });
+      tellSafely(() => onSettled?.(index, { id: known, isRepeat: true }));
       return null;
     }
     if (wanted()) {
@@ -270,7 +298,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       if (sessionId) {
         bringInto(sessionId, id);
       }
-      onSettled?.(index, { id, isRepeat: false });
+      tellSafely(() => onSettled?.(index, { id, isRepeat: false }));
     }
     return null;
   }

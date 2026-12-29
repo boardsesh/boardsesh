@@ -141,22 +141,34 @@ A run goes `picking` → `linking` → `copying` → `fetching-cloud` → `match
 
 - `ready`: every video has a climb that the logbook found and a result, and nothing speaks against it.
 - `needs-look`: some don't, or did not come in. One broken video never fails the run.
-- `waiting`: a question is open, or the logbook could not be read. Everything that needs no answer is done by then.
+- `waiting`: a question is open, or not all of the logbook could be read. Everything that needs no answer is done by then.
 - `failed`, `stopped`: what is in stays in.
 
-It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and `matchClips`. Videos that can't be linked are copied when they fit, and the run keeps how many and why. Two questions are left: use mobile data for iCloud videos, and give access to more photos when there is no room to copy them.
+It adds no second way to do the work. Copies go through `import-job`, links through `link-picked`, iCloud through `CloudDownloads`, matching through `loadMatchInputs` and `matchClips`.
 
-What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. Without it, a run matches from the phone's own logbook, and again once it is there. A logbook that could not be read isn't an empty one: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. No match is called sure meanwhile.
+**One import at a time.** The review and the pipeline share `import-job`. While a run works or waits, the review can't start an import, and while the review brings in videos a run can't start (`claimImports`, `isImportBusy`). Each start has an `ImportOwner` of its own. The pipeline only follows, stops and tries again the one it started itself.
 
-With `preset: { climb, outcome }` matching is skipped and each new video gets that climb and result, still in review.
+**Questions.** They hold up nothing else.
 
-**Journal.** `import_runs` holds the last run (phase, number picked, copies per reason, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, where the climb came from). Both are in `attempts.db`, not in the offline-sync database, and additive to version 1. They are written when the phase changes or a video settles, never on progress. A new pick replaces the run. Signing out or changing account deletes it, whatever the flag says.
+- Up to 50 videos without a link are copied without asking, as long as 500 MB stays free. From 51 on none is copied before the climber says so, and the pick stays open for them. `copies` counts what came in as a copy, by reason.
+- Without room for copies, or after a no to them, videos that Boardsesh may not open ask for access.
+- Videos that are only in iCloud ask about mobile data.
 
-**After a restart** the run goes on once the app is in front, when it is under 7 days old and had not ended in `ready`, `failed` or `stopped`:
+What only React knows (the feed, names of session logs, deletes that can still be undone, wall history) comes through `ImportPipelineRuntime`. A match without it has `isReduced`: it is good to show, nothing in it is `sure`, and the run waits and matches again once the providers are there. A read that fails isn't an empty one either: it is tried again after 1, 3 and 10 seconds, then the run waits for the signal or the app to come back. Offline the feed is not asked for, and the logbook on the phone is enough.
 
-- Linking: links are saved in one step, so either all of them are in and get adopted, or they have to be picked again. A new pick recognises the ones that are in.
+With `preset: { climb, outcome }` matching is skipped and each new video of the run gets that climb and result, still in review. A climb or a result that a video has already stays.
+
+**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, where the climb came from). Both are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
+
+**Signing out.** A run belongs to one sign-in, by a random mark on the phone (`login-mark.ts`). The mark is removed the moment the credentials change, and from then on no version of the app takes up that run. Its rows are deleted before the archive closes. When that fails, or the app ends first, they stay in that account's own archive, unread, until it is opened again, which deletes every run with another mark. If the phone can neither remove the mark nor delete the rows, and the app ends right then, the run can come back for the same account, never for another one.
+
+**After a restart** the run goes on once the app is in front, when it is under 7 days old and had not ended in `ready`, `failed` or `stopped`. When the climber opens the picker first, it waits, and comes back if they back out.
+
+- Only a video that the journal names belongs to the run. One that landed just before the app ended, with no word of it in the journal, is `lost`: it is in the review all the same, and a new pick recognises it.
+- Linking: before the picker's answer is written, everything is `lost`.
 - Copying: what landed stays. The rest is copied again by asset id, with full access to Photos. Otherwise it is `lost`.
-- iCloud: whatever is still not on the phone is asked for again. "Not on mobile data" is asked again too.
+- Questions: more than 50 copies are asked about again when they can still be copied. Access is asked for again unless they said no or gave access to everything meanwhile. "Not on mobile data" is asked again too.
+- iCloud: whatever is still not on the phone is asked for again.
 - Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
 
 Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.

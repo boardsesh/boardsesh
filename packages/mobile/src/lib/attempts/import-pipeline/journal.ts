@@ -2,28 +2,24 @@ import type { Archive } from '../archive';
 import type { CatalogDb } from '../catalog';
 import { intakeProblems, type ImportProblem } from '../import-job-state';
 import { readProject } from '../types';
+import { loginMark } from './login-mark';
 import {
   copyCauses,
   provenances,
   runPhases,
   videoStates,
   type ClimbPreset,
-  type ForcedCopies,
   type ImportRun,
   type RunVideo,
 } from './state';
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
-export type StoredRun = Pick<
-  ImportRun,
-  'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'copies' | 'sessionId' | 'preset'
->;
+export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'>;
 type RunRow = {
   id: string;
   startedAt: number;
   phase: string;
   picked: number;
-  copies: string;
   sessionId: string | null;
   preset: string | null;
 };
@@ -32,6 +28,7 @@ type VideoRow = {
   asset: string | null;
   state: string;
   problem: string | null;
+  cause: string | null;
   provenance: string | null;
 };
 
@@ -40,15 +37,6 @@ const known = <Known extends string>(all: readonly Known[], word: string | null)
   all.find((one) => one === word) ?? null;
 const problems: readonly ImportProblem[] = [...intakeProblems, 'damaged'];
 
-function readCopies(words: string): ForcedCopies {
-  const counts = JSON.parse(words) as Partial<Record<string, unknown>> | null;
-  return Object.fromEntries(
-    copyCauses.flatMap((cause) => {
-      const count = counts?.[cause];
-      return typeof count === 'number' && count > 0 ? [[cause, count]] : [];
-    }),
-  );
-}
 function readPreset(words: string | null): ClimbPreset | null {
   if (words === null) {
     return null;
@@ -60,28 +48,25 @@ function readPreset(words: string | null): ClimbPreset | null {
   return { climb: readProject(climb), outcome };
 }
 
-const videoColumns = ({ clipId, assetId, state, problem, provenance }: RunVideo) => [
+const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: RunVideo) => [
   clipId,
   assetId,
   state,
   problem,
+  cause,
   provenance,
 ];
 
-async function replaceVideos(db: CatalogDb, runId: string, videos: readonly RunVideo[]) {
-  await db.runAsync('DELETE FROM import_run_videos WHERE run=?', [runId]);
-  for (const [place, video] of videos.entries()) {
-    await db.runAsync(
-      'INSERT INTO import_run_videos(run,place,clip,asset,state,problem,provenance) VALUES (?,?,?,?,?,?,?)',
-      [runId, place, ...videoColumns(video)],
-    );
-  }
-}
+/** Null when nothing of this login was ever written down. */
+const loginOf = ({ key }: Pick<Archive, 'key'>) => {
+  const mark = loginMark.current();
+  return mark && `${mark}/${key}`;
+};
 
 /**
- * For an account that signs out or makes way for another one: nobody is told about its import when it comes back. The
- * videos that came in stay in its library. Works on an archive that is retired already, after its last work and before
- * it closes, whatever the flag says. It never rejects.
+ * For an account that signs out or makes way for another one. The videos that came in stay in its library. Works on an
+ * archive that is retired already, after its last work and before it closes, whatever the flag says. It never rejects.
+ * What it can't delete has the mark of a login that is over, so nobody reads it, and `dropOldRuns` deletes it.
  */
 export async function dropRuns(archive: Pick<Archive, 'run' | 'catalog'>): Promise<void> {
   try {
@@ -90,7 +75,18 @@ export async function dropRuns(archive: Pick<Archive, 'run' | 'catalog'>): Promi
     // The trigger takes the videos of the run along.
     await archive.catalog.db.runAsync('DELETE FROM import_runs', []);
   } catch {
-    // The file is closed or locked. Nobody but this account ever opens it.
+    // The file is closed or locked.
+  }
+}
+
+/** For an archive that was just opened: whatever an earlier login left in it. It never rejects. */
+export async function dropOldRuns(archive: Pick<Archive, 'run' | 'catalog' | 'key'>): Promise<void> {
+  try {
+    await archive.run(async () => {
+      await archive.catalog.db.runAsync('DELETE FROM import_runs WHERE login IS NOT ?', [loginOf(archive)]);
+    });
+  } catch {
+    // The next start tries again, and nobody reads it meanwhile.
   }
 }
 
@@ -106,58 +102,60 @@ export class RunJournal {
     return archive.run(() => archive.transaction(() => task(archive.catalog.db))).catch(() => {});
   }
 
-  begin({ id, startedAt, phase, picked, copies, sessionId, preset }: ImportRun) {
+  /** The run and its videos, all or nothing, instead of whatever was there. */
+  save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun) {
+    const login = `${loginMark.make()}/${this.archive.key}`;
     return this.write(async (db) => {
       await db.runAsync('DELETE FROM import_runs', []);
       await db.runAsync(
-        'INSERT INTO import_runs(id,startedAt,phase,picked,copies,sessionId,preset) VALUES (?,?,?,?,?,?,?)',
-        [id, startedAt, phase, picked, JSON.stringify(copies), sessionId, preset && JSON.stringify(preset)],
+        'INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)',
+        [id, login, startedAt, phase, picked, sessionId, preset && JSON.stringify(preset)],
       );
+      for (const [place, video] of videos.entries()) {
+        await db.runAsync(
+          'INSERT INTO import_run_videos(run,place,clip,asset,state,problem,cause,provenance) VALUES (?,?,?,?,?,?,?,?)',
+          [id, place, ...videoColumns(video)],
+        );
+      }
     });
   }
 
-  phase({ id, phase, picked, copies }: ImportRun) {
+  phase({ id, phase }: ImportRun) {
     return this.write(async (db) => {
-      await db.runAsync('UPDATE import_runs SET phase=?,picked=?,copies=? WHERE id=?', [
-        phase,
-        picked,
-        JSON.stringify(copies),
-        id,
-      ]);
+      await db.runAsync('UPDATE import_runs SET phase=? WHERE id=?', [phase, id]);
     });
-  }
-
-  /** All of them, when the picker's answer is known and when a restart changed them. */
-  videos({ id, videos }: ImportRun) {
-    return this.write((db) => replaceVideos(db, id, videos));
   }
 
   /** The one that just landed or failed. */
   video(runId: string, place: number, video: RunVideo) {
     return this.write(async (db) => {
       await db.runAsync(
-        'UPDATE import_run_videos SET clip=?,asset=?,state=?,problem=?,provenance=? WHERE run=? AND place=?',
+        'UPDATE import_run_videos SET clip=?,asset=?,state=?,problem=?,cause=?,provenance=? WHERE run=? AND place=?',
         [...videoColumns(video), runId, place],
       );
     });
   }
 
-  /** Null when there is none, or none that this version can read. */
+  /** Null when there is none of this login, or none that this version can read. */
   async read(): Promise<StoredRun | null> {
     const { archive } = this;
     const { db } = archive.catalog;
+    const login = loginOf(archive);
+    if (login === null) {
+      return null;
+    }
     try {
       return await archive.run(async () => {
         const row = await db.getFirstAsync<RunRow>(
-          'SELECT id,startedAt,phase,picked,copies,sessionId,preset FROM import_runs ORDER BY startedAt DESC LIMIT 1',
-          [],
+          'SELECT id,startedAt,phase,picked,sessionId,preset FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1',
+          [login],
         );
         const phase = row && known(runPhases, row.phase);
         if (!row || !phase) {
           return null;
         }
         const videos = await db.getAllAsync<VideoRow>(
-          'SELECT clip,asset,state,problem,provenance FROM import_run_videos WHERE run=? ORDER BY place',
+          'SELECT clip,asset,state,problem,cause,provenance FROM import_run_videos WHERE run=? ORDER BY place',
           [row.id],
         );
         const { id, startedAt, picked, sessionId } = row;
@@ -167,13 +165,13 @@ export class RunJournal {
           phase,
           picked,
           sessionId,
-          copies: readCopies(row.copies),
           preset: readPreset(row.preset),
-          videos: videos.map(({ clip, asset, state, problem, provenance }) => ({
+          videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({
             clipId: clip,
             assetId: asset,
             state: known(videoStates, state) ?? 'lost',
             problem: known(problems, problem),
+            cause: known(copyCauses, cause),
             provenance: known(provenances, provenance),
           })),
         };

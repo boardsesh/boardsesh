@@ -84,15 +84,17 @@ describe('after a restart', () => {
     expect(world.run()?.match?.sure.size).toBe(1);
   });
 
-  it('counts a copy that landed just before the journal could say so', async () => {
+  it('does not guess about a copy that landed just before the journal could say so', async () => {
     const world = await endedInCopies(without);
     world.db.prepare("UPDATE import_run_videos SET clip=NULL,state='unlanded'").run();
     await world.pipeline.resume();
     await settle();
-    expect(world.states()).toEqual(['landed', 'lost', 'lost']);
+    // It stays in the review, and nothing says that it came from this run.
+    expect(world.states()).toEqual(['lost', 'lost', 'lost']);
+    expect(await world.archive.reviewClips()).toHaveLength(1);
   });
 
-  it('takes what was linked, and a new pick finds those as repeats', async () => {
+  it('says to pick links again that the journal has no word of, and a new pick finds them as repeats', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];
     const link = linking(['one', 'two']);
@@ -103,13 +105,12 @@ describe('after a restart', () => {
     });
     await settle();
     expect(world.storedRuns()).toMatchObject([{ phase: 'linking', picked: 2 }]);
-    expect(world.storedVideos()).toEqual([]);
+    expect(world.storedVideos()).toMatchObject([{ state: 'unlanded' }, { state: 'unlanded' }]);
     world.restart();
     stopImport();
     expect(await world.pipeline.resume()).toBe('resumed');
     await settle();
-    expect(world.states()).toEqual(['landed', 'landed']);
-    expect(world.run()?.phase).toBe('ready');
+    expect(world.states()).toEqual(['lost', 'lost']);
     library.picked = [...library.videos.values()].map((video, index) => ({ index, video }));
     expect(await world.archive.links.take('job')).toMatchObject([
       { saved: { isRepeat: true } },
