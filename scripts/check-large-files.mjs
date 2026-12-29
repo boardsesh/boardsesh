@@ -35,11 +35,16 @@ import { pathToFileURL } from 'node:url';
 
 export const MAX_BYTES = 2_000_000; // 2 MB
 
-// Path prefixes where large binaries are intentional. Keep this short and
+// Files and directory prefixes where large binaries are intentional. Keep this short and
 // justified — every entry is a place the pack is explicitly allowed to grow.
 // Removing an entry (e.g. board-renderer, once libs build on demand) re-arms
 // the guard for that path.
 export const ALLOWLIST = [
+  {
+    file: 'packages/mobile/modules/attempt-storage/android/src/main/assets/movenet-multipose.tflite',
+    sizeBytes: 9_585_276,
+    reason: 'MoveNet MultiPose Lightning v1 ships in the Android app for offline analysis from the first scan',
+  },
   {
     prefix: 'packages/moonboard-ocr/src/__tests__/fixtures/',
     reason: 'OCR test fixtures — full-resolution board photos are required for hold detection',
@@ -55,7 +60,7 @@ export const ALLOWLIST = [
 ];
 
 export function allowlistEntryFor(filePath) {
-  return ALLOWLIST.find((entry) => filePath.startsWith(entry.prefix));
+  return ALLOWLIST.find((entry) => (entry.file ? filePath === entry.file : filePath.startsWith(entry.prefix)));
 }
 
 export function formatBytes(bytes) {
@@ -74,7 +79,7 @@ export function evaluate(weighedFiles) {
       continue;
     }
     const allowed = allowlistEntryFor(filePath);
-    if (allowed) {
+    if (allowed && (allowed.sizeBytes === undefined || sizeBytes === allowed.sizeBytes)) {
       allowedLarge.push({ filePath, sizeBytes, reason: allowed.reason });
     } else {
       violations.push({ filePath, sizeBytes });

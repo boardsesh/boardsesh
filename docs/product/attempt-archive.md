@@ -369,7 +369,7 @@ On iOS 26 and later the check goes on when the climber locks the phone or goes t
 4. Simulate critical thermal state in a development build during a scan. The check pauses, the card goes, and no notification comes.
 5. With the phone connected to a Mac, filter Console.app on `ending read`. Lock the phone halfway through a video. Expect `device=0 moved=true` for the interrupted read. The retry starts from scratch with `device=2` on iOS 27 or `device=1` on iOS 26.
 6. Use the private foreground probe to compare ten fixed videos on the same iOS 27 phone with all three policies. Before rollout, check that the Neural Engine preference causes no more crossings of 0.5 or 0.8 relative to Vision’s default than CPU does. Inspect missing scores and changes at 0.3 too.
-7. Check the same ten videos using [the background repeat](#comparing-finish-checks-with-the-iphone-locked) on each build. Use a CPU control build (`inference: false`) and one with inference on. Compare the questions, replays and suggested cuts in the actual import too.
+7. Check the same ten videos using [the background repeat](#comparing-finish-checks-with-the-phone-locked) on each build. Use a CPU control build (`inference: false`) and one with inference on. Compare the questions, replays and suggested cuts in the actual import too.
 
 ### Splitting a shared recording on iPhone and Android
 
