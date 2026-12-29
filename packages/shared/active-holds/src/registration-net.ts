@@ -1,4 +1,4 @@
-import { bytes, expand, convolveRow, type Convolution, type Volume } from './convolution';
+import { bytes, expandLayers, runLayers, type Convolution } from './convolution';
 import type { PixelImage } from './features';
 import { homewallContrast } from './homewall-model';
 import { contrast, layers, layouts } from './registration-model';
@@ -91,18 +91,6 @@ function coordinate(logits: Float32Array, index: number) {
   return { position: weighted / sum / 24, certainty: peak / sum };
 }
 
-async function expandLayers(encoded: typeof layers, pause: Pause) {
-  const result: Convolution[] = [];
-  for (const layer of encoded) {
-    const pending = pause();
-    if (pending) {
-      await pending;
-    }
-    result.push(expand(layer));
-  }
-  return result;
-}
-
 export async function predictBoard(prepared: BoardInput, layout: number, pause: Pause) {
   if (!prepared) {
     return [];
@@ -152,23 +140,7 @@ async function predict(
   pause: () => Promise<void> | null,
 ) {
   const { pixels, left, top, rows, cols } = prepared;
-  let source: Volume = { pixels, side: SIDE, depth: CHANNELS };
-  for (let j = 0; j < model.length; j++) {
-    const last = j === model.length - 1;
-    const layer = model[j];
-    const side = source.side / layer.stride;
-    const depth = layer.channels;
-    const dest = { pixels: new Float32Array(side * side * depth), side, depth };
-    const patch = new Float32Array(source.depth * (last ? 1 : 9));
-    for (let row = 0; row < side; row++) {
-      const pending = pause();
-      if (pending) {
-        await pending;
-      }
-      convolveRow(row, source, dest, layer, layout, patch, last ? 'linear' : 'padded');
-    }
-    source = dest;
-  }
+  const source = await runLayers({ pixels, side: SIDE, depth: CHANNELS }, model, layout, pause);
 
   const predictions: Prediction[] = [];
   for (let j = 0; j < source.side * source.side; j++) {

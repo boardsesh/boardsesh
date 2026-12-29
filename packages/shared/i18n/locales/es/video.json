@@ -8,6 +8,7 @@
     "invalid": "Revisa las cuatro esquinas y vuelve a intentarlo.",
     "review": "El escaneo se queda en tu dispositivo. Toca para añadir o quitar presas.",
     "missing": "Las luces no se ven bien. Prueba con otro fotograma o marca las presas a mano.",
+    "possible": "Posibles bloques según este fotograma. Comprueba las presas antes de elegir.",
     "manual": "Elegir en el mapa del plafón",
     "manualHint": "Toca al menos tres presas para encontrar el bloque.",
     "chosen": "Presas elegidas · {{holds}}",

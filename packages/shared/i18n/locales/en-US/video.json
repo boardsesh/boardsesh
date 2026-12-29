@@ -8,6 +8,7 @@
     "invalid": "Check the four corners and try again.",
     "review": "The scan stays on your device. Tap to add or remove holds.",
     "missing": "No clear lights. Try another frame or pick holds by hand.",
+    "possible": "Possible climbs from this frame. Check the holds before choosing.",
     "manual": "Pick on the board map",
     "manualHint": "Tap at least three holds to find the climb.",
     "chosen": "Selected holds · {{holds}}",

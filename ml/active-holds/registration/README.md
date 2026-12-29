@@ -91,6 +91,19 @@ Only a frame with no accepted grid can use these patterns. Rank the rough planes
 
 Include up to three extra refinements in the timing check for failed placements. These reuse the frame and prior predictions. They require no extra seek or network inference.
 
+## MoonBoard frames without clear lights
+
+A separate [position model](moon_context.py) uses the checked grid on MoonBoard layouts 2–7. It learns which positions belong to the linked climb. A climber reaching toward a hold can be a clue even when the LED is off. Neither a positive training label nor a high score means a light was observed.
+
+Use the same split and plane convention as above. The private JSON object has `installed` (layout name to array of installed position IDs) and `samples` (training entries with `path`, `layout`, `plane`, `split` and `active`, the array of linked position IDs). Use one installed set per layout, numbering from A1 = 1 to K1 = 11 and then A2 = 12. Only include training images whose linked positions fit their installation.
+
+```sh
+python ml/active-holds/registration/moon_context.py .boardsesh/private/moon.json "$REGISTRATION_DIR/context.pt" --steps 5000 --checkpoint 4500
+python ml/active-holds/registration/export.py --context "$REGISTRATION_DIR/context.pt" "$REGISTRATION_DIR/moon-context-model.ts"
+```
+
+The [phone](../../../packages/shared/active-holds/src/moon-context.ts) samples a 160 × 160 image, keeping the bottom row at the same height on both board sizes. The training loss accounts for position popularity per layout. The exported weights score visual evidence alone. Only positions supported by that model can receive a boost from a relative LED reading. Check the quantised model using the local catalogue. Require two of the five strongest positions and at least 10 points of combined support on the leading climb before offering up to three suggestions. Keep the grid unmarked. Dim mode, manual edits and scans with selected holds bypass this lookup.
+
 ## Evaluate a candidate
 
 1. Run the quantised [matcher](../../../packages/shared/active-holds/src/registration.ts) on tuning frames using the actual size and installed hold map. Include examples where the offline estimator failed.

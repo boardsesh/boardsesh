@@ -113,3 +113,45 @@ export function convolveRow(
     }
   }
 }
+
+export async function expandLayers(
+  encoded: readonly Parameters<typeof expand>[0][],
+  pause: () => Promise<void> | null,
+) {
+  const result: Convolution[] = [];
+  for (const layer of encoded) {
+    const pending = pause();
+    if (pending) {
+      await pending;
+    }
+    result.push(expand(layer));
+  }
+  return result;
+}
+
+/** Apply the padded 3×3 layers and linear 1×1 head, yielding between rows. */
+export async function runLayers(
+  input: Volume,
+  model: readonly Convolution[],
+  layout: number,
+  pause: () => Promise<void> | null,
+) {
+  let source = input;
+  for (let j = 0; j < model.length; j++) {
+    const last = j === model.length - 1;
+    const layer = model[j];
+    const side = source.side / layer.stride;
+    const depth = layer.channels;
+    const dest = { pixels: new Float32Array(side * side * depth), side, depth };
+    const patch = new Float32Array(source.depth * (last ? 1 : 9));
+    for (let row = 0; row < side; row++) {
+      const pending = pause();
+      if (pending) {
+        await pending;
+      }
+      convolveRow(row, source, dest, layer, layout, patch, last ? 'linear' : 'padded');
+    }
+    source = dest;
+  }
+  return source;
+}

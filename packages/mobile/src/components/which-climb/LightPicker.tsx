@@ -19,6 +19,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import { View } from 'react-native';
 import { storyColors as colors } from '../story-player/story-palette';
 import { LightGrid } from './LightGrid';
+import { FrameSuggestions } from './FrameSuggestions';
 import { useLightFrame, type LightSource } from './use-light-frame';
 
 type RenderClimb = (item: ClimbItem) => ReactElement;
@@ -51,7 +52,23 @@ function SearchGrid({
   const [side, setSide] = useState<LitOrientation>('both');
   const partners = useMemo(() => litMirrorMap(target), [target]);
   return (
-    <LightGrid target={target} scan={scan} allowPair={!!history?.size}>
+    <LightGrid
+      target={target}
+      scan={scan}
+      allowPair={!!history?.size}
+      suggestions={
+        scan &&
+        ((cells) => (
+          <FrameSuggestions
+            target={target}
+            frame={scan.frame}
+            lineUp={scan.lineUp}
+            cells={cells}
+            renderClimb={renderClimb}
+          />
+        ))
+      }
+    >
       {(ids, evidence) => {
         const canMirror = partners !== null;
         const mirror = canMirror && side === 'mirrored';

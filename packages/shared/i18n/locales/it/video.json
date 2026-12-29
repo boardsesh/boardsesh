@@ -8,6 +8,7 @@
     "invalid": "Controlla i quattro angoli e riprova.",
     "review": "La scansione resta sul dispositivo. Tocca le prese per aggiungerle o rimuoverle.",
     "missing": "I LED si vedono poco. Prova un altro fotogramma o scegli le prese a mano.",
+    "possible": "Possibili blocchi in base a questo fotogramma. Controlla le prese prima di scegliere.",
     "manual": "Scegli sulla mappa del pannello",
     "manualHint": "Tocca almeno tre prese per trovare il blocco.",
     "chosen": "Prese scelte · {{holds}}",
