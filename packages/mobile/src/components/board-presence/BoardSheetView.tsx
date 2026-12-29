@@ -1,5 +1,6 @@
 import { forwardRef, useMemo, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModal } from '../sheet-presentation';
 import { useTheme } from '../../providers/theme-provider';
 import { useEffectiveSurfaceMode } from '../../hooks/use-effective-surface-mode';
@@ -43,11 +44,18 @@ export const BoardSheetView = forwardRef<
       backgroundStyle={backgroundStyle}
       style={styles.sheet}
     >
-      {children}
+      {Platform.OS === 'android' ? (
+        // Expo's Android sheet is a separate dialog window, outside the app's
+        // gesture root. Without its own, no row tap, swipe or hold is recognised.
+        <GestureHandlerRootView style={styles.gestureRoot}>{children}</GestureHandlerRootView>
+      ) : (
+        children
+      )}
     </BottomSheetModal>
   );
 });
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   sheet: {
     ...Platform.select({
       ios: {
