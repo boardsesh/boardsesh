@@ -73,7 +73,8 @@ describe('choosing the clearest frame', () => {
     [0.1, 1.4],
   ];
   const lineUp = { board: corners, frame: corners };
-  const target = { generation: 1 } as LitHoldTarget;
+  const target = { generation: 1, board: { config: { boardName: 'kilter', layoutId: 1 } } } as LitHoldTarget;
+  const homewall = { generation: 1, board: { config: { boardName: 'kilter', layoutId: 8 } } } as LitHoldTarget;
   const guess = { lineUp, score: 0.7, confident: true };
 
   it('checks sharp moments first and stops at a confident lit grid, keeping its exact pixels and time', async () => {
@@ -184,6 +185,52 @@ describe('choosing the clearest frame', () => {
     best?.frame.still.release();
   });
 
+  it('confirms a hidden Homewall light without replacing the frame or carrying it through a grid edit', async () => {
+    const base = lights(0.9, 0.95, 0.82, 0.91, 0.01);
+    phone.align
+      .mockResolvedValue({ ...guess, confident: false })
+      .mockResolvedValueOnce({ ...guess, score: 0.9, confident: false });
+    phone.scan
+      .mockReturnValue(base)
+      .mockReturnValueOnce(base)
+      .mockReturnValueOnce(lights(0.85, 0.9, 0.9, 0.9, 0.87))
+      .mockReturnValueOnce(lights(0.85, 0.95, 0.95, 0.9, 0.91));
+    const best = await findBoardFrame(video, homewall, new AbortController().signal);
+    expect(best).toMatchObject({ atSeconds: 0, confident: false, score: 0.9 });
+    const { frame, lineUp: accepted } = best!;
+    expect(frameLights(frame, homewall, structuredClone(accepted))).toEqual([
+      ...base.slice(0, 4),
+      { holdId: 4, score: 0.7 },
+    ]);
+    expect(phone.generate).toHaveBeenCalledTimes(8);
+    expect(phone.scan).toHaveBeenCalledTimes(4);
+    expect(phone.still.release).toHaveBeenCalledTimes(7);
+    const changed = structuredClone(accepted);
+    changed.frame[0] = [0.12, 0.2];
+    expect(frameLights(frame, homewall, changed)).toEqual(base);
+    frame.still.release();
+  });
+
+  it('does not double-count nearby seeks returning the same Homewall moment', async () => {
+    const base = lights(0.91, 0.91, 0.91, 0.91, 0.1);
+    phone.generate.mockResolvedValue([{ ...phone.still, actualTime: 4.5 }]);
+    phone.align.mockResolvedValue({ ...guess, confident: false });
+    phone.scan.mockReturnValueOnce(base).mockReturnValue(lights(0.9, 0.9, 0.9, 0.9, 0.9));
+    const best = await findBoardFrame(video, homewall, new AbortController().signal);
+    expect(frameLights(best!.frame, homewall, best!.lineUp)).toEqual(base);
+    best!.frame.still.release();
+  });
+
+  it('skips lower-ranked scans once a confident Homewall grid has enough lights', async () => {
+    phone.align.mockResolvedValueOnce(guess).mockResolvedValue({ ...guess, confident: false });
+    phone.scan.mockReturnValue(lights(0.91, 0.91, 0.91));
+    const best = await findBoardFrame(video, homewall, new AbortController().signal);
+    expect(best?.confident).toBe(true);
+    expect(phone.align).toHaveBeenCalledTimes(4);
+    expect(phone.scan).toHaveBeenCalledOnce();
+    best?.frame.still.release();
+  });
+
   it('lets a scrub queued while scoring the winning moment cancel the scan', async () => {
     const controller = new AbortController();
     phone.align.mockResolvedValue(guess);
@@ -197,14 +244,21 @@ describe('choosing the clearest frame', () => {
     expect(phone.releasePlayer).toHaveBeenCalledOnce();
   });
 
-  it('uses only the moment the climber picked even when the system decodes a nearby frame', async () => {
+  it.each([
+    ['Original', target],
+    ['Homewall', homewall],
+  ] as const)('scans only the pinned %s moment even when the system decodes a nearby frame', async (_, board) => {
+    const pinned = lights(0.9, 0.9, 0.9, 0.9, 0.01);
     phone.generate.mockResolvedValue([{ ...phone.still, actualTime: 3.004 }]);
     phone.align.mockResolvedValue({ ...guess, confident: false });
-    const best = await findBoardFrame(video, target, new AbortController().signal, 3);
+    phone.scan.mockReturnValueOnce(pinned);
+    const best = await findBoardFrame(video, board, new AbortController().signal, 3);
     expect(phone.generate).toHaveBeenCalledExactlyOnceWith([3], expect.anything());
     expect(phone.scan).not.toHaveBeenCalled();
     expect(best).toMatchObject({ lineUp, atSeconds: 3, confident: false });
-    best?.frame.still.release();
+    expect(frameLights(best!.frame, board, best!.lineUp)).toEqual(pinned);
+    expect(phone.scan).toHaveBeenCalledOnce();
+    best!.frame.still.release();
   });
 
   it('can still suggest a grid when the opening frame is unreadable and another is impossible', async () => {

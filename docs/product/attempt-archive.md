@@ -404,6 +404,8 @@ The list then has only climbs with those holds: the offers and logs that are alr
 
 **Scan lights.** Tap **Scan lights** to use the grid as shown. Automatic placement and the [light detector](../../ml/active-holds/README.md) share the same still, up to 1,280 pixels on its longest side. Scrubbing before accepting or editing the grid asks the phone to check only that moment. Afterward, scrubbing preserves the corners and **Scan lights** reads the chosen moment on demand. A different set of holds, wall version or alignment on LEDs instead of hold centres gets a separate grid.
 
+When you review an automatic Kilter Homewall grid, a ring can mark a light hidden by the climber. The phone checks for that light in two other moments with the same hold pattern. Move a corner or scrub to check just the frame on screen.
+
 - **MoonBoard and Mini** use the LED holes below the holds. Empty cells and missing sets keep their spacing but cannot count as picks.
 - **Kilter Original and Homewall** use the centres of the marked holds on their own layouts. Homewall also checks faint yellow rims around footholds, including lights slightly offset from the grid on the kickboard. The check leaves the corners where you put them. **So iLL** also uses the centres and checks the light across the face.
 - **Tension Original** uses the LED below each hold. **Tension 2 Mirror and Spray** use the LEDs in the holds. The two layouts have different maps. Only Original and Mirror support mirrored climbs.
