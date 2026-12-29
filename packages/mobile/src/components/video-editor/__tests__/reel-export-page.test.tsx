@@ -47,6 +47,7 @@ it('is a page with the video on it, one number, the sentence, and Cancel as the 
   expect(onVideo().queryByTestId('board-art')).toBeTruthy();
   expect(screen.getAllByTestId('masked').length).toBeGreaterThan(0);
   expect(hasButton('Add')).toBe(false);
+  expect(screen.queryByTestId('stage-progress')).toBeNull();
   expect(screen.queryByTestId('sheet-top-bar-trailing')).toBeNull();
   expect(row()).toMatchObject({ kind: 'reel-export', owner: 'alex', state: { is: 'running' } });
 });

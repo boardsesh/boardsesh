@@ -11,6 +11,9 @@ import { TaskPage } from '../task-progress/TaskPage';
 import { AttemptStill } from './AttemptStill';
 import { reviewStill } from './review-still';
 
+/** As sharp as the phone shows it at this size, and still one small frame. */
+const HERO_SIDE = 1080;
+
 type FindTriesPageProps = {
   archive: Archive;
   clip: ReviewClip;
@@ -27,7 +30,7 @@ export default function FindTriesPage({ archive, clip, record, heading, onCancel
   const { top } = useSafeAreaInsets();
   useEffect(() => announceQueued(heading), [heading]);
   const hero = useMemo(
-    () => <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.still} />,
+    () => <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.still} longestSide={HERO_SIDE} />,
     [archive, clip],
   );
   return (

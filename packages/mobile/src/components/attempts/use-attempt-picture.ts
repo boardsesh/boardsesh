@@ -13,7 +13,9 @@ export type Pictured = Pick<
 // One temporary decoder for the visible rows. Drop queued work when a list cell is recycled.
 let queue = Promise.resolve();
 const cache = new WeakMap<Archive, Map<string, VideoThumbnail>>();
-/** A whole import, so scrolling back up never decodes again. Each still is at most 192 pixels wide. */
+/** In pixels, in a list. */
+const LISTED_SIDE = 192;
+/** A whole import, so scrolling back up never decodes again. */
 const KEPT = 50;
 function remember(archive: Archive, key: string, frame: VideoThumbnail) {
   const frames = cache.get(archive) ?? new Map<string, VideoThumbnail>();
@@ -74,11 +76,13 @@ export function useAttemptPicture(
   archive: Archive,
   attempt: Pictured,
   mayDecode = true,
+  longestSide = LISTED_SIDE,
 ): { key: string; source: { uri: string } | VideoThumbnail | null } {
   const { id, coverMs, durationMs, link } = attempt;
   const local = attempt.local && (link === undefined || !!attempt.isKept);
   const linkStill = useLinkStill(archive, attempt);
-  const key = [id, coverMs, attempt.libraryItem?.copyRevision].join(':');
+  const listed = [id, coverMs, attempt.libraryItem?.copyRevision].join(':');
+  const key = longestSide === LISTED_SIDE ? listed : `${listed}:${longestSide}`;
   const [read, setRead] = useState<{ archive: Archive; key: string; frame: VideoThumbnail }>();
   useEffect(() => {
     let current = true;
@@ -96,7 +100,10 @@ export function useAttemptPicture(
             cache.get(archive)?.get(key) ??
             (await openForStill(uri, async (player) => {
               const at = Math.max(0, Math.min(coverMs, durationMs - 40)) / 1000;
-              const [image] = await player.generateThumbnailsAsync([at], { maxWidth: 192, maxHeight: 192 });
+              const [image] = await player.generateThumbnailsAsync([at], {
+                maxWidth: longestSide,
+                maxHeight: longestSide,
+              });
               return image;
             }));
           if (frame && current && archive.current()) {
@@ -109,8 +116,10 @@ export function useAttemptPicture(
     return () => {
       current = false;
     };
-  }, [archive, id, key, coverMs, durationMs, local, mayDecode]);
-  const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
+  }, [archive, id, key, coverMs, durationMs, local, mayDecode, longestSide]);
+  const frames = cache.get(archive);
+  // The one from the list, until the larger one is there.
+  const frame = read?.archive === archive && key === read.key ? read.frame : (frames?.get(key) ?? frames?.get(listed));
   if (linkStill !== null) {
     return { key, source: { uri: linkStill } };
   }

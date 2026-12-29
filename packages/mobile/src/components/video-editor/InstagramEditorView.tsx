@@ -142,6 +142,7 @@ export function InstagramEditorView({
   const trimNote = useSavedTrimNote(savedTrim, edit.trim);
   const said = problem ?? sharing.note;
   const { isSharing, percent } = sharing;
+  const hasPage = percent !== null && isLongTasksOn();
   const stage = (
     <EditorStage
       edit={edit}
@@ -154,12 +155,13 @@ export function InstagramEditorView({
       video={video}
       notice={notice}
       onPlay={playback.toggle}
+      hasProgress={!hasPage}
       onStickerShown={onStickerShown}
       onStickerFailed={onStickerFailed}
     />
   );
   // From in here, so whatever they were doing is still there after a Cancel.
-  if (percent !== null && isLongTasksOn()) {
+  if (hasPage) {
     return (
       <ReelExportPage percent={percent} isMade={sharing.isMade ?? false} onCancel={onCancel}>
         {stage}
