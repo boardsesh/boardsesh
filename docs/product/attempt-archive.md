@@ -456,6 +456,24 @@ Missing recordings can lead to the wrong proposal. The optional ending check can
 
 Undated videos sort last and have no automatic climb suggestion. They use the import date in the existing library after confirmation. The phone's metadata can reflect a re-export or an incorrect clock. Check the suggested times before saving. Climb matching uses timestamps without reading or uploading frames. It leaves the full tick history available for subsequent matches.
 
+### Check questions
+
+The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
+
+**Sure.** `sureVideos` is the only definition of a video that needs no card. Its climb is matched to a log (see **How matching works**) or chosen by the climber. Its label comes from that log, or from the climber. A label from a log only counts without `hasOtherTake`, `isDisputed`, `needsConfirmation` and a `check` hint from the finish check. A climb that was only lit is never sure. Neither is a logged climb of a video from before `since`, the first log on hand, and nothing is while `since` is `Infinity`. `-Infinity` means the whole logbook is on hand. A video that any question applies to is not sure either. Ask once for the whole import and file those videos together: filing the tries of a log first takes away the takes that put its send in doubt.
+
+**The queue.** `buildQueue` puts every video in exactly one of `cards`, `sure`, `skipped` and `unasked` (its file is out of reach). Questions about a pile of videos come first and are asked once per pile. A video is on one card at a time. `nextQueue` takes an answer and returns what to write to each video, the videos after that, and the queue that is left. It works everything out again, because an answer can settle other cards: with a climb comes its log, and with the log a label. A card that is still there keeps its id. Skip leaves the videos unanswered and out of the rest of the pass.
+
+| Question | Asked | Answers |
+| --- | --- | --- |
+| `which-climb` | per pile, when no log settles the climb | the lit climb first, the closest logs, the previous climb, or the picker |
+| `split-video` | per video over a minute with several tries found | split it, or keep it as one |
+| `send-or-attempt` | per video with a climb, when no log settles the result | attempt or send |
+
+An answer can be suggested by the log, the wall, the finish check or a model. A suggestion is never a label by itself. Only a log or a tap is.
+
+To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. Strings go in every locale. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
+
 ### Timing finish checks on a tester iPhone
 
 1. Open **Settings → Developer → Video links → Time finish checks** on an iPhone with the native Photos scanner. Use **Pick videos for this test**. If Photos asks for permission, grant access and then pick the actual test batch. The test never reuses or saves the Video links list.
