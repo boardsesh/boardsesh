@@ -61,6 +61,8 @@ export const state = {
   reportAction: null as { open: () => void; sheet: ReactNode } | null,
   boardSheets: null as ReactNode,
   wizard: false,
+  /** What the picks read said: null until it answers. */
+  pickCount: null as number | null,
 };
 
 vi.mock('react-native', () => ({
@@ -140,7 +142,10 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 8: 32 } }));
-vi.mock('../GymPagePicks', () => ({ GymPagePicksSection: () => null, useGymPagePicks: () => ({ section: null }) }));
+vi.mock('../GymPagePicks', () => ({
+  GymPagePicksSection: () => null,
+  useGymPagePicks: () => ({ section: null, pickCount: state.pickCount }),
+}));
 vi.mock('../../ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-testid': 'spinner' }),
 }));
@@ -238,5 +243,6 @@ beforeEach(() => {
   state.reportAction = null;
   state.boardSheets = null;
   state.wizard = false;
+  state.pickCount = null;
   headerCapture.accessory = null;
 });

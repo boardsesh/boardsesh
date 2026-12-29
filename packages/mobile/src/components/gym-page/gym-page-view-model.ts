@@ -9,6 +9,7 @@ import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema'
 import type { GymPicksSection } from './gym-picks-section';
 import { isShareableGym } from '../../lib/gym-shareable';
 import { present } from './gym-page-links';
+import { startHereFor, type GymStartRow } from './gym-start-here';
 
 export {
   gymEmailUrl,
@@ -75,8 +76,7 @@ export type GymRunByLine =
  */
 export type GymClaimCard = 'claim' | 'signIn' | 'pending' | 'denied' | 'deniedClosed' | 'hidden';
 
-/** "Start here" for staff who have just started running the gym. At most three rows. */
-export type GymStartRow = 'boards' | 'hours' | 'tv';
+export type { GymStartRow };
 
 /**
  * "Get climbers here": share the page, print its QR poster, the "New here?"
@@ -219,19 +219,6 @@ function claimCardFor(
 }
 
 /**
- * "Start here" is for the gym's own staff until the listing looks set up. The
- * one step the app can see being done is the opening hours, so the group shows
- * while the gym has none, and leaves once they are in. Checking the boards and
- * the TV have no done state the app can read.
- */
-function startHereFor(gym: GymPageGym, staffRole: GymStaffRole | null): readonly GymStartRow[] {
-  if (staffRole === null || present(gym.hours)) {
-    return [];
-  }
-  return gym.canEdit ? ['boards', 'hours', 'tv'] : ['boards', 'tv'];
-}
-
-/**
  * "Get climbers here" for anyone who can edit the gym: its staff, and a
  * community leader or our team. Share and the poster need a page others can
  * open (`isShareableGym`); the "New here?" row follows the picks editor's gate.
@@ -274,6 +261,8 @@ export type GymPageViewOptions = {
   claimDenied?: boolean;
   /** The picks editor is open on this phone (`gym-picks-kill` off and `gym-picks` on). */
   canEditPicks?: boolean;
+  /** How many "New here?" picks the gym has; null while the read is out. */
+  pickCount?: number | null;
 };
 
 export function deriveGymPageViewModel(
@@ -298,7 +287,12 @@ export function deriveGymPageViewModel(
     runByLine: staffRole !== null ? { kind: 'none' } : runByLineFor(gym),
     inlineClaim: claimCard === 'claim' || claimCard === 'signIn',
     claimCard,
-    startHere: startHereFor(gym, staffRole),
+    startHere: startHereFor({
+      gym,
+      isStaff: staffRole !== null,
+      canEditPicks: options.canEditPicks === true,
+      pickCount: options.pickCount ?? null,
+    }),
     shareTools: shareToolsFor(gym, options.canEditPicks === true),
     staffTools: staffToolsFor(gym),
     info: infoFor(gym),

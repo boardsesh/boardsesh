@@ -64,7 +64,20 @@ export const GymLinkRow = memo(function GymLinkRow({
   );
 });
 
-const START_ICONS: Record<GymStartRow, IconName> = { boards: 'boards', hours: 'clock', tv: 'tv' };
+const START_ICONS: Record<GymStartRow, IconName> = {
+  boards: 'boards',
+  hours: 'clock',
+  picks: 'playlist',
+  poster: 'print',
+  tv: 'tv',
+};
+const START_ACCESSORIES: Record<GymStartRow, GymLinkRowAccessory> = {
+  boards: 'chevron',
+  hours: 'chevron',
+  picks: 'chevron',
+  poster: 'external',
+  tv: 'external',
+};
 const TOOL_ICONS: Record<GymStaffTool, IconName> = {
   share: 'share',
   poster: 'print',
@@ -93,6 +106,11 @@ function useStartLabel(row: GymStartRow): string {
       return t('mobile.gymPage.startBoards');
     case 'hours':
       return t('mobile.gymPage.startHours');
+    case 'picks':
+      return t('mobile.gymPage.startPicks');
+    // The same page as the poster row in "Get climbers here", so the same words.
+    case 'poster':
+      return t('mobile.gymPage.printPoster');
     case 'tv':
       return t('mobile.gymPage.startTv');
   }
@@ -127,7 +145,7 @@ const StartRow = memo(function StartRow({ row, onPress }: { row: GymStartRow; on
     <GymLinkRow
       icon={START_ICONS[row]}
       label={label}
-      accessory={row === 'tv' ? 'external' : 'chevron'}
+      accessory={START_ACCESSORIES[row]}
       onPress={handlePress}
       testID={`gym-page-start-${row}`}
     />
@@ -154,7 +172,7 @@ const ToolRow = memo(function ToolRow({
   );
 });
 
-/** "Start here": at most three steps for staff who have just started running the gym. */
+/** "Start here": the steps left for staff who have just started running the gym (`startHereFor`). */
 export const GymStartHereSection = memo(function GymStartHereSection({
   rows,
   actions,

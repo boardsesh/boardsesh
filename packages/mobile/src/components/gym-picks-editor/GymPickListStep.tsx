@@ -16,12 +16,16 @@ import { useGymPickOptions, useGymPicksErrorCopy } from './use-gym-picks-editor-
 type GymPickListStepProps = {
   gymUuid: string;
   boardUuid: string;
+  /** The board's type: lists are for one type, so the linked-account line shows only where it can be true. */
+  boardType: string;
   /** The search field's text once typing paused; '' lists every public list. */
   search: string;
   picked: ReadonlySet<string>;
   onPick: (option: GymPickOptionForEditor) => void;
 };
 
+/** Boards whose linked account brings its circuits across as playlists, as the line above the lists names them. */
+const CIRCUIT_SYNC_BOARDS: ReadonlySet<string> = new Set(['kilter', 'tension']);
 const optionKey = (option: GymPickOptionForEditor) => option.playlist.uuid;
 /** Pages read on their own while the lists that light on the board don't fill a screen. */
 export const AUTO_EMPTY_PAGES = 3;
@@ -38,6 +42,7 @@ const OptionList = BottomSheetFlatList as ComponentType<FlatListProps<GymPickOpt
 export const GymPickListStep = memo(function GymPickListStep({
   gymUuid,
   boardUuid,
+  boardType,
   search,
   picked,
   onPick,
@@ -196,6 +201,15 @@ export const GymPickListStep = memo(function GymPickListStep({
     );
   };
 
+  // Staff who built circuits in the board's own app need not build them again here.
+  const circuitsNote = CIRCUIT_SYNC_BOARDS.has(boardType) ? (
+    <View style={styles.note}>
+      <Text variant="subheadline" tone="secondary">
+        {t('mobile.gymPicksEditor.sheet.circuitsNote')}
+      </Text>
+    </View>
+  ) : undefined;
+
   const contentContainerStyle = useMemo(() => ({ paddingBottom: bottomInset + spacing[4] }), [bottomInset]);
 
   return (
@@ -206,6 +220,7 @@ export const GymPickListStep = memo(function GymPickListStep({
       keyExtractor={optionKey}
       renderItem={renderItem}
       ItemSeparatorComponent={PlaylistListRowSeparator}
+      ListHeaderComponent={circuitsNote}
       ListEmptyComponent={resolveEmpty()}
       ListFooterComponent={resolveFooter()}
       onEndReached={handleEndReached}
@@ -218,6 +233,7 @@ export const GymPickListStep = memo(function GymPickListStep({
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
+  note: { paddingHorizontal: spacing[4], paddingTop: spacing[1], paddingBottom: spacing[3] },
   state: { alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[6], paddingVertical: spacing[8] },
   stateText: { textAlign: 'center' },
   footer: { paddingVertical: spacing[4] },

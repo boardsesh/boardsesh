@@ -208,11 +208,21 @@ function GymPageContent({
 
   const pendingClaimQuery = useGymPendingClaim(gym.slug ?? null, shouldLoadPendingClaim(gym, viewer));
   const pendingClaim = pendingClaimQuery.data ?? null;
-  // "New here?" picks: the row opens the editor only where the editor itself opens.
+  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const picks = useGymPagePicks({
+    gymUuid: gym.uuid,
+    gymName: gym.name,
+    isStaff: gym.canEdit,
+    viewerId,
+    identityResolved,
+    stack,
+  });
+  // "New here?" picks: the rows open the editor only where the editor itself opens.
   const canEditPicks = useGymPicksEditorOpen();
+  const { pickCount } = picks;
   const model = useMemo(
-    () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied, canEditPicks }),
-    [gym, viewer, pendingClaim, claimDenied, canEditPicks],
+    () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied, canEditPicks, pickCount }),
+    [gym, viewer, pendingClaim, claimDenied, canEditPicks, pickCount],
   );
 
   const reportAction = useGymReportAction(gym);
@@ -246,16 +256,6 @@ function GymPageContent({
     returnTo: boardReturnTo,
   });
   const { refetch: refetchBoards } = boardsQuery;
-  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
-  const picks = useGymPagePicks({
-    gymUuid: gym.uuid,
-    gymName: gym.name,
-    isStaff: gym.canEdit,
-    viewerId,
-    identityResolved,
-    stack,
-  });
-
   const items = useMemo(
     () =>
       buildGymPageItems({

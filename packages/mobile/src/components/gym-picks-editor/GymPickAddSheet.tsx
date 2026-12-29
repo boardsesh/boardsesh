@@ -129,6 +129,7 @@ export const GymPickAddSheet = memo(function GymPickAddSheet({
           key={chosen.board.uuid}
           gymUuid={gymUuid}
           boardUuid={chosen.board.uuid}
+          boardType={chosen.board.boardType}
           search={debouncedSearchQuery}
           picked={picked}
           onPick={handlePick}

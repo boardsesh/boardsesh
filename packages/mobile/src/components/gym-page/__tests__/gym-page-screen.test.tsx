@@ -155,6 +155,26 @@ describe('GymPageScreen', () => {
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true });
   });
 
+  it('opens the picks editor and the poster from Start here, and holds the group until the picks are counted', () => {
+    state.gymQuery = {
+      ...state.gymQuery,
+      data: makeGym({ myRole: 'admin', canEdit: true, canClaim: false, hours: 'Daily 9-21' }),
+    };
+    const { rerender } = render(<GymPageScreen />);
+    expect(kinds()).not.toContain('block-start');
+
+    state.pickCount = 0;
+    rerender(<GymPageScreen />);
+    fireEvent.click(screen.getByText('start-picks'));
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/picks', params: { gymUuid: 'gym-uuid-1' } });
+    fireEvent.click(screen.getByText('start-poster'));
+    expect(openUrlMock).toHaveBeenLastCalledWith('https://www.boardsesh.com/gym/crux/poster', expect.any(Function));
+
+    state.pickCount = 1;
+    rerender(<GymPageScreen />);
+    expect(kinds()).not.toContain('block-start');
+  });
+
   it('offers Report a problem on the gym in the header and at the foot, with the sheet in this route', () => {
     const open = vi.fn();
     state.reportAction = { open, sheet: <div data-testid="gym-report-sheet" /> };

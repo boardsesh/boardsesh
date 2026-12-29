@@ -112,10 +112,23 @@ The gym page shows "New here?" under the gym's name, above Start here (slice 2b)
 
 - **Cards:** the Discover cards on a horizontal shelf, 160 pt on the gym page (104 pt on Climbs). Each cover draws the list's grade band and its first climb on the pick's own board; the line under the title gives the climb count.
 - **Climbers** see the section only when the read returns picks for them. The caption reads "Chosen by the {gym} team." A ✕ in the header hides the shelf for that gym on every surface (MMKV `boardsesh-gym-picks-dismissed-v1`, key `gymPicksDismissed:{gymUuid}`, through `useGymPicksDismissed`) and says "Hidden. Bring it back from the ⋯ menu." The gym page's ⋯ menu then offers "Show New here? lists" while the gym has picks for them.
-- **Staff** (anyone who can edit the gym) see every pick under "Only climbers new to this gym see this." With the `gym-picks` flag on they get Edit in the header (while there are picks) and a "Pick a list" + card at the end of the shelf; with no picks the shelf is the + card alone. Edit opens the picks editor (`/gyms/picks?gymUuid=…`, or `/boards/gyms/picks` inside the board picker), the + card the same with `&add=1` (`gymPicksHref` in `gym-page-route.ts`). Staff have no ✕ here; one who hid the shelf on Climbs gets the same "Show New here? lists" row, which brings it back there (`canRestoreGymPicks`). With the flag off, staff see their picks with no + card and no Edit, and nothing when there are none.
+- **Staff** (anyone who can edit the gym) see every pick under "New climbers also see these on top of Climbs. You stop seeing them there once you've logged climbs here on 3 days." The 3 is `GYM_PICKS_FAMILIAR_DAYS` written out in the copy, so change both together. With no picks yet the caption is "Only climbers new to this gym see this." With the `gym-picks` flag on they get Edit in the header (while there are picks) and a "Pick a list" + card at the end of the shelf; with no picks the shelf is the + card alone. Edit opens the picks editor (`/gyms/picks?gymUuid=…`, or `/boards/gyms/picks` inside the board picker), the + card the same with `&add=1` (`gymPicksHref` in `gym-page-route.ts`). Staff have no ✕ here; one who hid the shelf on Climbs gets the same "Show New here? lists" row, which brings it back there (`canRestoreGymPicks`). With the flag off, staff see their picks with no + card and no Edit, and nothing when there are none.
 - **A tap** (`useOpenGymPick`, shared by every surface): already on the pick's board, the list opens. On another board, the app binds the pick's board the way a tap on a gym board row does (`useActivateBoard`: write, follow, offer the download), says "Switched to {board}", then opens the list. With no board yet, it binds without the toast. The list opens in Discover; from inside the board picker the picker closes onto it.
 - **Analytics:** one event, `Gym Pick Opened { surface: 'gym_page' | 'climbs', bind: 'same' | 'switched' | 'bound', position }`, sent on the tap. No ids. See `POSTHOG_INVENTORY.md`.
 - **Editor gate:** the editor route (`app/gyms/picks.tsx`, and its board-picker copy) opens only while the kill switch is off and `gym-picks` is on. Otherwise a deep link lands on "Gym picks aren't open to your gym yet." with Back (`GymPicksEditorClosed`).
+
+### Start here
+
+The gym page's staff group "Start here" walks a new gym from boards to picks to the poster: Check the boards, Add opening hours, Pick lists for new climbers, Print your poster, Put the wall on a TV. The rule is `startHereFor` in `packages/mobile/src/components/gym-page/gym-start-here.ts`.
+
+- The group stays until the gym has opening hours and at least one pick. The hours row goes once hours are in, the picks row once there is a pick. The boards, poster and TV rows never keep the group on the page.
+- The picks row opens the picks editor on adding a list, like the + card. It needs gym edit access and the editor gate to be open. Where the editor is closed, picks count for nothing and hours alone decide.
+- While the picks are loading, or their read failed, the count is null. Then hours alone decide and there is no picks row, so the group never flashes in on a gym that is done.
+- The poster row shows only on a gym with a public page (`isShareableGym`) and opens the same web poster as the tools' "Print your poster".
+
+On Tension and Kilter boards the editor's list step says that circuits come across as playlists once the account is linked, and that only public lists can be picked. Both syncs carry the source's public setting over; a JSON import always makes private lists.
+
+The staff guide is the help page `share-your-gym`, which the page's staff help row opens.
 
 ### On Climbs
 

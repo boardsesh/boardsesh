@@ -258,6 +258,7 @@
         "picked": "Scelta",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "Ancora nessuna playlist pubblica adatta a questo pannello. Rendi pubblica la tua dalla sua pagina.",
+        "circuitsNote": "I tuoi circuiti Tension o Kilter arrivano come playlist quando colleghi il tuo account. Si possono scegliere solo playlist pubbliche.",
         "noBoards": "Aggiungi prima un pannello alla tua palestra.",
         "showOlder": "Mostra playlist più vecchie"
       },
@@ -738,6 +739,7 @@
       "startTitle": "Inizia da qui",
       "startBoards": "Controlla i pannelli",
       "startHours": "Aggiungi gli orari",
+      "startPicks": "Scegli le playlist per chi è nuovo",
       "startTv": "Porta la parete su una TV",
       "staffTitle": "Gestisci la tua palestra",
       "shareGym": "Condividi la tua palestra",
@@ -765,6 +767,7 @@
       "title": "Prima volta qui?",
       "captionClimber": "Scelte dal team di {{gym}}.",
       "captionStaff": "Le vede solo chi è nuovo in questa palestra.",
+      "captionStaffPicks": "Chi è nuovo le vede anche in cima a Blocchi. Smetti di vederle lì quando hai registrato blocchi qui in 3 giorni diversi.",
       "edit": "Modifica",
       "addCard": "Scegli una playlist",
       "dismissAria": "Nascondi Prima volta qui?",
