@@ -392,13 +392,15 @@ The list then has only climbs with those holds: the offers and logs that are alr
 
 - **MoonBoard and Mini** use the LED holes below the holds. Empty cells and missing sets keep their spacing but cannot count as picks.
 - **Kilter Original and Homewall** use the centres of the marked holds on their own layouts. Homewall also checks faint yellow rims around footholds, including lights slightly offset from the grid on the kickboard. The check leaves the corners where you put them. **So iLL** also uses the centres and checks the light across the face.
-- **Tension Original** uses the LED below each hold. **Tension 2 Mirror and Spray** use the LEDs in the holds. The two layouts have different maps. Original and Mirror support **Search mirrored**.
+- **Tension Original** uses the LED below each hold. **Tension 2 Mirror and Spray** use the LEDs in the holds. The two layouts have different maps. Only Original and Mirror support mirrored climbs.
 - **Decoy, Touchstone, Grasshopper, Woods and Quantum** use the LED for the marked hold. Board rollout settings still apply.
 - **Spray walls** use the current downloaded hold map. A reset or withdrawal invalidates the old results.
 
 Pinch to zoom and tap to correct the rings. **Look for dim lights** can find faint emitters and can also pick up reflections. Corrections take precedence at either sensitivity. On an unlit wall, use **Mark holds** once the grid is aligned or **Pick on the board map** before lining up. The map works even on a sparse wall with fewer than four holds.
 
 Three selected positions start a local search. The phone shows up to five climbs with identical position sets first. Before any edits, a suggestion can leave out up to two scanned holds. It must match at least two rings and three of the strongest five light signals. The results list the rings left out and any extra holds. Light strength, climb length and popularity affect the order. After a tap, every remaining pick is required. Undoing every edit restores automatic ranking.
+
+On Tension Original, Tension 2 Mirror, Decoy and Woods, **Both** checks each direction automatically. Each climb appears once. Choose **As filmed** or **Mirrored** to search just that direction. The hold numbers always refer to the video. After a correction, **Both** switches to **As filmed** until you undo all edits. Use **Search mirrored** to switch sides while editing. An explicit direction stays selected even if you temporarily drop below three picks.
 
 This search ignores hold roles. Only the visible grid handles touches. Back shows the whole video frame at the same scrubber time with the last confirmed corners and manual filters. An interrupted drag or a drop that collapses one side of the grid restores the previous corner. A climber chooses a result and checks the angle and orientation. Scanning alone never files a video, changes the connected board or logs a tick.
 
