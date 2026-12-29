@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-29
 
+### App update
+
+A new version shipped to the App Store.
+
 ### New
 
 - The video rules now say that climbers can share your video next to theirs ([#9481](https://github.com/boardsesh/boardsesh/pull/9481))
@@ -15,6 +19,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Left the camera running? Your iPhone can replay a quick finish so you can choose Send or Attempt. ([#9508](https://github.com/boardsesh/boardsesh/pull/9508))
+- Find your climb when reflections add extra rings to a video scan. ([#9539](https://github.com/boardsesh/boardsesh/pull/9539))
 - Denied Bluetooth on Android? Boards now tells you what's missing and takes you to Settings when that's the only way back ([#9511](https://github.com/boardsesh/boardsesh/pull/9511))
 - Your session summary opens with your sends, flashes and attempts ([#9512](https://github.com/boardsesh/boardsesh/pull/9512))
   Play last now tells you the climb was added to the end of your queue

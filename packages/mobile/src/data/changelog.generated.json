@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-29T04:25:28.460Z",
+  "generatedAt": "2026-12-29T07:03:13.489Z",
   "entries": [
+    {
+      "prNumber": 9508,
+      "category": "fixed",
+      "title": "Left the camera running? Your iPhone can replay a quick finish so you can choose Send or Attempt.",
+      "mergedAt": "2026-12-29T06:00:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9508"
+    },
+    {
+      "prNumber": 9539,
+      "category": "fixed",
+      "title": "Find your climb when reflections add extra rings to a video scan.",
+      "mergedAt": "2026-12-29T05:55:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9539"
+    },
     {
       "prNumber": 9481,
       "category": "new",
@@ -13363,6 +13377,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-29T06:00:50Z",
+      "sha": "90586e367836f8ca439508e3e1eaa3fe59374704",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "24ea946475d408145ebd4e8bce40b48ce5a4b6ca"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-28T20:25:32Z",
