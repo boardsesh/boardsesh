@@ -41,7 +41,7 @@ export type WorkHandle = {
   end: (succeeded: boolean) => void;
   /** The system or the climber stopped the task while this source was on its card. */
   onExpired: (listener: (reason: ExpiredReason) => void) => () => void;
-  /** Right before that, with up to a second to save how far this source got. */
+  /** Right before that, with up to half a second to write to the phone how far this source got. */
   onExpiring: (listener: (reason: ExpiredReason) => void | Promise<void>) => () => void;
   /** The climber tapped the card's button while this source was on it. */
   onAction: (listener: (action: ActionKind) => void) => () => void;
@@ -198,9 +198,11 @@ export function shareWork(native: NativeWork) {
     source(name: string): WorkHandle {
       return {
         isAvailable: native.isAvailable,
-        async begin({ title, subtitle, channel, transfer, tapUrl, action }) {
-          const isNew = !cards.has(name);
-          cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: cards.get(name)?.fraction ?? 0 });
+        async begin({ title, subtitle, channel, transfer, ...taps }) {
+          const before = cards.get(name);
+          const isNew = before === undefined;
+          const { tapUrl = before?.tapUrl, action = before?.action } = taps;
+          cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: before?.fraction ?? 0 });
           if (phase === 'running') {
             // Joins the task that runs: no new request, and the card says so.
             if (isNew) {

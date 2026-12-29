@@ -57,7 +57,10 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         /** Answer everyone waiting on this job: kept running or not. */
         data class Answer(val id: Int, val begun: Boolean) : Effect<Nothing>
 
-        /** Tell JavaScript that the system stopped this job, and call `flushed` when its moment is up. */
+        /**
+         * Tell JavaScript that the system stopped this job, and call `flushed` when its moment is up. Time for a write
+         * on the phone and nothing over the network, which went with the job.
+         */
         data class TellExpiring(val id: Int, val reason: StopReason) : Effect<Nothing>
 
         /** Tell JavaScript that this job no longer keeps the app running. */

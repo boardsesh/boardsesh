@@ -45,23 +45,12 @@ internal object WorkNotification {
         open(context, card.tapUrl)?.let(builder::setContentIntent)
         card.action?.let { builder.addAction(button(context, id, it)) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            builder.setStyle(progressStyle(units))
+            SegmentedProgress.apply(builder, units)
         } else {
             builder.setProgress(WorkProgress.TOTAL, units, false)
         }
         return builder.build()
     }
-
-    /**
-     * Android 16's own look for progress. Never asked to be promoted to the status bar or the lock screen's top: the
-     * board session has that place.
-     */
-    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-    private fun progressStyle(units: Int): Notification.ProgressStyle =
-        Notification.ProgressStyle()
-            // One segment as long as the whole: without any the style counts to 100.
-            .setProgressSegments(listOf(Notification.ProgressStyle.Segment(WorkProgress.TOTAL)))
-            .setProgress(units)
 
     private fun open(context: Context, tapUrl: String?): PendingIntent? {
         // This package only: the dev build and the store build answer the same scheme.

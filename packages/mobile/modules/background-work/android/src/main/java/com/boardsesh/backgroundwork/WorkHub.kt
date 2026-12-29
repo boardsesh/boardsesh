@@ -20,10 +20,10 @@ private const val TAG = "BackgroundWork"
 private const val START_TIMEOUT_MS = 5_000L
 /**
  * How long JavaScript has to save how far it got after the system stopped the job. The job is over by then (`onStopJob`
- * returns at once), so this leans on the process outliving it for a moment, as it does unless the phone needs the
- * memory. The same as on iOS, so work has one rule to follow.
+ * returns at once): its network is gone and the process may be frozen or ended, so listeners may only write to the phone.
+ * Half a second, the same as on iOS, so work has one rule to follow. Unmeasured: how long the process really has.
  */
-private const val FLUSH_WINDOW_MS = 1_000L
+private const val FLUSH_WINDOW_MS = 500L
 /** Our jobs' own namespace, so their ids never meet the ids of WorkManager or expo-notifications. */
 private const val JOB_NAMESPACE = "boardsesh.background-work"
 /** What any network can move soon, so a large post is not held back for a better one (`setMinimumNetworkChunkBytes`). */

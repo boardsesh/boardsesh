@@ -338,15 +338,39 @@ describe('keeping the app running', () => {
 
     native.begin = async () => 2;
     await work.begin({ title: 'a', subtitle: 'b' });
+    expect(work.keepsCutGoing()).toBe(true);
+    const changed = vi.fn();
+    work.onRunningChange(changed);
     expiring?.({ id: 2, reason: 'heat' });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(native.flushed).toHaveBeenCalledTimes(1);
-    // Still running until the native side says it is over.
-    expect(work.isRunning()).toBe(true);
+    // Over already for anything that would start or go on, and said once.
+    expect([work.isRunning(), work.keepsCutGoing(), work.canUseGpu()]).toEqual([false, false, false]);
+    expect(changed).toHaveBeenCalledTimes(1);
+    work.update({ fraction: 0.9 });
+    expect(native.update).not.toHaveBeenCalled();
     saved();
     await vi.waitFor(() => expect(native.flushed).toHaveBeenLastCalledWith(2));
     phone.expire({ id: 2, reason: 'heat' });
     expect(heard).toEqual(['saving: heat', 'over: heat']);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds Android timers while a stopped job saves, and lets work that finishes then end it', async () => {
+    phone.os = 'android';
+    const native = nativeOn(true, false);
+    phone.native = native;
+    const work = await load();
+    await work.begin({ title: 'a', subtitle: 'b' });
+    const released = vi.fn();
+    void phone.headless.get('BoardseshBackgroundWork')?.()({}).then(released);
+    work.onExpiring(() => new Promise<void>(() => {}));
+    phone.listeners.get('onExpiring')?.({ id: 1, reason: 'network' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([work.isRunning(), work.keepsCutGoing(), released.mock.calls.length]).toEqual([false, false, 0]);
+    work.end(true);
+    expect(native.end).toHaveBeenCalledWith(true);
+    await vi.waitFor(() => expect(released).toHaveBeenCalledTimes(1));
   });
 
   it('only tells of a tap on the button of the task that runs, and ends nothing', async () => {
@@ -386,7 +410,10 @@ describe('keeping the app running', () => {
       ),
       'utf8',
     );
-    expect(channels).toContain(`"${work.DONE_CHANNEL_ID}"`);
+    expect(channels).toContain(`const val DONE_ID = "${work.DONE_CHANNEL_ID}"`);
+    // And the stand-in that other suites get says the same.
+    const stub = await import('../../../test/background-work-stub');
+    expect(stub.DONE_CHANNEL_ID).toBe(work.DONE_CHANNEL_ID);
   });
 
   it('registers no headless task on iOS, and keeps a cut going there only with the GPU', async () => {

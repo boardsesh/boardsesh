@@ -116,17 +116,20 @@ const timersHeld = new Set<() => void>();
 /** Requests the native side has not answered yet. A job that starts meanwhile is theirs. */
 let beginning = 0;
 
+const tellRunning = (now: boolean) => {
+  if (now !== running) {
+    running = now;
+    runningListeners.forEach((listener) => listener());
+  }
+};
+
 const setRunning = (task: number | null) => {
   currentTask = task;
   if (task === null) {
     timersHeld.forEach((release) => release());
     timersHeld.clear();
   }
-  const now = task !== null;
-  if (now !== running) {
-    running = now;
-    runningListeners.forEach((listener) => listener());
-  }
+  tellRunning(task !== null);
 };
 
 /** A broken bridge counts as no. */
@@ -170,9 +173,14 @@ const nativeCard = (channel: string | undefined, transfer: Transfer | undefined)
 });
 
 native?.addListener('onExpiring', ({ id, reason }) => {
+  stoppedTasks.add(id);
   // One that JavaScript never heard was running, or an old one, has nothing to save.
   const saving =
     id === currentTask ? [...expiringListeners].map(async (listener) => listener(reason)) : ([] as Promise<void>[]);
+  if (id === currentTask) {
+    // Over for anything that would start or go on. The number and the timers stay until `onExpired`.
+    tellRunning(false);
+  }
   void Promise.allSettled(saving).then(() => ask((module) => module.flushed(id), undefined));
 });
 
@@ -257,7 +265,8 @@ export function update({
 
 /** Done: the app is no longer kept running. Nothing that was posted is touched. */
 export function end(succeeded: boolean): void {
-  if (running) {
+  // Also while it is being stopped: the native side then waits no longer.
+  if (currentTask !== null) {
     ask((module) => module.end(succeeded), undefined);
     setRunning(null);
   }
@@ -265,9 +274,11 @@ export function end(succeeded: boolean): void {
 
 /**
  * The system is about to let the app go: the moment to save how far the work got. The task ends once every listener's
- * promise has settled, and one second after the stop at the latest (`flushWindow` and `FLUSH_WINDOW_MS` on the native
- * side), done or not. So write what a later start needs and nothing more. `onExpired` follows. On Android the job is
- * already over by then and only the process is left, which the phone may end sooner when it needs the memory.
+ * promise has settled, and half a second after the stop at the latest (`flushWindow` and `FLUSH_WINDOW_MS` on the
+ * native side), done or not. That number is a careful guess: how long the phones really give is unmeasured.
+ *
+ * Only write to the phone here, never use the network: on Android the job and its network are already gone, and the
+ * phone may freeze or end the process at any time. `isRunning` is false from here on. `onExpired` follows.
  */
 export function onExpiring(listener: (reason: ExpiredReason) => void | Promise<void>): () => void {
   expiringListeners.add(listener);

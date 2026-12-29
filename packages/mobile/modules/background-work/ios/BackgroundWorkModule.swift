@@ -12,8 +12,9 @@ private let actionEvent = "onAction"
 /// a Stop in the card, a task that stood still and a phone short of power all look the same: never "user" or "heat".
 private let expiredReason = "system"
 /// How long JavaScript has to save how far it got before the task is completed. The system gives no number, only "as
-/// short a time as possible", and kills an app that never completes the task, so this stays far below what it allows.
-private let flushWindow: TimeInterval = 1
+/// short a time as possible", and kills an app that takes too long. Half a second is a careful guess: the real grace is
+/// unmeasured until somebody times it on an iPhone.
+private let flushWindow: TimeInterval = 0.5
 /// How long the system has to hand a task over after it took the request. A later handover is completed at once.
 private let handoverTimeout: TimeInterval = 2
 /// True in the Info.plist when the app has the Background GPU Access entitlement (plugins/with-background-work.js).

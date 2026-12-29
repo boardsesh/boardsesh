@@ -264,6 +264,12 @@ describe('one card for every kind of work', () => {
     expect(native.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ tapUrl: 'com.boardsesh.app://my-attempts', action: pause }),
     );
+    // Asking again while it is on the card keeps them too.
+    await postingWork.begin(posting);
+    expect(native.begin).toHaveBeenCalledTimes(1);
+    expect(native.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tapUrl: 'com.boardsesh.app://my-attempts', action: pause }),
+    );
     postingWork.update({ ...posting, fraction: 0.3, action: null, tapUrl: 'com.boardsesh.app://you' });
     expect(native.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ tapUrl: 'com.boardsesh.app://you', action: null }),

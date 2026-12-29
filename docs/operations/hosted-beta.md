@@ -614,8 +614,10 @@ screen below adds to it.
     doesn't ask again until the climber has been back in it. iOS doesn't say which of the two it was, so `onExpired`
     has the reason `system` for both.
   - **A moment to save.** `onExpiring` comes right before `onExpired`, on both phones. Work can use it to write down
-    how far it got. The task ends once every listener is done, and one second after the stop at the latest. Posts and
-    the check don't use it: their queues save as they go.
+    how far it got, on the phone only: on Android the job's network is already gone. The task ends once every listener
+    is done, and half a second after the stop at the latest. That number is unmeasured: it is a careful guess until the
+    real grace is timed on an iPhone. The app counts as no longer kept running from then on. Posts and the check don't
+    use it: their queues save as they go.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
