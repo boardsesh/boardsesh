@@ -63,15 +63,13 @@ export function runLocalWrite(
           }
           const foregroundTimeout =
             attempt === 1 ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS;
-          const timeoutMs = outboxOnly ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS : foregroundTimeout;
-          // A sync page can take longer than a tick's SQLite busy timeout.
-          // Keep the tick in line until its tap deadline. Only a real attempt
-          // should give up its position and sleep before retrying.
-          const limits = tableName === 'boardsesh_ticks' ? { busyTimeoutMs: timeoutMs } : { timeoutMs };
+          // Keep each tap in line through its original deadline. A long sync
+          // page can outlast both SQLite waits before we even open a connection.
+          const busyTimeoutMs = outboxOnly ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS : foregroundTimeout;
           const site = outboxOnly ? 'tick-outbox-only' : tableName;
           await runCoordinatedImmediateWrite(
             db,
-            { site, priority: 'foreground', deadlineMs, ...limits, beforeOpen: assertCurrent },
+            { site, priority: 'foreground', deadlineMs, busyTimeoutMs, beforeOpen: assertCurrent },
             async (txn) => {
               assertCurrent();
               await task(txn);

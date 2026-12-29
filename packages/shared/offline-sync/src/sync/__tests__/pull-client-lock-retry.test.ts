@@ -200,7 +200,8 @@ describe('board_data pull under write-lock contention (#5302)', () => {
 
     expect(contended.transactionCount()).toBeGreaterThan(0);
     for (const statements of contended.transactionStatements) {
-      expect(statements.slice(0, 3)).toEqual(['PRAGMA busy_timeout = 5000', 'COMMIT', 'BEGIN IMMEDIATE']);
+      const background = expect.stringMatching(/^PRAGMA busy_timeout = 5000;/);
+      expect(statements.slice(0, 3)).toEqual([background, 'COMMIT', 'BEGIN IMMEDIATE']);
     }
   });
 

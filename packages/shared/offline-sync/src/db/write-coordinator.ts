@@ -168,6 +168,8 @@ export function runCoordinatedImmediateWrite(
   db: OfflineDatabase,
   options: WriteOptions & {
     beforeOpen?: () => void;
+    /** Cap opening the connection and acquiring the lock after queue admission. */
+    acquisitionTimeoutMs?: number;
     /** Limit SQLite's lock wait independently of the time spent in the queue. */
     busyTimeoutMs?: number;
   },
@@ -175,15 +177,19 @@ export function runCoordinatedImmediateWrite(
 ): Promise<void> {
   const attemptDeadline = Math.min(options.deadlineMs, Date.now() + (options.timeoutMs ?? Infinity));
   return runCoordinatedWrite(db, { ...options, deadlineMs: attemptDeadline }, (remainingMs) => {
+    const acquisitionDeadline = Math.min(attemptDeadline, Date.now() + (options.acquisitionTimeoutMs ?? Infinity));
     options.beforeOpen?.();
     return db.withExclusiveTransactionAsync(async (transaction) => {
-      const busyMs = Math.min(remainingMs, attemptDeadline - Date.now(), options.busyTimeoutMs ?? Infinity);
+      const busyMs = Math.min(remainingMs, acquisitionDeadline - Date.now(), options.busyTimeoutMs ?? Infinity);
       if (busyMs <= 0) {
         throw new WriteQueueTimeoutError();
       }
-      // A separate busy cap means the queue may spend almost the whole
-      // deadline. Include setup right up to BEGIN in that case.
-      const lockDeadline = options.busyTimeoutMs === undefined ? undefined : attemptDeadline;
+      // A separately capped writer can spend most of its budget in line.
+      // Recheck its remaining time through the last call before BEGIN.
+      const lockDeadline =
+        options.busyTimeoutMs !== undefined || options.acquisitionTimeoutMs !== undefined
+          ? acquisitionDeadline
+          : undefined;
       await beginImmediateWrite(transaction, busyMs, lockDeadline);
       await task(transaction);
     });

@@ -170,9 +170,13 @@ export function suspendedMsForHeartbeatGap(gapMs: number): number {
  * mount, a board adopted under that setting, and an owned spray wall pinned at
  * launch. Nobody is watching those start, so they do not hold the screen on.
  */
-const AUTOMATIC_TRIGGERS: readonly OfflineDownloadTrigger[] = ['auto-download-all', 'adopt-auto', 'owned-wall'];
+const AUTOMATIC_TRIGGERS: ReadonlySet<string> = new Set<OfflineDownloadTrigger>([
+  'auto-download-all',
+  'adopt-auto',
+  'owned-wall',
+]);
 
 /** Did a person start this download? `unknown` is a tap from a surface that names no trigger. */
-export function isUserStartedTrigger(trigger: OfflineDownloadTrigger): boolean {
-  return !AUTOMATIC_TRIGGERS.includes(trigger);
+export function isUserStartedTrigger(trigger: string): boolean {
+  return !AUTOMATIC_TRIGGERS.has(trigger);
 }

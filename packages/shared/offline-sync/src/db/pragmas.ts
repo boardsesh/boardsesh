@@ -115,6 +115,17 @@ export async function applyBusyTimeout(db: SqlExecutor, timeoutMs = OFFLINE_DB_B
   await db.execAsync(`PRAGMA busy_timeout = ${timeoutMs}`);
 }
 
+// A reader can pin multiple imports in the WAL. Once SQLite can reset it,
+// retain room for roughly four default 1,000-page checkpoints at 4 KiB/page.
+// This limits idle file space, never live frames or the size of a transaction.
+// The setting belongs to the connection that next reuses the WAL. Apply it
+// once per writer, including Expo's fresh transaction handles, on main only.
+const JOURNAL_LIMIT = `PRAGMA main.journal_size_limit = ${16 * 1024 * 1024}`;
+
+async function configureWriter(db: SqlExecutor, timeoutMs: number): Promise<void> {
+  await db.execAsync(`PRAGMA busy_timeout = ${timeoutMs}; ${JOURNAL_LIMIT}`);
+}
+
 /**
  * Loosen durability for the life of ONE bulk-import connection: `synchronous =
  * NORMAL` instead of the default FULL.
@@ -149,7 +160,7 @@ export async function applyBusyTimeout(db: SqlExecutor, timeoutMs = OFFLINE_DB_B
  * ignoring it, so a misplaced call fails loudly instead of quietly leaving FULL.
  */
 export async function applyBulkImportPragmas(db: SqlExecutor): Promise<void> {
-  await db.execAsync('PRAGMA synchronous = NORMAL');
+  await db.execAsync(`PRAGMA synchronous = NORMAL; ${JOURNAL_LIMIT}`);
 }
 
 /**
@@ -188,7 +199,7 @@ export async function applyBulkImportPragmas(db: SqlExecutor): Promise<void> {
  */
 export async function beginImmediateWrite(db: SqlExecutor, timeoutMs: number, deadlineMs?: number): Promise<void> {
   // Connection-local, takes no lock, cannot fail — safe inside the empty transaction.
-  await applyBusyTimeout(db, timeoutMs);
+  await configureWriter(db, timeoutMs);
 
   try {
     // The wrapper's `BEGIN` has taken no locks yet, so this commits nothing.
@@ -251,5 +262,5 @@ export async function configureMainConnection(db: SqlExecutor): Promise<void> {
     }
   }
 
-  await applyBusyTimeout(db);
+  await configureWriter(db, OFFLINE_DB_BUSY_TIMEOUT_MS);
 }

@@ -13,6 +13,8 @@ export type SyncCheckpoint = {
 export type SnapshotSupplementState = {
   version: 1;
   viewerUserId: string;
+  /** Verified layout build, retained until the climbs supplement promotes its cursor. */
+  artifactBuiltAt?: string;
   artifactWatermark: { updatedAt: string; syncSeq: string };
   climbWatermark: { updatedAt: string; syncSeq: string };
   cursor: { updatedAt: string; syncSeq: string };
@@ -25,12 +27,14 @@ export function snapshotSupplementCheckpoint(
   artifactWatermark: SyncCheckpoint,
   climbWatermark: SyncCheckpoint,
   viewerUserId: string,
+  artifactBuiltAt?: string,
 ): SyncCheckpoint {
   return {
     ...SNAPSHOT_SUPPLEMENT_START,
     snapshotSupplement: {
       version: 1,
       viewerUserId,
+      ...(artifactBuiltAt ? { artifactBuiltAt } : {}),
       artifactWatermark: { updatedAt: artifactWatermark.updatedAt, syncSeq: artifactWatermark.syncSeq },
       climbWatermark: { updatedAt: climbWatermark.updatedAt, syncSeq: climbWatermark.syncSeq },
       cursor: { ...SNAPSHOT_SUPPLEMENT_START },
@@ -82,6 +86,7 @@ export function getSnapshotSupplement(
   return {
     version: 1,
     viewerUserId,
+    ...(typeof stored.artifactBuiltAt === 'string' ? { artifactBuiltAt: stored.artifactBuiltAt } : {}),
     artifactWatermark: stored.artifactWatermark,
     climbWatermark: stored.climbWatermark,
     cursor: stored.cursor,

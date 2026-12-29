@@ -106,11 +106,8 @@ export type SchedulerOptions = {
   onDocumentsPulled?: DocumentsPulledSink;
   /** Threaded through to pullSync's SyncOptions — see RowsDeletedSink. */
   onRowsDeleted?: RowsDeletedSink;
-  /**
-   * Threaded through to pullSync's SyncOptions for automatic catalog refreshes
-   * and healing partly-crawled scopes.
-   */
-  isOnUnmeteredNetwork?: () => boolean | Promise<boolean>;
+  isOnUnmeteredNetwork?: SyncOptions['isOnUnmeteredNetwork'];
+  shouldDeferDownload?: SyncOptions['shouldDeferDownload'];
   /** Threaded through to pullSync's SyncOptions — see HoldIndexSyncOptions. */
   holdIndex?: HoldIndexSyncOptions;
 };
@@ -234,6 +231,7 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       viewerUserId,
       requireOwnedDatabase: options?.requireOwnedDatabase,
       enabledBoards,
+      shouldDeferDownload: options?.shouldDeferDownload,
       getPriorityBoards: options?.getPriorityBoards,
       getSprayWallUuid: options?.getSprayWallUuid,
       isOnline: options?.isOnline,

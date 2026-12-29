@@ -175,7 +175,9 @@ describe('upsertDocuments batching (via pullSync)', () => {
 
     await pullSync(db, queryClient, graphqlFetch);
 
-    expect(mockTxn.execAsync).toHaveBeenCalledWith(`PRAGMA busy_timeout = ${OFFLINE_DB_BUSY_TIMEOUT_MS}`);
+    expect(mockTxn.execAsync).toHaveBeenCalledWith(
+      expect.stringContaining(`PRAGMA busy_timeout = ${OFFLINE_DB_BUSY_TIMEOUT_MS};`),
+    );
     // Must run before the insert: a fresh transaction connection starts at
     // busy_timeout = 0, so setting it after the first INSERT is too late to
     // protect that statement from an instant SQLITE_BUSY.
