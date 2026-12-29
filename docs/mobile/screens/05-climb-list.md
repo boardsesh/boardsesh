@@ -37,6 +37,9 @@ label names the active board. The four-square board glyph no longer represents h
 - **Options menu:** View options, then Change board. Change board opens the existing board picker.
 - **View options:** Pushes the existing climb-list settings within the Climbs navigation stack.
   Back returns to the same list, and settings keep their existing persistence.
+- **Gym line:** Under the board's name the history sheet says "At {gym} ›" (`BoardGymLine`) and opens
+  the gym's page, at a gym with one board or several. The switcher lists boards only. The wall column
+  shows the same line as plain text, because it also runs on a gym's own wall display.
 - **History sheet:** The pinned Change board footer is removed so its space belongs to history.
   The header, current climb, stats and history rows keep their existing layout. The iPad history
   column retains its Change board control.
@@ -44,6 +47,24 @@ label names the active board. The four-square board glyph no longer represents h
 Use the shared native menu and toolbar primitives so iPhone, Material and iPad share the same
 actions with their platform's presentation. The history sheet and iPad column continue to share
 their history content.
+
+### Place row
+
+The first item in the list says where the climber is: "TB2 · TOOLBOX Climbing ›"
+(`ClimbsPlaceRow`, first in `ClimbsListHeaderCards`, above both shelves, the first-connect card and
+the tips). One tap on the line opens the gym's page, and a board picked there returns to Climbs.
+`resolveClimbsPlace` decides the words:
+
+- The gym's name is taken off the front of the board's name. A board named exactly like its gym
+  shows its type and size instead.
+- A home wall, a spray wall with no gym, or a gym left out of discovery (`boardGymLink`) gets the
+  board's name in plain text. Material shows nothing then: its app bar already names the board.
+- One line, and the gym's name is cut first. From font scale 1.3, or with a long board name, it may
+  take two.
+
+While the row shows, the "New here?" caption is plain text, so the screen has one gym link. View
+options has the switch, "Board and gym at the top", on by default (`climbsPlaceRowShown`). A tap
+sends `Gym Link Tapped { surface: 'climbs_place_row' }`.
 
 ### Recent chip
 

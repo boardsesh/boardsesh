@@ -661,7 +661,11 @@
         "samplePlaylistOne": "磕线",
         "samplePlaylistTwo": "热身",
         "playlistTagsDescription": "直接在列表中查看每条线路所属的线路清单。",
-        "quickActionsDescription": "为每条线路添加 ⋮ 按钮，打开队列、攀爬记录、线路清单等操作。也可以长按线路。"
+        "quickActionsDescription": "为每条线路添加 ⋮ 按钮，打开队列、攀爬记录、线路清单等操作。也可以长按线路。",
+        "placeRow": {
+          "title": "在顶部显示训练板和岩馆",
+          "description": "线路列表的第一行显示你正在使用的训练板，点一下可打开岩馆页面。"
+        }
       },
       "playerButtons": {
         "title": "按钮",

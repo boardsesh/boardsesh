@@ -964,6 +964,16 @@ of At your gym: `gym` (See gym), `today`, `comp`, `noticeReport` and `noticeRemo
 Expected volume is small: a climber taps a pick a handful of times while new to a gym. Hiding the shelf and
 bringing it back send no event.
 
+## Gym links (mobile, #9570)
+
+One event for a tap on a link to the gym's page, typed in `packages/shared/analytics/src/gym-link-events.ts`
+(`GYM_LINK_EVENTS`, `gymLinkTapped`) and sent through the app's consent-gated `track`. It carries no id.
+`Gym Page Viewed` counts the page opening; this says the tap came from here.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Gym Link Tapped` | `surface` (`climbs_place_row`) | On each tap on the board and gym line at the top of the Climbs list (`ClimbsPlaceRow.tsx`) |
+
 ## Home (mobile, #9611)
 
 Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, `Home Climb Tapped`) and sent through the

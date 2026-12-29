@@ -1,5 +1,5 @@
-// The board sheet's way to the gym page, for the rows inside it. Provided by
-// `BoardSheet` (it owns the dismiss) and read by `GymWallSwitcher`, so the
+// The board sheet's way to the gym page, for the line under its title. Provided by
+// `BoardSheet` (it owns the dismiss) and read by `BoardGymLine`, so the
 // panel between them carries no extra prop. Outside the sheet (the iPad wall
 // column) there is no provider and no link.
 

@@ -661,7 +661,11 @@
         "samplePlaylistOne": "Projects",
         "samplePlaylistTwo": "Warm-ups",
         "playlistTagsDescription": "See which playlists each climb is in, right on the list.",
-        "quickActionsDescription": "Add a ⋮ button to each climb that opens queue, tick, playlists and more. You can always long-press instead."
+        "quickActionsDescription": "Add a ⋮ button to each climb that opens queue, tick, playlists and more. You can always long-press instead.",
+        "placeRow": {
+          "title": "Board and gym at the top",
+          "description": "The first line of Climbs says which board you're on and opens your gym's page."
+        }
       },
       "playerButtons": {
         "title": "Buttons",

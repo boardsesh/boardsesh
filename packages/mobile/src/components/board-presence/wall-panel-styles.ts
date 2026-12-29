@@ -2,11 +2,13 @@ import { StyleSheet } from 'react-native';
 import { spacing, borderRadius } from '../../theme/tokens';
 export const styles = StyleSheet.create({
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: spacing[3],
     paddingBottom: spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   headerAction: {
     width: 44,

@@ -21,6 +21,7 @@ import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-mod
 import { boardGymLink } from '../../components/gym-page/board-gym-link';
 import { gymPageHref } from '../../components/gym-page/gym-page-route';
 import { useToast } from '../../providers/toast-provider';
+import { useSetting } from '../../settings/hooks';
 import { useIsOffline } from '../use-is-offline';
 import { useViewerUserId } from '../use-viewer-user-id';
 
@@ -32,7 +33,10 @@ export type ClimbsGymPicks = {
   /** This board's picks first, then the gym's other boards'. */
   picks: readonly GymPickRow[];
   gymName: string | null;
-  /** The caption's link to the gym page, or null when the board's gym can't be opened (`boardGymLink`). */
+  /**
+   * The caption's link to the gym page. Null when the board's gym can't be opened
+   * (`boardGymLink`), and while the place row above the shelf already links to it.
+   */
   onOpenGym: (() => void) | null;
   onOpenPick: (pick: GymPickRow, position: number) => void;
   onDismiss: () => void;
@@ -117,7 +121,9 @@ export function useClimbsGymPicks(
       router.push(gymPageHref(linkedGymUuid, 'root', returnTo));
     }
   }, [linkedGymUuid, returnTo, router]);
-  const onOpenGym = linkedGymUuid ? openGym : null;
+  // Only Climbs has a place row that can replace the shelf's link.
+  const [placeRowShown] = useSetting('climbsPlaceRowShown');
+  const onOpenGym = linkedGymUuid && (forHome || !placeRowShown) ? openGym : null;
   return useMemo(
     () => ({ visible, pending, picks, gymName, onOpenGym, onOpenPick, onDismiss }),
     [visible, pending, picks, gymName, onOpenGym, onOpenPick, onDismiss],

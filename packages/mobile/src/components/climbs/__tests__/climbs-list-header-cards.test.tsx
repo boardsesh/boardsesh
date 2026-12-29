@@ -24,6 +24,9 @@ vi.mock('../ClimbsGymPicksShelf', () => ({
     createElement('div', { 'data-testid': 'gym-picks-shelf' }, `${picks.length} picks`),
 }));
 
+vi.mock('../ClimbsPlaceRow', () => ({
+  ClimbsPlaceRow: () => createElement('div', { 'data-testid': 'place-row' }),
+}));
 vi.mock('../ClimbsClimbLaterShelf', () => ({
   ClimbsClimbLaterShelf: ({ fitting }: { fitting: { totalCount: number } }) =>
     createElement('div', { 'data-testid': 'climb-later-shelf' }, `${fitting.totalCount} fit`),
@@ -94,13 +97,13 @@ describe('ClimbsListHeaderCards', () => {
     expect(screen.queryByTestId('first-connect-card')).toBeNull();
   });
 
-  it('draws both shelves when both are due, Climb later first', () => {
+  it('draws the place row, then both shelves when both are due, Climb later first', () => {
     const { container } = renderCards({
       board: board('gym-1'),
       onboarding: onboarding({ climbLaterShelf: true, shelf: true }),
     });
     const shown = [...container.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'));
-    expect(shown).toEqual(['climb-later-shelf', 'gym-picks-shelf']);
+    expect(shown).toEqual(['place-row', 'climb-later-shelf', 'gym-picks-shelf']);
   });
 
   it('does not mount the first-connect card while the Climb later shelf may still turn up', () => {

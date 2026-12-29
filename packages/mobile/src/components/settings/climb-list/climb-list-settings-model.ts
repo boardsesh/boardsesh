@@ -24,10 +24,12 @@ export function buildClimbListSettingsModel(input: {
    * 26.0, iPad, Material, Android): no section at all.
    */
   tabBarSearch: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
+  /** The board and gym line above the list (`ClimbsPlaceRow`). */
+  placeRow: { enabled: boolean; onChange: (enabled: boolean) => void };
   /** The Climb later shelf above the list (#6002). `null` for a climber who has no such list: signed out. */
   climbLaterShelf: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
 }): MoreFormModel {
-  const { display, setField, t, layout, tabBarSearch, climbLaterShelf } = input;
+  const { display, setField, t, layout, tabBarSearch, placeRow, climbLaterShelf } = input;
   const toggle = (field: ClimbRowFieldId, label: string, subtitle?: string): MoreToggleRow => ({
     kind: 'toggle',
     key: field,
@@ -113,6 +115,19 @@ export function buildClimbListSettingsModel(input: {
             t('mobile.settings.climbList.fields.quickActions'),
             t('mobile.settings.climbList.quickActionsDescription'),
           ),
+        ],
+      },
+      {
+        key: 'placeRow',
+        rows: [
+          {
+            kind: 'toggle',
+            key: 'climbsPlaceRow',
+            label: t('mobile.settings.climbList.placeRow.title'),
+            subtitle: t('mobile.settings.climbList.placeRow.description'),
+            value: placeRow.enabled,
+            onValueChange: placeRow.onChange,
+          },
         ],
       },
       ...(climbLaterShelf === null

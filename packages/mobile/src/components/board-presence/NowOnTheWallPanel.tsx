@@ -222,8 +222,8 @@ export type NowOnTheWallPanelProps = {
   /** Open the existing board switcher from the inline column's footer. */
   onSwitchBoard: () => void;
   /**
-   * The board the climber is on. Sheet variant only: it is what names the gym
-   * whose other boards the switcher lists.
+   * The board the climber is on. Names the gym under the title and, in the sheet,
+   * the gym whose other boards the switcher lists.
    */
   activeBoard?: UserBoard | null;
   onOpenSprayMaintenance?: (wallUuid: string, action: SprayDetailRowKey) => void;
@@ -268,9 +268,8 @@ function NowOnTheWallPanelComponent(
   ref: Ref<NowOnTheWallPanelHandle>,
 ) {
   const { t } = useTranslation('session');
-  // Same cached roster the switcher above reads — a second subscriber, not a
-  // second request. Null for the column variant so the iPad kiosk never fetches
-  // a list it is not allowed to show.
+  // Same cached roster the switcher reads: a second subscriber, not a second request.
+  // Null for the column, so the iPad kiosk never fetches a list it may not show.
   const { data: gymBoardsForFooter } = useGymBoards(
     variant === 'sheet' && onSelectGymWall ? (activeBoard?.gymUuid ?? null) : null,
   );
@@ -1117,6 +1116,7 @@ function NowOnTheWallPanelComponent(
     <NowOnTheWallPanelView
       variant={variant}
       boardLabel={boardLabel}
+      activeBoard={activeBoard}
       headerTopPadding={headerTopPadding}
       footerBottomPadding={footerBottomPadding}
       onClose={onClose ? handleClose : undefined}

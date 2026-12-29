@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   viewerUserId: 'user-1' as string | null,
   enabled: true,
   dismissed: false,
+  placeRowShown: false,
   picks: [] as GymPickRow[],
   useGymPicks: vi.fn(),
   useOpenGymPick: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('../../../providers/auth-provider', () => ({
 vi.mock('../../use-is-offline', () => ({ useIsOffline: () => state.offline }));
 vi.mock('../../use-viewer-user-id', () => ({ useViewerUserId: () => state.viewerUserId }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
+vi.mock('../../../settings/hooks', () => ({ useSetting: () => [state.placeRowShown, vi.fn()] }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../lib/gym-picks/gym-picks-flags', () => ({ useGymPicksEnabled: () => state.enabled }));
 vi.mock('../../../lib/gym-picks/gym-picks-dismissed', () => ({
@@ -84,6 +86,7 @@ describe('useClimbsGymPicks', () => {
       viewerUserId: 'user-1',
       enabled: true,
       dismissed: false,
+      placeRowShown: false,
       picks: [],
     });
   });
@@ -105,7 +108,14 @@ describe('useClimbsGymPicks', () => {
     expect(state.openPick).toHaveBeenCalledWith({ board: state.picks[0].board, playlistUuid: 'k1' }, 0);
   });
 
-  it("links the caption to the gym's page on the root stack, returning to Climbs", () => {
+  it('leaves the caption as text while the place row above already links to the gym', () => {
+    state.picks = [pick('tb2', 't1')];
+    state.placeRowShown = true;
+    const { result } = renderHook(() => useClimbsGymPicks(tb2));
+    expect(result.current).toMatchObject({ visible: true, gymName: 'Toolbox', onOpenGym: null });
+  });
+
+  it("links the caption to the gym's page with the place row off, returning to Climbs", () => {
     state.picks = [pick('tb2', 't1')];
     const { result } = renderHook(() => useClimbsGymPicks(tb2));
     act(() => result.current.onOpenGym?.());
@@ -118,6 +128,7 @@ describe('useClimbsGymPicks', () => {
   it('shows them to everyone on Home, whatever they hid on Climbs, and comes back there', () => {
     state.picks = [pick('tb2', 't1')];
     state.dismissed = true;
+    state.placeRowShown = true;
     const home = { surface: 'home', returnTo: '/(tabs)/home' } as const;
     const { result } = renderHook(() => useClimbsGymPicks(tb2, home));
     expect(result.current.visible).toBe(true);

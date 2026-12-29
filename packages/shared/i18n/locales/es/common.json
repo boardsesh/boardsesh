@@ -986,7 +986,11 @@
         "samplePlaylistOne": "Proyectos",
         "samplePlaylistTwo": "Calentamiento",
         "playlistTagsDescription": "Mira en qué playlists está cada bloque, directamente en la lista.",
-        "quickActionsDescription": "Añade un botón ⋮ a cada bloque para ponerlo en la cola, registrar un encadene, añadirlo a una playlist y más. También puedes mantener pulsado el bloque."
+        "quickActionsDescription": "Añade un botón ⋮ a cada bloque para ponerlo en la cola, registrar un encadene, añadirlo a una playlist y más. También puedes mantener pulsado el bloque.",
+        "placeRow": {
+          "title": "Plafón y rocódromo arriba",
+          "description": "La primera línea de Bloques te dice en qué plafón estás y abre la página de tu rocódromo."
+        }
       },
       "playerButtons": {
         "title": "Botones",

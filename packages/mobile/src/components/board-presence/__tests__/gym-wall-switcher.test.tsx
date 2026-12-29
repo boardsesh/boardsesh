@@ -70,8 +70,6 @@ vi.mock('../../../lib/graphql/hooks/use-board-recent-climb', () => ({
 }));
 vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => gymBoards }));
 
-vi.mock('../../NavigationChevron', () => ({ NavigationChevron: () => null }));
-
 import { GymWallSwitcher } from '../GymWallSwitcher';
 import { BoardSheetGymLinkContext } from '../board-sheet-gym-link';
 
@@ -239,45 +237,20 @@ describe('GymWallSwitcher', () => {
 
     expect(container.querySelector('[data-board-thumbnail]')).toBeTruthy();
   });
-  describe('the gym link', () => {
-    const TENSION = board({ uuid: 'tension', name: 'The Pump Station - Tension', boardType: 'tension' });
-    const GYM_LINK_LABEL = 'boards:mobile.boardDetail.atGym:The Pump Station';
 
-    function renderInSheet(activeBoard: UserBoard, openGym: (gymUuid: string) => void) {
-      return render(
-        createElement(
-          BoardSheetGymLinkContext.Provider,
-          { value: openGym },
-          createElement(GymWallSwitcher, { activeBoard, onSelectBoard: vi.fn() }),
-        ),
-      );
-    }
+  // The sheet's title already links to the gym (`BoardGymLine`).
+  it("lists boards only, with no second link to the gym's page", () => {
+    gymBoards.data = [ACTIVE, board({ uuid: 'tension', name: 'Tension', boardType: 'tension' })];
 
-    it("opens the gym's page through the board sheet", () => {
-      gymBoards.data = [ACTIVE, TENSION];
-      const openGym = vi.fn();
+    const { container, queryByRole } = render(
+      createElement(
+        BoardSheetGymLinkContext.Provider,
+        { value: vi.fn() },
+        createElement(GymWallSwitcher, { activeBoard: ACTIVE, onSelectBoard: vi.fn() }),
+      ),
+    );
 
-      const { getByRole } = renderInSheet(ACTIVE, openGym);
-      fireEvent.click(getByRole('button', { name: GYM_LINK_LABEL }));
-
-      expect(openGym).toHaveBeenCalledWith('gym-1');
-    });
-
-    it('is left out for a gym left out of discovery', () => {
-      const unlistedActive = board({ uuid: 'active-board', gymIsListed: false });
-      gymBoards.data = [unlistedActive, TENSION];
-
-      const { queryByRole } = renderInSheet(unlistedActive, vi.fn());
-
-      expect(queryByRole('button', { name: GYM_LINK_LABEL })).toBeNull();
-    });
-
-    it('is left out where no sheet provides the way there', () => {
-      gymBoards.data = [ACTIVE, TENSION];
-
-      const { queryByRole } = render(createElement(GymWallSwitcher, { activeBoard: ACTIVE, onSelectBoard: vi.fn() }));
-
-      expect(queryByRole('button', { name: GYM_LINK_LABEL })).toBeNull();
-    });
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+    expect(queryByRole('button', { name: /atGym/ })).toBeNull();
   });
 });

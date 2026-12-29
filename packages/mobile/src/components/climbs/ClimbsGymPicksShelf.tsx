@@ -9,7 +9,7 @@ import { GymPicksShelf } from '../gym-picks/GymPicksShelf';
 /**
  * "New here?" heading the Climbs list (epic #8915): the gym's picks on 104pt
  * cards, this board's first, and a ✕ that hides them for this gym everywhere.
- * The caption naming the gym opens the gym's page.
+ * The caption naming the gym opens the gym's page when the place row above does not.
  */
 export const ClimbsGymPicksShelf = memo(function ClimbsGymPicksShelf({
   picks,
@@ -22,7 +22,7 @@ export const ClimbsGymPicksShelf = memo(function ClimbsGymPicksShelf({
   onOpenGym?: ClimbsGymPicks['onOpenGym'];
 }) {
   const { t } = useTranslation('boards');
-  // "Chosen by the {gym} team." is the shelf's door to the gym page.
+  // "Chosen by the {gym} team." links to the gym page only while the place row is turned off.
   const captionAction = useMemo(
     () => (onOpenGym ? { onPress: onOpenGym, accessibilityHint: t('mobile.gyms.seeGym') } : undefined),
     [onOpenGym, t],

@@ -661,7 +661,11 @@
         "samplePlaylistOne": "Progetti",
         "samplePlaylistTwo": "Riscaldamento",
         "playlistTagsDescription": "Vedi in quali playlist si trova ogni blocco, direttamente nell'elenco.",
-        "quickActionsDescription": "Aggiunge un pulsante ⋮ a ogni blocco che apre coda, salita, playlist e altro. Puoi sempre usare la pressione prolungata."
+        "quickActionsDescription": "Aggiunge un pulsante ⋮ a ogni blocco che apre coda, salita, playlist e altro. Puoi sempre usare la pressione prolungata.",
+        "placeRow": {
+          "title": "Pannello e palestra in alto",
+          "description": "La prima riga di Blocchi dice su quale pannello sei e apre la pagina della tua palestra."
+        }
       },
       "playerButtons": {
         "title": "Pulsanti",
