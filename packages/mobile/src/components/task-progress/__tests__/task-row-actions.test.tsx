@@ -160,3 +160,16 @@ describe('getting rid of a failed row', () => {
     expect([ctrl.confirm.mock.calls.length, clear.mock.calls.length]).toEqual([1, 1]);
   });
 });
+
+describe('a task paused from the system card', () => {
+  it('has Resume on its button and Stop on the swipe', () => {
+    const [resume, stop] = [vi.fn(), vi.fn()];
+    ctrl.record = { ...record, state: { is: 'paused', by: 'user' }, canStop: true };
+    ctrl.actions = { resume, stop };
+    const { getByTestId } = render(<TaskRow id={record.id} />);
+    expect(getByTestId('row-button').textContent).toBe('mobile.longTasks.actions.resume.posting');
+    expect(getByTestId('swipe-stop')).toBeTruthy();
+    fireEvent.click(getByTestId('row-button'));
+    expect([resume.mock.calls.length, stop.mock.calls.length]).toEqual([1, 0]);
+  });
+});

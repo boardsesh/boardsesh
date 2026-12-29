@@ -305,7 +305,8 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 `ending-scan-kind.ts` are the two there are.
 
 - Give it a source of its own: `sharedWork.source('<kind>')`.
-- Give it a `button`: a verb with what it is about, short enough for a notification, in every language.
+- Give it a `button`: a verb with what it is about, short enough for a notification. Use the row's own key
+  (`mobile.longTasks.actions.pause.<object>`), so the card and the row say the same words.
 - Leave `asked` out only when nothing but a tap ever starts the work.
 - Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
 - Set `canPause` only when `resume` really goes on from there.

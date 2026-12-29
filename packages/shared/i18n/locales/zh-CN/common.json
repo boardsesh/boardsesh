@@ -1619,8 +1619,6 @@
     "count": "{{done}}/{{total}}",
     "percent": "{{percent}}%",
     "signal": "正在等待网络",
-    "pausePosting": "暂停发布",
-    "pauseCheck": "暂停检查",
     "pauseAll": "全部暂停",
     "stopAll": "全部停止"
   },
