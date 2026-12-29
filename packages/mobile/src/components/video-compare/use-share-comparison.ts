@@ -7,6 +7,8 @@ import { isTooLongToExport, type Side } from '@boardsesh/video-compare';
 import type { VideoCutErrorCode } from '../../../modules/video-cut/src';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
+import { letTrackClose } from '../../lib/long-tasks/let-track-close';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { trackVideoImport } from '../../lib/track-video-import';
 import type { Comparison } from '../../lib/video-compare/comparison';
@@ -18,6 +20,7 @@ import type { ShownPair } from './CompareTogether';
 import { areStacked, exportPlan, lookOf, type ExportPlan, type ExportWords } from './export-plan';
 import { formatClock } from './format-clock';
 import { makeSharedVideo, phoneTools, type ShareTools, type StandingPictures } from './make-shared-video';
+import type { TryStills } from './try-stills';
 
 /** It never will, so nobody is asked to try again. */
 const isBeyondPhone = (error: unknown) =>
@@ -27,10 +30,12 @@ export type ShareDestination = 'photos' | 'reel' | 'more';
 /** Who shares it, as far as their profile is there: the handle for the mark and the name under their video. */
 export type SharedBy = { handle: string | null; name: string | null };
 
-type Video = { destination: ShareDestination; plan: ExportPlan; words: ExportWords; look: string };
+type Video = { destination: ShareDestination; plan: ExportPlan; words: ExportWords; look: string; stills?: TryStills };
 export type MakingVideo = Video & {
   /** Changes with every go. */
   go: number;
+  /** The file is there, and the page shows that before it goes on. */
+  isMade?: boolean;
 };
 
 type ShareComparisonOptions = {
@@ -66,6 +71,8 @@ export function useShareComparison({
   const [percent, setPercent] = useState(0);
   const running = useRef<AbortController | null>(null);
   const isHere = useRef(true);
+  /** Taking the pictures for the page. A second tap on Share has to wait. */
+  const isTaking = useRef(false);
   useEffect(() => {
     isHere.current = true;
     return () => {
@@ -156,7 +163,7 @@ export function useShareComparison({
   const pick = useCallback(
     async (destination: ShareDestination, { handle, name }: SharedBy) => {
       const pair = shown.current;
-      if (!pair) {
+      if (!pair || isTaking.current) {
         return;
       }
       pair.pause();
@@ -184,8 +191,20 @@ export function useShareComparison({
       const kept = tools.kept(id, look);
       if (kept) {
         await handOver(kept, destination);
-      } else {
-        make({ destination, plan, words, look });
+        return;
+      }
+      const video = { destination, plan, words, look };
+      if (!isLongTasksOn() || !pair.stills) {
+        make(video);
+        return;
+      }
+      // Now, because the players are gone as soon as it is being made.
+      isTaking.current = true;
+      const stills = await pair.stills().finally(() => {
+        isTaking.current = false;
+      });
+      if (isHere.current) {
+        make({ ...video, stills });
       }
     },
     [shown, comparison, title, subtitle, names, fade, tools, say, handOver, make, t],
@@ -251,6 +270,14 @@ export function useShareComparison({
           make(making);
         }
         return;
+      }
+      if (isLongTasksOn()) {
+        setMaking((last) => last && { ...last, isMade: true });
+        await letTrackClose(stopping.signal);
+        if (stopping.signal.aborted) {
+          over();
+          return;
+        }
       }
       over();
       await handOver(uri, destination);

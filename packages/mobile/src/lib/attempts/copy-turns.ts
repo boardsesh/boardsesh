@@ -6,6 +6,7 @@ import { VideoChanged } from './link-version';
 import { samePlayback } from './match-links';
 import type { ReviewClip } from './review';
 import { matchesTrimSource } from './review-sources';
+import { whileScanRests } from './scan-rests';
 import { validId } from './types';
 
 // Keep the same space free as a bulk import. Each export moves from cache into review.
@@ -75,9 +76,8 @@ async function copyPart(archive: Archive, clip: ReviewClip, sourceUri: string, p
     throw new VideoCutError('ERR_NO_SPACE', 'Not enough room for a clip');
   }
   const { startMs, endMs } = part;
-  const cut = await cutVideo(
-    { sourceUri, startSeconds: startMs / 1000, endSeconds: endMs / 1000, muted: false, maxBytes },
-    { signal },
+  const cut = await whileScanRests(() =>
+    cutVideo({ sourceUri, startSeconds: startMs / 1000, endSeconds: endMs / 1000, muted: false, maxBytes }, { signal }),
   );
   const file = temporaryMovie(cut.uri, sourceUri);
   try {

@@ -6,6 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { cardOf, drawnLength, MOST_STICKERS, SHORTEST_MS, stickersOf, type VideoTrim } from '@boardsesh/video-edit';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { announceQueued } from '../../lib/announce-queued';
+import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { isTooLongForReels } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { ChromeIconButton } from '../ChromeIconButton';
@@ -24,6 +25,7 @@ import { EditorStage } from './EditorStage';
 import { InstagramAddSheet } from './InstagramAddSheet';
 import { InstagramRow } from './InstagramRow';
 import type { StickerSightings } from './PlacedSticker';
+import { ReelExportPage } from './ReelExportPage';
 import { useStickerClimb } from './sticker-climb';
 import { TextEntry } from './TextEntry';
 import { useEditorTools } from './use-editor-tools';
@@ -34,6 +36,8 @@ export type SharingState = {
   waitingForPreview?: boolean;
   /** How far the copy is, once that takes longer than a moment. Cancel stops it. */
   percent: number | null;
+  /** The copy is there, and the page shows that before Instagram opens. */
+  isMade?: boolean;
   /** Why it can't go from this phone, or not like this. */
   problem: string | null;
   /** Something to know before Share, or what went wrong with the last one. */
@@ -138,6 +142,30 @@ export function InstagramEditorView({
   const trimNote = useSavedTrimNote(savedTrim, edit.trim);
   const said = problem ?? sharing.note;
   const { isSharing, percent } = sharing;
+  const stage = (
+    <EditorStage
+      edit={edit}
+      aspect={aspect}
+      climb={climb}
+      playhead={playback.playhead}
+      isPlaying={playback.isPlaying}
+      chosen={chosen?.id ?? null}
+      actions={tools.stageActions}
+      video={video}
+      notice={notice}
+      onPlay={playback.toggle}
+      onStickerShown={onStickerShown}
+      onStickerFailed={onStickerFailed}
+    />
+  );
+  // From in here, so whatever they were doing is still there after a Cancel.
+  if (percent !== null && isLongTasksOn()) {
+    return (
+      <ReelExportPage percent={percent} isMade={sharing.isMade ?? false} onCancel={onCancel}>
+        {stage}
+      </ReelExportPage>
+    );
+  }
   return (
     <View style={styles.page}>
       <View
@@ -188,22 +216,7 @@ export function InstagramEditorView({
               ) : null}
             </View>
           ) : null}
-          <View style={styles.stage}>
-            <EditorStage
-              edit={edit}
-              aspect={aspect}
-              climb={climb}
-              playhead={playback.playhead}
-              isPlaying={playback.isPlaying}
-              chosen={chosen?.id ?? null}
-              actions={tools.stageActions}
-              video={video}
-              notice={notice}
-              onPlay={playback.toggle}
-              onStickerShown={onStickerShown}
-              onStickerFailed={onStickerFailed}
-            />
-          </View>
+          <View style={styles.stage}>{stage}</View>
           {trimNote ? (
             <CompareText
               variant="footnote"

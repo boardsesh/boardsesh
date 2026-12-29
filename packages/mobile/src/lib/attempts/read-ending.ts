@@ -3,6 +3,7 @@ import { type OpenVideo, VideoLibraryError } from '../../../modules/video-intake
 import { matchesPlayback } from './match-links';
 import { matchesTrimSource } from './review-sources';
 import type { ReviewClip } from './review';
+import { whileScanRests } from './scan-rests';
 import { turnBreaks, type TurnResult } from './turns';
 import type { Archive } from './use-archive';
 
@@ -223,10 +224,12 @@ export async function readTurns(
   if (attemptStorage.endingNeedsCooling?.()) {
     return { breaks: 'cooling' };
   }
-  const read = (token: string, uri: string | null) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri);
+  // Reserving takes the reader away from the check of how videos end. So that one has to stand aside before it.
+  const read = (uri: string | null) =>
+    whileScanRests(() => scan(signal, (token) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri)));
   if (clip.link) {
     const result = await readPhotos<Record<string, number> | 'short'>(archive, clip, signal, async (uri, openedMs) =>
-      openedMs <= longerThanMs ? 'short' : scan(signal, (token) => read(token, uri)),
+      openedMs <= longerThanMs ? 'short' : read(uri),
     );
     if (result === 'duration') {
       return { breaks: 'failed', issue: 'duration' };
@@ -242,7 +245,7 @@ export async function readTurns(
   if (!source) {
     return undefined;
   }
-  const raw = await scan(signal, (token) => read(token, null));
+  const raw = await read(null);
   return archive.current() && !signal.aborted
     ? turnScan(raw, archive.uri(clip.id) === source, clip.durationMs)
     : undefined;

@@ -23,6 +23,7 @@ import { LineUpActions } from './LineUpActions';
 import { LineUpHint } from './LineUpHint';
 import { LineUpScrubber } from './LineUpScrubber';
 import { LineUpStrips } from './LineUpStrips';
+import { takeTryStills, type TryStills } from './try-stills';
 import { useClashWords } from './use-clash-words';
 import { useLineUp } from './use-line-up';
 import { useSyncedPlayers } from './use-synced-players';
@@ -40,7 +41,12 @@ export type CompareBodyProps = {
 };
 
 /** What is on screen, for making a video of it. */
-export type ShownPair = { timeline: Timeline; moves: readonly LinedUpMove[]; pause: () => void };
+export type ShownPair = {
+  timeline: Timeline;
+  moves: readonly LinedUpMove[];
+  pause: () => void;
+  stills?: () => Promise<TryStills>;
+};
 
 type CompareTogetherProps = CompareBodyProps & {
   /** How strongly the ghost shows, 0 to 1. */
@@ -79,8 +85,8 @@ export function CompareTogether({
   const { deck, players, ghost, failed, lost, ready, view } = synced;
   const { timeline, moves: usable } = synced;
   useLayoutEffect(() => {
-    shown.current = { timeline, moves: usable, pause: deck.pause };
-  }, [shown, timeline, usable, deck]);
+    shown.current = { timeline, moves: usable, pause: deck.pause, stills: () => takeTryStills(players) };
+  }, [shown, timeline, usable, deck, players]);
   // A layout effect, because the deck forgets where it was in an ordinary one.
   useLayoutEffect(
     () => () => {

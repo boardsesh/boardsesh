@@ -7,6 +7,7 @@ import { linked } from './linked-phone';
 import { Paths } from 'expo-file-system';
 import { cutVideo } from '../../../../modules/video-cut/src';
 import { copyTurns } from '../copy-turns';
+import { isPhoneNeeded } from '../scan-rests';
 
 vi.mock('../../../../modules/video-cut/src', () => ({
   cutVideo: vi.fn(),
@@ -58,6 +59,17 @@ async function fromArchive() {
 }
 
 describe('making independent review copies', () => {
+  it('makes the check of how videos end rest while it cuts', async () => {
+    const { archive, clip } = await fromPhotos();
+    const rests: boolean[] = [];
+    cutter.mockImplementation(async (request) => {
+      rests.push(isPhoneNeeded());
+      return output(request);
+    });
+    await copyTurns(archive, clip, [first, second], new AbortController().signal, () => {});
+    expect([...rests, isPhoneNeeded()]).toEqual([true, true, false]);
+  });
+
   it('cuts selected ranges in order, keeping the original and leaving the copies unassigned', async () => {
     const { archive, clip, release, video } = await fromPhotos();
     await archive.updateReview([clip.id], { outcome: 'send', project });
