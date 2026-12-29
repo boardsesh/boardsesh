@@ -4,10 +4,13 @@ import argparse
 import itertools
 import os
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
+from partial_views import partial_views, visible
 from prepare import LAYOUTS, directory, load_samples
+from prepare import SIDE as SOURCE
 from torch import nn
 from torch.nn import functional as F
 
@@ -46,6 +49,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=14000)
     parser.add_argument(
+        "--partial-from",
+        type=Path,
+        help="Fine-tune this checkpoint with cropped and regular views",
+    )
+    parser.add_argument(
         "--device",
         default="mps"
         if torch.backends.mps.is_available()
@@ -62,6 +70,8 @@ def main():
     if device == "mps":
         torch.backends.mps.allow_fp16_reduced_precision_reduction = True
     poses, images = load_samples()
+    sizes = np.load(out / "sizes.npy") if args.partial_from else None
+    crops = np.random.default_rng(835)
     planes = poses[:, 3:].reshape(-1, 3, 3)
     ids = poses[:, 0].astype(int)
     freq = np.bincount(ids[poses[:, 2] == 1], minlength=len(LAYOUTS))
@@ -73,11 +83,16 @@ def main():
     sampling /= sampling.sum()
     val = np.where(poses[:, 2] == 0)[0]
     network = Net().to(device, memory_format=torch.channels_last)
+    if args.partial_from:
+        network.load_state_dict(
+            torch.load(args.partial_from, weights_only=True, map_location="cpu")
+        )
     batch_size = 96
     steps = args.steps
-    optimizer = torch.optim.AdamW(network.parameters(), lr=0.004, weight_decay=0.0002)
+    rate = 0.0006 if args.partial_from else 0.004
+    optimizer = torch.optim.AdamW(network.parameters(), lr=rate, weight_decay=0.0002)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
-        optimizer, 0.004, steps, pct_start=0.08, div_factor=6, final_div_factor=10
+        optimizer, rate, steps, pct_start=0.08, div_factor=6, final_div_factor=10
     )
 
     def tensor(x):
@@ -91,7 +106,7 @@ def main():
     axis = torch.arange(BINS, device=device)[None, :, None]
 
     # Transform the plane with the same crop, stretch and rotation as the
-    # image. poses label outside the board contributes only to the mask loss.
+    # image. A label outside the board contributes only to the mask loss.
     def batch(indices, train):
         n = len(indices)
         if train:
@@ -111,10 +126,17 @@ def main():
         transform[:, 1, 1] = transform[:, 0, 0] * stretch
         transform[:, 1, 0] = -transform[:, 0, 1] / stretch
         transform[:, :2, 2] = 112 + shift - transform[:, :2, :2].sum(2) * (SIDE / 2)
+        cropped = n // 2 if train and sizes is not None else 0
+        if cropped:
+            transform[:cropped], rectangles = partial_views(
+                sizes[indices[:cropped]], SOURCE, SIDE, crops
+            )
         inverse = np.linalg.inv(planes[indices]) @ transform
         proj = inverse @ cell
         uv = proj[:, :2, :] / np.maximum(proj[:, 2:, :], 1e-6)
         mask = ((uv >= 0.01) & (uv <= 0.99)).all(1) & (proj[:, 2, :] > 0)
+        if cropped:
+            mask[:cropped] &= visible(rectangles, cell)
         cut = (ids[indices] == LAYOUTS.index("tension-9"))[:, None]
         mask &= ~cut | ((uv[:, 0, :] > 0.19) & (uv[:, 0, :] < 0.81))
         mask &= (ids[indices] != LAYOUTS.index("kilter-8"))[:, None] | (
@@ -126,7 +148,12 @@ def main():
         where = (tensor(transform[:, :2, :] / 112) @ grid).transpose(1, 2).reshape(
             n, SIDE, SIDE, 2
         ) - 1
+        # Sample before masking. The first and last visible pixel can blend
+        # with a neighbour just outside the crop in the same photograph.
         img = F.grid_sample(img, where, align_corners=False)
+        if cropped:
+            inside = visible(rectangles, xy.reshape(3, -1))
+            img[:cropped] *= tensor(inside.reshape(cropped, 1, SIDE, SIDE))
         if train:
             gain = torch.empty((n, 1, 1, 1), device=device).uniform_(0.7, 1.3)
             extra = torch.empty((n, 3, 1, 1), device=device).uniform_(-9, 9)
@@ -168,7 +195,7 @@ def main():
             )
         )
 
-    tag = "grid"
+    tag = "partial" if args.partial_from else "grid"
     t0 = time.time()
     for step in range(1, steps + 1):
         optimizer.zero_grad(set_to_none=True)

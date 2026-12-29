@@ -377,6 +377,8 @@ The list starts with what the phone worked out, each climb and each log once, in
 
 For a single imported or shared video, choose a downloaded board with the right layout, size and hold sets. The phone compares up to four moments and prefers one where it can see enough lights to search. It keeps the grid and lights from the same moment. If the lights are off, it can still line up the holds. With a clear match, **Match the lights** opens on the aligned grid. With less evidence, **Line up** shows a suggestion. Drag any corner that looks off. Scrubbing pins the chosen moment and keeps the editor open. **Line up by hand** stops the search.
 
+If an edge of the wall is outside the video, the phone can try a second model trained on partial boards. On Kilter Original, a row of rings can land on real holds a column or two away from the intended ones. The scanner compares the shapes of the surrounding holds to check for that shift. Recovered grids open in **Line up**. Check the rings against a few distinctive holds before tapping **Scan lights**.
+
 On Kilter Homewall, pale plywood can make the gaps stand out more than the holds. If the first grid looks uncertain, the phone checks the same frame again for darker holds on a light panel. It checks the bolt centres before accepting that second grid automatically. If neither grid lines up clearly, the climber can place the corners.
 
 1. **Line up** also works from scratch. The small board map shows the next hold to tap in the video, clockwise from the top left. Pinch to zoom. After four taps the full grid appears and each corner can still move.

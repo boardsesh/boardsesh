@@ -105,6 +105,7 @@ def main():
     images = np.memmap(
         folder / "rgb.bin", "uint8", "w+", shape=(len(samples), SIDE, SIDE, 3)
     )
+    sizes = np.empty((len(samples), 2), dtype=np.int64)
 
     def prepare(entry):
         index, sample = entry
@@ -112,6 +113,7 @@ def main():
             args.manifest.parent / sample["path"], sample["plane"]
         )
         images[index, top : top + frame.shape[0], left : left + frame.shape[1]] = frame
+        sizes[index] = frame.shape[1], frame.shape[0]
         return [
             LAYOUTS.index(sample["layout"]),
             sample["confidence"],
@@ -122,6 +124,7 @@ def main():
     with ThreadPoolExecutor(max_workers=8) as pool:
         poses = list(pool.map(prepare, enumerate(samples)))
     images.flush()
+    np.save(folder / "sizes.npy", sizes)
     np.save(folder / "poses.npy", np.array(poses))
 
 
