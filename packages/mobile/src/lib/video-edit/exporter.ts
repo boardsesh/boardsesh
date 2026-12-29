@@ -32,14 +32,16 @@ export const cutWithDrawing = (
   pictures: Readonly<Record<string, string>>,
   options: VideoCutOptions,
 ): Promise<VideoCutResult> =>
-  whileScanRests(() =>
-    cutVideo(
-      {
-        ...request,
-        frame,
-        layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })),
-        ...(opening && { opening: { imageUri: pictures[opening.id], seconds: opening.seconds } }),
-      },
-      options,
-    ),
+  whileScanRests(
+    () =>
+      cutVideo(
+        {
+          ...request,
+          frame,
+          layers: layers.map(({ id, ...layer }) => ({ ...layer, imageUri: pictures[id] })),
+          ...(opening && { opening: { imageUri: pictures[opening.id], seconds: opening.seconds } }),
+        },
+        options,
+      ),
+    options.signal,
   );

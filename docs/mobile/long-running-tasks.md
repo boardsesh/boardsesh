@@ -636,3 +636,40 @@ What to get right:
   one by it.
 - **Check a change with `applyTransition` when the engine can't be sure of its order.** The registry doesn't check.
 - **Remove a done task** when its engine forgets it. Done rows aren't saved.
+
+## Work that ends with its screen
+
+Some work lives in a hook of the screen that shows it, and stops when the screen closes. There is no engine to connect,
+so the hook says what it is at with `useScreenTask(task | null)` (`lib/long-tasks/use-screen-task.ts`). Its row goes
+when the hook says null or the screen closes. `open` on the row goes back to the screen with `router.dismissTo`, so what
+was opened over it closes and the work goes on. Progress is told at most four times a second, a change of state at once.
+With the flag off the hook does nothing.
+
+| Kind                  | Source                                                         | Id                                    | Actions                                 | Where          |
+| --------------------- | -------------------------------------------------------------- | ------------------------------------- | --------------------------------------- | -------------- |
+| `compare-export`      | `video-compare/use-share-comparison.ts`                        | `<kind>:<comparison>:<go>`            | `stop`                                  | page and row   |
+| `reel-export`         | `video-post/use-reel-clip.ts`, through `InstagramEditorView`   | `<kind>:<run>`                        | `stop`                                  | page and row   |
+| `find-tries`          | `attempts/use-turn-review.ts`: one long video                  | `<kind>:<clip>`                       | `stop`; `retry` after it failed         | page and row   |
+| `find-tries`          | the same: adding the chosen tries as clips                     | `<kind>:<clip>:clips`                 | none; the page has Cancel               | page and row   |
+| `find-tries`          | `attempts/use-batch-turns.ts`: a pass over several videos      | `<kind>:batch`                        | `stop`; `retry` when the phone was hot  | row            |
+| `file-logbook-import` | `logbook-import/use-aurora-file-import.ts` and the dialog in Connected apps | `<kind>:<board>`         | none                                    | row            |
+| `spray-photo-upload`  | the Spraywall wizard                                           | `<kind>:photo`                        | `retry` unless the no stays a no        | row            |
+
+- **All of them need the app open**, say `notifyOnDone: 'never'` and are in `MEMORY_ONLY_KINDS`. None is on the system card.
+- **A failed export has no row.** The dialog or the note in the editor says it, with today's way to try again.
+- **A failed one doesn't warn on Home.** `ownsFailure` keeps it out of the summary, because the screen it lives in is
+  open and says it. It is in the activity sheet, with its way to try again.
+- **The Spraywall photo's row goes two seconds after the photo is up**: the wizard goes on for much longer.
+- **A row goes with the screen that wrote it last.** A second screen with the same work keeps it.
+- **The check of how videos end rests** while one of them reads or writes video (`attempts/scan-rests.ts`). It goes on
+  after a Cancel, and after half an hour, also when the phone never answers.
+
+### The page
+
+`TaskPage` replaces the wait screen of the first three. Give it the record that `useScreenTask` returns as `standIn`, so
+the page has something to draw before the registry knows who is signed in. The way out is in the top bar and is the
+only button. A hero that shows a video frame goes in a `PostHogMaskView`. The comparison's two
+pictures are read when its players are ready, never at the tap on Share: the video that is made then needs the decoders.
+
+What comes next (the share sheet, Instagram, sorting the clips) would cover a track that never closed. `letTrackClose(signal)`
+waits 450 ms for it, and not at all with the flag off. A Cancel in that moment still counts, so look at the signal after it.

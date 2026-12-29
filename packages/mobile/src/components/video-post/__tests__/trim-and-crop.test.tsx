@@ -3,6 +3,7 @@ import { hasButton, inBar, phone, tap } from '../../video-editor/__tests__/edito
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../task-progress/TellMeRow', () => ({ TellMeRow: () => null }));
 vi.mock('../../../dev/stories/use-story-photos', () => {
   const photos = ['one', 'two', 'three'];
   return { useStoryPhotos: () => photos };

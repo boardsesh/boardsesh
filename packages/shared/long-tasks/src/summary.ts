@@ -57,6 +57,7 @@ const rankOf = (state: TaskState) =>
 /**
  * Automatic work isn't counted as something the climber has going, because nobody asked for it. One that needs a look is
  * counted all the same, and counted apart: work that fails must not do so unseen, but it is no warning about their own.
+ * A failure that its own screen shows (`ownsFailure`) is left out altogether.
  */
 export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   const counts = { running: 0, waiting: 0, 'needs-look': 0, finished: 0 };
@@ -66,7 +67,10 @@ export function summarizeTasks(records: Iterable<TaskRecord>): TaskSummary {
   let stoppedCount = 0;
   const local: (number | null)[] = [];
   const remote: (number | null)[] = [];
-  for (const { state, progress, tier, origin } of records) {
+  for (const { state, progress, tier, origin, ownsFailure } of records) {
+    if (ownsFailure && state.is === 'failed') {
+      continue;
+    }
     const section = taskSection(state);
     if (origin === 'automatic') {
       automaticNeedsLookCount += section === 'needs-look' ? 1 : 0;
