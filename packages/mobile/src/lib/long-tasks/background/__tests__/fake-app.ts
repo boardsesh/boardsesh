@@ -5,6 +5,7 @@ import { fakeNativeWork } from '../../../background-work/__tests__/fake-native-w
 import { shareWork } from '../../../background-work/share-work';
 import { createLongTasks, type RowActions } from '../../registry';
 import { fakePhone, task } from '../../__tests__/task-fixture';
+import { createCardKinds } from '../card-kinds';
 import { createHalts } from '../halts';
 import { runBackgroundPolicy } from '../policy';
 import type { BackgroundKind, Message } from '../types';
@@ -35,6 +36,7 @@ export async function fakeApp({
   const system = fakeNativeWork();
   const shared = shareWork(system.native);
   const halts = createHalts();
+  const cardKinds = createCardKinds();
   const tasks = createLongTasks({
     now: Date.now,
     schedule: () => () => {},
@@ -64,6 +66,7 @@ export async function fakeApp({
     tasks,
     shared,
     halts,
+    cardKinds,
     app: {
       isFront: () => app.state === 'active',
       isAway: () => app.state === 'background',
@@ -77,6 +80,7 @@ export async function fakeApp({
     ...system,
     tasks,
     halts,
+    cardKinds,
     stop,
     settle,
     begins,

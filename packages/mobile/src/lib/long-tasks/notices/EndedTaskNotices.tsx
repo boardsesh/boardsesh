@@ -1,30 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { taskActionObject, type TaskRecord } from '@boardsesh/long-tasks';
-import { useTaskWords, type TaskWords } from '../../../components/task-progress/task-words';
-import { maySayNotices, showEndedTaskNotice, type EndedTaskWords } from '../../../notifications/ended-task-notice';
+import { useTaskWords } from '../../../components/task-progress/task-words';
+import { dismissEndedTaskNotice, maySayNotices, showEndedTaskNotice } from '../../../notifications/ended-task-notice';
+import { cardKinds } from '../background/card-kinds';
 import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
+import { createEndedNotices } from './ended-notices';
+import { followNoticePermission } from './notice-permission';
+import { noticeWords } from './notice-words';
 import { watchEndedTasks } from './watch-ended-tasks';
-
-/** What ended, and under it the row's own result or reason. */
-function noticeWords(
-  t: TFunction<'common'>,
-  words: TaskWords,
-  { kind, state }: TaskRecord,
-  how: 'success' | 'failure',
-): EndedTaskWords {
-  const object = taskActionObject(kind);
-  const title =
-    how === 'success' ? t(`mobile.longTasks.notice.done.${object}`) : t(`mobile.longTasks.notice.failed.${object}`);
-  const channel = t('mobile.longTasks.notice.channel');
-  if (state.is === 'failed') {
-    return { title, body: words.say(state.reason), channel };
-  }
-  return { title, ...(state.is === 'done' && state.result && { body: words.say(state.result) }), channel };
-}
 
 /**
  * Tells a climber who is away how a task ended, for every kind without a message of its own (`notifyOnDone`). Mounted
@@ -39,13 +24,32 @@ export function EndedTaskNotices() {
     if (!isLongTasksOn()) {
       return;
     }
-    return watchEndedTasks({
+    const permission = followNoticePermission(maySayNotices, (listener) => {
+      const subscription = AppState.addEventListener('change', listener);
+      return () => subscription.remove();
+    });
+    const notices = createEndedNotices({
+      show(identifier, notice) {
+        const said = noticeWords(latest.current.t, latest.current.words, notice);
+        if (said) {
+          void showEndedTaskNotice(identifier, notice.records, said);
+        }
+      },
+      dismiss: (identifier) => void dismissEndedTaskNotice(identifier),
+      now: Date.now,
+    });
+    const leave = watchEndedTasks({
       tasks: longTasks,
       isAway: () => AppState.currentState === 'background',
-      hasPermission: maySayNotices,
-      say: (record, how) =>
-        void showEndedTaskNotice(record, noticeWords(latest.current.t, latest.current.words, record, how)),
+      hasPermission: permission.isAllowed,
+      isOnCard: cardKinds.has,
+      say: notices.tell,
+      takeBack: notices.takeBack,
     });
+    return () => {
+      leave();
+      permission.stop();
+    };
   }, []);
   return null;
 }

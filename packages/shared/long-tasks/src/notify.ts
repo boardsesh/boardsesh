@@ -9,6 +9,8 @@ export type NotifyQuestion = {
   readonly wasAway: boolean;
   readonly hasPermission: boolean;
   readonly durationMs: number;
+  /** The phone still says that this task failed, so that it went well after all is news however quick it was. */
+  readonly isFailureUp?: boolean;
 };
 
 /**
@@ -21,6 +23,7 @@ export function shouldNotify({
   wasAway,
   hasPermission,
   durationMs,
+  isFailureUp = false,
 }: NotifyQuestion): 'success' | 'failure' | null {
   if (!wasAway || !hasPermission || record.origin === 'automatic' || record.notifyOnDone === 'never') {
     return null;
@@ -28,6 +31,6 @@ export function shouldNotify({
   if (record.state.is === 'failed') {
     return 'failure';
   }
-  const isNews = record.notifyOnDone === 'when-away' && durationMs >= SUCCESS_NOTICE_FLOOR_MS;
+  const isNews = record.notifyOnDone === 'when-away' && (isFailureUp || durationMs >= SUCCESS_NOTICE_FLOOR_MS);
   return record.state.is === 'done' && isNews ? 'success' : null;
 }

@@ -12,6 +12,7 @@ describe('which notification a task that ended gets', () => {
   it.each<Row>([
     ['a long task done while away', {}, 'success'],
     ['one just under the floor', { durationMs: LONG - 1 }, null],
+    ['a quick one that the phone says has failed', { durationMs: 0, isFailureUp: true }, 'success'],
     ['done in front of the climber', { wasAway: false }, null],
     ['done without permission', { hasPermission: false }, null],
     ['done and asked never to say so', { record: task('one', { ...done, notifyOnDone: 'never' }) }, null],

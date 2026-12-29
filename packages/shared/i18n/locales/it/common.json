@@ -1160,22 +1160,36 @@
       "notice": {
         "channel": "Attività terminate",
         "done": {
-          "posting": "Video pubblicati",
-          "download": "Download completato",
-          "import": "Importazione completata",
-          "export": "Esportazione completata",
-          "check": "Controllo completato",
-          "upload": "Caricamento completato",
-          "install": "Installazione completata"
+          "posting_one": "Video pubblicato",
+          "posting_other": "{{count}} video pubblicati",
+          "download_one": "Download completato",
+          "download_other": "{{count}} download completati",
+          "import_one": "Importazione completata",
+          "import_other": "{{count}} importazioni completate",
+          "export_one": "Esportazione completata",
+          "export_other": "{{count}} esportazioni completate",
+          "check_one": "Controllo completato",
+          "check_other": "{{count}} controlli completati",
+          "upload_one": "Caricamento completato",
+          "upload_other": "{{count}} caricamenti completati",
+          "install_one": "Installazione completata",
+          "install_other": "{{count}} installazioni completate"
         },
         "failed": {
-          "posting": "Impossibile completare la pubblicazione",
-          "download": "Impossibile completare il download",
-          "import": "Impossibile completare l’importazione",
-          "export": "Impossibile completare l’esportazione",
-          "check": "Impossibile completare il controllo",
-          "upload": "Impossibile completare il caricamento",
-          "install": "Impossibile completare l’installazione"
+          "posting_one": "Impossibile pubblicare il video",
+          "posting_other": "Impossibile pubblicare {{count}} video",
+          "download_one": "Impossibile completare il download",
+          "download_other": "Impossibile completare {{count}} download",
+          "import_one": "Impossibile completare l’importazione",
+          "import_other": "Impossibile completare {{count}} importazioni",
+          "export_one": "Impossibile completare l’esportazione",
+          "export_other": "Impossibile completare {{count}} esportazioni",
+          "check_one": "Impossibile completare il controllo",
+          "check_other": "Impossibile completare {{count}} controlli",
+          "upload_one": "Impossibile completare il caricamento",
+          "upload_other": "Impossibile completare {{count}} caricamenti",
+          "install_one": "Impossibile completare l’installazione",
+          "install_other": "Impossibile completare {{count}} installazioni"
         }
       }
     }

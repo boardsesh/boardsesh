@@ -9,6 +9,7 @@ const phone = vi.hoisted(() => ({
   answer: { status: 'undetermined', canAskAgain: true },
   listeners: new Set<(state: string) => void>(),
   register: vi.fn(),
+  token: vi.fn(),
   openSettings: vi.fn(),
 }));
 vi.mock('react-native-mmkv', () => ({
@@ -32,6 +33,7 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('expo-notifications', () => ({ getPermissionsAsync: async () => phone.answer }));
+vi.mock('../../../lib/auth-store', () => ({ getAuthToken: phone.token }));
 vi.mock('../../../notifications/device-registration', () => ({ registerNotificationDevice: phone.register }));
 vi.mock('../../../lib/background-work/shared-work', () => ({ postingWork: {}, scanWork: {} }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
@@ -65,6 +67,7 @@ const running = task('a', { kind: 'board-download' });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  phone.token.mockResolvedValue('token');
   Object.assign(phone, { os: 'ios', version: '26.0', answer: { status: 'undetermined', canAskAgain: true } });
   longTasks.setOwner('alex');
   longTasks.upsert(running);
@@ -95,6 +98,18 @@ it('leads to the settings after a no, and goes once they turned it on there', as
   phone.answer = GRANTED;
   await settle(() => phone.listeners.forEach((listener) => listener('active')));
   expect(row()).toBeNull();
+});
+
+it.each([
+  ['still offers it after a tap that asked nothing, signed out', async () => null, ASK],
+  ['still offers it when the sign-in cannot be read', async () => Promise.reject(new Error('locked')), ASK],
+  ['leads to the settings when the phone was asked and says no more', async () => 'token', SETTINGS],
+])('%s', async (_name, token, expected) => {
+  phone.token.mockImplementation(token);
+  phone.register.mockResolvedValue(false);
+  await open();
+  await settle(() => fireEvent.click(screen.getByRole('button')));
+  expect(row()).toBe(expected);
 });
 
 it.each([

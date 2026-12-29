@@ -1160,22 +1160,36 @@
       "notice": {
         "channel": "Tâches terminées",
         "done": {
-          "posting": "Vidéos publiées",
-          "download": "Téléchargement terminé",
-          "import": "Import terminé",
-          "export": "Export terminé",
-          "check": "Vérification terminée",
-          "upload": "Transfert terminé",
-          "install": "Installation terminée"
+          "posting_one": "Vidéo publiée",
+          "posting_other": "{{count}} vidéos publiées",
+          "download_one": "Téléchargement terminé",
+          "download_other": "{{count}} téléchargements terminés",
+          "import_one": "Import terminé",
+          "import_other": "{{count}} imports terminés",
+          "export_one": "Export terminé",
+          "export_other": "{{count}} exports terminés",
+          "check_one": "Vérification terminée",
+          "check_other": "{{count}} vérifications terminées",
+          "upload_one": "Transfert terminé",
+          "upload_other": "{{count}} transferts terminés",
+          "install_one": "Installation terminée",
+          "install_other": "{{count}} installations terminées"
         },
         "failed": {
-          "posting": "Impossible de terminer la publication",
-          "download": "Impossible de terminer le téléchargement",
-          "import": "Impossible de terminer l’import",
-          "export": "Impossible de terminer l’export",
-          "check": "Impossible de terminer la vérification",
-          "upload": "Impossible de terminer le transfert",
-          "install": "Impossible de terminer l’installation"
+          "posting_one": "Impossible de publier la vidéo",
+          "posting_other": "Impossible de publier {{count}} vidéos",
+          "download_one": "Impossible de terminer le téléchargement",
+          "download_other": "Impossible de terminer {{count}} téléchargements",
+          "import_one": "Impossible de terminer l’import",
+          "import_other": "Impossible de terminer {{count}} imports",
+          "export_one": "Impossible de terminer l’export",
+          "export_other": "Impossible de terminer {{count}} exports",
+          "check_one": "Impossible de terminer la vérification",
+          "check_other": "Impossible de terminer {{count}} vérifications",
+          "upload_one": "Impossible de terminer le transfert",
+          "upload_other": "Impossible de terminer {{count}} transferts",
+          "install_one": "Impossible de terminer l’installation",
+          "install_other": "Impossible de terminer {{count}} installations"
         }
       }
     }
