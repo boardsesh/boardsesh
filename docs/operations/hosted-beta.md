@@ -1779,6 +1779,8 @@ With `native-video-upload` on, after two starts of the app:
 48. Android 13 or earlier: close the app during an upload of more than ten minutes. It goes on after each ten minutes.
 49. iPhone on a hotspot, or on Wi-Fi with Low Data Mode on: post a video that may only use Wi-Fi. The row says it waits for
     Wi-Fi. Go to other Wi-Fi, or turn Low Data Mode off: it goes up and the row says so.
+50. With `long-tasks` on too, post a video with a cut and press Home. The card is there while the copy is made. Then it goes, on Android
+    for the upload's own notification. When it is up there is one message at most.
 
 ### Picture quality and cost
 
