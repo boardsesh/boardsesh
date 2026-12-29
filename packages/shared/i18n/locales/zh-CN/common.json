@@ -1669,6 +1669,8 @@
     "findingHolds": "正在识别你的 Spraywall 上的岩点",
     "dataExport": "正在准备你的 {{board}} 数据",
     "boardDownload": "正在下载 {{board}}",
-    "boardDownloadUnnamed": "正在下载你的训练板"
+    "boardDownloadUnnamed": "正在下载你的训练板",
+    "boardDownloaded": "已下载你的训练板",
+    "boardDownloadedNamed": "{{board}} 现在可离线使用"
   }
 }

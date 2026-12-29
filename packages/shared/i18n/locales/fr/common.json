@@ -1697,6 +1697,8 @@
     "findingHolds": "Recherche des prises sur le Spraywall",
     "dataExport": "Préparation des données {{board}}",
     "boardDownload": "Téléchargement de {{board}}",
-    "boardDownloadUnnamed": "Téléchargement de ta board"
+    "boardDownloadUnnamed": "Téléchargement de ta board",
+    "boardDownloaded": "Board téléchargée",
+    "boardDownloadedNamed": "{{board}} est disponible hors ligne"
   }
 }

@@ -1697,6 +1697,8 @@
     "findingHolds": "Griffe auf deiner Spraywall werden gesucht",
     "dataExport": "Deine {{board}}-Daten werden vorbereitet",
     "boardDownload": "{{board}} wird heruntergeladen",
-    "boardDownloadUnnamed": "Dein Board wird heruntergeladen"
+    "boardDownloadUnnamed": "Dein Board wird heruntergeladen",
+    "boardDownloaded": "Board heruntergeladen",
+    "boardDownloadedNamed": "{{board}} ist offline verfügbar"
   }
 }

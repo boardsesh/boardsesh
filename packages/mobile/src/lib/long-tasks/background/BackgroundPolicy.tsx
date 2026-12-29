@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { postedNoticeWords } from '../../../components/video-post/posted-notice-words';
 import { scanNoticeWords } from '../../../components/attempts/scan-notice-words';
+import { showDownloadDoneNotice } from '../../../notifications/download-done-notice';
 import { showPostedNotice } from '../../../notifications/posted-video-notice';
 import { wakeDownloads } from '../../../offline/automatic-download-network';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../../../offline/background-hold';
 import { showScanDoneNotice } from '../../../notifications/scan-done-notice';
 import { downloadWork, sharedWork } from '../../background-work/shared-work';
+import { downloadNoticeWords } from '../adapters/board-download-words';
 import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
 import { cardKinds } from './card-kinds';
@@ -50,7 +52,9 @@ export function BackgroundPolicy() {
       showPostedNotice(notice, (shown) => postedNoticeWords(say.current.t, shown)),
     );
     const scan = endingScanKind((end) => showScanDoneNotice(scanNoticeWords(say.current.t, end)));
-    const downloads = boardDownloadKind();
+    const downloads = boardDownloadKind((board) =>
+      showDownloadDoneNotice(downloadNoticeWords(say.current.tCommon, board)),
+    );
     const stopHold = followDownloadHold({
       tasks: longTasks,
       work: downloadWork,

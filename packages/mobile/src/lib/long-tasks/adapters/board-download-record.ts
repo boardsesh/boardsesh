@@ -101,7 +101,8 @@ export function downloadRecord(state: TaskState, activity: DownloadActivity | nu
     // The rows, the checkpoint and a finished file stay on the phone, so turning it on again goes on from there.
     confirmStop: false,
     home: { path: '/boards/manage' },
-    notifyOnDone: origin === 'user' ? 'when-away' : 'never',
+    // The card's own message says it, right before the card goes (`background/board-download-kind.ts`).
+    notifyOnDone: 'never',
     ...taskTimes(before, state, now, hasMoved),
   };
 }

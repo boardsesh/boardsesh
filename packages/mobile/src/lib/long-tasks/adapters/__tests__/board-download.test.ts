@@ -242,7 +242,7 @@ describe('what a row says', () => {
       title: { namespace: 'common', key: 'longTasks.boardDownload', params: { board: 'Garage' } },
       home: { path: '/boards/manage' },
       confirmStop: false,
-      notifyOnDone: 'when-away',
+      notifyOnDone: 'never',
       ...record,
     });
     expect(app.actions()).toBe(actions);

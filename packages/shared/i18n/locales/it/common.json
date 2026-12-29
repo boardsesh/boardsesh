@@ -1697,6 +1697,8 @@
     "findingHolds": "Stiamo cercando le prese sulla tua Spraywall",
     "dataExport": "Stiamo preparando i tuoi dati {{board}}",
     "boardDownload": "Stiamo scaricando {{board}}",
-    "boardDownloadUnnamed": "Stiamo scaricando il tuo pannello"
+    "boardDownloadUnnamed": "Stiamo scaricando il tuo pannello",
+    "boardDownloaded": "Pannello scaricato",
+    "boardDownloadedNamed": "{{board}} è disponibile offline"
   }
 }

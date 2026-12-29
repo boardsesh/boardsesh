@@ -203,8 +203,12 @@ The pill in My boards and the spinner on the switch read the same store and look
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
 
-**Posting and the ending check don't notify through the task.** Both say `notifyOnDone: 'never'`, because the app already has a message for each
-([when a task ends while they are away](#when-a-task-ends-while-they-are-away)). The general one would say it twice.
+**Work on the card doesn't notify through the task.** Posting, the ending check and a board download say
+`notifyOnDone: 'never'`, because each has a message of its own that goes out right before the card ends (`notices` of its
+kind): `posted-video-notice.ts`, `scan-done-notice.ts` and `download-done-notice.ts` in `notifications/`. A general one
+too, and the climber hears it twice. A download only has one when it is done, they asked for it and they are away: a
+failed one is tried again by itself. See
+[when a task ends while they are away](#when-a-task-ends-while-they-are-away).
 
 **`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
 import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
