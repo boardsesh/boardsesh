@@ -17,8 +17,8 @@ export type TaskSummary = {
   /** How many of the climber's own they stopped. No surface warns about these: it was their own tap. */
   readonly stoppedCount: number;
   /**
-   * Those of `needsLookCount` that nobody asked for. The activity sheet shows them. The Home tab must not warn about
-   * them, so it takes them off: `needsLookCount - automaticNeedsLookCount`.
+   * Those of `needsLookCount` that nobody asked for. The activity sheet and the Settings row show them. The Home tab and
+   * Home's row don't (`warningCount`).
    */
   readonly automaticNeedsLookCount: number;
   /** The state that most needs the climber, of the tasks they asked for. Null with none. */

@@ -1688,8 +1688,7 @@
     "percent": "{{percent}}%",
     "signal": "In attesa di segnale",
     "pauseAll": "Sospendi tutto",
-    "stopAll": "Interrompi tutto",
-    "stopDownload": "Interrompi download"
+    "stopAll": "Interrompi tutto"
   },
   "longTasks": {
     "logbookImport": "Stiamo importando il tuo diario {{board}}",

@@ -24,14 +24,15 @@ export type RunningNow = {
   progress: TaskProgress;
 };
 
-/** `lead` is the first task in list order that the climber asked for (`leadTaskId`). */
+/** `lead` is the first task in list order that the climber asked for (`leadTaskId`). `rowOf` is whose row it is. */
 export function describeRunningNow(
   summary: TaskSummary,
   lead: TaskRecord | undefined,
   words: TaskWords,
   t: TFunction,
+  rowOf: typeof homeRow = homeRow,
 ): RunningNow | null {
-  const row = homeRow(summary);
+  const row = rowOf(summary);
   switch (row.kind) {
     case 'hidden':
       return null;

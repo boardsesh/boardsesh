@@ -78,8 +78,9 @@ Views render only: what a row says and which button it has come from pure functi
   waits for the yes. A tap runs the engine's `open` action, else opens `home`; with neither,
   the row does nothing and the sheet stays.
 - **Home and Settings** have a "Running now" row that opens the sheet. Home's hides with nothing the climber asked for.
-  The one in Settings stays for automatic work alone and then says only "Activity", so the sheet can always be reached
-  (`homeRow`, `settingsRow`). Both hide with no task, and with the flag off.
+  The one in Settings stays for automatic work alone, so the sheet can always be reached: it counts what needs a look
+  (`settingsAttentionRow`), and says only "Activity" when nothing does (`settingsRow`). Both hide with no task, and with
+  the flag off.
 - **The Home tab** carries the overall ring. The native iOS bar draws pictures only, so it swaps one image per quarter
   (`assets/task-tab/`, made by `scripts/generate-task-tab-icons.ts`). Bars we draw ourselves show a live ring. A "!"
   wins over progress. A task with `tier.via: 'server'` can run for days, so the tab leaves it out of the ring and of
@@ -88,8 +89,9 @@ Views render only: what a row says and which button it has come from pure functi
   dot is gone.
 - **Screen readers** hear a row's new state or next quarter while the sheet is open, never a plain tick. One success
   haptic plays when work the climber asked for finishes with the app in front.
-- **Automatic work** (`origin: 'automatic'`) is not in the summary: it never counts, warns or draws the tab's ring, and
-  never leads the Home row. In the sheet it comes last in its section.
+- **Automatic work** (`origin: 'automatic'`) never nags: it isn't counted as running or waiting, draws no ring and no "!" on
+  the tab, gives Home no row and never leads one. One that needs a look is in the summary, counted apart
+  (`automaticNeedsLookCount`), and shows in the sheet and in the Settings row. In the sheet it comes last in its section.
 
 A record carries no picture yet, so a row shows a glyph for its kind. No time left is shown.
 
@@ -340,7 +342,8 @@ Each kind has one source of its own on the shared card (`background-work/shared-
 
 `automatic` work never asks for the card and never joins it. `summarizeTasks` leaves it out as well,
 but for one that needs a look: that is counted, whoever started it, and also apart in `automaticNeedsLookCount`. The
-activity sheet shows it. The Home tab takes it off, because a warning there is only about what the climber asked for. An automatic board download says
+activity sheet and the Settings row show it. `warningCount` takes it off for the Home tab and Home's row, because a
+warning there is only about what the climber asked for. An automatic board download says
 "waiting for the server" instead of failed, because the sync tries it again.
 
 **What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started

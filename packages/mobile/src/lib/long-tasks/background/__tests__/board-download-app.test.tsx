@@ -194,7 +194,7 @@ describe('with the flag on', () => {
       title: 'common:longTasks.boardDownload Kilter',
       subtitle: 'backgroundWork.percent 42',
       tapUrl: 'com.boardsesh.app://boards/manage',
-      action: { kind: 'stop', label: 'backgroundWork.stopDownload' },
+      action: { kind: 'stop', label: 'mobile.longTasks.actions.stop.download' },
     });
     await go('background');
     expect(shouldYield(KILTER)).toBe(false);
