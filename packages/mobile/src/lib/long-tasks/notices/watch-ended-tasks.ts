@@ -7,8 +7,8 @@ export type EndedTasksIO = {
   isAway: () => boolean;
   /** What the phone allowed at the last look (`notice-permission.ts`). Never asks for it. */
   hasPermission: () => boolean;
-  /** On the system's card, so its kind tells how it ended itself. */
-  isOnCard: (kind: TaskKind) => boolean;
+  /** Its kind tells how it ended itself: `own-notice.ts`. */
+  hasOwnNotice: (kind: TaskKind) => boolean;
   say: (record: TaskRecord, how: 'success' | 'failure') => void;
   /** What was said about a failure is no longer so. */
   takeBack: (id: string) => void;
@@ -27,7 +27,14 @@ const durationOf = ({ createdAt, startedAt, updatedAt, endedAt }: TaskRecord) =>
  * news. One message per task until it is at work with the climber back in the app, so an engine that tries again by
  * itself says nothing twice. The one exception: it went well after a failure that the phone still shows.
  */
-export function watchEndedTasks({ tasks, isAway, hasPermission, isOnCard, say, takeBack }: EndedTasksIO): () => void {
+export function watchEndedTasks({
+  tasks,
+  isAway,
+  hasPermission,
+  hasOwnNotice,
+  say,
+  takeBack,
+}: EndedTasksIO): () => void {
   const atWork = new Set<string>();
   const said = new Set<string>();
   /** Told as failed, and nothing since that says otherwise. */
@@ -37,7 +44,7 @@ export function watchEndedTasks({ tasks, isAway, hasPermission, isOnCard, say, t
   const decide = (record: TaskRecord) => {
     const { id, kind, state } = record;
     const isFailureUp = failuresUp.has(id);
-    const how = isOnCard(kind)
+    const how = hasOwnNotice(kind)
       ? null
       : shouldNotify({
           record,

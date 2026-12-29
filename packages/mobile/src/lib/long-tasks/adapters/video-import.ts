@@ -1,4 +1,5 @@
-// Importing videos from the phone's library as a long-running task: one row per import (`attempts/import-job.ts`). The
+// Importing videos from the phone's library as a long-running task: one row per import (`attempts/import-job.ts`) that
+// the review started. The import pipeline has another row, for the whole of its run (`import-run.ts`). The
 // engine holds the picked videos themselves, so there is nothing to go on with after a restart and no row is saved
 // (`saved-tasks.ts`). docs/mobile/long-running-tasks.md has the states and the id.
 
@@ -18,6 +19,7 @@ import { currentArchive } from '../../attempts/use-archive';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { oneRow } from './one-row';
 import { openImported } from './open-imported';
+import { jobOfReview } from './run-owned-work';
 import { importFailedWords, importWords } from './video-import-words';
 
 const KIND = 'video-import';
@@ -41,7 +43,8 @@ export type VideoImportIO = {
 
 const theApp = (): VideoImportIO => ({
   tasks: longTasks,
-  job: importJob,
+  // One that a pipeline run started is a step of that run, which has a row of its own (`import-run.ts`).
+  job: () => jobOfReview(importJob()),
   subscribe: subscribeImport,
   onComplete: onImportComplete,
   owner: ({ archive }) => {
@@ -65,15 +68,19 @@ function progressOf({ phase, landed, repeats, total, slots }: ImportJob): Progre
   if (total === 1 && phase === 'importing') {
     return fractions.length > 0 ? { type: 'fraction', fraction: fractions[0] } : { type: 'unknown' };
   }
-  const inTheAir = fractions.reduce((sum, fraction) => sum + fraction, 0);
-  return { type: 'units', done: landed.length + repeats + Math.min(0.99, inTheAir), total, unit: 'videos' };
+  const done = landed.length + repeats + Math.min(0.99, partsInTheAir({ slots }));
+  return { type: 'units', done, total, unit: 'videos' };
 }
+
+/** The parts of the videos on their way, together. */
+export const partsInTheAir = ({ slots }: Pick<ImportJob, 'slots'>) =>
+  slots.filter(isLoading).reduce((sum, { fraction }) => sum + (fraction ?? 0), 0);
 
 /**
  * A step is a thousandth of the file or a megabyte, and not every report of the phone. Megabytes too: Android doesn't
  * always know how long a file is. One that only started came no further.
  */
-const progressMark = ({ landed, repeats, slots }: ImportJob) =>
+export const progressMark = ({ landed, repeats, slots }: ImportJob) =>
   JSON.stringify([
     landed.length,
     repeats,

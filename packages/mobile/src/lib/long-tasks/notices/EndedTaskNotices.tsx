@@ -3,12 +3,12 @@ import { AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTaskWords } from '../../../components/task-progress/task-words';
 import { dismissEndedTaskNotice, maySayNotices, showEndedTaskNotice } from '../../../notifications/ended-task-notice';
-import { cardKinds } from '../background/card-kinds';
 import { isLongTasksOn } from '../long-tasks-flag';
 import { longTasks } from '../registry';
 import { createEndedNotices } from './ended-notices';
 import { followNoticePermission } from './notice-permission';
 import { noticeWords } from './notice-words';
+import { hasOwnNotice } from './own-notice';
 import { watchEndedTasks } from './watch-ended-tasks';
 
 /**
@@ -42,7 +42,7 @@ export function EndedTaskNotices() {
       tasks: longTasks,
       isAway: () => AppState.currentState === 'background',
       hasPermission: permission.isAllowed,
-      isOnCard: cardKinds.has,
+      hasOwnNotice,
       say: notices.tell,
       takeBack: notices.takeBack,
     });
