@@ -285,6 +285,76 @@ Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `vid
 - Set `canPause` only when `resume` really goes on from there.
 - Its engine must stop by itself when `isOnCard()` turns false with the app away. The policy stops no work.
 
+## The native uploader
+
+With `native-video-upload` on, a posted video goes up without JavaScript. The app closed by the system, or killed, no
+longer stops it where the platform allows that, and the next start shows it posted. Code: `lib/video-post/native-upload.ts`
+decides, `modules/background-work/src/part-upload.ts` is the bridge, `ios/PartUploads.swift` and
+`android/.../upload/PartUploads.kt` do the work.
+
+**Who does what.** JavaScript makes the video ready, asks `postClimbVideo` which parts are missing, and hands exactly those
+over with their links. From then on the native side owns all of them: when to send, how often to try, what landed. There
+is no "complete" call to make. The video server puts the file together by itself when the last part lands, and a part that is sent
+twice is answered as taken, so nothing here has to happen exactly once.
+
+**The ledger** is one small file per video on the phone: the account, the video's place, the size of a part, the network it may
+use, when the links stop, the pauses between tries, and per part its state, tag, tries and the kind of its last error.
+
+- It is written next to the old one and then replaces it. iOS: Application Support, readable while the phone is locked, kept out of backups. Android:
+  the folder that no backup takes.
+- A link is a key. It goes from the ledger when its part lands or the upload stops, and the whole ledger goes when the
+  post is done, discarded or its account leaves. `read` never returns one, and no log, event or error has one.
+- `read` answers only for the account in the ledger. `clearAccountFiles` cancels everything at each way an account leaves,
+  an expired session too, and `clearVideosOfOthers` does so for everybody else at each start.
+
+**At every start** JavaScript reads the ledger, asks the server, and hands over what the server misses. The server wins:
+
+| What happened                                        | What the next start does                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| closed after some parts, the phone went on           | nothing is missing: it shows the video posted                           |
+| closed after some parts, the phone stopped too       | hands over the rest                                                     |
+| closed after the last part, before the app heard     | the server has put it together: nothing to send                         |
+| the ledger says a part landed, the server misses it  | that part goes again                                                    |
+| the server has a part the ledger doesn't know        | it counts as landed                                                     |
+| the ledger is gone                                   | starts from what the server has                                         |
+| the links ran out                                    | asks for new ones, sends the rest                                       |
+
+**Links last a day** (`PART_LINK_MS` in the video server) and the app counts ten minutes less. With the app closed nothing
+can ask for new ones, because that takes the climber's account. So an upload that is not done within a day stops, and
+goes on at the next start. The server drops an upload that is not finished a day after it began, and the post then says so and offers Try again.
+
+**Trying again** is one table (`NATIVE_RETRY_AFTER` in `retry-policy.ts`), handed over with the video: 1 second at first, an
+hour in the end, until the links stop. No answer, 408, 425, 429 and 5xx count as passing. Any other 4xx ends it at once, because it would say
+the same again; JavaScript then asks for new links. Coming back to the app starts the count over.
+
+**Mobile data** is what the climber chose. "Wait for Wi-Fi" is a rule the system keeps: `allowsCellularAccess` on iOS,
+an unmetered job on Android. A video over 50 MB that nobody was asked about waits for Wi-Fi while the app is away.
+
+**iPhone.** A background `URLSession` of its own. It only takes whole files, so every part left is cut at once into a file of its own in
+Application Support, not in the caches, which the system may empty while it sends. That takes up to the size of the video, never the last 100 MB of the phone,
+and each file goes when its part lands. All parts are started together, because the system starts requests made in the background when it suits it.
+Nothing is on the lock screen once the app is gone: there is no app to draw it.
+
+**Android.** A job of its own (`UploadJobService`), one per kind of network. On Android 14 and later it is a user-initiated data
+transfer, which starts at once and has no ten-minute limit. JobScheduler and not WorkManager: that would be
+a new dependency for one worker, and the module uses JobScheduler for its other job already. The system takes such a job only with the app on screen; otherwise, and before Android 14, it is an
+ordinary job. Parts are read straight out of the video, two at a time, so there are no part files. The job shows a notification
+of its own in the channel for work in progress, with how far it is. Below Android 14 it shows none.
+
+**What it can't do**
+
+- Swiping Boardsesh away on an iPhone stops the upload. Apple cancels every background transfer and starts nothing until
+  the climber opens the app. It then goes on by itself.
+- Force stop in Android's settings, or Stop in its task manager, does the same. Swiping it away from Recents doesn't.
+- Only the video that is going up has been handed over. The next in line, and one that is still being made ready, need the app.
+
+**The flag** counts from the next launch, like `long-tasks`. A post remembers the way it started (`isSentNatively`) and finishes
+that way, whatever the flag says by then. In a build without the native side JavaScript finishes it. In a browser there is none
+(`native-uploads.web.ts`).
+
+**Tests.** `native-upload.test.ts` has the table above. The ledger, the tries and the links are in `PartUploadsTests.swift` (iOS CI, plain `swiftc`)
+and `PartUploadsTest.kt` (Android CI, JUnit), with a clock and a server of their own.
+
 ## Writing an adapter
 
 Say there is an engine that packs a file. It has one job per id, tells its listeners when something changes, and keeps

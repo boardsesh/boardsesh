@@ -25,6 +25,7 @@ const post = (change: Partial<VideoPost> = {}): VideoPost => ({
   landed: 32 * MB,
   asked: true,
   handedOver: false,
+  isSentNatively: false,
   startedOver: false,
   earlierIds: [],
   mobileData: 'unasked',

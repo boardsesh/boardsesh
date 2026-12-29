@@ -582,7 +582,11 @@ Worker answers with 404.
 screen below adds to it.
 
 - The queue is one saved record per account and one copy of each video, in the app's documents
-  folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
+  folder. It sends one video at a time, in the order they were posted. The upload links are not
+  in that record. Only the native uploader's ledger keeps them, for as long as a part needs one.
+- **With `native-video-upload` on**, new videos go up through the phone's own uploader, also with the app closed. What
+  follows here is then only about getting a video ready, and about posts that started before. See
+  [the native uploader](../mobile/long-running-tasks.md#the-native-uploader).
 - The phone makes the video's id and asks `postClimbVideo` with it. The same request again answers
   which parts arrived, with fresh links. That one request covers a lost answer, an app that was
   closed and links that ran out. The server finishes the upload itself when the last part lands.
@@ -1750,6 +1754,16 @@ On a phone with Android 14 or later, notifications on:
 29. Turn on airplane mode, post a cropped video, press Home. No notification; the row says "Keep Boardsesh open."
 30. Post a cropped video, press Home, turn off Wi-Fi and data while it is made ready. The notification goes.
 31. In Settings › Notifications for Boardsesh, the category reads "Video posts".
+
+With `native-video-upload` on, after two starts of the app:
+
+32. iPhone: post a large video, lock the phone, wait ten minutes. Open Boardsesh: posted.
+33. iPhone: swipe Boardsesh away during an upload. Open it again: the video goes on where it was.
+34. Android 14 or later: swipe Boardsesh away during an upload. The notification stays and counts up. Open it: posted.
+35. Choose Wait for Wi-Fi, swipe Boardsesh away, turn Wi-Fi off. Nothing goes up. Turn it on: on Android it goes on.
+36. Discard a video from its row during an upload. The notification goes, and nothing more goes up.
+37. Sign out during an upload and sign in as somebody else. Nothing of the first video shows or goes up.
+38. Turn the flag off during an upload and start twice. That video still finishes, and the next goes the old way.
 
 ### Picture quality and cost
 
