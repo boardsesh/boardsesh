@@ -89,7 +89,7 @@ async function open() {
     tasks: system.tasks,
     isAway: () => isAway,
     hasPermission: () => true,
-    isOnCard: system.cardKinds.has,
+    hasOwnNotice: system.cardKinds.has,
     say: ({ kind }) => void alsoSaid.push(kind),
     takeBack: () => {},
   });
