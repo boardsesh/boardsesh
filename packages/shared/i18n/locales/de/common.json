@@ -1552,7 +1552,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "Läuft gerade"
+    "channel": "Läuft gerade",
+    "andMore_one": "{{title}} und {{count}} weitere Aufgabe",
+    "andMore_other": "{{title}} und {{count}} weitere Aufgaben",
+    "count": "{{done}} von {{total}}",
+    "percent": "{{percent}} %",
+    "signal": "Wartet auf Netz",
+    "pause": "Pausieren",
+    "stop": "Stoppen"
   },
   "longTasks": {
     "logbookImport": "Dein {{board}}-Routenbuch wird importiert",

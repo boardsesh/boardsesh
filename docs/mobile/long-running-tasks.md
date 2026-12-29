@@ -6,8 +6,8 @@ going. The model is `@boardsesh/long-tasks` ([README](../../packages/shared/long
 the system card, when to notify. The app's half is `packages/mobile/src/lib/long-tasks/`.
 
 Posting videos, the check of how videos end and the work the server does
-([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). No screen reads it yet: that
-comes behind the `long-tasks` flag.
+([jobs on the server](#jobs-on-the-server)) are connected ([the adapters](#the-adapters)). Behind the `long-tasks` flag
+the first two also share [one background policy](#in-the-background). No screen reads the registry yet.
 
 ## What a task record is
 
@@ -104,7 +104,9 @@ is taken over with its id, also when its first video is gone. One that went up l
 | The run says                                       | State                               | Actions                                          |
 | -------------------------------------------------- | ----------------------------------- | ------------------------------------------------ |
 | getting ready, or posting (also between two tries) | running                             | `stop`: takes back every video on its way        |
-| a copy waits for the climber to be back            | paused by the system                | `stop`                                           |
+| a copy waits for the climber to be back            | paused by the system, or [the reason](#what-a-stop-becomes) | `stop`                   |
+| stands still, with the app away and not kept running | [the reason](#what-a-stop-becomes) | `stop`                                          |
+| Pause on the notification (Android)                | paused by the user                  | `resume`, `stop`                                 |
 | asks about mobile data                             | waiting for the climber's answer    | `stop`                                           |
 | waits for Wi-Fi, or for signal                     | waiting for Wi-Fi, or for signal    | `stop`                                           |
 | nothing on its way, some failed                    | failed, with the reason of the post | `retry` when one can be, `clear` (asks first)    |
@@ -199,6 +201,72 @@ account, and its screen asks before it does that.
 The server already says when a logbook is in (`logbook_import_arrived`) and when a photo is through
 (`spray_wall_detection_completed`), so those three say `notifyOnDone: 'never'`. Neither says that one failed, and `never`
 covers that too. Nothing tells about an export, so that one says `when-away`. `server-job-words.ts` has the sentences.
+
+## In the background
+
+With the flag on, `BackgroundPolicy` asks the system to keep the app running for the tasks the climber started, with one
+card for all of them. It is in `packages/mobile/src/lib/long-tasks/background/`. With the flag off none of it runs:
+`KeepPostsRunning` and `KeepScanRunning` do what they did before. Each asks `isLongTasksOn()` once, so a launch has one
+or the other. [Hosted beta](../operations/hosted-beta.md#how-the-phone-keeps-an-upload-going) has what each system offers.
+
+Each kind has one source of its own on the shared card (`background-work/shared-work.ts`) and follows three rules
+(`keep-kind-running.ts`):
+
+1. **Asked in this session.** The card is only asked for with the app in front, after a tap or after coming back from
+   another app. Work that goes on by itself after a relaunch asks for nothing. Closing Control Center is not coming back.
+2. **Held back.** After the system stopped it or said no, not again until the climber has been away and is back.
+3. **Notify, then end.** The card stays until the phone has the message about the work, for three seconds at most.
+   More work that comes in meanwhile keeps the same card.
+
+`automatic` work never asks for the card and never joins it.
+
+**What the card says** comes from the registry (`task-card.ts`, `aggregateCard`): the title of the task that started
+last and how many more there are, "Posting 3 videos and 2 more", then that task's one number, or that it waits for
+signal. A tap leads to its `home`. The bar never goes back when a task joins or leaves. A task that says nothing for a
+minute leaves the bar, not the card. Posting gives the bar a number of its own (`fraction`), because its row stands still
+while a copy is made.
+
+**The button** (Android) is Pause where the task has a `pause`, which means it can go on from there. Otherwise it is Stop,
+and only when the record says nothing is lost (`confirmStop: false`). A task with neither has no button. One tap reaches
+every task on the card, and each does its own. The engine then says what became of it: a stopped check is "stopped" with
+Try again, and paused posts keep what the server has. Posting is paused by letting the upload queue think that the app is
+away (`video-post/posting-pause.ts`). A copy being made is finished. Coming back to the app, or doing something with a
+post, lifts the pause.
+
+### What a stop becomes
+
+`halts.ts` keeps why each kind is no longer kept running, until the climber is back. An adapter reads it for a task that
+stands still because of it. In front the work goes on, so the row says running.
+
+| `onExpired` says | The task is        | Where                                                                 |
+| ---------------- | ------------------ | --------------------------------------------------------------------- |
+| `system`         | paused by system   | every stop on an iPhone, also Cancel in its card; other stops on Android |
+| `heat`           | paused by heat     | Android                                                               |
+| `network`        | waiting for signal | Android                                                               |
+| `user`           | paused by user     | Android, when it says that the climber did it                         |
+
+A task that never had the card, or was told no, is paused by the system once the climber leaves. From `onExpiring` on
+nothing counts as kept running, though `onExpired` can be half a second later (`isOnCard` in `share-work.ts`).
+
+### Two rules for work on the phone itself
+
+Work that sends nothing, such as unpacking a catalogue, runs under its own kind of service on Android:
+
+- **Say something every few minutes, also when nothing changed.** Android stops local work that is silent for ten. The
+  policy sends an `update` every 60 seconds (`CARD_HEARTBEAT_MS`) while the kind is on the card, and stops with it. That
+  is a tenth of what Android allows, and also the time after which a silent task leaves the bar.
+- **Call `end()` after a no.** The card can run for others while this one was refused. The policy does this.
+
+### Adding a kind
+
+Write a `BackgroundKind` (`types.ts`) and add it in `BackgroundPolicy.tsx`. `video-post-kind.ts` and
+`ending-scan-kind.ts` are the two there are.
+
+- Give it a source of its own: `sharedWork.source('<kind>')`.
+- Leave `asked` out only when nothing but a tap ever starts the work.
+- Say `keeps-going` in the record only while `isOnCard()` or `isBeginning()` is true, and look again on `onCardChange`.
+- Set `canPause` only when `resume` really goes on from there.
+- Its engine must stop by itself when `isOnCard()` turns false with the app away. The policy stops no work.
 
 ## Writing an adapter
 

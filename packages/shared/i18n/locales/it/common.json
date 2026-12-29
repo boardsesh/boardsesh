@@ -1552,7 +1552,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "In corso"
+    "channel": "In corso",
+    "andMore_one": "{{title}} e {{count}} altra attività",
+    "andMore_other": "{{title}} e altre {{count}} attività",
+    "count": "{{done}} di {{total}}",
+    "percent": "{{percent}}%",
+    "signal": "In attesa di segnale",
+    "pause": "Pausa",
+    "stop": "Interrompi"
   },
   "longTasks": {
     "logbookImport": "Stiamo importando il tuo diario {{board}}",

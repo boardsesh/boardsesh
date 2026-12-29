@@ -1552,7 +1552,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "En cours"
+    "channel": "En cours",
+    "andMore_one": "{{title}} et {{count}} autre",
+    "andMore_other": "{{title}} et {{count}} autres",
+    "count": "{{done}} sur {{total}}",
+    "percent": "{{percent}} %",
+    "signal": "En attente de réseau",
+    "pause": "Pause",
+    "stop": "Arrêter"
   },
   "longTasks": {
     "logbookImport": "Importation du carnet {{board}}",

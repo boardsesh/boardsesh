@@ -1552,7 +1552,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "In progress"
+    "channel": "In progress",
+    "andMore_one": "{{title}} and {{count}} more",
+    "andMore_other": "{{title}} and {{count}} more",
+    "count": "{{done}} of {{total}}",
+    "percent": "{{percent}}%",
+    "signal": "Waiting for signal",
+    "pause": "Pause",
+    "stop": "Stop"
   },
   "longTasks": {
     "logbookImport": "Importing your {{board}} logbook",

@@ -1524,7 +1524,14 @@
     }
   },
   "backgroundWork": {
-    "channel": "进行中"
+    "channel": "进行中",
+    "andMore_one": "{{title}}，另有 {{count}} 项",
+    "andMore_other": "{{title}}，另有 {{count}} 项",
+    "count": "{{done}}/{{total}}",
+    "percent": "{{percent}}%",
+    "signal": "正在等待网络",
+    "pause": "暂停",
+    "stop": "停止"
   },
   "longTasks": {
     "logbookImport": "正在导入你的 {{board}} 攀爬记录",

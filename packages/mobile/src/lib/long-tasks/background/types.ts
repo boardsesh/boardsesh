@@ -1,0 +1,45 @@
+import type { TaskKind, TaskRecord, Words } from '@boardsesh/long-tasks';
+import type { TFunction } from 'i18next';
+import type { Transfer, WorkHandle } from '../../background-work/share-work';
+
+type Subscribe = (listener: () => void) => () => void;
+
+/** A message about work that ended. Settles once the phone has it. */
+export type Message = () => void | Promise<void>;
+
+/** One kind of task that may keep the app running, with a place of its own on the shared card. */
+export type BackgroundKind = {
+  readonly kind: TaskKind;
+  readonly work: Pick<WorkHandle, 'isAvailable' | 'begin' | 'update' | 'end' | 'onExpired' | 'onAction'>;
+  /** Null for words of another kind, or of an older version. */
+  readonly words: (t: TFunction<'video'>, words: Words) => string | null;
+  /**
+   * Hears when the climber asked for this work. Leave it out only when nothing but a tap ever starts it. With it, work
+   * that goes on by itself after a relaunch never asks for the card.
+   */
+  readonly asked?: Subscribe;
+  /** Whether it comes further without the climber. Left out: what the state says (`movesByItself`). */
+  readonly isMoving?: (record: TaskRecord) => boolean;
+  /** How far it is for the card, where the row can't say it: a card that stands still may be ended by iOS. */
+  readonly fraction?: () => number;
+  /** Hears what `fraction` and `isMoving` read, where the record doesn't change with it. */
+  readonly changes?: readonly Subscribe[];
+  /** What is sent, for Android. */
+  readonly transfer?: () => Transfer;
+  /** Before each request to the system. */
+  readonly onBegin?: () => void;
+  /** Whether it went well, once nothing moves any more. Left out: every task that was on the card is done. */
+  readonly hasSucceeded?: () => boolean;
+  /** Hands over what to tell a climber who is away. The card stays until the phone has it. */
+  readonly notices?: (say: (message: Message) => void) => () => void;
+  /** The climber is back in the app, or another one signed in. */
+  readonly onReturn?: () => void;
+};
+
+export type AppInFront = {
+  /** On the screen, with nothing of the phone's own over it: the only place a request may come from. */
+  readonly isFront: () => boolean;
+  /** In another app or locked. */
+  readonly isAway: () => boolean;
+  readonly subscribe: Subscribe;
+};

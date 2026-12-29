@@ -1,4 +1,4 @@
-import type { Tier } from '@boardsesh/long-tasks';
+import type { TaskState, Tier } from '@boardsesh/long-tasks';
 import { describe, expect, it, vi } from 'vitest';
 import type { PostStatus } from '../../../video-post/post-queue';
 import type { PostView } from '../../../video-post/post-views';
@@ -13,6 +13,7 @@ vi.mock('../../../video-post/use-video-posts', () => ({ videoPostActions: {} }))
 vi.mock('../../../video-post/video-posts', () => ({ postViews: {}, videoPosts: {} }));
 
 import { connectVideoPosts } from '../video-post';
+import type { PostingPhone } from '../video-post-record';
 
 const post = (id: string, status: PostStatus, percent = 0): PostView =>
   ({ id, status, percent, climb: { name: 'Slab day' } }) as unknown as PostView;
@@ -42,9 +43,11 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     };
   };
   const all = () => views;
-  const phone = { isKeptRunning: true, cutGoesOn: false, cutWaits: false, cutDone: 0, isIos: true };
+  const going: Pick<PostingPhone, 'halt' | 'canPause' | 'isPaused'> = { halt: null, canPause: false, isPaused: false };
+  const phone = { isKeptRunning: true, cutGoesOn: false, cutWaits: false, cutDone: 0, isIos: true, ...going };
   const tryAgain = vi.fn();
   const discard = vi.fn();
+  const pause = { start: vi.fn(), lift: vi.fn() };
   const clock = { at: NOW };
   const io = {
     owner: () => owner,
@@ -53,6 +56,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     phone: () => phone,
     subscribe: [subscribe],
     actions: { tryAgain, discard },
+    pause,
     now: () => clock.at,
   };
   const say = async (next: readonly PostView[], nextOwner = owner) => {
@@ -61,7 +65,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     listeners.forEach((listener) => listener());
     await Promise.resolve();
   };
-  return { io, clock, phone, say, tryAgain, discard, listeners };
+  return { io, clock, phone, say, tryAgain, discard, pause, listeners };
 }
 
 async function connected(views: readonly PostView[], phone: Partial<ReturnType<typeof fakeEngine>['phone']> = {}) {
@@ -148,6 +152,34 @@ describe('what they are posting as a task', () => {
     const up = [post('a', UPLOADING, 5)];
     expect((await connected(up, { isIos: false })).only()?.tier).toEqual({ is: 'keeps-going', via: 'system-transfer' });
     expect((await connected(up, { isKeptRunning: false })).only()?.tier).toEqual(OPEN);
+  });
+
+  it.each<[PostingPhone['halt'], TaskState]>([
+    ['system', { is: 'paused', by: 'system' }],
+    ['heat', { is: 'paused', by: 'heat' }],
+    ['user', { is: 'paused', by: 'user' }],
+    ['network', { is: 'waiting', reason: 'signal' }],
+    [null, { is: 'running' }],
+  ])('says why it stands still once the app is not kept running: %s', async (halt, state) => {
+    const waiting = [post('a', { kind: 'paused' }, 40), post('b', { kind: 'queued' })];
+    expect((await connected(waiting, { halt })).only()?.state).toEqual(state);
+    // iOS sends what it has on its own.
+    expect((await connected([post('a', UPLOADING, 40)], { halt })).only()?.state).toEqual({ is: 'running' });
+  });
+
+  it('can be paused where that is real, and goes on from there', async () => {
+    const { tasks, only, say, phone, pause, discard } = await connected([post('a', UPLOADING, 40)], { canPause: true });
+    expect(only()?.canPause).toBe(true);
+    expect(tasks.actionNames('video-post:a')).toBe('stop,pause');
+    tasks.actions('video-post:a').pause?.();
+    expect(pause.start).toHaveBeenCalledOnce();
+    phone.isPaused = true;
+    await say([post('a', { kind: 'paused' }, 40)]);
+    expect(only()?.state).toEqual({ is: 'paused', by: 'user' });
+    expect(tasks.actionNames('video-post:a')).toBe('stop,resume');
+    tasks.actions('video-post:a').resume?.();
+    expect(pause.lift).toHaveBeenCalledOnce();
+    expect(discard).not.toHaveBeenCalled();
   });
 
   it('counts videos with a part of the one that goes up, and a part alone for one video', async () => {
