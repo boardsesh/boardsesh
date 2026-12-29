@@ -26,7 +26,7 @@ const waitMs = 5000;
 export const worthSaying = 2;
 
 /** Every video of a list, on its way into the queue. */
-type Gathering = { mayUseData: boolean; leaving: AbortController; letGo: () => void };
+type Gathering = { ids: readonly string[]; mayUseData: boolean; leaving: AbortController; letGo: () => void };
 
 /** The queue of one account, and which of its videos the phone says are only in iCloud. */
 export class CloudDownloads {
@@ -119,7 +119,7 @@ export class CloudDownloads {
     this.listen();
     const { items } = this.queue.current();
     const known = ids.filter((id) => this.inCloud.has(id) || items.get(id)?.state === 'failed');
-    const gathering = { mayUseData, leaving: new AbortController(), letGo: this.queue.keepOpen() };
+    const gathering = { ids, mayUseData, leaving: new AbortController(), letGo: this.queue.keepOpen() };
     this.gatherings.set(scope, gathering);
     this.add(known, { mayUseData });
     this.changed();
@@ -169,10 +169,15 @@ export class CloudDownloads {
     this.cancel(...ids.filter((id) => isUnsettled(items.get(id))));
   }
 
-  /** Everything on its way, whichever list or page asked for it. What is in or failed stays as it is. */
-  stopAll() {
-    [...this.gatherings.keys()].forEach((scope) => this.stopGathering(scope));
-    this.cancel(...[...this.queue.current().items].flatMap(([id, item]) => (isUnsettled(item) ? [id] : [])));
+  /**
+   * Everything on its way, whichever list or page asked for it. What is in or failed stays as it is. So does the work
+   * for `kept`: those videos, and every search that is only about them.
+   */
+  stopAll(kept: ReadonlySet<string> = new Set()) {
+    const others = [...this.gatherings].filter(([, { ids }]) => ids.some((id) => !kept.has(id)));
+    others.forEach(([scope]) => this.stopGathering(scope));
+    const { items } = this.queue.current();
+    this.cancel(...[...items].flatMap(([id, item]) => (isUnsettled(item) && !kept.has(id) ? [id] : [])));
   }
 
   /** They said yes to mobile data for this batch, also for those of it that are still being looked for. */

@@ -2,7 +2,9 @@ import type { TaskRecord } from '@boardsesh/long-tasks';
 import type { LongTasks, RowActions } from '../registry';
 import { taskTimes } from './task-times';
 
-type Facts = Omit<TaskRecord, 'createdAt' | 'startedAt' | 'updatedAt' | 'endedAt'>;
+/** `createdAt` only from an engine that knows it. */
+type Facts = Omit<TaskRecord, 'createdAt' | 'startedAt' | 'updatedAt' | 'endedAt'> &
+  Partial<Pick<TaskRecord, 'createdAt'>>;
 type Row = { record: TaskRecord; actions: RowActions; mark: string };
 
 /**
@@ -40,7 +42,7 @@ export function oneRow(tasks: LongTasks, now: () => number) {
       }
       const mark = JSON.stringify([facts.state, progressMark]);
       const times = taskTimes(row?.record, facts.state, now(), mark !== row?.mark);
-      row = { record: { ...facts, ...times }, actions, mark };
+      row = { record: { ...facts, ...times, createdAt: facts.createdAt ?? times.createdAt }, actions, mark };
       show();
     },
     drop,

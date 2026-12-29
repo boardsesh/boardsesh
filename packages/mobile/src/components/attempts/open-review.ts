@@ -5,6 +5,13 @@ import { hasFailed, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 
+/**
+ * The step of an import (`lib/attempts/import-pipeline/`) to open at: `working` while it runs, `check` when videos need a
+ * look or a question is open, `done` when it is over.
+ */
+export const importSteps = ['working', 'check', 'done'] as const;
+export type ImportStep = (typeof importSteps)[number];
+
 // In-memory launch intent. Neither deep links nor restored routes should open Photos.
 export type ReviewIntent = {
   archive: Archive;
@@ -13,6 +20,8 @@ export type ReviewIntent = {
   /** Where it was opened from, for the count of imports started. */
   surface: VideoImportSurface;
   session?: ReviewSession;
+  /** For the import's own screens. The review of today has no steps and doesn't read it. */
+  step?: ImportStep;
 };
 let pending: ReviewIntent | null = null;
 export function openReview(
@@ -20,18 +29,22 @@ export function openReview(
   mode: ReviewIntent['mode'],
   surface: VideoImportSurface,
   session?: ReviewSession,
+  step?: ImportStep,
 ) {
   if (archive.current() && pending?.archive !== archive) {
-    pending = { archive, mode, surface, session };
+    pending = { archive, mode, surface, session, step };
     router.push('/review-videos');
   }
 }
-/** Opens the review, or goes back to the one that is open under other screens: there is only ever one. */
-export function showReview(archive: Archive, isOpen: boolean) {
+/**
+ * Opens the review, or goes back to the one that is open under other screens: there is only ever one. One that is open
+ * has read its intent already, so it hears the step as its route's `step` parameter.
+ */
+export function showReview(archive: Archive, isOpen: boolean, step?: ImportStep) {
   if (isOpen) {
-    router.dismissTo('/review-videos');
+    router.dismissTo(step ? { pathname: '/review-videos', params: { step } } : '/review-videos');
   } else {
-    openReview(archive, 'resume', 'library');
+    openReview(archive, 'resume', 'library', undefined, step);
   }
 }
 export const reviewIntent = () => pending;

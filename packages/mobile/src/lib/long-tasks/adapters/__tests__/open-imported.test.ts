@@ -47,6 +47,16 @@ it('opens Your videos once they are all sorted: an empty review would open Photo
   expect(showReview).not.toHaveBeenCalled();
 });
 
+it('says which step of an import to open, unless nothing is left to show there', async () => {
+  app.archive = library(2);
+  await openImported('check');
+  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'check');
+  app.archive = library(0);
+  await openImported('done');
+  expect(showReview).toHaveBeenCalledOnce();
+  expect(openAllVideos).toHaveBeenCalledWith('alex');
+});
+
 it('opens nothing for somebody who signed out', async () => {
   app.archive = library(2, false);
   await openImported();
