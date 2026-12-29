@@ -29,6 +29,7 @@ const phone = vi.hoisted(() => ({
   album: { changed: vi.fn(), sync: vi.fn() },
   send: vi.fn(),
   awake: vi.fn(),
+  isLongTasksOn: false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: phone.awake }));
 vi.mock('../../../providers/auth-provider', () => ({
@@ -52,6 +53,7 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('../../video-compare/can-compare', () => ({ canCompareVideos: true }));
+vi.mock('../../long-tasks/long-tasks-flag', () => ({ isLongTasksOn: () => phone.isLongTasksOn }));
 vi.mock('../archive', () => ({ openArchive: phone.open }));
 vi.mock('../fill-names', () => ({ fillNames: phone.fill }));
 vi.mock('../follow-posts', () => ({ followPosts: phone.follow, rememberPosts: phone.remember }));
@@ -67,6 +69,7 @@ vi.mock('@react-native-community/netinfo', () => ({
 }));
 
 beforeEach(() => {
+  phone.isLongTasksOn = false;
   vi.resetAllMocks();
   phone.wake.mockResolvedValue(undefined);
   phone.album.sync.mockResolvedValue(undefined);
@@ -128,6 +131,13 @@ describe('archive account and cloud lifetimes', () => {
     expect(asked.map(({ release }) => release.mock.calls.length)).toEqual([1, 1]);
     downloads.add(['d']);
     expect([asked.length, downloads.queue.current().items.size]).toEqual([2, 0]);
+  });
+
+  it('leaves the screen to the policy of every long task with the flag on', async () => {
+    phone.isLongTasksOn = true;
+    render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    expect(phone.awake).not.toHaveBeenCalled();
   });
 
   it('remembers what the queue sends even when the library does not open', async () => {
