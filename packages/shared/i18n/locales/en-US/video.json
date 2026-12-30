@@ -1429,7 +1429,17 @@
       "remove": "Remove it from this list"
     },
     "showVideo": "Show video {{index}} of {{total}}",
-    "reading": "Reading your logbook…"
+    "reading": "Reading your logbook…",
+    "options": "Video options",
+    "remove": "Remove video",
+    "adjustSplit": "Adjust split",
+    "last": {
+      "line": "Last answer: {{answer}}",
+      "skipped": "Skipped",
+      "undo": "Undo last answer"
+    },
+    "trimmed": "Trimmed · {{time}}",
+    "undoTrim": "Undo trim"
   },
   "wizard": {
     "pick": {
@@ -1495,7 +1505,11 @@
       "undoKeep": "Keep them filed",
       "undoOne": "Undo {{name}}, {{time}}",
       "undone_one": "{{count}} video taken back. It needs a look.",
-      "undone_other": "{{count}} videos taken back. They need a look."
+      "undone_other": "{{count}} videos taken back. They need a look.",
+      "undoTrimOne": "Undo trim of {{name}}, {{time}}",
+      "untrimmed": "The whole video is back.",
+      "instagram_one": "Review {{count}} send for Instagram",
+      "instagram_other": "Review {{count}} sends for Instagram"
     },
     "refused": {
       "title_one": "{{count}} video stays where it is",

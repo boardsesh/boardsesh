@@ -50,9 +50,11 @@ import { DoneView } from '../DoneView';
 
 const spies = {
   onUndo: vi.fn(),
+  onUndoTrim: vi.fn(),
   onUndoAll: vi.fn(),
   onPost: vi.fn(),
   onLog: vi.fn(),
+  onShare: vi.fn(),
   onCheck: vi.fn(),
   onSaveReady: vi.fn(),
   onSeeAll: vi.fn(),
@@ -66,12 +68,14 @@ const nothing = {
   covers: [],
   toPost: 0,
   toLog: 0,
+  toShare: 0,
   leftToCheck: 0,
   readyCount: 0,
   takingSpace: 0,
   missed: 0,
   onRetry: null,
   notice: null,
+  last: null,
   isUndoing: false,
   renderGrade: () => null,
   ...spies,
@@ -90,6 +94,21 @@ it('offers only what there is to do', () => {
   fireEvent.click(screen.getByTestId('done-log'));
   expect(spies.onLog).toHaveBeenCalledOnce();
   expect(spies.onPost).not.toHaveBeenCalled();
+});
+
+it('has the way to Instagram only when there are sends', () => {
+  render(<DoneView {...nothing} saved={3} toShare={2} />);
+  expect(buttons()).toEqual(['done-instagram', 'done-see']);
+  fireEvent.click(screen.getByText('wizard.done.instagram 2'));
+  expect(spies.onShare).toHaveBeenCalledOnce();
+});
+
+it('takes the answer back that led here', () => {
+  const onUndo = vi.fn();
+  render(<DoneView {...nothing} saved={3} last={{ line: 'Last answer: Moonage', onUndo }} />);
+  expect(screen.getByText('Last answer: Moonage')).toBeTruthy();
+  fireEvent.click(screen.getByText('bulk.undo'));
+  expect(onUndo).toHaveBeenCalledOnce();
 });
 
 it('never leaves out that some did not come in', () => {

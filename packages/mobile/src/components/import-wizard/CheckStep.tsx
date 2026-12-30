@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { canSplit } from '../../lib/attempts/can-split';
 import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
 import type { CheckAnswer, CheckVideo } from '../../lib/attempts/check-questions/types';
 import { isGoneCard, type WizardCard } from '../../lib/attempts/import-wizard/check-pass';
@@ -13,9 +14,13 @@ import { reviewStill } from '../attempts/review-still';
 import type { ListedAnswer } from './AnswerList';
 import { CheckPlayer } from './CheckPlayer';
 import { CheckView, type CheckChoice } from './CheckView';
+import { formatClock } from '../video-compare/format-clock';
 import { ClimbAnswerRow } from './ClimbAnswerRow';
+import { useCardTrim } from './use-card-trim';
 import type { Check } from './use-check';
 import { useCheckText } from './use-check-text';
+import { useLastAnswer } from './use-last-answer';
+import { useAskRemove } from './use-remove-video';
 import { VideoStrip } from './VideoStrip';
 
 type Props = {
@@ -52,6 +57,13 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
   const latest = useRef(check);
   latest.current = check;
   const answer = useCallback((id: string) => latest.current.answer(id), []);
+  const last = useLastAnswer(check.last);
+  const trim = useCardTrim(archive, clip, {
+    hasSeveralTries: !!check.context.turns?.get(shown)?.breaks.length,
+    // One that is about to be split is cut there.
+    hasLine: !isGoneCard(card) && card.type !== 'split-video',
+  });
+  const askRemove = useAskRemove(archive);
   const clips = useRef(videos);
   clips.current = videos;
   const renderStill = useCallback(
@@ -94,6 +106,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
     filed,
     needLook: check.needLook,
     notice: check.error ?? notice,
+    last,
     onAnswer: answer,
     onSkip: check.skip,
     onClose,
@@ -106,13 +119,38 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
         question={t('check.gone.question')}
         row={
           <InsetGroupedList separatorInset="gutter">
-            <InsetGroupedActionRow label={t('check.gone.remove')} onPress={check.remove} destructive />
+            <InsetGroupedActionRow
+              label={t('check.gone.remove')}
+              onPress={() => check.remove(videoIds[0])}
+              destructive
+            />
           </InsetGroupedList>
         }
       />
     );
   }
   const question = textOf(card.question);
+  const remove = async (removed: NonNullable<typeof clip>) => {
+    if (await askRemove(removed)) {
+      latest.current.remove(removed.id);
+    }
+  };
+  const ofVideo = {
+    strip,
+    question,
+    menu: clip && {
+      id: clip.id,
+      onSplit: canSplit(clip) ? () => latest.current.adjustSplit(clip.id) : null,
+      onRemove: () => void remove(clip),
+    },
+    trimmed: trim && {
+      time: formatClock(trim.lengthMs / 1000),
+      onUndo: () => {
+        check.counts.current.untrimmed += 1;
+        trim.undo();
+      },
+    },
+  };
   const player = clip ? (
     <CheckPlayer
       key={clip.id}
@@ -124,15 +162,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
     />
   ) : null;
   if (card.answers.some(({ climb }) => climb) || card.type === 'which-climb') {
-    return (
-      <CheckView
-        {...frame}
-        player={player}
-        strip={strip}
-        question={question}
-        climbs={{ answers: listed, renderAnswer }}
-      />
-    );
+    return <CheckView {...frame} {...ofVideo} player={player} climbs={{ answers: listed, renderAnswer }} />;
   }
   const choices = card.answers.map(({ id, label, suggestedBy }): CheckChoice => ({
     id,
@@ -142,9 +172,8 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
   return (
     <CheckView
       {...frame}
+      {...ofVideo}
       player={player}
-      strip={strip}
-      question={question}
       about={
         project && clip ? <ClimbHeading project={project} detail={join(angleOf(project), whenOf(clip))} /> : undefined
       }

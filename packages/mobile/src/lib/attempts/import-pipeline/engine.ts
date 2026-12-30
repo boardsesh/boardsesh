@@ -46,6 +46,8 @@ export function createImportPipeline(ports: PipelinePorts) {
    */
   let behind: RunRecord | null = null;
   let isListening = false;
+  /** What the journal of this account said about a Stop. A stopped run is not taken up again, so nothing else tells. */
+  let left: { archive: Archive; stopped: string | null } | null = null;
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
   let isClaiming = false;
@@ -269,6 +271,8 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
     const stored = await new RunJournal(archive).read();
+    left = { archive, stopped: stored?.phase === 'stopped' ? stored.id : null };
+    tellListeners(listeners);
     if (!stored || !canResume(stored, Date.now())) {
       if (stored?.preset) {
         // It is over, and the app can have ended before the climb was on everything that came in.
@@ -448,6 +452,18 @@ export function createImportPipeline(ports: PipelinePorts) {
         void catchUp(live, ports);
       }
     },
+    /**
+     * An answer about these is being taken back, so none of them is filed by it any more. `setPass` comes after that, and
+     * has the run look at them anew.
+     */
+    unsettle: (ids: ReadonlySet<string>) => {
+      const match = live?.now.match;
+      if (live && match) {
+        const sure = new Set([...match.sure].filter((id) => !ids.has(id)));
+        const back = [...match.sure].filter((id) => ids.has(id));
+        live.show({ match: { ...match, sure, needLook: new Set([...match.needLook, ...back]) } });
+      }
+    },
     start,
     stop,
     resume,
@@ -457,6 +473,16 @@ export function createImportPipeline(ports: PipelinePorts) {
     /** The climber looks at this video now, so the check reads it after the others. */
     opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
+    /**
+     * The last import, when the climber stopped it, also before a restart. Null when it was not, and undefined until the
+     * journal of this account was read.
+     */
+    stoppedRun: (): string | null | undefined => {
+      if (live?.archive.current()) {
+        return live.now.phase === 'stopped' ? live.now.id : null;
+      }
+      return left?.archive.current() ? left.stopped : undefined;
+    },
     checkHold,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

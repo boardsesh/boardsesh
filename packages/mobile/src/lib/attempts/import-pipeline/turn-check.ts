@@ -34,6 +34,8 @@ export class TurnCheck {
   private reading: Promise<void> | null = null;
   private readonly stops = new VisionStops();
   private readonly over = new AbortController();
+  /** Of the video that is being read. */
+  private look: AbortController | null = null;
 
   constructor(
     private readonly archive: Archive,
@@ -103,9 +105,16 @@ export class TurnCheck {
       if (!clip) {
         break;
       }
-      const scan = await this.phone.read(this.archive, clip, signal, LONGEST_MS).catch(() => undefined);
+      const look = new AbortController();
+      this.look = look;
+      const scan = await this.phone.read(this.archive, clip, look.signal, LONGEST_MS).catch(() => undefined);
+      this.look = null;
       if (signal.aborted || !this.archive.current()) {
         break;
+      }
+      if (look.signal.aborted) {
+        // Interrupted. It is read again from the start once there is room.
+        continue;
       }
       const isHot = scan?.breaks === 'cooling';
       if (isHot || scan?.issue === 'interrupted') {
@@ -138,7 +147,13 @@ export class TurnCheck {
       } else if (isPhoneNeeded()) {
         await this.until(subscribePhoneNeeded);
       } else {
-        return !(await this.app.isLowPower().catch(() => false)) && !this.over.signal.aborted;
+        if (await this.app.isLowPower().catch(() => false)) {
+          return false;
+        }
+        // They can have left while the phone answered, and there was no read to interrupt yet.
+        if (this.app.isInFront() && !isPhoneNeeded()) {
+          return !this.over.signal.aborted;
+        }
       }
     }
     return false;
@@ -162,8 +177,14 @@ export class TurnCheck {
     });
   }
 
+  /** Stops the read that is on its way and keeps nothing of it. The next one waits until the app has room again. */
+  interrupt() {
+    this.look?.abort();
+  }
+
   close() {
     this.letGo();
     this.over.abort();
+    this.interrupt();
   }
 }

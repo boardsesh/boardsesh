@@ -1,5 +1,6 @@
 import type { Archive } from '../archive';
 import { notifyArchive } from '../changes';
+import { undoFiledTrim } from './filed-trims';
 import { listFiled, undoFiling, type FiledVideo, type UndoRefusal, type UndoResult } from './filings';
 
 export type UndoneAll = { undone: string[]; refused: { id: string; reason: UndoRefusal }[] };
@@ -44,6 +45,11 @@ export function createUndo({ library, isPosting, onUndone }: Undoing) {
       }
       const [refused] = (await takeBack(archive, [videoId])).refused;
       return refused ? { isUndone: false, reason: refused.reason } : { isUndone: true };
+    },
+    /** All of a video again that was filed with a cut. It stays on its climb. */
+    undoTrim: async (videoId: string): Promise<UndoResult> => {
+      const archive = library();
+      return archive ? undoFiledTrim(archive, videoId, isPosting) : { isUndone: false, reason: 'not-filed' };
     },
     /** Everything in `filedForYou`. One that can't be taken back doesn't hold up the others. */
     undoAll: async (): Promise<UndoneAll> => {
