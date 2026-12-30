@@ -56,7 +56,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
-| `boardWeek` | This week on your board | Not built yet | shown |
+| `boardWeek` | This week on your board | Trending and New climbs on your board, with why each is there (`HomeBoardWeekSection`); see below | shown |
 | `gym` | At your gym | Not built yet | shown |
 | `projects` | Your projects | Climbs with logged attempts and no send (`HomeProjectsSection`) | shown |
 | `climbLater` | Climb later | The three climbs saved last that the climber has not sent (`HomeClimbLaterSection`); see below | shown |
@@ -128,6 +128,19 @@ After a start the card waits until it is known whether the last launch left an i
 
 Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
+### This week on your board
+
+`HomeBoardWeekSection` (#8257), right after This week, titled with the home board's type ("This week on your Kilter"). The lists are the server's ([trending](../../data/trending.md#the-lists)).
+
+- One request, `weekOnBoard`, with the board's uuid, size and angle, three climbs a list. It is never part of a batch, so a server that does not know it costs Home only this section.
+- Nothing is asked for while the section is hidden, signed out, with no board, while the board is worked out or can't be read, or on a spray wall. Nothing is drawn while it loads, when the request fails, or with both lists empty. One empty list leaves the other. Trending is empty on every board until the nightly job is on.
+- Each row is the climb's art on the home board, its name, a tag (Your project, In your range, A step up, At your best), then the grade and why it is there: climbers (our logs) or ascents (every app), as `countKind` says. Trending counts over the list's 7 or 28 days and gives the usual; New counts everything since the climb was set. Up to three followed climbers are named.
+- The grade is the one at the climb's most climbed angle, and says so when that is not the board's angle. A tap opens the climb in the play drawer on the home board at its angle.
+- **See all** pushes the Discover smart list (`RECOMMENDED_TRENDING`, `RECOMMENDED_FRESH`) `withAnchor`, with `boardUuid`, `sizeId` and `angle`, so it is the same board's list.
+- Pull to refresh asks again, and so does a logged send, which takes its climb off.
+
+Taps send `Home Section Tapped` with `section: 'boardWeek'`, `target: 'trendingClimb' | 'newClimb' | 'trendingAll' | 'newAll'`.
+
 ### Climb later
 
 `HomeClimbLaterSection` (#6002), on by default right after Back to your projects: the three climbs saved last that are not sent yet, on any board. What the list holds and what counts as sent is in [Climb later](../../product/climb-later.md).
@@ -160,7 +173,7 @@ Rules that hold in every layout:
 - Jump back in always offers Start, so neither the crew row (`showStartPrompt={false}` → `planLiveRail`) nor the Session card does.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed or the crew row does. Without either, the chrome shows a plain "Home" title. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
+- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects, `weekOnBoard` for This week on your board. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 #### Quick tiles
@@ -217,6 +230,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
 | Your crew now | `followedLiveSessions`                           | The rail's existing offline row                                                          |
 | New beta for your projects | `climbVideoCounts` (network) | Nothing drawn, no request |
+| This week on your board | `weekOnBoard` (network) | The last answer of this launch, else nothing drawn |
 | Fresh beta   | `recentBetaLinks` and `climbVideoFeed` (network) | A "No signal" or "Offline mode is on" row, no request; server trouble shows Retry        |
 | Feed         | `crewFeed` / `sessionGroupedFeed`                | The existing `OfflineState` placard                                                      |
 

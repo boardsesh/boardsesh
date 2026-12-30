@@ -1,0 +1,73 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createInstance, type TFunction } from 'i18next';
+import feed from '../../../../../shared/i18n/locales/en-US/feed.json';
+import { boardWeekReasonLines, boardWeekTagLabel } from '../board-week/board-week-reason';
+import { weekRow } from './board-week-fixture';
+
+let t: TFunction<'feed'>;
+beforeAll(async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: 'en-US', ns: 'feed', defaultNS: 'feed', resources: { 'en-US': { feed } } });
+  t = i18n.getFixedT('en-US', 'feed');
+});
+
+type Reason = Parameters<typeof boardWeekReasonLines>[1];
+const lines = (reason: Partial<Reason>, step: Parameters<typeof boardWeekReasonLines>[2] = 'WEEK_AT_LEVEL') =>
+  boardWeekReasonLines('V5', weekRow('a', reason).reason, step, t);
+
+describe('why a climb is on the list', () => {
+  it.each([
+    ['CLIMBERS', 'WEEK_AT_LEVEL', 'V5 · 9 climbers this week · usually 2'],
+    ['ASCENTS', 'WEEK_AT_LEVEL', 'V5 · 9 ascents this week · usually 2'],
+    ['CLIMBERS', 'MONTH_AT_LEVEL', 'V5 · 9 climbers this month · usually 2'],
+    ['ASCENTS', 'MONTH_ALL_GRADES', 'V5 · 9 ascents this month · usually 2'],
+  ] as const)('says what Trending counted: %s, %s', (countKind, step, expected) => {
+    expect(lines({ countKind }, step)).toEqual([expected]);
+  });
+
+  it('counts one in the singular and leaves out a usual of under one', () => {
+    expect(lines({ count: 1, usualCount: 0.3 })).toEqual(['V5 · 1 climber this week']);
+  });
+
+  it('counts everything on New, with no usual', () => {
+    expect(lines({ isNew: true, countKind: 'ASCENTS', count: 12, usualCount: null }, 'MONTH_AT_LEVEL')).toEqual([
+      'V5 · 12 ascents',
+    ]);
+    expect(lines({ isNew: true, count: 3, usualCount: null, isSetterFollowed: true })).toEqual([
+      'V5 · 3 climbers · by a setter you follow',
+    ]);
+    expect(lines({ isNew: true, countKind: 'ASCENTS', count: 0, usualCount: null, isSetterFollowed: true })).toEqual([
+      'V5 · New from a setter you follow',
+    ]);
+  });
+
+  it('names up to three followed climbers and counts the rest', () => {
+    const followedClimbers = ['Alex', 'Sam', 'Kim'].map((displayName) => ({
+      id: displayName,
+      displayName,
+      avatarUrl: null,
+    }));
+    expect(lines({ followedClimberCount: 5, followedClimbers })[1]).toBe('Alex, Sam, Kim +2 tried it');
+    expect(lines({ followedClimberCount: 1, followedClimbers: followedClimbers.slice(0, 1) })[1]).toBe('Alex tried it');
+    expect(
+      lines({ followedClimberCount: 2, followedClimbers: [{ id: 'x', displayName: null, avatarUrl: null }] })[1],
+    ).toBe('2 climbers you follow tried it');
+  });
+
+  it('leaves out a grade nobody gave', () => {
+    expect(boardWeekReasonLines(null, weekRow('a').reason, 'WEEK_AT_LEVEL', t)).toEqual([
+      '9 climbers this week · usually 2',
+    ]);
+  });
+
+  it.each([
+    ['YOUR_PROJECT', 'Your project'],
+    ['IN_YOUR_RANGE', 'In your range'],
+    ['A_STEP_UP', 'A step up'],
+    ['AT_YOUR_BEST', 'At your best'],
+    [null, null],
+    ['FROM_A_NEWER_SERVER', null],
+  ])('tags %s', (tag, expected) => {
+    expect(boardWeekTagLabel(tag as Reason['tag'], t)).toBe(expected);
+  });
+});
