@@ -272,6 +272,7 @@
     "flashesCount_one": "{{count}} Flash",
     "flashesCount_other": "{{count}} Flashes",
     "hardestGrade": "{{grade}} schwerster",
+    "hardestInLine": "Schwerster: {{grade}}",
     "status": {
       "flash": "Geflasht",
       "send": "Getoppt",
@@ -285,7 +286,12 @@
     "attempts_one": "{{count}} Versuch",
     "attempts_other": "{{count}} Versuche",
     "openHint": "Öffnet die Session",
-    "openHardestClimb": "{{climb}} öffnen"
+    "openHardestClimb": "{{climb}} öffnen",
+    "playVideoBy": "Video von {{climber}} zu {{climb}} abspielen",
+    "playYourVideo": "Dein Video zu {{climb}} abspielen",
+    "playVideo": "Video zu {{climb}} abspielen",
+    "moreVideos_one": "+{{count}} weiteres Video",
+    "moreVideos_other": "+{{count}} weitere Videos"
   },
   "socialActions": {
     "upvoteWithCount_one": "Liken, {{count}} Like",

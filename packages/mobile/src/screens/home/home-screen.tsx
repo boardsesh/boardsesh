@@ -49,7 +49,7 @@ export function HomeScreen() {
     sessionIdPages,
     isAuthenticated,
   });
-  const { handleRefresh, sectionsRefreshing } = useHomeRefresh({
+  const { refreshing, onRefresh } = useHomeRefresh({
     sectionLayout,
     feedVisible,
     isAuthenticated,
@@ -92,7 +92,7 @@ export function HomeScreen() {
       scrollEdge={scrollEdge.list}
       handleScroll={handleScroll}
       handleEndReached={handleEndReached}
-      handleRefresh={handleRefresh}
+      handleRefresh={onRefresh}
       handleOpenCustomize={layout.handleOpenCustomize}
       handleBrowseEveryone={scope.handleBrowseEveryone}
       handleFindClimbers={() => router.push('/users/search')}
@@ -110,7 +110,7 @@ export function HomeScreen() {
       }
       feedVisible={feedVisible}
       homeEmpty={homeEmpty}
-      sectionsRefreshing={sectionsRefreshing}
+      refreshing={refreshing}
       scopeReady={scopeReady}
       requiresManualPage={requiresManualPage}
       mode={mode}

@@ -177,3 +177,6 @@ export const newBenchmarksForMeQueryKey = (viewerId: string, boardUuid: string |
 
 /** Whether the viewer is an admin (`useIsAdmin`). The queues of reports ask again when the server turns them away. */
 export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;
+
+/** Home's crew feed. The lists of videos refresh it too: its session cards show videos. */
+export const CREW_FEED_QUERY_KEY = 'crewFeed';
