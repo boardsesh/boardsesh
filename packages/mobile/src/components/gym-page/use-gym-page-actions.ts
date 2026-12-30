@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { useRouter } from 'expo-router';
 import type { Gym } from '@boardsesh/shared-schema';
 import { hapticSelection } from '../../lib/haptics';
@@ -62,18 +62,32 @@ export function useGymPageActions({
   refetchBoards,
   reportAction,
 }: GymPageActionInputs): GymPageActions {
+  const openPicksEditor = useCallback(() => {
+    hapticSelection();
+    router.push(gymPicksHref(gym.uuid, stack));
+  }, [router, gym.uuid, stack]);
   return useMemo<GymPageActions>(
     () => ({
       onOpenAddress: () => void openExternal(mapsUrl, isGymPageExternalUrl),
       onClaim: claim,
       onSignIn: claimSignIn,
       onStartRow: (row: GymStartRow) => {
-        if (row === 'boards') {
-          scrollToBoards();
-        } else if (row === 'hours') {
-          editGym();
-        } else {
-          openManage('kiosks');
+        switch (row) {
+          case 'boards':
+            scrollToBoards();
+            return;
+          case 'hours':
+            editGym();
+            return;
+          case 'picks':
+            openPicksEditor();
+            return;
+          case 'poster':
+            openPoster();
+            return;
+          case 'tv':
+            openManage('kiosks');
+            return;
         }
       },
       onStaffTool: (tool: GymStaffTool) => {
@@ -85,8 +99,7 @@ export function useGymPageActions({
             openPoster();
             return;
           case 'picks':
-            hapticSelection();
-            router.push(gymPicksHref(gym.uuid, stack));
+            openPicksEditor();
             return;
           case 'editDetails':
             editGym();
@@ -140,6 +153,7 @@ export function useGymPageActions({
       editGym,
       openManage,
       openPoster,
+      openPicksEditor,
       openGuide,
       shareGym,
       gym.website,

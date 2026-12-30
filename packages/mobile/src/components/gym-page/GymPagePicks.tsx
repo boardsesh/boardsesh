@@ -49,6 +49,11 @@ export const GymPagePicksSection = memo(function GymPagePicksSection({
   const isStaff = section.mode === 'staff';
   const authoring = section.mode === 'staff' && section.authoring;
 
+  // The shelf is drawn from two places: staff read about the one on Climbs, which
+  // they stop getting after 3 days here (GYM_PICKS_FAMILIAR_DAYS on the backend).
+  // With no picks there is nothing on Climbs to explain yet.
+  const staffCaption = picks.length > 0 ? t('mobile.gymPicks.captionStaffPicks') : t('mobile.gymPicks.captionStaff');
+
   const headerAction = useMemo(() => {
     if (isStaff) {
       // Nothing to edit yet: the + card is the way in.
@@ -64,7 +69,7 @@ export const GymPagePicksSection = memo(function GymPagePicksSection({
       picks={picks}
       size="large"
       title={t('mobile.gymPicks.title')}
-      caption={isStaff ? t('mobile.gymPicks.captionStaff') : t('mobile.gymPicks.captionClimber', { gym: gymName })}
+      caption={isStaff ? staffCaption : t('mobile.gymPicks.captionClimber', { gym: gymName })}
       headerAction={headerAction}
       onOpenPick={onOpenPick}
       onAddPick={authoring ? onAdd : undefined}
@@ -76,6 +81,8 @@ export const GymPagePicksSection = memo(function GymPagePicksSection({
 export type GymPagePicks = {
   /** Null leaves "New here?" off the page. */
   section: GymPicksSection | null;
+  /** How many picks the gym has, for Start here; null until the read answers. */
+  pickCount: number | null;
   /** What the section draws with; one object, so its cell re-renders only when a pick changes. */
   props: GymPagePicksProps;
   /** The ⋯ menu's "Show New here? lists": only while this viewer has hidden a shelf with picks in it. */
@@ -154,5 +161,11 @@ export function useGymPagePicks({
       void refetch();
     }
   }, [readEnabled, refetch]);
-  return { section, props, restore: canRestore ? restore : undefined, refetch: refetchPicks };
+  return {
+    section,
+    pickCount: loaded ? picks.length : null,
+    props,
+    restore: canRestore ? restore : undefined,
+    refetch: refetchPicks,
+  };
 }

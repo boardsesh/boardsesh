@@ -258,6 +258,7 @@
         "picked": "Picked",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "No public lists fit this board yet. Make yours public from its page.",
+        "circuitsNote": "Your circuits from Tension or Kilter come across as playlists once you link your account. Only public lists can be picked.",
         "noBoards": "Add a board to your gym first.",
         "showOlder": "Show older lists"
       },
@@ -738,6 +739,7 @@
       "startTitle": "Start here",
       "startBoards": "Check the boards",
       "startHours": "Add opening hours",
+      "startPicks": "Pick lists for new climbers",
       "startTv": "Put the wall on a TV",
       "staffTitle": "Run your gym",
       "shareGym": "Share your gym",
@@ -765,6 +767,7 @@
       "title": "New here?",
       "captionClimber": "Chosen by the {{gym}} team.",
       "captionStaff": "Only climbers new to this gym see this.",
+      "captionStaffPicks": "New climbers also see these on top of Climbs. You stop seeing them there once you've logged climbs here on 3 days.",
       "edit": "Edit",
       "addCard": "Pick a list",
       "dismissAria": "Hide New here?",

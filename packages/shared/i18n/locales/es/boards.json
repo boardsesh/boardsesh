@@ -258,6 +258,7 @@
         "picked": "Elegida",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "Aún no hay playlists públicas que encajen en este plafón. Haz pública la tuya desde su página.",
+        "circuitsNote": "Tus circuitos de Tension o Kilter llegan como playlists cuando vinculas tu cuenta. Solo se pueden elegir playlists públicas.",
         "noBoards": "Primero añade un plafón a tu rocódromo.",
         "showOlder": "Ver playlists más antiguas"
       },
@@ -738,6 +739,7 @@
       "startTitle": "Empieza aquí",
       "startBoards": "Revisa los plafones",
       "startHours": "Añade el horario",
+      "startPicks": "Elige playlists para los recién llegados",
       "startTv": "Pon la pared en una TV",
       "staffTitle": "Gestiona tu rocódromo",
       "shareGym": "Compartir tu rocódromo",
@@ -765,6 +767,7 @@
       "title": "¿Primera vez aquí?",
       "captionClimber": "Elegidas por el equipo de {{gym}}.",
       "captionStaff": "Solo lo ve quien aún no conoce este rocódromo.",
+      "captionStaffPicks": "Quien llega nuevo también las ve arriba en Bloques. Dejas de verlas ahí cuando has registrado bloques aquí en 3 días distintos.",
       "edit": "Editar",
       "addCard": "Elige una playlist",
       "dismissAria": "Ocultar ¿Primera vez aquí?",

@@ -179,6 +179,7 @@ describe('deriveGymPageViewModel: claiming', () => {
 
 describe('deriveGymPageViewModel: staff', () => {
   it('gives new staff Start here until the hours are in, and both tool groups', () => {
+    // Which steps show, and when the group leaves: gym-start-here.test.ts.
     const model = deriveGymPageViewModel(gym({ myRole: 'admin', canEdit: true }), CLIMBER);
     expect(model.startHere).toEqual(['boards', 'hours', 'tv']);
     expect(model.shareTools).toEqual(['guide']);
@@ -205,6 +206,16 @@ describe('deriveGymPageViewModel: staff', () => {
   it('drops Start here once the gym has opening hours', () => {
     const model = deriveGymPageViewModel(gym({ myRole: 'editor', canEdit: true, hours: 'Mon-Fri 10-22' }), CLIMBER);
     expect(model.startHere).toEqual([]);
+  });
+
+  it('keeps Start here past the hours until the gym has a pick, once the count is known', () => {
+    const staff = gym({ myRole: 'editor', canEdit: true, hours: 'Mon-Fri 10-22', slug: 'crux' });
+    const startHere = (pickCount?: number | null) =>
+      deriveGymPageViewModel(staff, CLIMBER, null, { canEditPicks: true, pickCount }).startHere;
+    expect(startHere(0)).toEqual(['boards', 'picks', 'poster', 'tv']);
+    expect(startHere(1)).toEqual([]);
+    expect(startHere(null)).toEqual([]);
+    expect(startHere()).toEqual([]);
   });
 
   it('gives a community leader both tool groups but no Start here', () => {

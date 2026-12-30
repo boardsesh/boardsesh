@@ -23,17 +23,20 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
   BottomSheetFlatList: ({
     data,
     renderItem,
+    ListHeaderComponent,
     ListEmptyComponent,
     ListFooterComponent,
   }: {
     data: unknown[];
     renderItem: (entry: { item: unknown; index: number }) => ReactNode;
+    ListHeaderComponent?: ReactNode;
     ListEmptyComponent?: ReactNode;
     ListFooterComponent?: ReactNode;
   }) =>
     createElement(
       'div',
       null,
+      ListHeaderComponent,
       data.length === 0
         ? ListEmptyComponent
         : data.map((item, index) => createElement('div', { key: index }, renderItem({ item, index }))),
@@ -42,7 +45,7 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 }));
 vi.mock('../../../hooks/use-playlist-grade-band', () => ({ usePlaylistGradeBand: () => () => null }));
 vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
-vi.mock('../../../theme/tokens', () => ({ spacing: { 3: 12, 4: 16, 6: 24, 8: 32 } }));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 3: 12, 4: 16, 6: 24, 8: 32 } }));
 vi.mock('../../ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-testid': 'busy' }),
 }));
@@ -92,8 +95,17 @@ function option(uuid: string, fitCount: number): GymPickOptionForEditor {
   };
 }
 
-const renderStep = () =>
-  render(<GymPickListStep gymUuid="gym-1" boardUuid="board-1" search="" picked={new Set()} onPick={vi.fn()} />);
+const renderStep = (boardType = 'kilter') =>
+  render(
+    <GymPickListStep
+      gymUuid="gym-1"
+      boardUuid="board-1"
+      boardType={boardType}
+      search=""
+      picked={new Set()}
+      onPick={vi.fn()}
+    />,
+  );
 
 describe('GymPickListStep', () => {
   beforeEach(() => {
@@ -134,6 +146,19 @@ describe('GymPickListStep', () => {
     expect(screen.getByText('fits')).toBeTruthy();
     expect(screen.queryByText('miss')).toBeNull();
     expect(state.fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it.each(['kilter', 'tension'])('says circuits come across from a linked account on a %s board', (boardType) => {
+    state.hasNextPage = false;
+    renderStep(boardType);
+    expect(screen.getByText('mobile.gymPicksEditor.sheet.circuitsNote')).toBeTruthy();
+    expect(screen.getByText('mobile.gymPicksEditor.sheet.noOptions')).toBeTruthy();
+  });
+
+  it('leaves the circuits line off a board whose lists never come from Tension or Kilter', () => {
+    state.hasNextPage = false;
+    renderStep('moonboard');
+    expect(screen.queryByText('mobile.gymPicksEditor.sheet.circuitsNote')).toBeNull();
   });
 
   it('keeps reading on its own while too few lists fit to fill a screen', () => {

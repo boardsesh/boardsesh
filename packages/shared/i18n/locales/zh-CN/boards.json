@@ -409,6 +409,7 @@
         "picked": "已选",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "还没有适合这块训练板的公开线路清单。可在你的线路清单页面将其设为公开。",
+        "circuitsNote": "关联账号后，你在 Tension 或 Kilter 里的训练线路组会同步为线路清单。只能挑选公开的线路清单。",
         "noBoards": "请先为你的岩馆添加训练板。",
         "showOlder": "显示更早的线路清单"
       },
@@ -889,6 +890,7 @@
       "startTitle": "从这里开始",
       "startBoards": "检查训练板",
       "startHours": "添加营业时间",
+      "startPicks": "为新来的人挑选线路清单",
       "startTv": "把岩壁投到电视上",
       "staffTitle": "运营你的岩馆",
       "shareGym": "分享你的岩馆",
@@ -916,6 +918,7 @@
       "title": "第一次来？",
       "captionClimber": "由 {{gym}} 团队挑选。",
       "captionStaff": "只有第一次来这家岩馆的人能看到。",
+      "captionStaffPicks": "新来的攀岩者也会在线路页顶部看到这些清单。当你在这里的 3 个不同日期记录过线路后，就不会再在那里看到它们。",
       "edit": "编辑",
       "addCard": "挑选线路清单",
       "dismissAria": "隐藏“第一次来？”",

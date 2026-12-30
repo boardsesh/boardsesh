@@ -167,7 +167,7 @@ describe('GymPagePicksSection', () => {
         {...props}
       />,
     );
-    expect(screen.getByText('mobile.gymPicks.captionStaff')).toBeTruthy();
+    expect(screen.getByText('mobile.gymPicks.captionStaffPicks')).toBeTruthy();
     expect(screen.queryByTestId('gym-picks-dismiss')).toBeNull();
     const cards = screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'));
     expect(cards.slice(-2)).toEqual(['pick-card', 'gym-picks-add-card']);
@@ -182,6 +182,8 @@ describe('GymPagePicksSection', () => {
       <GymPagePicksSection section={{ mode: 'staff', authoring: true }} picks={[]} gymName="Toolbox" {...handlers()} />,
     );
     expect(screen.queryAllByTestId('pick-card')).toHaveLength(0);
+    // Nothing on Climbs to explain yet: the caption only says who picks are for.
+    expect(screen.getByText('mobile.gymPicks.captionStaff')).toBeTruthy();
     expect(screen.getByTestId('gym-picks-add-card')).toBeTruthy();
     expect(screen.queryByTestId('gym-picks-edit')).toBeNull();
   });
@@ -198,6 +200,30 @@ describe('GymPagePicksSection', () => {
     expect(screen.getAllByTestId('pick-card')).toHaveLength(1);
     expect(screen.queryByTestId('gym-picks-add-card')).toBeNull();
     expect(screen.queryByTestId('gym-picks-edit')).toBeNull();
+  });
+});
+
+describe('useGymPagePicks: the count Start here reads', () => {
+  it.each([
+    ['nothing while the read is out', [], false, null],
+    ['zero once it answers with none', [], true, 0],
+    ['how many there are', [pick('p1'), pick('p2')], true, 2],
+  ])('says %s', (_label, picks, loaded, expected) => {
+    vi.mocked(useGymPicksEnabled).mockReturnValue(true);
+    vi.mocked(useGymPicksEditingEnabled).mockReturnValue(true);
+    vi.mocked(useGymPicksDismissed).mockReturnValue({ dismissed: false, dismiss: vi.fn(), restore: vi.fn() });
+    vi.mocked(useGymPicks).mockReturnValue({ picks, loaded, isLoading: !loaded, refetch: vi.fn() } as never);
+    const { result } = renderHook(() =>
+      useGymPagePicks({
+        gymUuid: 'gym-1',
+        gymName: 'Crux',
+        isStaff: true,
+        viewerId: 'staff-1',
+        identityResolved: true,
+        stack: 'root',
+      }),
+    );
+    expect(result.current.pickCount).toBe(expected);
   });
 });
 
