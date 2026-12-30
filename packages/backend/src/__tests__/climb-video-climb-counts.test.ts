@@ -110,6 +110,25 @@ describe('the counts', () => {
     await expect(ask([on], claimed).then(([counts]) => numbers(counts))).resolves.toEqual([2, 2, 2]);
   });
 
+  it('puts what they did not watch first, and is newest first for everybody else', async () => {
+    const posted: string[] = [];
+    for (let nth = 0; nth < 5; nth++) {
+      posted.push(await world.addVideo({ postedAt: ago(nth) }));
+    }
+    const [first, second, third, fourth, fifth] = posted;
+    for (const id of [first, second, fourth]) {
+      await watched(id);
+    }
+    const [counts] = await ask([on]);
+    expect([numbers(counts), idsOf(counts), counts.newest?.id]).toEqual([[5, 2, 5], [third, fifth, first], third]);
+    const [forNobody] = await ask([on], signedOut());
+    expect(idsOf(forNobody)).toEqual([first, second, third]);
+    await world.turn(false);
+    await watched(first);
+    const [withoutHistory] = await ask([on]);
+    expect([idsOf(withoutHistory), withoutHistory.newest?.id]).toEqual([[first, second, third], first]);
+  });
+
   it('counts nothing as watched with the history off, also not a row that is left', async () => {
     const id = await world.addVideo();
     await watched(id);

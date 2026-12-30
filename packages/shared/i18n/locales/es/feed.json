@@ -66,6 +66,14 @@
           "seeAll": "Ver todos",
           "unknownClimb": "Bloque desconocido"
         },
+        "projectBeta": {
+          "title": "Beta nueva para tus proyectos",
+          "triesOver": "{{tries}} en {{sessions}}",
+          "newVideos_one": "{{count}} vídeo nuevo",
+          "newVideos_other": "{{count}} vídeos nuevos",
+          "watch": "Ver",
+          "watchClimb": "Ver la beta nueva de {{climb}}"
+        },
         "climbLater": {
           "seeAll": "Ver todos",
           "seeAllCount_one": "Ver {{count}}",

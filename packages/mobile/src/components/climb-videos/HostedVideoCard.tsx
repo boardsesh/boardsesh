@@ -26,6 +26,8 @@ const JUST_LIVE_MS = 1_500;
 type HostedVideoCardProps = {
   video: ShownVideo;
   size?: VideoCardSize;
+  /** See `VideoCardFace`. Only without a name on the card. */
+  width?: number;
   accessibilityHint?: string;
   /**
    * What the page around it already says. On a climb the card says whose it is, and its angle when that
@@ -57,6 +59,7 @@ function useJustWentLive(id: string, isLive: boolean): boolean {
 export const HostedVideoCard = memo(function HostedVideoCard({
   video,
   size = 'default',
+  width,
   on,
   onOpen,
   accessibilityHint,
@@ -129,6 +132,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   return (
     <VideoCardFace
       size={size}
+      width={width}
       picture={picture}
       isDimmed={stage.kind === 'failed' || stage.kind === 'taken-down'}
       onPress={open}

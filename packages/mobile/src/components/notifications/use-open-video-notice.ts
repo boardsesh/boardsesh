@@ -88,7 +88,7 @@ export function useOpenVideoNotice(): (notice: OpenVideoNotice, isSuperseded: ()
         };
         const from = { kind: 'climb', boardName, uuid: climbUuid, name: video.climb.name } as const;
         const list = { videos: videosOf(mergeVideos(around)), from };
-        openVideo({ video, list, leaveClimb, ...(commentsAt ? { commentsAt } : { whyFirst: true }) });
+        openVideo({ video, list, leaveClimb, source: 'notice', ...(commentsAt ? { commentsAt } : { whyFirst: true }) });
         onOpened?.();
       };
     };

@@ -85,7 +85,7 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     (video: ShownVideo) => {
       if (started) {
         const { videos, feed } = started;
-        openVideo({ video, list: { videos, from: { kind: 'feed', feed } }, leaveClimb });
+        openVideo({ video, list: { videos, from: { kind: 'feed', feed } }, leaveClimb, source: 'home_fresh_beta' });
       }
     },
     [started],
