@@ -1047,6 +1047,23 @@
       "openSettings": "Open Settings",
       "unavailableTitle": "Update Boardsesh to scan codes",
       "unavailableBody": "This version can't scan. Point your phone's own camera at the code instead."
+    },
+    "gymNotice": {
+      "fromGym": "From the gym · {{posted}}",
+      "options": "Options for this notice",
+      "report": {
+        "title": "Report notice",
+        "whoSees": "The Boardsesh team checks it. The gym won’t know it was you.",
+        "sent": "Thanks. You won’t see this notice again.",
+        "wasGone": "This notice is already gone."
+      },
+      "remove": {
+        "action": "Remove notice",
+        "title": "Remove this notice?",
+        "body": "Climbers at {{gym}} stop seeing it right away.",
+        "confirm": "Remove",
+        "failed": "Couldn’t remove the notice. Try again."
+      }
     }
   },
   "boardEntity": {

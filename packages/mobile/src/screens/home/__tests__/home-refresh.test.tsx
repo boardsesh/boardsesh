@@ -17,6 +17,7 @@ describe('Home pull to refresh', () => {
       { queryKey: ['mySmartPlaylistCounts'] },
       { queryKey: ['climbVideoCounts'] },
       { queryKey: ['newBenchmarksForMe'] },
+      { queryKey: ['homeGym'] },
     ]);
     unmount();
 

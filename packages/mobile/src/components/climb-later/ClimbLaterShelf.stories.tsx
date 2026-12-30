@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { GymPickRow } from '@boardsesh/graphql/operations';
 import type { Climb } from '@boardsesh/shared-schema';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
 import { DISCOVER_STORY_COVER_CLIMBS } from '../../dev/fixtures/discover-covers';
+import { STORY_GYM_PICKS } from '../../dev/fixtures/gym-picks';
 import { StoryClimbArtObserverProvider, StoryClimbRow, StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import { StoryBoardFixtureContext } from '../../dev/stories/story-board-fixture';
 import { StoryPage, useStoryArtReadiness } from '../../dev/stories/StoryPage';
@@ -69,30 +69,6 @@ const LIST_FIXTURE = {
   climbs: [...ROWS],
   label: SHELF_BOARD.label,
 };
-
-const GYM_PICKS: readonly GymPickRow[] = (
-  [
-    { uuid: 'warm-up', name: 'Warm up here', cover: 'q5', climbCount: 12, low: 13, high: 16 },
-    { uuid: 'first-visit', name: 'First visit', cover: 'q1', climbCount: 20, low: 16, high: 20 },
-    { uuid: 'house-classics', name: 'House classics', cover: 'n5', climbCount: 31, low: 18, high: 24 },
-  ] as const
-).map(({ uuid, name, cover, climbCount, low, high }, position) => ({
-  position,
-  fitCount: null,
-  angle: null,
-  isVisibleToClimbers: true,
-  shownToViewer: true,
-  board: LIST_FIXTURE.board as unknown as GymPickRow['board'],
-  playlist: {
-    uuid,
-    name,
-    boardType: 'kilter',
-    layoutId: HOMEWALL.layoutId,
-    climbCount,
-    gradeSummary: { gradedClimbCount: climbCount, p10Difficulty: low, p90Difficulty: high },
-    coverClimbs: [coverClimb(cover)],
-  },
-}));
 
 /** The cards a phone shows without scrolling: only their art can be waited for. */
 const CARDS_ON_SCREEN = 3;
@@ -160,7 +136,7 @@ const stories: StoryModule = {
       shown: 3,
       fitCount: 3,
       savedCount: 3,
-      below: <ClimbsGymPicksShelf picks={GYM_PICKS} gymName="Rock Cellar" onOpenPick={noop} onDismiss={noop} />,
+      below: <ClimbsGymPicksShelf picks={STORY_GYM_PICKS} gymName="Rock Cellar" onOpenPick={noop} onDismiss={noop} />,
     }),
   },
 };

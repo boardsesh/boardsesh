@@ -51,6 +51,7 @@ export const gymPicksViewerQueryKey = (gymUuid: string, viewerId: string | null)
 /** Home's picks, which regulars get too, so they are not the rows Climbs and the gym page have. */
 export const gymPicksForHomeQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...gymPicksQueryKey(gymUuid), viewerId, 'home'] as const;
+export const isGymPicksForHome = ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey.at(-1) === 'home';
 
 /** A gym's notice (docs/product/gym-notices.md), per viewer: a report or a block hides it from one climber. */
 export const GYM_NOTICE_QUERY_KEY = ['gymNotice'] as const;

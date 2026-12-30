@@ -1047,6 +1047,23 @@
       "openSettings": "Ouvrir Réglages",
       "unavailableTitle": "Mets Boardsesh à jour pour scanner",
       "unavailableBody": "Cette version ne peut pas scanner. Vise le code avec l'appareil photo du téléphone."
+    },
+    "gymNotice": {
+      "fromGym": "De la salle · {{posted}}",
+      "options": "Options de cette annonce",
+      "report": {
+        "title": "Signaler l’annonce",
+        "whoSees": "L’équipe Boardsesh examine ton signalement. La salle ne saura pas que c’est toi.",
+        "sent": "Merci. Tu ne verras plus cette annonce.",
+        "wasGone": "Cette annonce n’est déjà plus là."
+      },
+      "remove": {
+        "action": "Retirer l’annonce",
+        "title": "Retirer cette annonce ?",
+        "body": "Elle disparaît tout de suite pour tout le monde à {{gym}}.",
+        "confirm": "Retirer",
+        "failed": "Impossible de retirer l’annonce. Réessaie."
+      }
     }
   },
   "boardEntity": {

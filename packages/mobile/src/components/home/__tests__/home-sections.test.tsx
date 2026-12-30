@@ -8,6 +8,7 @@ vi.mock('../../live-sessions/LiveSessionsRail', () => ({
   LiveSessionsRail: ({ showStartPrompt }: { showStartPrompt?: boolean }) =>
     createElement('p', { 'data-testid': 'crew' }, showStartPrompt ? 'offers Start' : 'no Start'),
 }));
+vi.mock('../gym/HomeGymSection', () => ({ HomeGymSection: () => null }));
 vi.mock('../FreshBetaGate', () => ({ FreshBetaGate: () => null }));
 vi.mock('../HomeBetaSection', () => ({ HomeBetaSection: () => null }));
 vi.mock('../HomeClimbLaterSection', () => ({
@@ -72,7 +73,7 @@ it('mounts new beta for your projects only where it is on, and not before Home w
   expect(screen.queryByTestId('project-beta')).toBeNull();
 });
 
-it('draws nothing for the sections that are not built yet', () => {
-  const { container } = renderSections(['boardWeek', 'gym']);
+it('draws nothing for the section that is not built yet', () => {
+  const { container } = renderSections(['boardWeek']);
   expect(container.innerHTML).toBe('');
 });

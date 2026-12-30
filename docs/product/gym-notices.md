@@ -3,7 +3,7 @@
 A gym's staff can show their climbers one short text: "Fresh set on the Kilter this Friday. 20 new climbs from V2 to
 V8." It is for the app's Home, under "At {gym}", and for the gym page. It is never a push, a feed item or an email.
 
-This page covers the backend. Nothing in the app uses it yet. Issue
+The app shows it on Home, in [At your gym](../mobile/screens/02-home.md#at-your-gym). Posting one is not in the app yet. Issue
 [#3664](https://github.com/boardsesh/boardsesh/issues/3664), part of
 [#9611](https://github.com/boardsesh/boardsesh/issues/9611).
 
@@ -58,6 +58,9 @@ It reads as if there were no notice for:
 - somebody who reported it.
 
 Whoever can edit the gym sees it in both cases. Otherwise they would replace a notice they never knew was there.
+
+`viewerCanRemove` says whether the viewer can take it down with `removeGymNotice`. Whoever can, can't report it, so an app
+offers one or the other. It costs nothing: the read works that out anyway.
 
 Home asks for the notice alone (`GET_GYM_NOTICE`). `GET_GYM_PAGE_NOTICE` is for the gym page and the composer: it reads the
 gym as well, which costs a lot more.

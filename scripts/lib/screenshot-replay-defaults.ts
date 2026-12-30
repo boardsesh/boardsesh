@@ -104,6 +104,18 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { gymPicks: [] } },
     reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
   },
+  GetGymPicksForHome: {
+    response: { data: { gymPicks: [] } },
+    reason: 'the recorded gyms predate staff picks and the gym section on Home hides the shelf when empty',
+  },
+  GymNotice: {
+    response: { data: { gymNotice: null } },
+    reason: 'the recorded gyms predate notices from their staff, and Home hides the card without one',
+  },
+  GetGymToday: {
+    response: { data: { gymToday: { climberCount: 0, sendCount: 0, windowHours: 24, climbers: [] } } },
+    reason: 'the captures hold no gym counts of one day, and Home hides the row when nobody climbed',
+  },
   LogExtras: {
     response: { data: { logExtras: [] } },
     reason:

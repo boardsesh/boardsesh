@@ -1198,6 +1198,23 @@
       "openSettings": "打开设置",
       "unavailableTitle": "更新 Boardsesh 后即可扫描",
       "unavailableBody": "当前版本无法扫描。请用手机自带的相机对准二维码。"
+    },
+    "gymNotice": {
+      "fromGym": "来自岩馆 · {{posted}}",
+      "options": "此公告的选项",
+      "report": {
+        "title": "举报公告",
+        "whoSees": "Boardsesh 团队会审核。岩馆不会知道是你举报的。",
+        "sent": "谢谢。你不会再看到这条公告。",
+        "wasGone": "这条公告已经不在了。"
+      },
+      "remove": {
+        "action": "移除公告",
+        "title": "移除这条公告？",
+        "body": "{{gym}} 的岩友会立即看不到它。",
+        "confirm": "移除",
+        "failed": "无法移除公告，请重试。"
+      }
     }
   },
   "boardEntity": {

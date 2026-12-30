@@ -122,6 +122,22 @@
           "unknownClimb": "未知线路",
           "openClimb": "打开 {{climb}}",
           "watchAll": "观看全部"
+        },
+        "gym": {
+          "title": "在 {{gym}}",
+          "picks": "岩馆精选",
+          "seeComp": "查看比赛",
+          "seeCompNamed": "查看比赛：{{comp}}",
+          "today": {
+            "title": "今天在这里攀爬过",
+            "climbers_one": "{{count}} 位岩友",
+            "climbers_other": "{{count}} 位岩友",
+            "two": "{{first}}和{{second}}",
+            "oneAndOthers_one": "{{first}}和另外 {{count}} 人",
+            "oneAndOthers_other": "{{first}}和另外 {{count}} 人",
+            "twoAndOthers_one": "{{first}}、{{second}}和另外 {{count}} 人",
+            "twoAndOthers_other": "{{first}}、{{second}}和另外 {{count}} 人"
+          }
         }
       }
     },

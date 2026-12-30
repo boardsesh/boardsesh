@@ -161,6 +161,12 @@ vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
 vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
 }));
+vi.mock('../../../components/home/gym/HomeGymSection', () => ({
+  HomeGymSection: () => createElement('div', { 'data-testid': 'section-gym' }),
+}));
+vi.mock('../../../components/home/gym/refresh-home-gym', () => ({
+  refreshHomeGym: () => refresh.invalidateQueries({ queryKey: ['homeGym'] }),
+}));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
 }));
@@ -267,7 +273,7 @@ function sectionOrder(): string {
 
 /** Only what never refetches with a pull (Jump back in aside, which can't be hidden), and `shown`. */
 function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
-  const quiet = { projectBeta: false, playlists: false, newBenchmarks: false, rings: false, feed: false };
+  const quiet = { projectBeta: false, playlists: false, newBenchmarks: false, rings: false, gym: false, feed: false };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },

@@ -1,6 +1,7 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { refreshHomeGym } from '../../components/home/gym/refresh-home-gym';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
 import { refreshVideoCounts } from '../../lib/climb-videos/video-lists';
 import {
@@ -38,6 +39,7 @@ export function useHomeRefresh({
   const projectBetaVisible = sectionLayout.visible.projectBeta;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
+  const gymVisible = sectionLayout.visible.gym;
   // The spinner follows the feed's refetch while the feed shows, as it always
   // has. Without the feed it follows the sections' own refetches.
   const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
@@ -66,6 +68,9 @@ export function useHomeRefresh({
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
     }
+    if (gymVisible) {
+      sectionRefetches.push(refreshHomeGym(queryClient));
+    }
     if (sectionRefetches.length > 0) {
       latestRefreshRef.current += 1;
       const refresh = latestRefreshRef.current;
@@ -92,6 +97,7 @@ export function useHomeRefresh({
     projectBetaVisible,
     betaVisible,
     newBenchmarksVisible,
+    gymVisible,
     feedVisible,
     feed,
     isAuthenticated,

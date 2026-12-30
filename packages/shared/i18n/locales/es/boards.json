@@ -1047,6 +1047,23 @@
       "openSettings": "Abrir Ajustes",
       "unavailableTitle": "Actualiza Boardsesh para escanear códigos",
       "unavailableBody": "Esta versión no puede escanear. Apunta la cámara del móvil al código."
+    },
+    "gymNotice": {
+      "fromGym": "Del rocódromo · {{posted}}",
+      "options": "Opciones de este aviso",
+      "report": {
+        "title": "Denunciar aviso",
+        "whoSees": "El equipo de Boardsesh revisa tu denuncia. El rocódromo no sabrá que has sido tú.",
+        "sent": "Gracias. No volverás a ver este aviso.",
+        "wasGone": "Este aviso ya no está."
+      },
+      "remove": {
+        "action": "Quitar aviso",
+        "title": "¿Quitar este aviso?",
+        "body": "Dejará de verse en {{gym}} al momento.",
+        "confirm": "Quitar",
+        "failed": "No se pudo quitar el aviso. Inténtalo de nuevo."
+      }
     }
   },
   "boardEntity": {

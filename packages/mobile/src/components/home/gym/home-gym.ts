@@ -1,0 +1,26 @@
+import type { UserBoard } from '@boardsesh/shared-schema';
+import { boardGymLink, type BoardGymLink } from '../../gym-page/board-gym-link';
+
+export type HomeGym = BoardGymLink & {
+  /** The board on the board card, with the gym it is known to be at. */
+  board: UserBoard;
+};
+
+/**
+ * The gym of the board on the board card. The stored board can lack its gym (a cold start reads a trimmed copy), and
+ * then the climber's own copy of it has it. Null on a home wall, and at a gym that took itself off the map.
+ */
+export function homeGym(board: UserBoard | null, boards: readonly UserBoard[]): HomeGym | null {
+  if (!board) {
+    return null;
+  }
+  const known = boards.find(({ uuid }) => uuid === board.uuid);
+  const placed: UserBoard = {
+    ...board,
+    gymUuid: board.gymUuid ?? known?.gymUuid,
+    gymName: board.gymName ?? known?.gymName,
+    gymIsListed: board.gymIsListed ?? known?.gymIsListed,
+  };
+  const link = boardGymLink(placed);
+  return link && { ...link, board: placed };
+}
