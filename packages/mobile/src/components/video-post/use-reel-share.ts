@@ -30,7 +30,7 @@ export type ReelShare = {
   photos?: ReelPhotos;
   share: () => void;
   /** The copy for Instagram, while it is being made. Null too for one that is ready in a moment. */
-  making: { percent: number; stop: () => void } | null;
+  making: { percent: number; stop: () => void; isMade?: boolean } | null;
 };
 
 type ReelShareSource = Pick<
@@ -83,7 +83,7 @@ export function useReelShare(source: ReelShareSource): ReelShare {
       : null;
   const [photoState, setPhotoState] = useState<ReelPhotos['state']>('ready');
 
-  const { clipFor, percent, clearPercent, markHandedOver, release, verifySource } = useReelClip({
+  const { clipFor, percent, isMade, clearPercent, markHandedOver, release, verifySource } = useReelClip({
     uri,
     isLent,
     isSame,
@@ -264,6 +264,6 @@ export function useReelShare(source: ReelShareSource): ReelShare {
     hasOpened: opened !== null,
     photos: opened && canSaveVideo() ? { state: photoState, save } : undefined,
     share,
-    making: percent === null ? null : { percent, stop },
+    making: percent === null ? null : { percent, stop, ...(isMade && { isMade }) },
   };
 }

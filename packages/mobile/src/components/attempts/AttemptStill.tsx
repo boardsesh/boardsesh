@@ -18,11 +18,21 @@ type Props = {
   isPlain?: boolean;
   /** The part that is posted of a video in another shape. Without one it is the middle. */
   focus?: Pick<VideoLayout, 'focusX' | 'focusY'>;
+  /** In pixels, for one that is larger than in a list. A linked video has its picture in one size. */
+  longestSide?: number;
 };
 
-export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, isPlain, focus }: Props) {
+export const AttemptStill = memo(function AttemptStill({
+  archive,
+  attempt,
+  compact,
+  style,
+  isPlain,
+  focus,
+  longestSide,
+}: Props) {
   const { systemColors } = useTheme();
-  const { key, source: picture } = useAttemptPicture(archive, attempt);
+  const { key, source: picture } = useAttemptPicture(archive, attempt, true, longestSide);
   const placeholder = isPlain ? null : <Icon name="video" size={22} color={systemColors.secondaryLabel} />;
   return (
     <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }, style]}>

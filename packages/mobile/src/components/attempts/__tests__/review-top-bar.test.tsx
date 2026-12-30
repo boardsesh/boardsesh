@@ -82,7 +82,8 @@ describe('the bar above the review', () => {
     expect(button('bulk.saveNone').title).toBe('bulk.saveNoneHint');
     expect(button('bulk.more').disabled).toBe(true);
     rerender(<ReviewTopBar review={say({ endings: { running: true } })} />);
-    expect(button('bulk.save 2').disabled).toBe(true);
+    // The others can be filed while one is checked.
+    expect(button('bulk.save 2').disabled).toBe(false);
     rerender(<ReviewTopBar review={say({ isReading: true })} />);
     expect(button('bulk.save 2').disabled).toBe(true);
     rerender(<ReviewTopBar review={say({ clips: [], count: 0 })} />);

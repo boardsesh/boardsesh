@@ -316,7 +316,7 @@ describe('after a restart', () => {
 
   it('leaves one from a week ago, and one that a newer app wrote', async () => {
     const world = await endedInCopies(without);
-    world.db.prepare("UPDATE import_runs SET phase='checking'").run();
+    world.db.prepare("UPDATE import_runs SET phase='posting'").run();
     expect(await world.pipeline.resume()).toBe('nothing');
     world.db.prepare("UPDATE import_runs SET phase='copying'").run();
     vi.setSystemTime(Date.now() + resumableMs);

@@ -10,7 +10,7 @@ import { Text } from '../Text';
 import { ProgressRing } from './ProgressRing';
 import type { RunningNow } from './running-now';
 
-export type RunningNowRowProps = Pick<RunningNow, 'title' | 'detail' | 'look' | 'progress'> & {
+export type RunningNowRowProps = Pick<RunningNow, 'title' | 'detail' | 'look' | 'waitingFor' | 'progress'> & {
   onPress: () => void;
 };
 
@@ -19,6 +19,7 @@ export const RunningNowRow = memo(function RunningNowRow({
   title,
   detail,
   look,
+  waitingFor,
   progress,
   onPress,
 }: RunningNowRowProps) {
@@ -38,7 +39,14 @@ export const RunningNowRow = memo(function RunningNowRow({
             // Something needs a look: a different shape, not a red ring.
             <Icon name="warning" size={24} color={brandColors.error} maxFontSizeMultiplier={1} />
           ) : (
-            <ProgressRing size={28} look={look} progress={progress} accessibilityLabel={title} decorative />
+            <ProgressRing
+              size={28}
+              look={look}
+              waitingFor={waitingFor}
+              progress={progress}
+              accessibilityLabel={title}
+              decorative
+            />
           )}
           <View style={styles.text}>
             <Text variant="headline">{title}</Text>

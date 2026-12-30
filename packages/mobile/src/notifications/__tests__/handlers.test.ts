@@ -44,6 +44,23 @@ describe('native import notification handlers', () => {
     }
   });
 
+  it.each([
+    ['done', 'done'],
+    ['a step of a later version', 'check'],
+  ])('hands a tap on the message about an import on once, at %s', async (step, opened) => {
+    const { setupNotificationHandlers } = await import('../handlers');
+    mocks.lastResponse.mockReturnValue(response({ type: 'video_import_done', step }));
+    const router = { push: vi.fn() };
+    const onVideoImport = vi.fn();
+    // It waits for a climber who is signed in.
+    setupNotificationHandlers(router, { canNavigate: false, onVideoImport });
+    expect(onVideoImport).not.toHaveBeenCalled();
+    setupNotificationHandlers(router, { canNavigate: true, onVideoImport });
+    setupNotificationHandlers(router, { canNavigate: true, onVideoImport });
+    expect(onVideoImport.mock.calls).toEqual([[opened]]);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('ignores unknown push types without navigating or refreshing request caches', async () => {
     const { setupNotificationHandlers } = await import('../handlers');
     mocks.lastResponse.mockReturnValue(response({ type: 'future_request', notificationUuid: wallUuid }));

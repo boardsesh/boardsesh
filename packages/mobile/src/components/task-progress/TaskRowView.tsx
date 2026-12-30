@@ -28,7 +28,13 @@ import { Text } from '../Text';
 import { ProgressTrack } from './ProgressTrack';
 import { TaskRowArt } from './TaskRowArt';
 import { TaskSwipeRow, type TaskSwipeAction } from './TaskSwipeRow';
-import { progressAccessibilityValue, TASK_ACTION_ICONS, TASK_KIND_GLYPHS, taskStateLook } from './task-state-look';
+import {
+  progressAccessibilityValue,
+  TASK_ACTION_ICONS,
+  TASK_KIND_GLYPHS,
+  taskStateLook,
+  taskWaitingReason,
+} from './task-state-look';
 import { useTaskWords } from './task-words';
 
 export type TaskRowViewProps = {
@@ -56,7 +62,7 @@ export const TaskRowView = memo(function TaskRowView({ record, actions, art, onO
   const { fontScale } = useWindowDimensions();
   const words = useTaskWords();
   const look = taskLook(record.state);
-  const { tone, glyph } = taskStateLook(look);
+  const { tone, glyph } = taskStateLook(look, taskWaitingReason(record.state));
   const buttonSlot = useChromeIconButtonSize('filled');
   const statusColor = look === 'failed' ? brandColors.error : systemColors.secondaryLabel;
   const largeText = fontScale >= STACKED_FONT_SCALE;

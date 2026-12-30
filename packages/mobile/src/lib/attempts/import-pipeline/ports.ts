@@ -2,6 +2,7 @@ import type { LibraryAccess } from '../../../../modules/video-intake/src/library
 import type { Archive } from '../archive';
 import type { CloudDownloads } from '../cloud-downloads';
 import type { MatchPorts } from './match-run';
+import type { CheckPorts } from './send-check';
 import type { GiveAccess, ReopenAssets } from './state';
 
 /** Everything the pipeline asks of the app and the phone. */
@@ -27,4 +28,6 @@ export type PipelinePorts = {
     archive: Archive,
   ) => Pick<CloudDownloads, 'gather' | 'isGathering' | 'subscribe' | 'allowData' | 'cancelAll' | 'queue'>;
   match: MatchPorts;
+  /** Null on a phone that can't look at how a video ends. A run then goes from matching to its end. */
+  check: CheckPorts | null;
 };

@@ -14,6 +14,7 @@ import {
 import { boardDownloadWords } from '../../lib/long-tasks/adapters/board-download-words';
 import { cloudDownloadWords } from '../../lib/long-tasks/adapters/cloud-download-words';
 import { endingScanWords } from '../../lib/long-tasks/adapters/ending-scan-words';
+import { screenTaskWords } from '../../lib/long-tasks/adapters/screen-task-words';
 import { serverJobWords } from '../../lib/long-tasks/adapters/server-job-words';
 import { videoImportWords } from '../../lib/long-tasks/adapters/video-import-words';
 import { videoPostWords } from '../../lib/long-tasks/adapters/video-post-words';
@@ -34,7 +35,8 @@ function say(t: TFunction, words: Words, tVideo?: TFunction<'video'>): string {
       ? sayVideo(tVideo, words)
       : (serverJobWords(t as unknown as TFunction<['common', 'settings', 'boards']>, words) ??
         boardDownloadWords(t as unknown as TFunction<['video', 'common', 'boards']>, words));
-  return own ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
+  const onScreen = own ?? screenTaskWords(t as unknown as TFunction<['common', 'settings', 'boards', 'video']>, words);
+  return onScreen ?? (t(`${words.namespace}:${words.key}`, words.params ?? {}) as string);
 }
 
 function sayPart(t: TFunction, part: StatusPart, tVideo?: TFunction<'video'>): string {
