@@ -7,6 +7,7 @@ import { ART_SLOTS } from '../../art-slot';
 import { Card } from '../../Card';
 import { CardActionRow, type CardAction } from '../../CardActionRow';
 import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { HomeBoardCardState } from './home-board-card-model';
@@ -20,6 +21,7 @@ export type HomeBoardCardViewProps = {
   onFindBoard: () => void;
   onStartSession: () => void;
   onOpenSession: () => void;
+  onJoinHere: () => void;
   onRetry: () => void;
 };
 
@@ -38,6 +40,7 @@ export function HomeBoardCardView({
   onFindBoard,
   onStartSession,
   onOpenSession,
+  onJoinHere,
   onRetry,
 }: HomeBoardCardViewProps) {
   const { t } = useTranslation('feed');
@@ -90,7 +93,7 @@ export function HomeBoardCardView({
     );
   }
 
-  const { summary, session } = state;
+  const { summary, session, climbingHere } = state;
   const caption = session
     ? [
         t('mobile.home.sections.session.running'),
@@ -164,6 +167,24 @@ export function HomeBoardCardView({
         }
         style={styles.actionsOverText}
       />
+      {/* Under the buttons, so somebody who starts climbing never moves Climb. */}
+      {climbingHere > 0 ? (
+        <PressableSurface
+          onPress={onJoinHere}
+          feedback="opacity"
+          rippleColor={systemColors.label as string}
+          accessibilityRole="button"
+          accessibilityHint={t('mobile.liveSessions.a11y.hint')}
+          style={styles.here}
+          testID="home-board-climbing-here"
+        >
+          <View style={[styles.dot, { backgroundColor: brandColors.live }]} />
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.shrink}>
+            {t('mobile.home.boardCard.climbingHere', { count: climbingHere })}
+          </Text>
+          <NavigationChevron />
+        </PressableSurface>
+      ) : null}
     </Card>
   );
 }
@@ -214,6 +235,15 @@ const styles = StyleSheet.create({
   // The text button's own 44pt target already leaves air under its label.
   actionsOverText: {
     marginTop: spacing[4],
+    marginBottom: -spacing[3],
+  },
+  here: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[2],
+    minHeight: 44,
+    marginTop: spacing[2],
     marginBottom: -spacing[3],
   },
 });

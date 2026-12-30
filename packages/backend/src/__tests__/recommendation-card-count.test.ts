@@ -64,7 +64,6 @@ const TARGET: BoardTarget = { boardType: 'kilter', layoutId: 1, sizeId: 10, angl
 const tx = fakeTx as unknown as SerialPlanDb;
 
 const isOverlap = (renderedSql: string) => /\) sent/.test(renderedSql);
-const isGradeBand = (renderedSql: string) => /max_difficulty/.test(renderedSql);
 
 function paramsFor(type: RecommendationType, overrides: Partial<RecommendationQueryParams> = {}) {
   return {
@@ -96,7 +95,7 @@ beforeEach(() => {
 
 describe('countRecommendationCardClimbs', () => {
   it('on a miss counts the catalog without the viewer, caches it, and subtracts their logged climbs', async () => {
-    const count = await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', tx);
+    const count = await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', null, tx);
 
     expect(count).toBe(284 - 13);
     const [catalog, overlap] = state.executed;
@@ -114,7 +113,7 @@ describe('countRecommendationCardClimbs', () => {
   it('on a hit runs only the viewer overlap', async () => {
     redisStore.set('rec-count:v1:RECOMMENDED_CROWD_FAVORITES:kilter:1:10:1,20:40', '300');
 
-    const count = await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', tx);
+    const count = await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', null, tx);
 
     expect(count).toBe(300 - 13);
     expect(state.executed).toHaveLength(1);
@@ -125,37 +124,42 @@ describe('countRecommendationCardClimbs', () => {
     getMock.mockRejectedValue(new Error('ECONNREFUSED'));
     setMock.mockRejectedValue(new Error('ECONNREFUSED'));
 
-    expect(await countRecommendationCardClimbs('RECOMMENDED_HIDDEN_GEMS', TARGET, 'user-1', tx)).toBe(271);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_HIDDEN_GEMS', TARGET, 'user-1', null, tx)).toBe(271);
     expect(state.executed).toHaveLength(2);
   });
 
   it('skips the overlap when the catalog is empty, and never goes below zero', async () => {
     state.rowsFor = (renderedSql) => (isOverlap(renderedSql) ? [{ count: 5 }] : [{ count: 0 }]);
-    expect(await countRecommendationCardClimbs('RECOMMENDED_FRESH', TARGET, 'user-1', tx)).toBe(0);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_FRESH', TARGET, 'user-1', null, tx)).toBe(0);
     expect(state.executed).toHaveLength(1);
 
     // A stale catalog half that is smaller than the live overlap clamps to 0.
     redisStore.set('rec-count:v1:RECOMMENDED_CROWD_FAVORITES:kilter:1:10:1,20:40', '3');
-    expect(await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', tx)).toBe(0);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', null, tx)).toBe(0);
   });
 
-  it('keys AT_LEVEL on the resolved grade band', async () => {
-    state.rowsFor = (renderedSql) => {
-      if (isGradeBand(renderedSql)) {
-        return [{ board_type: 'kilter', max_difficulty: 20 }];
-      }
-      return isOverlap(renderedSql) ? [{ count: 1 }] : [{ count: 50 }];
-    };
+  it('keys AT_LEVEL on the grade band', async () => {
+    const band = { minDifficultyId: 18, maxDifficultyId: 21 };
 
-    await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', band, tx)).toBe(271);
 
-    expect(setMock.mock.calls[0][0]).toMatch(/^rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:\d+-\d+$/);
+    expect(setMock.mock.calls[0][0]).toBe('rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:18-21');
+  });
+
+  it('counts nothing for AT_LEVEL without a band, and keeps the band out of the other cards', async () => {
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', null, tx)).toBe(0);
+    expect(state.executed).toHaveLength(0);
+    expect(getMock).not.toHaveBeenCalled();
+
+    const band = { minDifficultyId: 18, maxDifficultyId: 21 };
+    await countRecommendationCardClimbs('RECOMMENDED_FRESH', TARGET, 'user-1', band, tx);
+    expect(setMock.mock.calls[0][0]).toBe('rec-count:v1:RECOMMENDED_FRESH:kilter:1:10:1,20:40');
   });
 
   it('shares no catalog half for a spray wall, whose visibility depends on the viewer', async () => {
     const spray: BoardTarget = { ...TARGET, boardType: 'spray' };
 
-    expect(await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', spray, 'user-1', tx)).toBe(284);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', spray, 'user-1', null, tx)).toBe(284);
 
     expect(getMock).not.toHaveBeenCalled();
     expect(setMock).not.toHaveBeenCalled();

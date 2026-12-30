@@ -1,8 +1,7 @@
-// Small visual pieces shared by the rail card and the board-sheet rows.
+// Small visual pieces of the board sheet's live sessions.
 
-import { memo, type ReactNode } from 'react';
-import { StyleSheet, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { memo } from 'react';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 import { getGradeColor, DEFAULT_GRADE_COLOR } from '@boardsesh/board-constants/grade-colors';
 import { readableTextColor } from '@boardsesh/board-constants/readable-text-color';
 import { Text } from '../Text';
@@ -68,61 +67,28 @@ export const LiveStatusDot = memo(function LiveStatusDot({
 });
 
 /**
- * The status pill: filled amber "Live" with the pulsing dot, or a muted, static
- * "Quiet" when nobody is connected to the session right now.
+ * The label-only Join capsule. Hidden from assistive tech on purpose: the row
+ * around it is the button and already says what a tap does.
  */
-export const LivePill = memo(function LivePill({ colors, quiet }: { colors: LiveSessionColors; quiet: boolean }) {
-  const { t } = useTranslation('feed');
-  const ink = quiet ? colors.meta : colors.liveInk;
-  return (
-    <View style={[styles.livePill, { backgroundColor: quiet ? colors.quietFill : colors.live }]}>
-      <LiveStatusDot color={ink} quiet={quiet} />
-      <Text variant="caption1" color={ink} maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE} style={styles.bold}>
-        {quiet ? t('mobile.liveSessions.quiet') : t('mobile.liveSessions.live')}
-      </Text>
-    </View>
-  );
-});
-
-type LiveActionPillProps = {
+export const LiveActionPill = memo(function LiveActionPill({
+  label,
+  colors,
+}: {
   label: string;
   colors: LiveSessionColors;
-  /** Tinted (Join / Open / Invite on the rail) or filled (Join in the board sheet). */
-  tone: 'tinted' | 'filled';
-  style?: StyleProp<ViewStyle>;
-};
-
-/**
- * The label-only action capsule. Hidden from assistive tech on purpose: the
- * card or row around it is the button and already says what a tap does, and a
- * bare "Open" in the accessibility tree is exactly what UI tests match on.
- */
-export const LiveActionPill = memo(function LiveActionPill({ label, colors, tone, style }: LiveActionPillProps) {
-  const filled = tone === 'filled';
+}) {
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.actionPill,
-        filled
-          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
-          : { backgroundColor: colors.tintFill, borderColor: colors.tintBorder },
-        style,
-      ]}
+      style={[styles.actionPill, { backgroundColor: colors.primaryFill }]}
     >
-      <LiveActionLabel color={filled ? colors.onPrimary : colors.tintInk}>{label}</LiveActionLabel>
+      <Text emphasized variant="subheadline" color={colors.onPrimary} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 });
-
-export function LiveActionLabel({ color, children }: { color: string; children: ReactNode }) {
-  return (
-    <Text emphasized variant="subheadline" color={color} numberOfLines={1}>
-      {children}
-    </Text>
-  );
-}
 
 const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
@@ -133,26 +99,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     flexShrink: 0,
   },
-  livePill: {
-    minHeight: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingStart: 7,
-    paddingEnd: spacing[2],
-    paddingVertical: 2,
-    borderRadius: borderRadius.full,
-  },
   actionPill: {
     height: LIVE_ACTION_HEIGHT,
     paddingHorizontal: spacing[4],
     borderRadius: borderRadius.full,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
 });
-
-/** The capsule's box, for a real pressable Invite that must match Join exactly. */
-export const liveActionPillStyle = styles.actionPill;

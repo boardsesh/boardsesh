@@ -94,10 +94,10 @@ export const SEARCH_CLIMBS_COUNT_QUERY_KEY = ['searchClimbsCount'] as const;
 export const PROPOSALS_QUERY_KEY = ['proposals'] as const;
 
 /**
- * Live sessions ("Climbing now" on Home, "Climbing here now" in the board sheet).
+ * Live sessions (the crew rings on Home, "Climbing here now" in the board sheet).
  *
- * Here because Home's pull-to-refresh invalidates the rail's query without
- * rendering it: the rail is a self-subscribing component in the list header, so
+ * Here because Home's pull-to-refresh invalidates the rings' query without
+ * rendering it: the row is a self-subscribing component in the list header, so
  * the screen has no query result of its own to call `refetch` on.
  */
 export const LIVE_SESSIONS_QUERY_KEY = ['liveSessions'] as const;

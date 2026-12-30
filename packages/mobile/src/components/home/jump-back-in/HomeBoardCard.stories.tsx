@@ -44,6 +44,7 @@ function BoardCardStory({ onReady, onError, state, fixture }: StoryProps) {
         onFindBoard={noop}
         onStartSession={noop}
         onOpenSession={noop}
+        onJoinHere={noop}
         onRetry={noop}
       />
     </JumpBackInColumn>
@@ -63,7 +64,7 @@ const stories: StoryModule = {
         <BoardCardStory
           {...controls}
           fixture="kilter-original-12x12"
-          state={{ kind: 'board', summary: GYM_BOARD, session: null }}
+          state={{ kind: 'board', summary: GYM_BOARD, session: null, climbingHere: 0 }}
         />
       ),
     },
@@ -74,7 +75,18 @@ const stories: StoryModule = {
         <BoardCardStory
           {...controls}
           fixture="kilter-original-12x12"
-          state={{ kind: 'board', summary: GYM_BOARD, session: { sends: 14, partnerName: 'Alex R' } }}
+          state={{ kind: 'board', summary: GYM_BOARD, session: { sends: 14, partnerName: 'Alex R' }, climbingHere: 0 }}
+        />
+      ),
+    },
+    'climbing-here': {
+      ...page,
+      name: 'Three climbers in a session on this board',
+      render: (controls) => (
+        <BoardCardStory
+          {...controls}
+          fixture="kilter-original-12x12"
+          state={{ kind: 'board', summary: GYM_BOARD, session: null, climbingHere: 3 }}
         />
       ),
     },
@@ -95,6 +107,7 @@ const stories: StoryModule = {
             kind: 'board',
             summary: homeBoardSummary({ name: '', boardType: 'kilter', gymName: null, sizeName: '12 x 12', angle: 40 }),
             session: null,
+            climbingHere: 0,
           }}
         />
       ),
@@ -106,7 +119,12 @@ const stories: StoryModule = {
         <BoardCardStory
           {...controls}
           fixture="kilter-homewall-7x10"
-          state={{ kind: 'board', summary: { name: "Marco's wall", detail: '7×10 · 35°' }, session: null }}
+          state={{
+            kind: 'board',
+            summary: { name: "Marco's wall", detail: '7×10 · 35°' },
+            session: null,
+            climbingHere: 0,
+          }}
         />
       ),
     },

@@ -165,12 +165,13 @@ const noop = () => {};
 it.each(Object.entries(STATES))('leaves Climb the only filled button: %s', (_, state) => {
   render(
     createElement(HomeBoardCardView, {
-      state: { kind: 'board', summary: { name: 'Kilter', detail: '40°' }, session: null },
+      state: { kind: 'board', summary: { name: 'Kilter', detail: '40°' }, session: null, climbingHere: 0 },
       onClimb: noop,
       onSwitchBoard: noop,
       onFindBoard: noop,
       onStartSession: noop,
       onOpenSession: noop,
+      onJoinHere: noop,
       onRetry: noop,
     }),
   );

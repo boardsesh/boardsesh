@@ -92,4 +92,5 @@ export * from './comment-reports';
 export * from './gym-notices';
 export * from './referrals';
 export * from './contribution-points';
+export * from './user-board-levels';
 export * from './climb-trending';

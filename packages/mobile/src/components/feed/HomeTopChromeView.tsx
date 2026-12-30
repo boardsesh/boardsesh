@@ -50,7 +50,7 @@ export type HomeTopChromeViewProps = {
   notifications: ReactNode;
   nativeRailHeader?: ReactNode;
   /**
-   * False when Home shows neither the feed nor Climbing now: there is nothing
+   * False when Home does not show the feed: there is nothing
    * to scope, so `scopeTitle` ("Home") shows as a plain title and the actions
    * are ignored. The header buttons stay either way.
    */

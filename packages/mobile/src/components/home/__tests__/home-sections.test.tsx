@@ -4,9 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { HomeTopSectionId } from '../../../lib/home-sections';
 
-vi.mock('../../live-sessions/LiveSessionsRail', () => ({
-  LiveSessionsRail: ({ showStartPrompt }: { showStartPrompt?: boolean }) =>
-    createElement('p', { 'data-testid': 'crew' }, showStartPrompt ? 'offers Start' : 'no Start'),
+vi.mock('../HomeCrewRingsSection', () => ({
+  HomeCrewRingsSection: () => createElement('p', { 'data-testid': 'crew' }, 'rings'),
 }));
 vi.mock('../gym/HomeGymSection', () => ({ HomeGymSection: () => null }));
 vi.mock('../FreshBetaGate', () => ({ FreshBetaGate: () => null }));
@@ -25,7 +24,8 @@ vi.mock('../HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
 }));
 vi.mock('../jump-back-in/JumpBackInSection', () => ({
-  JumpBackInSection: () => createElement('p', { 'data-testid': 'jump-back-in' }),
+  JumpBackInSection: ({ crewIsAsked }: { crewIsAsked: boolean }) =>
+    createElement('p', { 'data-testid': 'jump-back-in' }, crewIsAsked ? 'with crew' : 'alone'),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
 
@@ -41,7 +41,6 @@ function renderSections(sectionIds: HomeTopSectionId[], cardsReady = true) {
       liveBoardUuid: null,
       liveEnabled: false,
       betaBoard: null,
-      onInvite: () => {},
     }),
   );
 }
@@ -54,14 +53,26 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it('keeps the board card in its place with Session on, and the crew row offers no Start', () => {
+it('keeps the board card in its place under the crew rings, with Session on', () => {
   const { container } = renderSections(['rings', 'jumpBackIn', 'session']);
   const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
   expect(drawn).toEqual([
-    ['crew', 'no Start'],
-    ['jump-back-in', ''],
+    ['crew', 'rings'],
+    ['jump-back-in', 'with crew'],
     ['session', ''],
   ]);
+});
+
+it('keeps the crew rings, and so their requests, away while they are hidden or Home was never opened', () => {
+  renderSections(['rings']);
+  expect(screen.getByTestId('crew')).toBeTruthy();
+  cleanup();
+  renderSections(['jumpBackIn', 'week']);
+  expect(screen.queryByTestId('crew')).toBeNull();
+  expect(screen.getByTestId('jump-back-in').textContent).toBe('alone');
+  cleanup();
+  renderSections(['rings'], false);
+  expect(screen.queryByTestId('crew')).toBeNull();
 });
 
 it('mounts new beta for your projects only where it is on, and not before Home was visited', () => {
