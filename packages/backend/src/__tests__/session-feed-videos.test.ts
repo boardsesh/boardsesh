@@ -129,7 +129,8 @@ describe('the videos on a session card', () => {
           id,
           logUuid: tickUuid,
           climber: { id: world.people.owner },
-          posterUrl: expect.stringContaining('https://video.example/'),
+          posterUrl: expect.stringMatching(/^https:\/\/video\.example\/play\/.*\/poster-small\.jpg$/),
+          largePosterUrl: expect.stringMatching(/^https:\/\/video\.example\/play\/.*\/poster\.jpg$/),
         },
       ],
     });
@@ -289,10 +290,10 @@ describe('a query', () => {
     await world.addClip(session);
     const { owner, follower } = world.people;
     const input = { userId: owner, includeDailyHighlights: true };
-    const crewWithoutVideos = GET_CREW_FEED.replace(/videos \{\s*\.\.\.ClimbVideoFields\s*\}\s*videoCount/, '').replace(
-      CLIMB_VIDEO_FIELDS,
+    const crewWithoutVideos = GET_CREW_FEED.replace(
+      /videos \{\s*\.\.\.ClimbVideoFields\s*largePosterUrl\s*\}\s*videoCount/,
       '',
-    );
+    ).replace(CLIMB_VIDEO_FIELDS, '');
     for (const [query, userId, variables] of [
       [GET_SESSION_GROUPED_FEED, null, { input }],
       [GET_SESSION_GROUPED_FEED, owner, { input }],

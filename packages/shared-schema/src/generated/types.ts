@@ -2615,6 +2615,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -23060,6 +23062,7 @@ export type ClimbVideoResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  largePosterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   linksElsewhere?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;

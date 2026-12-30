@@ -96,6 +96,10 @@ log is on no card.
   other people's boards.
 - With `climb-video-watching` off for somebody, they get `[]` and 0.
 - A query that selects neither field costs no video query (`asksForCardVideos`).
+- `posterUrl` is the small cover (400 pixels on the short side), as in every list
+  of videos. `largePosterUrl` is the encoder's full-size one, for a cover that is
+  drawn across a card. One signature covers both, and only `GetCrewFeed` asks for
+  the large one.
 - One query per page finds the videos, on the primary like every other list of
   videos, and `listVideos` reads the ones to show. The code is in
   `packages/backend/src/graphql/resolvers/social/session-feed-videos.ts`, its

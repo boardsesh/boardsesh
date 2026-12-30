@@ -89,7 +89,7 @@ function replayPublicProfileWithoutStanding(requested: string, recorded: string,
  */
 function replayCrewFeedWithoutVideos(requested: string, recorded: string, response: unknown): Replayed {
   const [withoutFragment, fragment, ...rest] = requested.split(' fragment ClimbVideoFields on ClimbVideo ');
-  const videos = 'videos { ...ClimbVideoFields } videoCount';
+  const videos = 'videos { ...ClimbVideoFields largePosterUrl } videoCount';
   const isLast = fragment !== undefined && rest.length === 0 && !fragment.includes('fragment ');
   if (!isLast || !addsFieldAfter(withoutFragment!, recorded, 'session { ...SessionFeedItemFields', videos)) {
     return null;

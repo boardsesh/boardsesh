@@ -2612,6 +2612,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -20141,6 +20143,7 @@ export type GetCrewFeedQuery = {
             socialEntityId: string;
             videos: Array<{
               __typename?: 'ClimbVideo';
+              largePosterUrl?: string | null;
               id: string;
               boardName: string;
               climbUuid: string;
@@ -27846,6 +27849,7 @@ export const GetCrewFeedDocument = {
                                       kind: 'SelectionSet',
                                       selections: [
                                         { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                                        { kind: 'Field', name: { kind: 'Name', value: 'largePosterUrl' } },
                                       ],
                                     },
                                   },

@@ -226,6 +226,7 @@ export const GET_CREW_FEED = gql`
             ...SessionFeedItemFields
             videos {
               ...ClimbVideoFields
+              largePosterUrl
             }
             videoCount
           }

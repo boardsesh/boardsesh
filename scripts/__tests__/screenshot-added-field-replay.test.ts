@@ -89,7 +89,7 @@ describe('legacy GetPublicProfile replay compatibility (#8409)', () => {
 
 describe('GetCrewFeed recorded before the videos on a session card (#9611)', () => {
   const asked = normalizeDocument(GET_CREW_FEED);
-  const videos = ' videos { ...ClimbVideoFields } videoCount';
+  const videos = ' videos { ...ClimbVideoFields largePosterUrl } videoCount';
   const recordedQuery = asked.replace(videos, '').replace(/ fragment ClimbVideoFields on ClimbVideo .*$/, '');
   const climb = { __typename: 'CrewClimbItem', id: 'climb:1', climb: { id: '1' } };
   const session = { __typename: 'CrewSessionItem', id: 'session:1', session: { sessionId: '1' } };

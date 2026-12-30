@@ -250,7 +250,7 @@ copy, a different standing selection, and every other document change still
 fail the drift check.
 
 `GetCrewFeed` accepts the exact addition of
-`videos { ...ClimbVideoFields } videoCount` straight after the shared session
+`videos { ...ClimbVideoFields largePosterUrl } videoCount` straight after the shared session
 fields, with that fragment at the end of the document (#9611). It replays as no
 videos on every session card, which is how the cards looked when recorded. A
 recording that already holds either field and every other document change still
