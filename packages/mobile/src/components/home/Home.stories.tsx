@@ -104,11 +104,11 @@ export function HomeStory({
       bottomInset={bottomInset}
       handleEndReached={noop}
       handleRefresh={noop}
-      onFindClimbers={noop}
+      handleFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
       feedVisible
-      sectionsRefreshing={false}
+      refreshing={false}
       feedReady
       requiresManualPage={false}
       chrome={chrome}
@@ -121,7 +121,6 @@ export function HomeStory({
         reason: state === 'offline' ? 'offline' : null,
       }}
       feed={{
-        isRefetching: false,
         isLoading: state === 'loading',
         isError: state === 'error',
         isFetchingNextPage: false,

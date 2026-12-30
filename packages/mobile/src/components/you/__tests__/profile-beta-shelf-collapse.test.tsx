@@ -135,6 +135,7 @@ describe('ProfileBetaShelf collapse', () => {
         videos: [{ id: 'video-1', stage: { kind: 'live' } }],
         from: { kind: 'climber', userId: 'user-1', pageSize: undefined },
       },
+      source: 'profile',
     });
   });
 });

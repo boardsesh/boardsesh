@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { videoImportUndone, type VideoUndoScope } from '@boardsesh/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
-import { copiesMade, savedIds } from '../../lib/attempts/import-wizard/done-rows';
+import { copiesMade } from '../../lib/attempts/import-wizard/done-rows';
 import {
   readFiled,
   undoEverything,
@@ -23,15 +23,13 @@ import { isWithinReach, oldestAttemptFirst, type Attempt } from '../../lib/attem
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { canDrawOnVideo } from '../../lib/video-edit/exporter';
-import { sendSlot } from '../../lib/video-post/posted-sends';
-import { eligibleSend } from '../../lib/video-post/send-batch';
 import { useChoose, useConfirm } from '../../providers/dialog-provider';
 import { openAllVideos } from '../attempts/open-attempts';
 import { useLogSaved } from '../attempts/use-log-saved';
 import { useSavedClips } from '../attempts/use-saved-clips';
-import { openPostSends, openSendsForInstagram } from '../video-post/open-post-video';
-import { useCanPostSaved } from '../video-post/use-can-post-saved';
+import { openSendsForInstagram } from '../video-post/open-post-video';
 import { useRefusalWords } from './use-refusal-words';
+import { useSendsToPost } from './use-sends-to-post';
 
 type Options = {
   archive: Archive;
@@ -106,14 +104,14 @@ export function useDone({
     // A doubt that comes later changes what was filed, and nothing else.
   }, [isShown, load, revision, run?.filing.needsLook]);
 
-  // As text, so that a run that only got further doesn't read the library again.
   // Without its run, what it filed is written down all the same.
   const ofImport = run ? idsToSort(run) : filed.map(({ id }) => id);
-  const idsText = JSON.stringify(savedIds([...ofImport, ...settled], waiting));
-  const ids = useMemo(() => JSON.parse(idsText) as string[], [idsText]);
-  const clips = useSavedClips(archive, isShown ? ids : NO_IDS) ?? NO_CLIPS;
-  const canPost = useCanPostSaved(archive);
-  const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
+  const { ids, clips, covers, post } = useSendsToPost({
+    archive,
+    videoIds: [...ofImport, ...settled],
+    waiting,
+    isShown,
+  });
   // Not about posting on Boardsesh: a reel is made on the phone, so anybody can, where the phone can draw on a video.
   const reels = useMemo(
     () =>
@@ -124,7 +122,6 @@ export function useDone({
         : NO_CLIPS,
     [archive, clips],
   );
-  const covers = useMemo(() => [...new Map(sends.map((clip) => [sendSlot(clip), clip])).values()], [sends]);
   const book = useMemo(() => ({ sends: run?.match?.sends ?? [], since: context.since }), [run, context.since]);
   // Without its run nobody knows which sends the logbook had, so none of those it filed is offered for the logbook.
   const undated = useMemo(
@@ -198,11 +195,7 @@ export function useDone({
         await undo('all', undoEverything);
       }
     },
-    post: () => {
-      if (archive.current()) {
-        openPostSends(archive, sends, 'saved');
-      }
-    },
+    post,
     log: () => {
       const [next] = unlogged;
       if (next?.unloggedAt != null) {

@@ -5,6 +5,18 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Du bist hier",
+        "climb": "Klettern",
+        "keepClimbing": "Weiterklettern",
+        "startWithCrew": "Starte eine Session mit deiner Crew",
+        "withClimber": "mit {{name}}",
+        "climbingHere_one": "{{count}} klettert gerade hier",
+        "climbingHere_other": "{{count}} klettern gerade hier",
+        "switchHint": "Öffnet deine Boards zum Wechseln",
+        "findTitle": "Finde dein Board",
+        "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
+      },
       "betaOpenError": "Dieses Beta-Video ließ sich nicht öffnen.",
       "betaCardLabel": "Beta-Video öffnen",
       "feedTitle": "Aus deiner Crew",
@@ -31,8 +43,6 @@
           "openRecord": "{{climb}} öffnen"
         },
         "session": {
-          "startTitle": "Starte eine Session",
-          "startBody": "Wähl ein Workout oder kletter einfach",
           "running": "Session läuft",
           "open": "Session öffnen",
           "lastWorkoutToday": "Letztes Workout · Heute",
@@ -47,6 +57,14 @@
           "tries_other": "{{count}} Versuche",
           "seeAll": "Alle ansehen",
           "unknownClimb": "Unbekannter Boulder"
+        },
+        "projectBeta": {
+          "title": "Neue Beta für deine Projekte",
+          "triesOver": "{{tries}} in {{sessions}}",
+          "newVideos_one": "{{count}} neues Video",
+          "newVideos_other": "{{count}} neue Videos",
+          "watch": "Ansehen",
+          "watchClimb": "Neue Beta für {{climb}} ansehen"
         },
         "climbLater": {
           "seeAll": "Alle ansehen",
@@ -80,7 +98,11 @@
         },
         "beta": {
           "title": "Frische Beta",
-          "titleBoard": "Frische Beta auf diesem Board",
+          "titleNamed": "Frische Beta auf deinem {{board}}",
+          "likes_one": "{{count}} Like",
+          "likes_other": "{{count}} Likes",
+          "replies_one": "{{count}} Antwort",
+          "replies_other": "{{count}} Antworten",
           "empty": "Noch keine Beta-Videos",
           "error": "Beta-Videos ließen sich nicht laden.",
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",
@@ -89,14 +111,22 @@
           "openClimb": "{{climb}} öffnen",
           "watchAll": "Alle ansehen"
         }
+      },
+      "rings": {
+        "live": "{{name}}, klettert gerade, beitreten",
+        "liveOwn": "{{name}}, klettert gerade mit dir, Session öffnen",
+        "newVideos_one": "{{name}}, {{count}} neues Video, abspielen",
+        "newVideos_other": "{{name}}, {{count}} neue Videos, abspielen",
+        "seen": "{{name}}, nichts Neues, Videos noch mal ansehen"
+      },
+      "tiles": {
+        "topProject": "Top-Projekt",
+        "newBeta": "Neue Beta",
+        "newBetaPill": "Neu"
       }
     },
     "liveSessions": {
-      "title": "Deine Crew jetzt",
-      "liveCount_one": "{{count}} live",
-      "liveCount_other": "{{count}} live",
       "live": "Live",
-      "quiet": "Ruhig",
       "names": {
         "two": "{{first}} und {{second}}",
         "you": "Du",
@@ -104,10 +134,6 @@
         "justYou": "Bisher nur du",
         "someone": "Jemand"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Board, dem du folgst",
-      "onClimb": "An {{climb}}",
-      "onClimbGrade": "An {{climb}} · {{grade}}",
       "sends_one": "{{count}} Begehung",
       "sends_other": "{{count}} Begehungen",
       "elapsed": {
@@ -118,24 +144,8 @@
       },
       "actions": {
         "join": "Beitreten",
-        "open": "Öffnen",
-        "invite": "Einladen"
+        "open": "Öffnen"
       },
-      "start": {
-        "title": "Starte eine Session",
-        "body": "Wer dir folgt, sieht sie hier und kann beitreten.",
-        "cta": "Session starten",
-        "bleTitle": "Du bist an {{board}}",
-        "bleBody": "Starte eine Session, damit deine Crew beitreten kann."
-      },
-      "find": {
-        "title": "Hol deine Crew dazu",
-        "body": "Folg Kletterer*innen und ihre Live-Sessions landen hier.",
-        "cta": "Kletterer*innen finden"
-      },
-      "error": "Konnte nicht laden, wer gerade klettert.",
-      "offline": "Kein Netz. Sessions tauchen wieder auf, sobald du online bist.",
-      "offlineMode": "Offline-Modus ist an. Sessions tauchen wieder auf, sobald du ihn ausschaltest.",
       "board": {
         "header": "Gerade hier am Klettern",
         "more_one": "{{count}} weitere",
@@ -150,11 +160,8 @@
         "namesOthers_other": "{{name}} und {{count}} weitere Personen",
         "youOthers_one": "Du und {{count}} weitere Person",
         "youOthers_other": "Du und {{count}} weitere Personen",
-        "liveOn": "live an {{board}}",
         "liveNow": "gerade live",
-        "quietOn": "ruhig an {{board}}",
         "quietNow": "gerade ruhig",
-        "boardAngle": "{{board}} bei {{angle}} Grad",
         "started": "vor {{elapsed}} gestartet",
         "minutes_one": "{{count}} Minute",
         "minutes_other": "{{count}} Minuten",
@@ -162,7 +169,6 @@
         "hours_other": "{{count}} Stunden",
         "hardest": "schwerste Begehung {{grade}}",
         "hint": "Öffnet die Session",
-        "invite": "Kletterer*innen zu deiner Session einladen",
         "justStarted": "gerade gestartet"
       }
     }
@@ -252,6 +258,7 @@
     "flashesCount_one": "{{count}} Flash",
     "flashesCount_other": "{{count}} Flashes",
     "hardestGrade": "{{grade}} schwerster",
+    "hardestInLine": "Schwerster: {{grade}}",
     "status": {
       "flash": "Geflasht",
       "send": "Getoppt",
@@ -265,7 +272,12 @@
     "attempts_one": "{{count}} Versuch",
     "attempts_other": "{{count}} Versuche",
     "openHint": "Öffnet die Session",
-    "openHardestClimb": "{{climb}} öffnen"
+    "openHardestClimb": "{{climb}} öffnen",
+    "playVideoBy": "Video von {{climber}} zu {{climb}} abspielen",
+    "playYourVideo": "Dein Video zu {{climb}} abspielen",
+    "playVideo": "Video zu {{climb}} abspielen",
+    "moreVideos_one": "+{{count}} weiteres Video",
+    "moreVideos_other": "+{{count}} weitere Videos"
   },
   "socialActions": {
     "upvoteWithCount_one": "Liken, {{count}} Like",

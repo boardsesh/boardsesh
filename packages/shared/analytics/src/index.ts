@@ -436,6 +436,7 @@ export {
   videoHoldSearchUsed,
   videoImportAbandoned,
   videoImportChecked,
+  videoImportEnded,
   videoImportPicked,
   videoImportStarted,
   videoImportStepReached,
@@ -443,9 +444,9 @@ export {
   videoImportUndone,
   videoPostConfirmed,
   videoSharedOut,
-  videoSortSaved,
   type VideoImportAccess,
   type VideoImportEvent,
+  type VideoImportResult,
   type VideoImportStep,
   type VideoImportSurface,
   type VideoPostSurface,
@@ -466,8 +467,10 @@ export {
 // How long the first swipe between those videos takes (mobile). Out of SHARED_EVENTS: www plays none.
 export {
   VIDEO_PLAYER_EVENTS,
+  betaVideoOpened,
   videoSwipeTimed,
   type VideoPlayerEventName,
+  type VideoOpenedSource,
   type VideoSwipeOutcome,
   type VideoSwipeTimedProps,
 } from './video-player-events';

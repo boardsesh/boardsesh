@@ -91,7 +91,6 @@ const DRAWS_ITS_OWN = [
   'src/components/comp-climber/WallDisplayField.tsx',
   // Names over a video, where no row shows they can be tapped.
   'src/components/video-player/VideoNames.tsx',
-  'src/components/your-videos/ClipWords.tsx',
 ];
 
 describe('disclosure chevrons', () => {

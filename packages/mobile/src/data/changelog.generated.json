@@ -1,6 +1,89 @@
 {
-  "generatedAt": "2026-12-30T06:07:15.321Z",
+  "generatedAt": "2026-12-30T13:52:31.596Z",
   "entries": [
+    {
+      "prNumber": 9653,
+      "category": "new",
+      "title": "Your top project's tile on Home now tells you when there's new beta.",
+      "mergedAt": "2026-12-30T13:39:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9653",
+      "body": "Watch all its new videos and the mark goes away."
+    },
+    {
+      "prNumber": 9646,
+      "category": "new",
+      "title": "See who in your crew is climbing right now, at the top of Home",
+      "mergedAt": "2026-12-30T13:17:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9646",
+      "body": "Tap a friend's ring to join their session or watch their new videos\nThe board card says how many climbers are in a session on your board"
+    },
+    {
+      "prNumber": 9638,
+      "category": "new",
+      "title": "See your crew's beta videos right on their session cards in Home",
+      "mergedAt": "2026-12-30T12:33:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9638",
+      "body": "Tap one to play it, then swipe for the rest\nHome no longer jumps when the feed refreshes by itself"
+    },
+    {
+      "prNumber": 9642,
+      "category": "new",
+      "title": "Your top project, Climb later, climbs at your level and your videos, one tap from Home.",
+      "mergedAt": "2026-12-30T12:00:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9642"
+    },
+    {
+      "prNumber": 9635,
+      "category": "new",
+      "title": "Home shows the videos you're importing. Carry on where you left off, then post your sends.",
+      "mergedAt": "2026-12-30T11:24:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9635"
+    },
+    {
+      "prNumber": 9628,
+      "category": "new",
+      "title": "See new beta for your projects right on Home.",
+      "mergedAt": "2026-12-30T10:53:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9628",
+      "body": "When someone posts a video of a climb you haven't sent yet, watch it in one tap."
+    },
+    {
+      "prNumber": 9621,
+      "category": "new",
+      "title": "Beta videos on Home are bigger, with the grade, climber and likes under each one.",
+      "mergedAt": "2026-12-30T10:53:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9621"
+    },
+    {
+      "prNumber": 9623,
+      "category": "new",
+      "title": "Home now starts with the board you're on and one Climb button.",
+      "mergedAt": "2026-12-30T09:21:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9623"
+    },
+    {
+      "prNumber": 9600,
+      "category": "fixed",
+      "title": "Boards stay put in Select Board while your phone scans, so you tap the one you meant",
+      "mergedAt": "2026-12-30T09:20:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9600"
+    },
+    {
+      "prNumber": 9607,
+      "category": "new",
+      "title": "Import a whole session: videos that match your logbook file themselves.",
+      "mergedAt": "2026-12-30T09:20:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9607",
+      "body": "Answer one question at a time for the rest, with Undo."
+    },
+    {
+      "prNumber": 9549,
+      "category": "fixed",
+      "title": "Unsent, Sent and your other personal filters no longer show every climb when your sign-in has expired",
+      "mergedAt": "2026-12-30T09:16:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9549",
+      "body": "Climb later, Liked Climbs and your picks no longer look empty when your sign-in has expired"
+    },
     {
       "prNumber": 9601,
       "category": "new",

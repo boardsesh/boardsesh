@@ -276,11 +276,3 @@ describe('a climb that is known before', () => {
     expect([project, sessionItCameFrom(id)]).toEqual([null, null]);
   });
 });
-
-it('runs nothing and writes nothing with the flag off', async () => {
-  const world = await aPhone({ isOn: () => false });
-  const open = vi.fn(picks(copies(1).intake));
-  expect([await world.pipeline.start(open), await world.pipeline.resume()]).toEqual(['off', 'off']);
-  expect(open).not.toHaveBeenCalled();
-  expect([world.run(), world.storedRuns(), world.storedVideos()]).toEqual([null, [], []]);
-});

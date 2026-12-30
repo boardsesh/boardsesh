@@ -24,7 +24,9 @@ describe('Home board', () => {
     cleanup();
     homeSectionsStore.setVisible('beta', true);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
+    expect(sectionOrder()).toEqual(
+      'rings jumpBackIn projectBeta beta week projects climbLater newBenchmarks playlists',
+    );
     // No home board resolved in this test, so the shelf is every board.
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: null, layoutId: null, enabled: true });
     act(() => refresh.onRefresh?.());
@@ -72,7 +74,7 @@ describe('Home board', () => {
     const { rerender } = render(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'kilter', layoutId: 8, enabled: true });
 
-    // Change board on Your board's card: the home board moves, and the shelf with it.
+    // A switch on the board card moves the home board, and Fresh beta with it.
     homeBoardState.board = tension;
     rerender(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'tension', layoutId: 10, enabled: true });

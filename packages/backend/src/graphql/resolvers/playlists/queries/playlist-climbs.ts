@@ -5,6 +5,7 @@ import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { playlistBoardScopeConditions } from '@boardsesh/db/queries';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
+import { refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
 import { GetPlaylistClimbsInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES, invalidBoardNameError, isValidBoardName } from '../../../../db/queries/util/table-select';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
@@ -365,6 +366,7 @@ export const playlistClimbs = async (
   // charged before any database work, as there.
   if (parsedInput.view) {
     await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+    refuseUnverifiedPersonalFilters(ctx, parsedInput.view);
   }
 
   // Verify access (throws if denied)

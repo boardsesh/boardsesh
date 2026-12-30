@@ -30,14 +30,20 @@ export const SESSION_EVENTS = {
   // not one the backend names to a link holder. A join that worked is
   // `Session Joined`.
   SessionJoinOutcome: 'Session Join Outcome',
-  // Live sessions ("Climbing now" rail on Home, "Climbing here now" block in
-  // the board sheet). `surface` is 'home_rail' | 'board_sheet' on all four
-  // surface events. Funnel: Shelf Viewed { surface, count, state } → Card
-  // Tapped { surface, reason, viewerIsMember, participantCount } → Live Session
-  // Joined { source } (fired by the join screen, so it only counts joins that
-  // started on a live-session card). Start Session Prompt Tapped { surface,
-  // variant } is the empty-state invitation; Home's Session card (#6289) sends
-  // it with surface and variant 'home_session_card'.
+  // Live sessions (the crew rings on Home, the line on Home's board card, the
+  // "Climbing here now" block in the board sheet). Funnel: Shelf Viewed
+  // { surface, count, state } → Card Tapped { surface, reason, viewerIsMember,
+  // participantCount } → Live Session Joined { source } (fired by the join
+  // screen, so it only counts joins that started on a live session).
+  // `surface` is 'home_rings' | 'board_sheet', and 'home_board_card' on a tap
+  // (with climbing_count). 'home_rings' adds live_count, new_count and
+  // seen_count, and its state is 'loaded' | 'empty' | 'following_nobody' |
+  // 'offline' | 'error', so every visit with the rings on counts. Before the
+  // rings the rail sent 'home_rail', which counted session cards; the join
+  // `source` from Home still says 'home_rail'. Start Session Prompt Tapped
+  // { surface, variant } is the empty-state invitation; Home's board card
+  // (#9611) sends it with surface and variant 'home_board_card'. Until then
+  // Home's Session card (#6289) sent 'home_session_card'.
   LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
   LiveSessionCardTapped: 'Live Session Card Tapped',
   LiveSessionJoined: 'Live Session Joined',

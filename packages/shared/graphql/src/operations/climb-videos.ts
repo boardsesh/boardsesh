@@ -15,6 +15,7 @@ export type {
   ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
+  CrewVideoRing,
   LogExtras,
   PostClimbVideoInput,
 } from '../generated/graphql';
@@ -141,6 +142,26 @@ export const GET_CLIMB_VIDEO_COUNTS = gql`
         id
         postedAt
       }
+      videos {
+        ...ClimbVideoFields
+      }
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Climbers they follow with videos of the last 14 days, for the rings on Home. Signed in only. */
+export const GET_CREW_VIDEO_RINGS = gql`
+  query CrewVideoRings($first: Int) {
+    crewVideoRings(first: $first) {
+      climber {
+        id
+        displayName
+        avatarUrl
+      }
+      latestPostedAt
+      unwatchedCount
+      unwatchedVideoIds
       videos {
         ...ClimbVideoFields
       }

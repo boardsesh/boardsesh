@@ -16,7 +16,6 @@ import { useHomeBetaBoard } from './use-home-beta-board';
 import { useHomeFeed } from './use-home-feed';
 import { useHomeFeedCards } from './use-home-feed-cards';
 import { useHomeHeader } from './use-home-header';
-import { useHomeInvite } from './use-home-invite';
 import { useHomeLayout } from './use-home-layout';
 import { useHomeRefresh } from './use-home-refresh';
 
@@ -43,7 +42,7 @@ export function HomeScreen() {
     sessionIdPages,
     isAuthenticated,
   });
-  const { handleRefresh, sectionsRefreshing } = useHomeRefresh({
+  const { refreshing, onRefresh } = useHomeRefresh({
     sectionLayout,
     feedVisible,
     isAuthenticated,
@@ -51,13 +50,11 @@ export function HomeScreen() {
     sessionVoteSummaries,
     tickVoteSummaries,
   });
-  const { handleOpenInvite, inviteSheet } = useHomeInvite();
   const handleFindClimbers = useCallback(() => router.push('/users/search'), [router]);
   const { header, chrome, chromeHeight } = useHomeHeader({
     nativeRootHeader,
     layout,
     board,
-    onInvite: handleOpenInvite,
     onFindClimbers: handleFindClimbers,
     scrollEdgeBackdrop: scrollEdge.backdrop,
   });
@@ -88,8 +85,8 @@ export function HomeScreen() {
       scrollEdge={scrollEdge.list}
       handleScroll={handleScroll}
       handleEndReached={handleEndReached}
-      handleRefresh={handleRefresh}
-      onFindClimbers={handleFindClimbers}
+      handleRefresh={onRefresh}
+      handleFindClimbers={handleFindClimbers}
       loadNextPage={loadNextPage}
       onSignIn={() => router.push('/auth/login')}
       header={header}
@@ -97,14 +94,13 @@ export function HomeScreen() {
       overlays={
         <>
           {threadSheet}
-          {inviteSheet}
           {layout.mountCustomizeSheet ? (
             <HomeCustomizeSheet visible={layout.customizeOpen} onClose={layout.handleCloseCustomize} />
           ) : null}
         </>
       }
       feedVisible={feedVisible}
-      sectionsRefreshing={sectionsRefreshing}
+      refreshing={refreshing}
       feedReady={hasBeenFocused}
       requiresManualPage={requiresManualPage}
       feedOffline={feedOffline}

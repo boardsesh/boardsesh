@@ -47,9 +47,7 @@ vi.mock('../services/privacy', async (importOriginal) => ({
   canViewUserActivity: activityAccessMock,
 }));
 
-// Recommendation helpers are exercised by their own DB-backed paths; here we mock
-// them so the logbook-playlist + counts tests don't need to stub the catalog
-// queries, and so the recommendation-specific tests can drive return values.
+// Mocked so these tests stub no catalog queries: the helpers have DB-backed tests.
 vi.mock('../graphql/resolvers/playlists/helpers/recommendation-board-target', () => ({
   resolveRecommendationBoardTarget: resolveTargetMock,
 }));
@@ -57,6 +55,7 @@ vi.mock('../graphql/resolvers/playlists/helpers/recommendation-refs', () => ({
   selectRecommendationClimbRefs: selectRefsMock,
   countRecommendationClimbRefs: countRefsMock,
   countRecommendationCardClimbs: cardCountMock,
+  resolveGradeBand: vi.fn(),
 }));
 
 vi.mock('drizzle-orm', async (importOriginal) => {
@@ -521,6 +520,7 @@ describe('smartPlaylist resolver', () => {
       'RECOMMENDED_CROWD_FAVORITES',
       expect.anything(),
       'user-123',
+      null,
       25,
       20,
       expect.anything(),

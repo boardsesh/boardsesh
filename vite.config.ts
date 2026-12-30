@@ -1213,11 +1213,8 @@ export default defineConfig({
       // same commit. The `typecheck:X` task definitions above are deliberately
       // kept so `vp run typecheck:backend` still works on its own locally.
       //
-      // All nine `build:*` are named here even though build:aurora,
-      // build:kilter, build:location-sync and build:sync-runtime arrive
-      // transitively via build:backend today, and build:shared/build:db via
-      // build:web: spelling them out means an unrelated edit to someone else's
-      // dependsOn cannot quietly drop one of them out of the typecheck graph.
+      // All nine are named, though some also arrive transitively, so an edit to
+      // someone else's dependsOn cannot quietly drop one from the graph.
       // `scheduler` follows the same plain-`tsc` build/typecheck pattern, so the
       // aggregate `typecheck` task below depends on `build:scheduler` rather
       // than this standalone task (kept for `vp run typecheck:scheduler`).
@@ -1227,13 +1224,18 @@ export default defineConfig({
       },
       typecheck: {
         command: 'true',
+        dependsOn: ['build:backend', 'build:kilter', 'build:aurora', 'typecheck:without-backend'],
+      },
+      // CI runs `build:backend` (it pulls in kilter and aurora) and then this, so
+      // the backend's ~10 GB `tsc` never overlaps `next build` (#9436).
+      'typecheck:without-backend': {
+        command: 'true',
         dependsOn: [
           'typecheck:mcp',
           'typecheck:scripts',
           'typecheck:pr-body',
           'build:shared',
           'build:db',
-          'build:backend',
           'typecheck:web',
           'typecheck:docs',
           'typecheck:docs-links',
@@ -1288,8 +1290,6 @@ export default defineConfig({
           'typecheck:graphql',
           'typecheck:graphql-client',
           'typecheck:mobile',
-          'build:kilter',
-          'build:aurora',
           'build:location-sync',
           'build:moonboard-sync',
           'build:quantum-sync',

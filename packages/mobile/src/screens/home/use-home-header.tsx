@@ -12,7 +12,6 @@ type HomeHeaderOptions = {
   nativeRootHeader: boolean;
   layout: ReturnType<typeof useHomeLayout>;
   board: ReturnType<typeof useHomeBetaBoard>;
-  onInvite: (sessionId: string) => void;
   onFindClimbers: () => void;
   scrollEdgeBackdrop: Parameters<typeof HomeTopChrome>[0]['scrollEdge'];
 };
@@ -22,7 +21,6 @@ export function useHomeHeader({
   nativeRootHeader,
   layout,
   board,
-  onInvite,
   onFindClimbers,
   scrollEdgeBackdrop,
 }: HomeHeaderOptions) {
@@ -47,14 +45,13 @@ export function useHomeHeader({
             cardsReady={hasBeenFocused}
             boardReady={boardReady}
             betaBoard={betaBoard}
-            onInvite={onInvite}
           />
         }
         onCustomize={handleOpenCustomize}
         heading={heading}
       />
     ),
-    [topSectionIds, hasBeenFocused, boardReady, betaBoard, onInvite, handleOpenCustomize, heading],
+    [topSectionIds, hasBeenFocused, boardReady, betaBoard, handleOpenCustomize, heading],
   );
 
   const chrome = (

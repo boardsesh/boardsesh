@@ -24,13 +24,27 @@ function quietly<Answer>(use: () => Answer): Answer | null {
   }
 }
 
+type SentListener = (videoIds: readonly string[]) => void;
+const sentListeners = new Set<SentListener>();
+/** Calls with the videos of each batch of looks that the server took. Returns the way to stop. */
+export function onWatchesSent(listener: SentListener): () => void {
+  sentListeners.add(listener);
+  return () => {
+    sentListeners.delete(listener);
+  };
+}
+
 export const videoWatches = new WatchQueue({
   storage: {
     read: () => quietly(() => storage().getString(KEY) ?? null),
     write: (looks) => quietly(() => storage().set(KEY, looks)),
     remove: () => quietly(() => storage().remove(KEY)),
   },
-  send: sendLooks,
+  send: async (looks, sentAt, signal) => {
+    await sendLooks(looks, sentAt, signal);
+    const videoIds = looks.map(({ id }) => id);
+    sentListeners.forEach((listener) => listener(videoIds));
+  },
   now: nowMs,
   generation: captureAuthCredentialGeneration,
   isSignedInAs,
@@ -66,6 +80,10 @@ export async function askWatchHistory(): Promise<WatchHistory> {
   return history;
 }
 
+/** The sign-in for which the server has said this start how the history stands, and the one it is being asked for. */
+let heardFor: number | null = null;
+let learningFor: number | null = null;
+
 /**
  * Asks about their history where this phone needs it: whether how they watch may be told, and whether the
  * history is on again when it was off here. Never throws. Without an answer nothing changes: what is off stays
@@ -73,14 +91,32 @@ export async function askWatchHistory(): Promise<WatchHistory> {
  */
 export async function learnWatchHistory(): Promise<void> {
   const { switched } = videoWatches;
+  const generation = captureAuthCredentialGeneration();
+  learningFor = generation;
   try {
     const { isOn } = await askWatchHistory();
     // Not when they turned the switch meanwhile, or signed out: this was asked before that.
     if (switched === videoWatches.switched) {
       videoWatches.setOff(!isOn);
+      heardFor = generation;
     }
   } catch {
     // Asked again when they come back to the app or find a signal.
+  } finally {
+    if (learningFor === generation) {
+      learningFor = null;
+    }
+  }
+}
+
+/**
+ * For the crew rings: the same, once per sign-in and start of the app. A phone where the history was never off
+ * doesn't ask by itself. Call it at every visit, as it asks again after a failure.
+ */
+export function learnWatchHistoryOnce(): void {
+  const generation = captureAuthCredentialGeneration();
+  if (heardFor !== generation && learningFor !== generation) {
+    void learnWatchHistory();
   }
 }
 

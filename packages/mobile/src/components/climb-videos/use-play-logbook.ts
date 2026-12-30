@@ -28,7 +28,7 @@ export function usePlayLogbook(logbook: LogbookToPlay): PlayLogbookRow {
     const seeAttempts = (row: LogbookGroupUnit) => archive && (() => openAttempts(logProject(row), archive.owner));
     const own = logbookVideos({ ...latest.current, owner: archive?.owner ?? null, tapped, videos, seeAttempts });
     if (own.now().pages.length > 0) {
-      openOwnVideos({ own });
+      openOwnVideos({ own, source: 'logbook' });
     }
   }, []);
 }

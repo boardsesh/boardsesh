@@ -391,6 +391,7 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
 | `climbVideoCounts` | How many videos by others there are on each of at most 20 climbs, with [what is new](../product/video-feed.md#new-videos-on-a-set-of-climbs) |
+| `crewVideoRings` | Climbers they follow who posted in the last 14 days, [with their videos](../product/video-feed.md#crew-rings) |
 
 With the watching switch off, the lists and the feed are empty, the counts are zero, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
@@ -1020,7 +1021,7 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
 **Share to Instagram** opens `InstagramScreen` (#9080) from a posted video or a private send or attempt.
 Each clip opens with **Cancel**, **Share**, a preview, **Add** and **Trim and crop**.
 
-After an import, **Review sends for Instagram** (also on the last page of the import wizard) opens the reachable sends from that save in filming
+After an import, **Review sends for Instagram** on the wizard's last page opens the reachable sends of that import in filming
 order. This action works independently of Boardsesh posting access. A private **Check the finish**
 reminder appears beside the preview while the climber can still skip a video. The reminder stays on the
 phone and never enters the edit or caption.
@@ -1584,7 +1585,7 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 ### What to watch
 
 Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
-which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
+which climb or by whom. The other three come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -1594,6 +1595,7 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Beta Video Opened` | `source`, `board_name`, `is_own` | Which screens lead to videos. Once each time they open the player from our own screens, never which video. `source` is `home_project_beta`, `home_fresh_beta`, `feed_card` (a session's card), `climb`, `logbook`, `profile`, `your_videos`, `notice` (a notification, or the message that their own is up) or `other`; `crew_ring` has no screen yet. Opening a link, coming back from a climb, one that is still open under the drawer, an admin at work and private attempts are not in it |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:

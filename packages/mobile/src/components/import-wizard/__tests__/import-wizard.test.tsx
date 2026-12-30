@@ -65,11 +65,13 @@ vi.mock('../DoneView', () => ({
     </>
   ),
 }));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: vi.fn() }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
 vi.mock('../use-last-answer', () => ({ useLastAnswer: () => app.last }));
 vi.mock('../use-count-steps', () => ({ useCountSteps: app.counted }));
 vi.mock('../../attempts/use-run-questions', () => ({ useRunQuestions: app.questions }));
-vi.mock('../use-import-run', () => ({ useImportRun: () => app.run, useCheckHold: () => app.hold }));
+vi.mock('../use-import-run', () => ({ useCheckHold: () => app.hold }));
+vi.mock('../../attempts/use-import-run', () => ({ useImportRun: () => app.run }));
 vi.mock('../use-wizard-pick', () => ({
   useWizardPick: () => ({ gate: { step: null }, isPicking: app.isPicking, isTaken: app.isTaken, problem: null }),
 }));

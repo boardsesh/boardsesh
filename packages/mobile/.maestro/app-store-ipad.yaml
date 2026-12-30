@@ -138,16 +138,12 @@ name: app-store screenshots (iPad)
     timeout: 15000
 - assertNotVisible: ${SCREENSHOT_SIDEBAR_HIDE_LABEL}
 - waitForAnimationToEnd
-# The live rail settles independently from the session feed.
+# The crew rings settle independently from the session feed.
 - extendedWaitUntil:
     notVisible:
-      id: 'live-sessions-skeleton'
+      id: 'home-crew-rings-loading'
     timeout: 90000
-- assertNotVisible:
-    id: 'live-sessions-error'
-- assertNotVisible:
-    id: 'live-sessions-offline'
-# The live rail can succeed while Recent sessions renders an error or skeleton.
+# The crew rings can settle while the crew feed renders an error or skeleton.
 - extendedWaitUntil:
     visible:
       id: 'session-feed-card'

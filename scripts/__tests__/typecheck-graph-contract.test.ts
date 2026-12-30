@@ -74,8 +74,13 @@ describe('typecheck aggregate: build:X may only stand in for typecheck:X while b
 
   it('keeps every one of those build:X entries in the typecheck aggregate', () => {
     const config = readFileSync(resolve(REPO_ROOT, 'vite.config.ts'), 'utf8');
-    const aggregate = config.match(/^ {6}typecheck: \{\n[\s\S]*?^ {6}\},$/m)?.[0];
-    expect(aggregate, 'vite.config.ts must define a `typecheck` aggregate task').toBeTruthy();
+    const everything = config.match(/^ {6}typecheck: \{\n[\s\S]*?^ {6}\},$/m)?.[0];
+    const withoutBackend = config.match(/^ {6}'typecheck:without-backend': \{\n[\s\S]*?^ {6}\},$/m)?.[0];
+    expect(everything, 'vite.config.ts must define a `typecheck` aggregate task').toContain(
+      "'typecheck:without-backend'",
+    );
+    expect(withoutBackend, 'vite.config.ts must define `typecheck:without-backend`').toBeTruthy();
+    const aggregate = `${everything}\n${withoutBackend}`;
 
     // Spelled out rather than left to arrive transitively, so an unrelated edit
     // to someone else's dependsOn cannot quietly drop one out of the graph.
@@ -86,6 +91,25 @@ describe('typecheck aggregate: build:X may only stand in for typecheck:X while b
         new RegExp(`'(build|typecheck):${task}'`),
       );
     }
+  });
+});
+
+describe('CI splits the typecheck aggregate in two so the backend tsc never overlaps next build (#9436)', () => {
+  const config = readFileSync(resolve(REPO_ROOT, 'vite.config.ts'), 'utf8');
+  const taskSource = (name: string) =>
+    config.match(new RegExp(`^ {6}'?${name}'?: \\{\\n[\\s\\S]*?^ {6}\\},$`, 'm'))?.[0] ?? '';
+
+  it('covers with build:backend everything the second half leaves out', () => {
+    // CI never runs `typecheck` itself, so a task added only there is unchecked.
+    const names = [...taskSource('typecheck').matchAll(/'((?:build|typecheck):[^']+)'/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(['build:aurora', 'build:backend', 'build:kilter', 'typecheck:without-backend']);
+    expect(taskSource('build:backend')).toContain("'build:kilter'");
+    expect(taskSource('build:backend')).toContain("'build:aurora'");
+  });
+
+  it('keeps the backend out of the second half', () => {
+    expect(taskSource('typecheck:without-backend')).toContain("'typecheck:web'");
+    expect(taskSource('typecheck:without-backend')).not.toMatch(/'(build|typecheck):backend'/);
   });
 });
 

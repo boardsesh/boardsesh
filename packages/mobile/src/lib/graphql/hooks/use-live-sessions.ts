@@ -1,4 +1,4 @@
-// Live sessions for Home's "Climbing now" rail and the board sheet's "Climbing
+// Live sessions for the crew rings on Home and the board sheet's "Climbing
 // here now" block.
 //
 // Own module (not the `hooks` barrel) so it can be unit-tested: the barrel

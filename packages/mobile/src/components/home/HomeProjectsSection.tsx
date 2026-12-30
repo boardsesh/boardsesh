@@ -11,7 +11,6 @@ import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { track } from '../../lib/analytics';
 import { hapticLight } from '../../lib/haptics';
-import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import type { PlaylistBoardConfig } from '../../lib/playlists/board-details-for-playlist';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
@@ -20,6 +19,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { HomeSectionFrame } from './HomeSectionFrame';
 import { HomeSeeAllRow } from './HomeSeeAllRow';
+import { openProjectClimb } from './open-project-climb';
 import { projectKey, useProjectClimbs, type ProjectClimbView } from './use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from './use-shown-projects';
 
@@ -49,22 +49,9 @@ export const HomeProjectsSection = memo(function HomeProjectsSection() {
 
   const openProject = useCallback(
     (project: Project, boardConfig: PlaylistBoardConfig) => {
-      const { climbUuid, boardType, angle } = project.latest;
       hapticLight();
       track(SHARED_EVENTS.HomeSectionTapped, { section: 'projects', target: 'climb' });
-      // The climb's own layout, size and sets, so it never opens on a board guessed from its type.
-      openClimbInPlayDrawer(
-        {
-          kind: 'ref',
-          climbUuid,
-          boardType,
-          layoutId: boardConfig.layoutId,
-          angle,
-          sizeId: boardConfig.sizeId,
-          setIds: boardConfig.setIds.join(','),
-        },
-        { openPlayDrawer, router },
-      );
+      openProjectClimb(project, boardConfig, { openPlayDrawer, router });
     },
     [openPlayDrawer, router],
   );

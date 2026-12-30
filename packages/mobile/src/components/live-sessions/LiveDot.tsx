@@ -1,7 +1,7 @@
 // The "Live" dot. Every dot on screen reads ONE module-level shared value, so a
-// rail of ten cards runs one animation, in phase, instead of ten `withRepeat`
+// list of ten rows runs one animation, in phase, instead of ten `withRepeat`
 // loops ticking off-screen. Surfaces that show dots drive it with
-// `useLivePulseDriver(active)`; a ref count keeps the rail and the board sheet
+// `useLivePulseDriver(active)`; a ref count keeps two surfaces
 // from stopping each other.
 
 import { memo, useEffect } from 'react';

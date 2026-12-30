@@ -29,6 +29,8 @@ export type BetaVideoCardViewProps = {
   uploaderName?: string | null;
   uploaderAvatarUrl?: string | null;
   size?: VideoCardSize;
+  /** Whoever posted it is written under the card, so the picture keeps its bottom corner free. */
+  isNamedBelow?: boolean;
 };
 
 /** The card of a video on Instagram or TikTok. It opens there, so it is a link. One posted here is a `HostedVideoCard`. */
@@ -40,6 +42,7 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
   uploaderName,
   uploaderAvatarUrl,
   size = 'default',
+  isNamedBelow = false,
 }: BetaVideoCardViewProps) {
   const { t } = useTranslation('session');
   const platform = detectPlatform(link.link);
@@ -68,6 +71,9 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
     [thumbnail, onImageDisplayed, onImageError],
   );
   const renderName = () => {
+    if (isNamedBelow) {
+      return null;
+    }
     if (uploaderName) {
       return (
         <VideoCardName

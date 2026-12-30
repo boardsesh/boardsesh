@@ -32,7 +32,7 @@ First everything they haven't watched, then the rest. Both halves have the same 
 | --- | --- |
 | `TRIED` | On a climb they logged a try on and never a send, at any angle |
 | `FOLLOWED` | By a climber they follow |
-| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above (`resolveGradeBand`, also behind "At your level" on Discover) |
+| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above on any board (`resolveGradeBand`; "At your level" uses [the level per board](../data/board-level.md) when a board is selected) |
 | `YOUR_LAYOUT` | On their layout |
 | `YOUR_BOARD_TYPE` | All others |
 
@@ -62,7 +62,8 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The same goes for a climber who switched every section off ([Home](../mobile/screens/02-home.md#sections)). The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
 - A climber who changed anything on Home before this version has a stored switch for Fresh beta, which was off by default then. It can't be told from a choice, so it stays off for them.
 - The shelf leads with the videos posted here, then the links to Instagram and TikTok. **Watch all** starts at the first video and a card at its own. A feed without a video for them shows only the links, and no Watch all.
-- With videos posted here the title is plain "Fresh beta": they are of every layout of the board type, and "on this board" would be wrong.
+- The title names the board type, "Fresh beta on your Kilter", and never the layout: videos posted here are of every layout of the type. With no board, or on a spray wall, it is plain "Fresh beta".
+- Cards are 130×231 (9:16). Under each: the climb and its grade, the climber and the angle, then likes and replies when there are any. The words open the climb; the picture opens the video. The picture is `poster-small.jpg`, 400 pixels on the short side: sharp for a portrait video at 3x, soft for a landscape one, which is cropped to the card.
 - Links that are here wait a second at most for the videos (`use-links-first.ts`). When the videos come later than that they go behind the links, so nothing moves under a finger, until the board or the angle changes or they pull to refresh.
 - **Watch all keeps the same first page until a refresh:** a pull on Home, a video posted or deleted on this phone, or the app coming back to the front with a page older than five minutes. Then what they watched has moved to the end.
 
@@ -76,23 +77,56 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 
 ## New videos on a set of climbs
 
-`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. No screen uses it yet.
+`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. Home uses it for [New beta for your projects](#new-beta-for-your-projects).
 
 | Field | What it counts |
 | --- | --- |
 | `count` | Videos by others that this viewer may watch |
 | `unwatchedCount` | Those they didn't watch yet |
 | `newSinceCount` | Those posted after `since`, for example their last try. One posted at that very moment is not new. Without `since` it is `count` |
-| `videos`, `newest` | The 3 newest, and the first of those |
+| `videos`, `newest` | At most 3: those they didn't watch first, then the rest, each newest first. `newest` is the first of those. Signed out or with the history off that is the 3 newest |
 
 - **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
-- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
+- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then, and what it remembers itself.
 - **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
   - `climbVideos` takes no older uuid. So open the climb with `climbUuid` of the video (`videos[].climbUuid`), never with the uuid the app asked with.
   - Two uuids of one climb in the same question both give all of its videos. Each answer is about the climb it was asked for, so nothing is taken out. Show a video id once, and don't add the counts up.
 - **`newSinceCount` goes by `posted_at`,** which is set when the upload starts. A video that this viewer could only watch later keeps that time: a friend said yes to it days after, a log was opened to more people, or an admin put it back. When their last try was in between, it isn't in `newSinceCount`. It is in `count`, and in `unwatchedCount` until they watch it. Nothing stores when a video became watchable for somebody.
 - `since` needs a time zone. Without one the question is refused.
 - The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
+
+### New beta for your projects
+
+Home's section, in `packages/mobile/src/components/home/`. [Home](../mobile/screens/02-home.md#new-beta-for-your-projects) has what it looks like.
+
+- **New is unwatched** (`project-beta.ts`). A project whose videos were all watched is not shown, also when they came after the last try. Projects go by their newest unwatched video.
+- **Videos gone from this phone,** reported ones and those of a blocked climber, are taken out of the number too, unless they were watched. A video shows once when two projects are one climb by now.
+- **It opens by `videos[].climbUuid`,** and the player goes on with the other videos of that climb. What they didn't watch comes first, so the still, the names and Watch are about those.
+- **"New" goes away once they watched** (`use-project-beta.ts`). Back on Home the phone sends its looks, and asks again when the server has them. A video they closed before it counted as watched stays new, whatever else they watched.
+- **Without a watch history** the server would call everything new forever. The phone then keeps when the newest video was posted at the time they opened a project, for the signed-in account only (`project-beta-seen.ts`). Signing out, Clear and the switch in Settings › Videos forget it. The mark only counts while the server says that nothing was watched. The later of the mark and the last try is `since`, so the number is what came after it.
+
+## Crew rings
+
+`crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. The app draws them at the top of Home ([Crew rings](../mobile/screens/02-home.md#crew-rings)).
+
+- **Who is in it:** at most 20 climbers. Those with something unwatched come first, then whoever posted last. Somebody whose videos are all watched stays in, with `unwatchedCount: 0`. Somebody without a video that this viewer may watch isn't in it.
+- **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. So a video on a log goes by who that log is for, blocks work both ways, and a number never gives away a video that they can't open.
+- **Names** are those of the feed: whoever posted a video is named on it. A climber who goes unnamed on somebody else's Spraywall is named on their video there, as in every list, and `logUuid` stays empty so that nobody can tell which log is theirs.
+- **`videos`** has at most five, newest first. When there are more, unwatched ones get the places: with the newest five alone, an older one could keep the ring on and never be there to open. `unwatchedCount` counts all of them, so it can be more than five.
+- **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so back on Home the app sends it at once and asks for the rings again when the server has taken it (`onWatchesSent`).
+- **With the watch history off** nothing counts as watched, as in the feed. Everything in the 14 days is unwatched then, `unwatchedVideoIds` has every id in `videos`, and by the server alone the rings would stay on. `videoWatchHistory` tells an app that it is off. The app then keeps a mark on the phone only: per climber the `latestPostedAt` they last opened, in `packages/mobile/src/lib/crew-rings-memory.ts`. It is made with the history on too and doesn't count then.
+- **Signed out**, or with `climb-video-watching` off, it is empty.
+
+One query groups the videos and `listVideos` fills them in. It first finds the recent videos of the climbers they follow, and only then checks who may watch: that check is the dear part, and without the `OFFSET 0` between the two Postgres can run it on the recent videos of everybody. It runs in `withSerialPlan`.
+
+Measured with the settings of [What it costs](#what-it-costs): 100,000 videos, 150,000 climbs, 20 videos per climber.
+
+| They follow | One step | Followed first |
+| --- | --- | --- |
+| 100 climbers | 5 to 7 ms, 5,617 buffers | 5 ms, 6,345 buffers |
+| 500 climbers | 59 to 73 ms, 72,580 buffers | 24 to 42 ms, 26,881 buffers |
+
+`hosted_beta_videos_owner_idx` finds a climber's videos and reads the old ones too. Should that get slow, a partial index on `(user_id, posted_at DESC)` for posted, ready videos would read only the 14 days.
 
 ## Adding a ranker
 
@@ -122,11 +156,12 @@ Measured on PostgreSQL 15 with the planner settings of production (`random_page_
 
 ## Tests
 
-The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and `home-beta-section.test.tsx` (Home), and `video-feed.test.ts` (pages and reasons), in `packages/mobile/src/`. Stories: `video-feed--*` and `home-beta--*`.
+The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and `home-beta-section.test.tsx` (Home), `project-beta.test.ts` and `home-project-beta-section.test.tsx` (new beta for your projects), and `video-feed.test.ts` (pages and reasons), in `packages/mobile/src/`. Stories: `video-feed--*`, `home-beta--*` and `home-project-beta--*`.
 
 On a real database, in `packages/backend/src/__tests__/`:
 
 - `climb-video-climb-counts.test.ts`: the counts per climb.
 - `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
 - `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
+- `climb-video-crew-rings.test.ts`: whose videos, who may watch them, the counts, the order and the limits.
 - `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

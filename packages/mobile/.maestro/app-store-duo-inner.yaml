@@ -56,7 +56,7 @@ name: app-store screenshots (iPhone Duo, open)
     timeout: 15000
 - extendedWaitUntil:
     notVisible:
-      id: 'live-sessions-skeleton'
+      id: 'home-crew-rings-loading'
     timeout: 90000
 - extendedWaitUntil:
     visible:

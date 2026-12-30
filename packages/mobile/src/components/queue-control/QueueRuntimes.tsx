@@ -60,7 +60,7 @@ export function QueueRuntimes() {
       {/* Climb videos (#9148): sends which ones they watched. */}
       <VideoWatchRuntime />
       <ArchiveRuntime />
-      {/* Video imports as one pipeline (#9565). Behind `video-import-wizard`, and no screen starts one yet. */}
+      {/* Video imports as one pipeline (#9565). */}
       <ImportPipelineRuntime />
       {/* The check of how videos end goes on with the phone locked, iOS 26 (one card with posting). */}
       <KeepScanRunning />

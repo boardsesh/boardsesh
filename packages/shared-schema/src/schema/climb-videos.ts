@@ -152,6 +152,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     hasAudio: Boolean
     "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
     posterUrl: String
+    "The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl."
+    largePosterUrl: String
     "Where it was filmed. Null when nobody said, or when this viewer may not know."
     board: ClimbVideoBoard
     """
@@ -250,12 +252,26 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     it was filmed, doesn't count as new.
     """
     newSinceCount: Int!
-    "The first of videos."
+    "The first of videos: the newest one they didn't watch, or the newest when they watched them all."
     newest: ClimbVideo
     """
-    The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+    At most 3: those they didn't watch first, then the rest, each newest first. So the first
+    unwatchedCount of them are the unwatched ones. linksElsewhere is empty. To open the climb or ask climbVideos, use
     the climbUuid of the video: for a merged climb it is not always the one asked for.
     """
+    videos: [ClimbVideo!]!
+  }
+
+  "A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings)."
+  type CrewVideoRing {
+    climber: ClimbVideoClimber!
+    "When they posted the newest one that this viewer may watch."
+    latestPostedAt: String!
+    "Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched."
+    unwatchedCount: Int!
+    "Which of videos are unwatched, in the same order. With the watch history off, all of them."
+    unwatchedVideoIds: [ID!]!
+    "At most 5, newest first. With more than that, unwatched ones get the places."
     videos: [ClimbVideo!]!
   }
 
@@ -317,6 +333,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     tell them apart by the ids of the videos and don't add the counts up.
     """
     climbVideoCounts(climbs: [ClimbVideoCountInput!]!): [ClimbVideoCount!]!
+    """
+    Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+    those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+    """
+    crewVideoRings(first: Int = 20): [CrewVideoRing!]!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }

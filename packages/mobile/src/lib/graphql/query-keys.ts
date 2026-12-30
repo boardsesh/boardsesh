@@ -77,10 +77,10 @@ export const SEARCH_CLIMBS_COUNT_QUERY_KEY = ['searchClimbsCount'] as const;
 export const PROPOSALS_QUERY_KEY = ['proposals'] as const;
 
 /**
- * Live sessions ("Climbing now" on Home, "Climbing here now" in the board sheet).
+ * Live sessions (the crew rings on Home, "Climbing here now" in the board sheet).
  *
- * Here because Home's pull-to-refresh invalidates the rail's query without
- * rendering it: the rail is a self-subscribing component in the list header, so
+ * Here because Home's pull-to-refresh invalidates the rings' query without
+ * rendering it: the row is a self-subscribing component in the list header, so
  * the screen has no query result of its own to call `refetch` on.
  */
 export const LIVE_SESSIONS_QUERY_KEY = ['liveSessions'] as const;
@@ -175,3 +175,6 @@ export const newBenchmarksForMeQueryKey = (viewerId: string, perBoard: number) =
 
 /** Whether the viewer is an admin (`useIsAdmin`). The queues of reports ask again when the server turns them away. */
 export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;
+
+/** Home's crew feed. The lists of videos refresh it too: its session cards show videos. */
+export const CREW_FEED_QUERY_KEY = 'crewFeed';

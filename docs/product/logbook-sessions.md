@@ -79,6 +79,43 @@ feed already hands it out.
 4. `exportId` is never read or sent.
 5. Only a signed-in caller counts as a viewer for these checks.
 
+## Videos on a session card
+
+`SessionFeedItem`, the card in `sessionGroupedFeed` and `crewFeed`, has `videos`
+(at most 3, newest first) and `videoCount` (all of them). They are the hosted
+videos on the logs that the card counts: of the session, of one climber's day on
+a daily card, of one climber or board where the feed is for one. A video on no
+log is on no card.
+
+- `climbVideoWatchableCondition` and `climbVideoLogCondition` decide for each
+  viewer, so the log's audience, blocks, reports, take-downs, hidden climbs and
+  private walls hold here too. `videoCount` never counts one they can't watch.
+  Climbers still find their own hidden video on their own card, as on their log.
+- A card that doesn't name a climber leaves out their videos and doesn't count
+  them. That is the board's own feed, for a climber who stays anonymous on
+  other people's boards.
+- With `climb-video-watching` off for somebody, they get `[]` and 0.
+- A query that selects neither field costs no video query (`asksForCardVideos`).
+- `posterUrl` is the small cover (400 pixels on the short side), as in every list
+  of videos. `largePosterUrl` is the encoder's full-size one, for a cover that is
+  drawn across a card. One signature covers both, and only `GetCrewFeed` asks for
+  the large one.
+- One query per page finds the videos, on the primary like every other list of
+  videos, and `listVideos` reads the ones to show. The code is in
+  `packages/backend/src/graphql/resolvers/social/session-feed-videos.ts`, its
+  tests in `session-feed-videos.test.ts`.
+- **In the app** `SessionVideos.tsx` draws them on Home's cards, see
+  [Home](../mobile/screens/02-home.md#videos-on-a-session-card).
+  `refreshVideoLists` in `packages/mobile/src/lib/climb-videos/video-lists.ts`
+  invalidates `['crewFeed']` too, or a video that was deleted, reported, moved or
+  taken down would stay on its card. `refreshHostedLists`, which a failed like
+  and an attached link use, leaves the feed alone. The links to the covers work
+  for one to two hours after the answer, so `crew-posters.ts` asks for the feed
+  again once its first page is an hour old: as they come back to Home, or when a
+  still does not load.
+- Only the `GetCrewFeed` document asks for them. An app update waits for the
+  backend, see [publish ordering](../operations/mobile-ota-updates.md#publish-ordering-an-ota-must-not-outrun-the-backend-schema).
+
 ## Cost
 
 After the page query, six batched reads, each an indexed `IN (…)` over the

@@ -69,6 +69,15 @@ export function classifyPickerDevice(
     : 'unknown';
 }
 
+/** The box is the board this picker is for. Never true for a picker with no saved board. */
+export function isPickerTarget(
+  device: DiscoveredDevice,
+  resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
+  target: PickerBoardTarget | undefined,
+): boolean {
+  return !!target?.boardUuid && classifyPickerDevice(device, resolvedBoards, target) === 'target';
+}
+
 export type PickerDeviceGroups = Record<PickerTargetMatch, DiscoveredDevice[]>;
 
 /**

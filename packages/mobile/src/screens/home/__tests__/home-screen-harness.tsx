@@ -8,17 +8,17 @@ import type { SettingsChange } from '../../../settings/hooks';
 // Home's sections, mounted by the real layout: a card that never mounts never ran its hooks or asked for anything.
 const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
-  railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
   gateProps: [] as unknown[],
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
   newBenchmarksMounts: 0,
   chromeRenders: 0,
   customizeSheet: [] as boolean[],
-  pushed: [] as unknown[],
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
+const account = vi.hoisted(() => ({ isAuthenticated: true }));
 const homeBoardState = vi.hoisted(() => ({
   board: null as object | null,
   isResolving: false,
@@ -27,6 +27,9 @@ const refresh = vi.hoisted(() => ({
   onRefresh: null as (() => void) | null,
   refreshing: false,
   invalidateQueries: vi.fn((_filters: unknown): Promise<void> => Promise.resolve()),
+  refetchFeed: vi.fn((): Promise<void> => Promise.resolve()),
+  isFeedRefetching: false,
+  isOnline: true,
 }));
 const settings = vi.hoisted(() => ({
   listeners: new Set<(change: SettingsChange) => void>(),
@@ -96,9 +99,10 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: refresh.invalidateQueries }),
+  onlineManager: { isOnline: () => refresh.isOnline },
 }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({
-  useScopedRouter: () => ({ push: (href: unknown) => void recorded.pushed.push(href), navigate: vi.fn() }),
+  useScopedRouter: () => ({ push: navigation.push, navigate: vi.fn() }),
 }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('../../../hooks/use-has-been-focused', () => ({ useHasBeenFocused: () => focus.hasBeenFocused }));
@@ -137,7 +141,6 @@ vi.mock('../../../components/feed/HomeTopChrome', () => ({
   },
 }));
 vi.mock('../../../components/OfflineState', () => ({ OfflineState: () => null }));
-vi.mock('../../../components/session-screen/InviteSheet', () => ({ InviteSheet: () => null }));
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
   HomeCustomizeSheet: ({ visible }: { visible: boolean }) => {
     recorded.customizeSheet.push(visible);
@@ -148,8 +151,13 @@ vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
 }));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
-  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
-    createElement('div', { 'data-testid': isJumpBackIn ? 'section-jumpBackIn' : 'section-session' }),
+  HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
+}));
+vi.mock('../../../components/home/jump-back-in/JumpBackInSection', () => ({
+  JumpBackInSection: () => createElement('div', { 'data-testid': 'section-jumpBackIn' }),
+}));
+vi.mock('../../../components/home/HomeProjectBetaSection', () => ({
+  HomeProjectBetaSection: () => createElement('div', { 'data-testid': 'section-projectBeta' }),
 }));
 vi.mock('../../../components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
@@ -172,11 +180,8 @@ vi.mock('../../../components/home/HomeBetaSection', () => ({
     return createElement('div', { 'data-testid': 'section-beta' });
   },
 }));
-vi.mock('../../../components/live-sessions/LiveSessionsRail', () => ({
-  LiveSessionsRail: (props: { enabled: boolean; showStartPrompt?: boolean }) => {
-    recorded.railProps.push(props);
-    return createElement('div', { 'data-testid': 'section-rings' });
-  },
+vi.mock('../../../components/home/HomeCrewRingsSection', () => ({
+  HomeCrewRingsSection: () => createElement('div', { 'data-testid': 'section-rings' }),
 }));
 
 function feedQuery() {
@@ -184,10 +189,10 @@ function feedQuery() {
     data: undefined,
     isLoading: false,
     isError: false,
-    isRefetching: false,
+    isRefetching: refresh.isFeedRefetching,
     isFetchingNextPage: false,
     hasNextPage: false,
-    refetch: vi.fn(),
+    refetch: refresh.refetchFeed,
     fetchNextPage: vi.fn(),
   };
 }
@@ -210,7 +215,7 @@ vi.mock('@boardsesh/playlists-react', () => ({ SMART_PLAYLIST_COUNTS_QUERY_KEY: 
 vi.mock('../../../lib/graphql/hooks/use-home-board', () => ({
   useHomeBoard: () => homeBoardState,
 }));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => account }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: 'brand' } }),
 }));
@@ -244,7 +249,7 @@ function sectionOrder(): string {
 
 /** Only what never refetches with a pull (Jump back in aside, which can't be hidden), and `shown`. */
 function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
-  const quiet = { playlists: false, newBenchmarks: false, rings: false, feed: false };
+  const quiet = { projectBeta: false, playlists: false, newBenchmarks: false, rings: false, feed: false };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },
@@ -255,24 +260,28 @@ beforeEach(() => {
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
   focus.hasBeenFocused = true;
+  account.isAuthenticated = true;
   homeBoardState.board = null;
   homeBoardState.isResolving = false;
   recorded.crewFeedEnabled = [];
-  recorded.railProps = [];
   recorded.gateProps = [];
   recorded.betaProps = [];
   recorded.newBenchmarksMounts = 0;
   recorded.chromeRenders = 0;
   recorded.customizeSheet = [];
-  recorded.pushed = [];
   recorded.crewFeedItems = [];
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
   refresh.refreshing = false;
+  navigation.push.mockClear();
   refresh.invalidateQueries.mockClear();
   refresh.invalidateQueries.mockImplementation(() => Promise.resolve());
+  refresh.refetchFeed.mockReset();
+  refresh.refetchFeed.mockImplementation(() => Promise.resolve());
+  refresh.isFeedRefetching = false;
+  refresh.isOnline = true;
 });
 
 afterEach(cleanup);
 
-export { focus, homeBoardState, recorded, refresh, sectionOrder, showWithoutRequests };
+export { account, focus, homeBoardState, navigation, recorded, refresh, sectionOrder, showWithoutRequests };

@@ -81,7 +81,12 @@ it('plays one climb from its drawer, and leads from there without the drawer in 
   result.current('old', there(ownVideosNow(['old'], { rows: [], isAnswered: true, audience: null })));
   await soon();
   // So a tap on the climb there only closes the player, as from the drawer's Beta.
-  expect(app.opened).toHaveBeenCalledWith({ own: expect.anything(), leaveClimb, isFromClimb: true });
+  expect(app.opened).toHaveBeenCalledWith({
+    own: expect.anything(),
+    leaveClimb,
+    isFromClimb: true,
+    source: 'climb',
+  });
   expect([keys(opened()), opened().start]).toEqual([['attempt-new-try', 'attempt-old-try', 'attempt-loose'], 1]);
   expect(list).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'kilter', climbUuid: 'climb-1' }));
   const { pages } = opened().now();

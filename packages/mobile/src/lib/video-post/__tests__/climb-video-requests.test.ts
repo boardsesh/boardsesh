@@ -81,7 +81,7 @@ const post: requests.PostClimbVideoInput = {
 
 /**
  * The fields of an object type that a request leaves out, which the app's own types say are always there.
- * `linksElsewhere` isn't: only the lists have it.
+ * `linksElsewhere` isn't: only the lists have it. Nor is `largePosterUrl`, which only the crew feed asks for.
  */
 function leftOut(document: DocumentNode) {
   const typeInfo = new TypeInfo(schema);
@@ -98,7 +98,7 @@ function leftOut(document: DocumentNode) {
         const asked = selections.map((field) => (field.kind === 'Field' ? field.name.value : ''));
         missing.push(
           ...Object.keys(type.getFields())
-            .filter((field) => !asked.includes(field) && field !== 'linksElsewhere')
+            .filter((field) => !asked.includes(field) && !['linksElsewhere', 'largePosterUrl'].includes(field))
             .map((field) => `${type.name}.${field}`),
         );
       },
@@ -128,6 +128,7 @@ describe('requests about climb videos, reports and blocks', () => {
       () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, 'next', 20),
       { boardName: 'kilter', layoutId: 1, angle: 40, after: 'next', first: 20 },
     ],
+    ['crewVideoRings', () => requests.crewVideoRings(), {}],
     ['climbVideoPlayback', () => requests.climbVideoPlayback('one'), { id: 'one' }],
     ['climbVideoPlaybacks', () => requests.climbVideoPlaybacks(['one', 'two']), { ids: ['one', 'two'] }],
     [

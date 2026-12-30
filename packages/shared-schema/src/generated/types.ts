@@ -1389,6 +1389,30 @@ export type BoardLeaderboardInput = {
 };
 
 /**
+ * A climber's level on one board. A board is its type and layout: every size, hold
+ * set and angle shares it. Grades are difficulty ids, and the range is whole V grades.
+ */
+export type BoardLevel = {
+  __typename?: 'BoardLevel';
+  /** The hardest send with a trusted grade on this board. Null when the level was picked. */
+  bestGrade?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  layoutId: Scalars['Int']['output'];
+  maxGrade: Scalars['Int']['output'];
+  minGrade: Scalars['Int']['output'];
+  source: BoardLevelSource;
+};
+
+/** Where a board level comes from. A picked one always goes first, then the usual range, then the best send. */
+export type BoardLevelSource =
+  /** Two grades below their best send on the board to one above */
+  | 'BEST_SEND'
+  /** The climber picked it. It stays until they pick again or clear it */
+  | 'PICKED'
+  /** The middle half of each recent climbing day's hardest send */
+  | 'USUAL_RANGE';
+
+/**
  * A climb reported as lit on a physical board. Denormalised for display (mirrors
  * the ESP32 LedUpdate payload) plus server-derived attribution and ordering.
  */
@@ -2615,6 +2639,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -2735,12 +2761,13 @@ export type ClimbVideoCount = {
    * it was filmed, doesn't count as new.
    */
   newSinceCount: Scalars['Int']['output'];
-  /** The first of videos. */
+  /** The first of videos: the newest one they didn't watch, or the newest when they watched them all. */
   newest?: Maybe<ClimbVideo>;
   /** Those they didn't watch yet. The same as count when signed out, or with their watch history off. */
   unwatchedCount: Scalars['Int']['output'];
   /**
-   * The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+   * At most 3: those they didn't watch first, then the rest, each newest first. So the first
+   * unwatchedCount of them are the unwatched ones. linksElsewhere is empty. To open the climb or ask climbVideos, use
    * the climbUuid of the video: for a merged climb it is not always the one asked for.
    */
   videos: Array<ClimbVideo>;
@@ -4752,6 +4779,20 @@ export type CrewSessionItem = {
   session: SessionFeedItem;
 };
 
+/** A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings). */
+export type CrewVideoRing = {
+  __typename?: 'CrewVideoRing';
+  climber: ClimbVideoClimber;
+  /** When they posted the newest one that this viewer may watch. */
+  latestPostedAt: Scalars['String']['output'];
+  /** Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched. */
+  unwatchedCount: Scalars['Int']['output'];
+  /** Which of videos are unwatched, in the same order. With the watch history off, all of them. */
+  unwatchedVideoIds: Array<Scalars['ID']['output']>;
+  /** At most 5, newest first. With more than that, unwatched ones get the places. */
+  videos: Array<ClimbVideo>;
+};
+
 /** Event when the current climb changes. */
 export type CurrentClimbChanged = {
   __typename?: 'CurrentClimbChanged';
@@ -5873,7 +5914,7 @@ export type GetSmartPlaylistInput = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   /** Filter to a board type (optional) */
   boardName?: InputMaybe<Scalars['String']['input']>;
-  /** Recommendation: the specific owned board (uuid) to recommend for */
+  /** Recommendation: the board (uuid) to recommend for, one the user owns or follows */
   boardUuid?: InputMaybe<Scalars['String']['input']>;
   /** Page number */
   page?: InputMaybe<Scalars['Int']['input']>;
@@ -6259,6 +6300,8 @@ export type Gym = {
   slug?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
+  viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -6748,6 +6791,73 @@ export type GymMergeDuplicateResult = {
   warnings: Array<KioskSlugWarning>;
 };
 
+/** A gym's notice to its climbers. Plain text: never turn anything in it into a link. */
+export type GymNotice = {
+  __typename?: 'GymNotice';
+  /** At most 280 characters. */
+  body: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  /** 14 days after it went up. Then it is gone by itself. */
+  expiresAt: Scalars['String']['output'];
+  /** The gym it is up at. A merged gym's old uuid answers with the gym that is left. */
+  gymUuid: Scalars['ID']['output'];
+  /**
+   * One of the people who run the gym wrote it, as things were when it went up. Always
+   * true for now, because nobody else can post. If it is ever false, don't say "from the gym".
+   */
+  postedByStaff: Scalars['Boolean']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+/** One climber's report of a gym's notice. For admins. */
+export type GymNoticeReport = {
+  __typename?: 'GymNoticeReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<GymNoticeReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type GymNoticeReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the notice down for everybody. */
+  | 'REMOVE';
+
+/** A gym's notice with a report that waits for an admin. */
+export type GymNoticeReviewItem = {
+  __typename?: 'GymNoticeReviewItem';
+  /** Null when they deleted their account. */
+  author?: Maybe<ClimbVideoClimber>;
+  /** The words the reporters read. A notice never changes, and is kept when staff replace it. */
+  body: Scalars['String']['output'];
+  gymName: Scalars['String']['output'];
+  gymUuid: Scalars['ID']['output'];
+  /** Climbers can still read it. */
+  isLive: Scalars['Boolean']['output'];
+  noticeUuid: Scalars['ID']['output'];
+  postedAt: Scalars['String']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<GymNoticeReport>;
+  waitingReports: Scalars['Int']['output'];
+  /** When the first report came that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type GymNoticeReviewPage = {
+  __typename?: 'GymNoticeReviewPage';
+  items: Array<GymNoticeReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every notice that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
+};
+
 /** Where a gym came from: an upstream provider sync or a Boardsesh user. */
 export type GymOwnerType =
   /** System-synced from an upstream board provider (Boardsesh catalog). */
@@ -6821,11 +6931,11 @@ export type GymPick = {
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
   /**
-   * Whether this viewer is new enough to the gym to get its picks, the same for
-   * every pick of the gym: true signed out, and for a climber with ticks on the
-   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-   * is true; staff get every pick with their own value, to mark "Only climbers new
-   * to this gym see this".
+   * Whether this viewer gets the picks on the surface asked for, the same for
+   * every pick of the gym. On CLIMBS: true signed out, and for a climber with
+   * ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+   * only ever receive picks where this is true; staff get every pick with their
+   * own value, to mark "Only climbers new to this gym see this".
    */
   shownToViewer: Scalars['Boolean']['output'];
 };
@@ -6860,6 +6970,13 @@ export type GymPickOptionsInput = {
   /** Matches the list name, case ignored. */
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Where the picks are drawn, which decides who gets them. */
+export type GymPicksSurface =
+  /** The gym page and Climbs: only climbers new to the gym. */
+  | 'CLIMBS'
+  /** The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers. */
+  | 'HOME';
 
 export type GymReachCount = {
   __typename?: 'GymReachCount';
@@ -7031,6 +7148,23 @@ export type GymStatsWindow = {
   tickCount: Scalars['Int']['output'];
   /** Distinct identified accounts from qualifying displays and ticks. */
   uniqueClimbers: Scalars['Int']['output'];
+};
+
+/** Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking. */
+export type GymToday = {
+  __typename?: 'GymToday';
+  /**
+   * Climbers with at least one public log placed at the gym, attempts included.
+   * The same number for every viewer. Climbers who stay anonymous on boards they
+   * don't own are counted here and never named.
+   */
+  climberCount: Scalars['Int']['output'];
+  /** The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty. */
+  climbers: Array<ClimbVideoClimber>;
+  /** Flashes and sends among those logs. */
+  sendCount: Scalars['Int']['output'];
+  /** How many hours back the counts go, ending now. */
+  windowHours: Scalars['Int']['output'];
 };
 
 /**
@@ -7879,6 +8013,13 @@ export type Mutation = {
   claimReferral: Scalars['Boolean']['output'];
   claimReferralUsername: Scalars['String']['output'];
   /**
+   * Forget the grades the caller picked for a board and go by their sends again.
+   * Returns the level now in use, or null when they have no send there with a
+   * trusted grade. Does nothing when they picked none.
+   * Requires authentication.
+   */
+  clearBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
    * climber about far fewer climbs than the list now holds.
    * @deprecated Use clearClimbLaterList.
@@ -8257,6 +8398,13 @@ export type Mutation = {
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
   /**
+   * Keep the grades the caller picked for a board. They are their level there from
+   * now on, whatever they send, until they pick again or call clearBoardLevel.
+   * Returns that level, widened to whole V grades.
+   * Requires authentication.
+   */
+  pickBoardLevel: BoardLevel;
+  /**
    * Pin a board to the front of the viewer's board list. Idempotent — re-pinning
    * an already-pinned board keeps its original pin time, so pinning something
    * else never reshuffles it.
@@ -8275,6 +8423,15 @@ export type Mutation = {
    * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
+  /**
+   * Put up a notice. It takes the place of the one that is up. For the gym's owner, admins
+   * and editors, at most 3 times a day per gym, 1 to 280 characters. FORBIDDEN for
+   * everybody else, also for our own admins and community leaders.
+   * GYM_NOTICE_LINK for a link, COMMENT_WORDS_REFUSED for a refused word,
+   * GYM_NOTICE_LIMIT after 3 posts, GYM_HAS_NO_STAFF at a gym its own staff don't run, and
+   * FEATURE_DISABLED while the gym-notices flag is off.
+   */
+  postGymNotice: GymNotice;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8400,6 +8557,8 @@ export type Mutation = {
   removeFollower: Scalars['Boolean']['output'];
   /** Remove a member from a gym. */
   removeGymMember: Scalars['Boolean']['output'];
+  /** Take the notice down. For whoever can edit the gym, our admins and community leaders included. False when there was none. */
+  removeGymNotice: Scalars['Boolean']['output'];
   /** Remove a climb from the queue by its queue item UUID. */
   removeQueueItem: Scalars['Boolean']['output'];
   /**
@@ -8502,6 +8661,14 @@ export type Mutation = {
    * pair so repeated reports don't spam the team.
    */
   reportGymDuplicate: ReportGymDuplicateResult;
+  /**
+   * Report a notice to our team. It is gone for the reporter at once and for good. For
+   * everybody else nothing changes until an admin decides, and the gym never hears of it.
+   * Once per notice, and true as well when they reported it before.
+   * BAD_USER_INPUT for somebody who can take it down themselves, NOT_FOUND for one they
+   * cannot read. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportGymNotice: Scalars['Boolean']['output'];
   /**
    * Report a spray wall. Any signed-in climber who can see it, once per wall.
    *
@@ -8648,6 +8815,11 @@ export type Mutation = {
   resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
+  /**
+   * For admins. Answers every report on the notice that waits.
+   * GYM_NOTICE_REPORTS_CHANGED when none does any more: load the queue again.
+   */
+  resolveGymNoticeReports: Scalars['Boolean']['output'];
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
@@ -9220,6 +9392,12 @@ export type MutationClaimReferralUsernameArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClearBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -9649,6 +9827,11 @@ export type MutationPauseCompCategoryArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationPickBoardLevelArgs = {
+  input: PickBoardLevelInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationPinBoardArgs = {
   input: PinBoardInput;
 };
@@ -9661,6 +9844,12 @@ export type MutationPinPlaylistArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPostClimbVideoArgs = {
   input: PostClimbVideoInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPostGymNoticeArgs = {
+  body: Scalars['String']['input'];
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9813,6 +10002,11 @@ export type MutationRemoveGymMemberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveQueueItemArgs = {
   uuid: Scalars['ID']['input'];
 };
@@ -9924,6 +10118,13 @@ export type MutationReportGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationReportGymDuplicateArgs = {
   input: ReportGymDuplicateInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportGymNoticeArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  noticeUuid: Scalars['ID']['input'];
+  reason: CommentReportReason;
 };
 
 /** Root mutation type for all write operations. */
@@ -10049,6 +10250,12 @@ export type MutationResolveCommentReportsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveDirectoryReportArgs = {
   input: ResolveDirectoryReportInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveGymNoticeReportsArgs = {
+  decision: GymNoticeReportDecision;
+  noticeUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11167,6 +11374,18 @@ export type PendingGymClaimsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Input for pickBoardLevel. */
+export type PickBoardLevelInput = {
+  /** Board type. A spray wall has no crowd grades, so it is refused. */
+  boardType: Scalars['String']['input'];
+  /** Layout, from the board catalogue */
+  layoutId: Scalars['Int']['input'];
+  /** Highest difficulty id, as in ClimbSearchInput.maxGrade */
+  maxGrade: Scalars['Int']['input'];
+  /** Lowest difficulty id, as in ClimbSearchInput.minGrade */
+  minGrade: Scalars['Int']['input'];
 };
 
 /** Input for pinning/unpinning a board. */
@@ -12943,6 +13162,11 @@ export type Query = {
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
   /**
+   * Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+   * those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+   */
+  crewVideoRings: Array<CrewVideoRing>;
+  /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
    */
@@ -13096,6 +13320,18 @@ export type Query = {
   /** Get members of a gym. */
   gymMembers: GymMemberConnection;
   /**
+   * The gym's notice that is up now. Null when there is none, for a gym the viewer
+   * cannot see or that its own staff don't run, while the gym-notices flag is off, after the
+   * viewer reported it, and when the viewer and whoever posted it are in a block.
+   * Whoever can edit the gym sees it in the last two cases as well.
+   */
+  gymNotice?: Maybe<GymNotice>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a notice the
+   * admin wrote, or one of a gym they are staff at: that waits for another admin.
+   */
+  gymNoticeReports: GymNoticeReviewPage;
+  /**
    * Resolve both halves of a proposed gym ownership handover — the gym and the
    * incoming owner — so the confirm step can name them (global admin only).
    * Read-only; nothing moves until reassignGymOwner is called.
@@ -13111,8 +13347,8 @@ export type Query = {
   /**
    * A gym's picks in order. Open to everyone, signed out included. Climbers get
    * only picks whose board they can see at the gym, whose list is public and
-   * visible to them, and that are meant for them (shownToViewer). Staff also get
-   * the others. Empty for a missing gym or one the viewer cannot see.
+   * visible to them, and that are meant for them on that surface (shownToViewer).
+   * Staff also get the others. Empty for a missing gym or one the viewer cannot see.
    */
   gymPicks: Array<GymPick>;
   /**
@@ -13132,6 +13368,12 @@ export type Query = {
    * bounded to the gym's linked boards and the time window.
    */
   gymStats: GymStats;
+  /**
+   * Who climbed at a gym in the last 24 hours, on the boards a climber can see
+   * listed there. Open to everyone who can see the gym, signed out included.
+   * NOT_FOUND for a missing gym or one the viewer cannot see.
+   */
+  gymToday: GymToday;
   /**
    * Per-hold usage over the climbs a search matches (the hold heatmap). Admin
    * only: every other climber gets the same aggregate on device from the
@@ -13206,6 +13448,12 @@ export type Query = {
    */
   myAppBugReports: AppBugReportConnection;
   /**
+   * The caller's own level on a board, or null when they have no send there with a
+   * trusted grade and picked none. Never taken from another board.
+   * Requires authentication.
+   */
+  myBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Recorded board configurations for the current user keyed by controller serial.
    * Used as a fallback when boardsBySerialNumbers returns nothing for a serial,
    * and to detect connect-time config mismatches. Requires authentication.
@@ -13279,7 +13527,7 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
-   * Used to render the smart-playlist cards on the library page.
+   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
    * Requires authentication.
    */
   mySmartPlaylistCounts: Array<SmartPlaylistCount>;
@@ -14305,6 +14553,11 @@ export type QueryCrewFeedArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryCrewVideoRingsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryDiscoverPlaylistsArgs = {
   input: DiscoverPlaylistsInput;
 };
@@ -14448,6 +14701,17 @@ export type QueryGymMembersArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryGymOwnershipLookupArgs = {
   input: GymOwnershipLookupInput;
 };
@@ -14460,6 +14724,7 @@ export type QueryGymPickOptionsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymPicksArgs = {
   gymUuid: Scalars['ID']['input'];
+  surface?: InputMaybe<GymPicksSurface>;
 };
 
 /** Root query type for all read operations. */
@@ -14470,6 +14735,11 @@ export type QueryGymSprayWallsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymStatsArgs = {
   input: GymStatsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymTodayArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14540,6 +14810,12 @@ export type QueryMyAppBugReportsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryMyBoardSerialConfigsArgs = {
   serialNumbers: Array<Scalars['String']['input']>;
 };
@@ -14574,6 +14850,13 @@ export type QueryMyGymsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyPinnedPlaylistsArgs = {
   input: GetMyPinnedPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMySmartPlaylistCountsArgs = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16393,6 +16676,10 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos. */
+  videoCount: Scalars['Int']['output'];
+  /** The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos. */
+  videos: Array<ClimbVideo>;
   /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
@@ -17499,7 +17786,8 @@ export type SmartPlaylistResult = {
  * excluding ones they've already sent):
  * - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
- * - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+ * - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+ *   board (myBoardLevel) and one grade up; without, near their hardest send anywhere
  * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
  */
 export type SmartPlaylistType =
@@ -19946,6 +20234,8 @@ export type ResolversTypes = ResolversObject<{
   BoardLeaderboard: ResolverTypeWrapper<BoardLeaderboard>;
   BoardLeaderboardEntry: ResolverTypeWrapper<BoardLeaderboardEntry>;
   BoardLeaderboardInput: BoardLeaderboardInput;
+  BoardLevel: ResolverTypeWrapper<BoardLevel>;
+  BoardLevelSource: BoardLevelSource;
   BoardPresenceClimb: ResolverTypeWrapper<BoardPresenceClimb>;
   BoardPresenceClimbGrade: ResolverTypeWrapper<BoardPresenceClimbGrade>;
   BoardPresenceEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['BoardPresenceEvent']>;
@@ -20155,6 +20445,7 @@ export type ResolversTypes = ResolversObject<{
   CrewFeedItem: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CrewFeedItem']>;
   CrewFeedResult: ResolverTypeWrapper<Omit<CrewFeedResult, 'items'> & { items: Array<ResolversTypes['CrewFeedItem']> }>;
   CrewSessionItem: ResolverTypeWrapper<CrewSessionItem>;
+  CrewVideoRing: ResolverTypeWrapper<CrewVideoRing>;
   CurrentClimbChanged: ResolverTypeWrapper<CurrentClimbChanged>;
   CurrentClimbPlacement: CurrentClimbPlacement;
   DeleteAccountInfo: ResolverTypeWrapper<DeleteAccountInfo>;
@@ -20293,6 +20584,11 @@ export type ResolversTypes = ResolversObject<{
   GymMembersInput: GymMembersInput;
   GymMergeCounts: ResolverTypeWrapper<GymMergeCounts>;
   GymMergeDuplicateResult: ResolverTypeWrapper<GymMergeDuplicateResult>;
+  GymNotice: ResolverTypeWrapper<GymNotice>;
+  GymNoticeReport: ResolverTypeWrapper<GymNoticeReport>;
+  GymNoticeReportDecision: GymNoticeReportDecision;
+  GymNoticeReviewItem: ResolverTypeWrapper<GymNoticeReviewItem>;
+  GymNoticeReviewPage: ResolverTypeWrapper<GymNoticeReviewPage>;
   GymOwnerType: GymOwnerType;
   GymOwnershipLookupInput: GymOwnershipLookupInput;
   GymOwnershipLookupResult: ResolverTypeWrapper<GymOwnershipLookupResult>;
@@ -20303,6 +20599,7 @@ export type ResolversTypes = ResolversObject<{
   GymPickOption: ResolverTypeWrapper<GymPickOption>;
   GymPickOptionPage: ResolverTypeWrapper<GymPickOptionPage>;
   GymPickOptionsInput: GymPickOptionsInput;
+  GymPicksSurface: GymPicksSurface;
   GymReachCount: ResolverTypeWrapper<GymReachCount>;
   GymReachCoverage: GymReachCoverage;
   GymReachOverview: ResolverTypeWrapper<GymReachOverview>;
@@ -20318,6 +20615,7 @@ export type ResolversTypes = ResolversObject<{
   GymStatsInput: GymStatsInput;
   GymStatsPeriod: GymStatsPeriod;
   GymStatsWindow: ResolverTypeWrapper<GymStatsWindow>;
+  GymToday: ResolverTypeWrapper<GymToday>;
   GymTopClimb: ResolverTypeWrapper<GymTopClimb>;
   HoldIntegrityFilter: HoldIntegrityFilter;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
@@ -20415,6 +20713,7 @@ export type ResolversTypes = ResolversObject<{
   PartnerWebhookDelivery: ResolverTypeWrapper<PartnerWebhookDelivery>;
   PartnerWebhookSettings: ResolverTypeWrapper<PartnerWebhookSettings>;
   PendingGymClaimsInput: PendingGymClaimsInput;
+  PickBoardLevelInput: PickBoardLevelInput;
   PinBoardInput: PinBoardInput;
   PinPlaylistInput: PinPlaylistInput;
   PlaceSuggestion: ResolverTypeWrapper<PlaceSuggestion>;
@@ -20891,6 +21190,7 @@ export type ResolversParentTypes = ResolversObject<{
   BoardLeaderboard: BoardLeaderboard;
   BoardLeaderboardEntry: BoardLeaderboardEntry;
   BoardLeaderboardInput: BoardLeaderboardInput;
+  BoardLevel: BoardLevel;
   BoardPresenceClimb: BoardPresenceClimb;
   BoardPresenceClimbGrade: BoardPresenceClimbGrade;
   BoardPresenceEvent: ResolversUnionTypes<ResolversParentTypes>['BoardPresenceEvent'];
@@ -21056,6 +21356,7 @@ export type ResolversParentTypes = ResolversObject<{
   CrewFeedItem: ResolversUnionTypes<ResolversParentTypes>['CrewFeedItem'];
   CrewFeedResult: Omit<CrewFeedResult, 'items'> & { items: Array<ResolversParentTypes['CrewFeedItem']> };
   CrewSessionItem: CrewSessionItem;
+  CrewVideoRing: CrewVideoRing;
   CurrentClimbChanged: CurrentClimbChanged;
   DeleteAccountInfo: DeleteAccountInfo;
   DeleteAccountInput: DeleteAccountInput;
@@ -21165,6 +21466,10 @@ export type ResolversParentTypes = ResolversObject<{
   GymMembersInput: GymMembersInput;
   GymMergeCounts: GymMergeCounts;
   GymMergeDuplicateResult: GymMergeDuplicateResult;
+  GymNotice: GymNotice;
+  GymNoticeReport: GymNoticeReport;
+  GymNoticeReviewItem: GymNoticeReviewItem;
+  GymNoticeReviewPage: GymNoticeReviewPage;
   GymOwnershipLookupInput: GymOwnershipLookupInput;
   GymOwnershipLookupResult: GymOwnershipLookupResult;
   GymOwnershipSummary: GymOwnershipSummary;
@@ -21186,6 +21491,7 @@ export type ResolversParentTypes = ResolversObject<{
   GymStats: GymStats;
   GymStatsInput: GymStatsInput;
   GymStatsWindow: GymStatsWindow;
+  GymToday: GymToday;
   GymTopClimb: GymTopClimb;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
   HoldOutlineOverride: HoldOutlineOverride;
@@ -21268,6 +21574,7 @@ export type ResolversParentTypes = ResolversObject<{
   PartnerWebhookDelivery: PartnerWebhookDelivery;
   PartnerWebhookSettings: PartnerWebhookSettings;
   PendingGymClaimsInput: PendingGymClaimsInput;
+  PickBoardLevelInput: PickBoardLevelInput;
   PinBoardInput: PinBoardInput;
   PinPlaylistInput: PinPlaylistInput;
   PlaceSuggestion: PlaceSuggestion;
@@ -22475,6 +22782,19 @@ export type BoardLeaderboardEntryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type BoardLevelResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardLevel'] = ResolversParentTypes['BoardLevel'],
+> = ResolversObject<{
+  bestGrade?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  maxGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  minGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['BoardLevelSource'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type BoardPresenceClimbResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardPresenceClimb'] = ResolversParentTypes['BoardPresenceClimb'],
@@ -23104,6 +23424,7 @@ export type ClimbVideoResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  largePosterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   linksElsewhere?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
@@ -24222,6 +24543,18 @@ export type CrewSessionItemResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type CrewVideoRingResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CrewVideoRing'] = ResolversParentTypes['CrewVideoRing'],
+> = ResolversObject<{
+  climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  latestPostedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  unwatchedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unwatchedVideoIds?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CurrentClimbChangedResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['CurrentClimbChanged'] = ResolversParentTypes['CurrentClimbChanged'],
@@ -24894,6 +25227,7 @@ export type GymResolvers<
   ownerId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   slug?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerCanPostGymNotice?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   website?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -25196,6 +25530,60 @@ export type GymMergeDuplicateResultResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymNoticeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNotice'] = ResolversParentTypes['GymNotice'],
+> = ResolversObject<{
+  body?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  postedByStaff?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReport'] = ResolversParentTypes['GymNoticeReport'],
+> = ResolversObject<{
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['GymNoticeReportDecision']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['CommentReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReviewItem'] = ResolversParentTypes['GymNoticeReviewItem'],
+> = ResolversObject<{
+  author?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  body?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  isLive?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  noticeUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['GymNoticeReport']>, ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReviewPage'] = ResolversParentTypes['GymNoticeReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['GymNoticeReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymOwnershipLookupResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymOwnershipLookupResult'] =
@@ -25401,6 +25789,17 @@ export type GymStatsWindowResolvers<
   startAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uniqueClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymTodayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymToday'] = ResolversParentTypes['GymToday'],
+> = ResolversObject<{
+  climberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climbers?: Resolver<Array<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  windowHours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26026,6 +26425,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationClaimReferralUsernameArgs, 'name'>
   >;
+  clearBoardLevel?: Resolver<
+    Maybe<ResolversTypes['BoardLevel']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationClearBoardLevelArgs, 'boardType' | 'layoutId'>
+  >;
   clearClimbLater?: Resolver<
     ResolversTypes['Int'],
     ParentType,
@@ -26499,6 +26904,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationPauseCompCategoryArgs, 'input'>
   >;
+  pickBoardLevel?: Resolver<
+    ResolversTypes['BoardLevel'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPickBoardLevelArgs, 'input'>
+  >;
   pinBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationPinBoardArgs, 'input'>>;
   pinPlaylist?: Resolver<
     ResolversTypes['Boolean'],
@@ -26511,6 +26922,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationPostClimbVideoArgs, 'input'>
+  >;
+  postGymNotice?: Resolver<
+    ResolversTypes['GymNotice'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPostGymNoticeArgs, 'body' | 'gymUuid'>
   >;
   publishCompCategory?: Resolver<
     ResolversTypes['CompControlResult'],
@@ -26687,6 +27104,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveGymMemberArgs, 'input'>
   >;
+  removeGymNotice?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveGymNoticeArgs, 'gymUuid'>
+  >;
   removeQueueItem?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -26806,6 +27229,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationReportGymDuplicateArgs, 'input'>
+  >;
+  reportGymNotice?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportGymNoticeArgs, 'noticeUuid' | 'reason'>
   >;
   reportSprayWall?: Resolver<
     ResolversTypes['SprayWallReportResult'],
@@ -26931,6 +27360,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResolveDirectoryReportArgs, 'input'>
+  >;
+  resolveGymNoticeReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveGymNoticeReportsArgs, 'decision' | 'noticeUuid'>
   >;
   resolveProposal?: Resolver<
     ResolversTypes['Proposal'],
@@ -29218,6 +29653,12 @@ export type QueryResolvers<
     RequireFields<QueryControllerGymManifestArgs, 'gymRef'>
   >;
   crewFeed?: Resolver<ResolversTypes['CrewFeedResult'], ParentType, ContextType, Partial<QueryCrewFeedArgs>>;
+  crewVideoRings?: Resolver<
+    Array<ResolversTypes['CrewVideoRing']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCrewVideoRingsArgs, 'first'>
+  >;
   defaultBoard?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
   deleteAccountInfo?: Resolver<ResolversTypes['DeleteAccountInfo'], ParentType, ContextType>;
   discoverPlaylists?: Resolver<
@@ -29378,6 +29819,18 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryGymMembersArgs, 'input'>
   >;
+  gymNotice?: Resolver<
+    Maybe<ResolversTypes['GymNotice']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymNoticeArgs, 'gymUuid'>
+  >;
+  gymNoticeReports?: Resolver<
+    ResolversTypes['GymNoticeReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryGymNoticeReportsArgs>
+  >;
   gymOwnershipLookup?: Resolver<
     ResolversTypes['GymOwnershipLookupResult'],
     ParentType,
@@ -29394,7 +29847,7 @@ export type QueryResolvers<
     Array<ResolversTypes['GymPick']>,
     ParentType,
     ContextType,
-    RequireFields<QueryGymPicksArgs, 'gymUuid'>
+    RequireFields<QueryGymPicksArgs, 'gymUuid' | 'surface'>
   >;
   gymSprayWalls?: Resolver<
     Array<ResolversTypes['SprayWall']>,
@@ -29403,6 +29856,7 @@ export type QueryResolvers<
     RequireFields<QueryGymSprayWallsArgs, 'gymUuid'>
   >;
   gymStats?: Resolver<ResolversTypes['GymStats'], ParentType, ContextType, RequireFields<QueryGymStatsArgs, 'input'>>;
+  gymToday?: Resolver<ResolversTypes['GymToday'], ParentType, ContextType, RequireFields<QueryGymTodayArgs, 'gymUuid'>>;
   holdHeatmap?: Resolver<
     Array<ResolversTypes['HoldStat']>,
     ParentType,
@@ -29491,6 +29945,12 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryMyAppBugReportsArgs>
   >;
+  myBoardLevel?: Resolver<
+    Maybe<ResolversTypes['BoardLevel']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMyBoardLevelArgs, 'boardType' | 'layoutId'>
+  >;
   myBoardSerialConfigs?: Resolver<
     Array<ResolversTypes['BoardSerialConfig']>,
     ParentType,
@@ -29534,7 +29994,12 @@ export type QueryResolvers<
   >;
   myRoles?: Resolver<Array<ResolversTypes['CommunityRoleAssignment']>, ParentType, ContextType>;
   mySessions?: Resolver<Array<ResolversTypes['DiscoverableSession']>, ParentType, ContextType>;
-  mySmartPlaylistCounts?: Resolver<Array<ResolversTypes['SmartPlaylistCount']>, ParentType, ContextType>;
+  mySmartPlaylistCounts?: Resolver<
+    Array<ResolversTypes['SmartPlaylistCount']>,
+    ParentType,
+    ContextType,
+    Partial<QueryMySmartPlaylistCountsArgs>
+  >;
   mySprayWalls?: Resolver<Array<ResolversTypes['SprayWall']>, ParentType, ContextType>;
   nearbySessions?: Resolver<
     Array<ResolversTypes['DiscoverableSession']>,
@@ -30754,6 +31219,8 @@ export type SessionFeedItemResolvers<
   totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   voteScore?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -32267,6 +32734,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   BoardLayersSnapshot?: BoardLayersSnapshotResolvers<ContextType>;
   BoardLeaderboard?: BoardLeaderboardResolvers<ContextType>;
   BoardLeaderboardEntry?: BoardLeaderboardEntryResolvers<ContextType>;
+  BoardLevel?: BoardLevelResolvers<ContextType>;
   BoardPresenceClimb?: BoardPresenceClimbResolvers<ContextType>;
   BoardPresenceClimbGrade?: BoardPresenceClimbGradeResolvers<ContextType>;
   BoardPresenceEvent?: BoardPresenceEventResolvers<ContextType>;
@@ -32399,6 +32867,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CrewFeedItem?: CrewFeedItemResolvers<ContextType>;
   CrewFeedResult?: CrewFeedResultResolvers<ContextType>;
   CrewSessionItem?: CrewSessionItemResolvers<ContextType>;
+  CrewVideoRing?: CrewVideoRingResolvers<ContextType>;
   CurrentClimbChanged?: CurrentClimbChangedResolvers<ContextType>;
   DeleteAccountInfo?: DeleteAccountInfoResolvers<ContextType>;
   DirectoryNotice?: DirectoryNoticeResolvers<ContextType>;
@@ -32467,6 +32936,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymMemberConnection?: GymMemberConnectionResolvers<ContextType>;
   GymMergeCounts?: GymMergeCountsResolvers<ContextType>;
   GymMergeDuplicateResult?: GymMergeDuplicateResultResolvers<ContextType>;
+  GymNotice?: GymNoticeResolvers<ContextType>;
+  GymNoticeReport?: GymNoticeReportResolvers<ContextType>;
+  GymNoticeReviewItem?: GymNoticeReviewItemResolvers<ContextType>;
+  GymNoticeReviewPage?: GymNoticeReviewPageResolvers<ContextType>;
   GymOwnershipLookupResult?: GymOwnershipLookupResultResolvers<ContextType>;
   GymOwnershipSummary?: GymOwnershipSummaryResolvers<ContextType>;
   GymOwnershipUserSummary?: GymOwnershipUserSummaryResolvers<ContextType>;
@@ -32484,6 +32957,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymSitemapEntry?: GymSitemapEntryResolvers<ContextType>;
   GymStats?: GymStatsResolvers<ContextType>;
   GymStatsWindow?: GymStatsWindowResolvers<ContextType>;
+  GymToday?: GymTodayResolvers<ContextType>;
   GymTopClimb?: GymTopClimbResolvers<ContextType>;
   HoldOutlineOverride?: HoldOutlineOverrideResolvers<ContextType>;
   HoldStat?: HoldStatResolvers<ContextType>;

@@ -156,46 +156,36 @@ afterEach(() => {
   cleanup();
 });
 
-describe('HomeSessionSection as Jump back in', () => {
-  it('says what starting offers, with one Start button, when there is no recap', () => {
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
-    expect(screen.getByText('mobile.home.sections.session.startBody')).toBeTruthy();
-    expect(screen.getByTestId('home-session-start').textContent).toBe('mobile.home.sections.session.startTitle');
-    expect(screen.getByTestId('home-session-start').getAttribute('data-ignore-insets')).toBe('true');
-    expect(screen.queryByTestId('home-session-last-workout')).toBeNull();
-    expect(screen.queryByTestId('home-session-open')).toBeNull();
-  });
-
-  it("shows yesterday's workout and its detail line in place of the start line", () => {
+describe('HomeSessionSection', () => {
+  it("shows yesterday's workout and its detail line, and leaves Start to the board card", () => {
     rememberWorkout('user-1', 1);
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     const lastWorkout = screen.getByTestId('home-session-last-workout');
     expect(lastWorkout.textContent).toContain('mobile.home.sections.session.lastWorkoutYesterday');
     // The 4x4 block at the climber's grade label, then the one send logged (the attempt is not one).
     expect(lastWorkout.textContent).toContain('workout.blockNameAtGrade');
     expect(lastWorkout.textContent).toContain('"grade":"V20"');
     expect(lastWorkout.textContent).toContain('mobile.home.sections.session.lastWorkoutSends {"count":1}');
-    expect(screen.queryByText('mobile.home.sections.session.startBody')).toBeNull();
-    expect(screen.getByTestId('home-session-start')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('says Today for a workout that ended today, and the weekday or date for an older one', () => {
     rememberWorkout('user-1', 0);
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.getByTestId('home-session-last-workout').textContent).toContain(
       'mobile.home.sections.session.lastWorkoutToday',
     );
     cleanup();
     resetEndedWorkoutStoreForTests();
     rememberWorkout('user-1', 3);
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.getByTestId('home-session-last-workout').textContent).toContain(
       'mobile.home.sections.session.lastWorkoutOn {"day":"Sunday"}',
     );
     cleanup();
     resetEndedWorkoutStoreForTests();
     rememberWorkout('user-1', 10);
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.getByTestId('home-session-last-workout').textContent).toContain(
       'mobile.home.sections.session.lastWorkoutOn {"day":"Oct 18"}',
     );
@@ -203,36 +193,24 @@ describe('HomeSessionSection as Jump back in', () => {
 
   it("never shows another account's workout", () => {
     rememberWorkout('user-2', 1);
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.queryByTestId('home-session-last-workout')).toBeNull();
-    expect(screen.getByText('mobile.home.sections.session.startBody')).toBeTruthy();
   });
 
   it('shows no workout while the account is unknown', () => {
     rememberWorkout('user-1', 1);
     state.userId = undefined;
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.queryByTestId('home-session-last-workout')).toBeNull();
-  });
-
-  it('counts Start as a session prompt and a Home tap, and opens the Session tab', () => {
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
-    fireEvent.click(screen.getByTestId('home-session-start'));
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/(tabs)/record');
-    expect(analytics.track.mock.calls).toEqual([
-      ['Start Session Prompt Tapped', { surface: 'home_session_card', variant: 'home_session_card' }],
-      ['Home Section Tapped', { section: 'session', target: 'start' }],
-    ]);
   });
 
   it('shows a running session without its timer until the start time loads', () => {
     state.sessionId = 'session-1';
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.getByText('mobile.home.sections.session.running')).toBeTruthy();
     expect(screen.queryByTestId('session-timer')).toBeNull();
     fireEvent.click(screen.getByTestId('home-session-open'));
     expect(router.navigate).toHaveBeenCalledExactlyOnceWith('/(tabs)/record');
-    // Opening a running session is a Home tap, not a Start.
     expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Home Section Tapped', {
       section: 'session',
       target: 'open',
@@ -242,35 +220,17 @@ describe('HomeSessionSection as Jump back in', () => {
   it('ticks the timer only while Home is on screen', () => {
     state.sessionId = 'session-1';
     state.startedAt = '2026-10-18T10:00:00Z';
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.getByTestId('session-timer')).toBeTruthy();
     cleanup();
     state.focused = false;
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.queryByTestId('session-timer')).toBeNull();
     cleanup();
     state.focused = true;
     state.backgrounded = true;
-    render(createElement(HomeSessionSection, { isJumpBackIn: true }));
+    render(createElement(HomeSessionSection));
     expect(screen.queryByTestId('session-timer')).toBeNull();
-  });
-});
-
-describe('HomeSessionSection as Session', () => {
-  it('shows the last workout and leaves Start to Jump back in', () => {
-    rememberWorkout('user-1', 1);
-    render(createElement(HomeSessionSection));
-    expect(screen.getByTestId('home-section-session')).toBeTruthy();
-    expect(screen.getByTestId('home-session-last-workout')).toBeTruthy();
-    expect(screen.queryByTestId('home-session-start')).toBeNull();
-  });
-
-  it('shows a running session and leaves Open session to Jump back in', () => {
-    state.sessionId = 'session-1';
-    state.startedAt = '2026-10-18T10:00:00Z';
-    render(createElement(HomeSessionSection));
-    expect(screen.getByTestId('session-timer')).toBeTruthy();
-    expect(screen.queryByTestId('home-session-open')).toBeNull();
   });
 
   it('draws nothing without a workout or a running session', () => {

@@ -24,6 +24,7 @@ a production rollout or a physical-device result.
 | [Aurora gym location sync](aurora-location-sync.md) | `aurora-location-sync.md` |
 | [Aurora Sync](aurora-sync.md) | `aurora-sync.md` |
 | [Benchmark completion](benchmark-completion.md) | `benchmark-completion.md` |
+| [A climber's level on a board](board-level.md) | `board-level.md` |
 | [Board snapshots as a downloadable dataset](board-snapshots-dataset.md) | `board-snapshots-dataset.md` |
 | [Board Snapshots](board-snapshots.md) | `board-snapshots.md` |
 | [Boardsesh grade](boardsesh-grade.md) | `boardsesh-grade.md` |
@@ -53,3 +54,4 @@ a production rollout or a physical-device result.
 | [SQLite locks across runtime reloads](sqlite-runtime-reload.md) | `sqlite-runtime-reload.md` |
 | [Deletion sync cutoff (historical)](sync-deletions-cutoff.md) | `sync-deletions-cutoff.md` |
 | [Sync Table Manifest — the cross-package contract](sync-table-manifest.md) | `sync-table-manifest.md` |
+| [Trending: rising climbs per board](trending.md) | `trending.md` |

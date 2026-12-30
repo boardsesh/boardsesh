@@ -4,9 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { HomeTopSectionId } from '../../../lib/home-sections';
 
-vi.mock('../../live-sessions/LiveSessionsRail', () => ({
-  LiveSessionsRail: ({ showStartPrompt }: { showStartPrompt?: boolean }) =>
-    createElement('p', { 'data-testid': 'crew' }, showStartPrompt ? 'offers Start' : 'no Start'),
+vi.mock('../HomeCrewRingsSection', () => ({
+  HomeCrewRingsSection: () => createElement('p', { 'data-testid': 'crew' }, 'rings'),
 }));
 vi.mock('../FreshBetaGate', () => ({ FreshBetaGate: () => null }));
 vi.mock('../HomeBetaSection', () => ({ HomeBetaSection: () => null }));
@@ -16,10 +15,16 @@ vi.mock('../HomeClimbLaterSection', () => ({
 }));
 vi.mock('../HomeNewBenchmarksSection', () => ({ HomeNewBenchmarksSection: () => null }));
 vi.mock('../HomePlaylistsSection', () => ({ HomePlaylistsSection: () => null }));
+vi.mock('../HomeProjectBetaSection', () => ({
+  HomeProjectBetaSection: () => createElement('p', { 'data-testid': 'project-beta' }),
+}));
 vi.mock('../HomeProjectsSection', () => ({ HomeProjectsSection: () => null }));
 vi.mock('../HomeSessionSection', () => ({
-  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
-    createElement('p', { 'data-testid': 'session' }, isJumpBackIn ? 'Jump back in' : 'Session'),
+  HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
+}));
+vi.mock('../jump-back-in/JumpBackInSection', () => ({
+  JumpBackInSection: ({ crewIsAsked }: { crewIsAsked: boolean }) =>
+    createElement('p', { 'data-testid': 'jump-back-in' }, crewIsAsked ? 'with crew' : 'alone'),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
 
@@ -27,14 +32,13 @@ import { HomeSections } from '../HomeSections';
 
 afterEach(cleanup);
 
-function renderSections(sectionIds: HomeTopSectionId[]) {
+function renderSections(sectionIds: HomeTopSectionId[], cardsReady = true) {
   return render(
     createElement(HomeSections, {
       sectionIds,
-      cardsReady: true,
+      cardsReady,
       boardReady: false,
       betaBoard: null,
-      onInvite: () => {},
     }),
   );
 }
@@ -47,16 +51,38 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it.each<[string, HomeTopSectionId[], string[]]>([
-  ['hidden', ['rings', 'jumpBackIn', 'week'], ['Jump back in']],
-  ['on', ['rings', 'jumpBackIn', 'week', 'session'], ['Jump back in', 'Session']],
-])('draws Start in Jump back in with Session %s, and the crew row offers none', (_name, sectionIds, titles) => {
-  renderSections(sectionIds);
-  expect(screen.getAllByTestId('session').map((card) => card.textContent)).toEqual(titles);
-  expect(screen.getByTestId('crew').textContent).toBe('no Start');
+it('keeps the board card in its place under the crew rings, with Session on', () => {
+  const { container } = renderSections(['rings', 'jumpBackIn', 'session']);
+  const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
+  expect(drawn).toEqual([
+    ['crew', 'rings'],
+    ['jump-back-in', 'with crew'],
+    ['session', ''],
+  ]);
+});
+
+it('keeps the crew rings, and so their requests, away while they are hidden or Home was never opened', () => {
+  renderSections(['rings']);
+  expect(screen.getByTestId('crew')).toBeTruthy();
+  cleanup();
+  renderSections(['jumpBackIn', 'week']);
+  expect(screen.queryByTestId('crew')).toBeNull();
+  expect(screen.getByTestId('jump-back-in').textContent).toBe('alone');
+  cleanup();
+  renderSections(['rings'], false);
+  expect(screen.queryByTestId('crew')).toBeNull();
+});
+
+it('mounts new beta for your projects only where it is on, and not before Home was visited', () => {
+  renderSections(['projectBeta']);
+  expect(screen.getAllByTestId('project-beta')).toHaveLength(1);
+  cleanup();
+  renderSections(['week']);
+  renderSections(['projectBeta'], false);
+  expect(screen.queryByTestId('project-beta')).toBeNull();
 });
 
 it('draws nothing for the sections that are not built yet', () => {
-  const { container } = renderSections(['projectBeta', 'boardWeek', 'gym']);
+  const { container } = renderSections(['boardWeek', 'gym']);
   expect(container.innerHTML).toBe('');
 });

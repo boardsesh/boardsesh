@@ -1,5 +1,6 @@
 import { PgBoss } from 'pg-boss';
 import { BOARD_SNAPSHOT_GRANTS } from './board-snapshot-grants';
+import { CLIMB_LISTS_GRANTS } from './climb-lists-grants';
 import { CLIMB_STATS_SELF_HEAL_GRANTS } from './climb-stats-worker-grants';
 import { INTEGRATION_DELIVERY_GRANTS } from './integration-delivery-grants';
 import {
@@ -356,7 +357,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     ...LOGBOOK_CHANGE_PRUNE_GRANTS,
   ],
   // refresh-recommendations, refresh-hold-features, refresh-climb-grades,
-  // refresh-climb-neighbors, export-board-snapshots, spray-wall-health,
+  // refresh-climb-neighbors, refresh-climb-trending, export-board-snapshots, spray-wall-health,
   // community-monthly-stats.
   batch: [
     // Public recommendation cohorts must apply current account/item privacy.
@@ -459,12 +460,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     // The grade job's writes.
     { table: 'board_climb_grades', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
     { table: 'board_grade_coefficients', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
-    // The neighbours job's writes: the lists, the per-board watermark and
-    // build state, and the groups a full build has finished. It reads only
-    // board_climbs besides these.
-    { table: 'board_climb_neighbors', privileges: ['SELECT', 'INSERT', 'DELETE'] },
-    { table: 'board_climb_neighbor_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
-    { table: 'board_climb_neighbor_group_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
+    ...CLIMB_LISTS_GRANTS,
     ...BOARD_SNAPSHOT_GRANTS,
     ...COMMUNITY_MONTHLY_STATS_GRANTS,
   ],

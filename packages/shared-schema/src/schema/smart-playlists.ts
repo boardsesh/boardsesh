@@ -24,7 +24,8 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
   excluding ones they've already sent):
   - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
   - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
-  - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+  - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+    board (myBoardLevel) and one grade up; without, near their hardest send anywhere
   - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
   """
   enum SmartPlaylistType {
@@ -82,7 +83,7 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     userId: ID!
     "Filter to a board type (optional)"
     boardName: String
-    "Recommendation: the specific owned board (uuid) to recommend for"
+    "Recommendation: the board (uuid) to recommend for, one the user owns or follows"
     boardUuid: String
     "Recommendation board-size override (the size the user is browsing)"
     sizeId: Int

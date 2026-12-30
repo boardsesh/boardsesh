@@ -15,6 +15,7 @@ import { GymOwnershipLookupInputSchema, ReassignGymOwnerInputSchema } from '../.
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { createGymManageAccessNotification } from './gym-notifications';
+import { takeDownNotice } from './gym-notices/take-down';
 import { requireAdmin } from './roles';
 
 const OWNERSHIP_LOOKUP_QUERY_LIMIT = 30;
@@ -296,6 +297,9 @@ export const socialGymOwnerReassignMutations = {
         // which may precede a claim that committed while this handover waited.
         createdAt: sql`clock_timestamp()`,
       });
+
+      // What the last owner told the climbers is not the next one's to answer for.
+      await takeDownNotice(tx, eq(dbSchema.gymNotices.gymId, gym.id), { by: performedBy, reason: 'admin' });
 
       return {
         gymUuid: gym.uuid,

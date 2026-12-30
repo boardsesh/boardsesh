@@ -102,11 +102,13 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
 | A video of a friend that waits for their yes, and the notices about it | Yes, for the friend. Whoever filmed it keeps it in their own list | `climbVideoOfferedCondition` in `packages/db/src/queries/climb-videos.ts`, `requestNoticeCondition` in `shared/notification-feed-types.ts` |
 | The feed of videos across climbs | Yes, also for the pages that are still to come | Shared rule (`climbVideoWatchableCondition`) in `climb-videos/feed.ts` |
+| The followed climbers with new videos (`crewVideoRings`) | Yes, and the count leaves theirs out | Shared rule (`climbVideoWatchableCondition`) in `climb-videos/crew-rings.ts` |
 | Liking a video | Yes: refused as on a private item | Shared rule (`climbVideoWatchableCondition`) in `services/hosted-beta/likes.ts` |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
 | Comment counts on logs, gyms, proposals and videos | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
 | Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes, also for an editor or viewer of the list. Their role stays, so lifting the block opens it again | Shared rule (`privacy/playlists.ts`) |
+| A gym's notice, and reporting it | Yes, except for whoever can edit the gym: it reads as if there were none | `readNotice` in `social/gym-notices/read.ts`, `isBlockedBetween` in `report.ts` |
 | Saving gym picks | Yes: a pick its editor cannot see because of a block stays, for the climbers who can | `readPicksBehindBlock` in `social/gym-picks-read.ts` |
 | Grade and quality proposals | Yes: the proposal counts, its author is unnamed | Shared rule in `proposals/enrichment.ts` |
 | Activity feed, trending, following and global ascents, session cards | Yes | Shared rule |
@@ -114,6 +116,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Session detail, summary, workouts, live list, nearby, subscriptions | Yes, except a session both already joined, where each is unnamed to the other | `privacy/resources.ts` and `isShutOutByBlock` in `services/block-checks.ts` |
 | Live roster, queue "added by", the Bluetooth holder | Yes: the entry stays, unnamed | Shared rule (`sessionCoMemberCondition`, `redactBoard*`) |
 | Board leaderboard, recent senders, hardest send, board history | Yes: unnamed | Shared rule |
+| Climbed here today at a gym (`gymToday`) | Yes: not named. They stay in the counts, which are the same for everyone | Shared rule in `social/gym-today.ts` |
 | Board by link or in a list | Yes: open, its owner unnamed | Shared rule in `social/boards.ts` |
 | Board members and waiting asks | Yes | `resourceAccessRequests`, `approveResourceAccess` and `inviteResourceMember` in `privacy/index.ts`, the invite under the same lock as `blockUser` |
 | Asking to climb | Yes: accepted as always, and the owner never hears | `events/board-access-notifications.ts` |
@@ -149,6 +152,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | `user-blocks.test.ts` | The mutations, the limit, what a block takes back, two people blocking at once, a follow at the same moment |
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
 | `climb-video-feed.test.ts`, `climb-video-feed-pages.test.ts` | The feed of videos, from both sides, and a block while somebody scrolls |
+| `climb-video-crew-rings.test.ts` | The followed climbers with new videos, from both sides |
 | `climb-video-viewers.test.ts` | Videos on a climb and on a private wall, on a profile and by their link, from both sides |
 | `climb-video-for-friend-viewers.test.ts` | A video that waits for a friend's yes and its notices, from both sides |
 | `climb-video-likes.test.ts`, `climb-video-like-notices.test.ts` | Liking a video, the count, and the notice from both writers and in the inbox |
@@ -159,4 +163,5 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | `user-blocks-comment-counts.test.ts` | Every comment count against the thread behind it, and replies under a hidden comment |
 | `user-blocks-board-access.test.ts` | An invite and a share link at the same moment as a block, and blocking again |
 | `user-blocks-places.test.ts` | Sessions, boards, gyms, moderators |
+| `gym-notices.test.ts` | A gym's notice from both sides, and for a colleague of whoever wrote it |
 | `gym-picks.test.ts` | A pick kept through a save by a staff member in a block with its author |

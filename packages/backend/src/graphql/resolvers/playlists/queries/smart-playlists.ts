@@ -25,9 +25,11 @@ import {
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
-import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
+import { refuseUnverifiedCredential, refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
+import { GetSmartPlaylistInputSchema, MySmartPlaylistCountsInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
+import { resolveAtLevelBand } from '../helpers/at-level-band';
 import { resolveRecommendationBoardTarget } from '../helpers/recommendation-board-target';
 import {
   selectRecommendationClimbRefs,
@@ -66,7 +68,7 @@ type SmartPlaylistInput = ActiveBoardFields & {
   type: SmartPlaylistType;
   userId: string;
   boardName?: string;
-  /** The specific owned board to recommend for; ignored by logbook playlists. */
+  /** The board to recommend for; ignored by logbook playlists. */
   boardUuid?: string;
   /** Browsing-context overrides for recommendation types (a board the user is
    * viewing); ignored by logbook playlists. */
@@ -407,12 +409,10 @@ export const smartPlaylist = async (
   // rejected after the `smartPlaylist` charge above but before the view bucket
   // and any database work, as a client-input verdict the app can branch on.
   if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
-    throw new GraphQLError(
-      'Sort and filters are only available on Climb later, Liked Climbs, Projects and Most repeated',
-      {
-        extensions: { code: 'BAD_USER_INPUT' },
-      },
-    );
+    const viewLists = 'Climb later, Liked Climbs, Projects and Most repeated';
+    throw new GraphQLError(`Sort and filters are only available on ${viewLists}`, {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
   }
   // A view sorts the whole list before it pages, so it is also charged to the
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
@@ -420,6 +420,13 @@ export const smartPlaylist = async (
   // the 60/min `smartPlaylist` limit, so a smart list's views are capped at 60/min.
   if (view) {
     await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+    refuseUnverifiedPersonalFilters(ctx, view);
+  }
+  // Only the owner may read these, and everyone else is answered an empty list
+  // below. An owner whose sign-in expired must not be told theirs is empty.
+  const { type } = parsedInput;
+  if (type === 'CREATED_CLIMBS' || isClimbLaterPlaylistType(type) || isRecommendationType(type)) {
+    refuseUnverifiedCredential(ctx);
   }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
@@ -496,12 +503,10 @@ export const smartPlaylist = async (
     // narrowing of `input.type` inside the callback below.
     const recommendationType = input.type;
 
-    // Board resolution, the ranked page and the total all hash-join
-    // board_climbs against board_climb_stats. Run them on one connection with
-    // per-gather parallelism off so a burst of these can't exhaust Postgres's
-    // dynamic shared memory (#4235, Sentry BOARDSESH-AK). fetchUserMeta and the
-    // hydrator stay outside — they're PK/IN-list lookups, and keeping them out
-    // shortens how long this holds a pooled connection.
+    // Board resolution, the ranked page and the total all hash-join board_climbs
+    // and board_climb_stats: one connection, per-gather parallelism off, so a burst
+    // can't exhaust Postgres's shared memory (#4235, Sentry BOARDSESH-AK). The PK
+    // lookups below stay outside, to hold the pooled connection for less time.
     const recommendation = await withSerialPlan(db, async (tx) => {
       const target = await resolveRecommendationBoardTarget(
         input.userId,
@@ -511,9 +516,11 @@ export const smartPlaylist = async (
       if (!target) {
         return null;
       }
+      const isAtLevel = recommendationType === 'RECOMMENDED_AT_LEVEL';
+      const gradeBand = isAtLevel ? await resolveAtLevelBand(input.userId, target, input.boardUuid, tx) : null;
       const [pageRefs, totalCount] = await Promise.all([
-        selectRecommendationClimbRefs(recommendationType, target, input.userId, recPage, pageSize, tx),
-        countRecommendationClimbRefs(recommendationType, target, input.userId, tx),
+        selectRecommendationClimbRefs(recommendationType, target, input.userId, gradeBand, recPage, pageSize, tx),
+        countRecommendationClimbRefs(recommendationType, target, input.userId, gradeBand, tx),
       ]);
       return { target, pageRefs, totalCount };
     });
@@ -569,10 +576,7 @@ export const smartPlaylist = async (
       pageSize,
       viewerUserId,
     );
-    return viewResult(
-      { type: input.type, userId: input.userId, userName: owner.userName, userAvatar: owner.userAvatar },
-      viewPage,
-    );
+    return viewResult({ type: input.type, userId: input.userId, ...owner }, viewPage);
   }
 
   const [pageRefs, totalCount] = await Promise.all([
@@ -584,13 +588,7 @@ export const smartPlaylist = async (
   const climbs = await hydrateClimbsByRefs(pageRefs, { viewerUserId });
 
   return {
-    meta: {
-      type: input.type,
-      userId: input.userId,
-      userName: owner.userName,
-      userAvatar: owner.userAvatar,
-      climbCount: totalCount,
-    },
+    meta: { type: input.type, userId: input.userId, ...owner, climbCount: totalCount },
     climbs,
     totalCount,
     hasMore: (page + 1) * pageSize < totalCount,
@@ -695,17 +693,16 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
  */
 export const mySmartPlaylistCounts = async (
   _: unknown,
-  __: unknown,
+  args: { boardUuid?: string | null; sizeId?: number | null; angle?: number | null } | undefined,
   ctx: ConnectionContext,
 ): Promise<Array<{ type: SmartPlaylistCountType; count: number }>> => {
   requireAuthenticated(ctx);
+  await applyRateLimit(ctx, 60, 'mySmartPlaylistCounts');
   const userId = ctx.userId!;
+  const { boardUuid, sizeId, angle } = validateInput(MySmartPlaylistCountsInputSchema, args ?? {}, 'args');
 
-  // One transaction for the whole library-card fan-out: the counts CTE, board
-  // resolution and all four recommendation counts. Serially on one connection
-  // with per-gather parallelism off, instead of up to nine concurrent parallel
-  // hash joins that exhaust Postgres's dynamic shared memory (#4235, Sentry
-  // BOARDSESH-AK).
+  // One serial transaction for the whole library-card fan-out: up to nine concurrent
+  // parallel hash joins exhausted Postgres's shared memory (#4235, BOARDSESH-AK).
   return withSerialPlan(db, async (tx) => {
     const linkedMappings = await readUserClimbMappings(userId, tx);
     const result = await tx.execute<{ type: SmartPlaylistCountType; count: number }>(
@@ -734,18 +731,17 @@ export const mySmartPlaylistCounts = async (
       { type: 'CREATED_CLIMBS', count: byType.get('CREATED_CLIMBS') ?? 0 },
     ];
 
-    // Recommendation cards: scoped to the user's resolved board, and left out
-    // when no board can be determined. The transaction handle goes down so the
-    // four counts share this connection and its guard rather than opening four
-    // more. Each card count checks current authorization and excludes the
-    // user's own history, just like the playlist page: any logged canonical
-    // climb across angles, including attempts and imported ticks.
-    const target = await resolveRecommendationBoardTarget(userId, undefined, tx);
+    // Recommendation cards: for the selected or resolved board, and left out when
+    // there is none. Each count excludes the user's own history, like the playlist
+    // page: any logged canonical climb across angles, attempts and imports too.
+    const selectedBoard = boardUuid ? { boardUuid, sizeId, angle } : undefined;
+    const target = await resolveRecommendationBoardTarget(userId, selectedBoard, tx);
     if (target) {
+      const gradeBand = await resolveAtLevelBand(userId, target, boardUuid, tx);
       const recCounts = await Promise.all(
         RECOMMENDATION_TYPES.map(async (type) => ({
           type,
-          count: await countRecommendationCardClimbs(type, target, userId, tx),
+          count: await countRecommendationCardClimbs(type, target, userId, gradeBand, tx),
         })),
       );
       counts.push(...recCounts);

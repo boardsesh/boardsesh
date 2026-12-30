@@ -13,8 +13,10 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['followed'] },
+      { queryKey: ['crewVideoRings'] },
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['climbVideoCounts'] },
       { queryKey: ['newBenchmarksForMe'] },
     ]);
     unmount();
@@ -25,28 +27,12 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['sessionSummary'] },
+      { queryKey: ['climbVideoCounts'] },
     ]);
   });
 
   it('keeps the spinner up while the cards refetch when the feed is hidden', async () => {
-    let settle: () => void = () => {};
-    refresh.invalidateQueries.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          settle = resolve;
-        }),
-    );
-    showWithoutRequests({});
-    render(createElement(HomeScreen));
-    act(() => refresh.onRefresh?.());
-    expect(refresh.refreshing).toBe(true);
-    await act(async () => {
-      settle();
-    });
-    expect(refresh.refreshing).toBe(false);
-  });
-
-  it('keeps the spinner up until the latest of two pulls settles', async () => {
+    // The board card's sends and the project tile's mark.
     const settles: Array<() => void> = [];
     refresh.invalidateQueries.mockImplementation(
       () =>
@@ -57,17 +43,46 @@ describe('Home pull to refresh', () => {
     showWithoutRequests({});
     render(createElement(HomeScreen));
     act(() => refresh.onRefresh?.());
+    expect(refresh.refreshing).toBe(true);
+    await act(async () => {
+      settles.forEach((settle) => settle());
+    });
+    expect(refresh.refreshing).toBe(false);
+  });
+
+  it('shows no spinner while the feed asks again on its own', () => {
+    refresh.isFeedRefetching = true;
+    render(createElement(HomeScreen));
+    expect(refresh.refreshing).toBe(false);
+  });
+
+  it('keeps the spinner up after a pull until the feed is in, and takes one pull at a time', async () => {
+    let settle: () => void = () => {};
+    refresh.refetchFeed.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    render(createElement(HomeScreen));
     act(() => refresh.onRefresh?.());
-    expect(settles).toHaveLength(2);
+    act(() => refresh.onRefresh?.());
+    expect(refresh.refetchFeed).toHaveBeenCalledTimes(1);
     expect(refresh.refreshing).toBe(true);
     await act(async () => {
-      settles[0]();
+      settle();
     });
-    // The first pull is done, the second is still out.
-    expect(refresh.refreshing).toBe(true);
-    await act(async () => {
-      settles[1]();
-    });
+    expect(refresh.refreshing).toBe(false);
+  });
+
+  it.each([{}, { feed: true }])('drops the spinner without a connection, with %j', async (shown) => {
+    const never = () => new Promise<void>(() => {});
+    refresh.isOnline = false;
+    refresh.refetchFeed.mockImplementation(never);
+    refresh.invalidateQueries.mockImplementation(never);
+    showWithoutRequests(shown);
+    render(createElement(HomeScreen));
+    await act(async () => refresh.onRefresh?.());
     expect(refresh.refreshing).toBe(false);
   });
 });

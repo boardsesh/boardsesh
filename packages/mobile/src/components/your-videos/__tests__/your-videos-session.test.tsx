@@ -52,7 +52,7 @@ it('imports for the session, and has no camera without a climb', () => {
   show();
   press('attempts.import');
   expect(phone.review).toHaveBeenCalledWith(archive, 'add', 'session', evening);
-  expect(phone.pick).not.toHaveBeenCalled();
+  expect(phone.start).not.toHaveBeenCalled();
   expect(has('attempts.record')).toBe(false);
 });
 

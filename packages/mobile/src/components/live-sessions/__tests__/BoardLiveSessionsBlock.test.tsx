@@ -86,6 +86,7 @@ function card(sessionId: string, overrides: Partial<LiveCardModel> = {}): LiveCa
     participantCount: 1,
     followedParticipantIds: [],
     viewerIsMember: false,
+    boardUuid: null,
     boardName: 'Kilter Original',
     boardType: 'kilter',
     gymName: null,

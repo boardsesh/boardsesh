@@ -31,6 +31,20 @@ describe('deriveProjects', () => {
     expect(projects[1].latest.angle).toBe(45);
   });
 
+  it('counts the days they tried it on, and at least one', () => {
+    const projects = deriveProjects([
+      tick('a1', 'climb-a', 'attempt', '2026-11-10T18:00:00'),
+      tick('a2', 'climb-a', 'attempt', '2026-11-10T19:30:00'),
+      tick('a3', 'climb-a', 'attempt', '2026-11-12T18:00:00'),
+      tick('a4', 'climb-a', 'attempt', 'no date'),
+      tick('b1', 'climb-b', 'attempt', 'no date'),
+    ]);
+    expect(projects.map((project) => [project.latest.climbUuid, project.sessions])).toEqual([
+      ['climb-a', 2],
+      ['climb-b', 1],
+    ]);
+  });
+
   it('drops a climb once any tick on it is a send or a flash, at any angle', () => {
     const projects = deriveProjects([
       tick('a1', 'climb-a', 'attempt', '2026-11-10T18:00:00Z'),
