@@ -15,6 +15,9 @@ const app = vi.hoisted(() => ({
   pass: null as CheckPass | null,
   order: [] as string[],
   revision: 0,
+  takeBack: vi.fn(),
+  turns: vi.fn(),
+  track: vi.fn(),
 }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string) => key };
@@ -26,6 +29,17 @@ vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
   importPipeline: { setPass: app.setPass, pass: () => app.pass, snapshot: () => app.runId && { id: app.runId } },
 }));
 vi.mock('../use-check-context', () => ({ useCheckContext: () => ({ context: app.context, isReading: false }) }));
+
+vi.mock('../use-leftover-turns', () => ({ useLeftoverTurns: app.turns }));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: app.track }));
+vi.mock('../../../lib/attempts/import-wizard/accepted-here', () => ({
+  acceptedHere: (_archive: Archive, sure: { clip: ReviewClip }[]) => new Map(sure.map(({ clip }) => [clip.id, {}])),
+}));
+vi.mock('../../../lib/attempts/import-wizard/take-back', () => ({
+  fileHere: (into: Archive, accepted: Parameters<Archive['finishReview']>[1] & object) =>
+    into.finishReview([...accepted.keys()], accepted),
+  takeBackAnswer: app.takeBack,
+}));
 
 import { useCheck } from '../use-check';
 
@@ -70,6 +84,12 @@ beforeEach(() => {
   finishReview.mockImplementation(async (ids: string[]) => {
     library = library.filter(({ id }) => !ids.includes(id));
   });
+  app.takeBack.mockImplementation(async (_archive: Archive, clips: readonly ReviewClip[]) => {
+    app.order.push('take back');
+    const ids = new Set(clips.map(({ id }) => id));
+    library = [...library.filter(({ id }) => !ids.has(id)), ...clips];
+    return [];
+  });
   discardReview.mockImplementation(async (id: string) => {
     library = library.filter((clip) => clip.id !== id);
   });
@@ -84,7 +104,7 @@ async function open(
   library = videos;
   app.context = { ...contextOf(videos), ...context };
   app.runId = run?.id ?? null;
-  const hook = renderHook(() => useCheck({ archive, run, isAboutRun }));
+  const hook = renderHook(() => useCheck({ archive, run, isAboutRun, isAsking: true }));
   await waitFor(() => expect(hook.result.current.isLoaded).toBe(true));
   const act1 = async (work: (check: ReturnType<typeof useCheck>) => void, wait = 1000) => {
     clock += wait;
@@ -181,7 +201,7 @@ it('takes a video whose file is gone off the list only when they say so', async 
   expect(check().card).toMatchObject({ type: 'gone' });
   await tap((now) => now.answer('send'));
   expect(discardReview).not.toHaveBeenCalled();
-  await tap((now) => now.remove());
+  await tap((now) => now.remove('gone'));
   expect(discardReview).toHaveBeenCalledWith('gone');
   expect(check().cardCount).toBe(0);
 });

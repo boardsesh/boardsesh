@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { newPass } from '../../check-questions/queue';
 import type { CheckPass } from '../../check-questions/types';
-import { additionOf, createAnswerQueue } from '../answer-queue';
+import { additionOf, takingAway, createAnswerQueue } from '../answer-queue';
 
 const skip = (id: string) => (pass: CheckPass) => ({ ...pass, skipped: new Set([...pass.skipped, id]) });
 function slowWrite() {
@@ -106,5 +106,23 @@ it('adds an answer to any pass, and nothing that was there before it', () => {
     skipped: new Set(),
     leftOut: new Set(['c']),
     answeredCards: new Map([['card', new Set(['b'])]]),
+  });
+});
+
+it('takes one answer away from any pass, and leaves what others added', () => {
+  const before = { ...skip('old')(newPass), answeredCards: new Map([['card', new Set(['x'])]]) };
+  const after: CheckPass = {
+    answered: new Map([['b', new Set(['which-climb'])]]),
+    skipped: new Set(['old', 'b']),
+    leftOut: new Set(),
+    answeredCards: new Map([['card', new Set(['x', 'b'])]]),
+  };
+  expect(takingAway(before, after)(after)).toEqual(before);
+  const later = { ...skip('c')(after), answered: new Map([['b', new Set(['which-climb', 'split-video'])]]) };
+  expect(takingAway(before, after)(later)).toEqual({
+    answered: new Map([['b', new Set(['split-video'])]]),
+    skipped: new Set(['old', 'c']),
+    leftOut: new Set(),
+    answeredCards: new Map([['card', new Set(['x'])]]),
   });
 });
