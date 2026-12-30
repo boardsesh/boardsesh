@@ -1,13 +1,4 @@
-import {
-  createContext,
-  createElement,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useIsFocused } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
@@ -24,15 +15,7 @@ import { markProjectBetaSeen, useProjectBetaMarks } from '../../lib/project-beta
 import { climbVideoCounts } from '../../lib/video-post/climb-video-requests';
 import { onWatchesSent, videoWatches } from '../../lib/video-watches/video-watches';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
-import {
-  climbsToCount,
-  isWatchKnown,
-  newBetaKeys,
-  projectsWithNewBeta,
-  withoutTwins,
-  type ProjectBeta,
-} from './project-beta';
-import { projectKey } from './use-project-climbs';
+import { climbsToCount, isWatchKnown, projectsWithNewBeta, withoutTwins, type ProjectBeta } from './project-beta';
 import { NO_PROJECTS, useLatestProjects } from './use-shown-projects';
 
 /** Of the projects tried last. The server takes 20 climbs at a time. */
@@ -75,18 +58,20 @@ export function useProjectBeta(enabled = true): readonly ProjectBeta[] {
   return useMemo(() => withoutTwins(found), [found]);
 }
 
-const NewBetaKeys = createContext<ReadonlySet<string>>(new Set());
-
-/** Once around the rows or tiles that call `useProjectHasNewBeta`. Shares the request of the section. */
-export function ProjectNewBetaProvider({ enabled = true, children }: { enabled?: boolean; children: ReactNode }) {
-  const found = useFoundBeta(enabled);
-  const keys = useMemo(() => newBetaKeys(found), [found]);
-  return createElement(NewBetaKeys.Provider, { value: keys }, children);
+/**
+ * The new beta on one project, for the mark on its quick tile; null when there is none. Shares the request of the
+ * section, and asks nothing without a project.
+ */
+export function useProjectNewBeta(project: ProjectBeta['project'] | null): ProjectBeta | null {
+  const found = useFoundBeta(project !== null);
+  if (!project) {
+    return null;
+  }
+  const { boardType, climbUuid } = project.latest;
+  return (
+    found.find(({ project: { latest } }) => latest.boardType === boardType && latest.climbUuid === climbUuid) ?? null
+  );
 }
-
-/** Whether this project has videos that its climber didn't watch. False outside a `ProjectNewBetaProvider`. */
-export const useProjectHasNewBeta = (boardName: string, climbUuid: string): boolean =>
-  useContext(NewBetaKeys).has(projectKey(boardName, climbUuid));
 
 /**
  * Takes "new" off once they watched. The server says so after it has the looks, so those go out as soon as Home is
