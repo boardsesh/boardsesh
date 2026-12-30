@@ -15,8 +15,8 @@ type QueueData<Item> = InfiniteData<QueuePage<Item>>;
 type Reported = {
   reports: readonly { outcome: unknown }[];
   waitingReports: number;
-  /** The last report the card shows that waits. */
-  upTo: string;
+  /** The last report the card shows that waits. Not there when an answer goes for every report, seen or not. */
+  upTo?: string;
 };
 
 /** What sets one queue apart from another. A constant next to its hook, not made anew on each render. */

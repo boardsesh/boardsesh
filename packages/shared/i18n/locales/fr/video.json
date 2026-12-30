@@ -759,6 +759,17 @@
       "kept": "Gardé",
       "removeTitle": "Retirer ce commentaire ?",
       "removeBody": "Il disparaît pour tout le monde, définitivement. Les réponses restent et personne n’est prévenu."
+    },
+    "notices": {
+      "title": "Annonces de salles signalées",
+      "empty": "Aucune annonce en attente",
+      "live": "En ligne maintenant",
+      "over": "N’est plus en ligne",
+      "postedBy": "Publiée par {{name}}",
+      "opensGym": "Ouvre la salle",
+      "opensProfile": "Ouvre le profil",
+      "removeTitle": "Retirer cette annonce ?",
+      "removeBody": "Elle disparaît tout de suite pour tout le monde à {{gym}}. La salle n’est pas prévenue."
     }
   },
   "comments": {

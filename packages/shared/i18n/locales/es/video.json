@@ -759,6 +759,17 @@
       "kept": "Se quedó",
       "removeTitle": "¿Quitar este comentario?",
       "removeBody": "Desaparece para todo el mundo y no vuelve. Las respuestas se quedan y no avisamos a nadie."
+    },
+    "notices": {
+      "title": "Avisos de rocódromos denunciados",
+      "empty": "No hay avisos pendientes",
+      "live": "Publicado ahora",
+      "over": "Ya no está publicado",
+      "postedBy": "Publicado por {{name}}",
+      "opensGym": "Abre el rocódromo",
+      "opensProfile": "Abre el perfil",
+      "removeTitle": "¿Quitar este aviso?",
+      "removeBody": "Dejará de verse en {{gym}} al momento. No avisamos al rocódromo."
     }
   },
   "comments": {

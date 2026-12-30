@@ -6,7 +6,10 @@ import type {
 
 const REASONS: readonly CommentReportReason[] = ['ABUSE', 'SEXUAL', 'CHILD_OR_PRIVATE', 'SPAM', 'OTHER'];
 
-const isWaiting = ({ outcome }: CommentReport) => outcome === null;
+/** Of a comment or of a gym's notice: the reasons are the same. */
+type Report = Pick<CommentReport, 'reason' | 'outcome'>;
+
+const isWaiting = ({ outcome }: Pick<Report, 'outcome'>) => outcome === null;
 
 /**
  * The words on the card: the ones that are there now, or for a comment that is gone the ones everybody read who
@@ -21,7 +24,7 @@ export function shownWords({ body, reports }: Pick<CommentReviewItem, 'body' | '
 }
 
 /** How many of the reports that wait have each reason, in the order a climber picks from. */
-export function countReasons(reports: readonly CommentReport[]): { reason: CommentReportReason; count: number }[] {
+export function countReasons(reports: readonly Report[]): { reason: CommentReportReason; count: number }[] {
   const counts = new Map<CommentReportReason, number>();
   for (const { reason } of reports.filter(isWaiting)) {
     // One that only a newer server knows is read as "Something else", as on the report itself.
@@ -35,4 +38,4 @@ export function countReasons(reports: readonly CommentReport[]): { reason: Comme
 }
 
 /** How many reports wait on the card. More can wait than the server hands over at once. */
-export const waitingOnCard = (reports: readonly CommentReport[]) => reports.filter(isWaiting).length;
+export const waitingOnCard = (reports: readonly Pick<Report, 'outcome'>[]) => reports.filter(isWaiting).length;

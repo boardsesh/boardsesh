@@ -759,6 +759,17 @@
       "kept": "Lasciato",
       "removeTitle": "Togliere questo commento?",
       "removeBody": "Sparisce per tutti e non torna. Le risposte restano e nessuno viene avvisato."
+    },
+    "notices": {
+      "title": "Avvisi delle palestre segnalati",
+      "empty": "Nessun avviso in attesa",
+      "live": "Online adesso",
+      "over": "Non è più online",
+      "postedBy": "Pubblicato da {{name}}",
+      "opensGym": "Apre la palestra",
+      "opensProfile": "Apre il profilo",
+      "removeTitle": "Togliere questo avviso?",
+      "removeBody": "Da {{gym}} non lo vedrà più nessuno, da subito. La palestra non viene avvisata."
     }
   },
   "comments": {
