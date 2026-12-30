@@ -390,8 +390,9 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
+| `climbVideoCounts` | How many videos by others there are on each of at most 20 climbs, with [what is new](../product/video-feed.md#new-videos-on-a-set-of-climbs) |
 
-With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
+With the watching switch off, the lists and the feed are empty, the counts are zero, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video

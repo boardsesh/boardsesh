@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, lt, ne, not, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, ne, not, sql, type SQLWrapper } from 'drizzle-orm';
 import { CONSENT_VERSION, isAnalyticsGranted, WATCH_DETAIL_COPY_VERSION } from '@boardsesh/consent';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
@@ -18,6 +18,23 @@ const ONE_DAY = 24 * 60 * 60 * 1000;
 /** A video they last watched this long ago counts as one they haven't watched. */
 const KEEP_WATCHES_MS = 180 * ONE_DAY;
 const WATCHES_LOCK = 0x57544348;
+
+/**
+ * This viewer watched the video with this id. Their list is read once, not for every video.
+ * Never when signed out, and never with their history off. Switching that off clears the
+ * rows too, so that check is for the ones that are left all the same.
+ */
+export function isWatchedBy(viewerId: string | null, videoId: SQLWrapper) {
+  if (viewerId === null) {
+    return sql<boolean>`false`;
+  }
+  const watched = db
+    .select({ id: watches.videoId })
+    .from(watches)
+    .leftJoin(settings, eq(settings.userId, watches.userId))
+    .where(and(eq(watches.userId, viewerId), sql`${settings.keepsHistory} IS NOT FALSE`));
+  return inArray(sql`${videoId}`, watched);
+}
 
 /**
  * One at a time per climber: saving, clearing, the switch and a "No thanks" to
