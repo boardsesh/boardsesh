@@ -49,6 +49,8 @@ type VideoCardFaceProps = Pick<
   /** Null while there is none: a camera stands in for it. */
   picture: VideoCardPicture | null;
   isDimmed?: boolean;
+  /** As large as the room it is given, edge to edge, and not at its own size. */
+  isFilling?: boolean;
   /** What lies on the corners and at the bottom: `VideoCardCorner` and `VideoCardName`. */
   children?: ReactNode;
 };
@@ -59,18 +61,20 @@ export const VideoCardFace = memo(function VideoCardFace({
   width,
   picture,
   isDimmed = false,
+  isFilling = false,
   children,
   ...pressable
 }: VideoCardFaceProps) {
   const { systemColors } = useTheme();
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const ownSize = width === undefined ? videoCardSize(size) : { width, height: width / VIDEO_CARD_ASPECT };
   const shown = picture !== null && picture.pictureKey !== failedKey ? picture : null;
   return (
     <PressableSurface
       {...pressable}
       style={({ pressed }) => [
         styles.card,
-        width === undefined ? videoCardSize(size) : { width, height: width / VIDEO_CARD_ASPECT },
+        isFilling ? styles.filling : ownSize,
         { backgroundColor: systemColors.fill, borderColor: systemColors.separator },
         pressed && styles.pressed,
       ]}
@@ -204,6 +208,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
   },
+  filling: { flex: 1, borderRadius: 0, borderWidth: 0 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   picture: { width: '100%', height: '100%' },
   empty: { alignItems: 'center', justifyContent: 'center' },

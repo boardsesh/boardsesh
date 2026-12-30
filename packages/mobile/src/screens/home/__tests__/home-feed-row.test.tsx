@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
 import { recorded } from './home-screen-harness';
+import type { CrewFeedItem } from '@boardsesh/shared-schema';
+import { getItemType } from '../../../components/home/HomeView';
 import { HomeScreen } from '../home-screen';
 
 describe('Home feed rows', () => {
@@ -22,5 +24,13 @@ describe('Home feed rows', () => {
     recorded.renderTarget = 'Measurement';
     render(createElement(HomeScreen));
     expect(screen.queryByTestId('home-feed-item')).toBeNull();
+  });
+
+  it('only gives the cell of a card with videos to another one', () => {
+    const typeOf = (item: object) => getItemType(item as CrewFeedItem);
+    const session = (videos?: unknown[]) => typeOf({ __typename: 'CrewSessionItem', session: { videos } });
+    expect(session([{ id: 'video' }])).not.toBe(session([]));
+    expect(session()).toBe(session([]));
+    expect(typeOf({ __typename: 'CrewClimbItem' })).toBe('CrewClimbItem');
   });
 });

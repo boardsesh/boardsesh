@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+// Its videos have a suite of their own: `session-videos.test.tsx`.
+vi.mock('../SessionVideos', () => ({ SessionVideos: () => null }));
+vi.mock('../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../../climb-actions/ClimbActionsPressable', () => import('../../../../test/climb-menu-stub'));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
