@@ -51,6 +51,7 @@ export const BACKGROUND_JOB_FAMILIES = [
   'refresh-hold-features',
   'refresh-climb-grades',
   'refresh-climb-neighbors',
+  'refresh-climb-trending',
   'export-board-snapshots',
   'refresh-moonboard-angle-estimates',
   'refresh-moonboard-wide-angle-estimates',

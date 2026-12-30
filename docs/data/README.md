@@ -53,3 +53,4 @@ a production rollout or a physical-device result.
 | [SQLite locks across runtime reloads](sqlite-runtime-reload.md) | `sqlite-runtime-reload.md` |
 | [Deletion sync cutoff (historical)](sync-deletions-cutoff.md) | `sync-deletions-cutoff.md` |
 | [Sync Table Manifest — the cross-package contract](sync-table-manifest.md) | `sync-table-manifest.md` |
+| [Trending: rising climbs per board](trending.md) | `trending.md` |

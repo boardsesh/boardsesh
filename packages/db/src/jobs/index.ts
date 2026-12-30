@@ -49,6 +49,12 @@ export {
   type RefreshClimbNeighborsResult,
 } from './refresh-climb-neighbors';
 export {
+  runRefreshClimbTrending,
+  TRENDING_BOARDS,
+  type ClimbTrendingBoardResult,
+  type RefreshClimbTrendingOptions,
+} from './refresh-climb-trending';
+export {
   runMoonboardAngleEstimates,
   MoonboardFitUnusableError,
   MOONBOARD_BOARD_TYPE,
