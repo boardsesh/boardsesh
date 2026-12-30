@@ -1,5 +1,6 @@
 """Offline tests for Garmin publishing. No account, signing key or SDK required."""
 
+import hashlib
 import io
 import json
 import tarfile
@@ -31,11 +32,30 @@ class StoreTests(unittest.TestCase):
 
     def test_no_replacement_key_or_fallback(self):
         missing = self.root / "key"
-        with self.assertRaisesRegex(ValueError, "original"):
+        with self.assertRaisesRegex(ValueError, "PKCS#8"):
             store.release_key(missing)
         missing.write_bytes(b"unrelated")
         with self.assertRaisesRegex(ValueError, "Wrong Garmin signing key"):
             store.release_key(missing)
+
+    def test_wrong_valid_signer_is_rejected_even_from_stdin(self):
+        with patch.object(store.sys, "stdin") as stdin, patch.object(store.subprocess, "run") as openssl:
+            stdin.isatty.return_value = False
+            stdin.buffer = io.BytesIO(b"test-key")
+            openssl.return_value.returncode = 0
+            openssl.return_value.stdout = b"another-public-key"
+            with self.assertRaisesRegex(ValueError, "Wrong Garmin signing key"):
+                store.release_key(Path("-"))
+
+    def test_signer_identity_uses_the_public_key(self):
+        key = self.root / "test.der"
+        key.write_bytes(b"test-key")
+        fingerprint = hashlib.sha256(b"public-key").hexdigest()
+        with patch.object(store, "STORE_PUBLIC_KEY_SHA256", fingerprint), patch.object(store.subprocess, "run") as openssl:
+            openssl.return_value.returncode = 0
+            openssl.return_value.stdout = b"public-key"
+            self.assertEqual(store.release_key(key), b"test-key")
+            self.assertEqual(openssl.call_args.kwargs["input"], b"test-key")
 
     def test_outstanding_changes_block_signing(self):
         with patch.object(store, "read", return_value=b" M source/example.mc"):

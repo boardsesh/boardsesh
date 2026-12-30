@@ -50,7 +50,7 @@ vp exec monkeyc --version
 
 Every build is signed. For **local development only**, generate a disposable
 key in a new checkout where neither file exists. Never overwrite an existing
-key. For a store build, use the [original signing key](STORE.md).
+key. For a store build, use the [store signing key](STORE.md).
 
 ```bash
 cd garmin
@@ -371,8 +371,8 @@ again. A G2 build retries a refused tick that is still queued and stops its
 drain there, as it always did. Array-only builds from before G2 still cannot
 read the version 2 envelope.
 
-Existing queued test data, original-key
-update safety, and real-watch queue/FIT QA remain activation/release gates in
+The store signer differs from the original test sideload. Preserving existing
+queued ticks, safe updates and real-watch queue/FIT QA remain release gates in
 owner runbook [#7430](https://github.com/boardsesh/boardsesh/issues/7430).
 SDK simulation and ephemeral-key compiles do not close those gates. Safe
 downgrade/recovery is unqualified, rather than an implicit rollback promise.

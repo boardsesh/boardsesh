@@ -13,8 +13,9 @@ from xml.etree import ElementTree
 
 APP = Path(__file__).resolve().parent
 APP_ID = "791967af89f846d6bad608f915bd3ae9"
-# Fingerprint of the original PKCS#8 DER file recorded in boardsesh/boardsesh#5690.
-KEY_SHA256 = "8760ff9c143e400718afd66ae4a965a884009a2818dcc6ed5ea9af272506f8c2"
+# First Connect IQ Store signer. The earlier sideload on the test watch has
+# a different key. Never replace this pin to make a build pass.
+STORE_PUBLIC_KEY_SHA256 = "c025241391a37f059a21da32121c2ebae44ce7212a40504f508e9430463867a7"
 SDK = "9.2.0"
 IQ = "{http://www.garmin.com/xml/connectiq}"
 PRODUCTION = b"https://ws.boardsesh.com"
@@ -48,10 +49,19 @@ def source_archive(source):
 
 
 def release_key(path):
-    require(path.is_file(), "Supply the original Garmin PKCS#8 DER signing key with --key")
-    require(hashlib.sha256(path.read_bytes()).hexdigest() == KEY_SHA256,
-            "Wrong Garmin signing key. Restore the original key before exporting")
-    return path.resolve()
+    if path == Path("-"):
+        require(not sys.stdin.isatty(), "Pipe the store key to standard input")
+        der = sys.stdin.buffer.read(8192)
+    else:
+        require(path.is_file(), "Supply the Garmin Store PKCS#8 DER signing key with --key")
+        der = path.read_bytes()
+    public = subprocess.run(
+        ["openssl", "pkey", "-inform", "DER", "-passin", "pass:", "-pubout", "-outform", "DER"],
+        input=der, capture_output=True, timeout=10,
+    )
+    require(public.returncode == 0 and hashlib.sha256(public.stdout).hexdigest() == STORE_PUBLIC_KEY_SHA256,
+            "Wrong Garmin signing key. Restore the store key from the private backup")
+    return der
 
 
 def devices_directory():
@@ -148,11 +158,12 @@ def verify_package(package, products, key):
                 f"Wrong backend for {part}")
         require(member(product.attrib["fitContributions"]), f"Missing FIT metadata for {part}")
     require(not remaining, f"Missing part numbers {sorted(remaining)}")
+    return hashlib.sha256(public_key).hexdigest()
 
 
 def build(version, key_path):
     source = release_source()
-    key = release_key(key_path) if version else None
+    key_bytes = release_key(key_path) if version else None
     compiler = read("vp", "exec", "monkeyc", "--version").decode().strip()
     require(compiler.endswith("version: " + SDK), f"Select Connect IQ {SDK} in SDK Manager, found {compiler}")
     output = APP / "bin"
@@ -169,9 +180,20 @@ def build(version, key_path):
                         "-out", temporary_key], input=pem, check=True)
         report = simulate(app, scratch, temporary_key)
         package = scratch / "boardsesh.iq"
-        signer = key or temporary_key
-        compile_app(app, signer, package, "-e", "-r")
-        verify_package(package, products, signer)
+        signer = temporary_key
+        if key_bytes:
+            # The SDK requires a file. Keep it in the private build directory
+            # only during export, outside both the source tree and the bundle.
+            signer = scratch / "store.der"
+            signer.touch(mode=0o600, exist_ok=False)
+            signer.write_bytes(key_bytes)
+        try:
+            compile_app(app, signer, package, "-e", "-r")
+            signer_digest = verify_package(package, products, signer)
+            if version:
+                require(signer_digest == STORE_PUBLIC_KEY_SHA256, "Exported store signer mismatch")
+        finally:
+            signer.unlink(missing_ok=True)
         print(f"Verified {len(products)} models, {sum(map(len, products.values()))} device variants")
         bundle = scratch / "bundle"
         bundle.mkdir()
@@ -180,7 +202,7 @@ def build(version, key_path):
         (bundle / "SHA256SUMS").write_text(f"{digest}  {package.name}\n")
         (bundle / "tests.txt").write_text(report)
         metadata = dict(version=version, source=source, appId=APP_ID, sdk=SDK,
-                        sha256=digest, products=products)
+                        sha256=digest, signerPublicKeySha256=signer_digest, products=products)
         (bundle / "release.json").write_text(json.dumps(metadata, indent=2) + "\n")
         shutil.copyfile(app / "listing.md", bundle / "listing.md")
         if not version:
@@ -197,7 +219,7 @@ def main():
     commands.add_parser("verify", help="Rehearse with a throwaway key, discarding the package")
     export = commands.add_parser("export", help="Create a signed Store candidate from committed source")
     export.add_argument("version", type=version_label)
-    export.add_argument("--key", type=Path, default=APP / "developer_key")
+    export.add_argument("--key", type=Path, required=True, help="Store DER file or - for standard input")
     args = parser.parse_args()
     if args.action == "verify":
         build(None, None)

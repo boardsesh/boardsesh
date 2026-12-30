@@ -11,11 +11,11 @@ does not send anything to Garmin.
 1. Sign in to the developer dashboard with the Boardsesh publishing account.
    Complete any pending profile, developer agreement and verification prompts.
    Check for an existing app before creating one. Confirm the account can upload.
-2. Locate the **original** PKCS#8 DER key used for the installed watch. Check its
-   SHA-256 against `KEY_SHA256` in [store.py](store.py), recorded in
-   [#5690](https://github.com/boardsesh/boardsesh/pull/5690). Keep a private backup.
-   If it differs or is missing, stop and check with the owner. Changing the pin or
-   app ID can strand installs and queued ticks.
+2. Use the backed-up **store** signing key for the first listing and every
+   update. The build compares its public key with `STORE_PUBLIC_KEY_SHA256`
+   in [store.py](store.py). A mismatch blocks signing. Keep the app ID stable.
+   The older [test sideload](https://github.com/boardsesh/boardsesh/pull/5690)
+   used a different key. The new key cannot prove a safe update for that watch.
 3. Restrict the [garmin-store environment](https://github.com/boardsesh/boardsesh/settings/environments)
    to branch `main` only. Do this **before** adding secrets. Use a dedicated SDK
    download account with no personal watch data. Set environment secrets
@@ -25,9 +25,10 @@ does not send anything to Garmin.
    (`connect-iq-sdk-manager agreement view`). Once the account owner approves it,
    set the environment variable `CIQ_AGREEMENT_HASH` to that exact hash.
    A changed agreement requires a fresh review.
-5. With owner approval, set the environment secret `GARMIN_DEVELOPER_KEY_BASE64`
-   from the verified DER file, e.g. on macOS using
-   `base64 -i /path/to/original.der | tr -d '\n' | gh secret set GARMIN_DEVELOPER_KEY_BASE64 --env garmin-store --repo boardsesh/boardsesh`.
+5. The 1Password document and local `--key -` input contain raw PKCS#8 DER.
+   With owner approval, base64-encode the verified backup once for the GitHub
+   environment secret `GARMIN_DEVELOPER_KEY_BASE64`. Never print the key or
+   paste it into a command, log or issue.
    A rehearsal needs only the SDK login and reviewed agreement.
 
 ## Build a candidate
@@ -50,13 +51,15 @@ Garmin validates the package on upload. No SDK files or login sessions are cache
 Use the [SDK setup](README.md#1-install-the-connect-iq-sdk) with SDK 9.2.0,
 all manifest devices, Python 3.10+, OpenSSL and bsdtar (libarchive-tools on Linux).
 Start the simulator and wait for its window. Run from the repo root with a clean,
-committed Garmin tree. Local builds use the installed SDK and require no GitHub secrets.
+committed Garmin tree. For export, set `GARMIN_STORE_KEY_DOCUMENT` to the private
+1Password document title or use `--key /path/to/store.der` for an existing DER file.
+Never use the store key to run development builds on the test watch.
 
 ```bash
 vp exec connectiq
 vp exec python3 -m unittest discover -s garmin -v
 vp exec python3 garmin/store.py verify
-vp exec python3 garmin/store.py export 1.0.0 --key /path/to/original.der
+op document get "$GARMIN_STORE_KEY_DOCUMENT" | vp exec python3 garmin/store.py export 1.0.0 --key -
 ```
 
 The rehearsal discards its key and package. Export writes
@@ -66,10 +69,11 @@ and run `shasum -a 256 -c SHA256SUMS` in the downloaded directory before upload.
 
 ## Before submitting
 
-1. On the owner's watch, preserve queued ticks and verify a same-key update
-   from the candidate revision. Test pairing, navigation, logging offline,
-   reconnect and re-pairing with another account. Check FIT save and discard.
-   Follow the [owner runbook](https://github.com/boardsesh/boardsesh/issues/7430).
+1. Leave the older sideload installed on the owner's watch. Preserve queued
+   ticks and resolve update safety with the owner under the
+   [owner runbook](https://github.com/boardsesh/boardsesh/issues/7430).
+   Use a separate test watch for the store build. Test pairing, navigation,
+   offline logging, reconnect, account switching and FIT save and discard.
 2. Confirm reviewers and intended users can see **Settings → Connected apps →
    Pair a Garmin watch**. The phone checks the `garmin-watch` feature flag. Coordinate
    access with the release owner. The build never changes the rollout.
