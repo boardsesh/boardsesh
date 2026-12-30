@@ -9,7 +9,6 @@ import type { SettingsChange } from '../../../settings/hooks';
 const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
   sessionFeedEnabled: [] as boolean[],
-  railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
   gateProps: [] as unknown[],
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
   newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
@@ -19,6 +18,7 @@ const recorded = vi.hoisted(() => ({
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
 const account = vi.hoisted(() => ({ isAuthenticated: true }));
 const homeBoardState = vi.hoisted(() => ({
@@ -105,7 +105,7 @@ vi.mock('@tanstack/react-query', () => ({
   onlineManager: { isOnline: () => refresh.isOnline },
 }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({
-  useScopedRouter: () => ({ push: vi.fn(), navigate: vi.fn() }),
+  useScopedRouter: () => ({ push: navigation.push, navigate: vi.fn() }),
 }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('../../../hooks/use-has-been-focused', () => ({ useHasBeenFocused: () => focus.hasBeenFocused }));
@@ -155,7 +155,6 @@ vi.mock('../../../components/feed/HomeTopChrome', () => ({
   },
 }));
 vi.mock('../../../components/OfflineState', () => ({ OfflineState: () => null }));
-vi.mock('../../../components/session-screen/InviteSheet', () => ({ InviteSheet: () => null }));
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
   HomeCustomizeSheet: ({ visible }: { visible: boolean }) => {
     recorded.customizeSheet.push(visible);
@@ -195,11 +194,8 @@ vi.mock('../../../components/home/HomeBetaSection', () => ({
     return createElement('div', { 'data-testid': 'section-beta' });
   },
 }));
-vi.mock('../../../components/live-sessions/LiveSessionsRail', () => ({
-  LiveSessionsRail: (props: { enabled: boolean; showStartPrompt?: boolean }) => {
-    recorded.railProps.push(props);
-    return createElement('div', { 'data-testid': 'section-rings' });
-  },
+vi.mock('../../../components/home/HomeCrewRingsSection', () => ({
+  HomeCrewRingsSection: () => createElement('div', { 'data-testid': 'section-rings' }),
 }));
 
 function feedQuery() {
@@ -291,7 +287,6 @@ beforeEach(() => {
   homeBoardState.isResolving = false;
   recorded.crewFeedEnabled = [];
   recorded.sessionFeedEnabled = [];
-  recorded.railProps = [];
   recorded.gateProps = [];
   recorded.betaProps = [];
   recorded.newBenchmarksProps = [];
@@ -302,6 +297,7 @@ beforeEach(() => {
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
   refresh.refreshing = false;
+  navigation.push.mockClear();
   refresh.invalidateQueries.mockClear();
   refresh.invalidateQueries.mockImplementation(() => Promise.resolve());
   refresh.refetchFeed.mockReset();
@@ -312,4 +308,4 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-export { account, focus, homeBoardState, lastChrome, recorded, refresh, sectionOrder, showWithoutRequests };
+export { account, focus, homeBoardState, lastChrome, navigation, recorded, refresh, sectionOrder, showWithoutRequests };

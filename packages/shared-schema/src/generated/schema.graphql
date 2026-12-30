@@ -1896,6 +1896,77 @@ input RemoveFavoriteInput {
 }
 
 # ============================================
+# Board Level Types
+# ============================================
+
+"""
+Where a board level comes from. A picked one always goes first, then the usual range, then the best send.
+"""
+enum BoardLevelSource {
+  "The middle half of each recent climbing day's hardest send"
+  USUAL_RANGE
+  "Two grades below their best send on the board to one above"
+  BEST_SEND
+  "The climber picked it. It stays until they pick again or clear it"
+  PICKED
+}
+
+"""
+A climber's level on one board. A board is its type and layout: every size, hold
+set and angle shares it. Grades are difficulty ids, and the range is whole V grades.
+"""
+type BoardLevel {
+  boardType: String!
+  layoutId: Int!
+  minGrade: Int!
+  maxGrade: Int!
+  source: BoardLevelSource!
+  "The hardest send with a trusted grade on this board. Null when the level was picked."
+  bestGrade: Int
+}
+
+"""
+Input for pickBoardLevel.
+"""
+input PickBoardLevelInput {
+  "Board type. A spray wall has no crowd grades, so it is refused."
+  boardType: String!
+  "Layout, from the board catalogue"
+  layoutId: Int!
+  "Lowest difficulty id, as in ClimbSearchInput.minGrade"
+  minGrade: Int!
+  "Highest difficulty id, as in ClimbSearchInput.maxGrade"
+  maxGrade: Int!
+}
+
+extend type Query {
+  """
+  The caller's own level on a board, or null when they have no send there with a
+  trusted grade and picked none. Never taken from another board.
+  Requires authentication.
+  """
+  myBoardLevel(boardType: String!, layoutId: Int!): BoardLevel
+}
+
+extend type Mutation {
+  """
+  Keep the grades the caller picked for a board. They are their level there from
+  now on, whatever they send, until they pick again or call clearBoardLevel.
+  Returns that level, widened to whole V grades.
+  Requires authentication.
+  """
+  pickBoardLevel(input: PickBoardLevelInput!): BoardLevel!
+
+  """
+  Forget the grades the caller picked for a board and go by their sends again.
+  Returns the level now in use, or null when they have no send there with a
+  trusted grade. Does nothing when they picked none.
+  Requires authentication.
+  """
+  clearBoardLevel(boardType: String!, layoutId: Int!): BoardLevel
+}
+
+# ============================================
 # Climb Later Types
 # ============================================
 
@@ -4628,7 +4699,8 @@ Recommendations (ranked within climbs that fit the user's biggest board,
 excluding ones they've already sent):
 - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
 - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
-- RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+- RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+  board (myBoardLevel) and one grade up; without, near their hardest send anywhere
 - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
 """
 enum SmartPlaylistType {
@@ -4686,7 +4758,7 @@ input GetSmartPlaylistInput {
   userId: ID!
   "Filter to a board type (optional)"
   boardName: String
-  "Recommendation: the specific owned board (uuid) to recommend for"
+  "Recommendation: the board (uuid) to recommend for, one the user owns or follows"
   boardUuid: String
   "Recommendation board-size override (the size the user is browsing)"
   sizeId: Int
@@ -11978,10 +12050,10 @@ type Query {
 
   """
   Get climb counts for the current user's smart playlists.
-  Used to render the smart-playlist cards on the library page.
+  RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
   Requires authentication.
   """
-  mySmartPlaylistCounts: [SmartPlaylistCount!]!
+  mySmartPlaylistCounts(boardUuid: String, sizeId: Int, angle: Int): [SmartPlaylistCount!]!
 
   # ============================================
   # ESP32 Controller Queries (require auth)

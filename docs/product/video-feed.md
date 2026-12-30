@@ -32,7 +32,7 @@ First everything they haven't watched, then the rest. Both halves have the same 
 | --- | --- |
 | `TRIED` | On a climb they logged a try on and never a send, at any angle |
 | `FOLLOWED` | By a climber they follow |
-| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above (`resolveGradeBand`, also behind "At your level" on Discover) |
+| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above on any board (`resolveGradeBand`; "At your level" uses [the level per board](../data/board-level.md) when a board is selected) |
 | `YOUR_LAYOUT` | On their layout |
 | `YOUR_BOARD_TYPE` | All others |
 
@@ -107,14 +107,14 @@ Home's section, in `packages/mobile/src/components/home/`. [Home](../mobile/scre
 
 ## Crew rings
 
-`crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. No app asks for it yet.
+`crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. The app draws them at the top of Home ([Crew rings](../mobile/screens/02-home.md#crew-rings)).
 
 - **Who is in it:** at most 20 climbers. Those with something unwatched come first, then whoever posted last. Somebody whose videos are all watched stays in, with `unwatchedCount: 0`. Somebody without a video that this viewer may watch isn't in it.
 - **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. So a video on a log goes by who that log is for, blocks work both ways, and a number never gives away a video that they can't open.
 - **Names** are those of the feed: whoever posted a video is named on it. A climber who goes unnamed on somebody else's Spraywall is named on their video there, as in every list, and `logUuid` stays empty so that nobody can tell which log is theirs.
 - **`videos`** has at most five, newest first. When there are more, unwatched ones get the places: with the newest five alone, an older one could keep the ring on and never be there to open. `unwatchedCount` counts all of them, so it can be more than five.
-- **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so the app takes the ids it just played off this list and off the count itself.
-- **With the watch history off** nothing counts as watched, as in the feed. Everything in the 14 days is unwatched then, `unwatchedVideoIds` has every id in `videos`, and by the server alone the rings would stay on. `videoWatchHistory` tells an app that it is off. The app then keeps a mark on the phone only: per climber the `latestPostedAt` they last opened, the way `packages/mobile/src/lib/new-benchmarks-seen.ts` does it for benchmarks.
+- **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so back on Home the app sends it at once and asks for the rings again when the server has taken it (`onWatchesSent`).
+- **With the watch history off** nothing counts as watched, as in the feed. Everything in the 14 days is unwatched then, `unwatchedVideoIds` has every id in `videos`, and by the server alone the rings would stay on. `videoWatchHistory` tells an app that it is off. The app then keeps a mark on the phone only: per climber the `latestPostedAt` they last opened, in `packages/mobile/src/lib/crew-rings-memory.ts`. It is made with the history on too and doesn't count then.
 - **Signed out**, or with `climb-video-watching` off, it is empty.
 
 One query groups the videos and `listVideos` fills them in. It first finds the recent videos of the climbers they follow, and only then checks who may watch: that check is the dear part, and without the `OFFSET 0` between the two Postgres can run it on the recent videos of everybody. It runs in `withSerialPlan`.

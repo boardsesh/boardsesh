@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
-import { HomeBoardCard } from './HomeBoardCard';
+import { HomeBoardCard, type HomeBoardCardProps } from './HomeBoardCard';
 import { HomeImportHero } from './HomeImportHero';
 import { HomeQuickTiles } from './HomeQuickTiles';
 
@@ -12,14 +12,15 @@ import { HomeQuickTiles } from './HomeQuickTiles';
  * itself where you are.
  */
 export const JumpBackInSection = memo(function JumpBackInSection({
+  crewIsAsked,
   projectsShow,
-}: {
+}: HomeBoardCardProps & {
   /** Back to your projects is on Home too. */
   projectsShow: boolean;
 }) {
   return (
     <JumpBackInColumn>
-      <HomeBoardCard />
+      <HomeBoardCard crewIsAsked={crewIsAsked} />
       <HomeImportHero />
       <HomeQuickTiles projectsShow={projectsShow} />
     </JumpBackInColumn>

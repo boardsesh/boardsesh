@@ -263,6 +263,7 @@ type Documents = {
   '\n  query SavedClimbDocuments($boardType: String!, $layoutId: Int!, $climbUuid: ID!, $sprayWallUuid: ID) {\n    syncClimbDocuments(\n      boardType: $boardType\n      layoutId: $layoutId\n      climbUuid: $climbUuid\n      sprayWallUuid: $sprayWallUuid\n    ) {\n      viewerId\n      climb\n      stats\n    }\n  }\n': typeof types.SavedClimbDocumentsDocument;
   '\n  query GetSessionWorkouts($sessionId: ID!) {\n    sessionWorkouts(sessionId: $sessionId) {\n      userId\n      displayName\n      avatarUrl\n      offPlan\n      offPlanTickUuids\n      updatedAt\n      stages {\n        id\n        kind\n        isCoolDown\n        targetGrade\n        repsPerSet\n        sets\n        intervalSeconds\n        restSeconds\n        tally {\n          sent\n          attempts\n          skipped\n          climbs\n        }\n        climbs {\n          queueItemUuid\n          climbUuid\n          angle\n          isMirror\n          name\n          grade\n          boardType\n          layoutId\n          frames\n          renderBoard {\n            layoutId\n            sizeId\n            setIds\n          }\n          reps\n          tickUuids\n          skipped\n        }\n      }\n    }\n  }\n': typeof types.GetSessionWorkoutsDocument;
   '\n  query GetSessionWorkoutHeadlines($sessionIds: [ID!]!) {\n    sessionWorkoutHeadlines(sessionIds: $sessionIds) {\n      sessionId\n      userId\n      mainKind\n      mainTargetGrade\n      mainTargetBoardType\n      secondMainKind\n      blockCount\n      extraMainBlocks\n    }\n  }\n': typeof types.GetSessionWorkoutHeadlinesDocument;
+  '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String!, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n': typeof types.GetMySmartPlaylistCountsForBoardDocument;
   '\n  mutation FollowUser($input: FollowInput!) {\n    followUser(input: $input)\n  }\n': typeof types.FollowUserDocument;
   '\n  mutation UnfollowUser($input: FollowInput!) {\n    unfollowUser(input: $input)\n  }\n': typeof types.UnfollowUserDocument;
   '\n  query GetFollowers($input: FollowListInput!) {\n    followers(input: $input) {\n      users {\n        id\n        displayName\n        avatarUrl\n        followerCount\n        followingCount\n        isFollowedByMe\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetFollowersDocument;
@@ -797,6 +798,8 @@ const documents: Documents = {
     types.GetSessionWorkoutsDocument,
   '\n  query GetSessionWorkoutHeadlines($sessionIds: [ID!]!) {\n    sessionWorkoutHeadlines(sessionIds: $sessionIds) {\n      sessionId\n      userId\n      mainKind\n      mainTargetGrade\n      mainTargetBoardType\n      secondMainKind\n      blockCount\n      extraMainBlocks\n    }\n  }\n':
     types.GetSessionWorkoutHeadlinesDocument,
+  '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String!, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n':
+    types.GetMySmartPlaylistCountsForBoardDocument,
   '\n  mutation FollowUser($input: FollowInput!) {\n    followUser(input: $input)\n  }\n': types.FollowUserDocument,
   '\n  mutation UnfollowUser($input: FollowInput!) {\n    unfollowUser(input: $input)\n  }\n':
     types.UnfollowUserDocument,
@@ -2386,6 +2389,12 @@ export function graphql(
 export function graphql(
   source: '\n  query GetSessionWorkoutHeadlines($sessionIds: [ID!]!) {\n    sessionWorkoutHeadlines(sessionIds: $sessionIds) {\n      sessionId\n      userId\n      mainKind\n      mainTargetGrade\n      mainTargetBoardType\n      secondMainKind\n      blockCount\n      extraMainBlocks\n    }\n  }\n',
 ): (typeof documents)['\n  query GetSessionWorkoutHeadlines($sessionIds: [ID!]!) {\n    sessionWorkoutHeadlines(sessionIds: $sessionIds) {\n      sessionId\n      userId\n      mainKind\n      mainTargetGrade\n      mainTargetBoardType\n      secondMainKind\n      blockCount\n      extraMainBlocks\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String!, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n',
+): (typeof documents)['\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String!, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

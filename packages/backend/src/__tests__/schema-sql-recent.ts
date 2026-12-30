@@ -97,4 +97,6 @@ export const recentMigrationsSQL = `
   ALTER TABLE gyms DROP CONSTRAINT IF EXISTS gyms_owner_id_fkey;
   ALTER TABLE gyms ADD CONSTRAINT gyms_owner_id_fkey
     FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE NOT VALID;
+  DROP TABLE IF EXISTS user_board_levels;
+  ${migration('0416_user_board_levels')};
 `;

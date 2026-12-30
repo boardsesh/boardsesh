@@ -325,6 +325,13 @@ export const GetSmartPlaylistInputSchema = z
   })
   .superRefine(checkActiveBoardFields);
 
+/** `mySmartPlaylistCounts`: the board the recommendation counts are for. Size and angle go with it. */
+export const MySmartPlaylistCountsInputSchema = z.object({
+  boardUuid: z.string().min(1).max(64).nullish(),
+  sizeId: z.number().int().positive().nullish(),
+  angle: z.number().int().min(-90).max(90).nullish(),
+});
+
 /** The most setters `playlistSetters` returns. */
 export const PLAYLIST_SETTERS_LIMIT = 200;
 
