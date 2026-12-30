@@ -47,11 +47,17 @@ vi.mock('../../../lib/attempts/ending-scan-engine', () => ({
 vi.mock('../../your-videos/use-sorting-source', async () => {
   const { useMemo } = await import('react');
   return {
-    useSortingSource: (_archive: unknown, clip: { id: string }, { isWanted }: { isWanted: boolean }) => ({
+    useSortingSource: (
+      _archive: unknown,
+      { id, sourceRevision }: typeof clip,
+      { isWanted }: { isWanted: boolean },
+    ) => ({
       watchable: useMemo(
         () =>
-          isWanted ? { key: clip.id, source: `${clip.id}.mp4`, seconds: 20, kept: null, onBroke: () => {} } : null,
-        [clip.id, isWanted],
+          isWanted
+            ? { key: `${id}-${sourceRevision}`, source: `${id}.mp4`, seconds: 20, kept: null, onBroke: () => {} }
+            : null,
+        [id, sourceRevision, isWanted],
       ),
       notice: null,
       still: null,
@@ -107,13 +113,13 @@ const read = (reading: Reading) =>
     phone.readings = new Map([['one', reading]]);
     phone.listeners.forEach((listener) => listener());
   });
-const page = (over: { opensAtFinish?: boolean; isCovered?: boolean } = {}) => (
+const page = (over: { opensAtFinish?: boolean; isCovered?: boolean; clip?: typeof clip } = {}) => (
   <CheckPlayer archive={archive} clip={clip} isCovered={false} opensAtFinish label="Video 1" {...over} />
 );
-async function open(over: Parameters<typeof page>[0] = {}) {
+async function open(over: Parameters<typeof page>[0] = {}, seconds = 20) {
   const view = render(page(over));
   await act(async () => {});
-  becomes('one.mp4', 'readyToPlay');
+  becomes('one.mp4', 'readyToPlay', seconds);
   arrives();
   return view;
 }
@@ -229,4 +235,61 @@ it('is still at the finish when they come back from another screen', async () =>
   becomes('one.mp4', 'readyToPlay');
   arrives();
   expect([player().currentTime, player().playing, loop()]).toEqual([14, false, '[14,19]']);
+});
+
+it.each(['while it is covered', 'after that'])(
+  'stays paused when it was covered before the library answers %s',
+  async (when) => {
+    let answer = (_stored: Map<string, Reading>) => {};
+    phone.stored.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const says = () => act(async () => answer(new Map([['one', found]])));
+    const view = render(page({ isCovered: true }));
+    if (when === 'while it is covered') {
+      await says();
+    }
+    view.rerender(page());
+    await says();
+    becomes('one.mp4', 'readyToPlay');
+    arrives();
+    expect([player().currentTime, player().playing, loop()]).toEqual([14, false, '[14,19]']);
+  },
+);
+
+const edited = { ...clip, sourceRevision: 2 };
+it.each([
+  ['has not been read', undefined],
+  ['has a finish somewhere else', { ...found, sourceRevision: 2, hint: { priority: 'check', loop: [8, 13] } as const }],
+])('lets go of the old finish when the video is edited meanwhile and %s', async (_why, reading) => {
+  phone.readings.set('one', found);
+  const view = await open();
+  if (reading) {
+    phone.readings = new Map([['one', reading]]);
+  }
+  view.rerender(page({ clip: edited }));
+  await act(async () => {});
+  expect(players).toHaveLength(2);
+  becomes('one.mp4', 'readyToPlay');
+  arrives();
+  expect([player().playing, loop()]).toEqual([true, 'null']);
+  reports('one.mp4', 14.1, 19.2);
+  expect(player().currentTime).toBe(19.2);
+  expect(screen.queryByText(FINISH) !== null).toBe(reading !== undefined);
+  if (reading) {
+    await tap(FINISH);
+    arrives();
+    expect([player().currentTime, loop()]).toEqual([8, '[8,13]']);
+  }
+});
+
+it.each([20, 19.97])('plays a finish over and over that ends with the video, of %s seconds', async (seconds) => {
+  phone.readings.set('one', { ...found, hint: { priority: 'check', loop: [15, 20] } });
+  await open({}, seconds);
+  reports('one.mp4', 15.1, seconds - 0.03);
+  act(() => {
+    player().playing = false;
+    player().emit('playToEnd');
+  });
+  arrives();
+  expect([player().currentTime, player().playing]).toEqual([15, true]);
+  expect(loop()).toBe(JSON.stringify([15, seconds]));
 });

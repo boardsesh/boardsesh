@@ -59,15 +59,20 @@ export function CheckPlayer({ archive, clip, playbackMs, isCovered, opensAtFinis
   const seconds = (playbackMs ?? clip.durationMs) / 1000;
   const opensAt = useRef(opening);
   opensAt.current = opening;
-  const [runs] = useState(!reducesMotion);
-  const place = useRef<ReadPlace>(() => ({ opening: opensAt.current ?? FROM_THE_START, runs }));
+  const runs = useRef(!reducesMotion);
+  const place = useRef<ReadPlace>(() => ({ opening: opensAt.current ?? FROM_THE_START, runs: runs.current }));
   const finger = useRef<UnderFinger | null>(null);
   const slow = useRef(FIRST_SLOW);
   const [live, setLive] = useState<LiveVideo | null>(null);
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
   useEffect(() => {
-    if (isCovered && opensAt.current) {
+    if (!isCovered) {
+      return;
+    }
+    // Also for a video that doesn't know yet where it opens.
+    runs.current = false;
+    if (opensAt.current) {
       const { opening } = place.current();
       place.current = () => ({ opening, runs: false });
     }
@@ -82,6 +87,16 @@ export function CheckPlayer({ archive, clip, playbackMs, isCovered, opensAtFinis
       deck.send({ type: 'loop', loop: null });
     }
   }, [deck]);
+  const { sourceRevision } = clip;
+  /** The version of the video that the loop was made for. */
+  const loopIsOf = useRef(sourceRevision);
+  // Edited in Photos meanwhile, or read again without a finish. The next player still goes on from the old place, so
+  // this looks again once that one is ready.
+  useEffect(() => {
+    if (!finish || loopIsOf.current !== sourceRevision) {
+      leaveLoop();
+    }
+  }, [finish, sourceRevision, leaveLoop, ready]);
   const drag = useCallback(() => {
     leaveLoop();
     grab();
@@ -95,6 +110,7 @@ export function CheckPlayer({ archive, clip, playbackMs, isCovered, opensAtFinis
     [leaveLoop, deck],
   );
   const replay = () => {
+    loopIsOf.current = sourceRevision;
     deck.send({ type: 'loop', loop: finish });
     deck.seek(finish?.[0] ?? 0);
     deck.playOn();
