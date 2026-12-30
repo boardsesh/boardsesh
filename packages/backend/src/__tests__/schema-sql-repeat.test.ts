@@ -16,6 +16,10 @@ it('rebuilds the fixture when durable climb receipts already exist', async () =>
       await client.unsafe(schemaSQL);
       const [remaining] = await client<{ total: number }[]>`SELECT count(*)::int AS total FROM climb_mutation_receipts`;
       expect(remaining.total).toBe(0);
+      // Deleting an account has to take its gyms along on a reused database as well.
+      const ownerKeys = await client`SELECT 1 FROM pg_constraint
+        WHERE conname = 'gyms_owner_id_fkey' AND confrelid = 'users'::regclass AND confdeltype = 'c'`;
+      expect(ownerKeys).toHaveLength(1);
     }
     await client`INSERT INTO climb_mutation_receipts (operation_key, climb_uuid, board_type)
       VALUES ('create:fixture-climb', 'fixture-climb', 'spray')`;

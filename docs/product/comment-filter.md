@@ -6,7 +6,7 @@ on logs, sessions, climbs, playlists, boards, gyms and proposals. Issue
 [#9146](https://github.com/boardsesh/boardsesh/issues/9146).
 
 The code is `packages/backend/src/services/comment-filter/`. `addComment` and `updateComment` ask it before
-they write anything.
+they write anything, and so does `postGymNotice` for a [gym's notice](gym-notices.md).
 
 ## What is refused
 

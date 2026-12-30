@@ -1,7 +1,7 @@
-// Replay for nullable fields a pinned recording predates: the current document
+// Replay for fields a pinned recording predates: the current document
 // is the recorded one plus exactly one copy of the field, straight after a
-// fixed sibling, and the field replays as null, which is what the screen drew
-// when the set was recorded. Any other change to the document, a recording that
+// fixed sibling, and the field replays as null, or as empty where it can't be
+// null, which is what the screen drew when the set was recorded. Any other change to the document, a recording that
 // already carries the field, or a response of another shape stays a miss.
 // Both documents arrive already normalized (`normalizeDocument`), as in
 // screenshot-tick-replay.ts. Pure: no `node:` imports, so the mobile drift test
@@ -27,7 +27,7 @@ function addsFieldAfter(requested: string, recorded: string, after: string, fiel
  * null: the card then reads the grade on the shared scale, exactly as it
  * rendered when recorded.
  */
-export function replayWorkoutHeadlinesWithoutBoard(requested: string, recorded: string, response: unknown): Replayed {
+function replayWorkoutHeadlinesWithoutBoard(requested: string, recorded: string, response: unknown): Replayed {
   if (!addsFieldAfter(requested, recorded, 'mainTargetGrade', 'mainTargetBoardType')) {
     return null;
   }
@@ -63,7 +63,7 @@ export function replayWorkoutHeadlinesWithoutBoard(requested: string, recorded: 
  * follower line and no Points shelf, which is what a profile drew before the
  * field, and what it draws while `contribution-points-public` is off.
  */
-export function replayPublicProfileWithoutStanding(requested: string, recorded: string, response: unknown): Replayed {
+function replayPublicProfileWithoutStanding(requested: string, recorded: string, response: unknown): Replayed {
   const standing = 'contributionStanding { rung lifetimePoints }';
   if (!addsFieldAfter(requested, recorded, 'isFollowedByMe', standing)) {
     return null;
@@ -81,3 +81,47 @@ export function replayPublicProfileWithoutStanding(requested: string, recorded: 
   }
   return { response: { ...response, data: { ...data, publicProfile: { ...profile, contributionStanding: null } } } };
 }
+
+/**
+ * GetCrewFeed recorded before the videos on a session card (#9611), selected
+ * straight after the shared session fields, with their fragment at the end.
+ * Replays as no videos: the card had none when it was recorded.
+ */
+function replayCrewFeedWithoutVideos(requested: string, recorded: string, response: unknown): Replayed {
+  const [withoutFragment, fragment, ...rest] = requested.split(' fragment ClimbVideoFields on ClimbVideo ');
+  const videos = 'videos { ...ClimbVideoFields largePosterUrl } videoCount';
+  const isLast = fragment !== undefined && rest.length === 0 && !fragment.includes('fragment ');
+  if (!isLast || !addsFieldAfter(withoutFragment!, recorded, 'session { ...SessionFeedItemFields', videos)) {
+    return null;
+  }
+  if (!isRecord(response) || !isRecord(response.data) || !isRecord(response.data.crewFeed)) {
+    return null;
+  }
+  const { data } = response;
+  const crewFeed = response.data.crewFeed;
+  if (!Array.isArray(crewFeed.items)) {
+    return null;
+  }
+  const items: unknown[] = [];
+  for (const item of crewFeed.items) {
+    if (!isRecord(item) || item.__typename !== 'CrewSessionItem') {
+      items.push(item);
+      continue;
+    }
+    const { session } = item;
+    if (!isRecord(session) || session.videos !== undefined || session.videoCount !== undefined) {
+      return null;
+    }
+    items.push({ ...item, session: { ...session, videos: [], videoCount: 0 } });
+  }
+  return { response: { ...response, data: { ...data, crewFeed: { ...crewFeed, items } } } };
+}
+
+type AddedFieldReplay = (requested: string, recorded: string, response: unknown) => Replayed;
+
+/** By operation name. */
+export const addedFieldReplays: ReadonlyMap<string, AddedFieldReplay> = new Map([
+  ['GetSessionWorkoutHeadlines', replayWorkoutHeadlinesWithoutBoard],
+  ['GetPublicProfile', replayPublicProfileWithoutStanding],
+  ['GetCrewFeed', replayCrewFeedWithoutVideos],
+]);

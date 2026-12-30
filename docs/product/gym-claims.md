@@ -58,7 +58,7 @@ For 14 days after a claim on a gym approves itself, nobody at that gym can:
 - take away an editor's access (`revokeGymWriteAccess`), which removes staff just like removing a member
 - add an admin (`addGymMember` with role `admin`), because a second account would get round the rest
 
-It binds every owner and admin of the gym. A gym with an admin or editor never approves itself (`gym_has_staff`), so any other admin there arrived after the claim. Global admins are exempt. Editing the gym and its boards, adding members and editors, and taking climbers' boards off the listing all stay open: a revert undoes those, with one gap: a member from before the claim whom the claimant promotes to editor keeps the role after a revert, because the revert removes rows by when they were created. We accept that; an admin removes the editor by hand.
+It binds every owner and admin of the gym. A gym with an admin or editor never approves itself (`gym_has_staff`), so any other admin there arrived after the claim. Global admins are exempt. Editing the gym and its boards, adding members and editors, and taking climbers' boards off the listing and posting a [notice](gym-notices.md) all stay open: a revert undoes those, with one gap: a member from before the claim whom the claimant promotes to editor keeps the role after a revert, because the revert removes rows by when they were created. We accept that; an admin removes the editor by hand.
 
 A refusal is a `GraphQLError` with `extensions.code = 'GYM_CLAIM_PROBATION'` and `extensions.endsAt` (ISO time). The message names the day it opens: "For 14 days after a gym is claimed, nobody at it can delete the gym or its synced boards, remove members or add admins. This opens on 7 December 2026."
 
@@ -98,7 +98,8 @@ In one transaction under the gym's row lock:
 3. Keeps the website but clears its owner vouch, so it can't carry a domain claim by the person it was taken from.
 4. Sets every `approved` claim on the gym to `revoked` (migration 0335): this one and any older one. The sync reads any approved claim on a gym as owner-curated, so an older approved claim left behind would keep the sync off the gym. The listing state stops counting them too. `reviewed_by` is untouched, so an auto-approval still counts as its account's one.
 5. Removes the claimant's membership row and every member or editor added since the approval. Staff from before the claim stay.
-6. Writes a `gym_owner_reassignments` row: previous owner the claimant, new owner SYSTEM, the freeze before and after, and the reason. This row also makes any claim filed before the revert read as superseded.
+6. Takes down the gym's [notice](gym-notices.md) (`removal_reason` `admin`).
+7. Writes a `gym_owner_reassignments` row: previous owner the claimant, new owner SYSTEM, the freeze before and after, and the reason. This row also makes any claim filed before the revert read as superseded.
 
 After the commit, best effort, it sends the claimant the in-app `gym_claim_denied` notice (flag permitting) and an email ("We reversed your gym claim"). A notice or email that fails is logged and never undoes the revert. It returns `{ claimId, gymUuid, gymName, removedMemberCount }`.
 

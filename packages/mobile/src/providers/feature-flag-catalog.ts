@@ -321,6 +321,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "While you drive the wall, the wall button's frost is drawn by a native GPU shader: its lights breathe slowly and slide to the next climb's holds on Next. iOS and Android 13+ builds with the native module; older Android versions, the web and older binaries keep the still frost. Reduce Motion keeps it still too. A POSITIVE rollout flag: unresolved or off is today's still frost. Dev builds read it as on unless it is set to off here.",
   },
   {
+    key: 'gym-notices',
+    label: 'Gym notices',
+    description:
+      "A gym's notice to its climbers (#3664): one short text by its staff. Nothing on screen uses it yet. Mirrors the backend flag of the same name, which answers no notice and refuses posting while off, so this one alone shows nothing. A POSITIVE rollout flag: unresolved or off hides it.",
+    defaultEnabled: false,
+  },
+  {
     key: 'gym-comps',
     label: 'Gym comps',
     description:

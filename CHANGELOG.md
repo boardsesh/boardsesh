@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Home shows the videos you're importing. Carry on where you left off, then post your sends. ([#9635](https://github.com/boardsesh/boardsesh/pull/9635))
 - See new beta for your projects right on Home. ([#9628](https://github.com/boardsesh/boardsesh/pull/9628))
   When someone posts a video of a climb you haven't sent yet, watch it in one tap.
 - Beta videos on Home are bigger, with the grade, climber and likes under each one. ([#9621](https://github.com/boardsesh/boardsesh/pull/9621))

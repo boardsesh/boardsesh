@@ -376,21 +376,9 @@ export function replayCompatibleFixtureResponse(
   if (operationName === 'SessionUpdates') {
     return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
   }
-  if (operationName === 'GetSessionWorkoutHeadlines') {
-    const recorded = normalizeDocument(fixture.query);
-    return addedFieldReplay.replayWorkoutHeadlinesWithoutBoard(
-      normalizeDocument(requestQuery),
-      recorded,
-      fixture.response,
-    );
-  }
-  if (operationName === 'GetPublicProfile') {
-    const recorded = normalizeDocument(fixture.query);
-    return addedFieldReplay.replayPublicProfileWithoutStanding(
-      normalizeDocument(requestQuery),
-      recorded,
-      fixture.response,
-    );
+  const replayAddedField = addedFieldReplay.addedFieldReplays.get(operationName ?? '');
+  if (replayAddedField) {
+    return replayAddedField(normalizeDocument(requestQuery), normalizeDocument(fixture.query), fixture.response);
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
     return replayTicksWithoutCharacteristics(requestQuery, fixture);
