@@ -278,6 +278,12 @@ describe('HomeSessionSection', () => {
 });
 
 describe('HomePlaylistsSection', () => {
+  it('leads with a list that has no quick tile, so the first cover repeats nothing', () => {
+    render(createElement(HomePlaylistsSection));
+    const covers = screen.getAllByTestId(/^home-playlists-(?!all)/).map((cover) => cover.getAttribute('data-testid'));
+    expect(covers).toEqual(['home-playlists-hidden-gems', 'home-playlists-fresh', 'home-playlists-at-your-level']);
+  });
+
   it('lists At your level, Hidden gems and Fresh without counts while they are unknown', () => {
     render(createElement(HomePlaylistsSection));
     expect(screen.getByTestId('home-playlists-at-your-level').getAttribute('aria-label')).toBe(

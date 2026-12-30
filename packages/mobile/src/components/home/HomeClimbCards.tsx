@@ -24,7 +24,7 @@ export type HomeClimbCard = {
   board: { boardName: BoardName | null; layoutId: number; sizeId: number; setIds: string };
   grade: string | null;
   gradeColor?: string;
-  /** Beside the grade, such as an angle. */
+  /** Beside the grade: an angle and no more, as it has one line. */
   meta?: string;
   /** Under the grade, an entry a line. Whole, however long. */
   detail?: readonly string[];

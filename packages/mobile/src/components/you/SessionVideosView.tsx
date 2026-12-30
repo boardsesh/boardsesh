@@ -235,7 +235,9 @@ function ClimbOf({ video: { climb } }: { video: ShownVideo }) {
         {climb.name ?? t('sessionFeedCard.unknownClimb')}
       </Text>
       {/* The name gives way, never the grade. */}
-      {grade ? <ProfileGradePill grade={grade} color={gradeBadgeColor(climb.difficulty ?? grade)} /> : null}
+      {grade ? (
+        <ProfileGradePill grade={grade} color={gradeBadgeColor(climb.difficulty ?? grade)} isOnTextLine />
+      ) : null}
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.angle}>
         {tVideo('compare.angle', { angle: climb.angle })}
       </Text>

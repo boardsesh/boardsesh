@@ -164,7 +164,7 @@ function useBoardWeekCards({ climbs, step }: WeekOnBoardListResult, board: UserB
       // The grade can come from another angle than the one the climb opens at: `statsAngle` says
       // which, and it is not `topAngle` when the climb has stats at another angle only.
       const gradeAngle = climb.statsAngle ?? reason.topAngle;
-      const meta =
+      const gradeAt =
         label && gradeAngle !== angle ? tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
       const { short, spoken } = boardWeekReason(reason, step, t);
       const tag = boardWeekTagLabel(reason.tag, t);
@@ -176,9 +176,8 @@ function useBoardWeekCards({ climbs, step }: WeekOnBoardListResult, board: UserB
         board: { boardName, layoutId, sizeId, setIds },
         grade: label || null,
         gradeColor: color,
-        meta,
-        detail: [tag, short].filter((line): line is string => !!line),
-        accessibilityLabel: [climb.name, label, meta, ...spoken, tag].filter(Boolean).join(', '),
+        detail: [gradeAt, tag, short].filter((line): line is string => !!line),
+        accessibilityLabel: [climb.name, label, gradeAt, ...spoken, tag].filter(Boolean).join(', '),
         testID: `home-board-week-climb-${climb.uuid}`,
       };
     });

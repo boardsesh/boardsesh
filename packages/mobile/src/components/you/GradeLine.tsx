@@ -24,7 +24,7 @@ export function GradeLine({
   }
   return (
     <View style={styles.gradeLine}>
-      {grade ? <ProfileGradePill grade={grade} color={gradeBadgeColor(difficulty ?? grade)} /> : null}
+      {grade ? <ProfileGradePill grade={grade} color={gradeBadgeColor(difficulty ?? grade)} isOnTextLine /> : null}
       {angle == null ? null : (
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
           {tVideo('compare.angle', { angle })}

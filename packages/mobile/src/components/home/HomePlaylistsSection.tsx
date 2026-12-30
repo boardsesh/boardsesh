@@ -17,10 +17,11 @@ import { useBoardWeek } from './board-week/use-board-week';
 
 // Climbs to try next, at the climber's level and not sent yet (#7689). Projects
 // get their own shelf (#7691); Climb later has a tile on Discover.
+// At your level is last: it has a quick tile higher up, and the first cover would repeat it.
 const HOME_SMART_PLAYLIST_TYPES: readonly SmartPlaylistType[] = [
-  'RECOMMENDED_AT_LEVEL',
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_FRESH',
+  'RECOMMENDED_AT_LEVEL',
 ];
 const HOME_SMART_PLAYLISTS = HOME_SMART_PLAYLIST_TYPES.flatMap((type) => smartPlaylistByType(type) ?? []);
 
@@ -37,7 +38,7 @@ const listText = ({ name, countLabel }: ShelfList): PlaylistCardTextSource => ({
 const noop = () => {};
 
 /**
- * "At your level, unsent": the At your level, Hidden gems and New smart
+ * "At your level, unsent": the Hidden gems, New and At your level smart
  * playlists on Discover's own cover cards. All playlists, in the header, opens Discover.
  *
  * The counts come from the network. Without them (no signal, still loading)

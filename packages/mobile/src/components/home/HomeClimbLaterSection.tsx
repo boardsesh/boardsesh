@@ -119,7 +119,7 @@ function useSavedClimbCards(rows: readonly ClimbLaterShelfRow[], resolveGrade: R
       const { label: grade, color } = resolveGrade(climb, board.boardName);
       // The grade can come from another angle than the one the climb opens at.
       const gradeAngle = climb.statsAngle != null && climb.statsAngle !== board.angle ? climb.statsAngle : null;
-      const meta =
+      const gradeAt =
         grade && gradeAngle !== null ? t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
       const savedText =
         savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
@@ -138,11 +138,10 @@ function useSavedClimbCards(rows: readonly ClimbLaterShelfRow[], resolveGrade: R
         },
         grade: grade || null,
         gradeColor: color ?? undefined,
-        meta,
-        detail: [hasSeveralBoards ? boardLabel : null, isSavedAngleNews ? savedText : null].filter(
+        detail: [gradeAt, hasSeveralBoards ? boardLabel : null, isSavedAngleNews ? savedText : null].filter(
           (line): line is string => !!line,
         ),
-        accessibilityLabel: [climb.name, grade, meta, boardLabel, savedText].filter(Boolean).join(', '),
+        accessibilityLabel: [climb.name, grade, gradeAt, boardLabel, savedText].filter(Boolean).join(', '),
         testID: `home-climb-later-${climb.uuid}`,
       };
     });
