@@ -68,9 +68,18 @@ export async function discoverSourceRun(api: Api, createdAt: string): Promise<nu
         continue;
       }
       const runId = githubId(run.id, 'Workflow run ID');
-      const failedDeploy = workflow === SOURCE_WORKFLOW && run.event === 'push' && run.conclusion === 'failure';
-      const attempt = { runId, runAttempt: Number(run.run_attempt), headSha: String(run.head_sha) };
-      if (run.conclusion === 'success' || (failedDeploy && (await mobileUpdateDeployed(api, attempt)))) {
+      // A green deployment can rightly skip production promotion, so its jobs decide too.
+      const deployed =
+        workflow === SOURCE_WORKFLOW
+          ? run.event === 'push' &&
+            ['success', 'failure'].includes(String(run.conclusion)) &&
+            (await mobileUpdateDeployed(api, {
+              runId,
+              runAttempt: githubId(run.run_attempt, 'Workflow run attempt'),
+              headSha: String(run.head_sha),
+            }))
+          : run.conclusion === 'success';
+      if (deployed) {
         candidates.push(runId);
       }
     }
