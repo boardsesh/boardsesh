@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { SYSTEM_BOARD_OWNER_ID } from '@boardsesh/db/queries/constants';
 
 // Side effects saveTick fires after the insert; none are under test.
@@ -19,6 +19,7 @@ import { db } from '../db/client';
 import { socialBoardMutations } from '../graphql/resolvers/social/boards';
 import { gymTodayQueries } from '../graphql/resolvers/social/gym-today';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
+import { seedAuroraCatalogFixtures } from './helpers/board-catalog-fixture';
 import { climber, ctx, gym } from './helpers/gym-picks-world';
 
 /** gymToday over logs the real saveTick wrote, so its board fallback cannot drift from what the read trusts. */
@@ -68,6 +69,22 @@ const latestBoardId = async (userId: string) => {
 };
 const today = (gymUuid: string) => gymTodayQueries.gymToday(null, { gymUuid }, ctx(null));
 
+let removeCatalog: () => Promise<void> = async () => {};
+beforeAll(async () => {
+  // createBoard refuses a setup the hardware catalogue does not list.
+  removeCatalog = await seedAuroraCatalogFixtures([
+    {
+      boardType: CONFIG.boardType,
+      productId: 2_100_413_001,
+      layoutId: CONFIG.layoutId,
+      sizeId: CONFIG.sizeId,
+      setIds: CONFIG.setIds.split(',').map(Number),
+      associationIdBase: 2_100_413_010,
+    },
+  ]);
+});
+afterAll(() => removeCatalog());
+
 describe('gymToday and where saveTick puts a log', () => {
   it('leaves out a log filed under the climber’s own board at the gym only because the setup matched', async () => {
     const home = await gym();
@@ -89,7 +106,7 @@ describe('gymToday and where saveTick puts a log', () => {
 
   it('counts a home board createBoard attached to the gym next door only when the log names that board', async () => {
     const nextDoor = await gym();
-    // Alone on the map, so it is the one gym within 150 m.
+    // A synced gym nobody has claimed, alone on the map: the one gym within 150 m.
     const latitude = -40 - Math.random() * 10;
     const longitude = -120 - Math.random() * 10;
     await db.execute(sql`INSERT INTO users (id, email, name)

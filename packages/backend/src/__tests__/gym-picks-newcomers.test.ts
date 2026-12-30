@@ -156,6 +156,14 @@ describe('gym picks on Home', () => {
     }
   });
 
+  it('leaves "Private now" picks out for staff on Home, and keeps them everywhere else', async () => {
+    const { home, wall } = await pickedGym();
+    expect(await read(home.uuid, OWNER, 'HOME')).toHaveLength(1);
+    await db.execute(sql`UPDATE user_boards SET is_unlisted = true WHERE id = ${wall.id}`);
+    expect(await read(home.uuid, OWNER, 'HOME')).toEqual([]);
+    expect(await read(home.uuid, OWNER)).toMatchObject([{ isVisibleToClimbers: false }]);
+  });
+
   it('keeps showing what a gym has with the flag off, and hides private gyms and private lists', async () => {
     const { home, list } = await pickedGym();
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
@@ -164,9 +172,6 @@ describe('gym picks on Home', () => {
     expect(await read(home.uuid, viewer, 'HOME')).toMatchObject([{ shownToViewer: true }]);
     await db.execute(sql`UPDATE playlists SET is_public = false WHERE uuid = ${list.uuid}`);
     expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);
-    // Staff keep the "Private now" row in the editor, not on Home.
-    expect(await read(home.uuid, OWNER, 'HOME')).toEqual([]);
-    expect(await read(home.uuid, OWNER)).toMatchObject([{ isVisibleToClimbers: false }]);
     await db.execute(sql`UPDATE playlists SET is_public = true WHERE uuid = ${list.uuid}`);
     await db.execute(sql`UPDATE gyms SET is_public = false WHERE uuid = ${home.uuid}`);
     expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);
