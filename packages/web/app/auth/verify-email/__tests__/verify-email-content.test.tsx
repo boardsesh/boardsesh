@@ -26,6 +26,9 @@ vi.mock('react-i18next', () => ({
 
 const email = 'current@example.com';
 const idle = { status: 'idle', email };
+const editable = { ...idle, hasPassword: true };
+const replacement = 'permanent@example.com';
+const pending = { ...editable, pendingEmail: replacement };
 const endpoint = 'https://api.example.com/auth/account-email';
 const callback = 'callbackUrl=%2Fapi%2Flinks%2Fauth%2Fverify-email';
 
@@ -43,6 +46,12 @@ function respond(reply: object) {
 
 function clickSend() {
   fireEvent.click(screen.getByRole('button', { name: 'Send verification link' }));
+}
+
+function editAddress(targetEmail = replacement) {
+  fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+  fireEvent.change(screen.getByLabelText('New email'), { target: { value: targetEmail } });
+  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'existing-password' } });
 }
 
 beforeEach(() => {
@@ -117,6 +126,126 @@ describe('Website verification invitation', () => {
     expect(screen.getByRole('link', { name: 'Switch account' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
     expect(mocks.guardedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([idle, { ...idle, hasPassword: false }, { ...editable, requiresPasswordReset: true }])(
+    'only offers a replacement when a usable password is explicitly available',
+    async (account) => {
+      respond(account);
+      render(<VerifyEmailContent />);
+      await screen.findByText(email);
+      expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
+    },
+  );
+
+  it('sends to the replacement with the current password and bearer, then refreshes after confirmation', async () => {
+    respond(editable);
+    render(<VerifyEmailContent />);
+    await screen.findByText(email);
+    editAddress(replacement.toUpperCase());
+    expect(screen.getByText(/Keep using your current email/)).toBeTruthy();
+    expect(screen.queryByText(/notify your old email/)).toBeNull();
+    expect(mocks.guardedFetch).toHaveBeenCalledOnce();
+    respond({ status: 'sent' });
+    respond(pending);
+    clickSend();
+    expect((await screen.findByRole('status')).textContent).toContain(replacement);
+    await waitFor(() => expect(mocks.guardedFetch).toHaveBeenCalledTimes(3));
+    expect(screen.getByText(/then select Verify email/)).toBeTruthy();
+    expect(screen.getByText(email)).toBeTruthy();
+    expect(mocks.guardedFetch).toHaveBeenNthCalledWith(
+      2,
+      endpoint,
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer bearer-first' }),
+        body: JSON.stringify({
+          action: 'change',
+          email,
+          newEmail: replacement.toUpperCase(),
+          password: 'existing-password',
+          locale: 'en-US',
+        }),
+      }),
+    );
+    expect(window.location.href).not.toContain(replacement);
+    expect(window.location.href).not.toContain('existing-password');
+    respond({ status: 'confirmed', email: replacement });
+    fireEvent.focus(window);
+    await screen.findByText('Email verified');
+    expect(screen.getByText(replacement)).toBeTruthy();
+    expect(screen.queryByText(email)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps correction available after sending to the original inbox and clears a rejected password', async () => {
+    respond(editable);
+    render(<VerifyEmailContent />);
+    await screen.findByText(email);
+    respond({ status: 'sent' });
+    clickSend();
+    await screen.findByRole('status');
+    editAddress();
+    respond({ status: 'invalid' });
+    clickSend();
+    await screen.findByText(/Check your email and password/);
+    expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
+    expect(screen.getByDisplayValue(replacement)).toBeTruthy();
+  });
+
+  it('rechecks a pending change after failed delivery and lets the owner cancel it', async () => {
+    respond(editable);
+    render(<VerifyEmailContent />);
+    await screen.findByText(email);
+    editAddress();
+    respond({ status: 'unavailable' });
+    respond(pending);
+    clickSend();
+    expect((await screen.findByRole('status')).textContent).toContain(replacement);
+    expect(screen.getByRole('alert').textContent).toContain('couldn’t complete');
+    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    expect(screen.getByDisplayValue(replacement)).toBeTruthy();
+    expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
+    respond(pending);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(mocks.guardedFetch).toHaveBeenCalledTimes(4));
+    respond({ status: 'cancelled' });
+    respond(editable);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
+    await screen.findByRole('button', { name: 'Use a different email' });
+    expect(mocks.guardedFetch).toHaveBeenNthCalledWith(
+      5,
+      endpoint,
+      expect.objectContaining({
+        body: JSON.stringify({ action: 'cancel' }),
+        headers: expect.objectContaining({ Authorization: 'Bearer bearer-first' }),
+      }),
+    );
+  });
+
+  it('shows the confirmed replacement when confirmation wins a race with cancellation', async () => {
+    respond(pending);
+    render(<VerifyEmailContent />);
+    await screen.findByText(email);
+    respond({ status: 'cancelled' });
+    respond({ status: 'confirmed', email: replacement });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
+    await screen.findByText('Email verified');
+    expect(screen.getByText(replacement)).toBeTruthy();
+    expect(screen.queryByText(email)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('clears the editing form and password when the signed-in account changes', async () => {
+    respond(editable);
+    const page = render(<VerifyEmailContent />);
+    await screen.findByText(email);
+    editAddress();
+    signedIn('other');
+    respond({ ...editable, email: 'other@example.com' });
+    page.rerender(<VerifyEmailContent />);
+    await screen.findByText('other@example.com');
+    expect(screen.queryByLabelText('Current password')).toBeNull();
+    expect(screen.queryByDisplayValue(replacement)).toBeNull();
   });
 
   it('never falls back to anonymous delivery when a session token is unavailable', async () => {
