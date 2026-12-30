@@ -7,7 +7,7 @@ import { readTurns } from '../../lib/attempts/read-ending';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { turnBatchTask } from '../../lib/long-tasks/adapters/find-tries';
 import { useScreenTask } from '../../lib/long-tasks/use-screen-task';
-import type { TurnSuggestions } from '../../lib/attempts/turns';
+import { sameTurnSource, type TurnSuggestions } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { EndingScan, VerifiedOpening } from '../../lib/attempts/use-ending-scan';
 import { canSplit } from './can-split';
@@ -30,17 +30,7 @@ type Result = {
 type Results = { owner: Archive; byId: ReadonlyMap<string, Result> };
 type Progress = { checked: number; total: number };
 
-export function sameTurnSource(clip: ReviewClip, source: ReviewClip) {
-  return (
-    !clip.missing &&
-    clip.id === source.id &&
-    clip.addedAt === source.addedAt &&
-    clip.version === source.version &&
-    clip.sourceRevision === source.sourceRevision &&
-    clip.durationMs === source.durationMs &&
-    clip.link === source.link
-  );
-}
+export { sameTurnSource };
 
 /** A separate foreground pass. The user reviews the proposed breaks before making any copies. */
 export function useBatchTurns({ archive, inbox, endings, enabled, open }: Options) {

@@ -37,9 +37,10 @@ export function useCheckContext(
       isHere = false;
     };
   }, [archive, isOwn, revision]);
+  const turns = run?.turns;
   const context = useMemo(
-    () => ofRun ?? { matches, logs, recent, since, filed },
-    [ofRun, matches, logs, recent, since, filed],
+    () => ofRun ?? { matches, logs, recent, since, filed, turns },
+    [ofRun, matches, logs, recent, since, filed, turns],
   );
   return { context, isReading: isOwn && loading };
 }
