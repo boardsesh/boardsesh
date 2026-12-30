@@ -5,10 +5,15 @@
 
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { GET_GYM_PICKS, type GetGymPicksQueryResponse, type GymPickRow } from '@boardsesh/graphql/operations';
+import {
+  GET_GYM_PICKS,
+  GET_GYM_PICKS_FOR_HOME,
+  type GetGymPicksQueryResponse,
+  type GymPickRow,
+} from '@boardsesh/graphql/operations';
 import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
 import { getHttpClient } from '../client';
-import { gymPicksViewerQueryKey } from '../query-keys';
+import { gymPicksForHomeQueryKey, gymPicksViewerQueryKey } from '../query-keys';
 
 /** Picks change when staff save, which is rare; a gym page visit need not refetch them. */
 const GYM_PICKS_STALE_TIME_MS = 5 * 60 * 1000;
@@ -20,6 +25,8 @@ export type UseGymPicksOptions = {
   enabled: boolean;
   /** Part of the key: staff and climbers get different picks for the same gym. */
   viewerId: string | null;
+  /** Home gets the picks for regulars too, and keeps them apart from the ones for newcomers. */
+  forHome?: boolean;
 };
 
 /**
@@ -29,16 +36,16 @@ export type UseGymPicksOptions = {
  * backend without `gymPicks`, or no connection) reads as no picks, so the page
  * just leaves the section out; it is not retried on every focus.
  */
-export function useGymPicks(gymUuid: string | null, { enabled, viewerId }: UseGymPicksOptions) {
+export function useGymPicks(gymUuid: string | null, { enabled, viewerId, forHome = false }: UseGymPicksOptions) {
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const selectVisiblePicks = useCallback(
     (response: GetGymPicksQueryResponse) => response.gymPicks.filter((pick) => isBoardConfigVisible(pick.board)),
     [isBoardConfigVisible],
   );
   const query = useQuery({
-    queryKey: gymPicksViewerQueryKey(gymUuid ?? '', viewerId),
+    queryKey: (forHome ? gymPicksForHomeQueryKey : gymPicksViewerQueryKey)(gymUuid ?? '', viewerId),
     queryFn: () =>
-      getHttpClient().request<GetGymPicksQueryResponse>(GET_GYM_PICKS, {
+      getHttpClient().request<GetGymPicksQueryResponse>(forHome ? GET_GYM_PICKS_FOR_HOME : GET_GYM_PICKS, {
         gymUuid,
       }),
     select: selectVisiblePicks,

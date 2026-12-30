@@ -48,6 +48,19 @@ export const GYM_PICKS_QUERY_KEY = ['gymPicks'] as const;
 export const gymPicksQueryKey = (gymUuid: string) => [...GYM_PICKS_QUERY_KEY, gymUuid] as const;
 export const gymPicksViewerQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...gymPicksQueryKey(gymUuid), viewerId] as const;
+/** Home's picks, which regulars get too, so they are not the rows Climbs and the gym page have. */
+export const gymPicksForHomeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymPicksQueryKey(gymUuid), viewerId, 'home'] as const;
+
+/** A gym's notice (docs/product/gym-notices.md), per viewer: a report or a block hides it from one climber. */
+export const GYM_NOTICE_QUERY_KEY = ['gymNotice'] as const;
+export const gymNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_NOTICE_QUERY_KEY, gymUuid, viewerId] as const;
+
+/** Who climbed at a gym in the last 24 hours, per viewer: the names depend on who asks. */
+export const GYM_TODAY_QUERY_KEY = ['gymToday'] as const;
+export const gymTodayQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_TODAY_QUERY_KEY, gymUuid, viewerId] as const;
 
 /**
  * Roots of the gym finder's reads: its rows and pins, and its name matches.
