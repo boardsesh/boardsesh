@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First, because it mocks what the others load.
-import { anIPhone, closeCheckPhone, openCheckPhone } from '../../import-pipeline/__tests__/check-phone';
+import { anIPhone, closeCheckPhone, openCheckPhone, reads } from '../../import-pipeline/__tests__/check-phone';
 import { copies, filmed, lookAtFile, picks, settle } from '../../import-pipeline/__tests__/pipeline-phone';
 
 // A Stop of an import holds up the look at leftover videos after the app starts again, by the journal in the database.
@@ -85,4 +85,51 @@ it('reads after a restart when the last import was not stopped', async () => {
   expect(world.pipeline.stoppedRun()).toBeNull();
   expect(app.read).toHaveBeenCalledOnce();
   hide();
+});
+
+describe('a check of how videos end that the climber stopped, and not the import', () => {
+  /** The app is closed after it. `isDone`: everything of the import was filed, so its run is not taken up again. */
+  async function checkStoppedBefore({ isDone }: { isDone: boolean }) {
+    const world = await anIPhone();
+    const { intake, land } = copies(1);
+    await world.pipeline.start(picks(intake));
+    await land(0, { filmedMs: filmed, seconds: 90 });
+    expect(reads).toHaveLength(1);
+    world.scan().stop();
+    await settle();
+    expect(world.storedRuns()).toMatchObject([{ phase: 'needs-look' }]);
+    if (isDone) {
+      world.db.prepare("UPDATE import_runs SET phase='ready'").run();
+    }
+    world.relaunch();
+    app.pipeline = world.pipeline;
+    expect(await world.pipeline.resume()).toBe(isDone ? 'nothing' : 'resumed');
+    await settle();
+    return world;
+  }
+
+  it.each([
+    ['is done', true],
+    ['still has questions', false],
+  ])('holds up the look after a restart until they ask, when the import %s', async (_, isDone) => {
+    const world = await checkStoppedBefore({ isDone });
+    const hide = await openCheck(world);
+    expect(app.read).not.toHaveBeenCalled();
+    leftoverTurns!.ask();
+    await settle();
+    expect(app.read).toHaveBeenCalledOnce();
+    hide();
+  });
+
+  it('no longer does once that check goes on', async () => {
+    const world = await checkStoppedBefore({ isDone: false });
+    const hide = await openCheck(world);
+    expect(app.read).not.toHaveBeenCalled();
+    void world.scan().start('import');
+    await settle();
+    await reads[0].answer({});
+    expect(world.pipeline.stoppedRun()).toBeNull();
+    expect(app.read).toHaveBeenCalledOnce();
+    hide();
+  });
 });
