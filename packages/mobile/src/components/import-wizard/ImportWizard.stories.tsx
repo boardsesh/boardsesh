@@ -39,7 +39,10 @@ import { ClimbAnswerRowView } from './ClimbAnswerRow';
 import { DoneView } from './DoneView';
 import { PickIntroView } from './PickIntro';
 import { RunGrid } from './RunGrid';
-import { useAskUndoAll, useRefusalWords } from './use-done';
+import { ReplayFinish } from './ReplayFinish';
+import { useAskUndoAll } from './use-done';
+import { useRefusalWords } from './use-refusal-words';
+import { useAskRemove } from './use-remove-video';
 import { useAskRunQuestion } from '../attempts/use-run-questions';
 import { VideoStrip } from './VideoStrip';
 import { useHoldUp, WorkingView } from './WorkingStep';
@@ -159,10 +162,24 @@ const gradeOf = (climbIndex: number) => ({ label: IMPORT_CLIMBS[climbIndex].grad
 type CheckProps = Scene & {
   is: 'climb' | 'climbs' | 'send' | 'attempt' | 'open' | 'split' | 'gone';
   notice?: 'failed';
+  /** The video itself: its menu, the cut that it gets, and the question before a remove. */
+  menu?: 'remove' | 'split';
+  isTrimmed?: boolean;
+  /** The check found the finish. */
+  hasFinish?: boolean;
+  last?: 'climb' | 'skip';
+  asksRemove?: boolean;
 };
 
-function Check({ photos, is, notice }: CheckProps) {
+function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, hasFinish, last, asksRemove }: CheckProps) {
   const { t } = useTranslation('video');
+  const askRemove = useAskRemove(archive);
+  useEffect(() => {
+    if (asksRemove) {
+      void askRemove({ id: 'video-0', bytes: 184_000_000 });
+    }
+  }, [askRemove, asksRemove]);
+  const lines = { climb: t('check.last.line', { answer: IMPORT_CLIMBS[0].name }), skip: t('check.last.skipped') };
   const ids = ['video-0', 'video-1', 'video-2', 'video-3'];
   const footage = (shot: number) => <StoryFootage photos={photos} shot={shot} isRounded />;
   const time = '18:20';
@@ -230,7 +247,15 @@ function Check({ photos, is, notice }: CheckProps) {
       filed={is === 'open' ? 0 : 9}
       needLook={is === 'climb' ? 3 : 2}
       notice={notice ? t('attempts.changeFailed') : null}
-      player={<View style={styles.footage}>{footage(is === 'climb' ? 0 : 4)}</View>}
+      player={
+        <>
+          <View style={styles.footage}>{footage(is === 'climb' ? 0 : 4)}</View>
+          {hasFinish ? <ReplayFinish onPress={noop} /> : null}
+        </>
+      }
+      menu={is === 'gone' ? undefined : { id: is, onSplit: menu === 'split' ? noop : null, onRemove: noop }}
+      trimmed={isTrimmed ? { time: '0:16', onUndo: noop } : null}
+      last={last ? { line: lines[last], onUndo: noop } : null}
       onAnswer={noop}
       onSkip={noop}
       onClose={noop}
@@ -251,6 +276,9 @@ type DoneProps = Scene & {
   filed: number;
   toPost?: number;
   toLog?: number;
+  toShare?: number;
+  isTrimmed?: boolean;
+  last?: string;
   leftToCheck?: number;
   takingSpace?: number;
   missed?: number;
@@ -259,7 +287,8 @@ type DoneProps = Scene & {
   asksUndoAll?: boolean;
 };
 
-function Done({ archive, saved, filed: count, toPost = 0, undone, refused, asksUndoAll, ...rest }: DoneProps) {
+function Done({ archive, saved, filed: count, toPost = 0, undone, refused, asksUndoAll, ...props }: DoneProps) {
+  const { isTrimmed, last, ...rest } = props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
@@ -270,7 +299,7 @@ function Done({ archive, saved, filed: count, toPost = 0, undone, refused, asksU
       void askUndoAll(count);
     }
   }, [askUndoAll, asksUndoAll, count]);
-  const { filed, pictures, sends } = useMemo(() => filedForStory(count), [count]);
+  const { filed, pictures, sends } = useMemo(() => filedForStory(count, isTrimmed), [count, isTrimmed]);
   useEffect(() => {
     if (refused) {
       void choose<'ok'>({
@@ -290,18 +319,22 @@ function Done({ archive, saved, filed: count, toPost = 0, undone, refused, asksU
       covers={sends.slice(0, toPost)}
       toPost={toPost}
       toLog={0}
+      toShare={0}
       leftToCheck={0}
       readyCount={0}
       takingSpace={0}
       missed={0}
       onRetry={noop}
       notice={undone ? t('wizard.done.undone', { count: undone }) : null}
+      last={last ? { line: t('check.last.line', { answer: last }), onUndo: noop } : null}
       isUndoing={false}
       renderGrade={renderGrade}
       onUndo={noop}
+      onUndoTrim={noop}
       onUndoAll={noop}
       onPost={noop}
       onLog={noop}
+      onShare={noop}
       onCheck={noop}
       onSaveReady={noop}
       onSeeAll={noop}
@@ -378,6 +411,13 @@ const stories: StoryModule = {
     checkSplit: check('Check: split a video', { is: 'split' }),
     checkGone: check('Check: the video is gone', { is: 'gone' }),
     checkNotSaved: check('Check: the answer did not save', { is: 'send', notice: 'failed' }),
+    checkMenu: check('Check: a waiting video that can be split', { is: 'climb', last: 'skip' }),
+    checkMenuAndroid: check('Check: only Remove in the menu (Android)', { is: 'open', menu: 'remove' }),
+    checkRemove: check('Check: asks before it removes', { is: 'climb', asksRemove: true }),
+    checkSplitOld: check('Check: split a video of an earlier import', { is: 'split', last: 'climb' }),
+    checkTrimmed: check('Check: with a suggested trim', { is: 'send', isTrimmed: true }),
+    checkFinish: check('Check: replay the finish', { is: 'send', hasFinish: true }),
+    checkUndo: check('Check: take the last answer back', { is: 'open', last: 'climb' }),
     doneAll: done('Done: all filed', { saved: 7, filed: 7, toPost: 3 }),
     doneSome: done('Done: some filed', {
       saved: 12,
@@ -393,6 +433,14 @@ const stories: StoryModule = {
     doneUndone: done('Done: taken back', { saved: 10, filed: 5, toPost: 2, leftToCheck: 2, undone: 2 }),
     doneRefused: done('Done: Undo refused', { saved: 12, filed: 7, toPost: 3, refused }),
     doneUndoAll: done('Done: asks before Undo all', { saved: 12, filed: 7, toPost: 3, asksUndoAll: true }),
+    doneInstagram: done('Done: sends for Instagram, and the last answer', {
+      saved: 12,
+      filed: 5,
+      toPost: 2,
+      toShare: 3,
+      last: IMPORT_CLIMBS[1].name,
+    }),
+    doneTrimmed: done('Done: filed with a trim', { saved: 7, filed: 5, toPost: 2, isTrimmed: true }),
     doneNothing: done('Done: nothing saved', { saved: 0, filed: 0, leftToCheck: 3 }),
   },
 };
@@ -404,7 +452,7 @@ const styles = StyleSheet.create({
   still: { width: '100%', height: '100%', borderRadius: 0 },
   grade: { flexShrink: 0 },
   footage: {
-    height: '100%',
+    flex: 1,
     aspectRatio: 9 / 16,
     alignSelf: 'center',
     borderRadius: borderRadius.lg,

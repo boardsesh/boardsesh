@@ -56,6 +56,7 @@ const filed = (video: Attempt, loggedAt: number, isDoubted = false) => {
     reason: { key: 'bulk.logged', times: { time: loggedAt } },
     isDoubted,
     doubtReason: isDoubted ? { key: 'bulk.checkFinish' } : null,
+    trimmedMs: null,
   };
   return { video, item };
 };
@@ -68,8 +69,12 @@ const FILED = [
   filed(attempt('video-5', 2, 'try', at(19, 2)), at(19, 9)),
   filed(attempt('video-6', 2, 'send', at(19, 8)), at(19, 9)),
 ];
-export const filedForStory = (count = FILED.length) => ({
-  filed: FILED.slice(0, count).map(({ item }) => item),
+/** `isTrimmed`: two of them were cut as they were filed. */
+export const filedForStory = (count = FILED.length, isTrimmed = false) => ({
+  filed: FILED.slice(0, count).map(({ item }, index) => ({
+    ...item,
+    trimmedMs: isTrimmed && index % 3 === 1 ? 14_000 : null,
+  })),
   pictures: new Map(FILED.map(({ video }) => [video.id, video])),
   sends: FILED.map(({ video }) => video).filter(({ outcome }) => outcome === 'send'),
 });
