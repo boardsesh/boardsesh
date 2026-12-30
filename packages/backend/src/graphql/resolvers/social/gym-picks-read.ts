@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, isNull, not, sql, type SQL } from 'drizz
 import { rowsFromResult } from '@boardsesh/db/client';
 import { playlistVisibilityCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
-import type { GymPickFit } from '@boardsesh/shared-schema';
+import type { GymPickFit, GymPicksSurface } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { formatOwnedPlaylist, getClimbCounts } from '../playlists/helpers/enrichment';
 import { getPlaylistFollowStats } from '../playlists/helpers/follow-stats';
@@ -193,16 +193,17 @@ const NO_FIT = { fitCount: null, angle: null } as const;
 
 /**
  * The fit of every pick (staff only, null otherwise) and whether the viewer is
- * already a regular at the gym (signed in only), in one read-only transaction
- * under a 2-second statement timeout. A signed-out climber reads nothing here.
+ * already a regular at the gym (signed in, and only where regulars get no
+ * picks), in one read-only transaction under a 2-second statement timeout.
+ * Nothing is read when neither is asked for.
  */
 async function readFitsAndRegular(
   gymId: number,
   rows: { board: typeof dbSchema.userBoards.$inferSelect; playlist: { id: bigint } }[],
-  viewerId: string | null,
+  regularId: string | null,
   canEdit: boolean,
 ): Promise<{ fits: Map<string, GymPickFit> | null; isRegular: boolean }> {
-  if (!canEdit && !viewerId) {
+  if (!canEdit && !regularId) {
     return { fits: null, isRegular: false };
   }
   return db.transaction(
@@ -215,7 +216,7 @@ async function readFitsAndRegular(
               rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
             )
           : null,
-        isRegular: viewerId ? await readIsGymRegular(tx, viewerId, gymId) : false,
+        isRegular: regularId ? await readIsGymRegular(tx, regularId, gymId) : false,
       };
     },
     { accessMode: 'read only' },
@@ -227,12 +228,13 @@ async function readFitsAndRegular(
  * Every row needs a live board still on this gym that the viewer may see there,
  * and a list the viewer may see. Staff (`canEdit`) also get rows hidden from
  * climbers, and every row even when they are regulars here (`shownToViewer` false).
+ * On HOME there is no newcomer rule, and staff get only what climbers get.
  *
  * Only staff get `fitCount` and `angle`: this runs on every gym page view, and
  * the fit check can read GYM_INVENTORY_MAX_REFS rows per pick. Climbers get
  * null and rely on the check `setGymPicks` made when the pick was saved.
  */
-export async function readGymPicks(gymId: number, viewerId: string | null, canEdit: boolean) {
+export async function readGymPicks(gymId: number, viewerId: string | null, canEdit: boolean, surface: GymPicksSurface) {
   const joins = viewerPlaylistJoins(viewerId);
   const picks = dbSchema.gymFeaturedPlaylists;
   const rows = await db
@@ -255,14 +257,15 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
         isNull(dbSchema.userBoards.mergedIntoBoardUuid),
         ...gymBoardListingConditions(viewerId ?? undefined, canEdit),
         playlistVisibilityCondition(viewerId),
-        canEdit ? undefined : visibleToClimbersSql(),
+        canEdit && surface !== 'HOME' ? undefined : visibleToClimbersSql(),
       ),
     )
     .orderBy(asc(picks.position));
   if (rows.length === 0) {
     return [];
   }
-  const { fits, isRegular } = await readFitsAndRegular(gymId, rows, viewerId, canEdit);
+  const regularId = surface === 'HOME' ? null : viewerId;
+  const { fits, isRegular } = await readFitsAndRegular(gymId, rows, regularId, canEdit);
   // One answer for the whole gym: a regular gets none of its picks, staff get them all.
   if (isRegular && !canEdit) {
     return [];
