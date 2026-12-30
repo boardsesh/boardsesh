@@ -13,7 +13,6 @@ type Refetchable = { refetch: () => unknown };
 
 type HomeRefreshOptions = {
   sectionLayout: HomeSectionLayout;
-  climbingNowVisible: boolean;
   feedVisible: boolean;
   isAuthenticated: boolean;
   feed: Refetchable;
@@ -24,7 +23,6 @@ type HomeRefreshOptions = {
 /** Pull to refresh for Home: the sections on screen, then the feed. */
 export function useHomeRefresh({
   sectionLayout,
-  climbingNowVisible,
   feedVisible,
   isAuthenticated,
   feed,
@@ -32,7 +30,9 @@ export function useHomeRefresh({
   tickVoteSummaries,
 }: HomeRefreshOptions) {
   const queryClient = useQueryClient();
-  const sessionCardVisible = sectionLayout.visible.session;
+  const ringsVisible = sectionLayout.visible.rings;
+  // Jump back in is the Session card until its board card lands (#9611).
+  const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
@@ -44,9 +44,9 @@ export function useHomeRefresh({
   const latestRefreshRef = useRef(0);
   const handleRefresh = useCallback(() => {
     // Only what is on screen. Each section subscribes to its own query, so the
-    // screen refreshes it by key; Your board reads the phone and has nothing to fetch.
+    // screen refreshes it by key.
     const sectionRefetches: Promise<void>[] = [];
-    if (climbingNowVisible) {
+    if (ringsVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
     }
     if (sessionCardVisible) {
@@ -81,7 +81,7 @@ export function useHomeRefresh({
     }
   }, [
     queryClient,
-    climbingNowVisible,
+    ringsVisible,
     sessionCardVisible,
     playlistsVisible,
     betaVisible,

@@ -8,8 +8,6 @@ import { useCrewFeed } from '../../lib/graphql/hooks/use-crew-feed';
 // Hoisted so a feed with nothing to show keeps one identity across renders.
 const NO_FEED_ITEMS: CrewFeedItem[] = [];
 const NO_SESSION_ID_PAGES: readonly (readonly string[])[] = [];
-const PAGE_SOURCE = 'crew';
-
 type HomeFeedOptions = {
   feedVisible: boolean;
   isAuthenticated: boolean;
@@ -52,13 +50,13 @@ export function useHomeFeed({ feedVisible, isAuthenticated, hasBeenFocused }: Ho
 
   const loadNextPage = useCallback(() => {
     // A disabled query still pages on request, so a hidden feed must not ask.
-    if (!feedVisible || !feed.hasNextPage || feed.isFetchingNextPage || !pageGateRef.current.claim(PAGE_SOURCE)) {
+    if (!feedVisible || !feed.hasNextPage || feed.isFetchingNextPage || !pageGateRef.current.claim()) {
       return;
     }
     // Promise cleanup still runs after unmount. A remount owns a fresh ref, so
     // this completion can only release the old instance's gate.
     void feed.fetchNextPage().finally(() => {
-      pageGateRef.current.release(PAGE_SOURCE);
+      pageGateRef.current.release();
     });
   }, [feedVisible, feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage]);
   const handleEndReached = useEndReachedWhileFocused(() => (requiresManualPage ? undefined : loadNextPage()));

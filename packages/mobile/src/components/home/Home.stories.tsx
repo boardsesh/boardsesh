@@ -104,24 +104,16 @@ export function HomeStory({
       bottomInset={bottomInset}
       handleEndReached={noop}
       handleRefresh={noop}
-      handleOpenCustomize={noop}
       onFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
       feedVisible
-      homeEmpty={false}
       sectionsRefreshing={false}
       feedReady
       requiresManualPage={false}
       chrome={chrome}
       header={
-        <HomeHeaderView
-          notices={notices}
-          sections={sections}
-          showCustomize
-          onCustomize={noop}
-          heading={t('mobile.home.feedTitle')}
-        />
+        <HomeHeaderView notices={notices} sections={sections} onCustomize={noop} heading={t('mobile.home.feedTitle')} />
       }
       feedOffline={{
         isOffline: state === 'offline',

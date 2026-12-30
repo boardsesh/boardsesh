@@ -4,7 +4,6 @@ import { LiveSessionsRail } from '../live-sessions/LiveSessionsRail';
 import type { HomeTopSectionId } from '../../lib/home-sections';
 import { FreshBetaGate } from './FreshBetaGate';
 import { HomeBetaSection } from './HomeBetaSection';
-import { HomeBoardSection } from './HomeBoardSection';
 import { HomeClimbLaterSection } from './HomeClimbLaterSection';
 import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
@@ -40,8 +39,11 @@ export const HomeSections = memo(function HomeSections({
   betaBoard,
   onInvite,
 }: HomeSectionsProps) {
-  // The Session card offers Start, so Climbing now doesn't offer it a second time.
-  const sessionCardShows = sectionIds.includes('session');
+  // Until it has the board card (#9611), Jump back in is the Session card. A
+  // climber who put Session on Home has that card there, so it is drawn once.
+  const sessionShows = sectionIds.includes('session');
+  // That card offers Start, so the crew row doesn't offer it a second time.
+  const startShows = sessionShows || sectionIds.includes('jumpBackIn');
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
   const projectsShow = sectionIds.includes('projects');
   const beta = {
@@ -54,8 +56,13 @@ export const HomeSections = memo(function HomeSections({
     switch (sectionId) {
       case 'week':
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
-      case 'board':
-        return cardsReady ? <HomeBoardSection key={sectionId} /> : null;
+      case 'jumpBackIn':
+        return cardsReady && !sessionShows ? <HomeSessionSection key={sectionId} isJumpBackIn /> : null;
+      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
+      case 'projectBeta':
+      case 'boardWeek':
+      case 'gym':
+        return null;
       case 'session':
         return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
       case 'projects':
@@ -66,15 +73,11 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeNewBenchmarksSection key={sectionId} /> : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
-      // The rail mounts as it always has and holds its own reads until Home is focused.
-      case 'climbingNow':
+      // Climbing now, until the crew rings replace it (#9611). The rail mounts as it always has and holds
+      // its own reads until Home is focused.
+      case 'rings':
         return (
-          <LiveSessionsRail
-            key={sectionId}
-            enabled={cardsReady}
-            onInvite={onInvite}
-            showStartPrompt={!sessionCardShows}
-          />
+          <LiveSessionsRail key={sectionId} enabled={cardsReady} onInvite={onInvite} showStartPrompt={!startShows} />
         );
       case 'beta':
         return cardsReady ? <HomeBetaSection key={sectionId} {...beta} /> : null;

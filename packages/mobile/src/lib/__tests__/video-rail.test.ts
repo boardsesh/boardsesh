@@ -44,7 +44,7 @@ describe('the buttons beside a video, as this phone keeps them', () => {
     const { store } = await startsWith({
       version: 1,
       order: ['climb', ...DEFAULT.slice(0, 4)],
-      visible: { climb: false },
+      visible: { ...ALL_ON, climb: false },
     });
     expect(store.getLayout()).toEqual({
       order: ['climb', 'like', 'comments', 'compare', 'climbLater'],

@@ -78,10 +78,6 @@
           "title": "A tu nivel",
           "all": "Todas las playlists"
         },
-        "empty": {
-          "title": "Tu Inicio está vacío",
-          "body": "Vuelve a activar secciones para ver tu plafón, tu sesión o tu crew."
-        },
         "beta": {
           "title": "Beta reciente",
           "titleBoard": "Beta reciente en este plafón",

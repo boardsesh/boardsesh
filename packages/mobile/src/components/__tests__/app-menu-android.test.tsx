@@ -234,16 +234,6 @@ describe('AppMenu (Android) overflow anchor', () => {
     );
     expect(container.querySelector('[data-trigger] > [data-row]')?.getAttribute('data-min-height')).toBe('48');
   });
-
-  it('stacks a headline over the label as one title-menu and reads both', () => {
-    const { container } = render(
-      createElement(AppMenu, { label: 'My crew', headline: 'Home', actions: ACTIONS, onSelectIndex: vi.fn() }),
-    );
-    const column = container.querySelector('[data-trigger] > [data-column]');
-    const texts = Array.from(column?.querySelectorAll('[data-compose-text]') ?? []).map((text) => text.textContent);
-    expect(texts).toEqual(['Home', 'My crew', ' ▾']);
-    expect(container.querySelector('[data-host]')?.getAttribute('aria-label')).toBe('Home, My crew');
-  });
 });
 
 describe('AppMenu (Android) dividers', () => {

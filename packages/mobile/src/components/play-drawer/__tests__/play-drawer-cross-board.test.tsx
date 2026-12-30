@@ -2056,7 +2056,7 @@ describe('PlayDrawer ⋯ menu', () => {
     setSetting('playerButtonsV5', {
       version: 1,
       order: ['mirror', 'climbLater', 'queue', 'share', 'angle'],
-      visible: { queue: false },
+      visible: { mirror: true, queue: false },
     });
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
     renderDrawer();

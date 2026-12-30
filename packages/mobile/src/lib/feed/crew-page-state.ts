@@ -3,19 +3,19 @@ export function requiresCrewPageTap(page: { items: readonly unknown[]; hasMore: 
   return page?.items.length === 0 && page.hasMore;
 }
 
-/** Locks belong to a feed scope; an old request cannot block a newly selected board. */
+/** One page request at a time: an end-reach that fires twice claims once. */
 export function createFeedPageGate() {
-  const loadingSources = new Set<string>();
+  let loading = false;
   return {
-    claim(source: string): boolean {
-      if (loadingSources.has(source)) {
+    claim(): boolean {
+      if (loading) {
         return false;
       }
-      loadingSources.add(source);
+      loading = true;
       return true;
     },
-    release(source: string) {
-      loadingSources.delete(source);
+    release() {
+      loading = false;
     },
   };
 }

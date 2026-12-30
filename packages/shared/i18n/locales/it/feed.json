@@ -78,10 +78,6 @@
           "title": "Al tuo livello",
           "all": "Tutte le playlist"
         },
-        "empty": {
-          "title": "La tua Home è vuota",
-          "body": "Riattiva le sezioni per vedere il tuo pannello, la tua session o la tua crew."
-        },
         "beta": {
           "title": "Beta fresche",
           "titleBoard": "Beta fresche su questo pannello",

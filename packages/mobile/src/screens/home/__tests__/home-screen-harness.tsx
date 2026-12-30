@@ -14,6 +14,7 @@ const recorded = vi.hoisted(() => ({
   newBenchmarksMounts: 0,
   chromeRenders: 0,
   customizeSheet: [] as boolean[],
+  pushed: [] as unknown[],
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
@@ -97,7 +98,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: refresh.invalidateQueries }),
 }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({
-  useScopedRouter: () => ({ push: vi.fn(), navigate: vi.fn() }),
+  useScopedRouter: () => ({ push: (href: unknown) => void recorded.pushed.push(href), navigate: vi.fn() }),
 }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('../../../hooks/use-has-been-focused', () => ({ useHasBeenFocused: () => focus.hasBeenFocused }));
@@ -146,11 +147,9 @@ vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
 vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
 }));
-vi.mock('../../../components/home/HomeBoardSection', () => ({
-  HomeBoardSection: () => createElement('div', { 'data-testid': 'section-board' }),
-}));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
-  HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
+  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
+    createElement('div', { 'data-testid': isJumpBackIn ? 'section-jumpBackIn' : 'section-session' }),
 }));
 vi.mock('../../../components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
@@ -176,7 +175,7 @@ vi.mock('../../../components/home/HomeBetaSection', () => ({
 vi.mock('../../../components/live-sessions/LiveSessionsRail', () => ({
   LiveSessionsRail: (props: { enabled: boolean; showStartPrompt?: boolean }) => {
     recorded.railProps.push(props);
-    return createElement('div', { 'data-testid': 'section-climbingNow' });
+    return createElement('div', { 'data-testid': 'section-rings' });
   },
 }));
 
@@ -243,9 +242,9 @@ function sectionOrder(): string {
   return sections.map((element) => element.getAttribute('data-testid')?.replace('section-', '')).join(' ');
 }
 
-/** Only sections that have nothing to fetch, and `shown`. */
+/** Only what never refetches with a pull (Jump back in aside, which can't be hidden), and `shown`. */
 function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
-  const quiet = { playlists: false, newBenchmarks: false, climbingNow: false, feed: false };
+  const quiet = { playlists: false, newBenchmarks: false, rings: false, feed: false };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },
@@ -265,6 +264,7 @@ beforeEach(() => {
   recorded.newBenchmarksMounts = 0;
   recorded.chromeRenders = 0;
   recorded.customizeSheet = [];
+  recorded.pushed = [];
   recorded.crewFeedItems = [];
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;

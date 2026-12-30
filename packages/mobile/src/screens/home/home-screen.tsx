@@ -33,7 +33,7 @@ export function HomeScreen() {
   const handleScroll = useHideOnScroll(scrollEdge.list?.listProps.onScroll);
 
   const layout = useHomeLayout();
-  const { sectionLayout, feedVisible, climbingNowVisible, homeEmpty } = layout;
+  const { sectionLayout, feedVisible } = layout;
   const board = useHomeBetaBoard();
   const { hasBeenFocused } = board;
   const { feed, feedItems, sessionIdPages, feedOffline, requiresManualPage, loadNextPage, handleEndReached } =
@@ -45,7 +45,6 @@ export function HomeScreen() {
   });
   const { handleRefresh, sectionsRefreshing } = useHomeRefresh({
     sectionLayout,
-    climbingNowVisible,
     feedVisible,
     isAuthenticated,
     feed,
@@ -64,10 +63,8 @@ export function HomeScreen() {
   });
 
   const resolveOutcome = () => {
+    // Jump back in always shows, so a Home without the feed still has content.
     if (!feedVisible) {
-      if (homeEmpty) {
-        return 'empty' as const;
-      }
       return 'content' as const;
     }
     return homeEmptyStartupOutcome({
@@ -92,7 +89,6 @@ export function HomeScreen() {
       handleScroll={handleScroll}
       handleEndReached={handleEndReached}
       handleRefresh={handleRefresh}
-      handleOpenCustomize={layout.handleOpenCustomize}
       onFindClimbers={handleFindClimbers}
       loadNextPage={loadNextPage}
       onSignIn={() => router.push('/auth/login')}
@@ -108,7 +104,6 @@ export function HomeScreen() {
         </>
       }
       feedVisible={feedVisible}
-      homeEmpty={homeEmpty}
       sectionsRefreshing={sectionsRefreshing}
       feedReady={hasBeenFocused}
       requiresManualPage={requiresManualPage}

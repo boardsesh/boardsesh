@@ -10,9 +10,7 @@ export function useHomeLayout() {
   // synchronously, so a hidden section never mounts and its queries never start.
   const sectionLayout = useHomeSectionLayout();
   const feedVisible = sectionLayout.visible.feed;
-  const climbingNowVisible = sectionLayout.visible.climbingNow;
   const topSectionIds = useMemo(() => visibleTopHomeSections(sectionLayout), [sectionLayout]);
-  const homeEmpty = topSectionIds.length === 0 && !feedVisible;
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const mountCustomizeSheet = useMountedOnFirstOpen(customizeOpen);
   const handleOpenCustomize = useCallback(() => setCustomizeOpen(true), []);
@@ -21,9 +19,7 @@ export function useHomeLayout() {
   return {
     sectionLayout,
     feedVisible,
-    climbingNowVisible,
     topSectionIds,
-    homeEmpty,
     customizeOpen,
     mountCustomizeSheet,
     handleOpenCustomize,

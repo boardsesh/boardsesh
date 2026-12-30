@@ -78,10 +78,6 @@
           "title": "At your level",
           "all": "All playlists"
         },
-        "empty": {
-          "title": "Your Home is empty",
-          "body": "Turn sections back on to see your board, your session or your crew."
-        },
         "beta": {
           "title": "Fresh beta",
           "titleBoard": "Fresh beta on this board",

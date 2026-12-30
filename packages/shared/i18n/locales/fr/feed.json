@@ -78,10 +78,6 @@
           "title": "À ton niveau",
           "all": "Toutes les listes"
         },
-        "empty": {
-          "title": "Ton accueil est vide",
-          "body": "Réactive des sections pour voir ta board, ta session ou ton crew."
-        },
         "beta": {
           "title": "Beta récente",
           "titleBoard": "Beta récente sur cette board",

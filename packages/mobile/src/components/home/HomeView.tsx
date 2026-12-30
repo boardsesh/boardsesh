@@ -15,7 +15,6 @@ import { OfflineStateView } from '../OfflineStateView';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { EmptyState } from '../EmptyState';
-import { HomeEmptyState } from './HomeEmptyState';
 
 const INITIAL_FEED_SKELETON_KEYS = ['home-feed-skeleton-1', 'home-feed-skeleton-2', 'home-feed-skeleton-3'];
 const NEXT_PAGE_FEED_SKELETON_KEYS = ['home-feed-footer-skeleton-1', 'home-feed-footer-skeleton-2'];
@@ -36,7 +35,6 @@ export type HomeViewProps = {
   handleScroll?: ScrollViewProps['onScroll'];
   handleEndReached: () => void;
   handleRefresh: () => void;
-  handleOpenCustomize: () => void;
   onFindClimbers: () => void;
   loadNextPage: () => void;
   onSignIn: () => void;
@@ -45,7 +43,6 @@ export type HomeViewProps = {
   overlays?: ReactNode;
   emptyMarker?: ReactNode;
   feedVisible: boolean;
-  homeEmpty: boolean;
   sectionsRefreshing: boolean;
   /** False until Home is first focused, when the feed may start loading. */
   feedReady: boolean;
@@ -75,7 +72,6 @@ export function HomeView({
   handleScroll,
   handleEndReached,
   handleRefresh,
-  handleOpenCustomize,
   onFindClimbers,
   loadNextPage,
   onSignIn,
@@ -84,7 +80,6 @@ export function HomeView({
   overlays,
   emptyMarker,
   feedVisible,
-  homeEmpty,
   sectionsRefreshing,
   feedReady,
   requiresManualPage,
@@ -192,17 +187,10 @@ export function HomeView({
             />
           }
           ListEmptyComponent={
-            !feedVisible ? (
-              <>
-                {emptyMarker}
-                {homeEmpty ? <HomeEmptyState onCustomize={handleOpenCustomize} /> : null}
-              </>
-            ) : (
-              <>
-                {emptyMarker}
-                {resolveListEmptyComponent()}
-              </>
-            )
+            <>
+              {emptyMarker}
+              {feedVisible ? resolveListEmptyComponent() : null}
+            </>
           }
           ListFooterComponent={resolveListFooterComponent()}
         />

@@ -28,7 +28,7 @@ export function useHomeHeader({
 }: HomeHeaderOptions) {
   const { t } = useTranslation('feed');
   const insets = useSafeAreaInsets();
-  const { feedVisible, topSectionIds, homeEmpty, handleOpenCustomize } = layout;
+  const { feedVisible, topSectionIds, handleOpenCustomize } = layout;
   const { betaBoard, hasBeenFocused, boardReady } = board;
   // UIKit owns its bar inset. Other variants measure the floating chrome.
   const [chromeHeight, setChromeHeight] = useState(() => (nativeRootHeader ? 0 : insets.top + TOP_ISLAND_BAND));
@@ -50,12 +50,11 @@ export function useHomeHeader({
             onInvite={onInvite}
           />
         }
-        showCustomize={!homeEmpty}
         onCustomize={handleOpenCustomize}
         heading={heading}
       />
     ),
-    [topSectionIds, hasBeenFocused, boardReady, betaBoard, onInvite, homeEmpty, handleOpenCustomize, heading],
+    [topSectionIds, hasBeenFocused, boardReady, betaBoard, onInvite, handleOpenCustomize, heading],
   );
 
   const chrome = (

@@ -6,13 +6,11 @@ import { HomeCustomizeButton } from './HomeCustomizeButton';
 export function HomeHeaderView({
   notices,
   sections,
-  showCustomize,
   onCustomize,
   heading,
 }: {
   notices?: ReactNode;
   sections?: ReactNode;
-  showCustomize: boolean;
   onCustomize: () => void;
   heading?: string;
 }) {
@@ -20,9 +18,9 @@ export function HomeHeaderView({
     <View style={styles.header}>
       {notices}
       {sections}
-      {showCustomize ? <HomeCustomizeButton onPress={onCustomize} /> : null}
+      <HomeCustomizeButton onPress={onCustomize} />
       {heading ? (
-        <Text variant="title3" style={styles.feedHeading}>
+        <Text variant="title3" accessibilityRole="header" style={styles.feedHeading}>
           {heading}
         </Text>
       ) : null}

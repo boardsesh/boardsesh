@@ -24,7 +24,7 @@ describe('Home board', () => {
     cleanup();
     homeSectionsStore.setVisible('beta', true);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week session climbingNow projects climbLater newBenchmarks playlists beta');
+    expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
     // No home board resolved in this test, so the shelf is every board.
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: null, layoutId: null, enabled: true });
     act(() => refresh.onRefresh?.());
