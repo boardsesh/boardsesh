@@ -88,4 +88,6 @@ export const recentMigrationsSQL = `
   ${migration('0409_consent_copy_version')};
   ${migration('0410_climb_video_log')};
   ${withoutEnumChanges(migration('0413_climb_video_for_friend'))};
+  DROP TABLE IF EXISTS user_board_levels;
+  ${migration('0414_user_board_levels')};
 `;

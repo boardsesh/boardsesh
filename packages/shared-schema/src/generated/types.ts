@@ -1389,6 +1389,30 @@ export type BoardLeaderboardInput = {
 };
 
 /**
+ * A climber's level on one board. A board is its type and layout: every size, hold
+ * set and angle shares it. Grades are difficulty ids, and the range is whole V grades.
+ */
+export type BoardLevel = {
+  __typename?: 'BoardLevel';
+  /** The hardest send with a trusted grade on this board. Null when the level was picked. */
+  bestGrade?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  layoutId: Scalars['Int']['output'];
+  maxGrade: Scalars['Int']['output'];
+  minGrade: Scalars['Int']['output'];
+  source: BoardLevelSource;
+};
+
+/** Where a board level comes from, best first. */
+export type BoardLevelSource =
+  /** Two grades below their best send on the board to one above */
+  | 'BEST_SEND'
+  /** The climber picked it: they have no send there with a trusted grade */
+  | 'PICKED'
+  /** The middle half of each recent climbing day's hardest send */
+  | 'USUAL_RANGE';
+
+/**
  * A climb reported as lit on a physical board. Denormalised for display (mirrors
  * the ESP32 LedUpdate payload) plus server-derived attribution and ordering.
  */
@@ -5887,7 +5911,7 @@ export type GetSmartPlaylistInput = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   /** Filter to a board type (optional) */
   boardName?: InputMaybe<Scalars['String']['input']>;
-  /** Recommendation: the specific owned board (uuid) to recommend for */
+  /** Recommendation: the board (uuid) to recommend for, one the user owns or follows */
   boardUuid?: InputMaybe<Scalars['String']['input']>;
   /** Page number */
   page?: InputMaybe<Scalars['Int']['input']>;
@@ -8295,6 +8319,12 @@ export type Mutation = {
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
   /**
+   * Keep the grades the caller picked for a board. Returns the level in use, which
+   * is still the one from their sends when they have any with a trusted grade there.
+   * Requires authentication.
+   */
+  pickBoardLevel: BoardLevel;
+  /**
    * Pin a board to the front of the viewer's board list. Idempotent — re-pinning
    * an already-pinned board keeps its original pin time, so pinning something
    * else never reshuffles it.
@@ -9684,6 +9714,11 @@ export type MutationNavigateQueueArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPauseCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPickBoardLevelArgs = {
+  input: PickBoardLevelInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -11205,6 +11240,18 @@ export type PendingGymClaimsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Input for pickBoardLevel. */
+export type PickBoardLevelInput = {
+  /** Board type. A spray wall has no crowd grades, so it is refused. */
+  boardType: Scalars['String']['input'];
+  /** Layout, from the board catalogue */
+  layoutId: Scalars['Int']['input'];
+  /** Highest difficulty id, as in ClimbSearchInput.maxGrade */
+  maxGrade: Scalars['Int']['input'];
+  /** Lowest difficulty id, as in ClimbSearchInput.minGrade */
+  minGrade: Scalars['Int']['input'];
 };
 
 /** Input for pinning/unpinning a board. */
@@ -13255,6 +13302,12 @@ export type Query = {
    */
   myAppBugReports: AppBugReportConnection;
   /**
+   * The caller's own level on a board, or null when they have no send there with a
+   * trusted grade and picked none. Never taken from another board.
+   * Requires authentication.
+   */
+  myBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Recorded board configurations for the current user keyed by controller serial.
    * Used as a fallback when boardsBySerialNumbers returns nothing for a serial,
    * and to detect connect-time config mismatches. Requires authentication.
@@ -13328,7 +13381,7 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
-   * Used to render the smart-playlist cards on the library page.
+   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used.
    * Requires authentication.
    */
   mySmartPlaylistCounts: Array<SmartPlaylistCount>;
@@ -14600,6 +14653,12 @@ export type QueryMyAppBugReportsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryMyBoardSerialConfigsArgs = {
   serialNumbers: Array<Scalars['String']['input']>;
 };
@@ -14634,6 +14693,13 @@ export type QueryMyGymsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyPinnedPlaylistsArgs = {
   input: GetMyPinnedPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMySmartPlaylistCountsArgs = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17559,7 +17625,7 @@ export type SmartPlaylistResult = {
  * excluding ones they've already sent):
  * - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
- * - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+ * - RECOMMENDED_AT_LEVEL: climbs at the user's level on the board (myBoardLevel)
  * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
  */
 export type SmartPlaylistType =
@@ -20006,6 +20072,8 @@ export type ResolversTypes = ResolversObject<{
   BoardLeaderboard: ResolverTypeWrapper<BoardLeaderboard>;
   BoardLeaderboardEntry: ResolverTypeWrapper<BoardLeaderboardEntry>;
   BoardLeaderboardInput: BoardLeaderboardInput;
+  BoardLevel: ResolverTypeWrapper<BoardLevel>;
+  BoardLevelSource: BoardLevelSource;
   BoardPresenceClimb: ResolverTypeWrapper<BoardPresenceClimb>;
   BoardPresenceClimbGrade: ResolverTypeWrapper<BoardPresenceClimbGrade>;
   BoardPresenceEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['BoardPresenceEvent']>;
@@ -20478,6 +20546,7 @@ export type ResolversTypes = ResolversObject<{
   PartnerWebhookDelivery: ResolverTypeWrapper<PartnerWebhookDelivery>;
   PartnerWebhookSettings: ResolverTypeWrapper<PartnerWebhookSettings>;
   PendingGymClaimsInput: PendingGymClaimsInput;
+  PickBoardLevelInput: PickBoardLevelInput;
   PinBoardInput: PinBoardInput;
   PinPlaylistInput: PinPlaylistInput;
   PlaceSuggestion: ResolverTypeWrapper<PlaceSuggestion>;
@@ -20954,6 +21023,7 @@ export type ResolversParentTypes = ResolversObject<{
   BoardLeaderboard: BoardLeaderboard;
   BoardLeaderboardEntry: BoardLeaderboardEntry;
   BoardLeaderboardInput: BoardLeaderboardInput;
+  BoardLevel: BoardLevel;
   BoardPresenceClimb: BoardPresenceClimb;
   BoardPresenceClimbGrade: BoardPresenceClimbGrade;
   BoardPresenceEvent: ResolversUnionTypes<ResolversParentTypes>['BoardPresenceEvent'];
@@ -21333,6 +21403,7 @@ export type ResolversParentTypes = ResolversObject<{
   PartnerWebhookDelivery: PartnerWebhookDelivery;
   PartnerWebhookSettings: PartnerWebhookSettings;
   PendingGymClaimsInput: PendingGymClaimsInput;
+  PickBoardLevelInput: PickBoardLevelInput;
   PinBoardInput: PinBoardInput;
   PinPlaylistInput: PinPlaylistInput;
   PlaceSuggestion: PlaceSuggestion;
@@ -22537,6 +22608,19 @@ export type BoardLeaderboardEntryResolvers<
   userAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardLevelResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardLevel'] = ResolversParentTypes['BoardLevel'],
+> = ResolversObject<{
+  bestGrade?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  maxGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  minGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['BoardLevelSource'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26587,6 +26671,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationPauseCompCategoryArgs, 'input'>
   >;
+  pickBoardLevel?: Resolver<
+    ResolversTypes['BoardLevel'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPickBoardLevelArgs, 'input'>
+  >;
   pinBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationPinBoardArgs, 'input'>>;
   pinPlaylist?: Resolver<
     ResolversTypes['Boolean'],
@@ -29586,6 +29676,12 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryMyAppBugReportsArgs>
   >;
+  myBoardLevel?: Resolver<
+    Maybe<ResolversTypes['BoardLevel']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMyBoardLevelArgs, 'boardType' | 'layoutId'>
+  >;
   myBoardSerialConfigs?: Resolver<
     Array<ResolversTypes['BoardSerialConfig']>,
     ParentType,
@@ -29629,7 +29725,12 @@ export type QueryResolvers<
   >;
   myRoles?: Resolver<Array<ResolversTypes['CommunityRoleAssignment']>, ParentType, ContextType>;
   mySessions?: Resolver<Array<ResolversTypes['DiscoverableSession']>, ParentType, ContextType>;
-  mySmartPlaylistCounts?: Resolver<Array<ResolversTypes['SmartPlaylistCount']>, ParentType, ContextType>;
+  mySmartPlaylistCounts?: Resolver<
+    Array<ResolversTypes['SmartPlaylistCount']>,
+    ParentType,
+    ContextType,
+    Partial<QueryMySmartPlaylistCountsArgs>
+  >;
   mySprayWalls?: Resolver<Array<ResolversTypes['SprayWall']>, ParentType, ContextType>;
   nearbySessions?: Resolver<
     Array<ResolversTypes['DiscoverableSession']>,
@@ -32362,6 +32463,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   BoardLayersSnapshot?: BoardLayersSnapshotResolvers<ContextType>;
   BoardLeaderboard?: BoardLeaderboardResolvers<ContextType>;
   BoardLeaderboardEntry?: BoardLeaderboardEntryResolvers<ContextType>;
+  BoardLevel?: BoardLevelResolvers<ContextType>;
   BoardPresenceClimb?: BoardPresenceClimbResolvers<ContextType>;
   BoardPresenceClimbGrade?: BoardPresenceClimbGradeResolvers<ContextType>;
   BoardPresenceEvent?: BoardPresenceEventResolvers<ContextType>;

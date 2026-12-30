@@ -2899,6 +2899,13 @@
       "when": 1798421283596,
       "tag": "0413_climb_video_for_friend",
       "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1798617202222,
+      "tag": "0414_user_board_levels",
+      "breakpoints": true
     }
   ]
 }

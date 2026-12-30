@@ -15,6 +15,7 @@ import {
 } from '@boardsesh/db/queries';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
+import { levelForBoard } from '../../../../services/board-level/level-for-board';
 import { readThroughRedis } from '../../../../utils/redis-read-through';
 import type { ClimbRef } from './hydrate-climbs';
 
@@ -32,12 +33,15 @@ export async function resolveUserMaxVGrade(userId: string, executor: SerialPlanD
   return computeUserMaxVGrade(rows);
 }
 
-/** The "At your level" band for a top V grade: [max-3, max+1] as target-board difficulty ids. */
+/** The band for a top V grade across all boards: [max-3, max+1] as difficulty ids. */
 export function atLevelGradeBand(maxV: number): { minDifficultyId: number; maxDifficultyId: number } | null {
   return gradeBandToDifficultyIds(maxV, GRADES_BELOW, GRADES_ABOVE);
 }
 
-/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
+/**
+ * The user's [max-3, max+1] V-band as difficulty ids, or null. For the video feed and
+ * new benchmarks; "At your level" reads `levelForBoard` instead.
+ */
 export async function resolveGradeBand(
   userId: string,
   executor: SerialPlanDb,
@@ -51,7 +55,8 @@ export async function resolveGradeBand(
 
 /**
  * Assemble the query params for a recommendation variant. Returns null only when
- * AT_LEVEL is requested but the user has no graded sends (the card is hidden).
+ * AT_LEVEL is requested but the user has no level on the target board (the card
+ * is hidden).
  * `excludeUserId` drops any personally logged climb, including attempts,
  * aliases and other angles. Pass null for public cohort playlists.
  */
@@ -68,7 +73,7 @@ async function buildParams(
     if (!excludeUserId) {
       return null;
     } // no user => no level to target
-    gradeBand = await resolveGradeBand(excludeUserId, executor);
+    gradeBand = await levelForBoard(excludeUserId, target, executor);
     if (!gradeBand) {
       return null;
     }

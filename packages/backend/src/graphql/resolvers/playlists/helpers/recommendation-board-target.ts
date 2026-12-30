@@ -5,10 +5,12 @@ import { getSizeRank } from '@boardsesh/board-constants/size-comparison';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { rowsOf, withSerialPlan, type BoardTarget, type SerialPlanDb } from '@boardsesh/db/queries';
 import { db } from '../../../../db/client';
+import { myBoardsMembershipCondition } from '../../social/my-boards-membership';
 
-/** Recommendations target Kilter & Tension boards (MoonBoard is single-size;
- * other boards are negligible). MoonBoard *sends* still inform the grade band. */
+/** The boards we pick for a climber who selected none. */
 const RECOMMENDABLE_BOARDS = new Set(['kilter', 'tension']);
+/** The boards a climber can select. */
+const SELECTABLE_BOARDS = new Set([...RECOMMENDABLE_BOARDS, 'moonboard']);
 
 function parseSetIds(csv: string | null | undefined): number[] | null {
   if (!csv) {
@@ -112,9 +114,9 @@ async function resolveInferredTarget(userId: string, executor: SerialPlanDb): Pr
   return { boardType, layoutId, sizeId, angle, setIds: setIds.length > 0 ? setIds : null };
 }
 
-/** A specific board the user owns (uuid), validated against ownership. Null if
- * it isn't theirs, is deleted, or isn't a recommendable board type. */
-async function resolveOwnedBoardByUuid(
+/** The board the user selected, when they own it or follow it and can still open it. Null
+ * if not, if it is deleted, or if it isn't a type we recommend for. */
+async function resolveSelectedBoard(
   userId: string,
   boardUuid: string,
   executor: SerialPlanDb,
@@ -131,13 +133,13 @@ async function resolveOwnedBoardByUuid(
     .where(
       and(
         eq(dbSchema.userBoards.uuid, boardUuid),
-        eq(dbSchema.userBoards.ownerId, userId),
+        await myBoardsMembershipCondition(userId, executor),
         isNull(dbSchema.userBoards.deletedAt),
       ),
     )
     .limit(1);
 
-  if (!board || !RECOMMENDABLE_BOARDS.has(board.boardType)) {
+  if (!board || !SELECTABLE_BOARDS.has(board.boardType)) {
     return null;
   }
   return {
@@ -150,7 +152,7 @@ async function resolveOwnedBoardByUuid(
 }
 
 export type BoardTargetOverride = {
-  /** The specific owned board the user selected (wins over biggest/inferred). */
+  /** The board the user selected. Nothing stands in for it when it can't be used. */
   boardUuid?: string | null;
   /** Override the resolved board's size (e.g. browsing a specific size). */
   sizeId?: number | null;
@@ -159,10 +161,10 @@ export type BoardTargetOverride = {
 };
 
 /**
- * Resolve which board to recommend for, in priority order: the selected owned
- * board (boardUuid) → biggest registered board → inferred from activity. An
- * unowned/unknown boardUuid falls through rather than failing. Size/angle
- * overrides apply on top. Returns null when nothing can be determined — the
+ * Resolve which board to recommend for: the selected one (boardUuid), or, when
+ * none was selected, the biggest registered board → inferred from activity. A
+ * selected board that can't be used gives null, never another board's climbs.
+ * Size/angle overrides apply on top. Returns null when nothing can be determined — the
  * per-user recommendation cards are then hidden and discovery falls back to the
  * public cohort playlists.
  */
@@ -178,10 +180,9 @@ export async function resolveRecommendationBoardTarget(
   executor?: SerialPlanDb,
 ): Promise<BoardTarget | null> {
   const resolve = async (tx: SerialPlanDb): Promise<BoardTarget | null> => {
-    const base =
-      (override?.boardUuid ? await resolveOwnedBoardByUuid(userId, override.boardUuid, tx) : null) ??
-      (await resolveRegisteredTarget(userId, tx)) ??
-      (await resolveInferredTarget(userId, tx));
+    const base = override?.boardUuid
+      ? await resolveSelectedBoard(userId, override.boardUuid, tx)
+      : ((await resolveRegisteredTarget(userId, tx)) ?? (await resolveInferredTarget(userId, tx)));
     if (!base) {
       return null;
     }
@@ -190,6 +191,8 @@ export async function resolveRecommendationBoardTarget(
       ...base,
       sizeId: override?.sizeId ?? base.sizeId,
       angle: override?.angle ?? base.angle,
+      // Moon grades a problem for one angle, so only problems set at this one fit.
+      ...(base.boardType === 'moonboard' ? { setAngleOnly: true } : {}),
     };
   };
 

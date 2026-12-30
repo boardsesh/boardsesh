@@ -32,7 +32,7 @@ First everything they haven't watched, then the rest. Both halves have the same 
 | --- | --- |
 | `TRIED` | On a climb they logged a try on and never a send, at any angle |
 | `FOLLOWED` | By a climber they follow |
-| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above (`resolveGradeBand`, also behind "At your level" on Discover) |
+| `YOUR_LEVEL` | On their layout, filmed within 5° of the angle they ask for, on a climb from three V-grades below the hardest they sent to one above on any board (`resolveGradeBand`; "At your level" uses [the level per board](../data/board-level.md) instead) |
 | `YOUR_LAYOUT` | On their layout |
 | `YOUR_BOARD_TYPE` | All others |
 

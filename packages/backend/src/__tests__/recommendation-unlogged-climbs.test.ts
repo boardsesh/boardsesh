@@ -48,6 +48,7 @@ async function withFixture(body: (executor: SerialPlanDb) => Promise<void>) {
     for (const table of [
       'board_climbs',
       'board_climb_stats',
+      'board_climb_grades',
       'board_setter_stats',
       'board_climb_send_stats',
       'board_climb_aliases',
@@ -69,6 +70,15 @@ async function withFixture(body: (executor: SerialPlanDb) => Promise<void>) {
         VALUES ('kilter', ${uuid}, 40, 20, 4.8, 30)
       `);
     }
+    // What gives the climber a level on this board. Unlisted, so it is no candidate itself.
+    await tx.execute(sql`
+      INSERT INTO board_climbs (uuid, board_type, layout_id, name, is_listed)
+      VALUES ('grade-anchor', 'kilter', 1, 'grade-anchor', false)
+    `);
+    await tx.execute(sql`
+      INSERT INTO board_climb_grades (board_type, climb_uuid, angle, local_grade, confidence, model_version, coeff_version)
+      VALUES ('kilter', 'grade-anchor', 40, 20, 'confirmed', 'test', 'test')
+    `);
     await tx.execute(sql`
       INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source) VALUES
         ('kilter', 'alias-attempt', 'imported-attempt', 'discovery-test'),

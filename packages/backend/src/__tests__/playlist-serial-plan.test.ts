@@ -164,12 +164,10 @@ describe('countRecommendationClimbRefs', () => {
 describe('selectRecommendationClimbRefs', () => {
   it('covers the AT_LEVEL grade-band query and the ranked page with one guard', async () => {
     // The newest BOARDSESH-AK event failed inside buildRecommendationRefsSql,
-    // reached through this path — the grade band runs first, so both have to
-    // sit inside the same guarded transaction.
-    state.rowsFor = (renderedSql) =>
-      /max_difficulty/.test(renderedSql)
-        ? [{ board_type: 'kilter', max_difficulty: 20 }]
-        : [{ climb_uuid: 'climb-1', board_type: 'kilter' }];
+    // reached through this path — the climber's level is read first, so both have
+    // to sit inside the same guarded transaction.
+    state.selectQueue = [[{ day: '2026-01-01', hardestDifficulty: 20, sendCount: 1 }]];
+    state.rowsFor = () => [{ climb_uuid: 'climb-1', board_type: 'kilter' }];
 
     const refs = await selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', KILTER_TARGET, 'user-123', 0, 20);
 
@@ -177,7 +175,7 @@ describe('selectRecommendationClimbRefs', () => {
     expect(state.transactions).toBe(1);
     expect(guardCount()).toBe(1);
     expect(state.executed[0]).toMatch(GUARD_PATTERN);
-    expect(state.executed[1]).toMatch(/max_difficulty/);
+    expect(state.selectHandles).toEqual(['tx']);
     expect(state.executeHandles.every((handle) => handle === 'tx')).toBe(true);
   });
 
@@ -244,12 +242,10 @@ describe('mySmartPlaylistCounts', () => {
     // Authored-climb membership reads linked setters before the counts CTE.
     state.selectQueue.push([{ boardType: 'kilter', boardUsername: 'linked-setter' }]);
     state.selectQueue.push([REGISTERED_BOARD_ROW]);
+    state.selectQueue.push([{ day: '2026-01-01', hardestDifficulty: 20, sendCount: 1 }]);
     state.rowsFor = (renderedSql) => {
       if (/WITH base/i.test(renderedSql)) {
         return [{ type: 'FIVE_STARS', count: 7 }];
-      }
-      if (/max_difficulty/.test(renderedSql)) {
-        return [{ board_type: 'kilter', max_difficulty: 20 }];
       }
       return [{ count: 3 }];
     };
@@ -267,7 +263,7 @@ describe('mySmartPlaylistCounts', () => {
     expect(state.executed[1]).toMatch(/WITH base/i);
     expect(state.executed[1]).toContain('"board_climbs"."setter_username"');
     expect(state.executeHandles.every((handle) => handle === 'tx')).toBe(true);
-    expect(state.selectHandles).toEqual(['tx', 'tx']); // linked setters and registered board
+    expect(state.selectHandles).toEqual(['tx', 'tx', 'tx']); // linked setters, registered board, level
   });
 });
 

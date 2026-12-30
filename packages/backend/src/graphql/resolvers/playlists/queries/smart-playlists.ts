@@ -26,7 +26,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
 import { refuseUnverifiedCredential, refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
-import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
+import { GetSmartPlaylistInputSchema, MySmartPlaylistCountsInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
 import { resolveRecommendationBoardTarget } from '../helpers/recommendation-board-target';
@@ -67,7 +67,7 @@ type SmartPlaylistInput = ActiveBoardFields & {
   type: SmartPlaylistType;
   userId: string;
   boardName?: string;
-  /** The specific owned board to recommend for; ignored by logbook playlists. */
+  /** The board to recommend for; ignored by logbook playlists. */
   boardUuid?: string;
   /** Browsing-context overrides for recommendation types (a board the user is
    * viewing); ignored by logbook playlists. */
@@ -692,11 +692,12 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
  */
 export const mySmartPlaylistCounts = async (
   _: unknown,
-  __: unknown,
+  args: { boardUuid?: string | null; sizeId?: number | null; angle?: number | null } | undefined,
   ctx: ConnectionContext,
 ): Promise<Array<{ type: SmartPlaylistCountType; count: number }>> => {
   requireAuthenticated(ctx);
   const userId = ctx.userId!;
+  const selectedBoard = validateInput(MySmartPlaylistCountsInputSchema, args ?? {}, 'args');
 
   // One transaction for the whole library-card fan-out: the counts CTE, board
   // resolution and all four recommendation counts. Serially on one connection
@@ -731,13 +732,11 @@ export const mySmartPlaylistCounts = async (
       { type: 'CREATED_CLIMBS', count: byType.get('CREATED_CLIMBS') ?? 0 },
     ];
 
-    // Recommendation cards: scoped to the user's resolved board, and left out
-    // when no board can be determined. The transaction handle goes down so the
-    // four counts share this connection and its guard rather than opening four
-    // more. Each card count checks current authorization and excludes the
+    // Recommendation cards: for the selected or resolved board, and left out when
+    // there is none. The four counts share this transaction and its guard. Each card count checks current authorization and excludes the
     // user's own history, just like the playlist page: any logged canonical
     // climb across angles, including attempts and imported ticks.
-    const target = await resolveRecommendationBoardTarget(userId, undefined, tx);
+    const target = await resolveRecommendationBoardTarget(userId, selectedBoard, tx);
     if (target) {
       const recCounts = await Promise.all(
         RECOMMENDATION_TYPES.map(async (type) => ({

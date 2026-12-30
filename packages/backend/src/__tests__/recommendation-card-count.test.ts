@@ -49,6 +49,9 @@ vi.mock('../redis/client', () => ({
   },
 }));
 
+const levelMock = vi.hoisted(() => vi.fn());
+vi.mock('../services/board-level/level-for-board', () => ({ levelForBoard: levelMock }));
+
 import {
   countRecommendationCardClimbs,
   recommendationCountCacheKey,
@@ -64,7 +67,6 @@ const TARGET: BoardTarget = { boardType: 'kilter', layoutId: 1, sizeId: 10, angl
 const tx = fakeTx as unknown as SerialPlanDb;
 
 const isOverlap = (renderedSql: string) => /\) sent/.test(renderedSql);
-const isGradeBand = (renderedSql: string) => /max_difficulty/.test(renderedSql);
 
 function paramsFor(type: RecommendationType, overrides: Partial<RecommendationQueryParams> = {}) {
   return {
@@ -139,17 +141,22 @@ describe('countRecommendationCardClimbs', () => {
     expect(await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', tx)).toBe(0);
   });
 
-  it('keys AT_LEVEL on the resolved grade band', async () => {
-    state.rowsFor = (renderedSql) => {
-      if (isGradeBand(renderedSql)) {
-        return [{ board_type: 'kilter', max_difficulty: 20 }];
-      }
-      return isOverlap(renderedSql) ? [{ count: 1 }] : [{ count: 50 }];
-    };
+  it('keys AT_LEVEL on the level the climber has on that board', async () => {
+    levelMock.mockResolvedValue({ minDifficultyId: 18, maxDifficultyId: 21, source: 'USUAL_RANGE' });
 
-    await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx);
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(271);
 
-    expect(setMock.mock.calls[0][0]).toMatch(/^rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:\d+-\d+$/);
+    expect(levelMock).toHaveBeenCalledWith('user-1', TARGET, tx);
+    expect(setMock.mock.calls[0][0]).toBe('rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:18-21');
+  });
+
+  it('counts nothing for AT_LEVEL when they have no level on that board', async () => {
+    levelMock.mockResolvedValue(null);
+
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(0);
+
+    expect(state.executed).toHaveLength(0);
+    expect(getMock).not.toHaveBeenCalled();
   });
 
   it('shares no catalog half for a spray wall, whose visibility depends on the viewer', async () => {

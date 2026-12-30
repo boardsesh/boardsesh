@@ -20,6 +20,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 
 // Import domain resolvers
 import { boardQueries } from './board/queries';
+import { boardLevelMutations, boardLevelQueries } from './board/board-level';
 import { holdOutlineMutations, holdOutlineQueries } from './board/hold-outline-overrides';
 import { sprayWallMutations, sprayWallQueries } from './board/spray-walls';
 import { sprayWallLedSetupMutations, sprayWallLedSetupQueries } from './board/spray-wall-led-setup';
@@ -191,6 +192,7 @@ export const resolvers = {
     ...favoriteQueries,
     ...favoriteClimbsQuery,
     ...climbLaterQueries,
+    ...boardLevelQueries,
     ...playlistQueries,
     ...controllerQueries,
     ...socialFollowQueries,
@@ -287,6 +289,7 @@ export const resolvers = {
     ...activeUsersMutations,
     ...favoriteMutations,
     ...climbLaterMutations,
+    ...boardLevelMutations,
     ...playlistMutations,
     ...controllerMutations,
     ...socialFollowMutations,

@@ -9,6 +9,7 @@ import { sessionTypeDefs } from './session';
 import { boardConfigTypeDefs } from './board-config';
 import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
+import { boardLevelTypeDefs } from './board-level';
 import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
@@ -97,6 +98,7 @@ export const typeDefs = [
   boardConfigTypeDefs,
   userTypeDefs,
   favoritesTypeDefs,
+  boardLevelTypeDefs,
   climbLaterTypeDefs,
   ticksTypeDefs,
   activityFeedTypeDefs,
