@@ -20,7 +20,7 @@ export type ReviewIntent = {
   /** Where it was opened from, for the count of imports started. */
   surface: VideoImportSurface;
   session?: ReviewSession;
-  /** For the import's own screens. The review of today has no steps and doesn't read it. */
+  /** Which step of the wizard to open on. */
   step?: ImportStep;
   /**
    * Waiting videos that this visit is not about, for a review of one climb. It names what to leave out, so that
@@ -42,7 +42,7 @@ export function openReview(
     router.push('/review-videos');
   }
 }
-/** The import's own screens are open, maybe under others. The review of today says so itself (`endingScan`). */
+/** The import's own screens are open, maybe under others. */
 let openWizards = 0;
 /** For as long as they are there. The returned function ends it. */
 export function holdWizard(): () => void {

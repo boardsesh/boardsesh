@@ -154,7 +154,7 @@ describe('Settings › Videos › Storage', () => {
     });
     expect(row('nav', 'kilter:small')).toMatchObject({ value: '5 MB', subtitle: '1 video' });
     expect(row('nav', 'kilter:cloud')).toMatchObject({ label: 'Unknown Climb', value: undefined });
-    expect(row('nav', 'toSort')).toMatchObject({ label: '2 videos to sort', value: '15 MB' });
+    expect(row('nav', 'toSort')).toMatchObject({ label: '2 videos need a look', value: '15 MB' });
     row('nav', 'toSort').onPress();
     expect(phone.sorted).toBe(1);
     expect(phone.isMasked).toBe(true);

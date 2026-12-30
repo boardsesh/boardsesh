@@ -98,7 +98,7 @@ After a start the card waits until it is known whether the last launch left an i
 
 - No button here is ever filled: Climb on the board card is the one filled button of the first screen.
 - At most three pictures, each an `AttemptStill`, which hides it from session replays.
-- With `video-import-wizard` on it follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). With the flag off, or on without a run, it counts what waits in review. It hides while other videos come in, as "Running now" has those; with `long-tasks` off there is no such row, so it stays. The browser app has no imports.
+- It follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). Without a run it counts what waits in review. It hides while other videos come in, as "Running now" has those; with `long-tasks` off there is no such row, so it stays. The browser app has no imports.
 - "Running now" leaves out the import that has this card; see [long-running tasks](../long-running-tasks.md#where-tasks-show).
 
 ### Climb later

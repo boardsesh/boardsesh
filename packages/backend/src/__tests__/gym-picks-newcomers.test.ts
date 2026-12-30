@@ -10,7 +10,7 @@ async function pickedGym() {
   const { home, wall, list } = await world();
   await save(home.uuid, [{ boardUuid: wall.uuid, playlistUuid: list.uuid }]);
   const otherWall = await board(home.id);
-  return { home, wall, otherWall };
+  return { home, wall, otherWall, list };
 }
 
 /** One tick on `boardId` on each of the first `days` days of December 2026, two on the first. */
@@ -125,5 +125,55 @@ describe('gym picks for climbers new to the gym', () => {
     } finally {
       await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${OWNER}`);
     }
+  });
+});
+
+describe('gym picks on Home', () => {
+  it('shows them to a regular and a newcomer alike, while Climbs keeps the newcomer rule', async () => {
+    const { home, wall } = await pickedGym();
+    const regular = await climber();
+    await ticksOnDays(regular, 3, wall.id);
+    const newcomer = await climber();
+    for (const viewer of [regular, newcomer, null]) {
+      expect(await read(home.uuid, viewer, 'HOME')).toMatchObject([
+        { position: 0, isVisibleToClimbers: true, shownToViewer: true, fitCount: null },
+      ]);
+    }
+    // No argument, null and CLIMBS are the same answer.
+    for (const surface of [undefined, null, 'CLIMBS'] as const) {
+      expect(await read(home.uuid, regular, surface)).toEqual([]);
+      expect(await read(home.uuid, newcomer, surface)).toMatchObject([{ shownToViewer: true }]);
+    }
+  });
+
+  it('gives regular staff true too, with their fit', async () => {
+    const { home, wall } = await pickedGym();
+    await ticksOnDays(OWNER, 3, wall.id);
+    try {
+      expect(await read(home.uuid, OWNER, 'HOME')).toMatchObject([{ shownToViewer: true, fitCount: 2, angle: 40 }]);
+    } finally {
+      await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${OWNER}`);
+    }
+  });
+
+  it('leaves "Private now" picks out for staff on Home, and keeps them everywhere else', async () => {
+    const { home, wall } = await pickedGym();
+    expect(await read(home.uuid, OWNER, 'HOME')).toHaveLength(1);
+    await db.execute(sql`UPDATE user_boards SET is_unlisted = true WHERE id = ${wall.id}`);
+    expect(await read(home.uuid, OWNER, 'HOME')).toEqual([]);
+    expect(await read(home.uuid, OWNER)).toMatchObject([{ isVisibleToClimbers: false }]);
+  });
+
+  it('keeps showing what a gym has with the flag off, and hides private gyms and private lists', async () => {
+    const { home, list } = await pickedGym();
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
+    resetGymPicksFlagForTests();
+    const viewer = await climber();
+    expect(await read(home.uuid, viewer, 'HOME')).toMatchObject([{ shownToViewer: true }]);
+    await db.execute(sql`UPDATE playlists SET is_public = false WHERE uuid = ${list.uuid}`);
+    expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);
+    await db.execute(sql`UPDATE playlists SET is_public = true WHERE uuid = ${list.uuid}`);
+    await db.execute(sql`UPDATE gyms SET is_public = false WHERE uuid = ${home.uuid}`);
+    expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);
   });
 });

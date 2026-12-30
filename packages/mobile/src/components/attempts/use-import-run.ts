@@ -6,7 +6,7 @@ import { currentArchive } from '../../lib/attempts/use-archive';
 import { isAtWork } from '../../lib/long-tasks/adapters/import-run-phases';
 import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
 
-/** The import at work, or the last one. Null with none, and with the `video-import-wizard` flag off. */
+/** The import at work, or the last one. Null with none. */
 export const useImportRun = () =>
   useSyncExternalStore(importPipeline.subscribe, importPipeline.snapshot, () => null as ImportRun | null);
 

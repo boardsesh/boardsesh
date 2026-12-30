@@ -6,7 +6,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { HomeImportHeroViewProps } from '../HomeImportHeroView';
 
 const phone = vi.hoisted(() => ({
-  isWizardOn: true,
   isLongTasksOn: true,
   archive: null as { key: string } | null,
   run: null as object | null,
@@ -30,7 +29,6 @@ const phone = vi.hoisted(() => ({
 }));
 vi.mock('react-native', () => ({ StyleSheet: { create: (styles: unknown) => styles } }));
 vi.mock('../../../../lib/analytics', () => ({ track: phone.track }));
-vi.mock('../../../../lib/attempts/import-pipeline/flag', () => ({ isImportWizardOn: () => phone.isWizardOn }));
 vi.mock('../../../../lib/attempts/import-job-state', () => ({
   useImportJob: () => phone.job,
   isImporting: (job: { phase: string } | null) => job !== null && job.phase !== 'done',
@@ -152,7 +150,6 @@ const needsLook = () =>
 // Its first import takes longer than a render, and it is drawn a moment later.
 beforeAll(() => import('../../../import-wizard/HomeRunHero'));
 beforeEach(() => {
-  phone.isWizardOn = true;
   phone.archive = { key: 'alex' };
   phone.isLongTasksOn = true;
   phone.isSettled = true;
@@ -337,8 +334,8 @@ describe('with an import of the wizard', () => {
   });
 });
 
-describe('with the flag on and no import', () => {
-  it.each(['after a restart', 'the day that the flag turns on'])('counts what waits in review %s', async () => {
+describe('with videos in review and no import', () => {
+  it('counts them once it is known that the last launch left no import', async () => {
     phone.summary = { count: 3 };
     phone.isSettled = false;
     await show();
@@ -359,14 +356,8 @@ describe('with the flag on and no import', () => {
     await again();
     expect(phone.view?.state).toMatchObject({ kind: 'look', count: 1 });
   });
-});
 
-describe('with the flag off', () => {
-  beforeEach(() => {
-    phone.isWizardOn = false;
-  });
-
-  it('counts what waits in review', async () => {
+  it('opens the review of all of them', async () => {
     phone.summary = { count: 3 };
     await show();
     expect(phone.view?.state).toEqual({ kind: 'look', count: 3, filed: 0, status: null, progress: null });

@@ -1,6 +1,5 @@
 import { lazy, memo, Suspense } from 'react';
 import { isCardHidden } from '../../../lib/attempts/hidden-import-card';
-import { isImportWizardOn } from '../../../lib/attempts/import-pipeline/flag';
 import { isImporting, useImportJob } from '../../../lib/attempts/import-job-state';
 import { useArchive, type Archive } from '../../../lib/attempts/use-archive';
 import type { ReviewClip } from '../../../lib/attempts/review';
@@ -12,7 +11,7 @@ import { HomeImportHeroView } from './HomeImportHeroView';
 import { hideImportOnHome, openWaitingFromHome } from './open-import-from-home';
 import { useHeroStills } from './use-hero-stills';
 
-// Behind `video-import-wizard`, and only once there is an import: with the flag off none of it is loaded.
+// Only loaded once there is an import.
 const HomeRunHero = lazy(async () => ({
   default: (await import('../../import-wizard/HomeRunHero')).HomeRunHero,
 }));
@@ -24,14 +23,10 @@ export const HomeImportHero = memo(function HomeImportHero() {
     return null;
   }
   // Another account's card starts from nothing.
-  return isImportWizardOn() ? (
-    <PipelineHero key={archive.key} archive={archive} />
-  ) : (
-    <ReviewHero key={archive.key} archive={archive} />
-  );
+  return <ArchiveHero key={archive.key} archive={archive} />;
 });
 
-function PipelineHero({ archive }: { archive: Archive }) {
+function ArchiveHero({ archive }: { archive: Archive }) {
   const run = useImportRun();
   const isSettled = useIsResumeSettled();
   const hidden = useHiddenImport(archive.key);
@@ -51,8 +46,8 @@ function PipelineHero({ archive }: { archive: Archive }) {
 }
 
 /**
- * Without a run there are only videos that wait in review: with the flag off, or when the last import was over before the
- * app started. While others come in, "Running now" has them, and where that is off this card stays.
+ * Without a run there are only videos that wait in review, as when the last import was over before the app started. While
+ * others come in, "Running now" has them, and where that is off this card stays.
  */
 function ReviewHero({ archive }: { archive: Archive }) {
   const { count } = useReviewSummary(archive);

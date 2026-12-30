@@ -308,7 +308,7 @@ describe('where they came from', () => {
   });
 
   it('has the way to what the last import filed for as long as Undo works', async () => {
-    Object.assign(phone, { isWizardOn: true, filed: [{ id: 'late' }, { id: 'early' }] });
+    Object.assign(phone, { filed: [{ id: 'late' }, { id: 'early' }] });
     everything();
     fireEvent.click(await screen.findByText('wizard.done.filed 2'));
     expect(phone.review).toHaveBeenCalledWith(archive, 'resume', 'library', undefined, undefined, 'done');
@@ -323,10 +323,10 @@ describe('where they came from', () => {
     expect(screen.queryByText(/wizard.done.filed/)).toBeNull();
   });
 
-  it('puts an import on the climb, or lets them sort it when there is none', () => {
+  it('puts an import on the climb, or lets them sort it when there is none', async () => {
     open();
-    press('attempts.import');
-    expect(phone.pick).toHaveBeenCalledOnce();
+    press('attempts.addToClimb');
+    await waitFor(() => expect(phone.start).toHaveBeenCalledOnce());
     expect(phone.review).not.toHaveBeenCalled();
     cleanup();
     everything();

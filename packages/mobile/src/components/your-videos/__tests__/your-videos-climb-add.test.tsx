@@ -45,22 +45,10 @@ const show = (next: ImportRun) =>
   });
 const mount = () => render(<YourVideos archive={archive} project={project} session={null} onClose={vi.fn()} />);
 
-beforeEach(() => {
-  startPhone();
-  phone.isWizardOn = true;
-});
+beforeEach(startPhone);
 afterEach(() => {
   cleanup();
   putAway();
-});
-
-it('is the old import, under its old name, with the flag off', () => {
-  phone.isWizardOn = false;
-  open();
-  expect(has(add)).toBe(false);
-  press('attempts.import');
-  expect(phone.pick).toHaveBeenCalledWith();
-  expect(phone.start).not.toHaveBeenCalled();
 });
 
 it('starts a run with the climb and no result, and opens the picker without a limit', async () => {
@@ -74,7 +62,6 @@ it('starts a run with the climb and no result, and opens the picker without a li
   await (opener as (opening: unknown) => Promise<unknown>)(opening);
   expect(phone.open).toHaveBeenCalledWith({ ...opening, way: { kind: 'link' }, recovers: false });
   expect(phone.track).toHaveBeenCalledWith(expect.objectContaining({ properties: { surface: 'climb' } }));
-  expect(phone.pick).not.toHaveBeenCalled();
 });
 
 it('starts nothing when they go back from the intro', async () => {
@@ -90,14 +77,6 @@ it('says that another import is running', async () => {
   open();
   press(add);
   expect(await screen.findByText('bulk.arriving.busy')).toBeTruthy();
-  expect(phone.pick).not.toHaveBeenCalled();
-});
-
-it.each(['off', 'unavailable'])('falls back to the old import when the pipeline is %s', async (outcome) => {
-  phone.start.mockResolvedValueOnce(outcome);
-  open();
-  press(add);
-  await waitFor(() => expect(phone.pick).toHaveBeenCalledWith({ kind: 'link' }));
 });
 
 it('shows how far the run is while the page stays usable', () => {

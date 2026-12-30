@@ -25,7 +25,7 @@ The cascades rarely fire. Boards and gyms are soft-deleted, and a board that lea
 
 All three live outside the `Gym` type, so an older backend without them only hides the section.
 
-- `gymPicks(gymUuid)`: the gym's picks in order. Open to everyone, signed out included, and not behind the flag, so a gym keeps its picks while the flag is off. Empty for a gym that does not exist or that the viewer cannot see (a private gym is visible only to its staff). 30 reads a minute.
+- `gymPicks(gymUuid, surface)`: the gym's picks in order. `surface` is `CLIMBS` (the default, and what a client that sends nothing gets) or `HOME`; it only decides whether regulars get them (see "Home shows them to everyone"). Open to everyone, signed out included, and not behind the flag, so a gym keeps its picks while the flag is off. Empty for a gym that does not exist or that the viewer cannot see (a private gym is visible only to its staff). 30 reads a minute.
 - `gymPickOptions(input: { gymUuid, boardUuid, search, cursor })`: lists staff can pick for one board, newest first, up to 20 a page. It returns only lists a save would take: public, the board's type and layout (or none), at most 4,096 rows, and at least one climb that lights on the board (`pickableOnBoardSql`). Staff and the flag only. 30 a minute. See "Reading options".
 - `setGymPicks(input: { gymUuid, picks: [{ boardUuid, playlistUuid }] })`: replaces the gym's whole ordered list and returns it as staff see it. An empty list removes every pick. Staff and the flag only. 10 saves a minute.
 
@@ -68,14 +68,14 @@ Errors that point at one row carry `boardUuid` and, where it applies, `playlistU
 
 Every pick needs a live board still on this gym (`user_boards.gym_id` equal to the pick's gym, not deleted, not merged away) that the viewer may see in the gym's board list, and a list the viewer may see (`playlistVisibilityCondition` with the real viewer, which also applies the owner's content rules).
 
-- **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the gym, below).
-- **Staff** (anyone who can edit the gym) get every pick: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it, unless climbers still see it (rule 7).
+- **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the gym, below, or the read is for Home).
+- **Staff** (anyone who can edit the gym) get every pick, except on Home: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it, unless climbers still see it (rule 7).
 
 `position` in the answer is counted over the picks that viewer receives, so it always runs 0, 1, 2 without gaps.
 
 ## New climbers only
 
-Picks are for climbers new to the gym, so "New here?" never clutters the gym page for a regular. `gymPicks` decides it once per request, for the whole gym, and returns the answer as `shownToViewer` on every pick:
+On the gym page, Climbs and www (`surface: CLIMBS`), picks are for climbers new to the gym, so "New here?" never clutters the gym page for a regular. `gymPicks` decides it once per request, for the whole gym, and returns the answer as `shownToViewer` on every pick:
 
 - **Signed out:** true.
 - **Signed in:** true while the climber has ticks at this gym on fewer than 3 distinct days (`GYM_PICKS_FAMILIAR_DAYS`), false from the 3rd day on. A newcomer keeps the picks through their first two sessions; a regular never sees them. A climber who knows a Kilter elsewhere still gets a new gym's Kilter picks. Dismissing the section is the app's job.
@@ -89,6 +89,14 @@ A day is the day the app files the tick under (`tickDay` in `profile-summary/tic
 The read is one statement per request, whatever the number of picks (`readIsGymRegular` in `gym-picks-newcomer.ts`). It takes the gym's live boards (at most 50, `GYM_PICKS_BOARD_SCAN`, through `user_boards_gym_idx`), then walks `boardsesh_ticks_board_user_idx` for the climber on those boards: each step takes the first tick on a day not found yet, at most 3 steps, each reading at most 200 entries (`GYM_PICKS_TICK_PROBE`). A climber whose walk stops short of 3 days gets one more probe of the same index at offset 199: one with 200 or more ticks at the gym counts as a regular however few days they span, which keeps the walk bounded. It runs in a read-only transaction under a 2-second statement timeout (shared with the staff fit count when the viewer is staff). EXPLAIN on 2.1M synthetic ticks (a 5-board gym with 100k ticks of its own) with the production indexes: 20 buffers for a regular, 43 for a newcomer, 55 for 250 ticks on one day, all through those two indexes. Signed out, nothing is read.
 
 Staff get their own answer too, from their own ticks: staff with 3 days at their gym see every pick, marked for newer climbers.
+
+## Home shows them to everyone
+
+Home has a section for the climber's gym, and there the picks are for regulars too: a coach's list is worth seeing on any visit, and Home has room for it. `gymPicks(gymUuid, surface: HOME)` (`GET_GYM_PICKS_FOR_HOME`) returns `shownToViewer: true` on every pick for every viewer who can see the gym, and skips the read of their ticks. Staff get what climbers get: "Private now" rows stay in the editor and on the gym page.
+
+Everything else is the same as for `CLIMBS`: the board and list rules, the fit for staff only, the order, the rate limit, and the flag (below), which stops changes and never hides picks. `CLIMBS` covers the gym page, Climbs and www, which all keep the newcomer rule. The two answers can differ for one climber, so a client caches them under different keys.
+
+The Home section itself is not built yet ([#9611](https://github.com/boardsesh/boardsesh/issues/9611)).
 
 ## When a board leaves a gym
 

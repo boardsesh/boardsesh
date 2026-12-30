@@ -180,9 +180,6 @@ export function createImportPipeline(ports: PipelinePorts) {
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
-    if (!ports.isOn()) {
-      return 'off';
-    }
     const archive = ports.library();
     if (!archive) {
       return 'unavailable';
@@ -335,9 +332,6 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   /** Tries what failed again, or takes up what the last launch left. */
   async function resume(): Promise<ResumeOutcome> {
-    if (!ports.isOn()) {
-      return 'off';
-    }
     listen();
     if (live) {
       if (isWorking(live.now.phase)) {

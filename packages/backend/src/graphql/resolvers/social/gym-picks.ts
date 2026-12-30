@@ -3,7 +3,7 @@ import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import { playlistVisibilityCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import type { ConnectionContext, GymPicksSurface } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { requireGymPicksAccess } from '../../../services/gym-picks-flag';
 import { applyRateLimit, validateInput } from '../shared/helpers';
@@ -203,7 +203,11 @@ async function savePicks(viewerId: string, request: z.infer<typeof saveInput>): 
 }
 
 export const gymPicksQueries = {
-  gymPicks: async (_: unknown, { gymUuid }: { gymUuid: string }, ctx: ConnectionContext) => {
+  gymPicks: async (
+    _: unknown,
+    { gymUuid, surface }: { gymUuid: string; surface?: GymPicksSurface | null },
+    ctx: ConnectionContext,
+  ) => {
     await applyRateLimit(ctx, 30, 'gymPicks');
     validateInput(uuid, gymUuid, 'gymUuid');
     const viewerId = ctx.isAuthenticated && ctx.userId ? ctx.userId : null;
@@ -216,7 +220,7 @@ export const gymPicksQueries = {
       return [];
     }
     try {
-      return await readGymPicks(gym.id, viewerId, canEdit);
+      return await readGymPicks(gym.id, viewerId, canEdit, surface ?? 'CLIMBS');
     } catch (error) {
       return boundedError(error);
     }
@@ -268,7 +272,7 @@ export const gymPicksMutations = {
     assertCaps(request.picks);
     try {
       const gymId = await savePicks(viewerId, request);
-      return await readGymPicks(gymId, viewerId, true);
+      return await readGymPicks(gymId, viewerId, true, 'CLIMBS');
     } catch (error) {
       return boundedError(error);
     }

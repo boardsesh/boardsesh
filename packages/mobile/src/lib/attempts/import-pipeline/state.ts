@@ -182,9 +182,9 @@ export type PipelineOpening = {
 /** The picker. Null when they backed out of it. */
 export type OpenPicked = (opening: PipelineOpening) => Promise<Intake | null>;
 /** `unavailable`: nobody is signed in, or this phone keeps no videos. */
-export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
+export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable';
 /** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
-export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
+export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'later';
 export type StartOptions = { session?: ReviewSession; preset?: ClimbPreset };
 
 /** Copies that wait for a yes. */

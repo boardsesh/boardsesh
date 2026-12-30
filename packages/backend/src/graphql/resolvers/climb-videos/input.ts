@@ -88,6 +88,17 @@ export const ClimbVideoFeedSchema = z.object({
     .transform((after) => after ?? null),
 });
 
+/** With five videos each, twenty climbers are the 100 videos that `userVideos` gives at most. */
+const MOST_RINGS = 20;
+
+export const CrewVideoRingsSchema = z.object({
+  first: z
+    .number()
+    .int()
+    .nullish()
+    .transform((first) => Math.min(Math.max(first ?? MOST_RINGS, 1), MOST_RINGS)),
+});
+
 // Lenient on purpose: a board nobody can read is no board, not a refused video.
 const BoardUuid = z.string().max(100).nullish().catch(null);
 

@@ -316,7 +316,7 @@ jobs:
               - 'scripts/__tests__/service-image-build-cache.test.ts'
               - '.github/workflows/sync-deploy.yml'
               - '.github/workflows/branch-deploy.yml'
-              # The dispatch-homelab job, and the spec that pins it (also read
+              # The worker build and its isolation checks (also read
               # via readFileSync, so a workflow-only edit needs the same call-out).
               - '.github/workflows/background-worker-image.yml'
               - 'scripts/__tests__/homelab-dispatch-workflow.test.ts'

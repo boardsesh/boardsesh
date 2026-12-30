@@ -4749,6 +4749,20 @@ export type CrewSessionItem = {
   session: SessionFeedItem;
 };
 
+/** A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings). */
+export type CrewVideoRing = {
+  __typename?: 'CrewVideoRing';
+  climber: ClimbVideoClimber;
+  /** When they posted the newest one that this viewer may watch. */
+  latestPostedAt: Scalars['String']['output'];
+  /** Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched. */
+  unwatchedCount: Scalars['Int']['output'];
+  /** Which of videos are unwatched, in the same order. With the watch history off, all of them. */
+  unwatchedVideoIds: Array<Scalars['ID']['output']>;
+  /** At most 5, newest first. With more than that, unwatched ones get the places. */
+  videos: Array<ClimbVideo>;
+};
+
 /** Event when the current climb changes. */
 export type CurrentClimbChanged = {
   __typename?: 'CurrentClimbChanged';
@@ -6818,11 +6832,11 @@ export type GymPick = {
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
   /**
-   * Whether this viewer is new enough to the gym to get its picks, the same for
-   * every pick of the gym: true signed out, and for a climber with ticks on the
-   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-   * is true; staff get every pick with their own value, to mark "Only climbers new
-   * to this gym see this".
+   * Whether this viewer gets the picks on the surface asked for, the same for
+   * every pick of the gym. On CLIMBS: true signed out, and for a climber with
+   * ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+   * only ever receive picks where this is true; staff get every pick with their
+   * own value, to mark "Only climbers new to this gym see this".
    */
   shownToViewer: Scalars['Boolean']['output'];
 };
@@ -6857,6 +6871,13 @@ export type GymPickOptionsInput = {
   /** Matches the list name, case ignored. */
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Where the picks are drawn, which decides who gets them. */
+export type GymPicksSurface =
+  /** The gym page and Climbs: only climbers new to the gym. */
+  | 'CLIMBS'
+  /** The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers. */
+  | 'HOME';
 
 export type GymReachCount = {
   __typename?: 'GymReachCount';
@@ -7028,6 +7049,23 @@ export type GymStatsWindow = {
   tickCount: Scalars['Int']['output'];
   /** Distinct identified accounts from qualifying displays and ticks. */
   uniqueClimbers: Scalars['Int']['output'];
+};
+
+/** Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking. */
+export type GymToday = {
+  __typename?: 'GymToday';
+  /**
+   * Climbers with at least one public log placed at the gym, attempts included.
+   * The same number for every viewer. Climbers who stay anonymous on boards they
+   * don't own are counted here and never named.
+   */
+  climberCount: Scalars['Int']['output'];
+  /** The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty. */
+  climbers: Array<ClimbVideoClimber>;
+  /** Flashes and sends among those logs. */
+  sendCount: Scalars['Int']['output'];
+  /** How many hours back the counts go, ending now. */
+  windowHours: Scalars['Int']['output'];
 };
 
 /**
@@ -12940,6 +12978,11 @@ export type Query = {
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
   /**
+   * Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+   * those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+   */
+  crewVideoRings: Array<CrewVideoRing>;
+  /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
    */
@@ -13108,8 +13151,8 @@ export type Query = {
   /**
    * A gym's picks in order. Open to everyone, signed out included. Climbers get
    * only picks whose board they can see at the gym, whose list is public and
-   * visible to them, and that are meant for them (shownToViewer). Staff also get
-   * the others. Empty for a missing gym or one the viewer cannot see.
+   * visible to them, and that are meant for them on that surface (shownToViewer).
+   * Staff also get the others. Empty for a missing gym or one the viewer cannot see.
    */
   gymPicks: Array<GymPick>;
   /**
@@ -13129,6 +13172,12 @@ export type Query = {
    * bounded to the gym's linked boards and the time window.
    */
   gymStats: GymStats;
+  /**
+   * Who climbed at a gym in the last 24 hours, on the boards a climber can see
+   * listed there. Open to everyone who can see the gym, signed out included.
+   * NOT_FOUND for a missing gym or one the viewer cannot see.
+   */
+  gymToday: GymToday;
   /**
    * Per-hold usage over the climbs a search matches (the hold heatmap). Admin
    * only: every other climber gets the same aggregate on device from the
@@ -14302,6 +14351,11 @@ export type QueryCrewFeedArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryCrewVideoRingsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryDiscoverPlaylistsArgs = {
   input: DiscoverPlaylistsInput;
 };
@@ -14457,6 +14511,7 @@ export type QueryGymPickOptionsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymPicksArgs = {
   gymUuid: Scalars['ID']['input'];
+  surface?: InputMaybe<GymPicksSurface>;
 };
 
 /** Root query type for all read operations. */
@@ -14467,6 +14522,11 @@ export type QueryGymSprayWallsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymStatsArgs = {
   input: GymStatsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymTodayArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -21482,6 +21542,58 @@ export type ClimbVideoCountsQuery = {
   }>;
 };
 
+export type CrewVideoRingsQueryVariables = Exact<{
+  first?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type CrewVideoRingsQuery = {
+  __typename?: 'Query';
+  crewVideoRings: Array<{
+    __typename?: 'CrewVideoRing';
+    latestPostedAt: string;
+    unwatchedCount: number;
+    unwatchedVideoIds: Array<string>;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    videos: Array<{
+      __typename?: 'ClimbVideo';
+      id: string;
+      boardName: string;
+      climbUuid: string;
+      climbName?: string | null;
+      logUuid?: string | null;
+      layoutId?: number | null;
+      difficulty?: string | null;
+      angle: number;
+      isMirror: boolean;
+      state: ClimbVideoState;
+      failure?: ClimbVideoFailure | null;
+      isMine: boolean;
+      postedAt: string;
+      durationMs?: number | null;
+      width?: number | null;
+      height?: number | null;
+      hasAudio?: boolean | null;
+      posterUrl?: string | null;
+      removedReason?: ClimbVideoRemovedReason | null;
+      removedUntil?: string | null;
+      appeal?: ClimbVideoAppeal | null;
+      namesLostBoard: boolean;
+      likeCount: number;
+      viewerLiked: boolean;
+      commentCount: number;
+      climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+      board?: {
+        __typename?: 'ClimbVideoBoard';
+        uuid: string;
+        name: string;
+        gymUuid?: string | null;
+        gymName?: string | null;
+        seenBy?: ClimbVideoBoardViewers | null;
+      } | null;
+    }>;
+  }>;
+};
+
 export type ClimbVideoPlaybackQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -22591,6 +22703,26 @@ export type ReassignGymOwnerMutation = {
     previousOwnerId: string;
     newOwnerId: string;
     syncFrozenAt?: string | null;
+  };
+};
+
+export type GetGymTodayQueryVariables = Exact<{
+  gymUuid: Scalars['ID']['input'];
+}>;
+
+export type GetGymTodayQuery = {
+  __typename?: 'Query';
+  gymToday: {
+    __typename?: 'GymToday';
+    climberCount: number;
+    sendCount: number;
+    windowHours: number;
+    climbers: Array<{
+      __typename?: 'ClimbVideoClimber';
+      id: string;
+      displayName?: string | null;
+      avatarUrl?: string | null;
+    }>;
   };
 };
 
@@ -31391,6 +31523,128 @@ export const ClimbVideoCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbVideoCountsQuery, ClimbVideoCountsQueryVariables>;
+export const CrewVideoRingsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'CrewVideoRings' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'crewVideoRings' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climber' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'latestPostedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'unwatchedCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'unwatchedVideoIds' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'videos' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CrewVideoRingsQuery, CrewVideoRingsQueryVariables>;
 export const ClimbVideoPlaybackDocument = {
   kind: 'Document',
   definitions: [
@@ -34522,6 +34776,59 @@ export const ReassignGymOwnerDocument = {
     },
   ],
 } as unknown as DocumentNode<ReassignGymOwnerMutation, ReassignGymOwnerMutationVariables>;
+export const GetGymTodayDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetGymToday' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'gymUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'gymToday' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'gymUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'gymUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'climberCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sendCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'windowHours' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climbers' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetGymTodayQuery, GetGymTodayQueryVariables>;
 export const HoldHeatmapDocument = {
   kind: 'Document',
   definitions: [

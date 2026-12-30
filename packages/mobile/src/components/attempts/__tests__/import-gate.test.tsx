@@ -18,12 +18,10 @@ const phone = vi.hoisted(() => ({
   settings: vi.fn(),
   returns: (_state: string) => {},
   said: vi.fn(),
-  window: { height: 844, fontScale: 1 },
 }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: phone.said },
   View: ({ children }: Container) => <div>{children}</div>,
-  useWindowDimensions: () => phone.window,
   ScrollView: ({ children }: Container) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: {
@@ -55,11 +53,14 @@ vi.mock('../../../lib/preference-store', () => ({
   setPreference: async (_key: string, seen: boolean) => void (phone.hasSeen = seen),
 }));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: phone.settings }));
-vi.mock('../../../providers/theme-provider', () => ({ AlwaysDark: ({ children }: Container) => <>{children}</> }));
+vi.mock('../../../providers/theme-provider', () => ({
+  AlwaysDark: ({ children }: Container) => <>{children}</>,
+  useTheme: () => ({ systemColors: {}, brandColors: {} }),
+}));
+vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ReadableColumn', () => ({ ReadableColumn: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('../../InsetGroupedList', () => ({ InsetGroupedList: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
-vi.mock('../ImportPreview', () => ({ ImportPreview: () => <p>the preview</p> }));
 vi.mock('../../InsetGroupedActionRow', () => ({
   InsetGroupedActionRow: ({ label, onPress, disabled, loading }: Action & { loading?: boolean }) => (
     <button onClick={onPress} disabled={disabled || loading}>
@@ -83,14 +84,14 @@ vi.mock('../../SheetTopBar', () => ({
   ),
 }));
 
-import { ImportGate } from '../ImportGate';
+import { PickIntro } from '../../import-wizard/PickIntro';
 import { useImportGate } from '../use-import-gate';
 
 const chosen: LinkedVideo[] = [linked('new')];
 let gate: ReturnType<typeof useImportGate>;
 function Screen() {
   gate = useImportGate();
-  return gate.step ? <ImportGate gate={gate} step={gate.step} /> : <p>the list</p>;
+  return gate.step ? <PickIntro gate={gate} step={gate.step} /> : <p>the list</p>;
 }
 /** What Import videos led to. Still undefined while a screen waits for the climber. */
 async function tapImport() {
@@ -106,7 +107,7 @@ const allow = (access: LibraryAccess) => (phone.access = access);
 
 beforeEach(() => {
   vi.resetAllMocks();
-  Object.assign(phone, { os: 'ios', hasModule: true, hasSeen: true, window: { height: 844, fontScale: 1 } });
+  Object.assign(phone, { os: 'ios', hasModule: true, hasSeen: true });
   allow('all');
   phone.library.access.mockImplementation(async () => phone.access);
 });
@@ -128,7 +129,7 @@ describe('the tap on Import videos', () => {
   it('says it once more when the phone is about to ask again, after a reset', async () => {
     allow('unasked');
     expect((await tapImport()).way).toBeUndefined();
-    expect(screen.getByText('linking.introTitle')).toBeTruthy();
+    expect(screen.getByText('wizard.pick.lead')).toBeTruthy();
   });
 
   it('copies in an app without the native part, and asks the phone nothing', async () => {
@@ -151,20 +152,17 @@ describe('the first import', () => {
     phone.hasSeen = null;
   });
 
-  it.each<[LibraryAccess, ImportWay, string | null]>([
-    ['all', { kind: 'link' }, null],
-    ['denied', { kind: 'copy', reason: 'access' }, 'linking.introOff'],
-    ['blocked', { kind: 'copy', reason: 'access' }, 'linking.introOff'],
+  it.each<[LibraryAccess, ImportWay, string]>([
+    ['all', { kind: 'link' }, 'wizard.pick.private'],
+    ['denied', { kind: 'copy', reason: 'access' }, 'wizard.pick.accessOff'],
+    ['blocked', { kind: 'copy', reason: 'access' }, 'wizard.pick.accessOff'],
   ])('says once what happens, without asking the phone again when access is %s', async (access, way, line) => {
     allow(access);
     const came = await tapImport();
     expect(came.way).toBeUndefined();
-    expect(screen.queryByText('linking.introAsks')).toBeNull();
-    expect(screen.queryByText('linking.introOff') !== null).toBe(line !== null);
-    // Nothing stays in Photos then, so it doesn't say so.
-    expect(screen.queryByText('linking.introLinks') !== null).toBe(line === null);
-    expect(phone.said).toHaveBeenCalledWith(line ? 'linking.introOffTitle' : 'linking.introTitle');
-    await press('linked.continue');
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(phone.said).toHaveBeenCalledWith('wizard.pick.lead');
+    await press('wizard.pick.start');
     expect(came.way).toEqual(way);
     expect(phone.library.ask).not.toHaveBeenCalled();
     expect(phone.hasSeen).toBe(true);
@@ -177,9 +175,8 @@ describe('the first import', () => {
     allow('unasked');
     phone.library.ask.mockResolvedValue({ access, chosen: [], skipped: 0 });
     const came = await tapImport();
-    expect(screen.getByText('linking.introAsks')).toBeTruthy();
     expect(phone.library.ask).not.toHaveBeenCalled();
-    await press('linked.continue');
+    await press('wizard.pick.start');
     expect(phone.library.ask).toHaveBeenCalledWith({ readChosen: true });
     expect(came.way).toEqual(way);
   });
@@ -188,7 +185,7 @@ describe('the first import', () => {
     allow('unasked');
     phone.library.ask.mockResolvedValue({ access: 'limited', chosen, skipped: 0 });
     const came = await tapImport();
-    await press('linked.continue');
+    await press('wizard.pick.start');
     expect(came.way).toEqual({ kind: 'chosen', videos: chosen });
   });
 
@@ -196,26 +193,8 @@ describe('the first import', () => {
     allow('unasked');
     phone.library.ask.mockResolvedValue({ access: 'limited', chosen: [], skipped: 0 });
     const came = await tapImport();
-    await press('linked.continue');
+    await press('wizard.pick.start');
     expect(came.way).toEqual({ kind: 'link' });
-  });
-
-  it.each([
-    [{ height: 844, fontScale: 1 }, true],
-    [{ height: 568, fontScale: 1 }, false],
-    [{ height: 844, fontScale: 1.12 }, true],
-    // Its rows are stacked from here, which is too high beside the words.
-    [{ height: 844, fontScale: 1.235 }, false],
-  ])('shows what comes out of it where the words leave room: %o', async (size, isShown) => {
-    phone.window = size;
-    await tapImport();
-    expect(screen.queryByText('the preview') !== null).toBe(isShown);
-  });
-
-  it('has a title that large text does not cut', async () => {
-    phone.window = { height: 844, fontScale: 2.35 };
-    await tapImport();
-    expect(screen.getByRole('heading').textContent).toBe('bulk.title');
   });
 
   it('leads to Settings with Photos off, and only then', async () => {
@@ -248,10 +227,10 @@ describe('the first import', () => {
     phone.library.ask.mockRejectedValueOnce(new Error('No screen'));
     phone.library.ask.mockResolvedValueOnce({ access: 'all', chosen: [], skipped: 0 });
     const came = await tapImport();
-    await press('linked.continue');
+    await press('wizard.pick.start');
     expect(screen.getByText('bulk.arriving.noPicker')).toBeTruthy();
     expect(came.way).toBeUndefined();
-    await press('linked.continue');
+    await press('wizard.pick.start');
     expect(came.way).toEqual({ kind: 'link' });
   });
 });

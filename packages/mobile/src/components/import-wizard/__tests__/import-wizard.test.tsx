@@ -65,6 +65,7 @@ vi.mock('../DoneView', () => ({
     </>
   ),
 }));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: vi.fn() }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
 vi.mock('../use-last-answer', () => ({ useLastAnswer: () => app.last }));
 vi.mock('../use-count-steps', () => ({ useCountSteps: app.counted }));
