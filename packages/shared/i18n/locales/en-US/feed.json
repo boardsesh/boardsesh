@@ -11,6 +11,8 @@
         "keepClimbing": "Keep climbing",
         "startWithCrew": "Start a session with crew",
         "withClimber": "with {{name}}",
+        "climbingHere_one": "{{count}} climbing here now",
+        "climbingHere_other": "{{count}} climbing here now",
         "switchHint": "Opens your boards to switch",
         "findTitle": "Find your board",
         "findBody": "Pick the board you climb on to see climbs, beta and your crew."
@@ -124,6 +126,13 @@
           "watchAll": "Watch all"
         }
       },
+      "rings": {
+        "live": "{{name}}, climbing now, join",
+        "liveOwn": "{{name}}, climbing with you now, open session",
+        "newVideos_one": "{{name}}, {{count}} new video, play",
+        "newVideos_other": "{{name}}, {{count}} new videos, play",
+        "seen": "{{name}}, nothing new, play their videos again"
+      },
       "tiles": {
         "topProject": "Top project",
         "newBeta": "New beta",
@@ -131,11 +140,7 @@
       }
     },
     "liveSessions": {
-      "title": "Your crew now",
-      "liveCount_one": "{{count}} live",
-      "liveCount_other": "{{count}} live",
       "live": "Live",
-      "quiet": "Quiet",
       "names": {
         "two": "{{first}} and {{second}}",
         "you": "You",
@@ -143,10 +148,6 @@
         "justYou": "Just you so far",
         "someone": "A climber"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Board you follow",
-      "onClimb": "On {{climb}}",
-      "onClimbGrade": "On {{climb}} · {{grade}}",
       "sends_one": "{{count}} send",
       "sends_other": "{{count}} sends",
       "elapsed": {
@@ -157,24 +158,8 @@
       },
       "actions": {
         "join": "Join",
-        "open": "Open",
-        "invite": "Invite"
+        "open": "Open"
       },
-      "start": {
-        "title": "Start a session",
-        "body": "People who follow you can see it here and join.",
-        "cta": "Start a session",
-        "bleTitle": "You're on {{board}}",
-        "bleBody": "Start a session so your crew can join."
-      },
-      "find": {
-        "title": "Bring your crew",
-        "body": "Follow climbers and their live sessions land here.",
-        "cta": "Find climbers"
-      },
-      "error": "Couldn't load who's climbing.",
-      "offline": "No signal. Sessions show up again when you're back online.",
-      "offlineMode": "Offline mode is on. Sessions show up again when you turn it off.",
       "board": {
         "header": "Climbing here now",
         "more_one": "{{count}} more",
@@ -189,11 +174,8 @@
         "namesOthers_other": "{{name}} and {{count}} others",
         "youOthers_one": "You and {{count}} other",
         "youOthers_other": "You and {{count}} others",
-        "liveOn": "live on {{board}}",
         "liveNow": "live now",
-        "quietOn": "quiet on {{board}}",
         "quietNow": "quiet now",
-        "boardAngle": "{{board}} at {{angle}} degrees",
         "started": "started {{elapsed}} ago",
         "minutes_one": "{{count}} minute",
         "minutes_other": "{{count}} minutes",
@@ -201,7 +183,6 @@
         "hours_other": "{{count}} hours",
         "hardest": "hardest {{grade}}",
         "hint": "Opens the session",
-        "invite": "Invite climbers to your session",
         "justStarted": "just started"
       }
     }

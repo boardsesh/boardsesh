@@ -36,13 +36,19 @@ function ImportHeroStory({ onReady, onError, state, hasStills = true }: StoryPro
   const section = (
     <JumpBackInColumn>
       <HomeBoardCardView
-        state={{ kind: 'board', summary: { name: 'Kilter 12×12', detail: 'Blochaus · 40°' }, session: null }}
+        state={{
+          kind: 'board',
+          summary: { name: 'Kilter 12×12', detail: 'Blochaus · 40°' },
+          session: null,
+          climbingHere: 0,
+        }}
         thumbnail={<BoardThumbnail board={BOARD} size="large" />}
         onClimb={noop}
         onSwitchBoard={noop}
         onFindBoard={noop}
         onStartSession={noop}
         onOpenSession={noop}
+        onJoinHere={noop}
         onRetry={noop}
       />
       <HomeImportHeroView

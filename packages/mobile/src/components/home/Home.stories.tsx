@@ -122,6 +122,7 @@ export function HomeStory({
       handleRefresh={noop}
       handleOpenCustomize={noop}
       handleBrowseEveryone={noop}
+      handleFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
       feedVisible

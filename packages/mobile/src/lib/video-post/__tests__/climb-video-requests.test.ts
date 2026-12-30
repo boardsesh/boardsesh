@@ -128,6 +128,7 @@ describe('requests about climb videos, reports and blocks', () => {
       () => requests.climbVideoFeed({ boardName: 'kilter', layoutId: 1, angle: 40 }, 'next', 20),
       { boardName: 'kilter', layoutId: 1, angle: 40, after: 'next', first: 20 },
     ],
+    ['crewVideoRings', () => requests.crewVideoRings(), {}],
     ['climbVideoPlayback', () => requests.climbVideoPlayback('one'), { id: 'one' }],
     ['climbVideoPlaybacks', () => requests.climbVideoPlaybacks(['one', 'two']), { ids: ['one', 'two'] }],
     [

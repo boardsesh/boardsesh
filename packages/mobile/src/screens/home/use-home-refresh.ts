@@ -1,9 +1,10 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { ringsWerePulled } from '../../components/home/use-rings-room';
 import { usePullRefresh } from '../../hooks/use-pull-refresh';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
-import { refreshVideoCounts } from '../../lib/climb-videos/video-lists';
+import { refreshCrewRings, refreshVideoCounts } from '../../lib/climb-videos/video-lists';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
@@ -44,7 +45,9 @@ export function useHomeRefresh({
     // screen refreshes it by key.
     const sectionRefetches: Promise<void>[] = [];
     if (ringsVisible) {
+      ringsWerePulled();
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
+      sectionRefetches.push(refreshCrewRings(queryClient));
     }
     if (sessionCardVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SESSION_SUMMARY_QUERY_KEY] }));

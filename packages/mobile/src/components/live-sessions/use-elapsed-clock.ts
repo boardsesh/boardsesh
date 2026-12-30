@@ -29,7 +29,7 @@ export function nextElapsedChangeDelay(now: number, startedAtMsList: readonly nu
 
 /**
  * "Now" for elapsed labels, re-read whenever a listed session's elapsed minute
- * changes and immediately when the list changes. One timer for a whole rail.
+ * changes and immediately when the list changes. One timer for a whole list.
  *
  * @param startedAtKey - the sessions' `startedAtMs` joined with commas. A string
  *   so a poll that returns the same sessions keeps the effect (and its timer).

@@ -36,6 +36,7 @@ export class WatchQueue {
   private round = 0;
   private sending: { round: number; stop: AbortController } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly listeners = new Set<() => void>();
 
   constructor(private readonly io: WatchQueueIO) {}
 
@@ -50,14 +51,22 @@ export class WatchQueue {
     if (stored !== null && !kept) {
       this.io.storage.remove();
     }
-    this.isOff = kept?.isOff ?? false;
     this.looks = kept && !kept.isOff ? kept.looks : [];
+    this.become(kept?.isOff ?? false);
     this.flush();
   }
 
   /** Whether this phone thinks the history is off. */
   get thinksItIsOff(): boolean {
     return this.isOff;
+  }
+
+  /** Calls each time `thinksItIsOff` changes. Returns the way to stop. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   /** Another number after every turn of the switch and for every account, so an older answer can be told by it. */
@@ -98,6 +107,7 @@ export class WatchQueue {
     }
     this.isOff = isOff;
     this.empty();
+    this.tell();
   }
 
   /** How they watch may not be told. That they watched something stays. */
@@ -113,9 +123,20 @@ export class WatchQueue {
     this.startOver();
     this.turns += 1;
     this.account = null;
-    this.isOff = false;
     this.looks = [];
     this.io.storage.remove();
+    this.become(false);
+  }
+
+  private become(isOff: boolean) {
+    if (isOff !== this.isOff) {
+      this.isOff = isOff;
+      this.tell();
+    }
+  }
+
+  private tell() {
+    this.listeners.forEach((listener) => listener());
   }
 
   private isCurrent() {

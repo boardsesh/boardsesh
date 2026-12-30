@@ -1,15 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18next, { type TFunction } from 'i18next';
 import feedEnUs from '@boardsesh/i18n/locales/en-US/feed.json';
-import {
-  elapsedShort,
-  elapsedSpoken,
-  liveBoardLine,
-  liveCardSpokenLabel,
-  liveNamesCopy,
-  startedSpoken,
-} from '../live-session-copy';
-import type { LiveCardModel } from '../live-session-model';
+import { elapsedShort, elapsedSpoken, liveNamesCopy, startedSpoken } from '../live-session-copy';
 
 // The real en-US catalog through a real i18next instance, so plurals and
 // interpolation are exercised exactly as they render in the app.
@@ -27,28 +19,6 @@ beforeAll(async () => {
   });
   t = instance.getFixedT('en-US', 'feed') as unknown as TFunction<'feed'>;
 });
-
-function card(overrides: Partial<LiveCardModel> = {}): LiveCardModel {
-  return {
-    sessionId: 's1',
-    startedAtMs: 0,
-    host: null,
-    participants: [],
-    participantCount: 3,
-    followedParticipantIds: [],
-    viewerIsMember: false,
-    boardName: 'Kilter Original',
-    boardType: 'kilter',
-    gymName: 'Crux Collective',
-    angle: 40,
-    sendCount: 7,
-    hardestSendGrade: 'V6',
-    currentClimbName: null,
-    currentClimbGrade: null,
-    reasons: ['FOLLOWING_USER'],
-    ...overrides,
-  };
-}
 
 describe('liveNamesCopy', () => {
   it('renders each descriptor', () => {
@@ -99,63 +69,5 @@ describe('elapsed copy', () => {
     expect(elapsedSpoken({ hours: 1, minutes: 5 }, t)).toBe('1 hour 5 minutes');
     expect(elapsedSpoken({ hours: 2, minutes: 0 }, t)).toBe('2 hours');
     expect(elapsedSpoken({ hours: 0, minutes: 0 }, t)).toBe('0 minutes');
-  });
-});
-
-describe('liveBoardLine', () => {
-  it('uses the board name and angle', () => {
-    expect(liveBoardLine(card(), t)).toBe('Kilter Original · 40°');
-  });
-
-  it('falls back to the board type display name', () => {
-    expect(liveBoardLine(card({ boardName: null, boardType: 'moonboard', angle: null }), t)).toBe('MoonBoard');
-    expect(liveBoardLine(card({ boardName: null, boardType: null }), t)).toBeNull();
-  });
-});
-
-describe('liveCardSpokenLabel', () => {
-  it('reads the whole card as one sentence', () => {
-    const label = liveCardSpokenLabel(
-      {
-        names: { names: 'Priya N.', extra: '+2', spoken: 'Priya N. and 2 others' },
-        card: card(),
-        elapsed: { hours: 0, minutes: 42 },
-        hardestGrade: 'V6',
-        climbGrade: null,
-      },
-      t,
-    );
-    expect(label).toBe(
-      'Priya N. and 2 others, live on Kilter Original at 40 degrees, Crux Collective, started 42 minutes ago, 7 sends, hardest V6',
-    );
-  });
-
-  it('reads a session nobody is connected to as quiet, not live', () => {
-    const label = liveCardSpokenLabel(
-      {
-        names: { names: 'Priya N.', extra: null, spoken: 'Priya N.' },
-        card: card({ participantCount: 0, sendCount: 0, hardestSendGrade: null }),
-        elapsed: { hours: 0, minutes: 12 },
-        hardestGrade: null,
-        climbGrade: null,
-      },
-      t,
-    );
-    expect(label).toBe('Priya N., quiet on Kilter Original at 40 degrees, Crux Collective, started 12 minutes ago');
-    expect(label).not.toContain('live');
-  });
-
-  it('skips what the card does not show', () => {
-    const label = liveCardSpokenLabel(
-      {
-        names: { names: 'Just you so far', extra: null, spoken: 'Just you so far' },
-        card: card({ boardName: null, boardType: null, gymName: null, sendCount: 0, currentClimbName: 'Legion' }),
-        elapsed: { hours: 1, minutes: 0 },
-        hardestGrade: null,
-        climbGrade: 'V3',
-      },
-      t,
-    );
-    expect(label).toBe('Just you so far, live now, On Legion · V3, started 1 hour ago');
   });
 });
