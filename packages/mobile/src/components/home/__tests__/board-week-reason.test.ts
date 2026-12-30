@@ -52,13 +52,13 @@ describe('why a climb is on the list', () => {
       displayName,
       avatarUrl: null,
     }));
-    expect(lines({ followedClimberCount: 5, followedClimbers })[1]).toBe('Alex, Sam, Kim +2 logged it');
+    expect(lines({ followedClimberCount: 5, followedClimbers })[1]).toBe('Alex, Sam, Kim +2 logged\u00a0it');
     expect(lines({ followedClimberCount: 1, followedClimbers: followedClimbers.slice(0, 1) })[1]).toBe(
-      'Alex logged it',
+      'Alex logged\u00a0it',
     );
     expect(
       lines({ followedClimberCount: 2, followedClimbers: [{ id: 'x', displayName: null, avatarUrl: null }] })[1],
-    ).toBe('2 climbers you follow logged it');
+    ).toBe('2 climbers you follow logged\u00a0it');
   });
 
   it.each([

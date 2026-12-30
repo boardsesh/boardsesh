@@ -126,6 +126,10 @@ vi.mock('../../../components/Button', () => ({
   Button: ({ title, onPress, testID }: { title: string; onPress: () => void; testID?: string }) =>
     createElement('button', { onClick: onPress, 'data-testid': testID }, title),
 }));
+vi.mock('../../../components/PressableSurface', () => ({
+  PressableSurface: (pressable: { children?: ReactNode; onPress: () => void; testID?: string }) =>
+    createElement('button', { onClick: pressable.onPress, 'data-testid': pressable.testID }, pressable.children),
+}));
 vi.mock('../../../components/home/HomeNotices', () => ({ HomeNotices: () => null }));
 vi.mock('../../../components/home/FreshBetaGate', () => ({
   FreshBetaGate: (props: unknown) => void recorded.gateProps.push(props),
