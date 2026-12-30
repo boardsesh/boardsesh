@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../use-project-climbs', () => ({ projectKey: (board: string, climb: string) => `${board} ${climb}` }));
 
-import { climbsToCount, newBetaKeys, projectsWithNewBeta, withoutTwins } from '../project-beta';
+import { climbsToCount, projectsWithNewBeta, withoutTwins } from '../project-beta';
 import { answer, project, video } from './project-beta-fixture';
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -56,12 +56,11 @@ describe('the projects with new beta', () => {
     expect(count('new')).toEqual([]);
   });
 
-  it('are one when two of them are the same climb by now, and both have the mark', () => {
+  it('are one when two of them are the same climb by now', () => {
     const merged = [video('a', LATE, { climbUuid: 'kept' })];
     const answers = [answer('old', merged), answer('kept', merged)];
     const beta = projectsWithNewBeta([project('old'), project('kept')], answers, NOBODY, {});
     expect(told(withoutTwins(beta))).toEqual([['old', 1]]);
-    expect([...newBetaKeys(beta)]).toEqual(['kilter old', 'kilter kept']);
   });
 });
 

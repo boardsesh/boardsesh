@@ -76,6 +76,11 @@ vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: () => undefined }));
 vi.mock('../../../attempts/open-attempts', () => ({ openAllVideos: taps.openVideos }));
 vi.mock('../../open-project-climb', () => ({ openProjectClimb: taps.openClimb }));
+// The mark's own reads and clearing are in `home-quick-tiles-new-beta.test.tsx`.
+vi.mock('../../use-project-beta', () => ({
+  useProjectNewBeta: () => null,
+  useBetaWatched: () => () => undefined,
+}));
 vi.mock('../../use-shown-projects', () => ({
   NO_PROJECTS: [],
   useShownProjects: () => (phone.isProjectsLoading ? undefined : phone.projects),

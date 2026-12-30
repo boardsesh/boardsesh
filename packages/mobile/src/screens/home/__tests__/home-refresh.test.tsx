@@ -33,11 +33,12 @@ describe('Home pull to refresh', () => {
   });
 
   it('keeps the spinner up while the cards refetch when the feed is hidden', async () => {
-    let settle: () => void = () => {};
+    // The board card's sends and the project tile's mark.
+    const settles: Array<() => void> = [];
     refresh.invalidateQueries.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
-          settle = resolve;
+          settles.push(resolve);
         }),
     );
     showWithoutRequests({});
@@ -45,7 +46,7 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.refreshing).toBe(true);
     await act(async () => {
-      settle();
+      settles.forEach((settle) => settle());
     });
     expect(refresh.refreshing).toBe(false);
   });
