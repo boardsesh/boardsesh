@@ -61,6 +61,8 @@ export const state = {
   reportAction: null as { open: () => void; sheet: ReactNode } | null,
   boardSheets: null as ReactNode,
   wizard: false,
+  notice: { up: null as { body: string } | null, canPost: false },
+  noticeRead: vi.fn(),
 };
 
 vi.mock('react-native', () => ({
@@ -140,6 +142,14 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 8: 32 } }));
+vi.mock('../GymPageNotice', () => ({
+  GymPageNoticeSection: ({ notice }: { notice: { body: string } }) =>
+    createElement('div', { 'data-testid': 'block-notice' }, notice.body),
+  useGymPageNoticeSection: (_gym: unknown, viewer: unknown) => {
+    state.noticeRead(viewer);
+    return { notice: state.notice.up, canPost: state.notice.canPost, actions: {}, sheets: null, refetch: vi.fn() };
+  },
+}));
 vi.mock('../GymPagePicks', () => ({ GymPagePicksSection: () => null, useGymPagePicks: () => ({ section: null }) }));
 vi.mock('../../ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-testid': 'spinner' }),
@@ -238,5 +248,6 @@ beforeEach(() => {
   state.reportAction = null;
   state.boardSheets = null;
   state.wizard = false;
+  state.notice = { up: null, canPost: false };
   headerCapture.accessory = null;
 });

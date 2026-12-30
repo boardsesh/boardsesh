@@ -1,6 +1,6 @@
 import { useQuery, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import { GYM_NOTICE_QUERY_KEY, gymNoticeQueryKey } from '../graphql/query-keys';
-import { gymNotice, type GymNotice } from './gym-notice-requests';
+import { GYM_NOTICE_QUERY_KEY, gymNoticeQueryKey, gymPageNoticeQueryKey } from '../graphql/query-keys';
+import { gymNotice, gymPageNotice, type GymNotice } from './gym-notice-requests';
 
 const GYM_NOTICE_STALE_MS = 5 * 60 * 1000;
 
@@ -25,6 +25,16 @@ export function useGymNotice(gymUuid: string, { enabled, viewerId }: NoticeOptio
   });
   return { notice: data?.notice ?? null, settled: !isLoading };
 }
+
+/** The gym's notice for its page and for the composer, with whether they can post one. */
+export const useGymPageNotice = (gymUuid: string, { enabled, viewerId }: NoticeOptions) =>
+  useQuery({
+    queryKey: gymPageNoticeQueryKey(gymUuid, viewerId),
+    queryFn: () => gymPageNotice(gymUuid),
+    enabled,
+    staleTime: GYM_NOTICE_STALE_MS,
+    retry: 1,
+  });
 
 /** Everything that shows a notice asks again. */
 export const refreshGymNotices = (client: Pick<QueryClient, 'invalidateQueries'>): Promise<void> =>

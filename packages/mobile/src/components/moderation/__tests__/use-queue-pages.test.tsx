@@ -16,13 +16,14 @@ import { onItsWay, pageOf, settled } from './queue-on-screen';
 
 type Item = { id: string; reports: []; waitingReports: number; upTo: string };
 const load = vi.fn();
-const QUEUE: ReviewQueue<Item> = {
+const PARTS = {
   name: 'aQueue',
   load,
-  keyOf: ({ id }) => id,
+  keyOf: ({ id }: { id: string }) => id,
   changedCode: 'CHANGED',
   source: 'test',
 };
+const QUEUE: ReviewQueue<Item> = PARTS;
 const PAGE = pageOf<Item>([{ id: 'one', reports: [], waitingReports: 1, upTo: '1' }]);
 
 async function open() {
@@ -90,4 +91,12 @@ describe('the spinner over a queue', () => {
     await pull();
     expect([load.mock.calls.length, isRefreshing()]).toEqual([2, false]);
   });
+});
+
+it('makes a queue whose cards have no `upTo` say that one answer goes for all', () => {
+  type Card = Omit<Item, 'upTo'>;
+  // @ts-expect-error Without `answersAll` this doesn't compile.
+  const forgot: ReviewQueue<Card> = PARTS;
+  const said: ReviewQueue<Card> = { ...PARTS, answersAll: true };
+  expect([forgot.answersAll, said.answersAll]).toEqual([undefined, true]);
 });

@@ -759,6 +759,17 @@
       "kept": "Behalten",
       "removeTitle": "Diesen Kommentar entfernen?",
       "removeBody": "Er verschwindet für alle und kommt nicht zurück. Antworten darauf bleiben, und niemand erfährt davon."
+    },
+    "notices": {
+      "title": "Gemeldete Aushänge",
+      "empty": "Keine Aushänge warten",
+      "live": "Hängt gerade",
+      "over": "Hängt nicht mehr",
+      "postedBy": "Gepostet von {{name}}",
+      "opensGym": "Öffnet die Halle",
+      "opensProfile": "Öffnet das Profil",
+      "removeTitle": "Diesen Aushang entfernen?",
+      "removeBody": "Bei {{gym}} sieht ihn dann sofort niemand mehr. Die Halle erfährt davon nichts."
     }
   },
   "comments": {

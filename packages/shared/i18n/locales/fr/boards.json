@@ -1063,6 +1063,35 @@
         "body": "Elle disparaît tout de suite pour tout le monde à {{gym}}.",
         "confirm": "Retirer",
         "failed": "Impossible de retirer l’annonce. Réessaie."
+      },
+      "post": {
+        "title": "Publier une annonce",
+        "submit": "Publier",
+        "label": "Ton annonce",
+        "placeholder": "Nouveaux blocs sur la board vendredi, de V2 à V8.",
+        "upNow": "En ligne maintenant",
+        "posted": "Ton annonce est en ligne.",
+        "rules": {
+          "where": "Elle s’affiche sur l’accueil et sur la page de ta salle.",
+          "one": "Une salle a une seule annonce. Publier remplace celle qui est en ligne.",
+          "days": "Elle disparaît d’elle-même au bout de 14 jours.",
+          "limit": "Ta salle peut en publier 3 par jour.",
+          "links": "Pas de lien ni d’adresse e-mail."
+        },
+        "closed": {
+          "title": "Tu ne peux pas publier d’annonce ici",
+          "body": "Seule l’équipe de la salle peut le faire, si elle gère la salle sur Boardsesh."
+        },
+        "trouble": {
+          "link": "Enlève le lien ou l’adresse e-mail, puis publie à nouveau.",
+          "limit": "Ta salle a publié 3 annonces en 24 heures. Réessaie demain.",
+          "noStaff": "Seule une salle gérée par sa propre équipe sur Boardsesh peut publier une annonce.",
+          "notStaff": "Seule l’équipe de la salle peut publier son annonce.",
+          "off": "Les annonces sont désactivées pour le moment. Réessaie plus tard.",
+          "refused": "L’annonce n’a pas été publiée. Retourne sur la page de ta salle et réessaie.",
+          "failed": "Impossible de savoir si l’annonce est en ligne. Regarde la page de ta salle, puis réessaie.",
+          "offline": "Tu es hors ligne. Publie-la quand tu auras du réseau."
+        }
       }
     }
   },

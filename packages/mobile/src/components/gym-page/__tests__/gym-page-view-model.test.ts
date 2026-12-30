@@ -193,6 +193,13 @@ describe('deriveGymPageViewModel: staff', () => {
     expect(deriveGymPageViewModel(staff, CLIMBER).shareTools).toEqual(['share', 'poster', 'guide']);
   });
 
+  it('leads "Run your gym" with the notice for whoever may post one, never for a climber', () => {
+    const toolsOf = (overrides: Partial<GymPageGym>) =>
+      deriveGymPageViewModel(gym(overrides), CLIMBER, null, { canPostNotice: true }).staffTools;
+    expect(toolsOf({ myRole: 'editor', canEdit: true })[0]).toBe('notice');
+    expect(toolsOf({})).toEqual([]);
+  });
+
   it.each<[string, Partial<GymPageGym>]>([
     ['a private gym', { slug: 'crux', isPublic: false }],
     ['a gym with no slug', { slug: null }],

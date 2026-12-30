@@ -3,7 +3,8 @@
 A gym's staff can show their climbers one short text: "Fresh set on the Kilter this Friday. 20 new climbs from V2 to
 V8." It is for the app's Home, under "At {gym}", and for the gym page. It is never a push, a feed item or an email.
 
-The app shows it on Home, in [At your gym](../mobile/screens/02-home.md#at-your-gym). Posting one is not in the app yet. Issue
+The app shows it on Home, in [At your gym](../mobile/screens/02-home.md#at-your-gym), and at the top of the gym page.
+Staff [post it from there](#in-the-app). Issue
 [#3664](https://github.com/boardsesh/boardsesh/issues/3664), part of
 [#9611](https://github.com/boardsesh/boardsesh/issues/9611).
 
@@ -96,6 +97,25 @@ Nothing stops a gym from posting the same words again, inside its 3 a day. For s
 notice would join the report about the first. A reporter can't file again for 7 days, also when the gym has posted something
 else since. And the admins' buttons on a gym's report hide or delete the gym.
 
+## In the app
+
+**Post a notice** is the first row of "Run your gym" on the gym page, for whoever `viewerCanPostGymNotice` is true. It opens
+`/gyms/notice`, a page with a copy in the board picker's stack and in the gym map's, like the picks editor. Cancel and Post
+are in the bar.
+
+- It counts what the server counts: `gymNoticeBody` cleans up the empty lines first. Over 280, Post is off.
+- Every code [below](#errors) has its own line above the text, and what they wrote stays. The next change takes the line
+  away. Any other code gets "That didn't go up". Without a code, or when the server broke down (`INTERNAL_SERVER_ERROR`,
+  `SERVICE_UNAVAILABLE`), nobody knows whether it went up, so it says so, also when the signal is gone by then, and asks
+  what is up now.
+- The notice that is up stands under the text, with **Remove notice** in its ⋯. Removing asks first.
+- Leaving with something written asks first, also on a swipe back. While it is being sent nobody can leave.
+- After a post, a removal or a report, `refreshGymNotices` has Home, the gym page and the composer ask again.
+
+**Moderation › Reported gym notices** (`/moderation/gym-notices`) is for global admins, and works like the queue of
+[reported comments](comment-reports.md). **Remove** asks first, **Leave up** doesn't. A notice that isn't up any more only has
+**Close the reports**, which answers `KEEP`. When the server says `GYM_NOTICE_REPORTS_CHANGED`, the queue loads again.
+
 ## The tables
 
 `gym_notices`, one row per post, never deleted by the app: the gym, who wrote it, the words, `created_at`, `expires_at`, and
@@ -128,7 +148,8 @@ admins' queue stays open. Turning it back on brings back what hasn't run out.
 The reads (`gymNotice`, `viewerCanPostGymNotice`) never wait for PostHog: they use the last answer, which boot reads and
 keeps fresh.
 
-**Keep it off until the admins' screen for the reports has shipped.** Until then nobody sees a report.
+**Turn it on once the app with the admins' screen for the reports is out.** Before that nobody sees a report. The composer
+needs no flag of its own: `viewerCanPostGymNotice` is false while this one is off.
 
 ## Errors
 
@@ -150,4 +171,6 @@ keeps fresh.
 | GraphQL | `packages/shared-schema/src/schema/gym-notices.ts` |
 | Resolvers | `packages/backend/src/graphql/resolvers/social/gym-notices/` |
 | Operations | `packages/shared/graphql/src/operations/gym-notices.ts` |
-| Tests | `packages/backend/src/__tests__/gym-notices*.test.ts` |
+| App: the card, reporting, the composer | `components/gym-notice/` and `lib/gym-notices/` in `packages/mobile/src` |
+| App: the admins' queue | `components/gym-notice-review/` in `packages/mobile/src` |
+| Tests | `packages/backend/src/__tests__/gym-notices*.test.ts`, and `__tests__` next to the app's files |

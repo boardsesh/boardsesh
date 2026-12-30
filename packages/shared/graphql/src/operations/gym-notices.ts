@@ -40,6 +40,7 @@ export const GET_GYM_PAGE_NOTICE = gql`
     }
     gym(gymUuid: $gymUuid) {
       uuid
+      name
       viewerCanPostGymNotice
     }
   }
