@@ -19,6 +19,7 @@ import {
   SOURCE_WORKFLOW,
   type TrustedWorkflowRun,
 } from './ota-stable-github.ts';
+import { mobileUpdateDeployed, type Api } from './release-ota-deploy-jobs.ts';
 import type { ReleaseHead } from './release-ota-source.ts';
 import type { Platform } from './release-tags.ts';
 
@@ -30,21 +31,18 @@ interface SourcePublication {
   staged: boolean;
 }
 
-export function trustedMainPublication(input: unknown, repository: string): SourcePublication {
+/** A deployment that failed elsewhere still counts when its own mobile jobs all passed. */
+export async function trustedMainPublication(api: Api, input: unknown, repository: string): Promise<SourcePublication> {
   const workflow = object(input, 'Source workflow run');
   const staged = workflow.path === SOURCE_WORKFLOW;
   const run = parseTrustedRun(input, repository, staged ? SOURCE_WORKFLOW : DIRECT_WORKFLOW);
-  if (
-    (!staged && workflow.event !== 'workflow_dispatch') ||
-    run.status !== 'completed' ||
-    run.conclusion !== 'success'
-  ) {
-    throw new Error('Expected a successful main deployment or mobile OTA production dispatch.');
+  const eligible = run.status === 'completed' && (staged || workflow.event === 'workflow_dispatch');
+  const failedDeploy = staged && run.conclusion === 'failure';
+  if (!eligible || !(run.conclusion === 'success' || (failedDeploy && (await mobileUpdateDeployed(api, run))))) {
+    throw new Error('Expected a main deployment that promoted its mobile OTA, or a successful direct OTA dispatch.');
   }
   return { run, staged };
 }
-
-type Api = (path: string) => Promise<unknown>;
 
 /** The device manifest has no commit. Its timestamp narrows the search, never proves the source. */
 export async function discoverSourceRun(api: Api, createdAt: string): Promise<number> {
@@ -53,7 +51,7 @@ export async function discoverSourceRun(api: Api, createdAt: string): Promise<nu
   const end = new Date(published + 60_000).toISOString().slice(0, 19) + 'Z';
   const query = new URLSearchParams({
     branch: 'main',
-    status: 'success',
+    status: 'completed',
     per_page: '100',
     created: `${start}..${end}`,
   });
@@ -66,8 +64,23 @@ export async function discoverSourceRun(api: Api, createdAt: string): Promise<nu
     }
     for (const input of result.workflow_runs) {
       const run = object(input, 'Workflow run');
-      if (Date.parse(String(run.run_started_at)) <= published && Date.parse(String(run.updated_at)) >= published) {
-        candidates.push(githubId(run.id, 'Workflow run ID'));
+      if (!(Date.parse(String(run.run_started_at)) <= published && Date.parse(String(run.updated_at)) >= published)) {
+        continue;
+      }
+      const runId = githubId(run.id, 'Workflow run ID');
+      // A green deployment can rightly skip production promotion, so its jobs decide too.
+      const deployed =
+        workflow === SOURCE_WORKFLOW
+          ? run.event === 'push' &&
+            ['success', 'failure'].includes(String(run.conclusion)) &&
+            (await mobileUpdateDeployed(api, {
+              runId,
+              runAttempt: githubId(run.run_attempt, 'Workflow run attempt'),
+              headSha: String(run.head_sha),
+            }))
+          : run.conclusion === 'success';
+      if (deployed) {
+        candidates.push(runId);
       }
     }
   }
@@ -184,7 +197,7 @@ export async function proveMainSource(
     options.sourceRunId ?? (await discoverSourceRun(api, options.live.createdAt)),
     'SOURCE_RUN_ID',
   );
-  const publication = trustedMainPublication(await api(`/actions/runs/${runId}`), repository);
+  const publication = await trustedMainPublication(api, await api(`/actions/runs/${runId}`), repository);
   if (publication.run.runId !== runId) {
     throw new Error('Source run identity changed.');
   }
