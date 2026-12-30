@@ -1070,8 +1070,6 @@
       "checking": "Cerco i blocchi chiusi",
       "checkingCount": "Cerco i blocchi chiusi, {{done}} di {{total}}",
       "working": "Sto lavorando ai tuoi video",
-      "ready_one": "{{count}} video pronto",
-      "ready_other": "{{count}} video pronti",
       "onClimbs_one": "{{count}} video è sui tuoi blocchi",
       "onClimbs_other": "{{count}} video sono sui tuoi blocchi",
       "needLookAlone_one": "{{count}} video da guardare",

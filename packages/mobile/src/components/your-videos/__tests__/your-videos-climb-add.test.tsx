@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { archive, has, open, press, putAway, startPhone } from './your-videos-harness';
 
 import type { ImportRun, RunVideo } from '../../../lib/attempts/import-pipeline/state';
-import { noProgress } from '../../../lib/attempts/import-pipeline/state';
+import { noProgress, nothingFiled } from '../../../lib/attempts/import-pipeline/state';
 import { YourVideos } from '../YourVideos';
 import { film, other, project } from './clips';
 import { phone } from './your-videos-phone';
@@ -33,6 +33,7 @@ const aRun = (over: Partial<ImportRun> = {}): ImportRun => ({
   check: null,
   isReduced: false,
   isOffline: false,
+  filing: nothingFiled,
   sessionId: null,
   preset: { climb: project },
   ...over,

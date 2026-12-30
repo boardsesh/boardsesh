@@ -1070,8 +1070,6 @@
       "checking": "Buscando encadenes",
       "checkingCount": "Buscando encadenes, {{done}} de {{total}}",
       "working": "Trabajando en tus vídeos",
-      "ready_one": "{{count}} vídeo listo",
-      "ready_other": "{{count}} vídeos listos",
       "onClimbs_one": "{{count}} vídeo ya está en tus bloques",
       "onClimbs_other": "{{count}} vídeos ya están en tus bloques",
       "needLookAlone_one": "{{count}} vídeo necesita un vistazo",

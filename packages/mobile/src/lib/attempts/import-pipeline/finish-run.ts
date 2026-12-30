@@ -1,19 +1,16 @@
+import type { Archive } from '../archive';
+import { scannable } from '../ending-scan-readings';
+import { catchUp, fileSure, matchAgain, readOwed } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
-import { matchRun } from './match-run';
+import { filedClips, readFilings } from './filings';
+import { climbersWord } from './judge';
 import type { PipelinePorts } from './ports';
 import { writePreset } from './preset-write';
 import type { RunRecord } from './run-record';
 import { SendCheck } from './send-check';
-import { idsOf, isWorking, unmatched, type ClimbPreset, type PipelineQuestion, type RunMatch } from './state';
-
-/** Something changed about a run that had ended, so it can end another way now. */
-function endAgain(record: RunRecord) {
-  const { phase } = record.now;
-  if (!isWorking(phase) && phase !== 'checking' && phase !== 'stopped') {
-    record.end();
-  }
-}
+import { idsOf, unmatched, type PipelineQuestion } from './state';
+import { rejudge, relook } from './verdict';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
 function showCloud(record: RunRecord, cloud: CloudWatch) {
@@ -28,7 +25,7 @@ function showCloud(record: RunRecord, cloud: CloudWatch) {
   const others = questions.filter(({ about }) => about !== 'mobile-data');
   const question: PipelineQuestion[] = held ? [{ about: 'mobile-data', count: held }] : [];
   record.show({ questions: [...others, ...question] });
-  endAgain(record);
+  record.endIfDone();
 }
 
 async function fetchFromCloud(
@@ -36,7 +33,13 @@ async function fetchFromCloud(
   ports: PipelinePorts,
   { landed, isOurs }: { landed: ReadonlySet<string>; isOurs: () => boolean },
 ) {
-  const clips = await record.archive.reviewClips();
+  const { archive } = record;
+  // What this run filed already is still to be fetched.
+  const saved = await archive.run(() => archive.catalog.byIds([...landed].filter((id) => record.isFiled(id))));
+  const clips = [
+    ...(await archive.reviewClips()),
+    ...saved.map(({ id, link }) => ({ id, link, missing: link !== 'here' })),
+  ];
   if (!isOurs()) {
     return;
   }
@@ -44,7 +47,7 @@ async function fetchFromCloud(
   if (!linked.length) {
     return;
   }
-  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(record.archive), record.now.id, () => {
+  const cloud = (record.cloud ??= new CloudWatch(ports.cloud(archive), record.now.id, () => {
     if (record.cloud) {
       showCloud(record, record.cloud);
     }
@@ -53,31 +56,46 @@ async function fetchFromCloud(
   await cloud.fetch(linked);
 }
 
-/** The climb is known, so nothing is matched. */
-async function matchPreset(record: RunRecord, ids: ReadonlySet<string>, preset: ClimbPreset) {
-  const { written, sure, needLook } = await writePreset(record.archive, ids, preset);
-  record.markPreset(written);
-  return unmatched({ isLogbookKnown: true, sure, needLook });
-}
-
-/** What was found about these videos before, with this match. Null when it can't be read: then nothing is checked. */
-async function lookAtSends(record: RunRecord, ports: PipelinePorts, landed: ReadonlySet<string>, match: RunMatch) {
+/** Hands the videos to the check of the endings, and waits for what an earlier one found. It never fails the match. */
+async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean): Promise<SendCheck | null> {
   if (!ports.check) {
     return null;
   }
-  const takeTap = () => record.takeTap();
-  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, takeTap, () => {
+  const climber = {
+    takeTap: () => record.takeTap(),
+    hasStopped: record.hasStoppedCheck,
+    onStopped: (hasStopped: boolean) => record.stoppedCheck(hasStopped),
+  };
+  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, climber, () => {
     if (!record.isRetired) {
-      record.show({
-        check: check.now(),
-        match: check.match(),
-        progress: { ...record.now.progress, checking: check.count() },
-      });
-      endAgain(record);
+      rejudge(record);
+      record.endIfDone();
+      // A video can be filed now, or another one in its place.
+      void catchUp(record, ports);
     }
   }));
-  await check.look(landed, match);
+  if (!(await relook(record, isOurs))) {
+    return null;
+  }
+  await check.prepare();
   return check;
+}
+
+/** Whether the check still has something to read of what this run filed. */
+export async function hasUnchecked(archive: Archive, run: string) {
+  const filings = await readFilings(archive, run);
+  const clips = await filedClips(archive, run);
+  return clips.some(({ clip }) => scannable(clip) && !filings.get(clip.id)?.isChecked);
+}
+
+/**
+ * For a run that was done when the app ended, all but the check of what it had filed. It needs no logbook for that, and
+ * nobody sees it (`engine.ts`): a doubt is kept with the video.
+ */
+export async function checkFiled(record: RunRecord, ports: PipelinePorts) {
+  const check = await prepareCheck(record, ports, record.takeTurn()).catch(() => null);
+  check?.letGo();
+  await readOwed(record, ports);
 }
 
 /** `match` was made without something that is here by now. */
@@ -109,31 +127,44 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (toSort.size) {
       record.enter('matching');
       record.count('matching', { done: 0, total: toSort.size });
-      const { session, now } = record;
-      // Each got the climb as it came in. This answers what is sure, and writes it where that had failed.
-      const found = now.preset
-        ? { match: await matchPreset(record, toSort, now.preset), isReduced: false, isOffline: false }
-        : await matchRun({ archive, ports: ports.match, ids: landed, session, isWanted: isOurs });
-      if (!isOurs() || !found) {
+      // Nothing is filed by what was known before.
+      record.judge = null;
+      const { preset } = record.now;
+      if (preset) {
+        // Each got the climb as it came in. This writes it where that had failed.
+        record.markPreset(await writePreset(archive, toSort, preset));
+        record.judge = climbersWord;
+      } else if (!(await matchAgain(record, ports, isOurs))) {
         return;
       }
-      check = now.preset ? null : await lookAtSends(record, ports, landed, found.match).catch(() => null);
+      record.filings.tryAllAgain();
+      if (!record.now.preset) {
+        // Once more when the archive could not be read. After that `readOwed` gets to it.
+        const prepare = () => prepareCheck(record, ports, isOurs);
+        check = await prepare()
+          .catch(prepare)
+          .catch(() => null);
+      }
+      // Never without what is known about them already: a reading can speak against the logbook.
+      if (!isOurs() || !(await relook(record, isOurs))) {
+        return;
+      }
+      if (record.judge && ports.isOn()) {
+        await fileSure(record, ports, isOurs);
+      }
       if (!isOurs()) {
         return;
       }
-      // Never without what is known about them already: whoever hears that a video is sure may file it.
-      record.show(check ? { ...found, match: check.match(), check: check.now() } : found);
       record.count('matching', { done: toSort.size, total: toSort.size });
-      if (check) {
-        record.count('checking', check.count());
-      }
     }
   } catch {
     if (!isOurs()) {
       return;
     }
     // The videos are in the library all the same, and wait there for a climb.
-    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook: landed });
+    record.judge = null;
+    const needLook = new Set([...toSort].filter((id) => !record.isFiled(id)));
+    const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
   }
   if (record.isPassOwed) {
@@ -150,8 +181,16 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (!isOurs()) {
       return;
     }
+    // Whatever waited for a reading that didn't come.
+    await catchUp(record, ports);
+    if (!isOurs()) {
+      return;
+    }
   }
+  check?.letGo();
   record.end();
+  // An answer can have come while it matched.
+  void catchUp(record, ports);
   if (landed.size && canKnowMore(record, ports)) {
     // What was missing came while this was being matched without it.
     void finishRun(record, ports, 'matching');

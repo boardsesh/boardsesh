@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { needsALook } from '../../video-post/needs-a-look';
+import { readFiledBy } from '../filed-by';
+import { markPublished } from '../published-attempt';
+import { fileReview } from '../review';
 import { planRemoval, removeConfirmed } from '../cleanup';
 import { playableAttempts } from '../playable-attempts';
 import { acceptedReadings, readClips, reconcileEndings, reviewEnding } from '../review-groups';
@@ -54,6 +57,22 @@ describe('a logged send whose finish needs a look before posting', () => {
       expect(needsALook((await playableAttempts(again, [id]))[0], facts)).toEqual([]);
     },
   );
+
+  it('asks about every send that was filed on timing alone, until they posted it from the page that asks', async () => {
+    const { archive, catalog, clip } = await picked();
+    const { id } = clip;
+    const byClock = { climb: 'log', label: 'auto' } as const;
+    await archive.change([id], () =>
+      fileReview(archive, id, { project: tick, outcome: 'send', filedBy: readFiledBy(byClock) ?? undefined }),
+    );
+    // What "Post" on one video and on several both go by.
+    const saved = async () => (await playableAttempts(archive, [id]))[0];
+    const listed = async () => (await archive.list(tick))[0];
+    expect([needsALook(await saved(), facts), needsALook(await listed(), facts)]).toEqual([['finish'], ['finish']]);
+    await markPublished(archive, await saved(), 'post', null);
+    expect(await catalog.byIds([id])).toMatchObject([{ postId: 'post', filedBy: { climb: 'log', label: 'user' } }]);
+    expect(needsALook(await saved(), facts)).toEqual([]);
+  });
 
   it('rolls back a failed save and forgets the reminder with the clip', async () => {
     const { archive, db, clip, matches } = await picked();

@@ -30,21 +30,18 @@ const review = async (world: World) =>
     .look(world.archive, { clips: await world.archive.reviewClips(), outcomes: world.run()?.match?.outcomes });
 
 describe('a run that ended', () => {
-  it('takes back what was sure when Try again reads it after all', async () => {
+  it('takes back what was sure, and files it once they answered', async () => {
     const world = await anIPhone();
     world.app.ticks = [tick()];
     await world.bringIn(2);
     const [first, second] = world.clipIds();
-    world.scan().stop();
-    await settle();
-    expect(world.run()).toMatchObject({ phase: 'ready', check: { withdrawn: new Set() } });
+    expect(world.run()).toMatchObject({ phase: 'checking', check: { withdrawn: new Set() } });
     expect(world.run()?.match?.sure).toEqual(new Set([first, second]));
     const told: unknown[] = [];
     world.pipeline.subscribe(() => told.push(world.run()?.check?.withdrawn.size));
-    // As the list of tasks does it.
-    void world.scan().start('import');
-    await settle();
-    await reads[1].answer(LIKE_A_SEND);
+    await reads[0].answer(LIKE_A_SEND);
+    await reads[1].answer({});
+    expect(world.saved().map(({ id }) => id)).toEqual([second]);
     expect(told).toContain(1);
     expect(world.run()).toMatchObject({
       phase: 'needs-look',
@@ -56,18 +53,25 @@ describe('a run that ended', () => {
     await world.archive.updateReview([first], { outcome: 'try' });
     await world.tell('library');
     expect(world.run()).toMatchObject({ phase: 'ready', check: { withdrawn: new Set() } });
+    expect(world.saved()).toMatchObject([{ id: first, outcome: 'try', filedBy: { label: 'user' } }, { id: second }]);
   });
 
   it('hears what Find the sends in the review finds after Low Power Mode kept it from checking', async () => {
     const world = await anIPhone();
+    // Not sure yet, so it stays in review.
     world.app.ticks = [tick()];
+    world.app.isOffline = true;
     await world.setLowPower(true);
     await world.bringIn(1);
-    expect(world.run()).toMatchObject({ phase: 'ready', check: { hold: 'low-power' } });
+    expect(world.run()).toMatchObject({ phase: 'waiting', check: { hold: 'low-power' } });
     await review(world);
     void world.scan().start('review');
     await settle();
+    world.app.isOffline = false;
+    await world.tell('network');
+    expect(world.saved()).toEqual([]);
     await reads[0].answer(LIKE_A_SEND);
+    expect(world.saved()).toEqual([]);
     expect(world.run()).toMatchObject({
       phase: 'needs-look',
       check: { hold: null, withdrawn: new Set(world.clipIds()) },
@@ -108,7 +112,9 @@ describe('when Vision stops', () => {
     expect(world.checks()).toEqual(['skipped', 'reading']);
     expect(world.scan().state().readings.get(first)).toMatchObject({ state: 'skipped', issue: 'unknown' });
     await reads[3].answer({});
-    expect(world.run()).toMatchObject({ phase: 'needs-look', match: { sure: new Set([second]) } });
+    // As if nothing had checked the first one.
+    expect(world.run()).toMatchObject({ phase: 'ready', match: { sure: new Set([first, second]) } });
+    expect(world.saved().map(({ id }) => id)).toEqual([first, second]);
     await vi.advanceTimersByTimeAsync(10 * checkAgainMs);
     expect(reads).toHaveLength(4);
   });

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../../modules/attempt-storage/src';
+// First, because it mocks what the others load.
+import { anIPhone, closeCheckPhone, heat, openCheckPhone, reads } from './check-phone';
 import { notifyArchive } from '../../changes';
 import { scanRun } from '../../scan-run';
 import { checkAgainMs } from '../send-check';
 import { phasesOf } from '../state';
-import { anIPhone, closeCheckPhone, heat, openCheckPhone, reads } from './check-phone';
 import { aPhone, copies, filmed, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
 
 vi.mock('react-native', async () => ({ AppState: (await import('./app-state')).appState }));
@@ -53,7 +54,7 @@ describe('the check of an import', () => {
     expect(world.run()?.phase).toBe('ready');
     const [id] = world.clipIds();
     expect(world.scan().state().readings.get(id)?.isTrimUsed).toBeUndefined();
-    expect(await world.archive.reviewClips()).toMatchObject([{ outcome: null, project: null }]);
+    expect(world.saved()).toMatchObject([{ id, outcome: 'try', startMs: 0, endMs: 11_000, coverMs: 0 }]);
   });
 
   it('reads the take before a logged send first, and one that nothing explains before a logged attempt', async () => {
@@ -130,10 +131,9 @@ describe('when it may read', () => {
 
   it('ends without it in Low Power Mode, and comes back once that is off', async () => {
     const world = await anIPhone();
-    world.app.ticks = [tick()];
     await world.setLowPower(true);
     await world.bringIn(1);
-    expect(world.run()).toMatchObject({ phase: 'ready', check: { hold: 'low-power' } });
+    expect(world.run()).toMatchObject({ phase: 'needs-look', check: { hold: 'low-power' } });
     expect(reads).toEqual([]);
     await world.setLowPower(false);
     expect(world.run()).toMatchObject({ phase: 'checking', check: { hold: null } });

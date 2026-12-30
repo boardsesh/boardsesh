@@ -47,6 +47,7 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     download: phone.download,
     films: { holdBriefly: phone.holdBriefly, hold: () => phone.letGo },
     edit: phone.update,
+    catalog: { find: async () => ({ payload: JSON.stringify(attempt) }) },
     openVideo: phone.openVideo,
     links: { latest: phone.latest, isSame: phone.isSame },
     change: async (ids: string[], work: (id: string) => Promise<void>) => {
@@ -158,7 +159,7 @@ describe('sharing a library send', () => {
     expect(draft.archive?.hold?.()).toBe(phone.letGo);
     expect(phone.update).not.toHaveBeenCalled();
     draft.archive?.onQueued('post', null);
-    expect(phone.update).toHaveBeenCalledWith(attempt.id, { postId: 'post' });
+    await vi.waitFor(() => expect(phone.update).toHaveBeenCalledWith(attempt.id, { postId: 'post' }));
   });
 
   it('hands over the log it is filed under and when it was filmed, and is filed under the one it went on', async () => {
@@ -167,15 +168,17 @@ describe('sharing a library send', () => {
     const [draft] = phone.review.mock.calls[0];
     expect([draft.target.logUuids, draft.filmedMs]).toEqual([['log-1'], attempt.recordedAt]);
     draft.archive?.onQueued('post', { uuid: 'log-1', angle: 40, isMirror: false });
-    expect(phone.update).toHaveBeenLastCalledWith(attempt.id, { postId: 'post' });
+    await vi.waitFor(() => expect(phone.update).toHaveBeenLastCalledWith(attempt.id, { postId: 'post' }));
     draft.archive?.onQueued('post', { uuid: 'log-2', angle: 45, isMirror: true });
-    expect(phone.update).toHaveBeenLastCalledWith(attempt.id, {
-      postId: 'post',
-      tickUuid: 'log-2',
-      sessionId: null,
-      angle: 45,
-      isMirror: true,
-    });
+    await vi.waitFor(() =>
+      expect(phone.update).toHaveBeenLastCalledWith(attempt.id, {
+        postId: 'post',
+        tickUuid: 'log-2',
+        sessionId: null,
+        angle: 45,
+        isMirror: true,
+      }),
+    );
   });
 
   it('opens the posted video to manage it and never replaces it in the background', async () => {

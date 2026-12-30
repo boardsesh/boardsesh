@@ -1,7 +1,9 @@
 // The library next to the real queue, on a phone and a server that are not.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { MB, restart, startApp, type FakeApp } from '../../video-post/__tests__/fake-phone';
+import { withJobs } from '../../video-post/posts-with-jobs';
+import type { PostJobs } from '../../video-post/post-jobs';
 import { fixture, project, testCatalog } from './fixtures';
 
 const phone = vi.hoisted(() => ({ app: null as unknown as FakeApp }));
@@ -10,6 +12,7 @@ vi.mock('../../video-post/video-posts', () => ({
     getState: () => phone.app.engine.getState(),
     subscribe: (listener: () => void) => phone.app.engine.subscribe(listener),
     post: (video: Parameters<FakeApp['engine']['post']>[0]) => phone.app.engine.post(video),
+    linked: (id: string) => phone.app.engine.linked(id),
   },
   postViews: {
     byId: (id: string) => phone.app.views.byId(id),
@@ -243,4 +246,50 @@ it('an attempt gets the id of its live video long after the queue forgot about i
   follow(archive);
   await pass(1);
   expect([await postId(), postFates.newNames('alex').size]).toEqual([again.id, 0]);
+});
+
+describe('the app is closed before the attempt knows that it is posted', () => {
+  /** What Undo asks. */
+  const isPosting = (id: string) => {
+    const { engine, views } = phone.app;
+    return withJobs(engine, views, { isPosting: () => false } as unknown as PostJobs).posts.isPosting(id);
+  };
+  const made = (id: string) => ({ attempt: { id }, logUuid: 'log-9' });
+
+  it('while the video goes up', async () => {
+    const { archive, clip, postId } = await library({ postId: null });
+    phone.app = startApp();
+    phone.app.signIn('alex');
+    const id = await phone.app.engine.post(phone.app.pick(undefined, made(clip.id)));
+    // Nobody wrote it down, and it still counts as being posted. Another video doesn't.
+    expect([await postId(), isPosting(clip.id), isPosting('other')]).toEqual([null, true, false]);
+    phone.app = restart(phone.app);
+    expect(isPosting(clip.id)).toBe(true);
+    // Known as soon as the app runs, before anything is written to the library.
+    stop = rememberPosts();
+    expect([await postId(), isPosting(clip.id)]).toEqual([id, false]);
+    stop();
+    follow(archive);
+    await pass(1);
+    const { payload } = (await archive.catalog.find(clip.id)) ?? {};
+    expect(JSON.parse(payload ?? '')).toMatchObject({ postId: id, tickUuid: 'log-9' });
+  });
+
+  it('while the video is copied, and then there is no post', async () => {
+    const { clip, postId } = await library({ postId: null });
+    phone.app = startApp();
+    phone.app.signIn('alex');
+    stop = rememberPosts();
+    phone.app.copy = () => new Promise(() => {});
+    void phone.app.engine.post(phone.app.pick(undefined, made(clip.id)));
+    await pass(1);
+    expect([await postId(), isPosting(clip.id)]).toEqual([null, true]);
+    stop();
+    phone.app = restart(phone.app);
+    stop = rememberPosts();
+    const [{ id }] = phone.app.engine.getState().posts;
+    expect([await postId(), isPosting(clip.id)]).toEqual([null, true]);
+    phone.app.engine.discard(id);
+    expect([await postId(), isPosting(clip.id)]).toEqual([null, false]);
+  });
 });

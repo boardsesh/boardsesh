@@ -41,6 +41,16 @@ describe('parseVideoPosts', () => {
     expect(parse(failed, saved)).toEqual([failed, saved]);
   });
 
+  it('still knows which attempt it was made of, whatever else of that can not be read', () => {
+    const source = { item: 'a'.repeat(64), bytes: null, editedAt: null };
+    const known: VideoPost = { ...saved, attempt: { id: 'clip-1', source, isSendSeen: true } };
+    expect(parse(known)).toEqual([known]);
+    expect(parse({ ...saved, attempt: { id: 'clip-1', source: 7 } })).toEqual([
+      { ...saved, attempt: { id: 'clip-1' } },
+    ]);
+    expect(parse({ ...saved, attempt: 'clip-1' })).toEqual([saved]);
+  });
+
   it.each([
     ['nothing', null],
     ['an empty text', ''],

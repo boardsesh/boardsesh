@@ -52,8 +52,6 @@ export function importRunWords(t: TFunction<'video'>, { key, params = {} }: Word
       return t('bulk.run.checkingCount', { done, total });
     case 'bulk.run.working':
       return t('bulk.run.working');
-    case 'bulk.run.ready':
-      return t('bulk.run.ready', { count });
     case 'bulk.run.onClimbs':
       return t('bulk.run.onClimbs', { count });
     case 'bulk.run.needLookAlone':

@@ -1070,8 +1070,6 @@
       "checking": "Recherche de croix",
       "checkingCount": "Recherche de croix, {{done}} sur {{total}}",
       "working": "Traitement de tes vidéos",
-      "ready_one": "{{count}} vidéo prête",
-      "ready_other": "{{count}} vidéos prêtes",
       "onClimbs_one": "{{count}} vidéo est sur tes blocs",
       "onClimbs_other": "{{count}} vidéos sont sur tes blocs",
       "needLookAlone_one": "{{count}} vidéo à regarder",

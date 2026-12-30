@@ -147,13 +147,13 @@ describe('archive account and cloud lifetimes', () => {
         steps.push('close');
       },
     }));
-    const others = 'DELETE FROM import_runs WHERE login IS NOT ?';
+    const others = ['DELETE FROM import_runs WHERE login IS NOT ?', 'DELETE FROM import_filings WHERE filedAt<?'];
     // With what was found about the videos, both as the last work of the archive.
     const dropped = ['DELETE FROM review_endings', 'DELETE FROM import_runs'];
     const screen = render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     screen.unmount();
-    await waitFor(() => expect(steps).toEqual([others, 'close']));
+    await waitFor(() => expect(steps).toEqual([...others, 'close']));
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     const mark = loginMark.make();
@@ -163,7 +163,7 @@ describe('archive account and cloud lifetimes', () => {
       // At once, whatever becomes of the archive.
       expect(loginMark.current()).toBeNull();
     });
-    await waitFor(() => expect(steps).toEqual([others, 'close', others, ...dropped, 'close', others]));
+    await waitFor(() => expect(steps).toEqual([...others, 'close', ...others, ...dropped, 'close', ...others]));
     expect(loginMark.make()).not.toBe(mark);
   });
 

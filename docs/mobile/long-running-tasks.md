@@ -301,11 +301,12 @@ know is shown as work, with no count.
 `open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
 `step` when the review is open already. The review of today doesn't read it.
 
-The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
-"12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your climbs".
+A run that is done stays done. Videos that it filed in Low Power Mode are read later without a row, a card or a message,
+also after a restart, and a row that was cleared doesn't come back.
 
 A row that needs a look counts down as they file those videos in the review, and is done after the last one
-(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
+(`catchUp` in `auto-file.ts`, with `need-look-watch.ts`). Ready never counts a repeat, which was here before.
 
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
 number only, so one video ready has keys of its own (`oneReady…`).

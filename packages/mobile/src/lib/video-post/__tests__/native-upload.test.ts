@@ -82,6 +82,21 @@ describe('a video the native side sends', () => {
   });
 });
 
+it('is known by its attempt from the first moment until that is linked, also after a restart', async () => {
+  const { app } = phoneWith();
+  const attempt = { id: 'saved', isSendSeen: true as const };
+  const posting = app.engine.post({ ...app.pick(30 * MB), attempt });
+  // Its copy isn't made yet.
+  expect(app.engine.getState().posts).toMatchObject([{ stage: { kind: 'copying' }, attempt }]);
+  const id = await posting;
+  await settle();
+  const again = restart(app);
+  await settle();
+  expect(again.engine.getState().posts).toMatchObject([{ id, attempt }]);
+  again.engine.linked(id);
+  expect(again.engine.getState().posts[0].attempt).toBeUndefined();
+});
+
 describe('several videos', () => {
   it('are all handed over at once, and finish with the app closed', async () => {
     const { app, uploader, server } = phoneWith();

@@ -20,6 +20,7 @@ const NOTHING_LEFT: readonly Leftover[] = [];
 
 export const videoPosts: VideoPosts = {
   add() {},
+  isPosting: () => false,
   leftovers: () => NOTHING_LEFT,
   resume() {},
   giveUp() {},
@@ -28,6 +29,7 @@ export const videoPosts: VideoPosts = {
   tryAgain: (id) => id,
   discard() {},
   chooseData() {},
+  linked() {},
   getState: () => state,
   subscribe: () => () => {},
 };

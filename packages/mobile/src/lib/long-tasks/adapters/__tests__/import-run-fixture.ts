@@ -1,5 +1,11 @@
+import { noContext } from '../../../attempts/import-pipeline/judge';
+import {
+  nothingFiled,
+  type ImportRun,
+  type RunVideo,
+  type RunVideoState,
+} from '../../../attempts/import-pipeline/state';
 import type { ScanRunStatus } from '../../../attempts/ending-scan-engine';
-import type { ImportRun, RunVideo, RunVideoState } from '../../../attempts/import-pipeline/state';
 import { NOW } from '../../__tests__/task-fixture';
 import type { RunSurroundings } from '../import-run-record';
 
@@ -19,6 +25,7 @@ export const videos = (count: number, state: RunVideoState, over?: Partial<RunVi
 
 const none = { done: 0, total: 0 };
 export const runOf = (over: Partial<ImportRun> = {}): ImportRun => ({
+  filing: { ...nothingFiled, needsLook: over.match?.needLook.size ?? 0 },
   id: 'one',
   startedAt: NOW - 60_000,
   phase: 'copying',
@@ -43,18 +50,19 @@ export const matched = (needLook: number): ImportRun['match'] => ({
   logs: new Map(),
   sends: [],
   outcomes: new Map(),
+  context: noContext,
   isLogbookKnown: true,
   sure: new Set(),
   needLook: new Set(videos(needLook, 'landed').map(({ clipId }) => clipId!)),
 });
 
-/** What the pipeline will do once it checks how videos end: this version of its types has no such phase yet. */
 export const checkingRun = (done: number, total: number): ImportRun =>
-  ({
-    ...runOf({ videos: videos(12, 'landed'), match: matched(0) }),
+  runOf({
+    videos: videos(12, 'landed'),
+    match: matched(0),
     phase: 'checking',
     progress: { ...runOf().progress, checking: { done, total } },
-  }) as unknown as ImportRun;
+  });
 
 export const PHASES = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching'];
 export const around = (over: Partial<RunSurroundings> = {}): RunSurroundings => ({
