@@ -224,8 +224,8 @@ describe('HomeSettingsScreen', () => {
     homeSectionsStore.move('playlists', -1);
     render(createElement(HomeSettingsScreen));
     expect(hostedRow().fullBleed).toBe(true);
-    // A first guess until the list reports what it drew: eleven rows at the default text size.
-    expect(hostedRow().height).toBe(11 * 68);
+    // A first guess until the list reports what it drew: twelve rows at the default text size.
+    expect(hostedRow().height).toBe(12 * 68);
     const { container } = renderHostedRows();
     expect(switchLabels(container)).toEqual([
       `${SECTION_KEY}.rings`,
@@ -254,7 +254,7 @@ describe('HomeSettingsScreen', () => {
       throw new Error('hosted rows report no layout');
     }
     act(() => reportLayout({ nativeEvent: { layout: { width: 0, height: 0 } } }));
-    expect(hostedRow().height).toBe(11 * 68);
+    expect(hostedRow().height).toBe(12 * 68);
     act(() => reportLayout({ nativeEvent: { layout: { width: 343, height: 321.4 } } }));
     expect(hostedRow().height).toBe(322);
   });
@@ -326,6 +326,7 @@ describe('HomeSettingsScreen', () => {
       [true, true],
       [true, true],
       [true, true],
+      [true, true],
       [true, false],
     ]);
     expect(toggle('feed').actions).toBeUndefined();
@@ -334,7 +335,7 @@ describe('HomeSettingsScreen', () => {
     expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'projects' }]);
     expect(settings.values.get('homeSectionsV2')).toMatchObject({ order: homeSectionsStore.getLayout().order });
     expect(announce.announceQueued).toHaveBeenCalledWith(
-      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.projects`, position: 6, count: 11 })}`,
+      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.projects`, position: 7, count: 12 })}`,
     );
     expect(sectionRows().map((row) => row.key)).toEqual([
       'rings',

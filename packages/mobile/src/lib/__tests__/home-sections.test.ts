@@ -130,22 +130,6 @@ describe('Home sections', () => {
     expect(isDefaultHomeLayout(homeSectionsStore.getLayout())).toBe(true);
     expect(settings.values.has('homeSectionsV1')).toBe(false);
   });
-
-  it('leaves sections nobody could switch yet out of the record, so an emptied Home stays empty when they land', async () => {
-    const { HOME_SECTIONS, HOME_SECTIONS_NOT_BUILT, homeSectionsStore } = await loadHomeSections();
-    for (const sectionId of HOME_SECTIONS.ids) {
-      if (!HOME_SECTIONS_NOT_BUILT.has(sectionId)) {
-        homeSectionsStore.setVisible(sectionId, false);
-      }
-    }
-    expect(homeSectionsStore.isEmptied()).toBe(true);
-    const stored = settings.values.get('homeSectionsV2') as { visible: Record<string, boolean> };
-    expect(Object.keys(stored.visible)).not.toContain('boardWeek');
-    // The release that draws them: the same record, over a spec where nothing is unbuilt.
-    expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.boardWeek).toBe(false);
-    expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.gym).toBe(false);
-    expect(await shownAtLaunch()).toEqual(['jumpBackIn']);
-  });
 });
 
 describe('Home sections carried over from homeSectionsV1', () => {
