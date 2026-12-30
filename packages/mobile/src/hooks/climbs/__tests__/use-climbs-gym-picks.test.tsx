@@ -94,7 +94,7 @@ describe('useClimbsGymPicks', () => {
     expect(result.current.visible).toBe(true);
     expect(result.current.gymName).toBe('Toolbox');
     expect(result.current.picks.map((entry) => entry.playlist.uuid)).toEqual(['t1', 'k1']);
-    expect(state.useGymPicks).toHaveBeenCalledWith('gym-1', { enabled: true, viewerId: 'user-1' });
+    expect(state.useGymPicks).toHaveBeenCalledWith('gym-1', { enabled: true, viewerId: 'user-1', forHome: false });
   });
 
   it("opens a pick through the shared hook as the Climbs surface, with the card's place", () => {
@@ -113,6 +113,24 @@ describe('useClimbsGymPicks', () => {
       pathname: '/gyms/[gym]',
       params: { gym: 'gym-1', returnTo: '/(tabs)/climbs' },
     });
+  });
+
+  it('shows them to everyone on Home, whatever they hid on Climbs, and comes back there', () => {
+    state.picks = [pick('tb2', 't1')];
+    state.dismissed = true;
+    const home = { surface: 'home', returnTo: '/(tabs)/home' } as const;
+    const { result } = renderHook(() => useClimbsGymPicks(tb2, home));
+    expect(result.current.visible).toBe(true);
+    expect(state.useGymPicks).toHaveBeenCalledWith('gym-1', { enabled: true, viewerId: 'user-1', forHome: true });
+    expect(state.useOpenGymPick).toHaveBeenCalledWith({ surface: 'home', stack: 'root' });
+    act(() => result.current.onOpenGym?.());
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: '/gyms/[gym]',
+      params: { gym: 'gym-1', returnTo: '/(tabs)/home' },
+    });
+    const { result: hidden } = renderHook(() => useClimbsGymPicks(tb2, { ...home, enabled: false }));
+    expect(hidden.current.visible).toBe(false);
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: 'user-1', forHome: true });
   });
 
   it('offers no gym link for an unlisted gym or a board with no gym name', () => {
@@ -138,16 +156,16 @@ describe('useClimbsGymPicks', () => {
     state.dismissed = false;
     const own = { ...tb2, gymUuid: null, gymName: null } as UserBoard;
     expect(renderHook(() => useClimbsGymPicks(own)).result.current.visible).toBe(false);
-    expect(state.useGymPicks).toHaveBeenLastCalledWith(null, { enabled: true, viewerId: 'user-1' });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith(null, { enabled: true, viewerId: 'user-1', forHome: false });
   });
 
   it("waits for a signed-in climber's id before reading, and reads signed out as nobody", () => {
     state.viewerUserId = null;
     renderHook(() => useClimbsGymPicks(tb2));
-    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: null });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: null, forHome: false });
     state.isAuthenticated = false;
     renderHook(() => useClimbsGymPicks(tb2));
-    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: true, viewerId: null });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: true, viewerId: null, forHome: false });
   });
 
   it('is pending while the first read is out or the viewer is unknown, then not once it answers or fails', () => {
@@ -174,13 +192,13 @@ describe('useClimbsGymPicks', () => {
     state.offline = true;
     const { result } = renderHook(() => useClimbsGymPicks(tb2));
     expect(result.current).toMatchObject({ visible: false, pending: false });
-    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: null });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: null, forHome: false });
   });
 
   it('does not read for a shelf this climber hid', () => {
     state.dismissed = true;
     const { result } = renderHook(() => useClimbsGymPicks(tb2));
-    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: 'user-1' });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: 'user-1', forHome: false });
     expect(result.current.pending).toBe(false);
   });
 });

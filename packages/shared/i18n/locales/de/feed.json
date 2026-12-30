@@ -156,6 +156,22 @@
           "unknownClimb": "Unbekannter Boulder",
           "openClimb": "{{climb}} öffnen",
           "watchAll": "Alle ansehen"
+        },
+        "gym": {
+          "title": "Bei {{gym}}",
+          "picks": "Auswahl der Halle",
+          "seeComp": "Wettkampf ansehen",
+          "seeCompNamed": "Wettkampf ansehen: {{comp}}",
+          "today": {
+            "title": "Heute hier geklettert",
+            "climbers_one": "{{count}} Person",
+            "climbers_other": "{{count}} Personen",
+            "two": "{{first}} und {{second}}",
+            "oneAndOthers_one": "{{first}} und {{count}} weitere Person",
+            "oneAndOthers_other": "{{first}} und {{count}} weitere",
+            "twoAndOthers_one": "{{first}}, {{second}} und {{count}} weitere Person",
+            "twoAndOthers_other": "{{first}}, {{second}} und {{count}} weitere"
+          }
         }
       },
       "rings": {

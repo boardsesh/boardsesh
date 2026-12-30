@@ -5,7 +5,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { addBoardRoute } from '../board-discovery/add-board-route';
 import { trackBoardKindChosen, trackBoardPickerAddSelected } from '../../lib/boards/board-picker-add-analytics';
 import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
-import { gymAnalyticsHref, gymPicksHref } from './gym-page-route';
+import { gymAnalyticsHref, gymNoticeHref, gymPicksHref } from './gym-page-route';
 import {
   gymEmailUrl,
   gymPhoneUrl,
@@ -87,6 +87,10 @@ export function useGymPageActions({
           case 'picks':
             hapticSelection();
             router.push(gymPicksHref(gym.uuid, stack));
+            return;
+          case 'notice':
+            hapticSelection();
+            router.push(gymNoticeHref(gym.uuid, stack));
             return;
           case 'editDetails':
             editGym();

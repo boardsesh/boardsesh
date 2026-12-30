@@ -56,12 +56,12 @@ The climber shows or hides each section and orders all but the feed, which stays
 | `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
-| `boardWeek` | This week on your board | Trending and New climbs on your board, with why each is there (`HomeBoardWeekSection`); see below | shown |
-| `gym` | At your gym | Not built yet | shown |
+| `boardWeek` | This week on your board | Not built yet | shown |
+| `gym` | At your gym | What goes on at the gym of the board you're on (`HomeGymSection`); see below | shown |
 | `projects` | Your projects | Climbs with logged attempts and no send (`HomeProjectsSection`) | shown |
 | `climbLater` | Climb later | The three climbs saved last that the climber has not sent (`HomeClimbLaterSection`); see below | shown |
 | `newBenchmarks` | New benchmarks | New benchmarks that fit the climber's boards, their grade first (`HomeNewBenchmarksSection`); see below | shown |
-| `playlists` | At your level | At your level, Hidden gems and New (smart lists, with counts), then All playlists on Discover | shown |
+| `playlists` | At your level | At your level, Hidden gems and Fresh (smart lists, with counts), then All playlists on Discover | shown |
 | `session` | Session | The last workout this phone ran, or the running session's timer and Open session (`HomeSessionSection`). No Start button, as Jump back in has it; nothing is drawn without a workout or a session | hidden |
 | `feed` | Feed | Crew feed (My crew) or the board's recent sessions (gym scope); locked last | shown |
 
@@ -141,19 +141,6 @@ After a start the card waits until it is known whether the last launch left an i
 
 Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
-### This week on your board
-
-`HomeBoardWeekSection` (#8257), right after This week, titled with the home board's type ("This week on your Kilter"). The lists are the server's ([trending](../../data/trending.md#the-lists)).
-
-- One request, `weekOnBoard`, with the board's uuid, size and angle, three climbs a list. It is never part of a batch, so a server that does not know it costs Home only this section.
-- Nothing is asked for while the section is hidden, signed out, with no board, while the board is worked out or can't be read, or on a spray wall. Nothing is drawn while it loads, when the request fails, or with both lists empty. One empty list leaves the other. Trending is empty on every board until the nightly job is on.
-- Each row is the climb's art on the home board, its name, a tag (Your project, In your range, A step up, At your best), then the grade and why it is there: climbers (our logs) or ascents (every app), as `countKind` says. Trending counts over the list's 7 or 28 days and gives the usual; New counts everything since the climb was set. Up to three followed climbers are named.
-- The grade is the one at the climb's most climbed angle, and says so when that is not the board's angle. A tap opens the climb in the play drawer on the home board at its angle.
-- **See all** pushes the Discover smart list (`RECOMMENDED_TRENDING`, `RECOMMENDED_FRESH`) `withAnchor`, with `boardUuid`, `sizeId` and `angle`, so it is the same board's list.
-- Pull to refresh asks again, and so does a logged send, which takes its climb off.
-
-Taps send `Home Section Tapped` with `section: 'boardWeek'`, `target: 'trendingClimb' | 'newClimb' | 'trendingAll' | 'newAll'`.
-
 ### Climb later
 
 `HomeClimbLaterSection` (#6002), on by default right after Back to your projects: the three climbs saved last that are not sent yet, on any board. What the list holds and what counts as sent is in [Climb later](../../product/climb-later.md).
@@ -168,6 +155,19 @@ Taps send `Home Section Tapped` with `section: 'boardWeek'`, `target: 'trendingC
 - While Back to your projects is on Home, the section waits for the logbook read, so no climb shows here and then moves up. It goes ahead when that read fails or the logbook on the phone is not complete.
 - A Home stored before this section existed gets it switched on, unless the climber had switched everything off (see Everything off above).
 - With no signal, a climb this phone has no copy of is left out and an older save takes the row. When it has none of them, the section is its title and See all: the list then says the climbs are not on this phone.
+
+### At your gym
+
+`HomeGymSection` (`src/components/home/gym/`), on by default. It is about the gym of the board on Jump back in's card (`useHomeBoard`, then `boardGymLink`), so its title, "At {gym}", changes with that board. **See gym** opens the gym page, which comes back to Home. Top to bottom, each part only when it has something:
+
+- **The gym's notice** (`GymNoticeCard`, [gym notices](../../product/gym-notices.md)): the words, "From the gym" and how long ago, never who wrote it. Its ⋯ reports it, or removes it for whoever may. A reported one goes at once.
+- **Gym picks** (`GymPicksShelf`): for regulars too, unlike "New here?" on Climbs, so the ✕ on Climbs doesn't hide it here ([gym picks](../../product/gym-picks.md#home-shows-them-to-everyone)). With no notice above it, the shelf has the section's title and "Gym picks" is the line under it.
+- **Climbed here today** (`gymToday`): up to five faces, two names and how many others, over the last 24 hours. A climber the server doesn't name is in the count and nowhere else. A tap opens the gym page.
+- **The next comp on this board**, or the one that is on (`boardUpcomingComp`, the read Climbs shares), while `gym-comps` is on. **See the comp** opens it.
+
+The section is only for a real gym. A home wall with a typed location has a gym on the server too (`createBoard` makes a private one), and the climber's boards don't say so. So the section first asks for the gym (`GetGym`, the gym page's own read and cache) and goes on only when `isGymForHome` says yes: listed, and public or run by somebody else than the board's owner, the server's `homeWallCondition`. No answer means no section.
+
+Each part is one request, kept for 5 minutes (the comp for one), and one that fails leaves the others. The section waits for all of them and then draws once, so the feed under it moves once. Pull to refresh asks again for the gym and every part (`refreshHomeGym`). A home wall without a gym, a board still loading or unreadable, signed out and no signal: nothing is drawn and nothing is asked. A home wall with a typed location and a gym that took itself off the map: nothing is drawn, and only the gym is asked for. A gym with nothing going on draws nothing either; "Find a gym near you" is not repeated here.
 
 ### New benchmarks
 
@@ -186,7 +186,7 @@ Rules that hold in every layout:
 - Jump back in always offers Start, so the Session card doesn't.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed does. Without it, the chrome shows a plain "Home" title and the scope goes back to the crew. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects and the project tile's mark, `weekOnBoard` for This week on your board. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
+- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects and the project tile's mark. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 #### Quick tiles
@@ -245,7 +245,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
 | Your crew now | `followedLiveSessions` and `crewVideoRings`      | Nobody as live; the video rings already read this launch, else nothing                   |
 | New beta for your projects | `climbVideoCounts` (network) | Nothing drawn, no request |
-| This week on your board | `weekOnBoard` (network) | The last answer of this launch, else nothing drawn |
+| At your gym  | `gym`, then `gymNotice`, `gymPicks`, `gymToday`, `boardUpcomingComp` (network) | Nothing drawn, no request |
 | Fresh beta   | `recentBetaLinks` and `climbVideoFeed` (network) | A "No signal" or "Offline mode is on" row, no request; server trouble shows Retry        |
 | Feed         | `crewFeed` / `sessionGroupedFeed`                | The existing `OfflineState` placard                                                      |
 
@@ -257,6 +257,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
 - Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
+- At your gym → the gym page, a pick's list (pushed `withAnchor`, as Playlists is), or the comp. Reports `Home Section Tapped { section: 'gym', target }`: `gym` (See gym), `pick` (beside `Gym Pick Opened { surface: 'home' }`), `today`, `comp`, and from the notice's ⋯ `noticeReport` and `noticeRemove`
 - Crew rings → join preview (`source: 'home_rail'`), Record for the session this phone is in, or the video player. They report `Live Session Card Tapped { surface: 'home_rings' }` and `Home Section Tapped { section: 'rings', target: 'video' }`
 - N climbing here now (board card) → join preview of the biggest session. Reports `Live Session Card Tapped { surface: 'home_board_card' }`
 - Find climbers (empty crew feed) → `/users/search`

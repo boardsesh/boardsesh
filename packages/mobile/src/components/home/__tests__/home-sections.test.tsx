@@ -7,6 +7,7 @@ import type { HomeTopSectionId } from '../../../lib/home-sections';
 vi.mock('../HomeCrewRingsSection', () => ({
   HomeCrewRingsSection: () => createElement('p', { 'data-testid': 'crew' }, 'rings'),
 }));
+vi.mock('../gym/HomeGymSection', () => ({ HomeGymSection: () => null }));
 vi.mock('../FreshBetaGate', () => ({ FreshBetaGate: () => null }));
 vi.mock('../board-week/HomeBoardWeekSection', () => ({
   HomeBoardWeekSection: () => createElement('p', { 'data-testid': 'board-week' }),
@@ -84,11 +85,6 @@ it('mounts new beta for your projects only where it is on, and not before Home w
   renderSections(['week']);
   renderSections(['projectBeta'], false);
   expect(screen.queryByTestId('project-beta')).toBeNull();
-});
-
-it('draws nothing for the sections that are not built yet', () => {
-  const { container } = renderSections(['gym']);
-  expect(container.innerHTML).toBe('');
 });
 
 it('mounts the week on your board only where it is on, and not before Home was visited', () => {

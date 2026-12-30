@@ -96,6 +96,7 @@ export async function readNotice(
     createdAt: notice.createdAt.toISOString(),
     expiresAt: notice.expiresAt.toISOString(),
     postedByStaff: notice.postedByStaff,
+    viewerCanRemove: canEdit,
   };
 }
 

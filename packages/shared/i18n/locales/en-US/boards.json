@@ -1047,6 +1047,52 @@
       "openSettings": "Open Settings",
       "unavailableTitle": "Update Boardsesh to scan codes",
       "unavailableBody": "This version can't scan. Point your phone's own camera at the code instead."
+    },
+    "gymNotice": {
+      "fromGym": "From the gym · {{posted}}",
+      "options": "Options for this notice",
+      "report": {
+        "title": "Report notice",
+        "whoSees": "The Boardsesh team checks it. The gym won’t know it was you.",
+        "sent": "Thanks. You won’t see this notice again.",
+        "wasGone": "This notice is already gone."
+      },
+      "remove": {
+        "action": "Remove notice",
+        "title": "Remove this notice?",
+        "body": "Climbers at {{gym}} stop seeing it right away.",
+        "confirm": "Remove",
+        "failed": "Couldn’t remove the notice. Try again."
+      },
+      "post": {
+        "title": "Post a notice",
+        "submit": "Post",
+        "label": "Your notice",
+        "placeholder": "New set on the board this Friday, V2 to V8.",
+        "upNow": "Up now",
+        "posted": "Your notice is up.",
+        "rules": {
+          "where": "Climbers see it on Home and on your gym’s page.",
+          "one": "A gym has one notice. Posting takes the place of the one that’s up.",
+          "days": "It comes down by itself after 14 days.",
+          "limit": "Your gym can post 3 a day.",
+          "links": "No links or email addresses."
+        },
+        "closed": {
+          "title": "You can’t post a notice here",
+          "body": "Only the gym’s own staff can, at a gym they run on Boardsesh."
+        },
+        "trouble": {
+          "link": "Take out the link or email address, then post it again.",
+          "limit": "Your gym posted 3 notices in the last day. Try again tomorrow.",
+          "noStaff": "Only a gym that its own staff run on Boardsesh can post a notice.",
+          "notStaff": "Only the gym’s own staff can post its notice.",
+          "off": "Notices are switched off right now. Try again later.",
+          "refused": "That didn’t go up. Go back to your gym’s page and try again.",
+          "failed": "We couldn’t tell if that went up. Check your gym’s page, then try again.",
+          "offline": "You’re offline. Post it when you have signal."
+        }
+      }
     }
   },
   "boardEntity": {

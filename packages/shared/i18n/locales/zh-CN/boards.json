@@ -1198,6 +1198,52 @@
       "openSettings": "打开设置",
       "unavailableTitle": "更新 Boardsesh 后即可扫描",
       "unavailableBody": "当前版本无法扫描。请用手机自带的相机对准二维码。"
+    },
+    "gymNotice": {
+      "fromGym": "来自岩馆 · {{posted}}",
+      "options": "此公告的选项",
+      "report": {
+        "title": "举报公告",
+        "whoSees": "Boardsesh 团队会审核。岩馆不会知道是你举报的。",
+        "sent": "谢谢。你不会再看到这条公告。",
+        "wasGone": "这条公告已经不在了。"
+      },
+      "remove": {
+        "action": "移除公告",
+        "title": "移除这条公告？",
+        "body": "{{gym}} 的岩友会立即看不到它。",
+        "confirm": "移除",
+        "failed": "无法移除公告，请重试。"
+      },
+      "post": {
+        "title": "发布公告",
+        "submit": "发布",
+        "label": "你的公告",
+        "placeholder": "本周五训练板换新线，V2 到 V8。",
+        "upNow": "当前公告",
+        "posted": "你的公告已发布。",
+        "rules": {
+          "where": "岩友会在首页和岩馆页面上看到它。",
+          "one": "每家岩馆只有一条公告。发布新的会替换当前的。",
+          "days": "14 天后会自动消失。",
+          "limit": "你的岩馆每天可以发布 3 条。",
+          "links": "不能包含链接或邮箱地址。"
+        },
+        "closed": {
+          "title": "你不能在这里发布公告",
+          "body": "只有在 Boardsesh 上管理该岩馆的工作人员才能发布。"
+        },
+        "trouble": {
+          "link": "请去掉链接或邮箱地址，再重新发布。",
+          "limit": "你的岩馆在过去一天内已发布 3 条公告。请明天再试。",
+          "noStaff": "只有由自己的工作人员在 Boardsesh 上管理的岩馆才能发布公告。",
+          "notStaff": "只有岩馆的工作人员才能发布公告。",
+          "off": "公告功能目前已关闭。请稍后再试。",
+          "refused": "公告未能发布。请返回岩馆页面再试一次。",
+          "failed": "我们无法确认公告是否已发布。请先查看岩馆页面，再重试。",
+          "offline": "你已离线。有信号后再发布吧。"
+        }
+      }
     }
   },
   "boardEntity": {

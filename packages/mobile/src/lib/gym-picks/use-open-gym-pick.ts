@@ -41,11 +41,14 @@ export function useOpenGymPick({ surface, stack }: UseOpenGymPickOptions) {
       const href = gymPickPlaylistHref(playlistUuid);
       if (navigation === 'dismissTo') {
         router.dismissTo(href);
+      } else if (surface === 'home') {
+        // A Discover tab never opened this launch would hold only the list, and Back would leave its main page out.
+        router.push(href, { withAnchor: true });
       } else {
         router.push(href);
       }
     },
-    [router, navigation],
+    [router, navigation, surface],
   );
 
   // The bind leaves through `navigate`, which it calls only once the board is

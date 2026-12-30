@@ -115,6 +115,7 @@ describe('root modal routes and the launch update gate', () => {
       'moderation/climber/[userId]',
       'moderation/climbers',
       'moderation/comments',
+      'moderation/gym-notices',
       'moderation/gym/[gym]',
       'moderation/links',
       'moderation/session/[sessionId]',

@@ -164,6 +164,12 @@ vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
 vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
 }));
+vi.mock('../../../components/home/gym/HomeGymSection', () => ({
+  HomeGymSection: () => createElement('div', { 'data-testid': 'section-gym' }),
+}));
+vi.mock('../../../components/home/gym/refresh-home-gym', () => ({
+  refreshHomeGym: () => refresh.invalidateQueries({ queryKey: ['homeGym'] }),
+}));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
 }));
@@ -277,6 +283,7 @@ function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visibl
     newBenchmarks: false,
     boardWeek: false,
     rings: false,
+    gym: false,
     feed: false,
   };
   homeSectionsStore.apply({

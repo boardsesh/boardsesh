@@ -1,5 +1,5 @@
-// "New here?" on Climbs (epic #8915): the bound board's gym's picks, the read,
-// the dismissal shared with the gym page, and every tap.
+// The picks of a board's gym (epic #8915): "New here?" on Climbs and the picks in
+// Home's gym section. The read, the dismissal shared with the gym page, and every tap.
 
 import { useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
@@ -38,13 +38,32 @@ export type ClimbsGymPicks = {
   onDismiss: () => void;
 };
 
-export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGymPicks {
+export type GymPicksPlace = {
+  surface: 'climbs' | 'home';
+  /** Where a board picked on the gym page comes back to. */
+  returnTo: '/(tabs)/climbs' | '/(tabs)/home';
+  /** False asks for nothing. */
+  enabled?: boolean;
+};
+
+const ON_CLIMBS: GymPicksPlace = { surface: 'climbs', returnTo: '/(tabs)/climbs' };
+
+/**
+ * On Climbs the picks are for climbers new to the gym, until they hide them. On Home they are for everyone and the
+ * ✕ of "New here?" doesn't count: a climber hid that as "I'm not new here", and a regular has no way to undo it.
+ */
+export function useClimbsGymPicks(
+  board: UserBoard | null | undefined,
+  { surface, returnTo, enabled: isAsked = true }: GymPicksPlace = ON_CLIMBS,
+): ClimbsGymPicks {
+  const forHome = surface === 'home';
   const { t } = useTranslation('boards');
   const router = useRouter();
   const { showToast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const viewerUserId = useViewerUserId();
-  const enabled = useGymPicksEnabled();
+  const isSwitchedOn = useGymPicksEnabled();
+  const enabled = isSwitchedOn && isAsked;
   const gymUuid = board?.gymUuid ?? null;
   const boardUuid = board?.uuid ?? null;
   // The gym page's key and rule (`isGymViewerResolved`): one read serves both,
@@ -52,7 +71,8 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   const viewerId = isAuthenticated ? (viewerUserId ?? undefined) : undefined;
   const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
   const isOffline = useIsOffline();
-  const { dismissed, dismiss } = useGymPicksDismissed(gymUuid);
+  const { dismissed: isNewHereHidden, dismiss } = useGymPicksDismissed(gymUuid);
+  const dismissed = isNewHereHidden && !forHome;
   // A hidden shelf draws nothing here, so Climbs does not read for it.
   const {
     picks: gymPicks,
@@ -61,6 +81,7 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   } = useGymPicks(gymUuid, {
     enabled: enabled && identityResolved && !dismissed,
     viewerId: viewerId ?? null,
+    forHome,
   });
 
   const picks = useMemo(() => climbsGymPicks(gymPicks, boardUuid), [gymPicks, boardUuid]);
@@ -76,7 +97,7 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
     reading: (!identityResolved && !isOffline) || isFirstReadInFlight,
   });
 
-  const openPick = useOpenGymPick({ surface: 'climbs', stack: 'root' });
+  const openPick = useOpenGymPick({ surface, stack: 'root' });
   const onOpenPick = useCallback(
     (pick: GymPickRow, position: number) => openPick({ board: pick.board, playlistUuid: pick.playlist.uuid }, position),
     [openPick],
@@ -88,14 +109,14 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   }, [dismiss, showToast, t]);
 
   const gymName = board?.gymName?.trim() || null;
-  // Climbs is a tab on the root stack; a board picked on the gym page comes back here.
+  // Both are tabs on the root stack; a board picked on the gym page comes back here.
   const linkedGymUuid = boardGymLink(board)?.gymUuid ?? null;
   const openGym = useCallback(() => {
     if (linkedGymUuid) {
       hapticSelection();
-      router.push(gymPageHref(linkedGymUuid, 'root', '/(tabs)/climbs'));
+      router.push(gymPageHref(linkedGymUuid, 'root', returnTo));
     }
-  }, [linkedGymUuid, router]);
+  }, [linkedGymUuid, returnTo, router]);
   const onOpenGym = linkedGymUuid ? openGym : null;
   return useMemo(
     () => ({ visible, pending, picks, gymName, onOpenGym, onOpenPick, onDismiss }),

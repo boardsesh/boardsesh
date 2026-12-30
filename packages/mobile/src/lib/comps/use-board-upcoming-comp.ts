@@ -11,8 +11,9 @@ import { getHttpClient } from '../graphql/client';
 /** The server caches the answer for 5 minutes per board and drops it on every comp write; a minute here is enough. */
 const BOARD_UPCOMING_COMP_STALE_TIME_MS = 60 * 1000;
 
+export const BOARD_UPCOMING_COMP_QUERY_KEY = ['boardUpcomingComp'] as const;
 export const boardUpcomingCompQueryKey = (boardUuid: string | null | undefined) =>
-  ['boardUpcomingComp', boardUuid ?? null] as const;
+  [...BOARD_UPCOMING_COMP_QUERY_KEY, boardUuid ?? null] as const;
 
 export async function fetchBoardUpcomingComp(boardUuid: string): Promise<BoardUpcomingComp | null> {
   const variables: GetBoardUpcomingCompQueryVariables = { boardUuid };
