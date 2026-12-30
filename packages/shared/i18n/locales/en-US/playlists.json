@@ -246,7 +246,7 @@
       },
       "fresh": {
         "title": "Fresh",
-        "description": "New climbs for your board that you haven't logged yet."
+        "description": "New climbs for your board that you haven't sent yet."
       },
       "notFound": {
         "title": "Smart playlist not found",

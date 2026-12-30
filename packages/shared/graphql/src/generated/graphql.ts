@@ -17764,7 +17764,7 @@ export type SmartPlaylistResult = {
   __typename?: 'SmartPlaylistResult';
   /** Page of climbs with full data */
   climbs: Array<Climb>;
-  /** Whether more pages are available */
+  /** Whether more pages are available. Read this, not totalCount, to know when to stop. */
   hasMore: Scalars['Boolean']['output'];
   /** Playlist metadata */
   meta: SmartPlaylistMeta;
@@ -17772,7 +17772,7 @@ export type SmartPlaylistResult = {
   reasons?: Maybe<Array<WeekOnBoardReason>>;
   /** RECOMMENDED_TRENDING and RECOMMENDED_FRESH: how far the list had to look. Null on every other list. */
   step?: Maybe<WeekOnBoardStep>;
-  /** Total number of climbs. Under a view, the climbs that match its filters. */
+  /** Total number of climbs. Under a view, the climbs that match its filters. For a RECOMMENDED_ list this can be more than the pages hold: they stop once 500 climbs are passed. */
   totalCount: Scalars['Int']['output'];
   /** Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages). */
   unfilteredCount?: Maybe<Scalars['Int']['output']>;
@@ -20082,7 +20082,7 @@ export type WeekOnBoardList = {
   grades?: Maybe<WeekOnBoardGrades>;
   /** Null when no step found 3 climbs, or when the board has no counts yet. climbs is empty then. */
   step?: Maybe<WeekOnBoardStep>;
-  /** Climbs on the full list, not capped. New can count a climb hidden in the last hour until its page is read. */
+  /** All climbs on the list. The playlist pages through the first 500 or so of them. New can count a climb hidden in the last hour until its page is read. */
   totalCount: Scalars['Int']['output'];
 };
 

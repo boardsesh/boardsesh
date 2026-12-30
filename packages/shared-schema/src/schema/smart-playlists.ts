@@ -72,11 +72,11 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     meta: SmartPlaylistMeta!
     "Page of climbs with full data"
     climbs: [Climb!]!
-    "Total number of climbs. Under a view, the climbs that match its filters."
+    "Total number of climbs. Under a view, the climbs that match its filters. For a RECOMMENDED_ list this can be more than the pages hold: they stop once 500 climbs are passed."
     totalCount: Int!
     "Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages)."
     unfilteredCount: Int
-    "Whether more pages are available"
+    "Whether more pages are available. Read this, not totalCount, to know when to stop."
     hasMore: Boolean!
     "RECOMMENDED_TRENDING and RECOMMENDED_FRESH: how far the list had to look. Null on every other list."
     step: WeekOnBoardStep
