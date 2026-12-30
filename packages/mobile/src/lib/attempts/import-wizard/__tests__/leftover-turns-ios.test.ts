@@ -23,7 +23,13 @@ vi.mock('expo-battery', () => ({
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('../../can-split', () => ({ canSplit: () => true }));
 vi.mock('../../ending-scan-engine', () => ({ endingScan: { state: () => app.scan, subscribe } }));
-vi.mock('../../import-pipeline/pipeline', () => ({ importPipeline: { snapshot: () => app.run, subscribe } }));
+vi.mock('../../import-pipeline/pipeline', () => ({
+  importPipeline: {
+    snapshot: () => app.run,
+    stoppedRun: () => (app.run?.phase === 'stopped' ? app.run.id : null),
+    subscribe,
+  },
+}));
 vi.mock('../../read-ending', () => ({ readTurns: app.read }));
 
 import type { Archive } from '../../archive';
@@ -56,7 +62,7 @@ it.each([
   ['that check is paused', { scan: { isRunning: false, run: { status: 'running', isPaused: true } } }],
   ['an import brings videos in', { run: { id: 'run', phase: 'copying' } }],
   ['an import looks at how its videos end', { run: { id: 'run', phase: 'checking' } }],
-  ['an import was stopped, also before a restart', { run: { id: 'run', phase: 'stopped' } }],
+  ['an import was stopped', { run: { id: 'run', phase: 'stopped' } }],
 ])('reads nothing while %s, and goes on after it', async (_, state) => {
   Object.assign(app, state);
   const hide = await openCheck();

@@ -20,8 +20,11 @@ export type LeftoverPorts = {
   subscribeLowPower: Listen;
   /** Another check reads videos, or the climber stopped or paused one. Then this one waits for it. */
   isBusy: () => boolean;
-  /** The import that the climber stopped, also before a restart. Nothing is read after a Stop until they ask for it. */
-  stoppedRun: () => string | null;
+  /**
+   * The last import, when the climber stopped it, also before a restart. Nothing is read after a Stop until they ask for
+   * it. Undefined while that is not known yet, and then nothing is read either.
+   */
+  stoppedRun: () => string | null | undefined;
   /** Tells of both. */
   subscribeBusy: Listen;
 };
@@ -29,8 +32,8 @@ const NONE: Found = new Map();
 
 /**
  * Looks for several tries in the long videos that no import is at work on: they waited since an earlier one, or it was
- * stopped and the climber asked for a check after that. It is the look of an import (`turn-check.ts`), one video at a time, and only reads while the questions
- * are on screen. What was found is kept until the app closes.
+ * stopped and the climber asked for a check after that. It is the look of an import (`turn-check.ts`), one video at a
+ * time, and only reads while the questions are on screen. What was found is kept until the app closes.
  */
 export function createLeftoverTurns(ports: LeftoverPorts) {
   const listeners = new Set<() => void>();
@@ -38,11 +41,15 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   let current: { archive: Archive; check: TurnCheck } | null = null;
   /** The screens that ask about these videos. */
   let shown = 0;
-  /** The stopped import whose Stop they lifted by asking. */
-  let askedAfter: string | null = null;
+  /** They asked for a check after a Stop. It is over with the look that it was for. */
+  let lift: { run: string; leave: () => void } | null = null;
+  const endLift = () => {
+    lift?.leave();
+    lift = null;
+  };
   const isStopped = () => {
     const run = ports.stoppedRun();
-    return run !== null && run !== askedAfter;
+    return run === undefined || (run !== null && run !== lift?.run);
   };
   const canStart = () => shown > 0 && ports.isInFront() && !ports.isBusy() && !isStopped();
   const onRoom: Listen = (goOn) => {
@@ -63,7 +70,12 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   };
   const goOn = () => {
     if (shown > 0 && current?.check.hasLeft()) {
-      void current.check.follow();
+      const mine = lift;
+      void current.check.follow().then(() => {
+        if (mine && lift === mine) {
+          endLift();
+        }
+      });
     }
   };
   return {
@@ -84,21 +96,22 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
         leave();
         if (shown === 0) {
           current?.check.interrupt();
+          endLift();
         }
       };
     },
-    /** They asked for a check, so the Stop of the import before it no longer counts. */
+    /** They asked for a check, so a Stop of the import doesn't hold up the look that comes now. The one after it, it does. */
     ask: () => {
+      endLift();
       const run = ports.stoppedRun();
-      askedAfter = run;
-      if (run !== null) {
-        // Once it goes on, a new Stop counts again.
+      if (run) {
+        // Once the import goes on, a new Stop counts.
         const leave = ports.subscribeBusy(() => {
           if (ports.stoppedRun() !== run) {
-            askedAfter = askedAfter === run ? null : askedAfter;
-            leave();
+            endLift();
           }
         });
+        lift = { run, leave };
       }
       goOn();
       tell();
@@ -118,11 +131,6 @@ function isOtherCheckBusy() {
   return isRunning || run?.status === 'stopped' || run?.isPaused === true || (atWork !== null && isAtWork(atWork));
 }
 
-function stoppedRun() {
-  const run = importPipeline.snapshot();
-  return run?.phase === 'stopped' ? run.id : null;
-}
-
 /** Null where nothing can look for them: Android. */
 export const leftoverTurns =
   Platform.OS === 'ios'
@@ -139,7 +147,7 @@ export const leftoverTurns =
           return () => subscription.remove();
         },
         isBusy: isOtherCheckBusy,
-        stoppedRun,
+        stoppedRun: () => importPipeline.stoppedRun(),
         subscribeBusy: (listener) => {
           const leaves = [endingScan.subscribe(listener), importPipeline.subscribe(listener)];
           return () => leaves.forEach((leave) => leave());

@@ -20,7 +20,7 @@ const long = (id: string, minutes = 0) => film(id, minutes, { durationMs: 90_000
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 function aPhone() {
-  const now = { isInFront: true, isBusy: false, isLow: false, stopped: null as string | null };
+  const now = { isInFront: true, isBusy: false, isLow: false, stopped: null as string | null | undefined };
   const listeners = new Set<() => void>();
   const listen = (listener: () => void) => {
     listeners.add(listener);
@@ -57,7 +57,7 @@ function aPhone() {
     turns.bring(archive, clips);
     await settle();
   };
-  return { turns, looks, change, bring };
+  return { turns, looks, change, bring, listeners };
 }
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -121,13 +121,74 @@ it('reads nothing after a Stop of the import until they ask, and a new Stop coun
   turns.ask();
   await settle();
   expect(looks.map(({ id }) => id)).toEqual(['a']);
+  // The import goes on and is stopped again before the look is through.
   await change({ stopped: null });
   await change({ stopped: 'run' });
   await looks[0].answer(twoTries);
   expect(looks).toHaveLength(1);
-  // The import goes on, and is done.
+  // It goes on once more, and is done.
   await change({ stopped: null });
   expect(looks.map(({ id }) => id)).toEqual(['a', 'b']);
+});
+
+it('lifts a Stop only for the look that they asked for', async () => {
+  const { turns, looks, change, bring } = aPhone();
+  await change({ stopped: 'run' });
+  const hide = turns.show();
+  await bring(long('a'));
+  turns.ask();
+  await settle();
+  await looks[0].answer(twoTries);
+  await bring(long('a'), long('b', 2));
+  expect(looks.map(({ id }) => id)).toEqual(['a']);
+  turns.ask();
+  await settle();
+  expect(looks.map(({ id }) => id)).toEqual(['a', 'b']);
+  // They leave before it is through. The next visit doesn't go on by itself.
+  hide();
+  await looks[1].answer(twoTries);
+  turns.show();
+  await settle();
+  expect(looks).toHaveLength(2);
+});
+
+it('leaves nobody listening, however often they ask', async () => {
+  const { turns, looks, listeners, change, bring } = aPhone();
+  await change({ stopped: 'run' });
+  // From the last page, before the questions are there.
+  turns.ask();
+  const hide = turns.show();
+  await bring(long('a'));
+  const atRest = listeners.size;
+  for (let count = 0; count < 5; count += 1) {
+    turns.ask();
+  }
+  await settle();
+  expect([looks.length, listeners.size]).toEqual([1, atRest]);
+  await looks[0].answer(twoTries);
+  hide();
+  expect(listeners.size).toBe(0);
+});
+
+it('reads nothing until it is known whether the last import was stopped', async () => {
+  const { turns, looks, change, bring } = aPhone();
+  await change({ stopped: undefined });
+  turns.show();
+  await bring(long('a'));
+  expect(looks).toEqual([]);
+  await change({ stopped: null });
+  expect(looks).toHaveLength(1);
+});
+
+it('starts no read when they left while the phone said whether it saves power', async () => {
+  const { turns, looks } = aPhone();
+  turns.bring(archive, [long('a')]);
+  turns.show()();
+  await settle();
+  expect(looks).toEqual([]);
+  turns.show();
+  await settle();
+  expect(looks).toHaveLength(1);
 });
 
 it('is nothing on Android', () => {

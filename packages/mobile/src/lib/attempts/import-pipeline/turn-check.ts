@@ -147,7 +147,13 @@ export class TurnCheck {
       } else if (isPhoneNeeded()) {
         await this.until(subscribePhoneNeeded);
       } else {
-        return !(await this.app.isLowPower().catch(() => false)) && !this.over.signal.aborted;
+        if (await this.app.isLowPower().catch(() => false)) {
+          return false;
+        }
+        // They can have left while the phone answered, and there was no read to interrupt yet.
+        if (this.app.isInFront() && !isPhoneNeeded()) {
+          return !this.over.signal.aborted;
+        }
       }
     }
     return false;
