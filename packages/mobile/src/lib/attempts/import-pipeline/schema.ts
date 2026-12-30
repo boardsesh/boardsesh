@@ -26,6 +26,15 @@ const PASS = `CREATE TABLE IF NOT EXISTS import_run_pass (run TEXT PRIMARY KEY N
 CREATE TRIGGER IF NOT EXISTS forget_import_run_pass AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_pass WHERE run=OLD.id; END;`;
 
+/** The phone's names for the folders with the copies of the run, so that what is left of them can go. */
+const JOBS = `CREATE TABLE IF NOT EXISTS import_run_jobs (
+  run TEXT NOT NULL,
+  job TEXT NOT NULL,
+  PRIMARY KEY(run,job)
+);
+CREATE TRIGGER IF NOT EXISTS forget_import_run_jobs AFTER DELETE ON import_runs
+  BEGIN DELETE FROM import_run_jobs WHERE run=OLD.id; END;`;
+
 /** The climber stopped the check of the run's videos. Only a tap on the check takes that back. */
 const STOPPED = `CREATE TABLE IF NOT EXISTS import_run_stopped_checks (run TEXT PRIMARY KEY NOT NULL);
 CREATE TRIGGER IF NOT EXISTS forget_import_run_stopped_check AFTER DELETE ON import_runs
@@ -59,6 +68,7 @@ CREATE TABLE IF NOT EXISTS import_run_videos (
 );
 CREATE TRIGGER IF NOT EXISTS forget_import_run AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_videos WHERE run=OLD.id; END;
+${JOBS}
 ${FILED}
 ${PASS}
 ${STOPPED}`;

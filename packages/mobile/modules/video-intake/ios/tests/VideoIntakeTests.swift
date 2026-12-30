@@ -64,6 +64,29 @@ private final class SlowSource: @unchecked Sendable {
     }
 }
 
+/// Hands over what it is told to, like the phone's library.
+private final class Tap: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handlers: (moved: (Double) -> Void, piece: (Data) -> Void, ended: (Error?) -> Void)?
+    private var stops = 0
+    private let asked = DispatchSemaphore(value: 0)
+
+    func source() -> WrittenSource {
+        WrittenSource { file in
+            try file.open("mp4")
+            self.lock.withLock { self.handlers = (file.moved, file.add, file.end) }
+            file.onStop { self.lock.withLock { self.stops += 1 } }
+            self.asked.signal()
+        }
+    }
+
+    func waitUntilAsked() { precondition(asked.wait(timeout: .now() + 10) == .success, "never asked") }
+    func move(_ fraction: Double) { lock.withLock { handlers }?.moved(fraction) }
+    func give(_ text: String) { lock.withLock { handlers }?.piece(Data(text.utf8)) }
+    func end(_ error: Error? = nil) { lock.withLock { handlers }?.ended(error) }
+    var isStopped: Bool { lock.withLock { stops > 0 } }
+}
+
 @main
 enum VideoIntakeTests {
     private static let files = FileManager.default
@@ -119,57 +142,6 @@ enum VideoIntakeTests {
             }
         }
         precondition((3...4).contains(sent))
-    }
-
-    private static func errors() {
-        func classify(_ domain: String, _ code: Int, under cause: NSError? = nil) -> IntakeFailure {
-            let details = cause.map { [NSUnderlyingErrorKey: $0] } ?? [:]
-            return IntakeFailure.classify(NSError(domain: domain, code: code, userInfo: details))
-        }
-        precondition(classify(NSURLErrorDomain, NSURLErrorNotConnectedToInternet) == .offline)
-        precondition(classify(NSURLErrorDomain, NSURLErrorTimedOut) == .offline)
-        precondition(classify(NSURLErrorDomain, NSURLErrorFileDoesNotExist) == .unreadable)
-        precondition(classify(PHPhotosErrorDomain, PHPhotosError.networkAccessRequired.rawValue) == .offline)
-        precondition(classify(PHPhotosErrorDomain, PHPhotosError.networkError.rawValue) == .offline)
-        precondition(classify(PHPhotosErrorDomain, PHPhotosError.notEnoughSpace.rawValue) == .full)
-        precondition(classify(PHPhotosErrorDomain, PHPhotosError.invalidResource.rawValue) == .unreadable)
-        precondition(classify(NSCocoaErrorDomain, NSFileWriteOutOfSpaceError) == .full)
-        precondition(classify(NSPOSIXErrorDomain, Int(ENOSPC)) == .full)
-        precondition(classify(NSPOSIXErrorDomain, Int(ENETUNREACH)) == .offline)
-        precondition(classify("CKErrorDomain", 3) == .offline)
-        precondition(classify("CKErrorDomain", 25) == .unreadable)
-        // The system giving up is no cancel of ours.
-        precondition(classify(NSCocoaErrorDomain, NSUserCancelledError) == .unreadable)
-        precondition(classify("SomethingNew", 3) == .unreadable)
-        precondition(IntakeFailure.classify(nil) == .unreadable)
-        let network = NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)
-        let wrapped = NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: network])
-        precondition(classify("NSItemProviderErrorDomain", -1000, under: wrapped) == .offline)
-        precondition(IntakeFailure.classify(IntakeFailure.full) == .full)
-        phoneState()
-    }
-
-    /// What the error doesn't tell, the phone does: first its room, then its network.
-    private static func phoneState() {
-        let unknown = NSError(domain: "SomethingNew", code: 3)
-        let download = NSError(domain: "CloudPhotoLibraryErrorDomain", code: 80)
-        let wrapped = NSError(domain: PHPhotosErrorDomain, code: -1, userInfo: [NSUnderlyingErrorKey: download])
-        let noRoom = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
-        let noRoomForDownload = NSError(
-            domain: download.domain, code: download.code, userInfo: [NSUnderlyingErrorKey: noRoom])
-        precondition(IntakeFailure.classify(unknown, isFull: { true }, isOffline: { true }) == .full)
-        precondition(IntakeFailure.classify(unknown, isOffline: { true }) == .offline)
-        precondition(IntakeFailure.classify(nil, isOffline: { true }) == .offline)
-        precondition(IntakeFailure.classify(wrapped) == .offline)
-        precondition(IntakeFailure.classify(wrapped, isFull: { true }) == .full)
-        precondition(IntakeFailure.classify(noRoomForDownload) == .full)
-        let cloud = { (code: Int) in IntakeFailure.classify(NSError(domain: download.domain, code: code)) }
-        precondition(cloud(81) == .offline && cloud(82) == .offline && cloud(1005) == .full)
-        precondition(cloud(1006) == .unreadable)
-        // An error that does tell is believed.
-        precondition(IntakeFailure.classify(noRoom, isOffline: { true }) == .full)
-        // The real reading, on whatever network this runs.
-        _ = PhoneNetwork.isOffline()
     }
 
     private static func paths(_ scratch: URL) throws {
@@ -343,15 +315,138 @@ enum VideoIntakeTests {
         loads.releaseAll()
     }
 
+    /// Videos of the library, which come in pieces and not from an item provider.
+    private static func streams(_ scratch: URL) throws {
+        let caches = scratch.appendingPathComponent("streams")
+        let intake = IntakeFiles(caches: caches, freeBytes: { _ in nil })
+        let steps = Steps()
+        let loads = IntakeLoads(files: intake, isOffline: { false }) { _, _, fraction in steps.add(fraction) }
+        let taps = [Tap(), Tap()]
+        let gone = WrittenSource { _ in throw IntakeFailure.lost }
+        let job = loads.open(taps.map { $0.source() } + [gone])
+        let answers = Answers()
+
+        loads.load(job: job, index: 0, settle: answers.add)
+        taps[0].waitUntilAsked()
+        taps[0].move(0.5)
+        taps[0].give("first ")
+        taps[0].give("second")
+        precondition(answers.isEmpty && steps.all == [0.5], "\(steps.all)")
+        taps[0].end()
+        let loaded = video(answers.next())
+        precondition(try! String(contentsOf: loaded.url, encoding: .utf8) == "first second")
+        precondition(loaded.url.pathExtension == "mp4" && loaded.url.deletingLastPathComponent().lastPathComponent == job)
+        precondition(contents(intake.folder(of: job)!) == [loaded.url.lastPathComponent], "something was left behind")
+
+        // One that went away meanwhile. It holds up nothing else.
+        loads.load(job: job, index: 2, settle: answers.add)
+        precondition(failure(answers.next()) == .lost)
+
+        // Cut off, and complete the next time.
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("half")
+        taps[1].end(NSError(domain: PHPhotosErrorDomain, code: PHPhotosError.networkError.rawValue))
+        precondition(failure(answers.next()) == .offline)
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("whole")
+        taps[1].end()
+        precondition(video(answers.next()).bytes == 5)
+        precondition(!taps[1].isStopped)
+
+        // Stopped in the middle: the library is told, and late pieces go nowhere.
+        loads.load(job: job, index: 1, settle: answers.add)
+        taps[1].waitUntilAsked()
+        taps[1].give("half")
+        loads.cancel(job: job)
+        precondition(failure(answers.next()) == .cancelled)
+        // The system passes a cancel on in its own time.
+        Thread.sleep(forTimeInterval: 0.3)
+        taps[1].give("late")
+        taps[1].end()
+        Thread.sleep(forTimeInterval: 0.3)
+        precondition(answers.isEmpty && taps[1].isStopped, "\(taps[1].isStopped)")
+        precondition(contents(intake.root) == [job], "\(contents(intake.root))")
+        // The two that arrived, and nothing of those that did not.
+        precondition(contents(intake.folder(of: job)!).count == 2, "\(contents(intake.folder(of: job)!))")
+
+        // Nothing is asked for on a full phone.
+        let full = IntakeFiles(caches: caches, freeBytes: { _ in 499_999_999 })
+        let fullLoads = IntakeLoads(files: full) { _, _, _ in }
+        let fullJob = fullLoads.open([WrittenSource { _ in preconditionFailure("the reserve was used") }])
+        fullLoads.load(job: fullJob, index: 0, settle: answers.add)
+        precondition(failure(answers.next()) == .full)
+        loads.releaseAll()
+        precondition(contents(intake.root).isEmpty)
+    }
+
+    /// What an app that was ended in the middle of a copy leaves goes with the name of its job, and nothing else does.
+    private static func leftovers(_ scratch: URL) throws {
+        let intake = IntakeFiles(caches: scratch.appendingPathComponent("leftovers"), freeBytes: { _ in nil })
+        let ended = IntakeLoads(files: intake) { _, _, _ in }
+        let cut = Tap()
+        let old = ended.open([cut.source()])
+        ended.load(job: old, index: 0) { _ in }
+        cut.waitUntilAsked()
+        cut.give("three gigabytes")
+        precondition(contents(intake.folder(of: old)!).count == 1)
+
+        // The next launch knows the name, and has a copy of its own under way.
+        let loads = IntakeLoads(files: intake) { _, _, _ in }
+        let tap = Tap()
+        let job = loads.open([tap.source()])
+        let answers = Answers()
+        loads.load(job: job, index: 0, settle: answers.add)
+        tap.waitUntilAsked()
+        tap.give("wh")
+        loads.release(job: old)
+        precondition(contents(intake.root) == [job], "\(contents(intake.root))")
+        tap.give("ole")
+        tap.end()
+        precondition(video(answers.next()).bytes == 5)
+
+        // Somebody else writes the file, and goes on for a moment after the stop.
+        let file = IncomingFile(folder: intake.folder(of: job)!, arrived: { _, _ in }, moved: { _ in })
+        let place = try file.place("mov")
+        file.stop(IntakeFailure.cancelled)
+        try Data("late".utf8).write(to: place)
+        file.end(nil)
+        precondition(!files.fileExists(atPath: place.path))
+        // Nothing of a load stays in memory once it is over.
+        weak var past: Progress?
+        weak var pastFile: IncomingFile?
+        try autoreleasepool {
+            let over = DispatchSemaphore(value: 0)
+            let source = WrittenSource { file in
+                pastFile = file
+                file.moved(0.5)
+                file.end(IntakeFailure.unreadable)
+            }
+            let progress = source.load(into: try intake.makeFolder(of: job)) { _, _ in over.signal() }
+            past = progress
+            precondition(over.wait(timeout: .now() + 10) == .success && progress.fractionCompleted == 0.5)
+        }
+        for _ in 0..<100 where past != nil || pastFile != nil { Thread.sleep(forTimeInterval: 0.02) }
+        precondition(past == nil && pastFile == nil, "a load that is over was kept")
+        // Started after the job was over: it is stopped, and the folder stays away.
+        loads.release(job: job)
+        var isStopped = false
+        file.onStop { isStopped = true }
+        precondition(isStopped && (try? file.open("mov")) == nil && contents(intake.root).isEmpty)
+    }
+
     static func main() throws {
         let scratch = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? files.removeItem(at: scratch) }
         throttle()
-        errors()
+        IntakeFailureTests.run()
         try paths(scratch)
         try loading(scratch)
         try cancelling(scratch)
         try progress(scratch)
-        print("Video intake throttle, errors, paths, loads, cancels and progress passed")
+        try streams(scratch)
+        try leftovers(scratch)
+        print("Video intake throttle, errors, paths, loads, cancels, progress, streams and leftovers passed")
     }
 }

@@ -1,5 +1,3 @@
-import { Paths } from 'expo-file-system';
-import { discardVideo } from '../../lib/video-compare/comparison-store';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
@@ -38,11 +36,4 @@ export async function saveTake(
     return null;
   }
   return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? undefined }, { isFilm });
-}
-
-export function discardCachedVideo(uri: string) {
-  const cache = Paths.cache.uri.replace(/\/?$/, '/');
-  if (uri.startsWith(cache) && !/\.\.|%2e/i.test(uri)) {
-    discardVideo(uri);
-  }
 }

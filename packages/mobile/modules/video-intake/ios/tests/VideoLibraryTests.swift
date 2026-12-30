@@ -317,6 +317,13 @@ enum VideoLibraryTests {
         check(!files.fileExists(atPath: saves.journal.path), "a note without a save")
         check(LibraryVideos.look(["ph://1"]).first?["state"] as? String == "access")
         check(LibraryVideos.chosenInThePrompt().isEmpty && LibraryVideos.find(["1"]).isEmpty)
+        let again = LibraryCopies.items(["1", "2"])
+        check(again.compactMap { $0["index"] as? Int } == [0, 1])
+        check(again.compactMap { $0["reason"] as? String } == ["access", "access"])
+        let gone = await withCheckedContinuation { waiting in
+            _ = LibraryCopies.source("1").load(into: scratch) { waiting.resume(returning: $1) }
+        }
+        check(gone as? IntakeFailure == .lost)
 
         // A release that overtakes its opening still counts.
         OpenVideos.shared.release("two", owner: new)

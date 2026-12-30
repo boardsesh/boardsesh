@@ -287,6 +287,8 @@ export function createImportPipeline(ports: PipelinePorts) {
     ) {
       return 'nothing';
     }
+    // Half a copy can take the room that the next one needs. No job of an app that is running is named here.
+    await ports.releaseJobs(stored.jobs);
     const access = await ports.access().catch(() => null);
     const filings = await readFilings(archive, stored.id);
     if (!archive.current()) {
@@ -300,7 +302,9 @@ export function createImportPipeline(ports: PipelinePorts) {
     // Only one of them has the check.
     dropBehind();
     const { reopen } = ports;
-    const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
+    // With a limited selection, the phone says for each of them whether it is still in there.
+    const mayReload = reopen !== null && (access === 'all' || access === 'limited');
+    const { videos, reload, held } = planResume(stored, mayReload);
     const from = { videos, canGiveAccess: access !== 'all', filings };
     const record = RunRecord.from(archive, stored, from, onChangeOf(stored.id));
     if (stored.sessionId !== null) {

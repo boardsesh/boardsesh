@@ -21,7 +21,8 @@ import { Button } from '../Button';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
-import { discardCachedVideo, saveTake } from './attempt-import';
+import { discardCachedVideo } from '../../lib/attempts/discard-cached-video';
+import { saveTake } from './attempt-import';
 import { filmsGoToPhotos } from './films-to-photos';
 import { usePhotoAccess } from './use-photo-access';
 

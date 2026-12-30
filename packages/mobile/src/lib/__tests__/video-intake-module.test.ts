@@ -72,6 +72,20 @@ describe('the video picker of the phone', () => {
     expect(String((failure as Error).stack)).not.toContain('IMG_1234');
   });
 
+  it('opens earlier videos by their ids, where the phone can', async () => {
+    const reopened = { job: JOB, items: [{ index: 0 }, { index: 1, reason: 'gone' }] };
+    const reopen = vi.fn().mockResolvedValueOnce(reopened).mockRejectedValueOnce(nativeFailure('ERR_SOMETHING'));
+    const intake = await intakeOver({ reopen });
+    await expect(intake?.reopen?.(['one', 'two'])).resolves.toEqual(reopened);
+    expect(reopen).toHaveBeenCalledWith(['one', 'two']);
+    const failure = await failureOf(intake!.reopen!(['one']));
+    expect(failure).toMatchObject({ code: 'unavailable', message: 'unavailable' });
+  });
+
+  it('says that it can not open them by id on Android and in an older binary', async () => {
+    expect((await intakeOver({ pick: vi.fn() }))?.reopen).toBeNull();
+  });
+
   it('cancels one load or the whole job', async () => {
     const cancel = vi.fn().mockResolvedValue(undefined);
     const intake = await intakeOver({ cancel });
