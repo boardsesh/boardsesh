@@ -1,6 +1,6 @@
 // What the places outside one task show: the Home tab's ring, the "Running now" row and the activity sheet's list.
 import type { TaskSection } from './sections';
-import type { TaskSummary } from './summary';
+import { summarizeTasks, type TaskSummary } from './summary';
 import type { TaskRecord } from './types';
 
 export type RingStep = 0 | 25 | 50 | 75 | 100;
@@ -109,6 +109,21 @@ export function leadTaskId(
   originOfId: (id: string) => TaskRecord['origin'] | undefined,
 ): string | undefined {
   return ids.find((id) => originOfId(id) === 'user');
+}
+
+/**
+ * What Home's row speaks for while one task has a card of its own on Home: every other task, counted anew, because the
+ * counts of the whole summary don't say whose they are. `records` in list order. The tab's ring keeps counting them all.
+ */
+export function tasksBesideCard(
+  records: readonly TaskRecord[],
+  cardTaskId: string,
+): { readonly summary: TaskSummary; readonly leadId: string | undefined } {
+  const others = records.filter(({ id }) => id !== cardTaskId);
+  return {
+    summary: summarizeTasks(others),
+    leadId: others.find(({ origin }) => origin === 'user')?.id,
+  };
 }
 
 export type TaskListItem =

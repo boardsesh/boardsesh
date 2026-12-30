@@ -1,5 +1,5 @@
 {
-  "id": "a4be5734-a961-4bc5-9dc7-f6883a306870",
+  "id": "85542074-362f-4a2f-86d7-ee7ec1f92358",
   "prevId": "3789d704-2a3c-4d93-b932-93b67be15695",
   "version": "7",
   "dialect": "postgresql",
@@ -33411,6 +33411,332 @@
       },
       "isRLSEnabled": false
     },
+    "public.gym_notice_reports": {
+      "name": "gym_notice_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "notice_id": {
+          "name": "notice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_by": {
+          "name": "resolved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gym_notice_reports_reporter_idx": {
+          "name": "gym_notice_reports_reporter_idx",
+          "columns": [
+            {
+              "expression": "reporter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "notice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"gym_notice_reports\".\"reporter_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gym_notice_reports_notice_idx": {
+          "name": "gym_notice_reports_notice_idx",
+          "columns": [
+            {
+              "expression": "notice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gym_notice_reports_waiting_idx": {
+          "name": "gym_notice_reports_waiting_idx",
+          "columns": [
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"gym_notice_reports\".\"resolved_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "gym_notice_reports_notice_id_gym_notices_id_fk": {
+          "name": "gym_notice_reports_notice_id_gym_notices_id_fk",
+          "tableFrom": "gym_notice_reports",
+          "tableTo": "gym_notices",
+          "columnsFrom": [
+            "notice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gym_notice_reports_reporter_id_users_id_fk": {
+          "name": "gym_notice_reports_reporter_id_users_id_fk",
+          "tableFrom": "gym_notice_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reporter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "gym_notice_reports_resolved_by_users_id_fk": {
+          "name": "gym_notice_reports_resolved_by_users_id_fk",
+          "tableFrom": "gym_notice_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "resolved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gym_notices": {
+      "name": "gym_notices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "gym_id": {
+          "name": "gym_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_user_id": {
+          "name": "author_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_by_staff": {
+          "name": "posted_by_staff",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "varchar(280)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_by": {
+          "name": "removed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removal_reason": {
+          "name": "removal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gym_notices_live_idx": {
+          "name": "gym_notices_live_idx",
+          "columns": [
+            {
+              "expression": "gym_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"gym_notices\".\"removed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "gym_notices_gym_created_idx": {
+          "name": "gym_notices_gym_created_idx",
+          "columns": [
+            {
+              "expression": "gym_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "gym_notices_gym_id_gyms_id_fk": {
+          "name": "gym_notices_gym_id_gyms_id_fk",
+          "tableFrom": "gym_notices",
+          "tableTo": "gyms",
+          "columnsFrom": [
+            "gym_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gym_notices_author_user_id_users_id_fk": {
+          "name": "gym_notices_author_user_id_users_id_fk",
+          "tableFrom": "gym_notices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "gym_notices_removed_by_users_id_fk": {
+          "name": "gym_notices_removed_by_users_id_fk",
+          "tableFrom": "gym_notices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "removed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "gym_notices_removal_check": {
+          "name": "gym_notices_removal_check",
+          "value": "(\"gym_notices\".\"removed_at\" IS NULL) = (\"gym_notices\".\"removal_reason\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.referral_accounts": {
       "name": "referral_accounts",
       "schema": "",
@@ -35198,84 +35524,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_board_levels": {
-      "name": "user_board_levels",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "board_type": {
-          "name": "board_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "layout_id": {
-          "name": "layout_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "min_difficulty_id": {
-          "name": "min_difficulty_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max_difficulty_id": {
-          "name": "max_difficulty_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_board_levels_user_id_users_id_fk": {
-          "name": "user_board_levels_user_id_users_id_fk",
-          "tableFrom": "user_board_levels",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "user_board_levels_user_id_board_type_layout_id_pk": {
-          "name": "user_board_levels_user_id_board_type_layout_id_pk",
-          "columns": [
-            "user_id",
-            "board_type",
-            "layout_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "user_board_levels_band_order": {
-          "name": "user_board_levels_band_order",
-          "value": "\"user_board_levels\".\"min_difficulty_id\" <= \"user_board_levels\".\"max_difficulty_id\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.board_climb_ascent_days": {

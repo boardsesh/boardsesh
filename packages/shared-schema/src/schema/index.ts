@@ -13,6 +13,7 @@ import { boardLevelTypeDefs } from './board-level';
 import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
+import { crewFeedTypeDefs } from './crew-feed';
 import { climbLogsTypeDefs } from './climb-logs';
 import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
@@ -47,6 +48,7 @@ import { climbVideoWatchesTypeDefs } from './climb-video-watches';
 import { climberReportsTypeDefs } from './climber-reports';
 import { betaLinkReportsTypeDefs } from './beta-link-reports';
 import { commentReportsTypeDefs } from './comment-reports';
+import { gymNoticesTypeDefs } from './gym-notices';
 import { reportNoticesTypeDefs } from './report-notices';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
@@ -102,6 +104,7 @@ export const typeDefs = [
   boardLevelTypeDefs,
   climbLaterTypeDefs,
   ticksTypeDefs,
+  crewFeedTypeDefs,
   activityFeedTypeDefs,
   climbLogsTypeDefs,
   profileStatsTypeDefs,
@@ -172,6 +175,7 @@ export const typeDefs = [
   compEntriesTypeDefs,
   gymPicksTypeDefs,
   gymTodayTypeDefs,
+  gymNoticesTypeDefs,
   boardSetupSourceTypeDefs,
   contributionsTypeDefs,
 ];

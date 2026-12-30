@@ -1340,6 +1340,15 @@
     "undoTrim": "Schnitt aufheben"
   },
   "wizard": {
+    "home": {
+      "title": "Dein Import",
+      "carryOn": "Weitermachen",
+      "ready_one": "{{count}} Begehung bereit zum Posten",
+      "ready_other": "{{count}} Begehungen bereit zum Posten",
+      "see": "Import ansehen",
+      "openHint": "Öffnet den Import",
+      "hide": "Diesen Import ausblenden"
+    },
     "pick": {
       "lead": "Wähle die Videos deiner Session. Wir ordnen jedes dem Boulder zu, den du eingetragen hast.",
       "private": "Deine Videos bleiben in Fotos. Nur du siehst sie, bis du eins postest.",

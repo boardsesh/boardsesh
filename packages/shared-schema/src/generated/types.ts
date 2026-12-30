@@ -2639,6 +2639,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -6298,6 +6300,8 @@ export type Gym = {
   slug?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
+  viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -6785,6 +6789,73 @@ export type GymMergeDuplicateResult = {
   duplicateGymUuid: Scalars['ID']['output'];
   /** Kiosk slug changes the admin must surface. */
   warnings: Array<KioskSlugWarning>;
+};
+
+/** A gym's notice to its climbers. Plain text: never turn anything in it into a link. */
+export type GymNotice = {
+  __typename?: 'GymNotice';
+  /** At most 280 characters. */
+  body: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  /** 14 days after it went up. Then it is gone by itself. */
+  expiresAt: Scalars['String']['output'];
+  /** The gym it is up at. A merged gym's old uuid answers with the gym that is left. */
+  gymUuid: Scalars['ID']['output'];
+  /**
+   * One of the people who run the gym wrote it, as things were when it went up. Always
+   * true for now, because nobody else can post. If it is ever false, don't say "from the gym".
+   */
+  postedByStaff: Scalars['Boolean']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+/** One climber's report of a gym's notice. For admins. */
+export type GymNoticeReport = {
+  __typename?: 'GymNoticeReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<GymNoticeReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type GymNoticeReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the notice down for everybody. */
+  | 'REMOVE';
+
+/** A gym's notice with a report that waits for an admin. */
+export type GymNoticeReviewItem = {
+  __typename?: 'GymNoticeReviewItem';
+  /** Null when they deleted their account. */
+  author?: Maybe<ClimbVideoClimber>;
+  /** The words the reporters read. A notice never changes, and is kept when staff replace it. */
+  body: Scalars['String']['output'];
+  gymName: Scalars['String']['output'];
+  gymUuid: Scalars['ID']['output'];
+  /** Climbers can still read it. */
+  isLive: Scalars['Boolean']['output'];
+  noticeUuid: Scalars['ID']['output'];
+  postedAt: Scalars['String']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<GymNoticeReport>;
+  waitingReports: Scalars['Int']['output'];
+  /** When the first report came that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type GymNoticeReviewPage = {
+  __typename?: 'GymNoticeReviewPage';
+  items: Array<GymNoticeReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every notice that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /** Where a gym came from: an upstream provider sync or a Boardsesh user. */
@@ -8352,6 +8423,15 @@ export type Mutation = {
    * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
+  /**
+   * Put up a notice. It takes the place of the one that is up. For the gym's owner, admins
+   * and editors, at most 3 times a day per gym, 1 to 280 characters. FORBIDDEN for
+   * everybody else, also for our own admins and community leaders.
+   * GYM_NOTICE_LINK for a link, COMMENT_WORDS_REFUSED for a refused word,
+   * GYM_NOTICE_LIMIT after 3 posts, GYM_HAS_NO_STAFF at a gym its own staff don't run, and
+   * FEATURE_DISABLED while the gym-notices flag is off.
+   */
+  postGymNotice: GymNotice;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8477,6 +8557,8 @@ export type Mutation = {
   removeFollower: Scalars['Boolean']['output'];
   /** Remove a member from a gym. */
   removeGymMember: Scalars['Boolean']['output'];
+  /** Take the notice down. For whoever can edit the gym, our admins and community leaders included. False when there was none. */
+  removeGymNotice: Scalars['Boolean']['output'];
   /** Remove a climb from the queue by its queue item UUID. */
   removeQueueItem: Scalars['Boolean']['output'];
   /**
@@ -8579,6 +8661,14 @@ export type Mutation = {
    * pair so repeated reports don't spam the team.
    */
   reportGymDuplicate: ReportGymDuplicateResult;
+  /**
+   * Report a notice to our team. It is gone for the reporter at once and for good. For
+   * everybody else nothing changes until an admin decides, and the gym never hears of it.
+   * Once per notice, and true as well when they reported it before.
+   * BAD_USER_INPUT for somebody who can take it down themselves, NOT_FOUND for one they
+   * cannot read. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportGymNotice: Scalars['Boolean']['output'];
   /**
    * Report a spray wall. Any signed-in climber who can see it, once per wall.
    *
@@ -8725,6 +8815,11 @@ export type Mutation = {
   resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
+  /**
+   * For admins. Answers every report on the notice that waits.
+   * GYM_NOTICE_REPORTS_CHANGED when none does any more: load the queue again.
+   */
+  resolveGymNoticeReports: Scalars['Boolean']['output'];
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
@@ -9752,6 +9847,12 @@ export type MutationPostClimbVideoArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationPostGymNoticeArgs = {
+  body: Scalars['String']['input'];
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationPublishCompCategoryArgs = {
   input: CompControlInput;
 };
@@ -9901,6 +10002,11 @@ export type MutationRemoveGymMemberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveQueueItemArgs = {
   uuid: Scalars['ID']['input'];
 };
@@ -10012,6 +10118,13 @@ export type MutationReportGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationReportGymDuplicateArgs = {
   input: ReportGymDuplicateInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportGymNoticeArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  noticeUuid: Scalars['ID']['input'];
+  reason: CommentReportReason;
 };
 
 /** Root mutation type for all write operations. */
@@ -10137,6 +10250,12 @@ export type MutationResolveCommentReportsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveDirectoryReportArgs = {
   input: ResolveDirectoryReportInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveGymNoticeReportsArgs = {
+  decision: GymNoticeReportDecision;
+  noticeUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -13201,6 +13320,18 @@ export type Query = {
   /** Get members of a gym. */
   gymMembers: GymMemberConnection;
   /**
+   * The gym's notice that is up now. Null when there is none, for a gym the viewer
+   * cannot see or that its own staff don't run, while the gym-notices flag is off, after the
+   * viewer reported it, and when the viewer and whoever posted it are in a block.
+   * Whoever can edit the gym sees it in the last two cases as well.
+   */
+  gymNotice?: Maybe<GymNotice>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a notice the
+   * admin wrote, or one of a gym they are staff at: that waits for another admin.
+   */
+  gymNoticeReports: GymNoticeReviewPage;
+  /**
    * Resolve both halves of a proposed gym ownership handover — the gym and the
    * incoming owner — so the confirm step can name them (global admin only).
    * Read-only; nothing moves until reassignGymOwner is called.
@@ -14574,6 +14705,17 @@ export type QueryGymKiosksArgs = {
 /** Root query type for all read operations. */
 export type QueryGymMembersArgs = {
   input: GymMembersInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16546,6 +16688,10 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos. */
+  videoCount: Scalars['Int']['output'];
+  /** The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos. */
+  videos: Array<ClimbVideo>;
   /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
@@ -20568,6 +20714,11 @@ export type ResolversTypes = ResolversObject<{
   GymMembersInput: GymMembersInput;
   GymMergeCounts: ResolverTypeWrapper<GymMergeCounts>;
   GymMergeDuplicateResult: ResolverTypeWrapper<GymMergeDuplicateResult>;
+  GymNotice: ResolverTypeWrapper<GymNotice>;
+  GymNoticeReport: ResolverTypeWrapper<GymNoticeReport>;
+  GymNoticeReportDecision: GymNoticeReportDecision;
+  GymNoticeReviewItem: ResolverTypeWrapper<GymNoticeReviewItem>;
+  GymNoticeReviewPage: ResolverTypeWrapper<GymNoticeReviewPage>;
   GymOwnerType: GymOwnerType;
   GymOwnershipLookupInput: GymOwnershipLookupInput;
   GymOwnershipLookupResult: ResolverTypeWrapper<GymOwnershipLookupResult>;
@@ -21455,6 +21606,10 @@ export type ResolversParentTypes = ResolversObject<{
   GymMembersInput: GymMembersInput;
   GymMergeCounts: GymMergeCounts;
   GymMergeDuplicateResult: GymMergeDuplicateResult;
+  GymNotice: GymNotice;
+  GymNoticeReport: GymNoticeReport;
+  GymNoticeReviewItem: GymNoticeReviewItem;
+  GymNoticeReviewPage: GymNoticeReviewPage;
   GymOwnershipLookupInput: GymOwnershipLookupInput;
   GymOwnershipLookupResult: GymOwnershipLookupResult;
   GymOwnershipSummary: GymOwnershipSummary;
@@ -23415,6 +23570,7 @@ export type ClimbVideoResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isMine?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  largePosterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   linksElsewhere?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
@@ -25217,6 +25373,7 @@ export type GymResolvers<
   ownerId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   slug?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerCanPostGymNotice?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   website?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -25516,6 +25673,60 @@ export type GymMergeDuplicateResultResolvers<
   counts?: Resolver<ResolversTypes['GymMergeCounts'], ParentType, ContextType>;
   duplicateGymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   warnings?: Resolver<Array<ResolversTypes['KioskSlugWarning']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNotice'] = ResolversParentTypes['GymNotice'],
+> = ResolversObject<{
+  body?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  postedByStaff?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReport'] = ResolversParentTypes['GymNoticeReport'],
+> = ResolversObject<{
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  note?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['GymNoticeReportDecision']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['CommentReportReason'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReviewItemResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReviewItem'] = ResolversParentTypes['GymNoticeReviewItem'],
+> = ResolversObject<{
+  author?: Resolver<Maybe<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  body?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  isLive?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  noticeUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['GymNoticeReport']>, ParentType, ContextType>;
+  waitingReports?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  waitingSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymNoticeReviewPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymNoticeReviewPage'] = ResolversParentTypes['GymNoticeReviewPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['GymNoticeReviewItem']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26858,6 +27069,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationPostClimbVideoArgs, 'input'>
   >;
+  postGymNotice?: Resolver<
+    ResolversTypes['GymNotice'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPostGymNoticeArgs, 'body' | 'gymUuid'>
+  >;
   publishCompCategory?: Resolver<
     ResolversTypes['CompControlResult'],
     ParentType,
@@ -27033,6 +27250,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveGymMemberArgs, 'input'>
   >;
+  removeGymNotice?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveGymNoticeArgs, 'gymUuid'>
+  >;
   removeQueueItem?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -27152,6 +27375,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationReportGymDuplicateArgs, 'input'>
+  >;
+  reportGymNotice?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportGymNoticeArgs, 'noticeUuid' | 'reason'>
   >;
   reportSprayWall?: Resolver<
     ResolversTypes['SprayWallReportResult'],
@@ -27277,6 +27506,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResolveDirectoryReportArgs, 'input'>
+  >;
+  resolveGymNoticeReports?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveGymNoticeReportsArgs, 'decision' | 'noticeUuid'>
   >;
   resolveProposal?: Resolver<
     ResolversTypes['Proposal'],
@@ -29730,6 +29965,18 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryGymMembersArgs, 'input'>
   >;
+  gymNotice?: Resolver<
+    Maybe<ResolversTypes['GymNotice']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymNoticeArgs, 'gymUuid'>
+  >;
+  gymNoticeReports?: Resolver<
+    ResolversTypes['GymNoticeReviewPage'],
+    ParentType,
+    ContextType,
+    Partial<QueryGymNoticeReportsArgs>
+  >;
   gymOwnershipLookup?: Resolver<
     ResolversTypes['GymOwnershipLookupResult'],
     ParentType,
@@ -31124,6 +31371,8 @@ export type SessionFeedItemResolvers<
   totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   voteScore?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -32901,6 +33150,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymMemberConnection?: GymMemberConnectionResolvers<ContextType>;
   GymMergeCounts?: GymMergeCountsResolvers<ContextType>;
   GymMergeDuplicateResult?: GymMergeDuplicateResultResolvers<ContextType>;
+  GymNotice?: GymNoticeResolvers<ContextType>;
+  GymNoticeReport?: GymNoticeReportResolvers<ContextType>;
+  GymNoticeReviewItem?: GymNoticeReviewItemResolvers<ContextType>;
+  GymNoticeReviewPage?: GymNoticeReviewPageResolvers<ContextType>;
   GymOwnershipLookupResult?: GymOwnershipLookupResultResolvers<ContextType>;
   GymOwnershipSummary?: GymOwnershipSummaryResolvers<ContextType>;
   GymOwnershipUserSummary?: GymOwnershipUserSummaryResolvers<ContextType>;

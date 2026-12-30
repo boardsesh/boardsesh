@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { homeRow } from '@boardsesh/long-tasks';
+import { homeRow, type TaskRecord, type TaskSummary } from '@boardsesh/long-tasks';
 import { useTask, useTaskSummary } from '../../lib/long-tasks/hooks';
 import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { useLeadTaskId } from '../../lib/long-tasks/task-surfaces';
@@ -12,8 +12,15 @@ import { useTaskWords } from './task-words';
  * passes `settingsAttentionRow`, which also has automatic work that needs a look.
  */
 export function useRunningNow(rowOf: typeof homeRow = homeRow): RunningNow | null {
-  const summary = useTaskSummary();
-  const lead = useTask(useLeadTaskId());
+  return useRunningNowOf(useTaskSummary(), useTask(useLeadTaskId()), rowOf);
+}
+
+/** The row for these tasks, whichever they are. */
+export function useRunningNowOf(
+  summary: TaskSummary,
+  lead: TaskRecord | undefined,
+  rowOf: typeof homeRow,
+): RunningNow | null {
   const words = useTaskWords();
   const { t } = useTranslation('common');
   const isOn = isLongTasksOn();

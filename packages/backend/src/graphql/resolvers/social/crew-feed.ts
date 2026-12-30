@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { GraphQLResolveInfo } from 'graphql';
 import { z } from 'zod';
 import { resolveRenderBoard } from '@boardsesh/board-config';
 import type {
@@ -21,6 +22,8 @@ import { dbRead } from '../../../db/client';
 import { requireAuthenticated, applyRateLimit, resolveClimbNoMatch } from '../shared/helpers';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../../../db/queries/util/climb-stats-join';
 import { getSessionFeed } from './session-feed';
+import type { SessionFeedPagination } from './session-feed-scope';
+import { asksForCardVideos } from './session-feed-videos';
 import { decodeCrewCursor, encodeCrewCursor, selectCrewCandidates, type CrewCandidate } from './crew-feed-pagination';
 import {
   buildCrewClimbCandidatesQuery,
@@ -261,6 +264,7 @@ export const crewFeedQueries = {
     _: unknown,
     { input }: { input?: CrewFeedInput },
     ctx: ConnectionContext,
+    info?: GraphQLResolveInfo,
   ): Promise<CrewFeedResult> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 60, 'crewFeed');
@@ -304,7 +308,7 @@ export const crewFeedQueries = {
       }));
     }
     let selection: ReturnType<typeof selectCrewCandidates> = { selected: [], hasMore: false };
-    const sessionPage = await getSessionFeed({ followingOnly: true, includeDailyHighlights: true, limit }, ctx, {
+    const sessionPagination: SessionFeedPagination = {
       snapshotAt,
       before,
       selectRows: (sessionRows) => {
@@ -330,7 +334,13 @@ export const crewFeedQueries = {
         );
         return sessionRows.filter((row) => selectedIds.has(row.session_id));
       },
-    });
+    };
+    const sessionPage = await getSessionFeed(
+      { followingOnly: true, includeDailyHighlights: true, limit },
+      ctx,
+      sessionPagination,
+      asksForCardVideos(info, ['items', 'session']),
+    );
     const selectedClimbCandidates = selection.selected.filter((candidate) => candidate.kind === 'climb');
     const selectedGroups = selectedClimbCandidates.flatMap((candidate) => {
       const group = groupsById.get(candidate.sourceId);

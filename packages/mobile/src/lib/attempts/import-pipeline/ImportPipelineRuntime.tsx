@@ -9,6 +9,7 @@ import type { NamedLog } from '../log-names';
 import type { LogFeedPage } from '../match-inputs';
 import { isBoundWall } from '../match-wall';
 import { readSessionLogNames } from '../session-log-names';
+import { followNewImports } from '../follow-new-imports';
 import { useArchive, type Archive } from '../use-archive';
 import { sessionLogNamesKey } from '../use-log-names';
 import { pushBridge } from './bridge';
@@ -63,5 +64,6 @@ function ConnectPipeline({ archive }: { archive: Archive }) {
 
 export function ImportPipelineRuntime() {
   const archive = useArchive();
+  useEffect(() => (archive ? followNewImports(archive) : undefined), [archive]);
   return archive ? <ConnectPipeline archive={archive} /> : null;
 }

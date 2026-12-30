@@ -1340,6 +1340,15 @@
     "undoTrim": "Annuler la découpe"
   },
   "wizard": {
+    "home": {
+      "title": "Ton import",
+      "carryOn": "Continuer",
+      "ready_one": "{{count}} croix prête à publier",
+      "ready_other": "{{count}} croix prêtes à publier",
+      "see": "Voir l’import",
+      "openHint": "Ouvre l’import",
+      "hide": "Masquer cet import"
+    },
     "pick": {
       "lead": "Choisis les vidéos de ta séance. On place chacune sur le bloc que tu as noté.",
       "private": "Tes vidéos restent dans Photos. Toi seul·e les vois tant que tu n’en publies pas.",

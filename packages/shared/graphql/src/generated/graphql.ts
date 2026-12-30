@@ -2636,6 +2636,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -6295,6 +6297,8 @@ export type Gym = {
   slug?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
+  viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -6782,6 +6786,73 @@ export type GymMergeDuplicateResult = {
   duplicateGymUuid: Scalars['ID']['output'];
   /** Kiosk slug changes the admin must surface. */
   warnings: Array<KioskSlugWarning>;
+};
+
+/** A gym's notice to its climbers. Plain text: never turn anything in it into a link. */
+export type GymNotice = {
+  __typename?: 'GymNotice';
+  /** At most 280 characters. */
+  body: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  /** 14 days after it went up. Then it is gone by itself. */
+  expiresAt: Scalars['String']['output'];
+  /** The gym it is up at. A merged gym's old uuid answers with the gym that is left. */
+  gymUuid: Scalars['ID']['output'];
+  /**
+   * One of the people who run the gym wrote it, as things were when it went up. Always
+   * true for now, because nobody else can post. If it is ever false, don't say "from the gym".
+   */
+  postedByStaff: Scalars['Boolean']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+/** One climber's report of a gym's notice. For admins. */
+export type GymNoticeReport = {
+  __typename?: 'GymNoticeReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<GymNoticeReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type GymNoticeReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the notice down for everybody. */
+  | 'REMOVE';
+
+/** A gym's notice with a report that waits for an admin. */
+export type GymNoticeReviewItem = {
+  __typename?: 'GymNoticeReviewItem';
+  /** Null when they deleted their account. */
+  author?: Maybe<ClimbVideoClimber>;
+  /** The words the reporters read. A notice never changes, and is kept when staff replace it. */
+  body: Scalars['String']['output'];
+  gymName: Scalars['String']['output'];
+  gymUuid: Scalars['ID']['output'];
+  /** Climbers can still read it. */
+  isLive: Scalars['Boolean']['output'];
+  noticeUuid: Scalars['ID']['output'];
+  postedAt: Scalars['String']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<GymNoticeReport>;
+  waitingReports: Scalars['Int']['output'];
+  /** When the first report came that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type GymNoticeReviewPage = {
+  __typename?: 'GymNoticeReviewPage';
+  items: Array<GymNoticeReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every notice that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /** Where a gym came from: an upstream provider sync or a Boardsesh user. */
@@ -8349,6 +8420,15 @@ export type Mutation = {
    * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
+  /**
+   * Put up a notice. It takes the place of the one that is up. For the gym's owner, admins
+   * and editors, at most 3 times a day per gym, 1 to 280 characters. FORBIDDEN for
+   * everybody else, also for our own admins and community leaders.
+   * GYM_NOTICE_LINK for a link, COMMENT_WORDS_REFUSED for a refused word,
+   * GYM_NOTICE_LIMIT after 3 posts, GYM_HAS_NO_STAFF at a gym its own staff don't run, and
+   * FEATURE_DISABLED while the gym-notices flag is off.
+   */
+  postGymNotice: GymNotice;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8474,6 +8554,8 @@ export type Mutation = {
   removeFollower: Scalars['Boolean']['output'];
   /** Remove a member from a gym. */
   removeGymMember: Scalars['Boolean']['output'];
+  /** Take the notice down. For whoever can edit the gym, our admins and community leaders included. False when there was none. */
+  removeGymNotice: Scalars['Boolean']['output'];
   /** Remove a climb from the queue by its queue item UUID. */
   removeQueueItem: Scalars['Boolean']['output'];
   /**
@@ -8576,6 +8658,14 @@ export type Mutation = {
    * pair so repeated reports don't spam the team.
    */
   reportGymDuplicate: ReportGymDuplicateResult;
+  /**
+   * Report a notice to our team. It is gone for the reporter at once and for good. For
+   * everybody else nothing changes until an admin decides, and the gym never hears of it.
+   * Once per notice, and true as well when they reported it before.
+   * BAD_USER_INPUT for somebody who can take it down themselves, NOT_FOUND for one they
+   * cannot read. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportGymNotice: Scalars['Boolean']['output'];
   /**
    * Report a spray wall. Any signed-in climber who can see it, once per wall.
    *
@@ -8722,6 +8812,11 @@ export type Mutation = {
   resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
+  /**
+   * For admins. Answers every report on the notice that waits.
+   * GYM_NOTICE_REPORTS_CHANGED when none does any more: load the queue again.
+   */
+  resolveGymNoticeReports: Scalars['Boolean']['output'];
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
@@ -9749,6 +9844,12 @@ export type MutationPostClimbVideoArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationPostGymNoticeArgs = {
+  body: Scalars['String']['input'];
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationPublishCompCategoryArgs = {
   input: CompControlInput;
 };
@@ -9898,6 +9999,11 @@ export type MutationRemoveGymMemberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveQueueItemArgs = {
   uuid: Scalars['ID']['input'];
 };
@@ -10009,6 +10115,13 @@ export type MutationReportGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationReportGymDuplicateArgs = {
   input: ReportGymDuplicateInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportGymNoticeArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  noticeUuid: Scalars['ID']['input'];
+  reason: CommentReportReason;
 };
 
 /** Root mutation type for all write operations. */
@@ -10134,6 +10247,12 @@ export type MutationResolveCommentReportsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveDirectoryReportArgs = {
   input: ResolveDirectoryReportInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveGymNoticeReportsArgs = {
+  decision: GymNoticeReportDecision;
+  noticeUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -13198,6 +13317,18 @@ export type Query = {
   /** Get members of a gym. */
   gymMembers: GymMemberConnection;
   /**
+   * The gym's notice that is up now. Null when there is none, for a gym the viewer
+   * cannot see or that its own staff don't run, while the gym-notices flag is off, after the
+   * viewer reported it, and when the viewer and whoever posted it are in a block.
+   * Whoever can edit the gym sees it in the last two cases as well.
+   */
+  gymNotice?: Maybe<GymNotice>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a notice the
+   * admin wrote, or one of a gym they are staff at: that waits for another admin.
+   */
+  gymNoticeReports: GymNoticeReviewPage;
+  /**
    * Resolve both halves of a proposed gym ownership handover — the gym and the
    * incoming owner — so the confirm step can name them (global admin only).
    * Read-only; nothing moves until reassignGymOwner is called.
@@ -14571,6 +14702,17 @@ export type QueryGymKiosksArgs = {
 /** Root query type for all read operations. */
 export type QueryGymMembersArgs = {
   input: GymMembersInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16543,6 +16685,10 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos. */
+  videoCount: Scalars['Int']['output'];
+  /** The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos. */
+  videos: Array<ClimbVideo>;
   /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
@@ -20429,6 +20575,7 @@ export type GetCrewFeedQuery = {
           occurredAt: string;
           session: {
             __typename?: 'SessionFeedItem';
+            videoCount: number;
             sessionId: string;
             sessionType: string;
             sessionName?: string | null;
@@ -20450,6 +20597,49 @@ export type GetCrewFeedQuery = {
             commentCount: number;
             socialEntityType: SocialEntityType;
             socialEntityId: string;
+            videos: Array<{
+              __typename?: 'ClimbVideo';
+              largePosterUrl?: string | null;
+              id: string;
+              boardName: string;
+              climbUuid: string;
+              climbName?: string | null;
+              logUuid?: string | null;
+              layoutId?: number | null;
+              difficulty?: string | null;
+              angle: number;
+              isMirror: boolean;
+              state: ClimbVideoState;
+              failure?: ClimbVideoFailure | null;
+              isMine: boolean;
+              postedAt: string;
+              durationMs?: number | null;
+              width?: number | null;
+              height?: number | null;
+              hasAudio?: boolean | null;
+              posterUrl?: string | null;
+              removedReason?: ClimbVideoRemovedReason | null;
+              removedUntil?: string | null;
+              appeal?: ClimbVideoAppeal | null;
+              namesLostBoard: boolean;
+              likeCount: number;
+              viewerLiked: boolean;
+              commentCount: number;
+              climber: {
+                __typename?: 'ClimbVideoClimber';
+                id: string;
+                displayName?: string | null;
+                avatarUrl?: string | null;
+              };
+              board?: {
+                __typename?: 'ClimbVideoBoard';
+                uuid: string;
+                name: string;
+                gymUuid?: string | null;
+                gymName?: string | null;
+                seenBy?: ClimbVideoBoardViewers | null;
+              } | null;
+            }>;
             participants: Array<{
               __typename?: 'SessionFeedParticipant';
               userId: string;
@@ -28610,6 +28800,18 @@ export const GetCrewFeedDocument = {
                                 kind: 'SelectionSet',
                                 selections: [
                                   { kind: 'FragmentSpread', name: { kind: 'Name', value: 'SessionFeedItemFields' } },
+                                  {
+                                    kind: 'Field',
+                                    name: { kind: 'Name', value: 'videos' },
+                                    selectionSet: {
+                                      kind: 'SelectionSet',
+                                      selections: [
+                                        { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                                        { kind: 'Field', name: { kind: 'Name', value: 'largePosterUrl' } },
+                                      ],
+                                    },
+                                  },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'videoCount' } },
                                 ],
                               },
                             },
@@ -28839,6 +29041,67 @@ export const GetCrewFeedDocument = {
           },
           { kind: 'Field', name: { kind: 'Name', value: 'socialEntityType' } },
           { kind: 'Field', name: { kind: 'Name', value: 'socialEntityId' } },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },

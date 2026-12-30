@@ -12,6 +12,7 @@ import { requireAdmin } from './roles';
 import { gymClaimAutoApproveEnabled } from './community-settings';
 import { userCanEditGym } from './gyms';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
+import { takeDownNotice } from './gym-notices/take-down';
 import { createGymManageAccessNotification } from './gym-notifications';
 import {
   autoApprovedClaimCondition,
@@ -298,17 +299,15 @@ export async function applyGymClaim(
         // Taking ownership is a strong human-curation signal — freeze the gym so
         // the location sync stops reshaping the listing the new owner now controls.
         .set({ ownerId: claimantId, syncFrozenAt: sql`clock_timestamp()`, updatedAt: sql`clock_timestamp()` })
-        // Re-assert the owner even with the row lock. If a future caller changes
-        // ownership inside this transaction, explicitly throw on zero rows to
-        // roll back the claim flip rather than overwrite that change.
+        // Re-assert the owner even with the row lock: if a future caller moves the gym in
+        // this transaction, throw on zero rows and roll the claim back, never overwrite it.
         .where(and(eq(dbSchema.gyms.id, gym.id), eq(dbSchema.gyms.ownerId, priorOwnerId)))
         .returning({ id: dbSchema.gyms.id });
       if (transferred.length === 0) {
         throw new Error('Gym ownership changed while this claim was being applied');
       }
 
-      // Keep a real prior owner on as a gym admin (never the system import user).
-      // Upsert to admin so an existing lower-role membership row is upgraded, not left behind.
+      // Keep a real prior owner on as a gym admin, never the system import user. The upsert lifts a lower role.
       if (priorOwnerId !== SYSTEM_BOARD_OWNER_ID) {
         await tx
           .insert(dbSchema.gymMembers)
@@ -324,13 +323,14 @@ export async function applyGymClaim(
       await tx
         .delete(dbSchema.gymMembers)
         .where(and(eq(dbSchema.gymMembers.gymId, gym.id), eq(dbSchema.gymMembers.userId, claimantId)));
+      const by = reviewerId ?? claimantId;
+      await takeDownNotice(tx, eq(dbSchema.gymNotices.gymId, gym.id), { by, reason: 'admin' });
     }
 
-    // Keep an immutable account of what this approval did while the same gym
-    // row lock is held. `updatedAt` remains the ordinary claim-resolution audit
-    // timestamp; it is not treated as a transfer unless this event says so.
-    // `previousOwnerId` is what lets an admin revert the claim: only a claim
-    // that took the gym from SYSTEM can be handed back to it.
+    // Keep an immutable account of what this approval did, under the same gym row lock.
+    // `updatedAt` stays the ordinary claim-resolution timestamp: only this event says whether
+    // the gym moved. `previousOwnerId` lets an admin revert the claim: only one that took the
+    // gym from SYSTEM can be handed back to it.
     await tx.insert(dbSchema.gymClaimOwnershipDecisions).values({
       claimId: claim.id,
       gymUuid: gym.uuid,
