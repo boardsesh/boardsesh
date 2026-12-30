@@ -44,6 +44,7 @@ export function sectionLayoutToggleRow<Id extends string>(
     label: row.label,
     subtitle: row.description,
     value: row.visible,
+    ...(row.switchable === false ? { switchHidden: true } : null),
     ...(disabled ? { disabled: true } : null),
     onValueChange: (visible: boolean) => onChange(row.id, visible),
   };
@@ -61,7 +62,7 @@ export function movableFormRows<Id extends string>(
   }
   return movable.rows.map((row) => ({
     ...sectionLayoutToggleRow(row, onChange, { disabled, keyPrefix }),
-    // Disabled at the ends of the group.
+    // Disabled at the ends of the group, and where a rule of the layout stops the move.
     actions: [
       {
         key: 'moveUp',

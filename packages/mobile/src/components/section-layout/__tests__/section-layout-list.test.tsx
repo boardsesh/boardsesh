@@ -37,6 +37,9 @@ vi.mock('../../../providers/theme-provider', () => ({
     systemColors: { tertiaryLabel: 'tertiary', secondaryBackground: 'surface', separator: 'separator' },
   }),
 }));
+vi.mock('../../Text', () => ({
+  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
@@ -138,6 +141,20 @@ describe('SectionLayoutList', () => {
     fireEvent.click(screen.getByTestId('section-layout-move-down-logbook'));
     expect(onVisibleChange).toHaveBeenCalledWith('activeHolds', true);
     expect(onMove).toHaveBeenCalledWith('logbook', 1);
+  });
+
+  it('draws an always-shown row without a switch, and stops the arrow a rule stops', () => {
+    const rows = ROWS.map((row) =>
+      row.id === 'logbook' ? { ...row, description: 'Always shown', switchable: false, canMoveDown: false } : row,
+    );
+    const onMove = vi.fn();
+    const screen = render(createElement(SectionLayoutList<Id>, { rows, onVisibleChange: vi.fn(), onMove }));
+    expect(screen.queryByRole('switch', { name: 'Logbook' })).toBeNull();
+    expect(screen.getByText('Always shown')).toBeTruthy();
+    const down = screen.getByTestId('section-layout-move-down-logbook');
+    expect(down.getAttribute('data-disabled')).toBe('true');
+    fireEvent.click(down);
+    expect(onMove).not.toHaveBeenCalled();
   });
 
   it('greys every switch and arrow out while disabled', () => {

@@ -353,6 +353,98 @@ describe('a section whose default can change while the app runs', () => {
   });
 });
 
+describe('a climber who switched everything off, where new sections then stay off', () => {
+  const open = (storage = createStorage()) => ({
+    storage,
+    store: createSectionLayoutStore({
+      spec: { ...SPEC, newSectionsStayOffWhenEmptied: true },
+      changingDefaults: ['share'],
+      notBuilt: ['queue'],
+      ...storage,
+    }),
+  });
+  const shown = (store: ReturnType<typeof open>['store']) =>
+    SPEC.ids.filter((sectionId) => store.getLayout().visible[sectionId]);
+
+  it('gets no section on by default, now or after a restart, until they switch one on', () => {
+    const { storage, store } = open();
+    store.setDefaultVisible('share', false);
+    store.setVisible('mirror', false);
+    store.setVisible('favorite', false);
+    store.setDefaultVisible('share', true);
+    expect([shown(store), store.isChosen('share'), store.isEmptied()]).toEqual([[], false, true]);
+    expect(storage.value).toMatchObject({ visible: { mirror: false, favorite: false } });
+
+    const next = open(storage);
+    next.store.setDefaultVisible('share', true);
+    expect(shown(next.store)).toEqual([]);
+    next.store.setVisible('favorite', true);
+    expect(shown(next.store)).toEqual(['favorite', 'share', 'queue']);
+  });
+
+  it('keeps one that was on by default when they left it on', () => {
+    const { storage, store } = open();
+    store.setVisible('mirror', false);
+    store.setVisible('favorite', false);
+    expect(shown(store)).toContain('share');
+    const next = open(storage);
+    next.store.setDefaultVisible('share', false);
+    expect([next.store.getLayout().visible.share, next.store.isChosen('share')]).toEqual([true, true]);
+  });
+
+  it('still gets them when the record says they kept something, until they use a switch', () => {
+    const storage = createStorage();
+    storage.value = { version: 1, order: SPEC.ids, visible: { mirror: false, favorite: false }, emptied: false };
+    const { store } = open(storage);
+    expect([shown(store), store.isEmptied()]).toEqual([['share', 'queue'], false]);
+    store.move('mirror', 1);
+    expect(storage.value).toMatchObject({ emptied: false });
+    expect(shown(open(storage).store)).toEqual(['share', 'queue']);
+
+    store.setVisible('share', false);
+    expect(storage.value).not.toHaveProperty('emptied');
+    expect([shown(store), store.isEmptied()]).toEqual([[], true]);
+    expect(shown(open(storage).store)).toEqual([]);
+  });
+
+  it('gets them when a later release’s section is on', () => {
+    const storage = createStorage();
+    storage.value = { version: 1, order: SPEC.ids, visible: { mirror: false, favorite: false, later: true } };
+    const { store } = open(storage);
+    store.move('mirror', 1);
+    expect([shown(store), store.isEmptied()]).toEqual([['share', 'queue'], false]);
+  });
+
+  it('stays that way in memory when the write is lost', () => {
+    const { storage, store } = open();
+    storage.failWrites = true;
+    store.setAllVisible(false, (sectionId) => sectionId !== 'queue');
+    expect(shown(store)).toEqual([]);
+  });
+});
+
+describe('a section no release draws yet', () => {
+  it('is stored only when a preset hides it, and forgotten again with Show all', () => {
+    const storage = createStorage();
+    const store = createSectionLayoutStore({ spec: SPEC, notBuilt: ['queue'], ...storage });
+    store.setVisible('mirror', false);
+    expect(Object.keys((storage.value as SectionLayoutRecord).visible)).not.toContain('queue');
+    store.apply({ ...SPEC.defaults, visible: { ...SPEC.defaults.visible, queue: false } });
+    expect(storage.value).toMatchObject({ visible: { queue: false } });
+    store.setAllVisible(true);
+    expect(storage.value).toBeNull();
+  });
+});
+
+describe('a pinned section', () => {
+  it('can not be hidden', () => {
+    const store = createSectionLayoutStore({ spec: { ...SPEC, pinned: ['mirror'] }, ...createStorage() });
+    store.setVisible('mirror', false);
+    store.setAllVisible(false);
+    expect(store.getLayout().visible).toEqual({ mirror: true, favorite: false, share: false, queue: false });
+  });
+});
+
 describe('settingsLayoutStorage', () => {
   it('reads and writes one key of the settings store', () => {
     const storage = settingsLayoutStorage('homeSectionsV1');

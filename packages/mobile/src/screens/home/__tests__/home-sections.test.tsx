@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { createElement } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+// First, so its mocks are in place before the screen loads.
+import { focus, recorded, sectionOrder, lastChrome } from './home-screen-harness';
+import { HomeScreen } from '../home-screen';
+import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
+
+describe('Home sections', () => {
+  it('draws the crew row, Jump back in, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
+    render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists');
+    expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
+    expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
+    expect(screen.getByTestId('home-customize')).toBeTruthy();
+    expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
+    expect(lastChrome()?.showScopeMenu).toBe(true);
+    expect(lastChrome()?.scopeActions.length).toBeGreaterThan(0);
+    expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
+  });
+
+  it('Focused mounts Jump back in, your week and the feed, and no crew row', () => {
+    homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
+    render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('jumpBackIn week');
+    expect(recorded.railProps).toEqual([]);
+    expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
+    expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
+  });
+
+  it('asks for no feed while it is hidden', () => {
+    homeSectionsStore.setVisible('feed', false);
+    render(createElement(HomeScreen));
+    expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(recorded.sessionFeedEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(screen.queryByText('mobile.home.feedTitle')).toBeNull();
+  });
+
+  it('draws the sections in the order the climber chose', () => {
+    homeSectionsStore.apply({
+      order: ['jumpBackIn', 'playlists', 'rings', 'week', 'feed'],
+      visible: { ...HOME_SECTIONS.defaults.visible, projects: false },
+    });
+    render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('jumpBackIn playlists rings week climbLater newBenchmarks');
+  });
+
+  it('keeps Jump back in where it is when the climber switches Session on', () => {
+    homeSectionsStore.setVisible('session', true);
+    render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists session');
+    expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
+  });
+
+  it('holds the cards back until Home is first opened', () => {
+    homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
+    focus.hasBeenFocused = false;
+    const { rerender } = render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('');
+    focus.hasBeenFocused = true;
+    rerender(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('jumpBackIn week');
+  });
+
+  it('keeps Jump back in with everything else off, and Customize opens the sheet from there', () => {
+    homeSectionsStore.setAllVisible(false);
+    render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('jumpBackIn');
+    act(() => {
+      fireEvent.click(screen.getByTestId('home-customize'));
+    });
+    expect(recorded.customizeSheet.at(-1)).toBe(true);
+  });
+
+  it('redraws as soon as the layout changes', () => {
+    render(createElement(HomeScreen));
+    act(() => {
+      fireEvent.click(screen.getByTestId('home-customize'));
+    });
+    expect(recorded.customizeSheet.at(-1)).toBe(true);
+    act(() => {
+      homeSectionsStore.setVisible('beta', true);
+    });
+    expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
+  });
+});

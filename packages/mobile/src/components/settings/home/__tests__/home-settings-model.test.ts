@@ -128,30 +128,33 @@ describe('buildHomeSettingsModel', () => {
       canMoveUp: false,
       canMoveDown: true,
     };
-    const board = {
+    const jumpBackIn = {
       ...placed,
-      id: 'board' as const,
-      label: 'Your board',
-      description: 'Browse or change it',
+      id: 'jumpBackIn' as const,
+      label: 'Jump back in',
+      description: 'Always shown',
       visible: true,
       movable: true,
+      switchable: false,
       last: true,
       position: 2,
       canMoveUp: true,
       canMoveDown: false,
     };
     const model = buildHomeSettingsModel(
-      makeInput({ onSectionChange, movableSections: { kind: 'native', rows: [playlists, board], onMove } }),
+      makeInput({ onSectionChange, movableSections: { kind: 'native', rows: [playlists, jumpBackIn], onMove } }),
     );
     const sections = model.sections[1];
     expect(sections.rows.map((row) => [row.kind, row.key])).toEqual([
       ['toggle', 'playlists'],
-      ['toggle', 'board'],
+      ['toggle', 'jumpBackIn'],
     ]);
-    const [playlistsRow, boardRow] = sections.rows;
-    if (playlistsRow.kind !== 'toggle' || boardRow.kind !== 'toggle') {
+    const [playlistsRow, jumpBackInRow] = sections.rows;
+    if (playlistsRow.kind !== 'toggle' || jumpBackInRow.kind !== 'toggle') {
       throw new Error('sections are not toggles');
     }
+    // Always shown, so it moves and has no switch.
+    expect([playlistsRow.switchHidden, jumpBackInRow.switchHidden]).toEqual([undefined, true]);
     expect(playlistsRow.value).toBe(false);
     expect(playlistsRow.subtitle).toBe('Liked and Projects');
     playlistsRow.onValueChange(true);
@@ -161,12 +164,12 @@ describe('buildHomeSettingsModel', () => {
       ['moveUp', 'mobile.settings.sectionLayout.moveUp {"section":"Playlists"}', true],
       ['moveDown', 'mobile.settings.sectionLayout.moveDown {"section":"Playlists"}', false],
     ]);
-    expect(boardRow.actions?.map((action) => action.disabled)).toEqual([false, true]);
+    expect(jumpBackInRow.actions?.map((action) => action.disabled)).toEqual([false, true]);
     playlistsRow.actions?.[1].onPress();
-    boardRow.actions?.[0].onPress();
+    jumpBackInRow.actions?.[0].onPress();
     expect(onMove.mock.calls).toEqual([
       [playlists, 1],
-      [board, -1],
+      [jumpBackIn, -1],
     ]);
   });
 

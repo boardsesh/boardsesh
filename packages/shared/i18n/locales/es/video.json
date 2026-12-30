@@ -1336,6 +1336,7 @@
       "undo": "Deshacer la última respuesta"
     },
     "trimmed": "Recortado · {{time}}",
+    "replayFinish": "Volver a ver el final",
     "undoTrim": "Deshacer recorte"
   },
   "wizard": {

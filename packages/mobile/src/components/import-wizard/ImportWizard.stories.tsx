@@ -39,6 +39,7 @@ import { ClimbAnswerRowView } from './ClimbAnswerRow';
 import { DoneView } from './DoneView';
 import { PickIntroView } from './PickIntro';
 import { RunGrid } from './RunGrid';
+import { ReplayFinish } from './ReplayFinish';
 import { useAskUndoAll } from './use-done';
 import { useRefusalWords } from './use-refusal-words';
 import { useAskRemove } from './use-remove-video';
@@ -164,11 +165,13 @@ type CheckProps = Scene & {
   /** The video itself: its menu, the cut that it gets, and the question before a remove. */
   menu?: 'remove' | 'split';
   isTrimmed?: boolean;
+  /** The check found the finish. */
+  hasFinish?: boolean;
   last?: 'climb' | 'skip';
   asksRemove?: boolean;
 };
 
-function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, last, asksRemove }: CheckProps) {
+function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, hasFinish, last, asksRemove }: CheckProps) {
   const { t } = useTranslation('video');
   const askRemove = useAskRemove(archive);
   useEffect(() => {
@@ -244,7 +247,12 @@ function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, last, a
       filed={is === 'open' ? 0 : 9}
       needLook={is === 'climb' ? 3 : 2}
       notice={notice ? t('attempts.changeFailed') : null}
-      player={<View style={styles.footage}>{footage(is === 'climb' ? 0 : 4)}</View>}
+      player={
+        <>
+          <View style={styles.footage}>{footage(is === 'climb' ? 0 : 4)}</View>
+          {hasFinish ? <ReplayFinish onPress={noop} /> : null}
+        </>
+      }
       menu={is === 'gone' ? undefined : { id: is, onSplit: menu === 'split' ? noop : null, onRemove: noop }}
       trimmed={isTrimmed ? { time: '0:16', onUndo: noop } : null}
       last={last ? { line: lines[last], onUndo: noop } : null}
@@ -408,6 +416,7 @@ const stories: StoryModule = {
     checkRemove: check('Check: asks before it removes', { is: 'climb', asksRemove: true }),
     checkSplitOld: check('Check: split a video of an earlier import', { is: 'split', last: 'climb' }),
     checkTrimmed: check('Check: with a suggested trim', { is: 'send', isTrimmed: true }),
+    checkFinish: check('Check: replay the finish', { is: 'send', hasFinish: true }),
     checkUndo: check('Check: take the last answer back', { is: 'open', last: 'climb' }),
     doneAll: done('Done: all filed', { saved: 7, filed: 7, toPost: 3 }),
     doneSome: done('Done: some filed', {
@@ -443,7 +452,7 @@ const styles = StyleSheet.create({
   still: { width: '100%', height: '100%', borderRadius: 0 },
   grade: { flexShrink: 0 },
   footage: {
-    height: '100%',
+    flex: 1,
     aspectRatio: 9 / 16,
     alignSelf: 'center',
     borderRadius: borderRadius.lg,

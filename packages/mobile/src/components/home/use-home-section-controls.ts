@@ -6,12 +6,18 @@ import {
   homeSectionsStore,
   isDefaultHomeLayout,
   isFocusedHomeLayout,
+  isHomeSectionBuilt,
   useHomeSectionLayout,
   type HomeCustomizeRowId,
   type HomeNoticeRowId,
   type HomeSectionId,
 } from '../../lib/home-sections';
-import { canMoveSection, type SectionMoveDirection } from '../../lib/section-layout';
+import {
+  isPinnedSection,
+  withSectionMovedPastListed,
+  type SectionLayout,
+  type SectionMoveDirection,
+} from '../../lib/section-layout';
 import { hapticSelection } from '../../lib/haptics';
 import { trackSettingChanged } from '../../lib/settings-analytics';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
@@ -27,6 +33,15 @@ const ANALYTICS_PAGE = 'homeScreen';
 /** Home's notices have a switch and no place to move to. */
 function isNoticeRow(rowId: HomeCustomizeRowId): rowId is HomeNoticeRowId {
   return rowId === 'logbookImport' || rowId === 'yearRecap';
+}
+
+/** The layout with a section one row up or down in the list, over the rows it leaves out. The same one when it can't move. */
+function moved(
+  layout: SectionLayout<HomeSectionId>,
+  sectionId: HomeSectionId,
+  direction: SectionMoveDirection,
+): SectionLayout<HomeSectionId> {
+  return withSectionMovedPastListed(HOME_SECTIONS, layout, sectionId, direction, isHomeSectionBuilt);
 }
 
 /** Labels, rows and actions shared by the Customize Home sheet and Settings › Home. */
@@ -48,59 +63,77 @@ export function useHomeSectionControls() {
   const focusedLabel = t('mobile.settings.homeSections.focused');
   const restoreDefaultsLabel = t('mobile.settings.homeSections.restoreDefaults');
   const weekLabel = t('mobile.settings.homeSections.sections.week');
-  const boardLabel = t('mobile.settings.homeSections.sections.board');
+  const jumpBackInLabel = t('mobile.settings.homeSections.sections.jumpBackIn');
   const sessionLabel = t('mobile.settings.homeSections.sections.session');
   const projectsLabel = t('mobile.settings.homeSections.sections.projects');
   const climbLaterLabel = t('climbLater.title');
   const newBenchmarksLabel = t('mobile.settings.homeSections.sections.newBenchmarks');
   const playlistsLabel = t('mobile.settings.homeSections.sections.playlists');
-  const climbingNowLabel = t('mobile.settings.homeSections.sections.climbingNow');
+  const ringsLabel = t('mobile.settings.homeSections.sections.rings');
+  const projectBetaLabel = t('mobile.settings.homeSections.sections.projectBeta');
+  const boardWeekLabel = t('mobile.settings.homeSections.sections.boardWeek');
+  const gymLabel = t('mobile.settings.homeSections.sections.gym');
   const betaLabel = t('mobile.settings.homeSections.sections.beta');
   const feedLabel = t('mobile.settings.homeSections.sections.feed');
   const weekDescription = t('mobile.settings.homeSections.descriptions.week');
-  const boardDescription = t('mobile.settings.homeSections.descriptions.board');
+  const jumpBackInDescription = t('mobile.settings.homeSections.descriptions.jumpBackIn');
   const sessionDescription = t('mobile.settings.homeSections.descriptions.session');
   const projectsDescription = t('mobile.settings.homeSections.descriptions.projects');
   const climbLaterDescription = t('mobile.settings.homeSections.descriptions.climbLater');
   const newBenchmarksDescription = t('mobile.settings.homeSections.descriptions.newBenchmarks');
   const playlistsDescription = t('mobile.settings.homeSections.descriptions.playlists');
-  const climbingNowDescription = t('mobile.settings.homeSections.descriptions.climbingNow');
+  const ringsDescription = t('mobile.settings.homeSections.descriptions.rings');
+  const projectBetaDescription = t('mobile.settings.homeSections.descriptions.projectBeta');
+  const boardWeekDescription = t('mobile.settings.homeSections.descriptions.boardWeek');
+  const gymDescription = t('mobile.settings.homeSections.descriptions.gym');
   const betaDescription = t('mobile.settings.homeSections.descriptions.beta');
   const feedDescription = t('mobile.settings.homeSections.descriptions.feed');
 
   const rows = useMemo<SectionLayoutRowModel<HomeCustomizeRowId>[]>(() => {
     const labels: Record<HomeSectionId, string> = {
       week: weekLabel,
-      board: boardLabel,
+      jumpBackIn: jumpBackInLabel,
       session: sessionLabel,
       projects: projectsLabel,
       climbLater: climbLaterLabel,
       newBenchmarks: newBenchmarksLabel,
       playlists: playlistsLabel,
-      climbingNow: climbingNowLabel,
+      rings: ringsLabel,
+      projectBeta: projectBetaLabel,
+      boardWeek: boardWeekLabel,
+      gym: gymLabel,
       beta: betaLabel,
       feed: feedLabel,
     };
     const descriptions: Record<HomeSectionId, string> = {
       week: weekDescription,
-      board: boardDescription,
+      jumpBackIn: jumpBackInDescription,
       session: sessionDescription,
       projects: projectsDescription,
       climbLater: climbLaterDescription,
       newBenchmarks: newBenchmarksDescription,
       playlists: playlistsDescription,
-      climbingNow: climbingNowDescription,
+      rings: ringsDescription,
+      projectBeta: projectBetaDescription,
+      boardWeek: boardWeekDescription,
+      gym: gymDescription,
       beta: betaDescription,
       feed: feedDescription,
     };
     // The feed keeps its place at the bottom: a switch and no arrows, in its own group.
-    const sectionRows: SectionLayoutRowModel<HomeCustomizeRowId>[] = layout.order.map((id) => ({
-      id,
-      label: labels[id],
-      description: descriptions[id],
-      visible: layout.visible[id],
-      movable: id !== HOME_SECTIONS.lockedLast,
-    }));
+    // Jump back in is always shown, so it has arrows and no switch.
+    const sectionRows: SectionLayoutRowModel<HomeCustomizeRowId>[] = layout.order
+      .filter(isHomeSectionBuilt)
+      .map((id) => ({
+        id,
+        label: labels[id],
+        description: descriptions[id],
+        visible: layout.visible[id],
+        movable: id !== HOME_SECTIONS.lockedLast,
+        switchable: !isPinnedSection(HOME_SECTIONS, id),
+        canMoveUp: moved(layout, id, -1) !== layout,
+        canMoveDown: moved(layout, id, 1) !== layout,
+      }));
     // The notices first, where they draw on Home, in the order they win its one slot.
     const noticeRows: SectionLayoutRowModel<HomeCustomizeRowId>[] = [];
     if (logbookImportOffered) {
@@ -133,23 +166,29 @@ export function useHomeSectionControls() {
     yearRecapLabel,
     yearRecapDescription,
     weekLabel,
-    boardLabel,
+    jumpBackInLabel,
     sessionLabel,
     projectsLabel,
     climbLaterLabel,
     newBenchmarksLabel,
     playlistsLabel,
-    climbingNowLabel,
+    ringsLabel,
+    projectBetaLabel,
+    boardWeekLabel,
+    gymLabel,
     betaLabel,
     feedLabel,
     weekDescription,
-    boardDescription,
+    jumpBackInDescription,
     sessionDescription,
     projectsDescription,
     climbLaterDescription,
     newBenchmarksDescription,
     playlistsDescription,
-    climbingNowDescription,
+    ringsDescription,
+    projectBetaDescription,
+    boardWeekDescription,
+    gymDescription,
     betaDescription,
     feedDescription,
   ]);
@@ -170,11 +209,16 @@ export function useHomeSectionControls() {
   // False when the section cannot go that way, so the list neither buzzes nor
   // announces a move that did not happen.
   const onMove = useCallback((sectionId: HomeCustomizeRowId, direction: SectionMoveDirection): boolean => {
-    if (isNoticeRow(sectionId) || !canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)) {
+    if (isNoticeRow(sectionId)) {
+      return false;
+    }
+    const current = homeSectionsStore.getLayout();
+    const { order } = moved(current, sectionId, direction);
+    if (order === current.order) {
       return false;
     }
     trackSettingChanged(ANALYTICS_PAGE, direction === -1 ? 'moveUp' : 'moveDown', sectionId);
-    homeSectionsStore.move(sectionId, direction);
+    homeSectionsStore.setOrder(order);
     return true;
   }, []);
 
