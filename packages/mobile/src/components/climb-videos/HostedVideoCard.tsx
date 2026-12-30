@@ -31,7 +31,7 @@ type HostedVideoCardProps = {
    * What the page around it already says. On a climb the card says whose it is, and its angle when that
    * is another than the climb is open at. On a climber's own page it says which climb.
    */
-  on: { page: 'climb'; angle: number } | { page: 'climber'; isNamedBelow: boolean };
+  on: { page: 'climb'; angle: number; isNamedBelow?: boolean } | { page: 'climber'; isNamedBelow: boolean };
   onOpen: (video: ShownVideo) => void;
 };
 
@@ -119,6 +119,9 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   };
   const renderName = () => {
     if (on.page === 'climb') {
+      if (on.isNamedBelow) {
+        return null;
+      }
       return <VideoCardName size={size}>{isMine ? t('compare.you') : name}</VideoCardName>;
     }
     return on.isNamedBelow || climb.name === null ? null : <VideoCardName size={size}>{climb.name}</VideoCardName>;

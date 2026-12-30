@@ -13,17 +13,21 @@ import { Text } from '../Text';
 export const VIDEO_CARD_WIDTH = 108;
 const VIDEO_CARD_ASPECT = 9 / 16;
 
-/** `compact` halves the card for the profile's shelf, a second line under the numbers there. */
-export type VideoCardSize = 'default' | 'compact';
+/**
+ * `compact` halves the card for the profile's shelf, a second line under the numbers there.
+ * `large` is Home's Fresh beta, where the video is the point of the shelf.
+ */
+export type VideoCardSize = 'default' | 'compact' | 'large';
 
 const LOOK = {
   default: { width: VIDEO_CARD_WIDTH, badge: 22, badgeIcon: 12, emptyIcon: 28 },
   compact: { width: VIDEO_CARD_WIDTH / 2, badge: 14, badgeIcon: 8, emptyIcon: 20 },
+  large: { width: 130, badge: 26, badgeIcon: 14, emptyIcon: 32 },
 } as const satisfies Record<VideoCardSize, Record<string, number>>;
 
 export const videoCardSize = (size: VideoCardSize) => ({
   width: LOOK[size].width,
-  height: LOOK[size].width / VIDEO_CARD_ASPECT,
+  height: Math.round(LOOK[size].width / VIDEO_CARD_ASPECT),
 });
 export const videoCardBadge = (size: VideoCardSize) => LOOK[size].badge;
 

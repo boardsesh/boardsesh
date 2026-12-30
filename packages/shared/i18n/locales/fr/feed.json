@@ -102,7 +102,11 @@
         },
         "beta": {
           "title": "Beta récente",
-          "titleBoard": "Beta récente sur cette board",
+          "titleNamed": "Beta récente sur ta {{board}}",
+          "likes_one": "{{count}} j'aime",
+          "likes_other": "{{count}} j'aime",
+          "replies_one": "{{count}} réponse",
+          "replies_other": "{{count}} réponses",
           "empty": "Aucune vidéo beta pour le moment",
           "error": "Impossible de charger les vidéos beta.",
           "offline": "Pas de réseau. La beta récente réapparaîtra quand tu seras de nouveau en ligne.",

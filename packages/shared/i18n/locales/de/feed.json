@@ -102,7 +102,11 @@
         },
         "beta": {
           "title": "Frische Beta",
-          "titleBoard": "Frische Beta auf diesem Board",
+          "titleNamed": "Frische Beta auf deinem {{board}}",
+          "likes_one": "{{count}} Like",
+          "likes_other": "{{count}} Likes",
+          "replies_one": "{{count}} Antwort",
+          "replies_other": "{{count}} Antworten",
           "empty": "Noch keine Beta-Videos",
           "error": "Beta-Videos ließen sich nicht laden.",
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",
