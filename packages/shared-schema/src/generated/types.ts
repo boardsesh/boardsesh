@@ -20051,9 +20051,11 @@ export type WeekOnBoardCountKind =
   | 'CLIMBERS';
 
 export type WeekOnBoardGradeSource =
+  /** The grade in the board's own catalogue, which its climbers' votes can have moved */
+  | 'CATALOGUE'
   /** The crowd grade, from enough climbers to go by */
   | 'CROWD'
-  /** The grade it was set with */
+  /** The grade it was set with: nobody has an ascent at that angle yet */
   | 'SETTER';
 
 export type WeekOnBoardGrades = {
@@ -20083,7 +20085,7 @@ export type WeekOnBoardList = {
   grades?: Maybe<WeekOnBoardGrades>;
   /** Null when no step found 3 climbs, or when the board has no counts yet. climbs is empty then. */
   step?: Maybe<WeekOnBoardStep>;
-  /** Climbs on the full list */
+  /** Climbs on the full list, not capped. New can count a climb hidden in the last hour until its page is read. */
   totalCount: Scalars['Int']['output'];
 };
 

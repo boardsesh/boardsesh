@@ -91,9 +91,9 @@ Trending and New for one board and one climber, with the reason each climb is th
 | Order | Most above what the board predicts, then sends, then quality | Most ascents |
 | Grades | Their level and one V grade up, plus at most 2 climbs at their best grade | Their level |
 
-Both hold only public climbs that fit the board's size and hold sets, are not hidden, and that the climber has not sent at any angle. A climb they tried stays, as their project. A MoonBoard problem has to be set at the angle they climb at, or have none. The board can be any catalogue board they own, or follow and can open. A spray wall has no lists.
+Both hold only public climbs that fit the board's size and hold sets, are not hidden, and that the climber has not sent at any angle. A climb they tried stays, as their project. One whose hold sets are unknown is left out, except on a MoonBoard, where imports don't have them. A MoonBoard problem has to be set at the angle they climb at, or have none. The board can be any catalogue board they own, or follow and can open. A spray wall has no lists.
 
-**The level** is [the one for this board](board-level.md), read once per request, and only when the request names the board. The grade compared with it is the crowd grade at the angle the climb is climbed at most, else the one it was set with (`gradeSource`).
+**The level** is [the one for this board](board-level.md), read once per request, and only when the request names the board. The grade compared with it is the crowd grade at the angle the climb is climbed at most, else the catalogue's. `gradeSource` says which: `CROWD`, `CATALOGUE`, or `SETTER` when nobody has an ascent there yet, because until then the catalogue's grade is the setter's.
 
 **The steps.** The first with at least 3 climbs is used, and `step` says which:
 
@@ -111,11 +111,13 @@ A climber without a level starts at the last one, and so does a playlist request
 - `tag` is one of `YOUR_PROJECT`, `IN_YOUR_RANGE`, `A_STEP_UP` and `AT_YOUR_BEST`, in that order. Null without a level, unless it is a project.
 - `followedClimbers` names up to 3 climbers they follow who logged the climb, `followedClimberCount` counts all of them. Both only from logs the climber may read, so "Only me" logs and blocked climbers are in neither. `isSetterFollowed` is false when a block stands between them; the climb stays.
 
-**Caching.** Trending isn't cached: it is one read of a small table. For New, the climbs every climber gets on a board (`newClimbsCacheKey`: day, board, size, sets and grades) sit in Redis for an hour. The climber isn't in the key and nothing about them is in the value. What they sent, who they follow, and whether a climb is still public are read on every request.
+**Caching.** Trending isn't cached: it is one read of a small table. For New, the climbs every climber gets on a board, at every grade, sit in Redis for an hour (`newClimbsCacheKey`: day, board, size, sets). The climber isn't in the key and nothing about them is in the value. What they logged and which setters they follow is read on every request and put together with it in the backend, for Home, the playlist and the card count alike. The climbs up to the end of the page are checked again, so one hidden or unlisted since is never shown.
 
-**Limits.** Both need a signed-in caller, and a playlist opens only for the climber it was made for. `mySmartPlaylistCounts` counts New as `RECOMMENDED_FRESH` but leaves out `RECOMMENDED_TRENDING`, a value installed apps can't read. The generated "Fresh" playlists are another list, with a year of climbs ([cohort-playlists.md](cohort-playlists.md)). Raising New by the setter's karma waits for #8422.
+**The totals are real, not capped.** On New, a climb hidden in the last hour can still be counted when it is further down than the page.
 
-**Cost.** Not measured on production data: the read replica could not be reached (owed in #9641). On a test Postgres with 150,000 made-up Kilter climbs and 5,000 sends by the climber: 9 ms for Trending, 12 ms for the shared half of New, 8 ms for the climber's half. New finds its climbs through the `(board_type, updated_at)` index on `board_climbs`, so it reads more after a job touches many climbs of a board. No index was added.
+**Limits.** Both need a signed-in caller, and a playlist opens only for the climber it was made for. `mySmartPlaylistCounts` counts New as `RECOMMENDED_FRESH`, on every catalogue board, but leaves out `RECOMMENDED_TRENDING`, a value installed apps can't read. The generated "Fresh" playlists are another list, with a year of climbs ([cohort-playlists.md](cohort-playlists.md)). Raising New by the setter's karma waits for #8422.
+
+**Cost.** Not measured on production data; the statements to run are in #9641. On a test Postgres with 150,000 made-up Kilter climbs and 5,000 sends by the climber: 13 ms for Trending, 16 ms for the shared half of New, about 11 ms for the climber's half. New finds its climbs through the `(board_type, updated_at)` index on `board_climbs`, so it reads more after a job touches many climbs of a board. No index was added.
 
 ## The job
 

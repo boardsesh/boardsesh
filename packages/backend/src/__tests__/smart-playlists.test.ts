@@ -47,8 +47,9 @@ vi.mock('../services/privacy', async (importOriginal) => ({
   canViewUserActivity: activityAccessMock,
 }));
 
-// Mocked so these tests stub no catalog queries: the helpers have DB-backed tests.
+// Stubs no catalog queries: the helpers have DB-backed tests.
 vi.mock('../graphql/resolvers/playlists/helpers/recommendation-board-target', () => ({
+  hasEveryRecommendation: () => true,
   resolveRecommendationBoardTarget: resolveTargetMock,
 }));
 vi.mock('../graphql/resolvers/playlists/helpers/recommendation-refs', () => ({
@@ -676,7 +677,6 @@ describe('mySmartPlaylistCounts resolver', () => {
     expect(recCounts).toHaveLength(4);
     expect(recCounts.every((entry) => entry.count === 7)).toBe(true);
     expect(result).toContainEqual({ type: 'FIVE_STARS', count: 1 });
-    // Cards take the cached catalog-minus-sends count, the hero the exact one. Fresh counts its own list.
     expect(cardCountMock).toHaveBeenCalledTimes(3);
     expect(countRefsMock).not.toHaveBeenCalled();
   });

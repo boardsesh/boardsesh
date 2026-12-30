@@ -87,7 +87,7 @@ describe('New on a board', () => {
         usualCount: null,
         topAngle: 50,
         grade: 24,
-        gradeSource: 'SETTER',
+        gradeSource: 'CATALOGUE',
         firstAscentAt: '2026-12-01T10:00:00Z',
       },
     });
@@ -134,6 +134,38 @@ describe('New on a board', () => {
     const blocked = (await weekOnBoard()).new.climbs;
     expect(blocked.map(({ climb }) => climb.name)).toEqual(['by-friend-popular', 'most', 'more', 'some', 'by-name']);
     expect(blocked[0].reason.isSetterFollowed).toBe(false);
+  });
+
+  it('says a grade is the setter’s only while nobody has climbed it there', async () => {
+    await follow(FRIEND);
+    await addNew('unclimbed', 0, { userId: FRIEND });
+    await addNew('by-the-crowd', 15, { crowdGrade: 22 });
+    const { climbs } = (await weekOnBoard()).new;
+    expect(climbs.map(({ climb, reason }) => [climb.name, reason.grade, reason.gradeSource])).toEqual([
+      ['most', 20, 'CATALOGUE'],
+      ['more', 20, 'CATALOGUE'],
+      ['by-the-crowd', 22, 'CROWD'],
+      ['some', 20, 'CATALOGUE'],
+      ['unclimbed', 20, 'SETTER'],
+    ]);
+  });
+
+  it('leaves out a climb whose hold sets are unknown, except on a MoonBoard', async () => {
+    await addNew('unknown-sets', 90, { requiredSetIds: null });
+    expect(await newNames()).toEqual(['most', 'more', 'some']);
+    // The MoonBoard test below has only such problems, on a board with sets.
+  });
+
+  it('is counted on a Decoy, where the other recommendations have no card', async () => {
+    for (const name of ['a', 'b', 'c']) {
+      await addNew(`decoy-${name}`, 5, { boardType: 'decoy', layoutId: 2, compatibleSizeIds: [1] });
+    }
+    const boardUuid = await addBoard('decoy', VIEWER, { boardType: 'decoy', layoutId: 2, sizeId: 1 });
+    const counts = await playlistQueries.mySmartPlaylistCounts(null, { boardUuid }, signedIn(VIEWER));
+    expect(counts.filter(({ type }) => type.startsWith('RECOMMENDED_'))).toEqual([
+      { type: 'RECOMMENDED_FRESH', count: 3 },
+    ]);
+    expect((await fullList('RECOMMENDED_FRESH', { boardUuid })).totalCount).toBe(3);
   });
 
   it('keeps a MoonBoard to problems set at the angle they climb it at', async () => {
@@ -203,23 +235,56 @@ describe('the cached half of New', () => {
     expect(await newNames()).toEqual(['spare-a', 'spare-b', 'spare-c']);
   });
 
-  it('is keyed on the board, the grades and the day, and on the angle only where that decides', () => {
+  it('is keyed on the board and the day, and on the angle only where that decides', () => {
     const target = { ...KILTER, sizeId: 10, angle: 40, setIds: [20, 1] };
     const now = new Date('2026-12-30T10:00:00Z');
-    const band = { minDifficultyId: 20, maxDifficultyId: 21 };
-    expect(newClimbsCacheKey(target, band, now)).toBe('new-climbs:v1:2026-12-30:kilter:1:10:1,20:any:20-21');
-    expect(newClimbsCacheKey({ ...target, setIds: [1, 20], angle: 25 }, band, now)).toBe(
-      newClimbsCacheKey(target, band, now),
-    );
+    expect(newClimbsCacheKey(target, now)).toBe('new-climbs:v1:2026-12-30:kilter:1:10:1,20:any');
+    expect(newClimbsCacheKey({ ...target, setIds: [1, 20], angle: 25 }, now)).toBe(newClimbsCacheKey(target, now));
     const keys = [
-      newClimbsCacheKey(target, null, now),
-      newClimbsCacheKey({ ...target, sizeId: 7 }, band, now),
-      newClimbsCacheKey({ ...target, setIds: null }, band, now),
-      newClimbsCacheKey({ ...target, setAngleOnly: true }, band, now),
-      newClimbsCacheKey({ ...target, setAngleOnly: true, angle: 25 }, band, now),
-      newClimbsCacheKey(target, band, new Date('2026-12-31T00:00:00Z')),
-      newClimbsCacheKey(target, band, now),
+      newClimbsCacheKey(target, now),
+      newClimbsCacheKey({ ...target, sizeId: 7 }, now),
+      newClimbsCacheKey({ ...target, setIds: null }, now),
+      newClimbsCacheKey({ ...target, setAngleOnly: true }, now),
+      newClimbsCacheKey({ ...target, setAngleOnly: true, angle: 25 }, now),
+      newClimbsCacheKey(target, new Date('2026-12-31T00:00:00Z')),
     ];
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it('serves every grade, the full list and the card count from one entry', async () => {
+    await savePickedLevel(VIEWER, KILTER, { minDifficultyId: 20, maxDifficultyId: 21 }, db);
+    await addNew('v3', 50, { grade: 16 });
+    expect((await weekOnBoard()).new).toMatchObject({ step: 'MONTH_AT_LEVEL', totalCount: 3 });
+    // Set after the entry was made: nobody sees it until that runs out.
+    await addNew('late', 99);
+    expect((await fullList('RECOMMENDED_FRESH')).totalCount).toBe(3);
+    const counts = await playlistQueries.mySmartPlaylistCounts(null, { boardUuid: uuidOf('home') }, signedIn(VIEWER));
+    expect(counts.find(({ type }) => type === 'RECOMMENDED_FRESH')?.count).toBe(3);
+    expect(newClimbKeys()).toHaveLength(1);
+  });
+});
+
+it('counts every climb, however many there are', async () => {
+  const names = Array.from({ length: 1005 }, (_, index) => uuidOf(`bulk-${index}`));
+  const publishedAt = daysAgo(3).toISOString();
+  await db.insert(schema.boardClimbs).values(
+    names.map((uuid) => ({
+      uuid,
+      boardType: 'kilter',
+      layoutId: 1,
+      name: uuid,
+      frames: 'p1r1',
+      isListed: true,
+      isDraft: false,
+      compatibleSizeIds: [10],
+      requiredSetIds: [1],
+      publishedAt,
+    })),
+  );
+  await db
+    .insert(schema.boardClimbStats)
+    .values(names.map((climbUuid) => ({ boardType: 'kilter', climbUuid, angle: 40, ascensionistCount: 4 })));
+  expect((await weekOnBoard({ limit: 3 })).new).toMatchObject({ totalCount: 1008, climbs: { length: 3 } });
+  await logClimb(names[1000], VIEWER);
+  expect((await weekOnBoard({ limit: 3 })).new.totalCount).toBe(1007);
 });

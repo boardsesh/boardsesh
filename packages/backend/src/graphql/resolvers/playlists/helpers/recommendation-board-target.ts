@@ -17,6 +17,9 @@ const RECOMMENDABLE_BOARDS = new Set(['kilter', 'tension']);
 /** The boards a climber can select. */
 const SELECTABLE_BOARDS = new Set([...RECOMMENDABLE_BOARDS, 'moonboard']);
 
+/** Whether every recommendation works on the board type, or only Trending and New. */
+export const hasEveryRecommendation = (boardType: string): boolean => SELECTABLE_BOARDS.has(boardType);
+
 function parseSetIds(csv: string | null | undefined): number[] | null {
   if (!csv) {
     return null;
@@ -148,7 +151,7 @@ async function resolveSelectedBoard(
   if (!board) {
     return null;
   }
-  if (anyCatalogueBoard ? board.boardType === 'spray' : !SELECTABLE_BOARDS.has(board.boardType)) {
+  if (anyCatalogueBoard ? board.boardType === 'spray' : !hasEveryRecommendation(board.boardType)) {
     return null;
   }
   return {

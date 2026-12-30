@@ -6,7 +6,11 @@ import { readNewList, readTrendingList, weekReader } from '../../../../services/
 import { describeReason } from '../../../../services/week-on-board/reasons';
 import { resolveAtLevelBand, selectedBoardLevel } from './at-level-band';
 import { hydrateClimbsByRefs } from './hydrate-climbs';
-import { resolveRecommendationBoardTarget, type BoardTargetOverride } from './recommendation-board-target';
+import {
+  hasEveryRecommendation,
+  resolveRecommendationBoardTarget,
+  type BoardTargetOverride,
+} from './recommendation-board-target';
 import {
   countRecommendationCardClimbs,
   countRecommendationClimbRefs,
@@ -146,7 +150,8 @@ export async function recommendationPlaylist(
 
 /**
  * The recommendation cards' counts, for the selected or resolved board, and none when
- * there is none. Each count leaves out what its list does. RECOMMENDED_TRENDING is not
+ * there is none. Each count leaves out what its list does. A Decoy and the like only have
+ * New, as `RECOMMENDED_FRESH`. RECOMMENDED_TRENDING is not
  * among them: installed apps read these counts and cannot read that value.
  */
 export async function recommendationCardCounts(
@@ -154,15 +159,24 @@ export async function recommendationCardCounts(
   selectedBoard: BoardTargetOverride | undefined,
   tx: SerialPlanDb,
 ) {
-  const target = await resolveRecommendationBoardTarget(userId, selectedBoard, tx);
+  const target = await resolveRecommendationBoardTarget(
+    userId,
+    selectedBoard && { ...selectedBoard, anyCatalogueBoard: true },
+    tx,
+  );
   if (!target) {
     return [];
   }
   const selected = await selectedBoardLevel(userId, target, selectedBoard?.boardUuid, tx);
-  const gradeBand = await resolveAtLevelBand(userId, target, selected, tx);
+  const types = RECOMMENDATION_TYPES.filter(
+    (type) => isWeekPlaylistType(type) || hasEveryRecommendation(target.boardType),
+  );
+  const gradeBand = types.includes('RECOMMENDED_AT_LEVEL')
+    ? await resolveAtLevelBand(userId, target, selected, tx)
+    : null;
   const reader = await weekReader(userId, target, selected?.level ?? null, tx);
   return Promise.all(
-    RECOMMENDATION_TYPES.map(async (type) => ({
+    types.map(async (type) => ({
       type,
       count: isWeekPlaylistType(type)
         ? (await readNewList(reader, { limit: 1, offset: 0 })).totalCount

@@ -29,6 +29,7 @@ export async function clearWorld(): Promise<void> {
   await db.delete(schema.boardClimbGrades).where(like(schema.boardClimbGrades.climbUuid, `${PREFIX}%`));
   await db.delete(schema.boardClimbStats).where(like(schema.boardClimbStats.climbUuid, `${PREFIX}%`));
   await db.delete(schema.boardClimbs).where(like(schema.boardClimbs.uuid, `${PREFIX}%`));
+  await db.delete(schema.resourcePrivacy).where(like(schema.resourcePrivacy.resourceId, `${PREFIX}%`));
   await db.delete(schema.userBoards).where(like(schema.userBoards.uuid, `${PREFIX}%`));
   await db.delete(schema.users).where(like(schema.users.id, `${PREFIX}%`));
 }
@@ -193,6 +194,9 @@ export async function addAlias(name: string, canonicalUuid: string): Promise<str
     .values({ boardType: 'kilter', aliasUuid, canonicalUuid, source: 'week-on-board-test' });
   return aliasUuid;
 }
+
+/** Follows a board, as opposed to owning it. */
+export const followBoard = (boardUuid: string) => db.insert(schema.boardFollows).values({ userId: VIEWER, boardUuid });
 
 export const follow = (followingId: string) =>
   db.insert(schema.userFollows).values({ followerId: VIEWER, followingId });

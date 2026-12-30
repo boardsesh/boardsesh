@@ -34,8 +34,10 @@ export const weekOnBoardTypeDefs = /* GraphQL */ `
   enum WeekOnBoardGradeSource {
     "The crowd grade, from enough climbers to go by"
     CROWD
-    "The grade it was set with"
+    "The grade it was set with: nobody has an ascent at that angle yet"
     SETTER
+    "The grade in the board's own catalogue, which its climbers' votes can have moved"
+    CATALOGUE
   }
 
   """
@@ -87,7 +89,7 @@ export const weekOnBoardTypeDefs = /* GraphQL */ `
     step: WeekOnBoardStep
     "The grades the list was cut to: the climber's level, on Trending with one V grade up. Null when it holds every grade."
     grades: WeekOnBoardGrades
-    "Climbs on the full list"
+    "Climbs on the full list, not capped. New can count a climb hidden in the last hour until its page is read."
     totalCount: Int!
     climbs: [WeekOnBoardClimb!]!
   }

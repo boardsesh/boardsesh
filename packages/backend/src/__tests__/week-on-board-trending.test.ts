@@ -20,6 +20,7 @@ import {
   clearWorld,
   daysAgo,
   finishTrendingRun,
+  followBoard,
   FRIEND,
   fullList,
   KILTER,
@@ -187,6 +188,19 @@ describe('the climbs', () => {
     expect(trending.climbs.map(({ reason }) => reason.tag)).toEqual(['YOUR_PROJECT', null, null, null, null]);
   });
 
+  it('may have unknown hold sets on a MoonBoard only', async () => {
+    const moon = { boardType: 'moonboard', layoutId: 2, compatibleSizeIds: null, requiredSetIds: null, angle: 40 };
+    for (const [name, extra] of Object.entries({ one: 3, two: 2, three: 1 })) {
+      await addRising(`moon-${name}`, extra, moon);
+    }
+    await finishTrendingRun({ boardType: 'moonboard' });
+    const boardUuid = await addBoard('moon', VIEWER, { boardType: 'moonboard', layoutId: 2, sizeId: 1 });
+    expect(namesOf((await weekOnBoard({ boardUuid })).trending)).toEqual(['moon-one', 'moon-two', 'moon-three']);
+
+    await addRising('unknown-sets', 90, { requiredSetIds: null });
+    expect(namesOf((await weekOnBoard()).trending)).toEqual(['most', 'more', 'some']);
+  });
+
   it('are public ones that fit the board', async () => {
     await addRising('hidden', 90, { isHidden: true });
     await addRising('unlisted', 90, { isListed: false });
@@ -223,9 +237,11 @@ describe('the climbs', () => {
 describe('the board', () => {
   it('can be any catalogue board they own or follow, never a spray wall or somebody else’s', async () => {
     const decoy = { boardType: 'decoy', layoutId: 2, compatibleSizeIds: [1] };
+    const spray = { boardType: 'spray', layoutId: 90_001, compatibleSizeIds: [1] };
     for (const [name, extra] of Object.entries({ one: 3, two: 2, three: 1 })) {
       await addRising(`decoy-${name}`, extra, decoy);
-      await addRising(`spray-${name}`, extra, { boardType: 'spray', layoutId: 90_001, compatibleSizeIds: [1] });
+      await addRising(`spray-${name}`, extra, spray);
+      await addNew(`spray-new-${name}`, 9, spray);
     }
     await addThreeRising();
     for (const boardType of ['kilter', 'decoy', 'spray']) {
@@ -244,7 +260,26 @@ describe('the board', () => {
     for (const boardUuid of [sprayUuid, strangersUuid, uuidOf('missing')]) {
       expect(await weekOnBoard({ boardUuid })).toEqual({ level: null, trending: NOTHING, new: NOTHING });
       expect((await fullList('RECOMMENDED_TRENDING', { boardUuid })).climbs).toEqual([]);
+      expect((await fullList('RECOMMENDED_FRESH', { boardUuid })).climbs).toEqual([]);
     }
+  });
+
+  it('can be one they follow, until its owner makes it private', async () => {
+    await finishTrendingRun();
+    await addThreeRising();
+    for (const name of ['new-a', 'new-b', 'new-c']) {
+      await addNew(name, 5);
+    }
+    const boardUuid = await addBoard('followed', STRANGER, KILTER);
+    await followBoard(boardUuid);
+    const open = await weekOnBoard({ boardUuid });
+    expect([open.trending.totalCount, open.new.totalCount]).toEqual([3, 3]);
+
+    await db
+      .insert(schema.resourcePrivacy)
+      .values({ kind: 'board', resourceId: boardUuid, ownerId: STRANGER, audience: 'only_me' });
+    expect(await weekOnBoard({ boardUuid })).toEqual({ level: null, trending: NOTHING, new: NOTHING });
+    expect((await fullList('RECOMMENDED_FRESH', { boardUuid })).climbs).toEqual([]);
   });
 
   it('is refused at a size it does not come in, and to a signed-out caller', async () => {

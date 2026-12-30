@@ -1,4 +1,4 @@
-import { and, eq, inArray, not, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, not, sql, type SQL } from 'drizzle-orm';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import {
   followedAuthorListCondition,
@@ -23,16 +23,14 @@ import {
   boardseshTicks,
 } from '@boardsesh/db/schema';
 import type { DifficultyBand } from '../board-level/level-rules';
+import type { WeekOnBoardGradeSource } from '@boardsesh/shared-schema/generated';
 import { MAX_CLIMBS_AT_BEST, MIN_CLIMBS_PER_STEP, NEW_MIN_ASCENTS, type WeekGrades } from './rules';
 
 /**
- * The statements behind Trending and New on a board. Raw SQL because each list is
- * one statement of several CTEs: which step has enough climbs, how many it holds,
- * and one page of it.
+ * The statements behind Trending and New on a board. Raw SQL because Trending is one
+ * statement of several CTEs (which step has enough climbs, how many it holds, and one
+ * page of it), and New reads each climb's stats in a LATERAL.
  */
-
-/** The most climbs one New list can hold, in the cache and in a statement. */
-const MAX_NEW_CLIMBS = 1000;
 
 export type ListPage = { limit: number; offset: number };
 
@@ -42,11 +40,11 @@ export type NewClimb = {
   ascents: number;
   topAngle: number;
   gradeId: number | null;
-  isCrowdGrade: boolean;
+  gradeSource: WeekOnBoardGradeSource | null;
   firstAscentAt: string | null;
 };
 
-/** One row of a page. `climbUuid` is null on the single row of a page past the end. */
+/** One row of a Trending page. `climbUuid` is null on the single row of a page past the end. */
 export type ListRow = {
   step: number;
   total: number;
@@ -57,7 +55,7 @@ export type ListRow = {
   sends: number;
   topAngle: number;
   gradeId: number | null;
-  isCrowdGrade: boolean;
+  gradeSource: WeekOnBoardGradeSource | null;
   firstAscentAt: string | null;
   isProject: boolean;
   isSetterFollowed: boolean;
@@ -65,9 +63,13 @@ export type ListRow = {
 
 /** Climbs that fit the board and that anybody may be shown. Never a spray wall: callers have none. */
 function climbOnBoard({ boardType, layoutId, sizeId, setIds, setAngleOnly, angle }: BoardTarget): SQL {
+  // The scope helper lets a climb without known hold sets through, for playlists the climber
+  // made. A list we suggest has to be sure it fits. MoonBoard imports leave the sets out.
+  const needsKnownSets = boardType !== 'moonboard' && setIds !== null && setIds.length > 0;
   return and(
     eq(boardClimbs.boardType, boardType),
     ...playlistBoardScopeConditions({ boardName: boardType, layoutId, sizeId, setIds: setIds ?? [] }),
+    needsKnownSets ? isNotNull(boardClimbs.requiredSetIds) : undefined,
     // A MoonBoard problem is graded for the angle it was set at.
     setAngleOnly ? sql`(${boardClimbs.angle} = ${angle} OR ${boardClimbs.angle} IS NULL)` : undefined,
     publicClimbCondition(boardClimbs),
@@ -78,18 +80,21 @@ function climbOnBoard({ boardType, layoutId, sizeId, setIds, setAngleOnly, angle
 
 /**
  * The climb's grade at the angle it is climbed at most: the crowd grade when it can be
- * relied on (`local_grade`, the scale a level is on), else the one it was set with.
- * BETWEEN also drops NaN.
+ * relied on (`local_grade`, the scale a level is on), else the catalogue's. That one is
+ * the setter's own only while nobody has climbed it at that angle: every ascent in the
+ * apps can move it. BETWEEN also drops NaN.
  */
-function gradeColumns(boardType: string, givenGrade: SQLWrapper): SQL {
+function gradeColumns(boardType: string, givenGrade: SQL, ascentsAtAngle: SQL): SQL {
   const difficultyIds = getBoulderGradesForBoard(boardType).map((grade) => grade.difficulty_id);
   const lowest = Math.min(...difficultyIds);
   const highest = Math.max(...difficultyIds);
-  const isTrusted = sql`(${boardClimbGrades.confidence} IN ('confirmed', 'provisional')
-    AND ${boardClimbGrades.localGrade} BETWEEN ${lowest} AND ${highest}) IS TRUE`;
+  const isTrusted = sql`${boardClimbGrades.confidence} IN ('confirmed', 'provisional')
+    AND ${boardClimbGrades.localGrade} BETWEEN ${lowest} AND ${highest}`;
+  const isGiven = sql`${givenGrade} BETWEEN ${lowest} AND ${highest}`;
   return sql`round((CASE WHEN ${isTrusted} THEN ${boardClimbGrades.localGrade}
-      WHEN ${givenGrade} BETWEEN ${lowest} AND ${highest} THEN ${givenGrade} END)::numeric)::int AS grade_id,
-    ${isTrusted} AS is_crowd_grade`;
+      WHEN ${isGiven} THEN ${givenGrade} END)::numeric)::int AS grade_id,
+    CASE WHEN ${isTrusted} THEN 'CROWD' WHEN ${isGiven} AND COALESCE(${ascentsAtAngle}, 0) = 0 THEN 'SETTER'
+      WHEN ${isGiven} THEN 'CATALOGUE' END AS grade_source`;
 }
 
 const firstAscentColumn = sql`to_char(min(${boardClimbStats.faAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS first_ascent_at`;
@@ -133,7 +138,7 @@ function firstFullStepSql(order: SQL, { limit, offset }: ListPage): SQL {
     )
     SELECT chosen.step, chosen.total, page.climb_uuid AS "climbUuid", page.count_source AS "countSource",
       page.climb_count AS "climbCount", page.usual_count AS "usualCount", page.sends, page.top_angle AS "topAngle",
-      page.grade_id AS "gradeId", page.is_crowd_grade AS "isCrowdGrade", page.first_ascent_at AS "firstAscentAt",
+      page.grade_id AS "gradeId", page.grade_source AS "gradeSource", page.first_ascent_at AS "firstAscentAt",
       page.is_project AS "isProject", page.is_setter_followed AS "isSetterFollowed"
     FROM chosen LEFT JOIN page ON true
     ORDER BY page.place`;
@@ -160,7 +165,7 @@ export function trendingListSql(
       SELECT ${trending.windowDays} AS window_days, ${trending.climbUuid} AS climb_uuid,
         ${trending.source} AS count_source, ${trending.climbers} AS climb_count, ${trending.expected} AS usual_count,
         ${trending.sends} AS sends, ${trending.topAngle} AS top_angle, climb_stats.quality, climb_stats.first_ascent_at,
-        ${gradeColumns(boardType, sql`climb_stats.given_grade`)},
+        ${gradeColumns(boardType, sql`climb_stats.given_grade`, sql`climb_stats.ascents_at_angle`)},
         viewer_logs.climb_uuid IS NOT NULL AS is_project,
         COALESCE(${followedSetterCondition(viewerId, authors)}, false) AS is_setter_followed
       FROM ${trending}
@@ -169,6 +174,7 @@ export function trendingListSql(
       CROSS JOIN LATERAL (
         SELECT max(${boardClimbStats.displayDifficulty}) FILTER (WHERE ${boardClimbStats.angle} = ${trending.topAngle}) AS given_grade,
           max(${boardClimbStats.qualityAverage}) FILTER (WHERE ${boardClimbStats.angle} = ${trending.topAngle}) AS quality,
+          max(${boardClimbStats.ascensionistCount}) FILTER (WHERE ${boardClimbStats.angle} = ${trending.topAngle}) AS ascents_at_angle,
           ${firstAscentColumn}
         FROM ${boardClimbStats}
         WHERE ${boardClimbStats.boardType} = ${boardType} AND ${boardClimbStats.climbUuid} = ${trending.climbUuid}
@@ -200,20 +206,23 @@ export function trendingListSql(
 }
 
 /**
- * Climbs set in the last 30 days that fit the board and `band`, most ascents first.
- * The ascents come from `board_climb_stats`: the daily record of the trending job
- * misses a climb's first ones.
+ * Climbs set in the last 30 days that fit the board, and that pass `which`. The ascents
+ * come from `board_climb_stats`: the daily record of the trending job misses a climb's
+ * first ones.
  */
-function newClimbsSql(target: BoardTarget, band: DifficultyBand | null, now: Date, which: SQL): SQL {
+function newClimbsSql(target: BoardTarget, now: Date, which: SQL): SQL {
   const { boardType, angle } = target;
   const mostClimbed = sql`${boardClimbStats.ascensionistCount} DESC NULLS LAST, ${boardClimbStats.displayDifficulty} IS NULL, ${boardClimbStats.angle}`;
-  return sql`SELECT * FROM (
+  return sql`SELECT climb_uuid AS "climbUuid", ascents, top_angle AS "topAngle", grade_id AS "gradeId",
+      grade_source AS "gradeSource", first_ascent_at AS "firstAscentAt"
+    FROM (
       SELECT ${boardClimbs.uuid} AS climb_uuid, climb_stats.ascents,
         COALESCE(climb_stats.top_angle, ${boardClimbs.angle}, ${angle}::int) AS top_angle,
-        ${gradeColumns(boardType, sql`climb_stats.given_grade`)}, climb_stats.first_ascent_at
+        ${gradeColumns(boardType, sql`climb_stats.given_grade`, sql`climb_stats.ascents_at_angle`)}, climb_stats.first_ascent_at
       FROM ${boardClimbs}
       CROSS JOIN LATERAL (
         SELECT COALESCE(sum(${boardClimbStats.ascensionistCount}), 0)::int AS ascents,
+          max(${boardClimbStats.ascensionistCount}) AS ascents_at_angle,
           (array_agg(${boardClimbStats.angle} ORDER BY ${mostClimbed}))[1] AS top_angle,
           (array_agg(${boardClimbStats.displayDifficulty} ORDER BY ${mostClimbed}))[1] AS given_grade,
           ${firstAscentColumn}
@@ -227,53 +236,32 @@ function newClimbsSql(target: BoardTarget, band: DifficultyBand | null, now: Dat
         -- (board_type, updated_at) index skip the rest of the catalogue.
         AND ${boardClimbs.updatedAt} >= ${utcDay(now)}::date - ${NEW_CLIMB_DAYS + 1}::int
         AND ${which}
-    ) new_climbs
-    ${band ? sql`WHERE ${inBand(sql`grade_id`, band)}` : sql``}
-    ORDER BY ascents DESC, climb_uuid LIMIT ${MAX_NEW_CLIMBS}`;
+    ) new_climbs`;
 }
 
-/** The half of New that is the same for every climber: what `NewClimb` holds, for the cache. */
-export function newClimbsForEveryoneSql(target: BoardTarget, band: DifficultyBand | null, now: Date): SQL {
-  return sql`SELECT climb_uuid AS "climbUuid", ascents, top_angle AS "topAngle", grade_id AS "gradeId",
-      is_crowd_grade AS "isCrowdGrade", first_ascent_at AS "firstAscentAt"
-    FROM (${newClimbsSql(target, band, now, sql`climb_stats.ascents >= ${NEW_MIN_ASCENTS}`)}) for_everyone`;
+/** The half of New that is the same for every climber, at every grade: what the cache holds. */
+export function newClimbsForEveryoneSql(target: BoardTarget, now: Date): SQL {
+  return newClimbsSql(target, now, sql`climb_stats.ascents >= ${NEW_MIN_ASCENTS}`);
+}
+
+/** The new climbs by setters the viewer follows, however few ascents. Null when they follow none. */
+export function newClimbsByFollowedSettersSql({ viewerId, target, authors, now }: ListReader): SQL | null {
+  return followedAuthorListsAreEmpty(authors)
+    ? null
+    : newClimbsSql(target, now, followedSetterCondition(viewerId, authors));
 }
 
 /**
- * New for one climber, at `step`: `forEveryone`, plus the new climbs with fewer ascents
- * by setters they follow, without the climbs they sent. Everything that can change
- * while `forEveryone` sits in the cache (hidden, unlisted, sent) is asked again here.
+ * Every climb the viewer logged on the board type. Not joined with the climbs: that costs
+ * a lookup in `board_climbs` for each log, or a read of the whole catalogue.
  */
-export function newListSql(
-  { viewerId, target, authors, now }: ListReader,
-  step: number,
-  band: DifficultyBand | null,
-  forEveryone: readonly NewClimb[],
-  page: ListPage,
-): SQL {
-  const followedSetter = followedSetterCondition(viewerId, authors);
-  const bySettersTheyFollow = followedAuthorListsAreEmpty(authors)
-    ? sql``
-    : sql`UNION ALL SELECT * FROM (${newClimbsSql(target, band, now, followedSetter)}) followed
-        WHERE followed.climb_uuid NOT IN (SELECT climb_uuid FROM for_everyone)`;
-  return sql`WITH ${viewerLogsSql(viewerId, target.boardType)},
-    for_everyone AS (
-      SELECT "climbUuid" AS climb_uuid, ascents, "topAngle" AS top_angle, "gradeId" AS grade_id,
-        "isCrowdGrade" AS is_crowd_grade, "firstAscentAt" AS first_ascent_at
-      FROM jsonb_to_recordset(${JSON.stringify(forEveryone)}::jsonb) AS cached (
-        "climbUuid" text, ascents int, "topAngle" int, "gradeId" int, "isCrowdGrade" boolean, "firstAscentAt" text)
-    ),
-    candidates AS (SELECT * FROM for_everyone ${bySettersTheyFollow}),
-    stepped AS (
-      SELECT ${step}::int AS step, candidates.climb_uuid, 'app' AS count_source, ascents AS climb_count,
-        NULL::float8 AS usual_count, ascents AS sends, top_angle, grade_id, is_crowd_grade, first_ascent_at,
-        viewer_logs.climb_uuid IS NOT NULL AS is_project,
-        COALESCE(${followedSetter}, false) AS is_setter_followed
-      FROM candidates
-      JOIN ${boardClimbs} ON ${boardClimbs.uuid} = candidates.climb_uuid
-      LEFT JOIN viewer_logs ON viewer_logs.climb_uuid = candidates.climb_uuid
-      WHERE ${climbOnBoard(target)} AND ${newClimbCondition(boardClimbs, utcDay(now))}
-        AND viewer_logs.is_sent IS NOT TRUE
-    ),
-    ${firstFullStepSql(sql`climb_count DESC, climb_uuid`, page)}`;
+export function viewerLoggedClimbsSql({ viewerId, target }: ListReader): SQL {
+  return sql`WITH ${viewerLogsSql(viewerId, target.boardType)}
+    SELECT climb_uuid AS "climbUuid", is_sent AS "isSent" FROM viewer_logs`;
+}
+
+/** Which of `climbUuids` anybody may still be shown on the board. */
+export function stillOnBoardSql(target: BoardTarget, climbUuids: string[]): SQL {
+  return sql`SELECT ${boardClimbs.uuid} AS "climbUuid" FROM ${boardClimbs}
+    WHERE ${inArray(boardClimbs.uuid, climbUuids)} AND ${climbOnBoard(target)}`;
 }

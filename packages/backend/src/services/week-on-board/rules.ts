@@ -48,7 +48,7 @@ export function weekGrades(boardType: string, level: BoardLevel | null): WeekGra
   };
 }
 
-function isIn(band: DifficultyBand | null, gradeId: number): boolean {
+export function isInBand(band: DifficultyBand | null, gradeId: number): boolean {
   return band !== null && gradeId >= band.minDifficultyId && gradeId <= band.maxDifficultyId;
 }
 
@@ -63,13 +63,13 @@ export function weekTag(
   if (!grades || climb.gradeId === null) {
     return null;
   }
-  if (isIn(grades.level, climb.gradeId)) {
+  if (isInBand(grades.level, climb.gradeId)) {
     return 'IN_YOUR_RANGE';
   }
-  if (isIn(grades.withStepUp, climb.gradeId)) {
+  if (isInBand(grades.withStepUp, climb.gradeId)) {
     return 'A_STEP_UP';
   }
-  return isIn(grades.best, climb.gradeId) ? 'AT_YOUR_BEST' : null;
+  return isInBand(grades.best, climb.gradeId) ? 'AT_YOUR_BEST' : null;
 }
 
 /** The grades a list was cut to. Null when it holds every grade. */
