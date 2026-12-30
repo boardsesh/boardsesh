@@ -2,6 +2,8 @@
 
 import {
   GET_GYM_NOTICE,
+  GET_GYM_PAGE_NOTICE,
+  POST_GYM_NOTICE,
   REMOVE_GYM_NOTICE,
   REPORT_GYM_NOTICE,
   type GymNotice,
@@ -17,6 +19,29 @@ export type GymNoticeReportReason = CommentReportReason;
 export async function gymNotice(gymUuid: string): Promise<GymNotice | null> {
   const answer = await getHttpClient().request<{ gymNotice: GymNotice | null }>(GET_GYM_NOTICE, { gymUuid });
   return answer.gymNotice;
+}
+
+export type GymPageNotice = {
+  notice: GymNotice | null;
+  /** They are staff of a gym its own staff run, and notices are on. */
+  canPost: boolean;
+  /** Empty when the gym is gone. */
+  gymName: string;
+};
+
+/** The notice that is up, with whether the viewer may put up another one. For the gym page and the composer. */
+export async function gymPageNotice(gymUuid: string): Promise<GymPageNotice> {
+  const { gymNotice: notice, gym } = await getHttpClient().request<{
+    gymNotice: GymNotice | null;
+    gym: { name: string; viewerCanPostGymNotice: boolean } | null;
+  }>(GET_GYM_PAGE_NOTICE, { gymUuid });
+  return { notice, canPost: gym?.viewerCanPostGymNotice ?? false, gymName: gym?.name ?? '' };
+}
+
+/** Puts up a notice. It takes the place of the one that is up. */
+export async function postGymNotice(gymUuid: string, body: string): Promise<GymNotice> {
+  const answer = await getHttpClient().request<{ postGymNotice: GymNotice }>(POST_GYM_NOTICE, { gymUuid, body });
+  return answer.postGymNotice;
 }
 
 /** Takes down what is up. False when nothing was. */

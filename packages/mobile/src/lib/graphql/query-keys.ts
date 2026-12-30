@@ -57,6 +57,9 @@ export const isGymPicksForHome = ({ queryKey }: { queryKey: readonly unknown[] }
 export const GYM_NOTICE_QUERY_KEY = ['gymNotice'] as const;
 export const gymNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...GYM_NOTICE_QUERY_KEY, gymUuid, viewerId] as const;
+/** The same notice with whether they can post one, which costs the server more. The gym page and the composer. */
+export const gymPageNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymNoticeQueryKey(gymUuid, viewerId), 'page'] as const;
 
 /** Who climbed at a gym in the last 24 hours, per viewer: the names depend on who asks. */
 export const GYM_TODAY_QUERY_KEY = ['gymToday'] as const;

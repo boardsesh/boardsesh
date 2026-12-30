@@ -1063,6 +1063,34 @@
         "body": "Bei {{gym}} sieht ihn dann sofort niemand mehr.",
         "confirm": "Entfernen",
         "failed": "Der Aushang ließ sich nicht entfernen. Versuch es nochmal."
+      },
+      "post": {
+        "title": "Aushang posten",
+        "submit": "Posten",
+        "label": "Dein Aushang",
+        "placeholder": "Neue Boulder am Board ab Freitag, V2 bis V8.",
+        "upNow": "Hängt gerade",
+        "posted": "Dein Aushang ist da.",
+        "rules": {
+          "where": "Er steht auf Home und auf der Seite deiner Halle.",
+          "one": "Eine Halle hat einen Aushang. Ein neuer ersetzt den, der gerade hängt.",
+          "days": "Nach 14 Tagen verschwindet er von selbst.",
+          "limit": "Deine Halle kann 3 am Tag posten.",
+          "links": "Keine Links und keine E-Mail-Adressen."
+        },
+        "closed": {
+          "title": "Du kannst hier keinen Aushang posten",
+          "body": "Das kann nur das Team der Halle, wenn es sie auf Boardsesh betreibt."
+        },
+        "trouble": {
+          "link": "Nimm den Link oder die E-Mail-Adresse raus und poste ihn noch mal.",
+          "limit": "Deine Halle hat in den letzten 24 Stunden 3 Aushänge gepostet. Versuch es morgen wieder.",
+          "noStaff": "Nur eine Halle, die ihr eigenes Team auf Boardsesh betreibt, kann einen Aushang posten.",
+          "notStaff": "Nur das Team der Halle kann ihren Aushang posten.",
+          "off": "Aushänge sind gerade ausgeschaltet. Versuch es später noch mal.",
+          "failed": "Wir wissen nicht, ob das geklappt hat. Schau auf die Seite deiner Halle und versuch es dann noch mal.",
+          "offline": "Du bist offline. Poste ihn, wenn du Empfang hast."
+        }
       }
     }
   },
