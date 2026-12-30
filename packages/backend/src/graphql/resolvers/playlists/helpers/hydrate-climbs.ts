@@ -1,14 +1,10 @@
-import {
-  climbDraftVisibilityCondition,
-  sprayClimbVisibilityCondition,
-  unavailableCatalogClimbCondition,
-} from '@boardsesh/db/queries';
-import { eq, and, inArray, not, sql, type SQL } from 'drizzle-orm';
+import { eq, and, inArray, sql, type SQL } from 'drizzle-orm';
 import { type Climb, type BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import { getClimbStars, getGradeLabel, toConfidenceTier } from '@boardsesh/db/queries';
 import { boardClimbGrades } from '@boardsesh/db/schema';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
+import { playlistClimbVisibilityConditions } from './playlist-climb-visibility';
 
 const DEFAULT_ANGLE = 40;
 
@@ -258,21 +254,11 @@ export async function hydrateClimbsByRefs(refs: ClimbRef[], options?: HydrateCli
     .where(
       and(
         inArray(tables.climbs.uuid, uuids),
-        not(unavailableCatalogClimbCondition()),
-        // The draft rule. Every caller hydrates from a list it did not write (a
-        // playlist, a liked list, a logbook), and any of them can name someone
-        // else's draft. A published climb hydrates whoever set it.
-        climbDraftVisibilityCondition(
-          { boardType: tables.climbs.boardType, userId: tables.climbs.userId, isDraft: tables.climbs.isDraft },
-          options?.viewerUserId,
-        ),
-        // The smart-playlist logbook types hydrate straight from a user's ticks, so
-        // without this a private spray wall's climbs arrive with name, frames and
-        // setter. A no-op on the other eight board types.
-        sprayClimbVisibilityCondition(
-          { boardType: tables.climbs.boardType, layoutId: tables.climbs.layoutId },
-          options?.viewerUserId ?? null,
-        ),
+        // Every caller hydrates from a list it did not write (a playlist, a liked
+        // list, a logbook), and any of them can name someone else's draft or a
+        // private spray wall's climb. The smart-playlist logbook types hydrate
+        // straight from a user's ticks.
+        ...playlistClimbVisibilityConditions(options?.viewerUserId),
       ),
     );
 
