@@ -9,7 +9,7 @@ import type { DiscoveredDevice } from './types';
 // one box: every Kilter-built box advertises a bare `Kilter Board` and every
 // MoonBoard the same prefix, so two of them in one gym would share a name key and
 // the later advert would overwrite the earlier (#5601). Those key on the id.
-function getDiscoveredDeviceKey(device: DiscoveredDevice): string {
+export function getDiscoveredDeviceKey(device: DiscoveredDevice): string {
   const trimmedName = device.name?.trim();
   return trimmedName && parseSerialNumber(trimmedName) ? trimmedName : device.deviceId;
 }
