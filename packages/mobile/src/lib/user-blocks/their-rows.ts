@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { CREW_VIDEO_RINGS_KEY } from '../climb-videos/video-lists';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../graphql/notification-actors-key';
 import { GROUPED_NOTIFICATIONS_QUERY_KEY } from '../graphql/notification-read-cache';
 import { CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY, LIVE_SESSIONS_QUERY_KEY } from '../graphql/query-keys';
@@ -15,6 +16,7 @@ const LISTS_OF_PEOPLE: readonly QueryKey[] = [
   ['crewFeed'],
   ['sessionGroupedFeed'],
   LIVE_SESSIONS_QUERY_KEY,
+  [CREW_VIDEO_RINGS_KEY],
   GROUPED_NOTIFICATIONS_QUERY_KEY,
   [NOTIFICATION_ACTORS_QUERY_KEY],
   ['followers'],

@@ -144,7 +144,6 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
       <LiveActionPill
         label={card.viewerIsMember ? t('mobile.liveSessions.actions.open') : t('mobile.liveSessions.actions.join')}
         colors={colors}
-        tone="filled"
       />
     </PressableSurface>
   );

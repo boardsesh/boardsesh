@@ -6,8 +6,8 @@ import { deriveFeedScopeInput, type FeedMode } from '../../lib/feed/feed-scope';
 import { useHomeBoard } from '../../lib/graphql/hooks/use-home-board';
 import { hapticLight } from '../../lib/haptics';
 
-/** Whose sessions Home shows: the crew, one board or everyone. */
-export function useHomeFeedScope() {
+/** Whose sessions Home shows: the crew, one board or everyone. `isMenuShown` is false while the feed is hidden. */
+export function useHomeFeedScope(isMenuShown: boolean) {
   // Feed scope. `mode` chooses the view — `crew` (people you follow) is the
   // default; `gym` is everyone on the selected board. `selectedBoard` is the
   // gym/board both views filter to (`null` = unscoped: crew across all boards,
@@ -24,8 +24,8 @@ export function useHomeFeedScope() {
   // commits, so nothing that waits on `scopeReady` (Fresh beta, the feeds) ever
   // asks once for every board and again for this one.
   // Until the climber picks a scope from the menu, the scope follows the home
-  // board: a switch on the board card moves the gym feed and Climbing now with
-  // it. A board or Everyone picked from the menu stays.
+  // board: a switch on the board card moves the gym feed and New benchmarks
+  // with it. A board or Everyone picked from the menu stays.
   // `undefined` until inference first settles.
   const [scopedHomeBoardUuid, setScopedHomeBoardUuid] = useState<string | null | undefined>(undefined);
   const [hasChosenScope, setHasChosenScope] = useState(false);
@@ -36,13 +36,19 @@ export function useHomeFeedScope() {
       setSelectedBoard(homeBoard);
     }
   }
+  // Without the menu nobody can see or change the scope, and New benchmarks would keep going by it.
+  if (!isMenuShown && (mode !== 'crew' || hasChosenScope)) {
+    setMode('crew');
+    setHasChosenScope(false);
+    setSelectedBoard(homeBoard);
+  }
   const hasDefaultedScope = scopedHomeBoardUuid !== undefined;
   // Fresh beta is always about the board on Home's board card, whatever the menu scopes.
   const betaBoard = homeBoard;
 
   const feedInput = useMemo(() => deriveFeedScopeInput(mode, selectedBoard?.uuid ?? null), [mode, selectedBoard]);
-  // "Climbing now" adds the selected board's sessions only when the climber is
-  // looking at that board (gym mode); crew mode is people only.
+  // New benchmarks go by the selected board only when the climber is looking at
+  // that board (gym mode); crew mode is every board of theirs.
   const liveBoardUuid = mode === 'gym' ? (selectedBoard?.uuid ?? null) : null;
 
   // Hold both queries until home-board inference settles, so a cold start never

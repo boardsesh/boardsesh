@@ -6,6 +6,7 @@ const ON_A_CLIMB = 'climbVideos';
 const OF_A_CLIMBER = 'userVideos';
 export const VIDEO_FEED_KEY = 'climbVideoFeed';
 const ON_LOGS = 'logExtras';
+export const CREW_VIDEO_RINGS_KEY = 'crewVideoRings';
 const COUNTS = 'climbVideoCounts';
 
 /** `generation` is `useAuthGeneration`'s: who may watch what depends on who is asking. */
@@ -16,6 +17,9 @@ export const userVideosKey = (generation: number, userId: string | null | undefi
 /** The first page of the feed, for Home. The player asks for the rest itself. */
 export const videoFeedKey = (generation: number, board: VideoFeedBoard | null) =>
   [VIDEO_FEED_KEY, generation, board?.boardName, board?.layoutId, board?.angle] as const;
+
+/** The climbers they follow with new videos, for the rings on Home. */
+export const crewVideoRingsKey = (generation: number) => [CREW_VIDEO_RINGS_KEY, generation] as const;
 
 /** What is new on a set of climbs, such as the climber's projects. */
 export const climbVideoCountsKey = (generation: number, climbs: readonly ClimbToCount[]) =>
@@ -43,6 +47,10 @@ export function refreshVideoCounts(client: Pick<QueryClient, 'invalidateQueries'
 export function refreshLogExtras(client: Pick<QueryClient, 'invalidateQueries'>): void {
   void client.invalidateQueries({ queryKey: [ON_LOGS] });
 }
+
+/** Asks again who has something new to watch. Settles when the answer is in, if the rings are on screen. */
+export const refreshCrewRings = (client: Pick<QueryClient, 'invalidateQueries'>): Promise<void> =>
+  client.invalidateQueries({ queryKey: [CREW_VIDEO_RINGS_KEY] });
 
 /** Asks again for the lists of hosted videos that are on screen, and marks the others as old. Not for the logs. */
 export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'>): void {

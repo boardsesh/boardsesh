@@ -63,6 +63,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'CommentReports',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  // Climbers they follow with new videos (Home), only for who may watch videos.
+  'CrewVideoRings',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
   // reads wait for its first focus. No capture flow focuses Discover: store shots are view
   // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.

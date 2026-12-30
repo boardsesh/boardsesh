@@ -106,15 +106,11 @@ name: app-store screenshots android
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 30000
-# The live rail settles independently from the session feed.
+# The crew rings settle independently from the session feed.
 - extendedWaitUntil:
     notVisible:
-      id: 'live-sessions-skeleton'
+      id: 'home-crew-rings-loading'
     timeout: 90000
-- assertNotVisible:
-    id: 'live-sessions-error'
-- assertNotVisible:
-    id: 'live-sessions-offline'
 - takeScreenshot: 02-home
 
 # Climbs — the main browse surface. Wait for a real row so the list is not captured

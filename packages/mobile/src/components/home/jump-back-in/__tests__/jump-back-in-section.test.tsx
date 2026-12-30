@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 describe('JumpBackInSection', () => {
   it('leads with the board card, then the import card, then the quick tiles', () => {
-    render(createElement(JumpBackInSection, { projectsShow: true }));
+    render(createElement(JumpBackInSection, { crewIsAsked: true, projectsShow: true }));
     const drawn = [...screen.getByTestId('home-section-jump-back-in').children].map((child) => child.textContent);
     expect(drawn).toEqual(['board card', 'import card', 'quick tiles']);
   });
