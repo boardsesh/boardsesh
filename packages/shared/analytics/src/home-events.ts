@@ -7,7 +7,9 @@ export const HOME_EVENTS = {
   // screen views for the share of Home visits that act on a section. yearRecap is the
   // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
   // jumpBackIn sends 'start' (Start a session with crew, #9611)
-  // and 'open' (Open session).
+  // and 'open' (Open session). Its import card names the step it opens: 'importCheck',
+  // 'importWorking' or 'importDone'. Its buttons send 'post' (Post N sends), 'importRetry' (Try again) and
+  // 'importHide' (the ✕, until the next import).
   // projectBeta (New beta for your projects, #8250) sends 'watch' and 'climb'.
   // rings sends 'video' for a crew ring that opened the player, with the ring counts; one of somebody on a wall is a Live Session Card Tapped.
   HomeSectionTapped: 'Home Section Tapped',

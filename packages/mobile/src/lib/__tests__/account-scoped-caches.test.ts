@@ -24,6 +24,7 @@ vi.mock('../video-post/kept-access', () => ({ forgetKeptAccess: vi.fn() }));
 vi.mock('../video-watches/video-watches', () => ({ videoWatches: { forget: vi.fn() } }));
 
 import { clearAccountScopedCaches } from '../account-scoped-caches';
+import { hiddenImportCard } from '../attempts/hidden-import-card';
 import { myRow } from '../climb-videos/__tests__/fixture';
 import { logExtras } from '../climb-videos/log-extras';
 import { postFates } from '../climb-videos/post-fates';
@@ -62,4 +63,11 @@ it('leaves no long task in memory or on the phone', () => {
   clearAccountScopedCaches();
   longTasks.setOwner('sam');
   expect([longTasks.ids(), kept()]).toEqual([[], []]);
+});
+
+it('shows the next climber their own import card on Home', () => {
+  hiddenImportCard.hide('mine', 'run');
+  expect(hiddenImportCard.of('mine')).not.toBeNull();
+  clearAccountScopedCaches();
+  expect(hiddenImportCard.of('mine')).toBeNull();
 });

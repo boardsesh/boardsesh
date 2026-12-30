@@ -24,8 +24,8 @@ it('never routes a retired archive and sends no private parameters to the router
 
 it('takes the step of an import along, to a new review and to one that is open', () => {
   const archive = { current: () => true } as unknown as Archive;
-  showReview(archive, false, 'check');
-  expect(reviewIntent()).toMatchObject({ mode: 'resume', step: 'check' });
+  showReview(archive, false, 'check', 'home');
+  expect(reviewIntent()).toMatchObject({ mode: 'resume', surface: 'home', step: 'check' });
   clearIntent(reviewIntent());
   showReview(archive, true, 'done');
   showReview(archive, true);
