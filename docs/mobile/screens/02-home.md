@@ -137,7 +137,7 @@ After a start the card waits until it is known whether the last launch left an i
 - The still, Watch and a whole row play the videos. The name on the card opens the climb in the play drawer.
 - Climbers without a name are in the number only.
 - Signed out, not allowed to watch videos, or switched off: nothing is asked for.
-- `useProjectHasNewBeta(boardName, climbUuid)` answers the same for one project, for a mark elsewhere on Home. It reads one set from a `ProjectNewBetaProvider` around the rows, which shares the request. A climb that was merged answers under both of its uuids.
+- `useProjectNewBeta(project)` answers the same for one project, for the mark on the quick tile (see Quick tiles). It shares the request. A climb that was merged answers under both of its uuids.
 
 Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
@@ -173,7 +173,7 @@ Rules that hold in every layout:
 - Jump back in always offers Start, so the Session card doesn't.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed does. Without it, the chrome shows a plain "Home" title and the scope goes back to the crew. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
+- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects and the project tile's mark. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 #### Quick tiles
@@ -191,7 +191,9 @@ Rules that hold in every layout:
 
 **Reads.** The projects come from the phone's logbook and the count from the phone's saves. When the phone's board catalogue does not know the top project's climb, the one `homeProjectAttempts` query Back to your projects uses can go to the server; with that section hidden, only the top project is looked up.
 
-Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`. The top project tile can carry a short **New** pill on its grade line, read as "New beta" (`hasNewBeta`); nothing passes it until #9628 lands.
+Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`.
+
+**New beta on the project tile** (#8250). While the top project has videos by others that the climber has not watched, its tile has a short **New** pill on the grade line, read as "New beta". `useProjectNewBeta` asks what New beta for your projects asks, under the same query key, so the two make one request. It also works with that section off. No project tile, no signal or no right to watch: nothing is asked. A tap on the tile still opens the climb. The mark goes once the server has a watch of every one of the project's unwatched videos; watching only some of them leaves it. Without a watch history the server can't know, so opening the project from the tile marks it on this phone, the same mark the section keeps.
 
 ### Customize Home
 
