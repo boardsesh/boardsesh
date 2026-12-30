@@ -247,7 +247,14 @@ shelf, which is what a profile drew when recorded and what it draws while
 `contribution-points-public` is off. A recorded null profile replays unchanged.
 A recording that already holds the field, a copy anywhere else or a second
 copy, a different standing selection, and every other document change still
-fail the drift check. Both added-field adapters live in
+fail the drift check.
+
+`GetCrewFeed` accepts the exact addition of
+`videos { ...ClimbVideoFields } videoCount` straight after the shared session
+fields, with that fragment at the end of the document (#9611). It replays as no
+videos on every session card, which is how the cards looked when recorded. A
+recording that already holds either field and every other document change still
+fail the drift check. The three added-field adapters live in
 `scripts/lib/screenshot-added-field-replay.ts`.
 
 Recordings still go to ignored `packages/mobile/screenshot-fixtures/`, or an explicit

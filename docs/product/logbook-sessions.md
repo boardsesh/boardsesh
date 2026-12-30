@@ -79,6 +79,29 @@ feed already hands it out.
 4. `exportId` is never read or sent.
 5. Only a signed-in caller counts as a viewer for these checks.
 
+## Videos on a session card
+
+`SessionFeedItem`, the card in `sessionGroupedFeed` and `crewFeed`, has `videos`
+(at most 3, newest first) and `videoCount` (all of them). They are the hosted
+videos on the logs that the card counts: of the session, of one climber's day on
+a daily card, of one climber or board where the feed is for one. A video on no
+log is on no card.
+
+- `climbVideoWatchableCondition` and `climbVideoLogCondition` decide for each
+  viewer, so the log's audience, blocks, reports, take-downs, hidden climbs and
+  private walls hold here too. `videoCount` never counts one they can't watch.
+  Climbers still find their own hidden video on their own card, as on their log.
+- A card that doesn't name a climber leaves out their videos and doesn't count
+  them. That is the board's own feed, for a climber who stays anonymous on
+  other people's boards.
+- With `climb-video-watching` off for somebody, they get `[]` and 0.
+- One query per page finds the videos, on the primary like every other list of
+  videos, and `listVideos` reads the ones to show. The code is in
+  `packages/backend/src/graphql/resolvers/social/session-feed-videos.ts`, its
+  tests in `session-feed-videos.test.ts`.
+- Only the `GetCrewFeed` document asks for them. An app update waits for the
+  backend, see [publish ordering](../operations/mobile-ota-updates.md#publish-ordering-an-ota-must-not-outrun-the-backend-schema).
+
 ## Cost
 
 After the page query, six batched reads, each an indexed `IN (…)` over the

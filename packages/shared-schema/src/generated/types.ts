@@ -16349,6 +16349,10 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos. */
+  videoCount: Scalars['Int']['output'];
+  /** The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos. */
+  videos: Array<ClimbVideo>;
   /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
@@ -30686,6 +30690,8 @@ export type SessionFeedItemResolvers<
   totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   voteScore?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

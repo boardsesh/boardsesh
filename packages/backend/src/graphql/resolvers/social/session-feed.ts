@@ -50,23 +50,15 @@ import {
   sessionVisibleUserIds,
 } from '../../../services/board-session-privacy';
 import { buildGradeDistributionFromTicks, computeSessionAggregates } from './session-feed-utils';
-
-type SessionFeedFilterOptions = {
-  boardIdFilter: number | null;
-  snapshotAt?: string;
-  // Single-climber scope ("your sessions" surfaces): aggregates count only this
-  // climber's ticks. null on social/following feeds (whole-session). participants[]
-  // stays whole-session regardless; it is the leaderboard, not the viewer's stats.
-  userIdFilter: string | null;
-};
-
-function tickSnapshotFilter(snapshotAt?: string): SQL {
-  return snapshotAt ? sql`AND t.climbed_at <= ${snapshotAt}::timestamptz AT TIME ZONE 'UTC'` : sql``;
-}
-
-function tickScopeFilter(boardIdFilter: number | null, snapshotAt?: string): SQL {
-  return sql`${boardIdFilter !== null ? sql`AND t.board_id = ${boardIdFilter}` : sql``} ${tickSnapshotFilter(snapshotAt)}`;
-}
+import {
+  parseDailySessionId,
+  tickScopeFilter,
+  tickSnapshotFilter,
+  type DailyHighlightKey,
+  type DailySessionId,
+  type SessionFeedFilterOptions,
+} from './session-feed-scope';
+import { describeCardVideos, findCardVideos } from './session-feed-videos';
 
 export type SessionFeedRow = {
   candidate_time?: string;
@@ -91,26 +83,6 @@ export type SessionFeedRow = {
   /** False when the day's highlight tick is an attempt — nothing was sent. */
   highlight_is_send: boolean | null;
 };
-
-type DailyHighlightKey = {
-  sessionId: string;
-  userId: string;
-  day: string;
-};
-
-type DailySessionId = {
-  userId: string;
-  day: string;
-  boardId?: number;
-};
-
-function parseDailySessionId(sessionId: string): DailySessionId | null {
-  const match = /^daily:([^:]+):(\d{4}-\d{2}-\d{2})$/.exec(sessionId);
-  if (!match) {
-    return null;
-  }
-  return { userId: match[1], day: match[2] };
-}
 
 async function resolveBoardDailySession(
   boardUuid: string,
@@ -508,6 +480,7 @@ export async function getSessionFeed(
     { highlights: hardestSendMap, coMemberVisible: hardestSendCoMemberSessions },
     dailyHardestSendMap,
     featuredBetaMap,
+    cardVideoMap,
   ] = await Promise.all([
     fetchParticipantsBatch(sessionIds, filterOptions, viewerUserId),
     fetchDailyParticipantsBatch(dailyHighlightKeys, filterOptions, viewerUserId),
@@ -518,6 +491,7 @@ export async function getSessionFeed(
     fetchHardestSendsBatch(sessionIds, filterOptions, viewerUserId),
     fetchTickHighlightsByUuid(dailyHighlightTickUuids, viewerUserId, pagination?.snapshotAt),
     fetchFeaturedBetaBatch(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId),
+    findCardVideos(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId),
   ]);
 
   // A board's own feed (Home's gym mode) is board-facing: a climber who stays
@@ -535,6 +509,7 @@ export async function getSessionFeed(
             ...(participantMap.get(row.session_id) ?? []).map((participant) => participant.userId),
             hardestSendMap.get(row.session_id)?.userId,
             featuredBetaMap.get(row.session_id)?.tick.userId,
+            ...(cardVideoMap.get(row.session_id) ?? []).map((video) => video.climberId),
           ],
           // A party card is judged as that live session; a daily card's
           // synthetic id names no session, and its logs are the climber's own
@@ -554,6 +529,7 @@ export async function getSessionFeed(
             ...(participantMap.get(row.session_id) ?? []).map((participant) => participant.userId),
             hardestSendMap.get(row.session_id)?.userId,
             featuredBetaMap.get(row.session_id)?.tick.userId,
+            ...(cardVideoMap.get(row.session_id) ?? []).map((video) => video.climberId),
           ]
         : [],
   }));
@@ -563,17 +539,29 @@ export async function getSessionFeed(
     sessionsCoMemberIds(coMemberRows, viewerUserId),
   ]);
 
-  const highlightTotals = await logTotals(
-    resultRows.flatMap((row) => row.highlight_tick_uuid ?? []),
-    viewerUserId,
-    { ownLike: false },
+  const isCoMember = (rowIndex: number, userId: string | null | undefined) =>
+    !!userId && coMemberIdRows[rowIndex].has(userId);
+  const isNamedOnBoard = (rowIndex: number, userId: string | null | undefined) =>
+    !!userId && (!anonymousOnBoardRows[rowIndex]?.has(userId) || isCoMember(rowIndex, userId));
+  const namedCardVideos = new Map(
+    resultRows.map((row, rowIndex) => [
+      row.session_id,
+      (cardVideoMap.get(row.session_id) ?? []).filter((video) => isNamedOnBoard(rowIndex, video.climberId)),
+    ]),
   );
+  const [highlightTotals, videosOnCards] = await Promise.all([
+    logTotals(
+      resultRows.flatMap((row) => row.highlight_tick_uuid ?? []),
+      viewerUserId,
+      { ownLike: false },
+    ),
+    describeCardVideos(namedCardVideos, viewerUserId),
+  ]);
   const sessions: SessionFeedItem[] = await Promise.all(
     resultRows.map(async (row, rowIndex) => {
       const highlight = highlightTotals.get(row.highlight_tick_uuid ?? '');
-      const coMember = (userId: string | null | undefined) => !!userId && coMemberIdRows[rowIndex].has(userId);
-      const namedOnBoard = (userId: string | null | undefined) =>
-        !!userId && (!anonymousOnBoardRows[rowIndex]?.has(userId) || coMember(userId));
+      const coMember = (userId: string | null | undefined) => isCoMember(rowIndex, userId);
+      const namedOnBoard = (userId: string | null | undefined) => isNamedOnBoard(rowIndex, userId);
       const boardMemberNames = (userId: string | null | undefined) =>
         !!userId && !!visibleOnBoardRows[rowIndex]?.has(userId);
       const memberNames = (userId: string | null | undefined) => boardMemberNames(userId) || coMember(userId);
@@ -679,6 +667,7 @@ export async function getSessionFeed(
         hardestSend: resolveHardestSend2(),
         featuredBeta:
           featuredBeta && namedOnBoard(featuredBeta.tick.userId) && featuredTickReadable ? featuredBeta : null,
+        ...(videosOnCards.get(row.session_id) ?? { videos: [], videoCount: 0 }),
         socialEntityType: isDailyHighlight ? 'tick' : 'session',
         socialEntityId: isDailyHighlight ? (row.highlight_tick_uuid ?? row.session_id) : row.session_id,
         firstTickAt:

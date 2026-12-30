@@ -3,6 +3,7 @@
 // other change still misses. The workout headline adapter in the same module
 // is covered in screenshot-fixtures.test.ts.
 import { describe, expect, it } from 'vitest';
+import { GET_CREW_FEED } from '../../packages/shared/graphql/src/operations/activity-feed';
 import { GET_PUBLIC_PROFILE } from '../../packages/shared/graphql/src/operations/public-profile';
 import {
   normalizeDocument,
@@ -83,5 +84,42 @@ describe('legacy GetPublicProfile replay compatibility (#8409)', () => {
       ),
     ).toBeNull();
     expect(replayCompatibleFixtureResponse(current, fixture('not a profile'))).toBeNull();
+  });
+});
+
+describe('GetCrewFeed recorded before the videos on a session card (#9611)', () => {
+  const asked = normalizeDocument(GET_CREW_FEED);
+  const videos = ' videos { ...ClimbVideoFields } videoCount';
+  const recordedQuery = asked.replace(videos, '').replace(/ fragment ClimbVideoFields on ClimbVideo .*$/, '');
+  const climb = { __typename: 'CrewClimbItem', id: 'climb:1', climb: { id: '1' } };
+  const session = { __typename: 'CrewSessionItem', id: 'session:1', session: { sessionId: '1' } };
+  const recording = (items: unknown): GraphqlFixtureFile => ({
+    ...fixture(null),
+    operationName: 'GetCrewFeed',
+    query: recordedQuery,
+    response: { data: { crewFeed: { items, cursor: null, hasMore: false } } },
+  });
+
+  it('replays the cards without videos and leaves the climbs alone', () => {
+    expect(recordedQuery).not.toContain('ClimbVideo');
+    const withoutVideos = { ...session, session: { sessionId: '1', videos: [], videoCount: 0 } };
+    expect(replayCompatibleFixtureResponse(asked, recording([session, climb]))).toEqual({
+      response: { data: { crewFeed: { items: [withoutVideos, climb], cursor: null, hasMore: false } } },
+    });
+  });
+
+  it('misses on any other change, and on a recording that has the videos', () => {
+    const recorded = recording([session]);
+    for (const other of [
+      asked.replace(' occurredAt', ''),
+      asked.replace(' videoCount', ''),
+      asked.replace(videos, videos + videos),
+      asked + ' fragment Another on ClimbVideo { id }',
+    ]) {
+      expect(replayCompatibleFixtureResponse(other, recorded)).toBeNull();
+    }
+    const withVideos = { ...session, session: { sessionId: '1', videos: [], videoCount: 0 } };
+    expect(replayCompatibleFixtureResponse(asked, recording([withVideos]))).toBeNull();
+    expect(replayCompatibleFixtureResponse(asked, recording('nothing'))).toBeNull();
   });
 });
