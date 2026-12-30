@@ -7,7 +7,6 @@ import type { GiveAccess, ReopenAssets } from './state';
 
 /** Everything the pipeline asks of the app and the phone. */
 export type PipelinePorts = {
-  isOn: () => boolean;
   library: () => Archive | null;
   /** Also when the account changes. */
   subscribeLibrary: (listener: () => void) => () => void;

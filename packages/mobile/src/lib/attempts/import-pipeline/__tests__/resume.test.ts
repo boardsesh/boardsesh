@@ -186,15 +186,6 @@ describe('after a restart', () => {
     expect(await world.pipeline.resume()).toBe('nothing');
     expect(world.run()).toBeNull();
   });
-
-  it('does nothing with the flag off, and the journal still reads', async () => {
-    const world = await endedInCopies(without, { isOn: () => false });
-    const before = world.storedVideos();
-    expect(await world.pipeline.resume()).toBe('off');
-    await settle();
-    expect([world.run(), world.storedVideos()]).toEqual([null, before]);
-    expect(await new RunJournal(world.archive).read()).toMatchObject({ picked: 3 });
-  });
 });
 
 describe('another account', () => {
@@ -221,8 +212,8 @@ describe('another account', () => {
     expect([world.storedRuns(), world.storedVideos()]).toEqual([[], []]);
   });
 
-  it('drops the journal after the work that was asked before, with the flag off too', async () => {
-    const world = await endedInCopies(without, { isOn: () => false });
+  it('drops the journal after the work that was asked before', async () => {
+    const world = await endedInCopies(without);
     const last = world.archive.run(async () => {
       await settle();
       await world.catalog.db.runAsync("UPDATE import_runs SET phase='matching'", []);

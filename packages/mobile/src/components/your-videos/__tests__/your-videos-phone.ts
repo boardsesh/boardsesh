@@ -14,9 +14,7 @@ export const phone = {
   post: vi.fn(),
   instagram: vi.fn(),
   postingSheet: vi.fn(),
-  pick: vi.fn(),
-  /** The `video-import-wizard` flag and the pipeline behind it. */
-  isWizardOn: false,
+  /** The import pipeline. */
   run: null as unknown,
   listeners: new Set<() => void>(),
   start: vi.fn(async (_open: unknown, _options: unknown) => 'started' as string),

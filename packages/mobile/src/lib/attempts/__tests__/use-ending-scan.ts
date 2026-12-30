@@ -1,15 +1,16 @@
+// The review's side of the check of how videos end. Only the engine's tests drive it now.
 import type { VideoTrim } from '@boardsesh/video-edit';
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { isLongTasksOn } from '../long-tasks/long-tasks-flag';
-import { canCheckEndings, endingScan } from './ending-scan-engine';
-import { suggestedTrim, viewScan, type Outcomes, type Readings, type ScanView } from './ending-scan-readings';
-import type { ScanIssue } from './read-ending';
-import type { ReviewClip } from './review';
-import type { Archive } from './use-archive';
+import { isLongTasksOn } from '../../long-tasks/long-tasks-flag';
+import { canCheckEndings, endingScan } from '../ending-scan-engine';
+import { suggestedTrim, viewScan, type Outcomes, type Readings, type ScanView } from '../ending-scan-readings';
+import type { ScanIssue } from '../read-ending';
+import type { ReviewClip } from '../review';
+import type { Archive } from '../use-archive';
 
-export { canCheckEndings } from './ending-scan-engine';
-export type { VerifiedOpening } from './ending-scan-readings';
-export { reviewEnding, type Ending } from './review-groups';
+export { canCheckEndings } from '../ending-scan-engine';
+export type { VerifiedOpening } from '../ending-scan-readings';
+export { reviewEnding, type Ending } from '../review-groups';
 
 const NO_READINGS: Readings = new Map();
 

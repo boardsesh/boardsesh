@@ -149,7 +149,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       if (!isOurs() || !(await relook(record, isOurs))) {
         return;
       }
-      if (record.judge && ports.isOn()) {
+      if (record.judge) {
         await fileSure(record, ports, isOurs);
       }
       if (!isOurs()) {

@@ -25,11 +25,8 @@ function countPicked(count: number, access: VideoImportAccess) {
 }
 
 /** The picker of an app without the newer one. It copies the whole batch before it answers. */
-export async function openBatch(
-  wanted: () => boolean,
-  limit: 10 | typeof mostCopies = mostCopies,
-): Promise<Intake | null> {
-  const picked = await pickVideos(limit, { isWanted: wanted });
+async function openBatch(wanted: () => boolean): Promise<Intake | null> {
+  const picked = await pickVideos(mostCopies, { isWanted: wanted });
   countPicked(picked.length, 'copied');
   const waiting = new Set(picked.map(({ uri }) => uri));
   const discard = (uri: string) => {
@@ -58,7 +55,6 @@ type Opening = {
   onPicked?: (count: number) => void;
   /** What to do with videos that can't be linked. */
   ask: (question: LinkQuestion) => Promise<LinkAnswer>;
-  limit?: 10;
   /** Takes what was chosen before Android ended the app behind its picker. */
   recovers?: boolean;
 };
@@ -67,7 +63,7 @@ type Opening = {
 async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Intake | null> {
   const { archive, way, wanted, ask, onPicked, isHere = () => true, recovers = true } = opening;
   const isLinking = way.kind === 'link' && videoLibrary !== null;
-  const { limit = isLinking ? mostLinks : mostCopies } = opening;
+  const limit = isLinking ? mostLinks : mostCopies;
   // First, so the clean-up after launch leaves the new files alone.
   markVideosPicked();
   // The archive's key, so a pick that outlived the app never reaches another login. One that nobody takes back gets
@@ -148,12 +144,12 @@ async function openChosen({ links }: Opening['archive'], videos: Extract<ImportW
 export { hadNoPicker, hadNoRoom } from './pick-job';
 
 export function openIntake(opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, onPicked, isHere = () => true, limit } = opening;
+  const { archive, way, wanted, onPicked, isHere = () => true } = opening;
   if (way.kind === 'chosen') {
     onPicked?.(way.videos.length);
     // Only a climber who shares some of their videos is handed them without the picker.
     countPicked(way.videos.length, 'limited');
     return openChosen(archive, way.videos);
   }
-  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);
+  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere());
 }

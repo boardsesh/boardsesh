@@ -86,10 +86,7 @@ vi.mock('../../attempts/ClimbOfRecordings', () => ({
 }));
 vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../attempts/RecordAttempts', () => ({ RecordAttempts: () => <p>camera</p> }));
-vi.mock('../../attempts/use-attempt-import', () => ({
-  useAttemptImport: () => ({ gate: { step: null, pass: phone.gate }, pick: phone.pick }),
-}));
-vi.mock('../../../lib/attempts/import-pipeline/flag', () => ({ isImportWizardOn: () => phone.isWizardOn }));
+vi.mock('../../attempts/use-import-gate', () => ({ useImportGate: () => ({ step: null, pass: phone.gate }) }));
 vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
   importPipeline: {
     start: phone.start,
@@ -114,7 +111,7 @@ vi.mock('../../attempts/use-film-save', () => ({
   useFilmSave: () => ({ isAsking: false, answer: async () => {} }),
 }));
 vi.mock('../../attempts/FilmGate', () => ({ FilmGate: () => null }));
-vi.mock('../../attempts/ImportGate', () => ({ ImportGate: () => null }));
+vi.mock('../../import-wizard/PickIntro', () => ({ PickIntroScreen: () => null }));
 vi.mock('../../attempts/use-attempt-log', () => ({ useAttemptLog: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../../attempts/use-copies', () => ({ useCopies: () => ({}) }));
 vi.mock('../../attempts/use-personal-copies', () => ({ usePersonalCopies: () => ({}) }));
@@ -187,7 +184,7 @@ export function open(...ids: string[]) {
 export function startPhone() {
   vi.clearAllMocks();
   Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null, pages: [] });
-  Object.assign(phone, { isWizardOn: false, run: null });
+  phone.run = null;
   phone.listeners.clear();
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 }

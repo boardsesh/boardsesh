@@ -16,16 +16,15 @@ import { AttemptStill } from '../attempts/AttemptStill';
 import { LibraryCloudLine } from '../attempts/CloudLine';
 import { FilmGate } from '../attempts/FilmGate';
 import type { CloudProgress } from '../attempts/FromCloud';
-import { ImportGate } from '../attempts/ImportGate';
 import type { SessionVisit } from '../attempts/open-attempts';
 import { useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
-import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
 import { useClimbAdd } from '../attempts/use-climb-add';
 import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
+import { useImportGate } from '../attempts/use-import-gate';
 import { useMoveAttempts } from '../attempts/use-move-attempts';
 import { useOneAtATime } from '../attempts/use-one-at-a-time';
 import { useSessionCounts } from '../attempts/use-session-counts';
@@ -35,6 +34,7 @@ import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { openOwnVideos, openVideo } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import { PickIntroScreen } from '../import-wizard/PickIntro';
 import { usePostingSheet } from '../video-post/use-posting-sheet';
 import { AttemptGrade } from './AttemptGrade';
 import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
@@ -132,15 +132,10 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     stop();
     setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
   };
-  const { gate, pick } = useAttemptImport({ archive, project, run, setProblem, setNotice, onSaved });
-  const climbAdd = useClimbAdd({ archive, project, gate, run, setProblem, setNotice, fallback: pick, onSaved });
-  const importLabel = climbAdd.isOn ? t('attempts.addToClimb') : t('attempts.import');
-  const bringIn = () => {
-    if (!project) {
-      return importToSort(archive, session);
-    }
-    return climbAdd.isOn ? climbAdd.add() : pick();
-  };
+  const gate = useImportGate();
+  const climbAdd = useClimbAdd({ archive, project, gate, run, setProblem, setNotice, onSaved });
+  const importLabel = project ? t('attempts.addToClimb') : t('attempts.import');
+  const bringIn = () => (project ? climbAdd.add() : importToSort(archive, session));
 
   /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
   const listed = useRef(clips);
@@ -252,7 +247,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
   };
 
   if (gate.step) {
-    return <ImportGate gate={gate} step={gate.step} />;
+    return <PickIntroScreen gate={gate} step={gate.step} />;
   }
   if (films.isAsking) {
     return <FilmGate onAnswer={films.answer} />;

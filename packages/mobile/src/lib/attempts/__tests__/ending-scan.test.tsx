@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import type { Archive } from '../use-archive';
-import { reviewEnding, useEndingScan } from '../use-ending-scan';
+import { reviewEnding, useEndingScan } from './use-ending-scan';
 
 const { native, phone } = vi.hoisted(() => ({
   native: {

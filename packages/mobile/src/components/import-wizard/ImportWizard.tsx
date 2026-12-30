@@ -28,6 +28,7 @@ import { DoneView } from './DoneView';
 import { PickIntro } from './PickIntro';
 import { useCheck } from './use-check';
 import { useCheckText } from './use-check-text';
+import { useCountSteps } from './use-count-steps';
 import { useDone } from './use-done';
 import { useImportRun } from './use-import-run';
 import { useRunQuestions } from '../attempts/use-run-questions';
@@ -87,6 +88,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     session,
     isShown: step === 'done',
   });
+  useCountSteps(step, check.needLook);
   const place = run && `${run.id} ${run.phase} ${run.questions[0]?.about ?? ''}`;
   useEffect(() => setProblem(null), [place]);
   useRunQuestions(run, focused && step !== 'pick' && !check.detour, setProblem);

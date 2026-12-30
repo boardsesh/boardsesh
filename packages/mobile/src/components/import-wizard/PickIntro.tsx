@@ -4,12 +4,14 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LibraryAccess } from '../../../modules/video-intake/src/library-contract';
 import { openAppSettings } from '../../lib/open-app-settings';
-import { useTheme } from '../../providers/theme-provider';
+import { AlwaysDark, useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
+import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
+import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import type { ImportGateState } from '../attempts/use-import-gate';
 import { usePhotoAccess } from '../attempts/use-photo-access';
@@ -108,7 +110,22 @@ export function PickIntro({ gate, step }: { gate: ImportGateState; step: NonNull
   );
 }
 
+/** The same page over a screen that isn't the import's own, such as a climb's videos. */
+export function PickIntroScreen({ gate, step }: { gate: ImportGateState; step: NonNullable<ImportGateState['step']> }) {
+  const { top } = useSafeAreaInsets();
+  return (
+    <AlwaysDark>
+      <View style={[styles.stage, { paddingTop: top }]}>
+        <ReadableColumn style={styles.stage}>
+          <PickIntro gate={gate} step={step} />
+        </ReadableColumn>
+      </View>
+    </AlwaysDark>
+  );
+}
+
 const styles = StyleSheet.create({
+  stage: { flex: 1, backgroundColor: colors.ground },
   content: {
     flexGrow: 1,
     alignItems: 'center',

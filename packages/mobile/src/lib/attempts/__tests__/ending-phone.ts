@@ -4,7 +4,7 @@ import type { CatalogDb } from '../catalog';
 import type { ReviewClip } from '../review';
 import { reviewSources } from '../review-sources';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from '../use-ending-scan';
+import { useEndingScan } from './use-ending-scan';
 import { versionText } from './linked-phone';
 
 export const clip: ReviewClip = {

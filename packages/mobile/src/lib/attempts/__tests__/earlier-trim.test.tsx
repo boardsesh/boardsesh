@@ -5,7 +5,7 @@ import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import type { Archive } from '../use-archive';
-import { reviewEnding, useEndingScan } from '../use-ending-scan';
+import { reviewEnding, useEndingScan } from './use-ending-scan';
 
 const scan = vi.hoisted(() => vi.fn<() => Promise<EndingReading>>());
 vi.mock('react-native', () => ({

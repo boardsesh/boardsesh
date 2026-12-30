@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const app = vi.hoisted(() => ({
   archive: null as object | null,
   job: null as { phase: string; slots: object[] } | null,
-  isWizardOn: false,
   run: null as object | null,
 }));
 const showReview = vi.hoisted(() => vi.fn());
@@ -11,7 +10,6 @@ const openAllVideos = vi.hoisted(() => vi.fn());
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview }));
 vi.mock('../../../../components/attempts/open-attempts', () => ({ openAllVideos }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: { hasReview: () => false } }));
-vi.mock('../../../attempts/import-pipeline/flag', () => ({ isImportWizardOn: () => app.isWizardOn }));
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({ importPipeline: { snapshot: () => app.run } }));
 vi.mock('../../../attempts/use-archive', () => ({ currentArchive: () => app.archive }));
 vi.mock('../../../attempts/import-job-state', async (load) => ({
@@ -31,7 +29,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   app.archive = library(0);
   app.job = null;
-  app.isWizardOn = false;
   app.run = null;
 });
 
@@ -65,9 +62,6 @@ it('says which step of an import to open, unless nothing is left to show there',
 
 it('opens the last page of an import that has one, also with nothing left to look at', async () => {
   app.run = {};
-  await openImported('done');
-  expect(showReview).not.toHaveBeenCalled();
-  app.isWizardOn = true;
   await openImported('done');
   expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
   app.run = null;

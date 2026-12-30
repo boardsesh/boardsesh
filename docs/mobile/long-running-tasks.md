@@ -134,7 +134,7 @@ They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` c
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
-| `video-import` | `attempts/import-job.ts`, one that the review started                   | `video-import:<start>-<count>`; Try again keeps that id  |
+| `video-import` | `attempts/import-job.ts`, one that no run started                       | `video-import:<start>-<count>`; Try again keeps that id  |
 | `video-import` | `attempts/import-pipeline/`, one whole run                              | `video-import:<id of the run>`; also after a restart     |
 | `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
 | `board-download` | `offline/download-lifecycle.ts` (which downloads there are) and `sync/download-activity-store.ts` (how far each is) | `board-download:<board type>:<layout>:<size>` |
@@ -164,20 +164,19 @@ parts on the server (`allGoOnAlone`). After Stop in Android's task manager, or w
 **`ending-scan`** is one row per check. What it found is kept with the videos on the phone, and a
 new check after a restart only reads the ones that are left. The run itself is in memory only, so no row is saved
 (`MEMORY_ONLY_KINDS` in `saved-tasks.ts`). It makes room for the camera and for a cut, a drawn copy or a comparison
-(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the review's check
-ends with its review. The check that an [import starts by itself](../product/attempt-archive.md#import-pipeline) has the same row.
+(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check
+ends with the screen that started it. The check that an [import starts by itself](../product/attempt-archive.md#import-pipeline) has the same row.
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |
 | running                                          | running              | `pause`, `stop`   |
 | the phone is too hot                             | paused by heat       | `resume`, `stop`  |
 | the app was left without the card, Vision stopped, or it made room | paused by the system | `resume`, `stop`  |
-| the climber paused it, opened a video or chose a climb | paused by the user   | `resume`, `stop`  |
+| the climber paused it                             | paused by the user   | `resume`, `stop`  |
 | Stop                                             | stopped              | `retry`, `clear`  |
 | went through every video                         | done                 | `clear`           |
 
-Every scan row also has `open`. `resume` and `retry` do nothing while the review is open on a video, as the button in its
-list isn't there then.
+Every scan row also has `open`.
 
 **`board-download`** is one row per board that is being made available offline. Its title names the board and its
 `subtitle` says the phase. It has a number only while the engine has one: the climbs that come page by page have none.
@@ -213,7 +212,7 @@ My boards read the same store and look the same either way.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 
-- `open` goes to the task's screen when a path can't. The review of a scan closes itself unless `openReview` opened it.
+- `open` goes to the task's screen when a path can't. The wizard of a scan closes itself unless `openReview` opened it.
   Use it before `home`.
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
@@ -225,9 +224,9 @@ too, and the climber hears it twice. A download only has one when it is done, th
 failed one is tried again by itself. See
 [when a task ends while they are away](#when-a-task-ends-while-they-are-away).
 
-**`video-import` from the review** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
-import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
-only got a link. The engine holds the picked files themselves, so no row is saved.
+**`video-import` without a run** is one row per batch of copies that no import run owns: "Importing 12 videos", 3 of 12.
+Every screen starts its copies through a run today, so nothing shows this row. It starts when copies are on their way
+(`needsImportRow`), so there is none while Photos is open and none for videos that only got a link. The engine holds the picked files themselves, so no row is saved.
 
 | The import                                              | State               | Actions                                    |
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
@@ -236,11 +235,11 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
-| Stop, here or in the review                             | stopped             | `clear`                                    |
+| Stop                                                    | stopped             | `clear`                                    |
 
-Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
-nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
-trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
+Every row also has `open`: the wizard, or Your videos once all of them are answered (`open-imported.ts`). `clear` asks
+nothing, because it throws nothing away. With a Try again left only the row goes: the videos stay, and
+trying again brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
 place of the last row.
 
 The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
@@ -281,8 +280,7 @@ An engine that does one run at a time, keeps no times and forgets a run at its e
 ## A whole import as one row
 
 A run of the [import pipeline](../product/attempt-archive.md#import-pipeline) is one task from the picker to the last
-answer (`adapters/import-run.ts`). Nothing starts a run while the `video-import-wizard` flag is off, and then the
-adapters above work as they say. The steps are phases with a count each: getting videos, copying, iCloud, matching, and
+answer (`adapters/import-run.ts`). The steps are phases with a count each: getting videos, copying, iCloud, matching, and
 the check for sends once the pipeline has it, on iOS only. Links are part of getting videos. A phase this version doesn't
 know is shown as work, with no count.
 
@@ -298,14 +296,14 @@ know is shown as work, with no count.
 | nothing came in                                        | failed, with why                 | `retry` when it can be, `clear` | `done`          |
 | Stop                                                   | stopped                          | `clear`                         | `done`          |
 
-`open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
-`step` when the review is open already. The review of today doesn't read it.
+`open` gives that step to the wizard as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
+`step` when the wizard is open already.
 
 The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your climbs".
 A run that is done stays done. Videos that it filed in Low Power Mode are read later without a row, a card or a message,
 also after a restart, and a row that was cleared doesn't come back.
 
-A row that needs a look counts down as they file those videos in the review, and is done after the last one
+A row that needs a look counts down as they answer for those videos, and is done after the last one
 (`catchUp` in `auto-file.ts`, with `need-look-watch.ts`). Ready never counts a repeat, which was here before.
 
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
@@ -568,7 +566,7 @@ or opens its `home` when it has none or the app has started again since (`notifi
 | `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
 | `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
 | `video-import`, a whole run | `when-away` | `import-run-notices.ts`, also when it needs them | `import-run-notices.ts`   |
-| `video-import` from the review, `cloud-download` | `never` | nobody: both need the app open | nobody                |
+| `video-import` without a run, `cloud-download` | `never` | nobody: both need the app open | nobody                |
 
 **The app must be running, and must have heard.** Two limits follow:
 

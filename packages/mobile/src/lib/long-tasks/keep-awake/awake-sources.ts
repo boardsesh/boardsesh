@@ -66,7 +66,7 @@ export const AWAKE: Readonly<Record<TaskKind, AwakeSource | 'its-own' | 'never'>
     isNeeded: isDownloadKeepAwakeActive,
     subscribe: subscribeDownloadKeepAwake,
   },
-  // `ReviewVideos`, with that page in front.
+  // The page that brings the copies in, with that page in front.
   'video-import': 'its-own',
   // `use-turn-review`, with that page in front.
   'find-tries': 'its-own',

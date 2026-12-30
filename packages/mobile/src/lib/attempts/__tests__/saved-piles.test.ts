@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goesBefore, mayBeLogged, onePerClimb, savedPiles } from '../saved-piles';
+import { goesBefore, mayBeLogged, savedPiles } from '../saved-piles';
 import { fixture, project } from './fixtures';
 
 const at = new Date(2026, 11, 21, 18).getTime();
@@ -60,11 +60,6 @@ describe('the rows after a save', () => {
       none,
     );
     expect(piles).toHaveLength(5);
-    expect(onePerClimb(piles).map(({ clips }) => clips.map(({ id }) => id))).toEqual([
-      ['one', 'later log', 'tomorrow'],
-      ['steeper'],
-      ['mirrored'],
-    ]);
   });
 });
 

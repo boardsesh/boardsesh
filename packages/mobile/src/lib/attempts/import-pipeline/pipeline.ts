@@ -14,7 +14,6 @@ import { reserve } from '../import-job';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
 import { createImportPipeline } from './engine';
-import { isImportWizardOn } from './flag';
 
 const library = videoLibrary;
 
@@ -32,7 +31,6 @@ const onAppState = (wanted: 'active' | 'background') => (listener: () => void) =
  * `importPipeline.start((opening) => openIntake({ ...opening, way }), { session })`.
  */
 export const importPipeline = createImportPipeline({
-  isOn: isImportWizardOn,
   library: currentArchive,
   subscribeLibrary: subscribeArchive,
   isInFront: () => AppState.currentState === 'active',

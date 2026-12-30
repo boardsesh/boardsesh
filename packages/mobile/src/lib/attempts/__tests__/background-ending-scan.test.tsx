@@ -6,7 +6,7 @@ import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import { scanRun, type ScanEnd, type ScanNow } from '../scan-run';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from '../use-ending-scan';
+import { useEndingScan } from './use-ending-scan';
 import { clip as linked, phone as photos } from './ending-phone';
 
 // The check of how videos end with the phone locked: it goes on while the system keeps the app running.

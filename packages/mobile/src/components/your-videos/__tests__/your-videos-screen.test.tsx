@@ -307,10 +307,10 @@ describe('where they came from', () => {
     expect(phone.review).toHaveBeenCalledWith(archive, 'resume', 'library');
   });
 
-  it('puts an import on the climb, or lets them sort it when there is none', () => {
+  it('puts an import on the climb, or lets them sort it when there is none', async () => {
     open();
-    press('attempts.import');
-    expect(phone.pick).toHaveBeenCalledOnce();
+    press('attempts.addToClimb');
+    await waitFor(() => expect(phone.start).toHaveBeenCalledOnce());
     expect(phone.review).not.toHaveBeenCalled();
     cleanup();
     everything();

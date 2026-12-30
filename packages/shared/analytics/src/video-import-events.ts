@@ -1,5 +1,5 @@
 // The steps of a video import (mobile, docs/product/attempt-archive.md): import, pick,
-// sort and save, post, share. The videos are private, so these only say that a step
+// the wizard's steps, post, share. The videos are private, so these only say that a step
 // happened. Every property is a closed union or a bucket. Never a climb, a board, a file,
 // an id, a length or anything about what a video shows.
 //
@@ -10,8 +10,8 @@ export const VIDEO_IMPORT_EVENTS = {
   Started: 'Video Import Started',
   // The picker came back with at least one.
   Picked: 'Video Import Picked',
-  // The sorting list was saved.
-  SortSaved: 'Video Sort Saved',
+  // The import's own screens: a step was reached, the run ended, Undo, or they left questions open.
+  Step: 'Video Import Step',
   // A yes to "Post N videos?", or the Post button on the page of one video.
   PostConfirmed: 'Video Post Confirmed',
   // A video file was handed to the phone or to Instagram. Only they know what came of it.
@@ -27,7 +27,6 @@ export type VideoPostSurface = 'saved' | 'library' | 'climb';
 export type VideoShareTarget = 'reels' | 'photos' | 'more';
 
 export type VideoCountBucket = '0' | '1' | '2-5' | '6-20' | '21+';
-export type VideoShareBucket = '0' | '<50' | '>=50' | '100';
 
 function countBucket(count: number): VideoCountBucket {
   if (!(count >= 1)) {
@@ -42,16 +41,6 @@ function countBucket(count: number): VideoCountBucket {
   return count <= 20 ? '6-20' : '21+';
 }
 
-function shareBucket(part: number, whole: number): VideoShareBucket {
-  if (!(part > 0 && whole > 0)) {
-    return '0';
-  }
-  if (part >= whole) {
-    return '100';
-  }
-  return part * 2 >= whole ? '>=50' : '<50';
-}
-
 const videoImportEvent = <Name extends string, Properties>(name: Name, properties: Properties) => ({
   name,
   properties,
@@ -63,13 +52,51 @@ export const videoImportStarted = (surface: VideoImportSurface) =>
 export const videoImportPicked = ({ count, access }: { count: number; access: VideoImportAccess }) =>
   videoImportEvent(VIDEO_IMPORT_EVENTS.Picked, { count_bucket: countBucket(count), access });
 
-/** `matched`: how many of the saved ones went on a log. */
-export const videoSortSaved = ({ saved, left, matched }: { saved: number; left: number; matched: number }) =>
-  videoImportEvent(VIDEO_IMPORT_EVENTS.SortSaved, {
-    saved_bucket: countBucket(saved),
-    left_bucket: countBucket(left),
-    matched_share_bucket: shareBucket(matched, saved),
+export type VideoImportStep = 'pick' | 'working' | 'check' | 'done';
+export type VideoImportResult = 'ready' | 'needs-look' | 'failed' | 'stopped';
+/** Why Undo left a video where it is. */
+export type VideoUndoRefusal = 'posted' | 'posting' | 'edited' | 'deleted' | 'stored' | 'notFiled' | 'failed';
+
+/** A screen of the import showed. Once each per visit. */
+export const videoImportStepReached = (step: VideoImportStep) => videoImportEvent(VIDEO_IMPORT_EVENTS.Step, { step });
+
+/** The run is over. `filed`: put on a climb without a tap. */
+export const videoImportEnded = ({
+  result,
+  filed,
+  needsLook,
+}: {
+  result: VideoImportResult;
+  filed: number;
+  needsLook: number;
+}) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.Step, {
+    step: 'ended' as const,
+    result,
+    filed_bucket: countBucket(filed),
+    needs_look_bucket: countBucket(needsLook),
   });
+
+/** Undo, or Undo all. `refused`: the first reason why one stayed. */
+export const videoImportUndone = ({
+  scope,
+  undone,
+  refused,
+}: {
+  scope: 'one' | 'all';
+  undone: number;
+  refused: VideoUndoRefusal | null;
+}) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.Step, {
+    step: 'undo' as const,
+    scope,
+    count_bucket: countBucket(undone),
+    refused: refused ?? ('none' as const),
+  });
+
+/** They left the questions with some still to answer. */
+export const videoImportAbandoned = (left: number) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.Step, { step: 'abandoned' as const, left_bucket: countBucket(left) });
 
 export const videoPostConfirmed = ({ count, surface }: { count: number; surface: VideoPostSurface }) =>
   videoImportEvent(VIDEO_IMPORT_EVENTS.PostConfirmed, { count_bucket: countBucket(count), surface });
@@ -95,7 +122,10 @@ export const videoHoldSearchUsed = ({
 export type VideoImportEvent = ReturnType<
   | typeof videoImportStarted
   | typeof videoImportPicked
-  | typeof videoSortSaved
+  | typeof videoImportStepReached
+  | typeof videoImportEnded
+  | typeof videoImportUndone
+  | typeof videoImportAbandoned
   | typeof videoPostConfirmed
   | typeof videoSharedOut
   | typeof videoHoldSearchUsed

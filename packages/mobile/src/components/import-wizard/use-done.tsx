@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { videoImportUndone } from '@boardsesh/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { copiesMade, savedIds } from '../../lib/attempts/import-wizard/done-rows';
@@ -19,6 +20,7 @@ import type { ReviewClip } from '../../lib/attempts/review';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend } from '../../lib/video-post/send-batch';
 import { useChoose, useConfirm } from '../../providers/dialog-provider';
@@ -125,7 +127,7 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
   const { piles, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
   const unlogged = piles.filter(({ unloggedAt, key }) => unloggedAt !== null && !beingLogged.has(key));
 
-  const undo = async (work: () => Promise<Undone>) => {
+  const undo = async (scope: 'one' | 'all', work: () => Promise<Undone>) => {
     if (isBusy.current) {
       return;
     }
@@ -133,6 +135,7 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
     setUndoing(true);
     setNotice(null);
     const { count, refused } = await work().catch((): Undone => ({ count: 0, refused: ['failed'] }));
+    trackVideoImport(videoImportUndone({ scope, undone: count, refused: refused[0] ?? null }));
     await load();
     isBusy.current = false;
     setUndoing(false);
@@ -175,10 +178,10 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
     takingSpace: run ? copiesMade(run.copies) : 0,
     isUndoing,
     notice,
-    undo: useStable((id: string) => void undo(() => undoOne(id))),
+    undo: useStable((id: string) => void undo('one', () => undoOne(id))),
     undoAll: async () => {
       if (!isBusy.current && (await askUndoAll(filed.length))) {
-        await undo(undoEverything);
+        await undo('all', undoEverything);
       }
     },
     post: () => {

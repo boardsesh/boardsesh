@@ -6,7 +6,7 @@ import { endingScan } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
 import { scanRun } from '../scan-run';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from '../use-ending-scan';
+import { useEndingScan } from './use-ending-scan';
 
 // What becomes of the check when its review closes: it goes on with the `long-tasks` flag on, and ends with it off.
 

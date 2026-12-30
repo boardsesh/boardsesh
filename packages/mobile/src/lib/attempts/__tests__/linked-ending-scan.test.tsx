@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
-import { useEndingScan } from '../use-ending-scan';
+import { useEndingScan } from './use-ending-scan';
 import { readTurns } from '../read-ending';
 import { clip, opened, phone } from './ending-phone';
 import { versionText } from './linked-phone';
