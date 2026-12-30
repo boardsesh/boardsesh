@@ -81,6 +81,7 @@ vi.mock('../../../components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: 
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({ HomeCustomizeSheet: () => null }));
 vi.mock('../../../components/home/HomeHeaderView', () => ({ HomeHeaderView: () => null }));
 vi.mock('../../../components/home/HomeSections', () => ({ HomeSections: () => null }));
+vi.mock('../../../components/home/gym/refresh-home-gym', () => ({ refreshHomeGym: vi.fn() }));
 vi.mock('../../../components/home/HomeNotices', () => ({ HomeNotices: () => null }));
 vi.mock('../../../components/session-screen/InviteSheet', () => ({ InviteSheet: () => null }));
 vi.mock('../../../components/you/use-feed-thread', () => ({

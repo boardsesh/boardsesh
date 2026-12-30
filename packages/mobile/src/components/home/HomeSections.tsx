@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { HomeTopSectionId } from '../../lib/home-sections';
 import { FreshBetaGate } from './FreshBetaGate';
+import { HomeGymSection } from './gym/HomeGymSection';
 import { HomeBetaSection } from './HomeBetaSection';
 import { HomeClimbLaterSection } from './HomeClimbLaterSection';
 import { HomeCrewRingsSection } from './HomeCrewRingsSection';
@@ -59,8 +60,9 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
       // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'boardWeek':
-      case 'gym':
         return null;
+      case 'gym':
+        return cardsReady ? <HomeGymSection key={sectionId} /> : null;
       case 'session':
         return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
       case 'projects':

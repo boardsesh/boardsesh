@@ -110,6 +110,22 @@
           "unknownClimb": "Bloc inconnu",
           "openClimb": "Ouvrir {{climb}}",
           "watchAll": "Tout regarder"
+        },
+        "gym": {
+          "title": "À {{gym}}",
+          "picks": "Les choix de la salle",
+          "seeComp": "Voir la compét",
+          "seeCompNamed": "Voir la compét : {{comp}}",
+          "today": {
+            "title": "Ont grimpé ici aujourd'hui",
+            "climbers_one": "{{count}} personne",
+            "climbers_other": "{{count}} personnes",
+            "two": "{{first}} et {{second}}",
+            "oneAndOthers_one": "{{first}} et {{count}} autre",
+            "oneAndOthers_other": "{{first}} et {{count}} autres",
+            "twoAndOthers_one": "{{first}}, {{second}} et {{count}} autre",
+            "twoAndOthers_other": "{{first}}, {{second}} et {{count}} autres"
+          }
         }
       },
       "rings": {

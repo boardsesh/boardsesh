@@ -134,3 +134,16 @@ export function gymPicksHref(gymUuid: string, stack: GymPageStack, options: { ad
     params: { gymUuid, ...(options.add ? { add: GYM_PICKS_ADD_PARAM } : {}) },
   };
 }
+
+export type GymNoticeHref = {
+  pathname: '/gyms/notice' | '/boards/gyms/notice' | '/gym-map/notice';
+  params: { gymUuid: string };
+};
+
+/** Where staff write the gym's notice, in the opener's stack. */
+export function gymNoticeHref(gymUuid: string, stack: GymPageStack): GymNoticeHref {
+  return {
+    pathname: inStack(stack, { root: '/gyms/notice', boards: '/boards/gyms/notice', gymMap: '/gym-map/notice' }),
+    params: { gymUuid },
+  };
+}

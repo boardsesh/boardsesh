@@ -110,6 +110,22 @@
           "unknownClimb": "Unknown climb",
           "openClimb": "Open {{climb}}",
           "watchAll": "Watch all"
+        },
+        "gym": {
+          "title": "At {{gym}}",
+          "picks": "Gym picks",
+          "seeComp": "See the comp",
+          "seeCompNamed": "See the comp: {{comp}}",
+          "today": {
+            "title": "Climbed here today",
+            "climbers_one": "{{count}} climber",
+            "climbers_other": "{{count}} climbers",
+            "two": "{{first}} and {{second}}",
+            "oneAndOthers_one": "{{first}} and {{count}} other",
+            "oneAndOthers_other": "{{first}} and {{count}} others",
+            "twoAndOthers_one": "{{first}}, {{second}} and {{count}} other",
+            "twoAndOthers_other": "{{first}}, {{second}} and {{count}} others"
+          }
         }
       },
       "rings": {

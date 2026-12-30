@@ -6807,6 +6807,8 @@ export type GymNotice = {
    */
   postedByStaff: Scalars['Boolean']['output'];
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can take it down with removeGymNotice. They can't report it then. */
+  viewerCanRemove: Scalars['Boolean']['output'];
 };
 
 /** One climber's report of a gym's notice. For admins. */
@@ -25540,6 +25542,7 @@ export type GymNoticeResolvers<
   gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   postedByStaff?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerCanRemove?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

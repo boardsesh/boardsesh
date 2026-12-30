@@ -1,6 +1,7 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { refreshHomeGym } from '../../components/home/gym/refresh-home-gym';
 import { ringsWerePulled } from '../../components/home/use-rings-room';
 import { usePullRefresh } from '../../hooks/use-pull-refresh';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
@@ -41,6 +42,7 @@ export function useHomeRefresh({
   const videoCountsVisible = sectionLayout.visible.projectBeta || sectionLayout.visible.jumpBackIn;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
+  const gymVisible = sectionLayout.visible.gym;
   const refresh = useCallback(() => {
     // Only what is on screen. Each section subscribes to its own query, so the
     // screen refreshes it by key.
@@ -65,6 +67,9 @@ export function useHomeRefresh({
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
     }
+    if (gymVisible) {
+      sectionRefetches.push(refreshHomeGym(queryClient));
+    }
     // Without a connection a query waits for one, and the spinner should not wait with it.
     const isOnline = onlineManager.isOnline();
     if (!feedVisible) {
@@ -85,6 +90,7 @@ export function useHomeRefresh({
     videoCountsVisible,
     betaVisible,
     newBenchmarksVisible,
+    gymVisible,
     feedVisible,
     feed,
     isAuthenticated,

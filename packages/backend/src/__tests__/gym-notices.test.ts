@@ -63,7 +63,7 @@ describe('posting a gym notice', () => {
     expect(Date.parse(posted.expiresAt) - Date.parse(posted.createdAt)).toBe(14 * DAY);
     expect(JSON.stringify(posted)).not.toContain(editor);
     for (const viewer of [climber, owner, null]) {
-      expect(await read(gym.uuid, viewer)).toEqual(posted);
+      expect(await read(gym.uuid, viewer)).toEqual({ ...posted, viewerCanRemove: viewer === owner });
     }
     expect(JSON.stringify(logged.mock.calls)).not.toContain('Fresh set');
 
@@ -79,7 +79,7 @@ describe('posting a gym notice', () => {
   it('replaces the one before, also when two are posted at once', async () => {
     const first = await post(gym.uuid, owner, 'First');
     const second = await post(gym.uuid, editor, 'Second');
-    expect(await read(gym.uuid, climber)).toEqual(second);
+    expect(await read(gym.uuid, climber)).toEqual({ ...second, viewerCanRemove: false });
     expect(await rows(gym.id)).toMatchObject([
       { id: first.uuid, removedBy: editor, removalReason: 'staff', removedAt: new Date(second.createdAt) },
       { id: second.uuid, removedAt: null, removedBy: null, removalReason: null },
@@ -96,7 +96,7 @@ describe('posting a gym notice', () => {
     await post(gym.uuid, editor);
     const third = await post(gym.uuid, owner, 'Third');
     await expect(post(gym.uuid, editor)).rejects.toEqual(code('GYM_NOTICE_LIMIT'));
-    expect(await read(gym.uuid, climber)).toEqual(third);
+    expect(await read(gym.uuid, climber)).toEqual({ ...third, viewerCanRemove: false });
     await expect(post((await addGym(owner)).uuid, owner)).resolves.toBeDefined();
     await makeOlder(first.uuid, 1);
     await expect(post(gym.uuid, editor)).resolves.toBeDefined();
@@ -109,7 +109,7 @@ describe('posting a gym notice', () => {
     for (const body of ['', ' \n ', '\u200B\u202E', '\0', 'a'.repeat(281)]) {
       await expect(post(gym.uuid, owner, body)).rejects.toThrow();
     }
-    expect(await read(gym.uuid, climber)).toEqual(before);
+    expect(await read(gym.uuid, climber)).toEqual({ ...before, viewerCanRemove: false });
     await expect(post(gym.uuid, owner, 'é'.repeat(280))).resolves.toBeDefined();
   });
 
@@ -179,7 +179,7 @@ describe('posting a gym notice', () => {
   it('stays from the gym after whoever wrote it left', async () => {
     const posted = await post(gym.uuid, editor);
     await db.delete(gymMembers).where(eq(gymMembers.userId, editor));
-    expect(await read(gym.uuid, climber)).toEqual(posted);
+    expect(await read(gym.uuid, climber)).toEqual({ ...posted, viewerCanRemove: false });
     await expect(post(gym.uuid, editor)).rejects.toEqual(code('FORBIDDEN'));
   });
 
@@ -232,7 +232,7 @@ describe('who reads a gym notice', () => {
       await expect(report(posted.uuid, viewer)).rejects.toEqual(code('NOT_FOUND'));
     }
     expect(await read(gym.uuid, editor)).toEqual(posted);
-    expect(await read(gym.uuid, await addPerson('third'))).toEqual(posted);
+    expect(await read(gym.uuid, await addPerson('third'))).toEqual({ ...posted, viewerCanRemove: false });
     await db.delete(users).where(eq(users.id, editor));
   });
 
@@ -245,7 +245,7 @@ describe('who reads a gym notice', () => {
     await expect(remove(gym.uuid, owner)).rejects.toEqual(code('FEATURE_DISABLED'));
     await expect(report(posted.uuid, climber)).rejects.toEqual(code('FEATURE_DISABLED'));
     turn('on');
-    expect(await read(gym.uuid, climber)).toEqual(posted);
+    expect(await read(gym.uuid, climber)).toEqual({ ...posted, viewerCanRemove: false });
   });
 });
 
@@ -271,7 +271,7 @@ describe('reporting a gym notice', () => {
     expect(await report(posted.uuid, climber)).toBe(true);
     expect(await read(gym.uuid, climber)).toBeNull();
     const second = await addPerson('second');
-    expect(await read(gym.uuid, second)).toEqual(posted);
+    expect(await read(gym.uuid, second)).toEqual({ ...posted, viewerCanRemove: false });
     await report(posted.uuid, second);
 
     expect(await queue(admin)).toMatchObject({
@@ -308,10 +308,10 @@ describe('reporting a gym notice', () => {
     const reported = await post(gym.uuid, owner, 'Reported words');
     await report(reported.uuid, climber);
     const next = await post(gym.uuid, owner, 'Next words');
-    expect(await read(gym.uuid, climber)).toEqual(next);
+    expect(await read(gym.uuid, climber)).toEqual({ ...next, viewerCanRemove: false });
     expect((await queue(admin)).items).toMatchObject([{ body: 'Reported words', isLive: false }]);
     await resolve(reported.uuid, admin, 'REMOVE');
-    expect(await read(gym.uuid, climber)).toEqual(next);
+    expect(await read(gym.uuid, climber)).toEqual({ ...next, viewerCanRemove: false });
   });
 
   it('is decided once an admin said to remove it, also when staff had replaced it', async () => {
@@ -331,7 +331,7 @@ describe('reporting a gym notice', () => {
     await resolve(posted.uuid, admin, 'KEEP');
     expect(await read(gym.uuid, climber)).toBeNull();
     const second = await addPerson('second');
-    expect(await read(gym.uuid, second)).toEqual(posted);
+    expect(await read(gym.uuid, second)).toEqual({ ...posted, viewerCanRemove: false });
     await report(posted.uuid, second);
     expect((await queue(admin)).items).toMatchObject([
       { waitingReports: 1, reports: [{ outcome: null }, { outcome: 'KEEP' }] },

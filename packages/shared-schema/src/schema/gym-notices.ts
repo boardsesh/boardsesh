@@ -18,6 +18,8 @@ export const gymNoticesTypeDefs = /* GraphQL */ `
     true for now, because nobody else can post. If it is ever false, don't say "from the gym".
     """
     postedByStaff: Boolean!
+    "Whether the viewer can take it down with removeGymNotice. They can't report it then."
+    viewerCanRemove: Boolean!
   }
 
   enum GymNoticeReportDecision {

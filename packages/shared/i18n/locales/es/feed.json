@@ -110,6 +110,22 @@
           "unknownClimb": "Bloque desconocido",
           "openClimb": "Abrir {{climb}}",
           "watchAll": "Ver todos"
+        },
+        "gym": {
+          "title": "En {{gym}}",
+          "picks": "Elegidas por el rocódromo",
+          "seeComp": "Ver la competi",
+          "seeCompNamed": "Ver la competi: {{comp}}",
+          "today": {
+            "title": "Han escalado hoy aquí",
+            "climbers_one": "{{count}} persona",
+            "climbers_other": "{{count}} personas",
+            "two": "{{first}} y {{second}}",
+            "oneAndOthers_one": "{{first}} y {{count}} persona más",
+            "oneAndOthers_other": "{{first}} y {{count}} personas más",
+            "twoAndOthers_one": "{{first}}, {{second}} y {{count}} persona más",
+            "twoAndOthers_other": "{{first}}, {{second}} y {{count}} personas más"
+          }
         }
       },
       "rings": {
