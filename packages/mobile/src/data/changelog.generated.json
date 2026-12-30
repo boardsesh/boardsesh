@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-30T12:10:49.512Z",
+  "generatedAt": "2026-12-30T12:36:41.431Z",
   "entries": [
+    {
+      "prNumber": 9638,
+      "category": "new",
+      "title": "See your crew's beta videos right on their session cards in Home",
+      "mergedAt": "2026-12-30T12:33:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9638",
+      "body": "Tap one to play it, then swipe for the rest\nHome no longer jumps when the feed refreshes by itself"
+    },
     {
       "prNumber": 9642,
       "category": "new",
