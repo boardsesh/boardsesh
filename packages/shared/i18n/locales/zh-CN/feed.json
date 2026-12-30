@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "你在",
+        "climb": "攀爬",
+        "keepClimbing": "继续攀爬",
+        "startWithCrew": "和岩友一起开始攀爬活动",
+        "withClimber": "和 {{name}} 一起",
+        "switchHint": "打开你的训练板进行切换",
+        "findTitle": "找到你的训练板",
+        "findBody": "选择你平时爬的训练板，查看线路、Beta 和岩友动态。"
+      },
       "betaOpenError": "无法打开该 Beta 视频。",
       "betaCardLabel": "打开 Beta 视频",
       "feedTitle": "岩友的动态",

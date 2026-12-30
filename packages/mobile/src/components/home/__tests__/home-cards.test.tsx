@@ -201,6 +201,16 @@ describe('HomeSessionSection', () => {
     );
   });
 
+  it('shows the last workout alone when another card offers Start, and nothing without one', () => {
+    const { container } = render(createElement(HomeSessionSection, { offersStart: false }));
+    expect(container.innerHTML).toBe('');
+    cleanup();
+    rememberWorkout('user-1', 1);
+    render(createElement(HomeSessionSection, { offersStart: false }));
+    expect(screen.getByTestId('home-session-last-workout')).toBeTruthy();
+    expect(screen.queryByTestId('home-session-start')).toBeNull();
+  });
+
   it("never shows another account's workout", () => {
     rememberWorkout('user-2', 1);
     render(createElement(HomeSessionSection));

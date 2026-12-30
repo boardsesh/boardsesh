@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Du bist hier",
+        "climb": "Klettern",
+        "keepClimbing": "Weiterklettern",
+        "startWithCrew": "Starte eine Session mit deiner Crew",
+        "withClimber": "mit {{name}}",
+        "switchHint": "Öffnet deine Boards zum Wechseln",
+        "findTitle": "Finde dein Board",
+        "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
+      },
       "betaOpenError": "Dieses Beta-Video ließ sich nicht öffnen.",
       "betaCardLabel": "Beta-Video öffnen",
       "feedTitle": "Aus deiner Crew",

@@ -10,6 +10,7 @@ import { HomePlaylistsSection } from './HomePlaylistsSection';
 import { HomeProjectsSection } from './HomeProjectsSection';
 import { HomeSessionSection } from './HomeSessionSection';
 import { HomeWeekSection } from './HomeWeekSection';
+import { JumpBackInSection } from './jump-back-in/JumpBackInSection';
 
 type HomeSectionsProps = {
   /** The switched-on sections above the feed, in the climber's order. */
@@ -23,7 +24,7 @@ type HomeSectionsProps = {
   liveBoardUuid: string | null;
   /** False until Home's scope has settled, so a cold start fetches the crew row and Fresh beta once. */
   liveEnabled: boolean;
-  /** Fresh beta's board: Home's selected board, in either mode. Null is every board. */
+  /** Fresh beta's board: the home board, the one on Jump back in's card. Null is every board. */
   betaBoard: Pick<UserBoard, 'boardType' | 'layoutId' | 'angle'> | null;
   onInvite: (sessionId: string) => void;
 };
@@ -42,11 +43,8 @@ export const HomeSections = memo(function HomeSections({
   betaBoard,
   onInvite,
 }: HomeSectionsProps) {
-  // Until it has the board card (#9611), Jump back in is the Session card. A
-  // climber who put Session on Home has that card there, so it is drawn once.
-  const sessionShows = sectionIds.includes('session');
-  // That card offers Start, so the crew row doesn't offer it a second time.
-  const startShows = sessionShows || sectionIds.includes('jumpBackIn');
+  // Jump back in's board card offers Start a session, so the crew row and the Session card don't.
+  const boardCardShows = sectionIds.includes('jumpBackIn');
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
   const projectsShow = sectionIds.includes('projects');
   const beta = {
@@ -60,14 +58,14 @@ export const HomeSections = memo(function HomeSections({
       case 'week':
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
       case 'jumpBackIn':
-        return cardsReady && !sessionShows ? <HomeSessionSection key={sectionId} isJumpBackIn /> : null;
+        return cardsReady ? <JumpBackInSection key={sectionId} /> : null;
       // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'projectBeta':
       case 'boardWeek':
       case 'gym':
         return null;
       case 'session':
-        return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
+        return cardsReady ? <HomeSessionSection key={sectionId} offersStart={!boardCardShows} /> : null;
       case 'projects':
         return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
       case 'climbLater':
@@ -86,7 +84,7 @@ export const HomeSections = memo(function HomeSections({
             boardUuid={liveBoardUuid}
             enabled={liveEnabled}
             onInvite={onInvite}
-            showStartPrompt={!startShows}
+            showStartPrompt={!boardCardShows && !sectionIds.includes('session')}
           />
         );
       case 'beta':

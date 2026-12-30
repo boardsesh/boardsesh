@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Sei su",
+        "climb": "Arrampica",
+        "keepClimbing": "Continua ad arrampicare",
+        "startWithCrew": "Inizia una session con la tua crew",
+        "withClimber": "con {{name}}",
+        "switchHint": "Apre i tuoi pannelli per cambiare",
+        "findTitle": "Trova il tuo pannello",
+        "findBody": "Scegli il pannello su cui arrampichi per vedere blocchi, beta e la tua crew."
+      },
       "betaOpenError": "Impossibile aprire quel video della beta.",
       "betaCardLabel": "Apri video della beta",
       "feedTitle": "Dalla tua crew",

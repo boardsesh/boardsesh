@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "You’re on",
+        "climb": "Climb",
+        "keepClimbing": "Keep climbing",
+        "startWithCrew": "Start a session with crew",
+        "withClimber": "with {{name}}",
+        "switchHint": "Opens your boards to switch",
+        "findTitle": "Find your board",
+        "findBody": "Pick the board you climb on to see climbs, beta and your crew."
+      },
       "betaOpenError": "Couldn't open that beta video.",
       "betaCardLabel": "Open beta video",
       "feedTitle": "From your crew",

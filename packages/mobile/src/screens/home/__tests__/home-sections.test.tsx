@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
-import { focus, recorded, sectionOrder, lastChrome } from './home-screen-harness';
+import { account, focus, recorded, sectionOrder, lastChrome } from './home-screen-harness';
 import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
@@ -46,10 +46,10 @@ describe('Home sections', () => {
     expect(sectionOrder()).toEqual('jumpBackIn playlists rings week climbLater newBenchmarks');
   });
 
-  it('draws the Start card once, in Session’s place when the climber switches that on', () => {
+  it('keeps Jump back in where it is when the climber switches Session on', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings week projects climbLater newBenchmarks playlists session');
+    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists session');
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
   });
 
@@ -83,5 +83,13 @@ describe('Home sections', () => {
       homeSectionsStore.setVisible('beta', true);
     });
     expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
+  });
+
+  it('mounts no section and asks for no feed when signed out', () => {
+    account.isAuthenticated = false;
+    render(createElement(HomeScreen));
+    expect(screen.getByText('mobile.home.signInTitle')).toBeTruthy();
+    expect(sectionOrder()).toBe('');
+    expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
   });
 });

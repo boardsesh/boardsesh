@@ -31,7 +31,7 @@ export function useHomeRefresh({
 }: HomeRefreshOptions) {
   const queryClient = useQueryClient();
   const ringsVisible = sectionLayout.visible.rings;
-  // Jump back in is the Session card until its board card lands (#9611).
+  // The board card in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
   const betaVisible = sectionLayout.visible.beta;

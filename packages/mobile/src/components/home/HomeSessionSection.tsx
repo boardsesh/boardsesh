@@ -40,14 +40,10 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' 
  * The session id is local, so the card shows with no signal. The timer needs
  * the session's start time from the server and stays hidden until it loads.
  *
- * Also what Jump back in shows until its board card lands (#9611), under that
- * section's name.
+ * With `offersStart` off (Jump back in's board card has the button) the card is
+ * the last workout alone, and draws nothing without one.
  */
-export const HomeSessionSection = memo(function HomeSessionSection({
-  isJumpBackIn = false,
-}: {
-  isJumpBackIn?: boolean;
-}) {
+export const HomeSessionSection = memo(function HomeSessionSection({ offersStart = true }: { offersStart?: boolean }) {
   const { t } = useTranslation('feed');
   const { t: tCommon } = useTranslation('common');
   const router = useRouter();
@@ -79,11 +75,14 @@ export const HomeSessionSection = memo(function HomeSessionSection({
 
   const recordIcon = useMemo(() => <Icon name="record" size={24} color={systemColors.accent} />, [systemColors.accent]);
 
-  const title = isJumpBackIn
-    ? tCommon('mobile.settings.homeSections.sections.jumpBackIn')
-    : tCommon('mobile.settings.homeSections.sections.session');
+  const { userId } = useStoredUserId(true);
+  const lastWorkout = useLatestEndedWorkout(userId);
+  if (!sessionId && !offersStart && !lastWorkout) {
+    return null;
+  }
+
   return (
-    <HomeSectionFrame title={title} testID="home-section-session">
+    <HomeSectionFrame title={tCommon('mobile.settings.homeSections.sections.session')} testID="home-section-session">
       {sessionId ? (
         <InsetGroupedList>
           <View style={insetGroupedRowStyles.row} accessible>
@@ -114,7 +113,7 @@ export const HomeSessionSection = memo(function HomeSessionSection({
           </PressableSurface>
         </InsetGroupedList>
       ) : (
-        <StartSessionCard onStart={startSession} />
+        <LastWorkoutCard recap={lastWorkout} onStart={offersStart ? startSession : null} />
       )}
     </HomeSectionFrame>
   );
@@ -122,15 +121,20 @@ export const HomeSessionSection = memo(function HomeSessionSection({
 
 /**
  * No session running: the last workout this phone ran, when there is one, then
- * Start a session. Without a workout it says what starting offers instead.
+ * Start a session, when this card offers it. Without a workout it says what
+ * starting offers instead.
  */
-const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: () => void }) {
+const LastWorkoutCard = memo(function LastWorkoutCard({
+  recap,
+  onStart,
+}: {
+  recap: ReturnType<typeof useLatestEndedWorkout>;
+  onStart: (() => void) | null;
+}) {
   const { t, i18n } = useTranslation('feed');
   const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
   const { formatGradeByDifficultyId } = useGradeFormat();
-  const { userId } = useStoredUserId(true);
-  const recap = useLatestEndedWorkout(userId);
   const summary = useMemo(
     () => (recap ? lastWorkoutSummary(recap, formatGradeByDifficultyId) : null),
     [recap, formatGradeByDifficultyId],
@@ -182,17 +186,19 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
             {t('mobile.home.sections.session.startBody')}
           </Text>
         )}
-        <CardActionRow
-          primary={{
-            title: t('mobile.home.sections.session.startTitle'),
-            variant: 'filled',
-            icon: 'record',
-            onPress: onStart,
-            // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
-            ignoreContainerSafeArea: true,
-            testID: 'home-session-start',
-          }}
-        />
+        {onStart ? (
+          <CardActionRow
+            primary={{
+              title: t('mobile.home.sections.session.startTitle'),
+              variant: 'filled',
+              icon: 'record',
+              onPress: onStart,
+              // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
+              ignoreContainerSafeArea: true,
+              testID: 'home-session-start',
+            }}
+          />
+        ) : null}
       </View>
     </Card>
   );

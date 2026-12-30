@@ -37,7 +37,8 @@ export const SESSION_EVENTS = {
   // Joined { source } (fired by the join screen, so it only counts joins that
   // started on a live-session card). Start Session Prompt Tapped { surface,
   // variant } is the empty-state invitation; Home's Session card (#6289) sends
-  // it with surface and variant 'home_session_card'.
+  // it with surface and variant 'home_session_card', Home's board card (#9611)
+  // with 'home_board_card'.
   LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
   LiveSessionCardTapped: 'Live Session Card Tapped',
   LiveSessionJoined: 'Live Session Joined',

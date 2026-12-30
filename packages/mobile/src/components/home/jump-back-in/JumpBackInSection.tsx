@@ -1,0 +1,35 @@
+import { memo, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '../../../theme/tokens';
+import { HomeBoardCard } from './HomeBoardCard';
+
+/**
+ * Jump back in, top to bottom: the board card, then the import card, then the
+ * quick tiles (#9611; the last two are still to come). The board card stays
+ * first: nothing sits above the way to climbing. No shelf title, as the card
+ * says itself where you are.
+ */
+export const JumpBackInSection = memo(function JumpBackInSection() {
+  return (
+    <JumpBackInColumn>
+      <HomeBoardCard />
+    </JumpBackInColumn>
+  );
+});
+
+/** The section's column, for the live section and its stories. A child that draws nothing takes no room. */
+export function JumpBackInColumn({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.section} testID="home-section-jump-back-in">
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: {
+    gap: spacing[5],
+    paddingHorizontal: spacing[4],
+    paddingBottom: spacing[5],
+  },
+});
