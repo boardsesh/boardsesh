@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useIsFocused } from 'expo-router';
 import {
   GET_WEEK_ON_BOARD,
   type GetWeekOnBoardQueryResponse,
@@ -6,6 +7,7 @@ import {
 } from '@boardsesh/graphql/operations/week-on-board';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
+import { useIsAppBackgrounded } from '../../../lib/app-visibility';
 import { getHttpClient } from '../../../lib/graphql/client';
 import { useHomeBoard } from '../../../lib/graphql/hooks/use-home-board';
 import { weekOnBoardQueryKey } from '../../../lib/graphql/query-keys';
@@ -33,6 +35,8 @@ export function useBoardWeek(): BoardWeek | null {
   const { board, isResolving } = useHomeBoard();
   const { data: activeBoard, isError: activeBoardFailed } = useActiveBoard();
   const { userId: viewerId } = useStoredUserId(isAuthenticated);
+  const isFocused = useIsFocused();
+  const backgrounded = useIsAppBackgrounded();
   // A stored board that can't be read leaves the home board guessed, and it may not be theirs.
   const hasFailed = activeBoardFailed && !activeBoard;
   const canAsk = isAuthenticated && !!viewerId && !isResolving && !hasFailed;
@@ -51,6 +55,9 @@ export function useBoardWeek(): BoardWeek | null {
     enabled: askedFor !== null,
     staleTime: STALE_MS,
     retry: false,
+    // Home stays mounted under the other tabs. A tick logged there marks this stale, and it asks
+    // once when Home is back in front, not once per tick.
+    subscribed: isFocused && !backgrounded,
     queryFn: async () => {
       // `enabled` keeps this from running without a board.
       const { uuid, sizeId, angle } = askedFor as UserBoard;
