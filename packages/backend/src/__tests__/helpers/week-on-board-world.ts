@@ -164,6 +164,22 @@ export async function addRising(
 export const addNew = (name: string, ascents: number, { days = 5, ...climb }: ClimbSeed & { days?: number } = {}) =>
   addClimb(name, { ascents, publishedAt: daysAgo(days).toISOString(), ...climb });
 
+/** Many climbs like `addNew` gives, in two statements. */
+export async function addManyNew(names: string[], ascents: number): Promise<void> {
+  const publishedAt = daysAgo(3).toISOString();
+  const climb = { boardType: 'kilter', layoutId: 1, frames: 'p1r1', isListed: true, isDraft: false, publishedAt };
+  await db
+    .insert(schema.boardClimbs)
+    .values(
+      names.map((name) => ({ ...climb, uuid: uuidOf(name), name, compatibleSizeIds: [10], requiredSetIds: [1] })),
+    );
+  await db
+    .insert(schema.boardClimbStats)
+    .values(
+      names.map((name) => ({ boardType: 'kilter', climbUuid: uuidOf(name), angle: 40, ascensionistCount: ascents })),
+    );
+}
+
 let nextTick = 0;
 
 export async function logClimb(

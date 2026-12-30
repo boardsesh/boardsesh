@@ -89,7 +89,7 @@ export const weekOnBoardTypeDefs = /* GraphQL */ `
     step: WeekOnBoardStep
     "The grades the list was cut to: the climber's level, on Trending with one V grade up. Null when it holds every grade."
     grades: WeekOnBoardGrades
-    "Climbs on the full list, not capped. New can count a climb hidden in the last hour until its page is read."
+    "All climbs on the list. The playlist pages through the first 500 or so of them. New can count a climb hidden in the last hour until its page is read."
     totalCount: Int!
     climbs: [WeekOnBoardClimb!]!
   }

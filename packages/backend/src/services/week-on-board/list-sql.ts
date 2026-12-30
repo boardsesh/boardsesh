@@ -12,6 +12,7 @@ import {
   unavailableCatalogClimbCondition,
   type BoardTarget,
   type FollowedAuthorLists,
+  type SerialPlanDb,
 } from '@boardsesh/db/queries';
 import {
   boardClimbAliases,
@@ -261,7 +262,14 @@ export function viewerLoggedClimbsSql({ viewerId, target }: ListReader): SQL {
 }
 
 /** Which of `climbUuids` anybody may still be shown on the board. */
-export function stillOnBoardSql(target: BoardTarget, climbUuids: string[]): SQL {
-  return sql`SELECT ${boardClimbs.uuid} AS "climbUuid" FROM ${boardClimbs}
-    WHERE ${inArray(boardClimbs.uuid, climbUuids)} AND ${climbOnBoard(target)}`;
+export async function climbsStillOnBoard(
+  target: BoardTarget,
+  climbUuids: string[],
+  executor: SerialPlanDb,
+): Promise<Set<string>> {
+  const rows = await executor
+    .select({ climbUuid: boardClimbs.uuid })
+    .from(boardClimbs)
+    .where(and(inArray(boardClimbs.uuid, climbUuids), climbOnBoard(target)));
+  return new Set(rows.map(({ climbUuid }) => climbUuid));
 }

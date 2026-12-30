@@ -3,9 +3,9 @@ import type { WeekOnBoardGradeSource, WeekOnBoardStep, WeekOnBoardTag } from '@b
 import { readThroughRedis } from '../../utils/redis-read-through';
 import type { BoardLevel } from '../board-level/level-rules';
 import {
+  climbsStillOnBoard,
   newClimbsByFollowedSettersSql,
   newClimbsForEveryoneSql,
-  stillOnBoardSql,
   trendingListSql,
   viewerLoggedClimbsSql,
   type ListPage,
@@ -141,19 +141,35 @@ async function readNewCandidates(reader: WeekReader) {
     }));
 }
 
-/** How far past the page to look for climbs that left the board since they were cached. */
-const GONE_MARGIN = 20;
+/**
+ * How many climbs each round checks after the ones the page needs. The first is enough on
+ * an ordinary day. The rest are for a catalogue import that took many climbs off at once.
+ */
+const SPARE_CHECKS = [20, 500, 1000, 1000, 1000];
 
-/** One page of `climbs`, without those hidden or unlisted while they sat in the cache. */
+/**
+ * One page of `climbs`, without those hidden or unlisted while they sat in the cache. Only
+ * a climb that was checked is ever on it: when the rounds run out, the page is short.
+ */
 async function pageOfShown<Climb extends NewClimb>(reader: WeekReader, climbs: Climb[], { limit, offset }: ListPage) {
-  const checked = climbs.slice(0, offset + limit + GONE_MARGIN).map(({ climbUuid }) => climbUuid);
-  const { target, executor } = reader;
-  const shown = new Set(
-    rowsOf<{ climbUuid: string }>(await executor.execute(stillOnBoardSql(target, checked))).map((row) => row.climbUuid),
-  );
-  const gone = new Set(checked.filter((climbUuid) => !shown.has(climbUuid)));
-  const left = climbs.filter(({ climbUuid }) => !gone.has(climbUuid));
-  return { total: left.length, page: left.slice(offset, offset + limit) };
+  const needed = Math.max(offset + limit, MIN_CLIMBS_PER_STEP);
+  const shown: Climb[] = [];
+  let checked = 0;
+  for (const spare of SPARE_CHECKS) {
+    if (shown.length >= needed || checked >= climbs.length) {
+      break;
+    }
+    const batch = climbs.slice(checked, checked + needed - shown.length + spare);
+    const climbUuids = batch.map(({ climbUuid }) => climbUuid);
+    const onBoard = await climbsStillOnBoard(reader.target, climbUuids, reader.executor);
+    shown.push(...batch.filter(({ climbUuid }) => onBoard.has(climbUuid)));
+    checked += batch.length;
+  }
+  return {
+    isFullStep: shown.length >= MIN_CLIMBS_PER_STEP,
+    total: shown.length + climbs.length - checked,
+    page: shown.slice(offset, offset + limit),
+  };
 }
 
 /** Climbs set on the board in the last 30 days, for this climber: at their level, else at every grade. */
@@ -176,7 +192,7 @@ export async function readNewList(reader: WeekReader, page: ListPage): Promise<W
       continue;
     }
     const shown = await pageOfShown(reader, climbs, page);
-    if (shown.total >= MIN_CLIMBS_PER_STEP) {
+    if (shown.isFullStep) {
       return {
         step,
         grades: gradesOfStep(step, grades?.level),

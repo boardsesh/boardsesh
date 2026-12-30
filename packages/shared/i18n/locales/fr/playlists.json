@@ -253,7 +253,7 @@
       },
       "fresh": {
         "title": "Nouveaux",
-        "description": "De nouveaux blocs pour votre board, pas encore enchaînés."
+        "description": "De nouveaux blocs pour votre board que vous n'avez pas encore enchaînés."
       },
       "notFound": {
         "title": "Playlist intelligente introuvable",

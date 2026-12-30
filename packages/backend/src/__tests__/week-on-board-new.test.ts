@@ -1,6 +1,6 @@
 /** New on Home, its full list and its cache, on the test Postgres (docs/data/trending.md, "The lists"). */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 
 vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn().mockResolvedValue(undefined) }));
@@ -20,6 +20,7 @@ import { savePickedLevel } from '../services/board-level/level-for-board';
 import { newClimbsCacheKey } from '../services/week-on-board/lists';
 import {
   addBoard,
+  addManyNew,
   addNew,
   clearWorld,
   daysAgo,
@@ -235,6 +236,43 @@ describe('the cached half of New', () => {
     expect(await newNames()).toEqual(['spare-a', 'spare-b', 'spare-c']);
   });
 
+  it('never shows a climb hidden between two pages', async () => {
+    for (const [name, ascents] of Object.entries({ fourth: 9, fifth: 8, sixth: 7, seventh: 6 })) {
+      await addNew(name, ascents);
+    }
+    const readPage = async (page: number) => {
+      const { climbs, totalCount, hasMore } = await fullList('RECOMMENDED_FRESH', { page, pageSize: 3 });
+      return { names: climbs.map(({ name }) => name), totalCount, hasMore };
+    };
+    expect(await readPage(0)).toEqual({ names: ['most', 'more', 'some'], totalCount: 7, hasMore: true });
+    await db
+      .update(schema.boardClimbs)
+      .set({ isHidden: true })
+      .where(eq(schema.boardClimbs.uuid, uuidOf('fifth')));
+    expect(await readPage(1)).toEqual({ names: ['fourth', 'sixth', 'seventh'], totalCount: 6, hasMore: false });
+  });
+
+  it('fills the page past a crowd of climbs unlisted at once, and shows none of them', async () => {
+    const crowd = Array.from({ length: 700 }, (_, index) => `crowd-${index}`);
+    await addManyNew(crowd, 50);
+    expect((await weekOnBoard({ limit: 3 })).new.totalCount).toBe(703);
+    await db
+      .update(schema.boardClimbs)
+      .set({ isListed: false })
+      .where(inArray(schema.boardClimbs.uuid, crowd.map(uuidOf)));
+
+    const home = (await weekOnBoard({ limit: 3 })).new;
+    expect(namesOf(home)).toEqual(['most', 'more', 'some']);
+    expect(home.totalCount).toBe(3);
+    expect((await fullList('RECOMMENDED_FRESH')).climbs).toHaveLength(3);
+
+    await db
+      .update(schema.boardClimbs)
+      .set({ isListed: false })
+      .where(eq(schema.boardClimbs.uuid, uuidOf('some')));
+    expect((await weekOnBoard({ limit: 3 })).new).toEqual({ step: null, grades: null, totalCount: 0, climbs: [] });
+  });
+
   it('is keyed on the board and the day, and on the angle only where that decides', () => {
     const target = { ...KILTER, sizeId: 10, angle: 40, setIds: [20, 1] };
     const now = new Date('2026-12-30T10:00:00Z');
@@ -265,26 +303,9 @@ describe('the cached half of New', () => {
 });
 
 it('counts every climb, however many there are', async () => {
-  const names = Array.from({ length: 1005 }, (_, index) => uuidOf(`bulk-${index}`));
-  const publishedAt = daysAgo(3).toISOString();
-  await db.insert(schema.boardClimbs).values(
-    names.map((uuid) => ({
-      uuid,
-      boardType: 'kilter',
-      layoutId: 1,
-      name: uuid,
-      frames: 'p1r1',
-      isListed: true,
-      isDraft: false,
-      compatibleSizeIds: [10],
-      requiredSetIds: [1],
-      publishedAt,
-    })),
-  );
-  await db
-    .insert(schema.boardClimbStats)
-    .values(names.map((climbUuid) => ({ boardType: 'kilter', climbUuid, angle: 40, ascensionistCount: 4 })));
+  const names = Array.from({ length: 1005 }, (_, index) => `bulk-${index}`);
+  await addManyNew(names, 4);
   expect((await weekOnBoard({ limit: 3 })).new).toMatchObject({ totalCount: 1008, climbs: { length: 3 } });
-  await logClimb(names[1000], VIEWER);
+  await logClimb(uuidOf(names[1000]), VIEWER);
   expect((await weekOnBoard({ limit: 3 })).new.totalCount).toBe(1007);
 });
