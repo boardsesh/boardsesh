@@ -1439,6 +1439,7 @@
       "undo": "撤销上一个回答"
     },
     "trimmed": "已剪辑 · {{time}}",
+    "replayFinish": "回看最后一动",
     "undoTrim": "撤销剪辑"
   },
   "wizard": {
