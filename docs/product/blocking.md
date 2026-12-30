@@ -92,6 +92,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Followers and following, rows and list totals | Yes | `social/follows.ts` |
 | Search for people | Yes | `social/search.ts` |
 | Search for people and setters | Yes, setter names of their account included | `social/search-users-and-setters.ts` |
+| Trending and New on a board (`weekOnBoard` and their playlists) | Yes: the climb stays, not marked as by a setter you follow. Climbers you follow who logged it: shared rule | `services/week-on-board/list-sql.ts`, `followed-climbers.ts` |
 | Setter page and setter avatars | Yes: the climbs stay, no account is named | `getSetterAccounts` in `social/setter-follows.ts` |
 | A climb's `userId` | Yes: null | `climbs/climb-author.ts` |
 | New climbs on a layout, listed and live | Yes: the climb stays, under its setter name | `social/new-climb-subscriptions.ts`, `social/new-climb-feed-subscription.ts` |

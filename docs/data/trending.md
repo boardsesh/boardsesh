@@ -1,6 +1,6 @@
 # Trending: rising climbs per board
 
-Which climbs more people are climbing this week than their board would predict. The nightly `refresh-climb-trending` job works it out for every board (board type + layout) and stores the result in `board_climb_trending`. Nothing reads the table yet: Home's Trending list is #8256.
+Which climbs more people are climbing this week than their board would predict. The nightly `refresh-climb-trending` job works it out for every board (board type + layout) and stores the result in `board_climb_trending`. [The lists](#the-lists) read it: "This week on your {board}" on Home and the Trending playlist.
 
 **The job ships switched off.** Its schedule needs `CLIMB_TRENDING_SCHEDULE=on` on the backend. See [First run](#first-run).
 
@@ -25,7 +25,7 @@ The 28-day window is for boards too quiet for one week to say anything, MoonBoar
 
 **Young climbs.** A climb set during the baseline had less time to collect its share, so `e` is scaled by baseline days ÷ days the climb existed in the baseline. Without that, a climb set 35 days ago and climbed at a steady rate looks like it is rising over 28 days. With fewer than 14 such days there is nothing to compare with, and the climb cannot rise in that window.
 
-**Left out:** climbs set in the last 30 days (they belong to the New list), spray walls, and unlisted, draft, hidden and withdrawn climbs. "Set" is the day a climb was published, or created when it has no publish date. The check is `newClimbCondition` in `@boardsesh/db/queries`; the New list should use its opposite, so no climb is in both.
+**Left out:** climbs set in the last 30 days (they belong to [the New list](#the-lists)), spray walls, and unlisted, draft, hidden and withdrawn climbs. "Set" is the day a climb was published, or created when it has no publish date. The check is `newClimbCondition` in `@boardsesh/db/queries`; the New list uses its opposite, so no climb is in both.
 
 ## Where the counts come from
 
@@ -76,9 +76,46 @@ They are side tables for the reason `board_climb_popularity` is one: a write to 
 3. Join `board_climbs` and check the climb is still public. One hidden today keeps its row until the next run. A deleted climb's rows go with it.
 4. Order by `climbers - expected`, then `sends`, then the climb's quality.
 
-**The New list must read `board_climb_stats`, never `board_climb_ascent_days`.** A climb's first row there gained nothing by design, so a climb's first ascents are missing.
+**The New list reads `board_climb_stats`, never `board_climb_ascent_days`.** A climb's first row there gained nothing by design, so a climb's first ascents are missing.
 
 The tables hold no user ids. No list built on them may name or rank a climber without its own privacy check.
+
+## The lists
+
+Trending and New for one board and one climber, with the reason each climb is there. `weekOnBoard` answers both in one request for Home. `smartPlaylist` has them whole: `RECOMMENDED_TRENDING`, and `RECOMMENDED_FRESH` for New. Code: `packages/backend/src/services/week-on-board/`. The shared operations are `GET_WEEK_ON_BOARD` and `GET_WEEK_ON_BOARD_PLAYLIST`.
+
+| | Trending | New |
+| --- | --- | --- |
+| Climbs | Rising, set more than 30 days ago | Set in the last 30 days, with 3 ascents, or fewer when they follow the setter |
+| Source | `board_climb_trending`, through `trendingRowReadyCondition()` | `board_climb_stats` |
+| Order | Most above what the board predicts, then sends, then quality | Most ascents |
+| Grades | Their level and one V grade up, plus at most 2 climbs at their best grade | Their level |
+
+Both hold only public climbs that fit the board's size and hold sets, are not hidden, and that the climber has not sent at any angle. A climb they tried stays, as their project. A MoonBoard problem has to be set at the angle they climb at, or have none. The board can be any catalogue board they own, or follow and can open. A spray wall has no lists.
+
+**The level** is [the one for this board](board-level.md), read once per request, and only when the request names the board. The grade compared with it is the crowd grade at the angle the climb is climbed at most, else the one it was set with (`gradeSource`).
+
+**The steps.** The first with at least 3 climbs is used, and `step` says which:
+
+| `step` | Trending | New |
+| --- | --- | --- |
+| `WEEK_AT_LEVEL` | 7 days, at their level | |
+| `MONTH_AT_LEVEL` | 28 days, at their level | 30 days, at their level |
+| `MONTH_ALL_GRADES` | 28 days, every grade | 30 days, every grade |
+
+A climber without a level starts at the last one, and so does a playlist request that names no board, as installed apps send it. With fewer than 3 climbs there too, `step` is null and the list is empty. A board that is not ready gives the same empty list, not an error.
+
+**The reasons.**
+
+- `countKind` is `CLIMBERS` when the count is from our logs and `ASCENTS` when it is from the apps. Write "12 climbers" or "12 ascents" from it, never one for the other. New always counts ascents.
+- `tag` is one of `YOUR_PROJECT`, `IN_YOUR_RANGE`, `A_STEP_UP` and `AT_YOUR_BEST`, in that order. Null without a level, unless it is a project.
+- `followedClimbers` names up to 3 climbers they follow who logged the climb, `followedClimberCount` counts all of them. Both only from logs the climber may read, so "Only me" logs and blocked climbers are in neither. `isSetterFollowed` is false when a block stands between them; the climb stays.
+
+**Caching.** Trending isn't cached: it is one read of a small table. For New, the climbs every climber gets on a board (`newClimbsCacheKey`: day, board, size, sets and grades) sit in Redis for an hour. The climber isn't in the key and nothing about them is in the value. What they sent, who they follow, and whether a climb is still public are read on every request.
+
+**Limits.** Both need a signed-in caller, and a playlist opens only for the climber it was made for. `mySmartPlaylistCounts` counts New as `RECOMMENDED_FRESH` but leaves out `RECOMMENDED_TRENDING`, a value installed apps can't read. The generated "Fresh" playlists are another list, with a year of climbs ([cohort-playlists.md](cohort-playlists.md)). Raising New by the setter's karma waits for #8422.
+
+**Cost.** Not measured on production data: the read replica could not be reached (owed in #9641). On a test Postgres with 150,000 made-up Kilter climbs and 5,000 sends by the climber: 9 ms for Trending, 12 ms for the shared half of New, 8 ms for the climber's half. New finds its climbs through the `(board_type, updated_at)` index on `board_climbs`, so it reads more after a job touches many climbs of a board. No index was added.
 
 ## The job
 

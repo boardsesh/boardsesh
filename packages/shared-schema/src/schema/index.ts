@@ -73,6 +73,7 @@ import { cncPacksTypeDefs } from './cnc-packs';
 import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
 import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
+import { weekOnBoardTypeDefs } from './week-on-board';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
 import { userBlocksTypeDefs } from './user-blocks';
@@ -162,6 +163,7 @@ export const typeDefs = [
   connectedAppsTypeDefs,
   directoryReportsTypeDefs,
   newBenchmarksTypeDefs,
+  weekOnBoardTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
   userBlocksTypeDefs,

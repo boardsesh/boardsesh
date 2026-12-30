@@ -8,22 +8,14 @@ import type {
 import { withSerialPlan } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import { clearPickedLevel, levelForBoard, savePickedLevel } from '../../../services/board-level/level-for-board';
-import type { LevelBoard } from '../../../services/board-level/level-rules';
+import { describeBoardLevel, type LevelBoard } from '../../../services/board-level/level-rules';
 import { MyBoardLevelInputSchema, PickBoardLevelInputSchema } from '../../../validation/schemas';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 
 /** The caller's own level, as the API names it. No resolver here takes a user id. */
 async function readLevel(userId: string, board: LevelBoard): Promise<BoardLevel | null> {
   const level = await withSerialPlan(db, (tx) => levelForBoard(userId, board, tx));
-  return (
-    level && {
-      ...board,
-      minGrade: level.minDifficultyId,
-      maxGrade: level.maxDifficultyId,
-      source: level.source,
-      bestGrade: level.bestDifficultyId,
-    }
-  );
+  return level && describeBoardLevel(board, level);
 }
 
 export const boardLevelQueries = {
