@@ -67,6 +67,7 @@ import {
   seedClimbNeighborFixture,
   seedWideAngleShapeFixture,
 } from '../../__tests__/helpers/batch-job-fixture';
+import { runTrendingUnderBatchGrants } from '../../__tests__/helpers/trending-grants';
 
 // The Tension benchmark holdout gates need 100+ hashed-out benchmark rows; the
 // fixture has none. Pass them so the grade publish runs under the batch login.
@@ -442,11 +443,10 @@ describe('batch worker grants', () => {
         .from(dbSchema.boardClimbNeighborRuns)
         .where(eq(dbSchema.boardClimbNeighborRuns.boardType, NEIGHBOR_BOARD));
       expect(neighborRun.fullBuildStartedAt).toBeNull();
-      // The two MoonBoard estimate families need no grants beyond the grade
-      // job's own list above (board_climb_stats/board_climbs SELECT,
-      // board_climb_grades and board_grade_coefficients DML, including the
-      // SELECT both jobs make on board_climb_grades), proven by running both
-      // for real under the same restricted role.
+      // The trending job: the backfill, both windows, the run marks.
+      const trendingMark = await runTrendingUnderBatchGrants(context('refresh-climb-trending'));
+      expect(trendingMark.statsUpdatedThrough).not.toBeNull();
+      // Both MoonBoard estimate families need only the grade job's grants above.
       await refreshMoonboardAngleEstimatesFamily.execute(context('refresh-moonboard-angle-estimates'), {
         publish: true,
       });
