@@ -79,6 +79,8 @@ export const recentMigrationsSQL = `
   ${migration('0401_contribution_points_triggers')};
   DROP TABLE IF EXISTS contribution_override_events;
   ${migration('0402_contribution_referral_guards')};
+  DROP TABLE IF EXISTS user_board_levels;
+  ${migration('0415_user_board_levels')};
   ${migration('0404_climb_video_watches')};
   DROP TABLE IF EXISTS comment_reports;
   ${migration('0406_comment_reports')};
@@ -90,6 +92,4 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0413_climb_video_for_friend'))};
   DROP TABLE IF EXISTS board_climb_trending, board_climb_ascent_days, board_climb_trending_runs;
   ${migration('0414_board_climb_trending')};
-  DROP TABLE IF EXISTS user_board_levels;
-  ${migration('0415_user_board_levels')};
 `;
