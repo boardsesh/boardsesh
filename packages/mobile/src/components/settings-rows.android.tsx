@@ -350,16 +350,18 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
               </Text>
             ) : null}
           </Column>
-          <Switch
-            value={row.value}
-            enabled={!row.disabled}
-            onCheckedChange={(next) => {
-              if (!row.disabled) {
-                row.onValueChange(next);
-              }
-            }}
-            colors={colors.switchColors}
-          />
+          {row.switchHidden ? null : (
+            <Switch
+              value={row.value}
+              enabled={!row.disabled}
+              onCheckedChange={(next) => {
+                if (!row.disabled) {
+                  row.onValueChange(next);
+                }
+              }}
+              colors={colors.switchColors}
+            />
+          )}
         </Row>
       );
     case 'segmented':

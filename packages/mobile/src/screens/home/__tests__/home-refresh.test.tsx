@@ -25,8 +25,6 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['sessionSummary'] },
-      { queryKey: ['mySmartPlaylistCounts'] },
-      { queryKey: ['newBenchmarksForMe'] },
     ]);
   });
 
@@ -38,21 +36,13 @@ describe('Home pull to refresh', () => {
           settle = resolve;
         }),
     );
-    showWithoutRequests({ session: true });
+    showWithoutRequests({});
     render(createElement(HomeScreen));
     act(() => refresh.onRefresh?.());
     expect(refresh.refreshing).toBe(true);
     await act(async () => {
       settle();
     });
-    expect(refresh.refreshing).toBe(false);
-  });
-
-  it('shows no spinner when nothing on screen has anything to fetch', () => {
-    showWithoutRequests({ board: true, session: false });
-    render(createElement(HomeScreen));
-    act(() => refresh.onRefresh?.());
-    expect(refresh.invalidateQueries).not.toHaveBeenCalled();
     expect(refresh.refreshing).toBe(false);
   });
 
@@ -64,7 +54,7 @@ describe('Home pull to refresh', () => {
           settles.push(resolve);
         }),
     );
-    showWithoutRequests({ session: true });
+    showWithoutRequests({});
     render(createElement(HomeScreen));
     act(() => refresh.onRefresh?.());
     act(() => refresh.onRefresh?.());

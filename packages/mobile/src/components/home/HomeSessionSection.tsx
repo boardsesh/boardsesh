@@ -39,8 +39,15 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' 
  *
  * The session id is local, so the card shows with no signal. The timer needs
  * the session's start time from the server and stays hidden until it loads.
+ *
+ * Also what Jump back in shows until its board card lands (#9611), under that
+ * section's name.
  */
-export const HomeSessionSection = memo(function HomeSessionSection() {
+export const HomeSessionSection = memo(function HomeSessionSection({
+  isJumpBackIn = false,
+}: {
+  isJumpBackIn?: boolean;
+}) {
   const { t } = useTranslation('feed');
   const { t: tCommon } = useTranslation('common');
   const router = useRouter();
@@ -72,8 +79,11 @@ export const HomeSessionSection = memo(function HomeSessionSection() {
 
   const recordIcon = useMemo(() => <Icon name="record" size={24} color={systemColors.accent} />, [systemColors.accent]);
 
+  const title = isJumpBackIn
+    ? tCommon('mobile.settings.homeSections.sections.jumpBackIn')
+    : tCommon('mobile.settings.homeSections.sections.session');
   return (
-    <HomeSectionFrame title={tCommon('mobile.settings.homeSections.sections.session')} testID="home-section-session">
+    <HomeSectionFrame title={title} testID="home-section-session">
       {sessionId ? (
         <InsetGroupedList>
           <View style={insetGroupedRowStyles.row} accessible>

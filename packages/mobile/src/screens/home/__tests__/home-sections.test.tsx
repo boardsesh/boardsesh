@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { act, fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
 import { focus, recorded, sectionOrder, lastChrome } from './home-screen-harness';
@@ -8,9 +8,9 @@ import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
 describe('Home sections', () => {
-  it('draws This week, Session, Climbing now, Back to your projects, Climb later, At your level, then the feed by default', () => {
+  it('draws the crew row, Jump back in, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week session climbingNow projects climbLater newBenchmarks playlists');
+    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists');
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
@@ -20,35 +20,37 @@ describe('Home sections', () => {
     expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
   });
 
-  it('Focused mounts your week, Session, Back to your projects, At your level and Your board, and asks for no feed and no Climbing now', () => {
+  it('Focused mounts Jump back in, your week and the feed, and no crew row', () => {
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week session projects climbLater newBenchmarks playlists board');
+    expect(sectionOrder()).toEqual('jumpBackIn week');
     expect(recorded.railProps).toEqual([]);
+    expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
+    expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
+  });
+
+  it('asks for no feed while it is hidden', () => {
+    homeSectionsStore.setVisible('feed', false);
+    render(createElement(HomeScreen));
     expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
     expect(recorded.sessionFeedEnabled.every((enabled) => !enabled)).toBe(true);
     expect(screen.queryByText('mobile.home.feedTitle')).toBeNull();
-    // Nothing to scope: a plain "Home" title, header buttons kept.
-    expect(lastChrome()).toEqual({ showScopeMenu: false, scopeTitle: 'mobile.nav.home', scopeActions: [] });
   });
 
   it('draws the sections in the order the climber chose', () => {
     homeSectionsStore.apply({
-      order: ['playlists', 'climbingNow', 'board', 'session', 'feed'],
-      visible: { ...HOME_SECTIONS.defaults.visible, playlists: true, board: true },
+      order: ['jumpBackIn', 'playlists', 'rings', 'week', 'feed'],
+      visible: { ...HOME_SECTIONS.defaults.visible, projects: false },
     });
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week playlists climbingNow projects climbLater newBenchmarks board session');
+    expect(sectionOrder()).toEqual('jumpBackIn playlists rings week climbLater newBenchmarks');
   });
 
-  it('keeps Start out of Climbing now while the Session card shows', () => {
+  it('draws the Start card once, in Session’s place when the climber switches that on', () => {
+    homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
+    expect(sectionOrder()).toEqual('rings week projects climbLater newBenchmarks playlists session');
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
-    cleanup();
-    homeSectionsStore.setVisible('session', false);
-    render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week climbingNow projects climbLater newBenchmarks playlists');
-    expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(true);
   });
 
   it('holds the cards back until Home is first opened', () => {
@@ -58,18 +60,15 @@ describe('Home sections', () => {
     expect(sectionOrder()).toEqual('');
     focus.hasBeenFocused = true;
     rerender(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('week session projects climbLater newBenchmarks playlists board');
+    expect(sectionOrder()).toEqual('jumpBackIn week');
   });
 
-  it('shows the empty state with everything off, and Customize opens the sheet from there', () => {
+  it('keeps Jump back in with everything else off, and Customize opens the sheet from there', () => {
     homeSectionsStore.setAllVisible(false);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('');
-    expect(screen.queryByTestId('home-customize')).toBeNull();
-    expect(screen.getByText('mobile.home.sections.empty.title')).toBeTruthy();
-    expect(recorded.customizeSheet).toEqual([]);
+    expect(sectionOrder()).toEqual('jumpBackIn');
     act(() => {
-      fireEvent.click(screen.getByTestId('home-empty-customize'));
+      fireEvent.click(screen.getByTestId('home-customize'));
     });
     expect(recorded.customizeSheet.at(-1)).toBe(true);
   });
@@ -81,8 +80,8 @@ describe('Home sections', () => {
     });
     expect(recorded.customizeSheet.at(-1)).toBe(true);
     act(() => {
-      homeSectionsStore.setVisible('board', true);
+      homeSectionsStore.setVisible('beta', true);
     });
-    expect(sectionOrder()).toEqual('week session climbingNow projects climbLater newBenchmarks playlists board');
+    expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
   });
 });

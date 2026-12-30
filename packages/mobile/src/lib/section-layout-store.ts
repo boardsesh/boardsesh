@@ -2,8 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { getSetting, setSetting, subscribeSettings } from '../settings/hooks';
 import type { AppSettings, SettingsKey } from '../settings/types';
 import {
+  hasOptionalSectionOn,
+  isPinnedSection,
   isSameSectionLayout,
   sanitiseSectionLayout,
+  sanitiseSectionOrder,
   unknownSectionVisibility,
   withAllSectionsVisible,
   withSectionMoved,
@@ -36,7 +39,13 @@ import {
 // app runs (`setDefaultVisible`). A climber who never touched that switch follows
 // it, also when they changed something else: their record then has no switch for
 // it. Once they did, the record says so and is kept, even when it matches the
-// defaults of that moment.
+// defaults of that moment. Switching off everything else is one way to use it:
+// one that is still on then is what the climber kept.
+//
+// A section in `notBuilt` has a place in the order and no row a climber could
+// have switched, so a record has no switch for it unless a preset hid it. It
+// takes its default when the release that draws it lands, or stays off for a
+// climber who switched everything else off.
 
 export type SectionLayoutStorage = {
   /** The stored record, read synchronously. */
@@ -68,6 +77,8 @@ export type SectionLayoutStore<Id extends string> = {
   /** Show all (`true`) or Hide all (`false`), leaving alone any section `isIncluded` turns down. */
   setAllVisible: (visible: boolean, isIncluded?: (sectionId: Id) => boolean) => void;
   move: (sectionId: Id, direction: SectionMoveDirection) => void;
+  /** Puts the sections in this order and leaves every switch alone, such as a move over rows the page leaves out. */
+  setOrder: (order: readonly Id[]) => void;
   /** Takes a whole layout at once, such as a preset. */
   apply: (layout: SectionLayout<Id>) => void;
   restoreDefaults: () => void;
@@ -92,13 +103,17 @@ export type SectionLayoutStore<Id extends string> = {
 export function createSectionLayoutStore<Id extends string>({
   spec,
   changingDefaults = [],
+  notBuilt = [],
   read,
   write,
 }: {
   spec: SectionLayoutSpec<Id>;
   changingDefaults?: readonly Id[];
+  notBuilt?: readonly Id[];
 } & SectionLayoutStorage): SectionLayoutStore<Id> {
   const listeners = new Set<() => void>();
+  /** The sections a record only has a switch for once the climber chose it. */
+  const undecided: readonly Id[] = [...changingDefaults, ...notBuilt];
   // Cleaned once, so a spec with a stray or missing id cannot leak into a layout.
   let defaults = sanitiseSectionLayout(spec, spec.defaults);
 
@@ -121,7 +136,7 @@ export function createSectionLayoutStore<Id extends string>({
   function choicesIn(record: StoredRecord | null): ReadonlySet<Id> {
     const visible = record?.visible;
     const switches = typeof visible === 'object' && visible !== null ? (visible as Record<string, unknown>) : {};
-    return new Set(changingDefaults.filter((sectionId) => typeof switches[sectionId] === 'boolean'));
+    return new Set(undecided.filter((sectionId) => typeof switches[sectionId] === 'boolean'));
   }
 
   const initial = readStored();
@@ -131,6 +146,26 @@ export function createSectionLayoutStore<Id extends string>({
   // write that did not stick leaves memory ahead of storage, and that is fine.
   let seenSerialized = initial.serialized;
   let seenRecord = initial.record;
+
+  /** Whether a section with a switch of the climber's own is on. */
+  function hasChosenSectionOn(next: SectionLayout<Id>): boolean {
+    return hasOptionalSectionOn(
+      spec,
+      next.visible,
+      (sectionId) => !undecided.includes(sectionId) || chosen.has(sectionId),
+    );
+  }
+
+  /** The switches nobody chose follow their default, or stay off where the climber switched everything off. */
+  function withUndecidedSettled(next: SectionLayout<Id>): SectionLayout<Id> {
+    const followsDefault = hasChosenSectionOn(next);
+    return undecided
+      .filter((sectionId) => !chosen.has(sectionId))
+      .reduce(
+        (settled, sectionId) => withSectionVisible(settled, sectionId, followsDefault && defaults.visible[sectionId]),
+        next,
+      );
+  }
 
   function adopt(next: SectionLayout<Id>): void {
     if (isSameSectionLayout(next, layout)) {
@@ -167,7 +202,7 @@ export function createSectionLayoutStore<Id extends string>({
       return null;
     }
     const visible: Record<string, boolean> = { ...unknownVisible, ...next.visible };
-    for (const sectionId of changingDefaults) {
+    for (const sectionId of undecided) {
       if (!chosen.has(sectionId)) {
         delete visible[sectionId];
       }
@@ -175,7 +210,7 @@ export function createSectionLayoutStore<Id extends string>({
     return { version: 1, order, visible };
   }
 
-  /** `choose` gives the sections of `changingDefaults` whose switch is the climber's own after this change. */
+  /** `choose` gives the `undecided` sections whose switch is the climber's own after this change. */
   function mutate(
     change: (current: SectionLayout<Id>) => SectionLayout<Id>,
     choose: (before: ReadonlySet<Id>) => Iterable<Id> = (before) => before,
@@ -185,14 +220,19 @@ export function createSectionLayoutStore<Id extends string>({
     if (isSameSectionLayout(next, layout)) {
       return;
     }
-    chosen = new Set(choose(chosen));
-    adopt(next);
+    chosen = new Set(
+      [...choose(chosen)].filter((sectionId) => !(notBuilt.includes(sectionId) && next.visible[sectionId])),
+    );
+    if (!hasChosenSectionOn(next)) {
+      chosen = new Set([...chosen, ...changingDefaults.filter((sectionId) => next.visible[sectionId])]);
+    }
+    adopt(withUndecidedSettled(next));
     try {
       // The settings store signals this write synchronously, and the
       // subscription below records what stuck. A write that did not stick (or
       // came without a signal) is caught by the look at the start of the next
       // change.
-      write(recordFor(next));
+      write(recordFor(layout));
     } catch {
       // The settings store throws when its file cannot be written. The choice
       // stands in memory for this launch.
@@ -212,19 +252,25 @@ export function createSectionLayoutStore<Id extends string>({
     },
     setVisible: (sectionId, visible) =>
       mutate(
-        (current) => withSectionVisible(current, sectionId, visible),
-        (before) => (changingDefaults.includes(sectionId) ? [...before, sectionId] : before),
+        (current) => withSectionVisible(current, sectionId, visible || isPinnedSection(spec, sectionId)),
+        (before) => (undecided.includes(sectionId) ? [...before, sectionId] : before),
       ),
     setAllVisible: (visible, isIncluded = () => true) =>
       mutate(
-        (current) => withAllSectionsVisible(current, visible, isIncluded),
-        (before) => [...before, ...changingDefaults.filter(isIncluded)],
+        (current) =>
+          withAllSectionsVisible(
+            current,
+            visible,
+            (sectionId) => isIncluded(sectionId) && !isPinnedSection(spec, sectionId),
+          ),
+        (before) => [...before, ...undecided.filter(isIncluded)],
       ),
     move: (sectionId, direction) => mutate((current) => withSectionMoved(spec, current, sectionId, direction)),
+    setOrder: (order) => mutate((current) => ({ ...current, order: sanitiseSectionOrder(spec, order) })),
     apply: (preset) =>
       mutate(
         () => sanitiseSectionLayout(spec, preset),
-        () => changingDefaults,
+        () => undecided,
       ),
     restoreDefaults: () =>
       mutate(
@@ -235,7 +281,7 @@ export function createSectionLayoutStore<Id extends string>({
     setDefaultVisible: (sectionId, visible) => {
       defaults = withSectionVisible(defaults, sectionId, visible);
       if (!chosen.has(sectionId)) {
-        adopt(withSectionVisible(layout, sectionId, visible));
+        adopt(withUndecidedSettled(layout));
       }
     },
     isChosen: (sectionId) => chosen.has(sectionId),

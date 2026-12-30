@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { SwitchRow } from '../SwitchRow';
+import { Text } from '../Text';
 import { announceQueued } from '../../lib/announce-queued';
 import { hapticSelection } from '../../lib/haptics';
 import type { SectionMoveDirection } from '../../lib/section-layout';
@@ -17,6 +18,11 @@ export type SectionLayoutRowModel<Id extends string> = {
   visible: boolean;
   /** False for a row that keeps its place: a switch and no arrows. Rows with arrows sit together. */
   movable: boolean;
+  /** False for a section that is always shown: its name and description, and no switch. */
+  switchable?: boolean;
+  /** False when a rule of the layout stops that arrow. The ends of the list stop theirs by themselves. */
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 };
 
 /** Returns `false` when it refuses the move, so the row stays quiet: no haptic, nothing said. */
@@ -74,8 +80,8 @@ export function placeSectionLayoutRows<Id extends string>(
       gapAbove: first && index > 0,
       position: row.movable ? position : 0,
       movableCount,
-      canMoveUp: row.movable && !first,
-      canMoveDown: row.movable && !last,
+      canMoveUp: row.movable && !first && row.canMoveUp !== false,
+      canMoveDown: row.movable && !last && row.canMoveDown !== false,
     };
   });
 }
@@ -99,6 +105,7 @@ function SectionLayoutRowBase<Id extends string>({
   description,
   visible,
   movable,
+  switchable = true,
   first,
   last,
   gapAbove,
@@ -166,14 +173,25 @@ function SectionLayoutRowBase<Id extends string>({
           </View>
         ) : null}
         <View style={styles.switch}>
-          <SwitchRow
-            label={label}
-            description={description}
-            wrapDescription
-            value={visible}
-            onValueChange={handleVisibleChange}
-            disabled={disabled}
-          />
+          {switchable ? (
+            <SwitchRow
+              label={label}
+              description={description}
+              wrapDescription
+              value={visible}
+              onValueChange={handleVisibleChange}
+              disabled={disabled}
+            />
+          ) : (
+            <View style={styles.fixedLabel} accessible testID={`section-layout-always-${id}`}>
+              <Text variant="body">{label}</Text>
+              {description ? (
+                <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                  {description}
+                </Text>
+              ) : null}
+            </View>
+          )}
         </View>
       </View>
       {!last ? (
@@ -188,7 +206,7 @@ function SectionLayoutRowBase<Id extends string>({
   );
 }
 
-/** One row: a switch, plus ↑/↓ arrows (44 points, disabled at the ends) when it can move. */
+/** One row: a switch (or only a name, when always shown), plus ↑/↓ arrows (44 points, disabled at the ends) when it can move. */
 const SectionLayoutRow = memo(SectionLayoutRowBase) as typeof SectionLayoutRowBase;
 
 function keyOfRow(row: { id: string }): string {
@@ -265,5 +283,13 @@ const styles = StyleSheet.create({
   arrows: { flexDirection: 'row', paddingLeft: ARROWS_INSET },
   arrow: { width: ARROW_SIZE, height: ARROW_SIZE, alignItems: 'center', justifyContent: 'center' },
   switch: { flex: 1 },
+  // The switch rows' own insets, floor and gap.
+  fixedLabel: {
+    minHeight: 64,
+    justifyContent: 'center',
+    gap: spacing[1],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
+  },
   separator: { height: StyleSheet.hairlineWidth },
 });

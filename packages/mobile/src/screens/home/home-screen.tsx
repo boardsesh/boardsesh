@@ -33,7 +33,7 @@ export function HomeScreen() {
   const handleScroll = useHideOnScroll(scrollEdge.list?.listProps.onScroll);
 
   const layout = useHomeLayout();
-  const { sectionLayout, feedVisible, climbingNowVisible, homeEmpty } = layout;
+  const { sectionLayout, feedVisible, homeEmpty } = layout;
   const scope = useHomeFeedScope();
   const { mode, selectedBoard, scopeReady } = scope;
   const { feed, feedItems, sessionIdPages, feedOffline, requiresManualPage, loadNextPage, handleEndReached } =
@@ -52,7 +52,6 @@ export function HomeScreen() {
   });
   const { handleRefresh, sectionsRefreshing } = useHomeRefresh({
     sectionLayout,
-    climbingNowVisible,
     feedVisible,
     isAuthenticated,
     feed,

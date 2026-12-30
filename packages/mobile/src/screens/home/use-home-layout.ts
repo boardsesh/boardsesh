@@ -10,7 +10,7 @@ export function useHomeLayout() {
   // synchronously, so a hidden section never mounts and its queries never start.
   const sectionLayout = useHomeSectionLayout();
   const feedVisible = sectionLayout.visible.feed;
-  const climbingNowVisible = sectionLayout.visible.climbingNow;
+  const climbingNowVisible = sectionLayout.visible.rings;
   // The scope menu picks whose sessions the feed and Climbing now show; without
   // either there is nothing for it to scope.
   const scopeVisible = feedVisible || climbingNowVisible;
@@ -24,7 +24,6 @@ export function useHomeLayout() {
   return {
     sectionLayout,
     feedVisible,
-    climbingNowVisible,
     scopeVisible,
     topSectionIds,
     homeEmpty,

@@ -11,6 +11,7 @@ import {
   withSectionMoved,
   withSectionVisible,
   withUnknownSectionsKept,
+  withSectionMovedPastListed,
   type SectionLayoutSpec,
 } from '../section-layout';
 
@@ -103,6 +104,71 @@ describe('moving a section', () => {
   it('ignores a section the layout does not hold', () => {
     const partial = { ...SPEC.defaults, order: ['board', 'session'] as HomeLikeId[] };
     expect(withSectionMoved(SPEC, partial, 'feed', -1)).toBe(partial);
+  });
+});
+
+describe('a pinned section', () => {
+  const spec: SectionLayoutSpec<HomeLikeId> = { ...LOCKED_SPEC, pinned: ['session'], mayPrecedePinned: ['board'] };
+
+  it('leads the order, under nothing but what may precede it', () => {
+    expect(sanitiseSectionOrder(spec, ['playlists', 'board', 'session', 'feed'])).toEqual([
+      'board',
+      'session',
+      'playlists',
+      'feed',
+    ]);
+    expect(sanitiseSectionOrder(spec, ['playlists', 'session', 'board', 'feed'])).toEqual([
+      'session',
+      'playlists',
+      'board',
+      'feed',
+    ]);
+  });
+
+  it('swaps places only with what may precede it', () => {
+    const { defaults } = spec;
+    expect(canMoveSection(spec, defaults, 'session', 1)).toBe(false);
+    expect(canMoveSection(spec, defaults, 'playlists', -1)).toBe(false);
+    const raised = withSectionMoved(spec, defaults, 'session', -1);
+    expect(raised.order).toEqual(['session', 'board', 'playlists', 'feed']);
+    expect(withSectionMoved(spec, raised, 'session', 1).order).toEqual(defaults.order);
+    expect(withSectionMoved(spec, raised, 'board', -1).order).toEqual(defaults.order);
+  });
+
+  it('reads as shown whatever the record says', () => {
+    expect(sanitiseSectionLayout(spec, { visible: { board: true, session: false } }).visible.session).toBe(true);
+  });
+});
+
+describe('moving past a section the page leaves out', () => {
+  const isListed = (sectionId: HomeLikeId) => sectionId !== 'session';
+
+  it('goes over it to the next listed one', () => {
+    expect(withSectionMovedPastListed(SPEC, SPEC.defaults, 'board', 1, isListed).order).toEqual([
+      'session',
+      'playlists',
+      'board',
+      'feed',
+    ]);
+  });
+
+  it('stays put when a rule stops it on the way', () => {
+    const pinnedBoard: SectionLayoutSpec<HomeLikeId> = { ...SPEC, pinned: ['board'] };
+    expect(withSectionMovedPastListed(pinnedBoard, SPEC.defaults, 'playlists', -1, isListed)).toBe(SPEC.defaults);
+  });
+});
+
+describe('a record from before a section existed', () => {
+  const read = (visible: Record<string, boolean>) => sanitiseSectionLayout(LOCKED_SPEC, { visible }).visible.session;
+
+  it.each<[string, Record<string, boolean>, boolean]>([
+    ['one section is on', { board: true, playlists: false, feed: false }, true],
+    ['every section is off', { board: false, playlists: false, feed: false }, false],
+    ['only the locked last one is on', { board: false, playlists: false, feed: true }, false],
+    ["only a later release's section is on", { board: false, playlists: false, later: true }, true],
+    ['it holds no switch', {}, true],
+  ])('takes the default switch, or stays off, when %s', (_name, visible, isShown) => {
+    expect(read(visible)).toBe(isShown);
   });
 });
 

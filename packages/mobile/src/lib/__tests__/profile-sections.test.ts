@@ -100,7 +100,7 @@ describe('Profile sections', () => {
     settings.values.set('profileSectionsV1', {
       version: 1,
       order: ['topSends', 'logbook', 'grades', 'climbingDays', 'months', 'sessions', 'playlists', 'betaVideos'],
-      visible: { months: false },
+      visible: { topSends: true, months: false },
     });
     const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
     // It follows the section it follows by default, wherever the climber moved that one.
@@ -131,7 +131,7 @@ describe('Profile sections', () => {
         'benchmarks',
         'playlists',
       ],
-      visible: { grades: false, playlists: false },
+      visible: { logbook: true, grades: false, playlists: false },
     });
     const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
     const layout = profileSectionsStore.getLayout();
