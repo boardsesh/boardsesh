@@ -93,6 +93,7 @@ export function describeVideo(
   logUuid: string | null = null,
   linksElsewhere: string[] = [],
 ): ClimbVideo {
+  const covers = isWatchable ? signPlayback(video) : null;
   return {
     id: video.id,
     boardName: video.boardName,
@@ -111,7 +112,8 @@ export function describeVideo(
     width: video.width,
     height: video.height,
     hasAudio: video.hasAudio,
-    posterUrl: isWatchable ? signPlayback(video).smallPosterUrl : null,
+    posterUrl: covers?.smallPosterUrl ?? null,
+    largePosterUrl: covers?.posterUrl ?? null,
     board: onBoard?.board ?? null,
     namesLostBoard: onBoard?.namesLostBoard ?? false,
     likeCount: upvotes,

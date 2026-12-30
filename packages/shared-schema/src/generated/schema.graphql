@@ -2988,6 +2988,10 @@ type SessionFeedItem {
   hardestGrade: String
   hardestSend: SessionFeedTickHighlight
   featuredBeta: SessionFeedBetaHighlight
+  "The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos."
+  videos: [ClimbVideo!]!
+  "Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos."
+  videoCount: Int!
   socialEntityType: SocialEntityType!
   socialEntityId: String!
   firstTickAt: String!
@@ -8657,6 +8661,8 @@ type ClimbVideo {
   hasAudio: Boolean
   "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
   posterUrl: String
+  "The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl."
+  largePosterUrl: String
   "Where it was filmed. Null when nobody said, or when this viewer may not know."
   board: ClimbVideoBoard
   """
