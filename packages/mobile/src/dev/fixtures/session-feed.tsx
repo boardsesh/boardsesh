@@ -10,6 +10,8 @@ import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
 import { SessionFeedCardView } from '../../components/you/SessionFeedCardView';
 import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from '../../components/you/SessionFeedHeroView';
 import { SessionGradeStripView } from '../../components/you/SessionGradeStripView';
+import { SessionVideosView } from '../../components/you/SessionVideosView';
+import type { SessionVideos } from '../../lib/climb-videos/session-videos';
 import { StoryBoard } from '../stories/StoryBoard';
 import type { StoryRenderControls } from '../stories/types';
 import { STORY_CLIMBS } from './climbs';
@@ -23,18 +25,34 @@ export function SessionFeedStoryCard({
   session,
   workoutHeadline,
   bookmark,
+  videos,
   onReady = noop,
   onError = noop,
 }: {
   session: SessionFeedItem;
   workoutHeadline?: WorkoutHeadlineView;
   bookmark?: ReactNode;
+  /** In place of the hardest send, as on the live card. */
+  videos?: SessionVideos;
   onReady?: StoryRenderControls['onReady'];
   onError?: StoryRenderControls['onError'];
 }) {
   const { t } = useTranslation('session');
   const [voted, setVoted] = useState(false);
   const toggleVote = useCallback(() => setVoted((previous) => !previous), []);
+  const hero = session.hardestSend ? (
+    <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={SESSION_HERO_BOOKMARK_TOP}>
+      <SessionFeedHeroView
+        tick={session.hardestSend}
+        displayGrade={formatStoryGrade(session.hardestSend.difficultyName, session.hardestSend.boardType)}
+        media={
+          <View style={{ width: 84, height: 104 }}>
+            <StoryBoard climb={STORY_CLIMBS[0]} onReady={onReady} onError={onError} />
+          </View>
+        }
+      />
+    </CardClimbWithBookmark>
+  ) : undefined;
   return (
     <SessionFeedCardView
       session={session}
@@ -57,19 +75,11 @@ export function SessionFeedStoryCard({
         />
       }
       hero={
-        session.hardestSend ? (
-          <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={SESSION_HERO_BOOKMARK_TOP}>
-            <SessionFeedHeroView
-              tick={session.hardestSend}
-              displayGrade={formatStoryGrade(session.hardestSend.difficultyName, session.hardestSend.boardType)}
-              media={
-                <View style={{ width: 84, height: 104 }}>
-                  <StoryBoard climb={STORY_CLIMBS[0]} onReady={onReady} onError={onError} />
-                </View>
-              }
-            />
-          </CardClimbWithBookmark>
-        ) : undefined
+        videos?.videos.length ? (
+          <SessionVideosView {...videos} onOpen={noop} onPosterError={noop} bookmark={bookmark} />
+        ) : (
+          hero
+        )
       }
       social={
         <FeedSocialRowView

@@ -72,6 +72,7 @@ describe('the lists on a climb and a profile', () => {
       { queryKey: [climbVideosKey(1, 'kilter', 'climb-1')[0]] },
       { queryKey: [userVideosKey(1, 'alex', 20)[0]] },
       { queryKey: [videoFeedKey(1, null)[0]] },
+      { queryKey: ['crewFeed'] },
       { queryKey: [logExtrasKey(1, ['log-1'])[0]] },
     ]);
   });

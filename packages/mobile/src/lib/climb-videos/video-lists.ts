@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { CREW_FEED_QUERY_KEY } from '../graphql/query-keys';
 import type { VideoFeedBoard } from '../video-post/climb-video-requests';
 
 const ON_A_CLIMB = 'climbVideos';
@@ -32,6 +33,8 @@ export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'
   void client.invalidateQueries({ queryKey: [ON_A_CLIMB] });
   void client.invalidateQueries({ queryKey: [OF_A_CLIMBER] });
   void client.invalidateQueries({ queryKey: [VIDEO_FEED_KEY] });
+  // The session cards on Home have them too.
+  void client.invalidateQueries({ queryKey: [CREW_FEED_QUERY_KEY] });
 }
 
 /** The same with the logs that are on screen, for when a video came, went or moved. */

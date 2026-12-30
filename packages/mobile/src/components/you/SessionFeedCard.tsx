@@ -8,6 +8,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { mapBetaLink } from '../../lib/beta-video-url';
 import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
 import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
+import { videosOfSession } from '../../lib/climb-videos/session-videos';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { getSoleBoardType } from '../../lib/grade-label';
@@ -15,6 +16,7 @@ import { hapticLight } from '../../lib/haptics';
 import { openValidatedUrl } from '../../lib/open-external-link';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import { tickToClimb } from '../../lib/tick-to-climb';
+import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
@@ -34,6 +36,7 @@ import { gradeBadgeColor } from './profile-chart-colors';
 import { SessionFeedCardView } from './SessionFeedCardView';
 import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from './SessionFeedHeroView';
 import { SessionGradeStrip } from './SessionGradeStrip';
+import { SessionVideos } from './SessionVideos';
 import type { OpenFeedThread } from './use-feed-thread';
 
 type SessionFeedCardProps = {
@@ -110,6 +113,8 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   // the climb's board art only takes the hero when there's no beta to show.
   // So it does for a link they reported on this phone: a loaded feed still has that one.
   const gone = useGoneVideos();
+  // Videos posted here go before both. An app without the video player can't open them.
+  const { videos, moreCount } = useMemo(() => videosOfSession(canCompareVideos ? session : {}, gone), [session, gone]);
   const linked = session.featuredBeta ? mapBetaLink(session.featuredBeta.betaLink) : null;
   const betaLink = linked && !isLinkHidden(gone, linked) ? linked : null;
   const featuredBeta = betaLink ? (session.featuredBeta ?? null) : null;
@@ -218,23 +223,27 @@ export const SessionFeedCard = memo(function SessionFeedCard({
         />
       }
       hero={
-        <CardClimbWithBookmark
-          bookmarkTop={
-            featuredBeta && betaLink ? betaHeroBookmarkTop(betaLink, betaUploaderName) : SESSION_HERO_BOOKMARK_TOP
-          }
-          bookmark={
-            heroTick?.climbName && saveTarget ? (
-              <ClimbLaterCardBookmark
-                target={saveTarget}
-                source="feed"
-                climberId={heroTick.userId}
-                climbName={heroTick.climbName}
-              />
-            ) : null
-          }
-        >
-          {resolveHero()}
-        </CardClimbWithBookmark>
+        videos.length > 0 ? (
+          <SessionVideos videos={videos} moreCount={moreCount} />
+        ) : (
+          <CardClimbWithBookmark
+            bookmarkTop={
+              featuredBeta && betaLink ? betaHeroBookmarkTop(betaLink, betaUploaderName) : SESSION_HERO_BOOKMARK_TOP
+            }
+            bookmark={
+              heroTick?.climbName && saveTarget ? (
+                <ClimbLaterCardBookmark
+                  target={saveTarget}
+                  source="feed"
+                  climberId={heroTick.userId}
+                  climbName={heroTick.climbName}
+                />
+              ) : null
+            }
+          >
+            {resolveHero()}
+          </CardClimbWithBookmark>
+        )
       }
       social={
         <FeedSocialRow

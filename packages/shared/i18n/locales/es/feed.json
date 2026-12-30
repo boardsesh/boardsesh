@@ -287,7 +287,12 @@
     "attempts_one": "{{count}} intento",
     "attempts_other": "{{count}} intentos",
     "openHint": "Abre la sesión",
-    "openHardestClimb": "Abrir {{climb}}"
+    "openHardestClimb": "Abrir {{climb}}",
+    "playVideoBy": "Reproducir el vídeo de {{climber}} en {{climb}}",
+    "playYourVideo": "Reproducir tu vídeo de {{climb}}",
+    "playVideo": "Reproducir el vídeo de {{climb}}",
+    "moreVideos_one": "+{{count}} vídeo más",
+    "moreVideos_other": "+{{count}} vídeos más"
   },
   "socialActions": {
     "upvoteWithCount_one": "Me gusta, {{count}} me gusta",

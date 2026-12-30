@@ -104,11 +104,14 @@ log is on no card.
   videos, and `listVideos` reads the ones to show. The code is in
   `packages/backend/src/graphql/resolvers/social/session-feed-videos.ts`, its
   tests in `session-feed-videos.test.ts`.
-- **For the app, once it shows them:** `refreshHostedLists` (and so
-  `refreshVideoLists`) in `packages/mobile/src/lib/climb-videos/video-lists.ts`
-  has to invalidate `['crewFeed']` too, or a video that was deleted, reported or
-  taken down stays on its card. A `posterUrl` works for one to two hours after
-  the answer, so a page kept longer has to ask again before it draws posters.
+- **In the app** `SessionVideos.tsx` draws them on Home's cards, see
+  [Home](../mobile/screens/02-home.md#videos-on-a-session-card).
+  `refreshHostedLists` (and so `refreshVideoLists`) in
+  `packages/mobile/src/lib/climb-videos/video-lists.ts` invalidates
+  `['crewFeed']` too, or a video that was deleted, reported or taken down would
+  stay on its card. A `posterUrl` works for one to two hours after the answer,
+  so `crew-posters.ts` asks for the feed again when it is older than 55 minutes
+  as they come back to Home, and once when a still does not load.
 - Only the `GetCrewFeed` document asks for them. An app update waits for the
   backend, see [publish ordering](../operations/mobile-ota-updates.md#publish-ordering-an-ota-must-not-outrun-the-backend-schema).
 

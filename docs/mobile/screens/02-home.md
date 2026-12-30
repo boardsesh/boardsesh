@@ -31,6 +31,18 @@ The crew feed lives in Home; there is no standalone Feed tab. `packages/mobile/s
 - Moderation is the root `/moderation` task, not a Proposals tab. Comment threads open their own entity sheets, and notification navigation follows [notifications](17-notifications.md).
 - See [mobile performance](../react-native-performance.md) for virtualized rows and pagination, and [privacy](../../product/privacy.md) for who may read another climber's activity.
 
+#### Videos on a session card
+
+A session card (`SessionFeedCard`) shows the hosted videos on the session's logs in place of its hardest send or its Instagram or TikTok link. The server sends at most 3, newest first, and the count of all ([what counts](../../product/logbook-sessions.md#videos-on-a-session-card)).
+
+- `SessionVideosView` draws the newest one large and up to two more beside it, edge to edge in the card. With more in the session, the last still says "+N". The row is 220 pt high for any number of videos, also before a still is in, so the feed never jumps.
+- Under it are the climb of the large video, its grade and its angle, with the Climb later bookmark for that climb. The name gives way, never the grade.
+- A tap on a still plays that video. Swipes go through the session's videos on the card, then its climber's others. The top of the card still opens the session.
+- Each still is a button that says whose video it is, the climb, the length, and on the last one how many more there are. Every still is in a `PostHogMaskView`.
+- A card without videos is unchanged: the featured link, else the hardest send. So is every card in a build without the video player, in the browser, and in a profile's Sessions tab, whose query doesn't ask for videos.
+- One that was deleted, reported or blocked on this phone goes at once (`goneVideos`), and the feed is asked again with the other lists of videos (`refreshHostedLists`).
+- The links to the stills last an hour at least. `crew-posters.ts` refetches the feed as they come back to Home when it is older than 55 minutes and has videos, and when a still does not load: once, and not again for 55 minutes.
+
 ### Sections
 
 The climber shows or hides each section and orders all but the feed, which stays last because it scrolls forever. Home v3 (#9611) set this order, top to bottom:
