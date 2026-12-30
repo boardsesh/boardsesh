@@ -1088,6 +1088,7 @@
           "noStaff": "Solo una palestra gestita dal proprio staff su Boardsesh può pubblicare un avviso.",
           "notStaff": "Solo lo staff della palestra può pubblicare il suo avviso.",
           "off": "Gli avvisi sono disattivati al momento. Riprova più tardi.",
+          "refused": "L’avviso non è stato pubblicato. Torna alla pagina della tua palestra e riprova.",
           "failed": "Non sappiamo se è online. Guarda la pagina della tua palestra, poi riprova.",
           "offline": "Sei offline. Pubblicalo quando hai segnale."
         }

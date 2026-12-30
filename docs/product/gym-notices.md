@@ -105,7 +105,9 @@ are in the bar.
 
 - It counts what the server counts: `gymNoticeBody` cleans up the empty lines first. Over 280, Post is off.
 - Every code [below](#errors) has its own line above the text, and what they wrote stays. The next change takes the line
-  away. For an error without a code nobody knows whether it went up, so it says so and asks what is up now.
+  away. Any other code gets "That didn't go up". Without a code, or when the server broke down (`INTERNAL_SERVER_ERROR`,
+  `SERVICE_UNAVAILABLE`), nobody knows whether it went up, so it says so, also when the signal is gone by then, and asks
+  what is up now.
 - The notice that is up stands under the text, with **Remove notice** in its ⋯. Removing asks first.
 - Leaving with something written asks first, also on a swipe back. While it is being sent nobody can leave.
 - After a post, a removal or a report, `refreshGymNotices` has Home, the gym page and the composer ask again.

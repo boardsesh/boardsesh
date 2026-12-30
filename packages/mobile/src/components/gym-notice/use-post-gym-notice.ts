@@ -30,7 +30,7 @@ export function usePostGymNotice(gymUuid: string, onPosted: () => void) {
       await postGymNotice(gymUuid, body);
     } catch (error) {
       refused = gymNoticeTrouble(error);
-      if (refused === 'failed') {
+      if (refused === 'failed' || refused === 'refused') {
         reportHandledError(error, { tags: { source: 'gym-notice', op: 'post' } });
       }
     }

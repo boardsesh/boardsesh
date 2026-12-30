@@ -31,6 +31,8 @@ const QUEUE: ReviewQueue<GymNoticeReviewItem> = {
   keyOf: ({ noticeUuid }) => noticeUuid,
   changedCode: 'GYM_NOTICE_REPORTS_CHANGED',
   source: 'gym-notice-report',
+  // A notice never changes, so the answer goes for the reports that came in since as well.
+  answersAll: true,
 };
 
 /** The notice that waits longest first. */
@@ -43,11 +45,8 @@ export function useDecideOnGymNotice() {
   return useCallback(
     async (seen: GymNoticeReviewItem, decision: GymNoticeReportDecision) => {
       const { noticeUuid } = seen;
-      const trouble = await answer(
-        seen,
-        () => getHttpClient().request(RESOLVE_GYM_NOTICE_REPORTS, { noticeUuid, decision }),
-        // A notice never changes, so the answer goes for the reports that came in since as well.
-        (item) => item.noticeUuid === noticeUuid,
+      const trouble = await answer(seen, () =>
+        getHttpClient().request(RESOLVE_GYM_NOTICE_REPORTS, { noticeUuid, decision }),
       );
       if (decision === 'REMOVE' && trouble === null) {
         void refreshGymNotices(client);

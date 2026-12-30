@@ -34,6 +34,7 @@ function useTroubleWords(): Record<NonNullable<GymNoticeComposerViewProps['troub
     notStaff: t('mobile.gymNotice.post.trouble.notStaff'),
     off: t('mobile.gymNotice.post.trouble.off'),
     busy: common('comment.busy'),
+    refused: t('mobile.gymNotice.post.trouble.refused'),
     failed: t('mobile.gymNotice.post.trouble.failed'),
     offline: t('mobile.gymNotice.post.trouble.offline'),
   };

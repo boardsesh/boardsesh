@@ -1088,6 +1088,7 @@
           "noStaff": "Seule une salle gérée par sa propre équipe sur Boardsesh peut publier une annonce.",
           "notStaff": "Seule l’équipe de la salle peut publier son annonce.",
           "off": "Les annonces sont désactivées pour le moment. Réessaie plus tard.",
+          "refused": "L’annonce n’a pas été publiée. Retourne sur la page de ta salle et réessaie.",
           "failed": "Impossible de savoir si l’annonce est en ligne. Regarde la page de ta salle, puis réessaie.",
           "offline": "Tu es hors ligne. Publie-la quand tu auras du réseau."
         }

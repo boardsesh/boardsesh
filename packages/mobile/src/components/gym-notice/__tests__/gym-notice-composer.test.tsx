@@ -311,6 +311,49 @@ describe('Post', () => {
     expect(alert()).toBeUndefined();
   });
 
+  it.each(['NOT_FOUND', 'UNAUTHENTICATED', 'BAD_USER_INPUT', 'GRAPHQL_VALIDATION_FAILED'])(
+    'says it is not up on a no without a line of its own (%s)',
+    async (code) => {
+      server.PostGymNotice.mockRejectedValue(refused(code));
+      await open();
+      write('New set on Friday.');
+      await press('trailing');
+      expect([alert(), field().value]).toEqual([
+        'That didn’t go up. Go back to your gym’s page and try again.',
+        'New set on Friday.',
+      ]);
+    },
+  );
+
+  it.each(['INTERNAL_SERVER_ERROR', 'SERVICE_UNAVAILABLE'])('does not know either on %s', async (code) => {
+    server.PostGymNotice.mockRejectedValue(refused(code));
+    await open();
+    write('New set on Friday.');
+    await press('trailing');
+    expect(alert()).toContain('We couldn’t tell if that went up.');
+  });
+
+  it('still says nobody knows when the signal went while it was on its way', async () => {
+    let lose: (error: Error) => void = () => {};
+    server.PostGymNotice.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    const { rerender } = await open();
+    write('New set on Friday.');
+    await press('trailing');
+    app.isOffline = true;
+    rerender(composer());
+    expect(alert()).toBeUndefined();
+    await act(async () => lose(new Error('Network request failed')));
+    await settled();
+    expect(alert()).toContain('We couldn’t tell if that went up.');
+    expect(app.bar.trailing?.disabled).toBe(true);
+    write('New set on Saturday.');
+    expect(alert()).toBe('You’re offline. Post it when you have signal.');
+  });
+
   it('says when nobody knows whether it went up, and asks what is up now', async () => {
     server.PostGymNotice.mockRejectedValue(new Error('timeout'));
     await open();

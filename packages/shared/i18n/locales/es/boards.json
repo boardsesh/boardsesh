@@ -1088,6 +1088,7 @@
           "noStaff": "Solo puede publicar avisos un rocódromo que gestiona su propio personal en Boardsesh.",
           "notStaff": "Solo el personal del rocódromo puede publicar su aviso.",
           "off": "Los avisos están desactivados ahora mismo. Inténtalo más tarde.",
+          "refused": "No se ha publicado. Vuelve a la página de tu rocódromo e inténtalo de nuevo.",
           "failed": "No sabemos si se ha publicado. Mira la página de tu rocódromo e inténtalo de nuevo.",
           "offline": "No tienes conexión. Publícalo cuando tengas cobertura."
         }

@@ -1088,6 +1088,7 @@
           "noStaff": "Only a gym that its own staff run on Boardsesh can post a notice.",
           "notStaff": "Only the gym’s own staff can post its notice.",
           "off": "Notices are switched off right now. Try again later.",
+          "refused": "That didn’t go up. Go back to your gym’s page and try again.",
           "failed": "We couldn’t tell if that went up. Check your gym’s page, then try again.",
           "offline": "You’re offline. Post it when you have signal."
         }

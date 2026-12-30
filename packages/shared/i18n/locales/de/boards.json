@@ -1088,6 +1088,7 @@
           "noStaff": "Nur eine Halle, die ihr eigenes Team auf Boardsesh betreibt, kann einen Aushang posten.",
           "notStaff": "Nur das Team der Halle kann ihren Aushang posten.",
           "off": "Aushänge sind gerade ausgeschaltet. Versuch es später noch mal.",
+          "refused": "Dein Aushang wurde nicht gepostet. Geh zurück zur Seite deiner Halle und versuch es noch mal.",
           "failed": "Wir wissen nicht, ob das geklappt hat. Schau auf die Seite deiner Halle und versuch es dann noch mal.",
           "offline": "Du bist offline. Poste ihn, wenn du Empfang hast."
         }

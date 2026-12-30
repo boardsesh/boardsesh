@@ -93,6 +93,7 @@ function Composer({ gymUuid, gymName, notice }: { gymUuid: string; gymName: stri
     letGo();
     leave();
   };
+  // `failed` stays without a signal too: it may be up, and "post it when you have signal" would have them post it twice.
   const { written, write, length, trouble, isPosting, canPost, post } = usePostGymNotice(gymUuid, onPosted);
 
   // Cancel, the swipe back and Android's Back all come through here.
@@ -136,7 +137,7 @@ function Composer({ gymUuid, gymName, notice }: { gymUuid: string; gymName: stri
         onWrite={write}
         length={length}
         isPosting={isPosting}
-        trouble={isOffline ? 'offline' : trouble}
+        trouble={isOffline && !isPosting && trouble !== 'failed' ? 'offline' : trouble}
         notice={notice}
         onReport={onReport}
         onRemove={onRemove}

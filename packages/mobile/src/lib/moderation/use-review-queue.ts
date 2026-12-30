@@ -15,11 +15,14 @@ type QueueData<Item> = InfiniteData<QueuePage<Item>>;
 type Reported = {
   reports: readonly { outcome: unknown }[];
   waitingReports: number;
-  /** The last report the card shows that waits. Not there when an answer goes for every report, seen or not. */
+  /** The last report the card shows that waits: the answer goes for the ones up to it. Else see `answersAll`. */
   upTo?: string;
 };
 
-/** What sets one queue apart from another. A constant next to its hook, not made anew on each render. */
+/**
+ * What sets one queue apart from another. A constant next to its hook, not made anew on each render. A queue whose
+ * cards have no `upTo` has to say `answersAll`, so none can leave `upTo` out by accident.
+ */
 export type ReviewQueue<Item extends Reported> = {
   /** Of the query. */
   name: string;
@@ -30,7 +33,9 @@ export type ReviewQueue<Item extends Reported> = {
   changedCode: string;
   /** For the error reports. */
   source: string;
-};
+  /** One answer goes for every report that waits, also the ones this admin has not seen. */
+  answersAll?: true;
+} & (Item extends { upTo: string } ? { answersAll?: never } : { answersAll: true });
 
 const itemsOf = <Item>(data: QueueData<Item> | undefined) => (data?.pages ?? []).flatMap(({ items }) => items);
 
@@ -79,7 +84,13 @@ const isMoreWaiting = (seen: Reported, now: Reported) =>
   now.upTo !== seen.upTo || now.waitingReports > now.reports.filter(({ outcome }) => outcome === null).length;
 
 /** Answers the reports on a card, and changes what else is on the cards. */
-export function useQueueAnswers<Item extends Reported>({ name, keyOf, changedCode, source }: ReviewQueue<Item>) {
+export function useQueueAnswers<Item extends Reported>({
+  name,
+  keyOf,
+  changedCode,
+  source,
+  answersAll,
+}: ReviewQueue<Item>) {
   const client = useQueryClient();
   const change = useCallback(
     (next: (items: readonly Item[]) => readonly Item[]) =>
@@ -126,14 +137,14 @@ export function useQueueAnswers<Item extends Reported>({ name, keyOf, changedCod
         return null;
       }
       const now = find();
-      if (now && isMoreWaiting(seen, now)) {
+      if (!answersAll && now && isMoreWaiting(seen, now)) {
         await readAgain();
         return find() ? 'changed' : null;
       }
       change((items) => items.filter((item) => keyOf(item) !== key));
       return null;
     },
-    [client, change, name, keyOf, changedCode, source],
+    [client, change, name, keyOf, changedCode, source, answersAll],
   );
   return { answer, change };
 }
