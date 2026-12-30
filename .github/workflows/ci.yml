@@ -1216,15 +1216,18 @@ jobs:
     needs: [changes]
     # Catalog-only changes can grow the homepage RSC payload too.
     if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.i18nCatalogs == 'true' || needs.changes.outputs.publicOverflow == 'true'
-    # Stays GitHub-hosted: OOM-killed on the fleet, exit 137, on every run.
-    # `vp run typecheck` fans out at --concurrency-limit 4, so `next build` and
-    # three `tsc --noEmit` share one slot's ~3.4 GB. Same failure family as
-    # lint's tsgolint, which is why both sit in MEMORY_BOUND_JOBS.
+    # Stays GitHub-hosted: OOM-killed on the self-hosted fleet, exit 137, on
+    # every run, because a slot there has ~3.4 GB. Same failure family as lint's
+    # tsgolint, which is why both sit in MEMORY_BOUND_JOBS. Re-route only when a
+    # slot can hold the peak that the [memory] lines in this job's log show.
     #
-    # Re-route when a slot can hand one job ~6 GB. Lowering the concurrency
-    # limit might also do it, but that trades typecheck wall-clock on every
-    # runner -- hosted and self-hosted alike -- to work around a bound that
-    # only exists on ours, and it has not been measured.
+    # The backend builds in its own step before everything else. `vp run
+    # typecheck` runs up to four tasks at once, and on hosted runners `next
+    # build` and the backend's `tsc` used to land together: the runner then died
+    # with "received a shutdown signal", exit 143 (#9436). Building the backend
+    # first keeps those two apart; the second step takes it from the task cache.
+    # The rest of the graph still runs four at a time, which a lower
+    # --concurrency-limit would have slowed down.
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.public_climb_baseline != '' && 60 || 35 }}
     steps:
@@ -1235,13 +1238,17 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install dependencies
         run: vp install --frozen-lockfile
+      # Must stay ahead of the next step; see the comment above the job.
+      - name: Build the backend before the web build
+        timeout-minutes: 10
+        run: bash scripts/ci/with-memory-log.sh vp run build:backend
       # `vp run typecheck` walks the dependsOn graph defined in root
       # vite.config.ts and uses vp's task cache — unchanged packages skip via
       # cache hits, so this is fast on small PRs even though it expresses the
       # full set.
       - name: Typecheck (cache-driven affected)
         timeout-minutes: 20
-        run: vp run typecheck
+        run: bash scripts/ci/with-memory-log.sh vp run typecheck
       # Reuse the runnable standalone output restored by build:web's task cache.
       # The checker fails on missing output; it never starts another build.
       - name: Check rendered homepage gzip budget
