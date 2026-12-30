@@ -4752,6 +4752,20 @@ export type CrewSessionItem = {
   session: SessionFeedItem;
 };
 
+/** A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings). */
+export type CrewVideoRing = {
+  __typename?: 'CrewVideoRing';
+  climber: ClimbVideoClimber;
+  /** When they posted the newest one that this viewer may watch. */
+  latestPostedAt: Scalars['String']['output'];
+  /** Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched. */
+  unwatchedCount: Scalars['Int']['output'];
+  /** Which of videos are unwatched, in the same order. With the watch history off, all of them. */
+  unwatchedVideoIds: Array<Scalars['ID']['output']>;
+  /** At most 5, newest first. With more than that, unwatched ones get the places. */
+  videos: Array<ClimbVideo>;
+};
+
 /** Event when the current climb changes. */
 export type CurrentClimbChanged = {
   __typename?: 'CurrentClimbChanged';
@@ -12943,6 +12957,11 @@ export type Query = {
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
   /**
+   * Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+   * those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+   */
+  crewVideoRings: Array<CrewVideoRing>;
+  /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
    */
@@ -14302,6 +14321,11 @@ export type QueryControllerGymManifestArgs = {
 /** Root query type for all read operations. */
 export type QueryCrewFeedArgs = {
   input?: InputMaybe<CrewFeedInput>;
+};
+
+/** Root query type for all read operations. */
+export type QueryCrewVideoRingsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -20155,6 +20179,7 @@ export type ResolversTypes = ResolversObject<{
   CrewFeedItem: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CrewFeedItem']>;
   CrewFeedResult: ResolverTypeWrapper<Omit<CrewFeedResult, 'items'> & { items: Array<ResolversTypes['CrewFeedItem']> }>;
   CrewSessionItem: ResolverTypeWrapper<CrewSessionItem>;
+  CrewVideoRing: ResolverTypeWrapper<CrewVideoRing>;
   CurrentClimbChanged: ResolverTypeWrapper<CurrentClimbChanged>;
   CurrentClimbPlacement: CurrentClimbPlacement;
   DeleteAccountInfo: ResolverTypeWrapper<DeleteAccountInfo>;
@@ -21056,6 +21081,7 @@ export type ResolversParentTypes = ResolversObject<{
   CrewFeedItem: ResolversUnionTypes<ResolversParentTypes>['CrewFeedItem'];
   CrewFeedResult: Omit<CrewFeedResult, 'items'> & { items: Array<ResolversParentTypes['CrewFeedItem']> };
   CrewSessionItem: CrewSessionItem;
+  CrewVideoRing: CrewVideoRing;
   CurrentClimbChanged: CurrentClimbChanged;
   DeleteAccountInfo: DeleteAccountInfo;
   DeleteAccountInput: DeleteAccountInput;
@@ -24219,6 +24245,18 @@ export type CrewSessionItemResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   occurredAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   session?: Resolver<ResolversTypes['SessionFeedItem'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CrewVideoRingResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CrewVideoRing'] = ResolversParentTypes['CrewVideoRing'],
+> = ResolversObject<{
+  climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  latestPostedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  unwatchedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unwatchedVideoIds?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -29218,6 +29256,12 @@ export type QueryResolvers<
     RequireFields<QueryControllerGymManifestArgs, 'gymRef'>
   >;
   crewFeed?: Resolver<ResolversTypes['CrewFeedResult'], ParentType, ContextType, Partial<QueryCrewFeedArgs>>;
+  crewVideoRings?: Resolver<
+    Array<ResolversTypes['CrewVideoRing']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCrewVideoRingsArgs, 'first'>
+  >;
   defaultBoard?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
   deleteAccountInfo?: Resolver<ResolversTypes['DeleteAccountInfo'], ParentType, ContextType>;
   discoverPlaylists?: Resolver<
@@ -32399,6 +32443,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CrewFeedItem?: CrewFeedItemResolvers<ContextType>;
   CrewFeedResult?: CrewFeedResultResolvers<ContextType>;
   CrewSessionItem?: CrewSessionItemResolvers<ContextType>;
+  CrewVideoRing?: CrewVideoRingResolvers<ContextType>;
   CurrentClimbChanged?: CurrentClimbChangedResolvers<ContextType>;
   DeleteAccountInfo?: DeleteAccountInfoResolvers<ContextType>;
   DirectoryNotice?: DirectoryNoticeResolvers<ContextType>;
