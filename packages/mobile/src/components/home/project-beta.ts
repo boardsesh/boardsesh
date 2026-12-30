@@ -92,7 +92,3 @@ export function withoutTwins(beta: readonly ProjectBeta[]): readonly ProjectBeta
   const shown = new Set<string>();
   return beta.filter(({ videos: [{ id }] }) => !shown.has(id) && shown.add(id));
 }
-
-/** By `projectKey`, with both uuids of a merged climb. */
-export const newBetaKeys = (beta: readonly ProjectBeta[]): ReadonlySet<string> =>
-  new Set(beta.map(({ project: { latest } }) => projectKey(latest.boardType, latest.climbUuid)));

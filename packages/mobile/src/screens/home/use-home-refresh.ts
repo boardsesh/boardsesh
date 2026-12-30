@@ -38,7 +38,8 @@ export function useHomeRefresh({
   // The board card in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
-  const projectBetaVisible = sectionLayout.visible.projectBeta;
+  // The project tile in Jump back in marks new beta too.
+  const videoCountsVisible = sectionLayout.visible.projectBeta || sectionLayout.visible.jumpBackIn;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
   const gymVisible = sectionLayout.visible.gym;
@@ -57,7 +58,7 @@ export function useHomeRefresh({
     if (playlistsVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
     }
-    if (projectBetaVisible) {
+    if (videoCountsVisible) {
       sectionRefetches.push(refreshVideoCounts(queryClient));
     }
     if (betaVisible) {
@@ -86,7 +87,7 @@ export function useHomeRefresh({
     ringsVisible,
     sessionCardVisible,
     playlistsVisible,
-    projectBetaVisible,
+    videoCountsVisible,
     betaVisible,
     newBenchmarksVisible,
     gymVisible,
