@@ -122,11 +122,12 @@ export function HomeStory({
       handleRefresh={noop}
       handleOpenCustomize={noop}
       handleBrowseEveryone={noop}
+      handleFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
       feedVisible
       homeEmpty={false}
-      sectionsRefreshing={false}
+      refreshing={false}
       scopeReady
       requiresManualPage={false}
       mode={mode}
@@ -157,7 +158,6 @@ export function HomeStory({
         reason: state === 'offline' ? 'offline' : null,
       }}
       feed={{
-        isRefetching: false,
         isLoading: state === 'loading',
         isError: state === 'error',
         isFetchingNextPage: false,

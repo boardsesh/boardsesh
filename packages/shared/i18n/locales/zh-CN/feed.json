@@ -11,6 +11,8 @@
         "keepClimbing": "继续攀爬",
         "startWithCrew": "和岩友一起开始攀爬活动",
         "withClimber": "和 {{name}} 一起",
+        "climbingHere_one": "{{count}} 人正在这里攀爬",
+        "climbingHere_other": "{{count}} 人正在这里攀爬",
         "switchHint": "打开你的训练板进行切换",
         "findTitle": "找到你的训练板",
         "findBody": "选择你平时爬的训练板，查看线路、Beta 和岩友动态。"
@@ -123,14 +125,22 @@
           "openClimb": "打开 {{climb}}",
           "watchAll": "观看全部"
         }
+      },
+      "rings": {
+        "live": "{{name}}，正在攀爬，加入",
+        "liveOwn": "{{name}}，正在和你一起攀爬，打开活动",
+        "newVideos_one": "{{name}}，{{count}} 段新视频，播放",
+        "newVideos_other": "{{name}}，{{count}} 段新视频，播放",
+        "seen": "{{name}}，没有新视频，重看视频"
+      },
+      "tiles": {
+        "topProject": "首要项目",
+        "newBeta": "新 Beta",
+        "newBetaPill": "新"
       }
     },
     "liveSessions": {
-      "title": "正在攀爬的岩友",
-      "liveCount_one": "{{count}} 场进行中",
-      "liveCount_other": "{{count}} 场进行中",
       "live": "进行中",
-      "quiet": "暂无动态",
       "names": {
         "two": "{{first}} 和 {{second}}",
         "you": "你",
@@ -138,10 +148,6 @@
         "justYou": "目前只有你",
         "someone": "一位攀岩者"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "你关注的训练板",
-      "onClimb": "正在爬 {{climb}}",
-      "onClimbGrade": "正在爬 {{climb}} · {{grade}}",
       "sends_one": "{{count}} 次完攀",
       "sends_other": "{{count}} 次完攀",
       "elapsed": {
@@ -152,24 +158,8 @@
       },
       "actions": {
         "join": "加入",
-        "open": "打开",
-        "invite": "邀请"
+        "open": "打开"
       },
-      "start": {
-        "title": "开始攀爬活动",
-        "body": "关注你的人可以在这里看到并加入。",
-        "cta": "开始攀爬活动",
-        "bleTitle": "你正在使用 {{board}}",
-        "bleBody": "开始一场攀爬活动，让岩友们加入。"
-      },
-      "find": {
-        "title": "叫上岩友",
-        "body": "关注攀岩者，在这里查看他们正在进行的攀爬活动。",
-        "cta": "寻找攀岩者"
-      },
-      "error": "无法加载正在攀爬的人。",
-      "offline": "没有信号。恢复联网后，攀爬活动会再次显示。",
-      "offlineMode": "离线模式已开启。关闭后，攀爬活动会再次显示。",
       "board": {
         "header": "正在这里攀爬",
         "more_one": "还有 {{count}} 个",
@@ -184,11 +174,8 @@
         "namesOthers_other": "{{name}} 和其他 {{count}} 人",
         "youOthers_one": "你和其他 {{count}} 人",
         "youOthers_other": "你和其他 {{count}} 人",
-        "liveOn": "正在 {{board}} 上攀爬",
         "liveNow": "正在攀爬",
-        "quietOn": "{{board}} 暂无动态",
         "quietNow": "暂无动态",
-        "boardAngle": "{{board}}，{{angle}} 度",
         "started": "{{elapsed}}前开始",
         "minutes_one": "{{count}} 分钟",
         "minutes_other": "{{count}} 分钟",
@@ -196,7 +183,6 @@
         "hours_other": "{{count}} 小时",
         "hardest": "最高难度 {{grade}}",
         "hint": "打开攀爬活动",
-        "invite": "邀请攀岩者加入你的活动",
         "justStarted": "刚刚开始"
       }
     }
@@ -286,6 +272,7 @@
     "flashesCount_one": "{{count}} 次 Flash",
     "flashesCount_other": "{{count}} 次 Flash",
     "hardestGrade": "最高难度 {{grade}}",
+    "hardestInLine": "最高难度 {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "完攀",
@@ -299,7 +286,12 @@
     "attempts_one": "{{count}} 次尝试",
     "attempts_other": "{{count}} 次尝试",
     "openHint": "打开攀爬活动",
-    "openHardestClimb": "打开 {{climb}}"
+    "openHardestClimb": "打开 {{climb}}",
+    "playVideoBy": "播放 {{climber}} 在 {{climb}} 的视频",
+    "playYourVideo": "播放你在 {{climb}} 的视频",
+    "playVideo": "播放 {{climb}} 的视频",
+    "moreVideos_one": "还有 {{count}} 个视频",
+    "moreVideos_other": "还有 {{count}} 个视频"
   },
   "socialActions": {
     "upvoteWithCount_one": "点赞，{{count}} 个赞",

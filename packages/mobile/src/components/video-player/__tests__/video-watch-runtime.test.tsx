@@ -74,7 +74,7 @@ vi.mock('../../../lib/video-watches/watch-requests', () => ({
 import { grantAnalyticsForTest, grantedConsent } from '../../../../test/consent-fixture';
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
 import { updateConsentState } from '../../../lib/consent-state';
-import { videoWatches } from '../../../lib/video-watches/video-watches';
+import { learnWatchHistoryOnce, videoWatches } from '../../../lib/video-watches/video-watches';
 import { VideoWatchRuntime } from '../VideoWatchRuntime';
 
 const look = (id: string): Look => ({
@@ -290,6 +290,27 @@ describe('a history that is off', () => {
     answers();
     await settled();
     expect(videoWatches.thinksItIsOff).toBe(true);
+  });
+
+  it('is learnt once per sign-in by a phone that never knew, tells who listens, and is asked for again after a failure', async () => {
+    updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+    phone.isOn = false;
+    await starts();
+    const heard = vi.fn();
+    const stop = videoWatches.subscribe(heard);
+    phone.isDown = true;
+    learnWatchHistoryOnce();
+    learnWatchHistoryOnce();
+    await settled();
+    expect([phone.asked, videoWatches.thinksItIsOff]).toEqual([1, false]);
+    phone.isDown = false;
+    learnWatchHistoryOnce();
+    await settled();
+    expect([phone.asked, videoWatches.thinksItIsOff, heard.mock.calls.length]).toEqual([2, true, 1]);
+    learnWatchHistoryOnce();
+    await settled();
+    expect(phone.asked).toBe(2);
+    stop();
   });
 
   it('is not asked about for somebody who can not watch', async () => {

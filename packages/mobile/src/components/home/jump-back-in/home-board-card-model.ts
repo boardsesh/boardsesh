@@ -1,5 +1,6 @@
 import { formatBoardDisplayName } from '@boardsesh/board-config';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { isQuietSession, type LiveCardModel } from '../../live-sessions/live-session-model';
 
 /** What the card says about the board. */
 export type HomeBoardSummary = {
@@ -21,7 +22,8 @@ export type HomeBoardCardState =
   /** The stored board could not be read. */
   | { kind: 'failed' }
   | { kind: 'noBoard' }
-  | { kind: 'board'; summary: HomeBoardSummary; session: HomeBoardSession | null };
+  /** `climbingHere` is 0 for nobody, and while the climber is in a session themselves. */
+  | { kind: 'board'; summary: HomeBoardSummary; session: HomeBoardSession | null; climbingHere: number };
 
 type SummaryBoard = Pick<UserBoard, 'name' | 'boardType' | 'gymName' | 'sizeName' | 'angle'>;
 
@@ -44,4 +46,20 @@ export function homeBoardSummary(board: SummaryBoard): HomeBoardSummary {
   const place = gymName && gymName !== name ? gymName : board.sizeName;
   const angle = board.angle == null ? null : `${board.angle}°`;
   return { name, detail: [place, angle].filter((part): part is string => !!part).join(' · ') };
+}
+
+/** How many climbers are in a session on this board, and the biggest of those sessions. */
+export type ClimbingHere = { count: number; session: LiveCardModel };
+
+/** Null for nobody, and when the climber is in one of the sessions themselves, on this phone or another. */
+export function climbingHere(sessions: readonly LiveCardModel[], boardUuid: string): ClimbingHere | null {
+  const here = sessions.filter((session) => session.boardUuid === boardUuid && !isQuietSession(session));
+  const [first] = here;
+  if (!first || here.some(({ viewerIsMember }) => viewerIsMember)) {
+    return null;
+  }
+  return {
+    count: here.reduce((sum, { participantCount }) => sum + participantCount, 0),
+    session: here.reduce((most, session) => (session.participantCount > most.participantCount ? session : most), first),
+  };
 }

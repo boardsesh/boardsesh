@@ -27,6 +27,9 @@ vi.mock('react-native', () => ({
   View: box('div'),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
+// Its videos have a suite of their own: `session-videos.test.tsx`.
+vi.mock('../SessionVideos', () => ({ SessionVideos: () => null }));
+vi.mock('../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../../PressableSurface', () => ({ PressableSurface: box('div') }));
 vi.mock('../../climb-actions/ClimbActionsPressable', () => ({ ClimbActionsPressable: box('div') }));
 vi.mock('../../Card', () => ({ Card: box('div') }));

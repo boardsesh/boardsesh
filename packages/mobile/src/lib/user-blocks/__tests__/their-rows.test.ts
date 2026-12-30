@@ -52,6 +52,11 @@ describe('the rows of a climber who was blocked', () => {
     expect(after(['followingClimbLogs', 'me'], { followingClimbAscents: { items: [by('sam'), by('kim')] } })).toEqual({
       followingClimbAscents: { items: [by('kim')] },
     });
+    const rings = [
+      { climber: { id: 'sam' }, videos: [] },
+      { climber: { id: 'kim' }, videos: [] },
+    ];
+    expect(after(['crewVideoRings', 1], rings)).toEqual([rings[1]]);
     const pages = [{ crewFeed: { items: [by('kim'), by('sam')] } }, { crewFeed: { items: [by('sam')], cursor: null } }];
     expect(after(['crewFeed', 'me'], { pages, pageParams: [null, 'next'] })).toEqual({
       pages: [{ crewFeed: { items: [by('kim')] } }, { crewFeed: { items: [], cursor: null } }],

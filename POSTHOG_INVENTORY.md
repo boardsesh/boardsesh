@@ -116,7 +116,7 @@ disappears for the rest of the launch after a sign-out.
 | Create Climb Set Active | create-climb-form.tsx:747                                          | `boardLayout`                                                                                                         | User toggled active during create                                                                                                           |
 | Beta Video Added        | attach-beta-link-form.tsx:137                                      | `boardType`, `climbUuid`, `platform` (youtube/vimeo)                                                                  | User attached beta video link                                                                                                               |
 | Beta Video Link Clicked | boardsesh-beta-card.tsx:56                                         | `boardType`, `climbUuid`, `platform`                                                                                  | User clicked embedded video                                                                                                                 |
-| Beta Video Opened | open-video.ts (`betaVideoOpened`) | `source` (home_project_beta/home_fresh_beta/climb/logbook/profile/your_videos/notice/other; feed_card and crew_ring reserved), `board_name`, `is_own` | App only, with the climber's own Allow: a video posted here was opened, never which |
+| Beta Video Opened | open-video.ts (`betaVideoOpened`) | `source` (home_project_beta/home_fresh_beta/feed_card/climb/logbook/profile/your_videos/notice/other; crew_ring reserved), `board_name`, `is_own` | App only, with the climber's own Allow: a video posted here was opened, never which |
 
 ### 2.3 Logbook / Ticks / Ascents (6 events)
 
@@ -960,6 +960,20 @@ app's consent-gated `track`. It carries no id: not the gym, the board, the list 
 
 Expected volume is small: a climber taps a pick a handful of times while new to a gym. Hiding the shelf and
 bringing it back send no event.
+
+## Crew rings on Home (mobile, #9611)
+
+The crew rings replaced the live sessions rail on Home and add no event name. The comments in
+`packages/shared/analytics/src/session-events.ts` and `home-events.ts` describe the events. None carries a name or an id.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Live Sessions Shelf Viewed` | `surface: 'home_rings'`, `count` (rings drawn), `live_count`, `new_count`, `seen_count`, `state` (`loaded` / `empty` / `following_nobody` / `offline` / `error`) | Once per visit to Home with the section on, once it is known how asking went. It also fires with nobody in the row, so visits are the denominator |
+| `Live Session Card Tapped` | `surface: 'home_rings'` with the three counts, or `surface: 'home_board_card'` with `climbing_count`; `reason`, `viewerIsMember`, `participantCount` | A tap on an amber ring, or on "N climbing here now" on the board card |
+| `Home Section Tapped` | `section: 'rings'`, `target: 'video'`, `surface: 'home_rings'` and the three counts | A tap on a ring that opens the player |
+
+`Live Session Joined` keeps `source: 'home_rail'` for every join that starts on Home, so joins compare across the change.
+The old rail sent `surface: 'home_rail'` and counted sessions; the rings count climbers. Don't add the two up.
 
 ## Support page clicks (www)
 
