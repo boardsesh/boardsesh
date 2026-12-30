@@ -58,7 +58,8 @@
       "loadError": "Kletterer*innen konnten nicht geladen werden",
       "retry": "Erneut versuchen",
       "instagramLink": "Instagram",
-      "instagramOpenError": "Instagram konnte nicht geöffnet werden"
+      "instagramOpenError": "Instagram konnte nicht geöffnet werden",
+      "findGym": "Halle in deiner Nähe finden"
     },
     "profile": {
       "title": "Profil",

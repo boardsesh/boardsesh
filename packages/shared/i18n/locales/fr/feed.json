@@ -25,16 +25,6 @@
       "searchAction": "Chercher des grimpeurs",
       "emptyTitle": "Aucune activité pour le moment",
       "emptyBody": "Suivez des grimpeurs et des ouvreurs pour remplir ce fil.",
-      "sessionsTitle": "Sessions récentes",
-      "boardEmptyTitle": "Calme sur {{board}} en ce moment",
-      "boardEmptyBody": "Sois le premier à enregistrer une session, ou regarde ce que grimpent les autres.",
-      "boardEmptyCta": "Voir tout le monde",
-      "scope": {
-        "myCrew": "Mon crew",
-        "everyone": "Tout le monde",
-        "findGym": "Trouver une salle près de toi",
-        "hint": "Change les voies que vous voyez"
-      },
       "sections": {
         "week": {
           "title": "Cette semaine",
@@ -105,10 +95,6 @@
         "playlists": {
           "title": "À ton niveau",
           "all": "Toutes les listes"
-        },
-        "empty": {
-          "title": "Ton accueil est vide",
-          "body": "Réactive des sections pour voir ta board, ta session ou ton crew."
         },
         "beta": {
           "title": "Beta récente",

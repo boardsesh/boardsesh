@@ -54,7 +54,7 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
   const hasSession = sessionId !== null;
 
   // Only looks at what the crew rings asked for. Without them, or without a signal, that would be old news.
-  const { data: liveSessions } = useFollowedLiveSessions(null, false);
+  const { data: liveSessions } = useFollowedLiveSessions(false);
   const isOffline = useIsOffline();
   const showsHere = crewIsAsked && !isOffline && !hasSession;
   const here = useMemo(

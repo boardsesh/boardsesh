@@ -86,15 +86,14 @@ name: app-store screenshots
           optional: true
       - waitForAnimationToEnd
 
-# Home — the global "Everyone" feed. The home screen defaults to it in screenshot
-# mode (see home/index.tsx) for a livelier hero than the test user's own crew.
+# Home — the crew feed.
 - waitForAnimationToEnd
 # The crew rings settle independently from the session feed.
 - extendedWaitUntil:
     notVisible:
       id: 'home-crew-rings-loading'
     timeout: 90000
-# The crew rings can settle while Recent sessions renders an error or skeleton.
+# The crew rings can settle while the crew feed renders an error or skeleton.
 - extendedWaitUntil:
     visible:
       id: 'session-feed-card'

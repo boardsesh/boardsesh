@@ -8,13 +8,11 @@ describe('Crew pagination', () => {
     expect(requiresCrewPageTap({ items: ['climb'], hasMore: true })).toBe(false);
     expect(requiresCrewPageTap(undefined)).toBe(false);
   });
-  it('allows a new feed to page while the previous feed request finishes', () => {
+  it('claims one page request at a time', () => {
     const gate = createFeedPageGate();
-    expect(gate.claim('crew')).toBe(true);
-    expect(gate.claim('crew')).toBe(false);
-    expect(gate.claim('gym:new-board')).toBe(true);
-    gate.release('crew');
-    expect(gate.claim('gym:new-board')).toBe(false);
-    expect(gate.claim('crew')).toBe(true);
+    expect(gate.claim()).toBe(true);
+    expect(gate.claim()).toBe(false);
+    gate.release();
+    expect(gate.claim()).toBe(true);
   });
 });

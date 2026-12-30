@@ -3,11 +3,12 @@
 // Climber search is a push over the tabs. HIG Navigation bars: it takes the
 // native header and its system back button (long-press history, edge swipe)
 // rather than hiding the header behind an in-body Cancel.
-import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
 const screenOptions = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
+const nav = vi.hoisted(() => ({ pathname: '/users/search', openGymFinder: vi.fn() }));
 
 function idleSearch() {
   return {
@@ -35,6 +36,13 @@ vi.mock('expo-router', () => ({
     },
   },
   useFocusEffect: () => undefined,
+  usePathname: () => nav.pathname,
+}));
+vi.mock('../../../src/lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../../../src/lib/gym-map/use-full-screen-gym-map', () => ({ useOpenGymFinder: () => nav.openGymFinder }));
+vi.mock('../../../src/components/Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, title),
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -92,5 +100,24 @@ describe('ClimberSearchScreen header', () => {
 
     expect(getByPlaceholderText('mobile.social.searchPlaceholder')).not.toBeNull();
     expect(queryByText('actions.cancel')).toBeNull();
+  });
+});
+
+describe('ClimberSearchScreen gym finder', () => {
+  afterEach(() => {
+    cleanup();
+    nav.pathname = '/users/search';
+  });
+
+  it('offers the way to a gym before anything is typed', () => {
+    const { getByText } = render(<ClimberSearchScreen />);
+    fireEvent.click(getByText('mobile.social.findGym'));
+    expect(nav.openGymFinder).toHaveBeenCalledOnce();
+  });
+
+  it('leaves it out of the board picker, which has its own', () => {
+    nav.pathname = '/boards/users/search';
+    const { queryByText } = render(<ClimberSearchScreen />);
+    expect(queryByText('mobile.social.findGym')).toBeNull();
   });
 });

@@ -52,13 +52,13 @@ export function homeEmptyStartupOutcome({
   authenticated,
   blockedReason,
   loading,
-  scopeReady,
+  feedReady,
   error,
 }: {
   authenticated: boolean;
   blockedReason: string | null;
   loading: boolean;
-  scopeReady: boolean;
+  feedReady: boolean;
   error: boolean;
 }): StartupOutcome | null {
   if (!authenticated) {
@@ -67,7 +67,7 @@ export function homeEmptyStartupOutcome({
   if (blockedReason) {
     return blockedReason === 'error' ? 'error' : 'offline';
   }
-  if (loading || !scopeReady) {
+  if (loading || !feedReady) {
     return null;
   }
   if (error) {

@@ -54,9 +54,9 @@ A position in the order ("after this video") would not do that. A phone sends wh
 
 ## In the app
 
-Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and only with a board selected on Home.
+Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and only with a saved board. Home has no scope to pick: it uses the board the climber last selected.
 
-**Home** asks for the first page once its scope has settled (`FreshBetaGate`, `use-video-feed.ts`).
+**Home** asks for the first page once that board has loaded (`FreshBetaGate`, `use-video-feed.ts`).
 
 - `openForHome: false`, an error, or a server that doesn't know the question: Home stays as it was, and nothing says why.
 - `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The same goes for a climber who switched every section off ([Home](../mobile/screens/02-home.md#sections)). The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.

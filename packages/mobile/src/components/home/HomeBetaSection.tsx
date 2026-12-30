@@ -37,7 +37,7 @@ type HomeBetaSectionProps = {
   layoutId: number | null;
   /** Which videos come first goes by it. Only the feed asks for it. */
   angle?: number;
-  /** False until Home's scope has settled, so a cold start asks once, for the right board. */
+  /** False until the home board has resolved, so a cold start asks once, for the right board. */
   enabled: boolean;
 };
 
