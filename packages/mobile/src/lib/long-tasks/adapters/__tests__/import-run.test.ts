@@ -17,7 +17,6 @@ import {
 import { retryImport, startImport, stopImport } from '../../../attempts/import-job';
 import { canRetry, importJob, onImportComplete, subscribeImport } from '../../../attempts/import-job-state';
 import type { ImportRun } from '../../../attempts/import-pipeline/state';
-import type { ScanRunStatus } from '../../../attempts/ending-scan-engine';
 import { fakePhone, launch } from '../../__tests__/task-fixture';
 
 const phone = vi.hoisted(() => ({
@@ -49,7 +48,7 @@ import { connectImportRun, type ImportRunIO } from '../import-run';
 import { importStep } from '../import-run-record';
 import { jobOfReview, publishRun } from '../run-owned-work';
 import { connectVideoImport, partsInTheAir, progressMark } from '../video-import';
-import { PHASES, checkingRun, runOf, scanOf } from './import-run-fixture';
+import { checkingRun, fakeScan, PHASES, runOf } from './import-run-fixture';
 
 type World = Awaited<ReturnType<typeof aPhone>>;
 const OWNER = 'alex';
@@ -59,28 +58,9 @@ const leave = () => {
   leaves = [];
 };
 
-/** The check of how videos end, which a test moves. */
-function fakeScan() {
-  const listeners = new Set<() => void>();
-  let run: { id: string; status: ScanRunStatus } | null = null;
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  return {
-    isOnCard: false,
-    run: () => run && scanOf(run),
-    subscribe,
-    say: (id: string, status: ScanRunStatus) => {
-      run = { id, status };
-      listeners.forEach((listener) => listener());
-    },
-  };
-}
-
 /** Every adapter that could have a row for the same videos, in the order the app connects them. */
 function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
-  const scan = fakeScan();
+  const scan = fakeScan(OWNER);
   const open = vi.fn();
   let faked: ImportRun | null = null;
   const fakes = new Set<() => void>();
