@@ -114,7 +114,8 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const onOpenProject = useCallback(() => {
     if (top && boardConfig) {
       tapped('topProject');
-      // So the mark goes when they watch one of its videos. Without a watch history, opening it is all there is.
+      // So the counts are asked again when they watch: the mark goes once all its videos are watched.
+      // Without a watch history, opening it is all there is.
       if (newBeta) {
         rememberBeta(newBeta);
       }

@@ -8,6 +8,8 @@ import type { ClimbVideoCount } from '../../../../lib/video-post/climb-video-req
 const BOARD_CONFIG = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 20] };
 
 const phone = vi.hoisted(() => ({
+  isAuthenticated: true,
+  canWatch: true,
   isFocused: true,
   focusListeners: new Set<() => void>(),
   isHistoryOff: false,
@@ -23,7 +25,8 @@ const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Platform: { OS: 'android', select: () => undefined },
-  StyleSheet: { create: (styles: unknown) => styles },
+  StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} },
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -43,7 +46,7 @@ vi.mock('expo-router', async () => {
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../../providers/auth-provider', () => ({
-  useAuth: () => ({ isAuthenticated: true, isLoading: false }),
+  useAuth: () => ({ isAuthenticated: phone.isAuthenticated, isLoading: false }),
 }));
 vi.mock('../../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
 vi.mock('../../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
@@ -60,10 +63,10 @@ vi.mock('../../../../hooks/use-climb-later-saves', () => ({
   useClimbLaterStatus: () => 'ready',
 }));
 vi.mock('../../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
-vi.mock('../../../../lib/video-compare/can-compare', () => ({ canCompareVideos: false }));
+vi.mock('../../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('../../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess: () => ({ canWatch: true }) }));
 vi.mock('../../../../lib/video-post/climb-video-requests', () => ({
+  climbVideoAccess: async () => ({ canWatch: phone.canWatch }),
   climbVideoCounts: async (climbs: unknown) => {
     phone.asked.push(climbs);
     return phone.answers;
@@ -114,6 +117,26 @@ vi.mock('../../../QuickTile', () => ({
   QuickTilePlaceholder: () => null,
 }));
 
+// What only the drawing of New beta for your projects needs.
+vi.mock('../../HomeSectionFrame', () => ({
+  HomeSectionFrame: ({ testID }: { testID: string }) => createElement('section', { 'data-testid': testID }),
+}));
+vi.mock('../../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
+vi.mock('../../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer: vi.fn() }));
+vi.mock('../../../../theme/ios-colors', () => ({ iosSystemColors: {} }));
+vi.mock('../../../video-player/open-video', () => ({ openVideo: vi.fn() }));
+vi.mock('../../../climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => null }));
+vi.mock('../../../climb-videos/VideoCardFace', () => ({ VideoCardFace: () => null }));
+vi.mock('../../../ArtRow', () => ({ ArtRow: () => null }));
+vi.mock('../../../art-slot', () => ({ ART_SLOTS: { regular: { width: 44 } } }));
+vi.mock('../../../Button', () => ({ Button: () => null }));
+vi.mock('../../../Card', () => ({ Card: () => null }));
+vi.mock('../../../InsetGroupedList', () => ({ InsetGroupedList: () => null }));
+vi.mock('../../../PressableSurface', () => ({ PressableSurface: () => null }));
+vi.mock('../../../Text', () => ({ Text: () => null }));
+vi.mock('../../../profile/ProfileGradePill', () => ({ ProfileGradePill: () => null }));
+
+const { HomeProjectBetaSection } = await import('../../HomeProjectBetaSection');
 const { HomeQuickTiles } = await import('../HomeQuickTiles');
 const { forgetTileDecisions } = await import('../home-quick-tile-slots');
 const { forgetProjectBetaSeen } = await import('../../../../lib/project-beta-seen');
@@ -124,8 +147,9 @@ let client: QueryClient;
 const serve = (...answers: ClimbVideoCount[]) => {
   phone.answers = answers;
 };
-const home = () =>
-  render(createElement(QueryClientProvider, { client }, createElement(HomeQuickTiles, { projectsShow: true })));
+const tile = () => createElement(HomeQuickTiles, { key: 'tile', projectsShow: true });
+const home = (...children: ReactNode[]) =>
+  render(createElement(QueryClientProvider, { client }, ...(children.length > 0 ? children : [tile()])));
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 const mark = () => screen.queryByTestId('home-tile-new-beta');
 const marked = () => waitFor(() => expect(mark()).not.toBeNull());
@@ -138,13 +162,22 @@ const leaveAndComeBack = () => {
     });
   }
 };
-const serverTookLook = () => act(() => phone.sent.forEach((listener) => listener(['a'])));
+const serverTookLook = (id = 'a') => act(() => phone.sent.forEach((listener) => listener([id])));
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   forgetTileDecisions();
   forgetProjectBetaSeen();
-  Object.assign(phone, { isFocused: true, isHistoryOff: false, hasBoard: true, asked: [] });
+  // Also what the server said last time about this climber's videos.
+  disk.clear();
+  Object.assign(phone, {
+    isAuthenticated: true,
+    canWatch: true,
+    isFocused: true,
+    isHistoryOff: false,
+    hasBoard: true,
+    asked: [],
+  });
   phone.projects = [project('one')];
   serve(answer('one', [video('a', POSTED)]));
   vi.clearAllMocks();
@@ -177,6 +210,43 @@ describe('New beta on the project tile', () => {
     expect(phone.asked).toEqual([]);
   });
 
+  it.each([
+    ['signed out', () => (phone.isAuthenticated = false)],
+    ['they cannot watch videos', () => (phone.canWatch = false)],
+  ])('has the tile without a mark, and asks nothing, when %s', async (_case, arrange) => {
+    arrange();
+    home();
+    await settle();
+    await settle();
+    expect(screen.getByTestId('home-tile-top-project')).toBeTruthy();
+    expect(mark()).toBeNull();
+    expect(phone.asked).toEqual([]);
+  });
+
+  it('makes one request with New beta for your projects on Home too', async () => {
+    home(createElement(HomeProjectBetaSection, { key: 'section' }), tile());
+    await marked();
+    await waitFor(() => expect(screen.queryByTestId('home-section-project-beta')).not.toBeNull());
+    await settle();
+    expect(phone.asked).toHaveLength(1);
+  });
+
+  it('stays until they watched every unwatched video', async () => {
+    const videos = [video('a', POSTED), video('b', POSTED)];
+    serve(answer('one', videos));
+    home();
+    await marked();
+    openTile();
+    serve(answer('one', videos, { unwatchedCount: 1 }));
+    serverTookLook('a');
+    await waitFor(() => expect(phone.asked).toHaveLength(2));
+    await settle();
+    expect(mark()).not.toBeNull();
+    serve(answer('one', videos, { unwatchedCount: 0 }));
+    serverTookLook('b');
+    await waitFor(() => expect(mark()).toBeNull());
+  });
+
   it('goes once the server has their watch of it', async () => {
     home();
     await marked();
@@ -189,7 +259,7 @@ describe('New beta on the project tile', () => {
     serve(answer('one', [video('a', POSTED)], { unwatchedCount: 0 }));
     serverTookLook();
     await waitFor(() => expect(mark()).toBeNull());
-    expect(disk.size).toBe(0);
+    expect(disk.has('seen')).toBe(false);
   });
 
   it('goes by a mark on this phone without a watch history, once they opened the project', async () => {
