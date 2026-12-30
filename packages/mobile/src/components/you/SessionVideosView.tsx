@@ -91,7 +91,9 @@ export const SessionVideosView = memo(function SessionVideosView({
         ) : null}
       </View>
       <View style={styles.caption}>
-        {climbButton ? climbButton(<ClimbOf video={large} />) : <ClimbOf video={large} />}
+        <View style={styles.climbSlot}>
+          {climbButton ? climbButton(<ClimbOf video={large} />) : <ClimbOf video={large} />}
+        </View>
         {bookmark}
       </View>
     </View>
@@ -265,6 +267,8 @@ const styles = StyleSheet.create({
   more: { fontWeight: '700' },
   // As tall as the bookmark, which comes and goes with the saves.
   caption: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: spacing[1] },
+  // Outside the climb's menu, which has a view of its own: the bookmark stands at the edge and a long name gives way.
+  climbSlot: { flex: 1, minWidth: 0 },
   climb: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   name: { flexShrink: 1 },
   angle: { flexShrink: 0 },
