@@ -35,13 +35,15 @@ The crew feed lives in Home; there is no standalone Feed tab. `packages/mobile/s
 
 A session card (`SessionFeedCard`) shows the hosted videos on the session's logs in place of its hardest send or its Instagram or TikTok link. The server sends at most 3, newest first, and the count of all ([what counts](../../product/logbook-sessions.md#videos-on-a-session-card)).
 
-- `SessionVideosView` draws the newest one large and up to two more beside it, edge to edge in the card. With more in the session, the last still says "+N". The row is 220 pt high for any number of videos, also before a still is in, so the feed never jumps.
-- Under it are the climb of the large video, its grade and its angle, with the Climb later bookmark for that climb. The name gives way, never the grade.
-- A tap on a still plays that video. Swipes go through the session's videos on the card, then its climber's others. The top of the card still opens the session.
-- Each still is a button that says whose video it is, the climb, the length, and on the last one how many more there are. Every still is in a `PostHogMaskView`.
-- A card without videos is unchanged: the featured link, else the hardest send. So is every card in a build without the video player, in the browser, and in a profile's Sessions tab, whose query doesn't ask for videos.
-- One that was deleted, reported or blocked on this phone goes at once (`goneVideos`), and the feed is asked again with the other lists of videos (`refreshHostedLists`).
-- The links to the stills last an hour at least. `crew-posters.ts` refetches the feed as they come back to Home when it is older than 55 minutes and has videos, and when a still does not load: once, and not again for 55 minutes.
+- `SessionVideosView` draws the newest one large and up to two more beside it, edge to edge in the card. The row is 220 pt high, and 320 pt on a card wider than 500 pt, for any number of videos and also before a still is in, so the feed never jumps. The large still is `largePosterUrl`, the full-size cover; the small ones are `posterUrl`.
+- The hardest send is not on such a card, so its grade opens the line under the names: "Hardest V6". It stands apart from the rest of the line, which is what gets cut.
+- Under the stills are the climb of the large video, its grade and its angle, with the Climb later bookmark for that climb. The name gives way, never the grade. A tap opens the climb and holding it has the climb's menu. The climb comes from the session's hardest send where that is the same one, else from `useVideoClimb`: this phone's boards, then the server. Until it is known there is no menu.
+- A tap on a still plays that video. Swipes go through the session's videos on the card, then its climber's others.
+- With more in the session, the last small still says "+N" and opens the session, as the top of the card does. It never starts the player, which can't get to the videos of the session's other climbers.
+- Each still is a button that says whose video it is, the climb and the length, or how many more there are. Every still is in a `PostHogMaskView`.
+- A card without videos is unchanged: the featured link, else the hardest send. So is every card in a build without the video player, in the browser, and in a profile's Sessions tab, whose query doesn't ask for videos. Cards with videos have a type of their own in the list (`getItemType`).
+- One that was deleted, reported or blocked on this phone goes at once (`goneVideos`), and the feed is asked again with the other lists of videos (`refreshVideoLists`).
+- The links to the stills end on a whole hour, one to two hours after they were signed, and within the hour the server gives the same link again. So `crew-posters.ts` refetches the feed only once its first page is an hour old: as they come back to Home, and when a still does not load. A younger still that did not load gets another try at its own link when Home, the app or the connection is back.
 
 ### Sections
 
@@ -114,7 +116,7 @@ Rules that hold in every layout:
 - Jump back in always offers Start, so neither the crew row (`showStartPrompt={false}` → `planLiveRail`) nor the Session card does.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed or the crew row does. Without either, the chrome shows a plain "Home" title. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
+- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 ### Customize Home

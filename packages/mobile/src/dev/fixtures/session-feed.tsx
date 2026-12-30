@@ -63,6 +63,7 @@ export function SessionFeedStoryCard({
         session.hardestGrade,
         session.hardestSend?.boardType ?? session.boardTypes[0],
       )}
+      isHardestInLine={Boolean(videos?.videos.length)}
       onPress={noop}
       workoutHeadline={workoutHeadline}
       avatars={<AvatarGroup participants={session.participants} size={36} interactive={false} />}
@@ -76,7 +77,7 @@ export function SessionFeedStoryCard({
       }
       hero={
         videos?.videos.length ? (
-          <SessionVideosView {...videos} onOpen={noop} onPosterError={noop} bookmark={bookmark} />
+          <SessionVideosView {...videos} onOpen={noop} onOpenSession={noop} onPosterError={noop} bookmark={bookmark} />
         ) : (
           hero
         )

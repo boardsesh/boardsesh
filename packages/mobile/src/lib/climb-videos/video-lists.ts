@@ -33,12 +33,14 @@ export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'
   void client.invalidateQueries({ queryKey: [ON_A_CLIMB] });
   void client.invalidateQueries({ queryKey: [OF_A_CLIMBER] });
   void client.invalidateQueries({ queryKey: [VIDEO_FEED_KEY] });
-  // The session cards on Home have them too.
-  void client.invalidateQueries({ queryKey: [CREW_FEED_QUERY_KEY] });
 }
 
-/** The same with the logs that are on screen, for when a video came, went or moved. */
+/**
+ * The same with the logs that are on screen and the session cards on Home, for when a video came, went or moved.
+ * Home asks for every page of its feed again, so not for a like or a link.
+ */
 export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
   refreshHostedLists(client);
+  void client.invalidateQueries({ queryKey: [CREW_FEED_QUERY_KEY] });
   refreshLogExtras(client);
 }

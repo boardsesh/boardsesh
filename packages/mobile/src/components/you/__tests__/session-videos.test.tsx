@@ -6,7 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionFeedItem } from '@boardsesh/shared-schema';
 
 const { phone } = vi.hoisted(() => ({
-  phone: { breaks: new Map<string, () => void>(), opened: [] as unknown[], canWatch: true },
+  phone: {
+    breaks: new Map<string, () => void>(),
+    opened: [] as unknown[],
+    canWatch: true,
+    /** What the phone or the server knows about the climb of the large video. */
+    found: null as { climb: unknown; board: unknown } | null,
+    given: [] as unknown[],
+    climbs: [] as unknown[],
+  },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('expo-image', () => ({
@@ -27,7 +35,25 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: () => {} }) }));
-vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ getClimbActions: () => null }) }));
+vi.mock('../../../providers/drawer-host-provider', () => ({
+  useDrawerHost: () => ({
+    openPlayDrawer: () => {},
+    getClimbActions: (climb: unknown, boardConfig: unknown) => ({ climb, boardConfig }),
+  }),
+}));
+vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: () => {} }) }));
+vi.mock('../../../lib/open-climb-in-play-drawer', () => ({
+  openClimbInPlayDrawer: (climb: unknown) => phone.climbs.push(climb),
+}));
+vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
+  describeTickRow: ({ climbUuid }: { climbUuid: string }) => ({ climb: { uuid: climbUuid }, board: { sizeId: 7 } }),
+}));
+vi.mock('../../video-player/use-video-climb', () => ({
+  useVideoClimb: (_climb: unknown, given: { climb?: unknown }) => {
+    phone.given.push(given);
+    return given.climb ? given : phone.found;
+  },
+}));
 vi.mock('../../../lib/video-compare/can-compare', () => ({
   get canCompareVideos() {
     return phone.canWatch;
@@ -63,9 +89,11 @@ import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
-import { styleOf } from '../../video-post/__tests__/fake-native';
+import { climbMenuTestState } from '../../../../test/climb-menu-stub';
+import { retryPosters } from '../../../lib/climb-videos/crew-posters';
+import { native, resetNative, styleOf } from '../../video-post/__tests__/fake-native';
 import { SessionFeedCard } from '../SessionFeedCard';
-import { SESSION_VIDEOS_HEIGHT } from '../SessionVideosView';
+import { SESSION_VIDEOS_HEIGHT, WIDE_SESSION_VIDEOS_HEIGHT } from '../SessionVideosView';
 
 const video = (id: string, changes = {}) =>
   row({ id, climbName: `Climb ${id}`, climbUuid: `climb-${id}`, posterUrl: `https://videos/${id}?1`, ...changes });
@@ -132,10 +160,15 @@ beforeEach(() => {
   phone.breaks.clear();
   phone.opened = [];
   phone.canWatch = true;
+  phone.found = null;
+  phone.given = [];
+  phone.climbs = [];
   pressed.mockClear();
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  resetNative();
   goneVideos.clear();
   client.clear();
 });
@@ -176,14 +209,57 @@ describe("a session's card with videos", () => {
     expect(styleOf(screen.getByTestId('session-videos').firstElementChild).height).toBe(SESSION_VIDEOS_HEIGHT);
   });
 
+  it.each([
+    [500, SESSION_VIDEOS_HEIGHT],
+    [501, WIDE_SESSION_VIDEOS_HEIGHT],
+  ])('is on a card of %i pt as tall as %i', (width, height) => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width } as DOMRect);
+    native.widths['session-videos-media'] = width;
+    render(card(withVideos(THREE)));
+    expect(styleOf(screen.getByTestId('session-videos').firstElementChild).height).toBe(height);
+  });
+
+  it('shows the large one in full size, and the small cover where there is no other', () => {
+    const large = { largePosterUrl: 'https://videos/a-large?1' };
+    render(card(withVideos([video('a', large), video('b', { largePosterUrl: 'https://videos/b-large?1' })])));
+    expect(pictures()).toEqual(['https://videos/a-large?1', 'https://videos/b?1']);
+    act(() => goneVideos.hide(['a']));
+    expect(pictures()).toEqual(['https://videos/b-large?1']);
+  });
+
   it('counts the ones it has no room for, on the last still and out loud', () => {
     render(card(withVideos(THREE, 7)));
     expect(words()).toContain('+4');
     expect(labels()).toEqual([
       "Play Kim's video of Climb a, V3 · 40°, 12 seconds",
       "Play Kim's video of Climb b, V3 · 40°, 12 seconds",
-      "Play Kim's video of Climb c, V3 · 40°, 12 seconds, +4 more videos",
+      '+4 more videos',
     ]);
+  });
+
+  it('opens the session from that count, and not the player', () => {
+    const item = withVideos(THREE, 7);
+    render(card(item));
+    fireEvent.click(stills()[2]);
+    expect(pressed).toHaveBeenCalledExactlyOnceWith(item);
+    expect(phone.opened).toEqual([]);
+  });
+
+  it('plays the only one left, also when the session has more', () => {
+    render(card(withVideos([THREE[0]], 5)));
+    expect(words()).toContain('+4');
+    fireEvent.click(stills()[0]);
+    expect(phone.opened).toHaveLength(1);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  it('says the hardest grade of the session on its line, where a cut never reaches it', () => {
+    const { rerender } = render(card(withVideos(THREE, 3, { hardestGrade: '7a/V6' })));
+    const line = screen.getByText('Hardest V3');
+    expect(line.hasAttribute('data-lines')).toBe(false);
+    // The hardest send says it itself.
+    rerender(card(session({ hardestGrade: '7a/V6' })));
+    expect(screen.queryByText('Hardest V3')).toBeNull();
   });
 
   it('says whose it is when it is theirs, or when nobody knows the name', () => {
@@ -221,6 +297,35 @@ describe("a session's card with videos", () => {
     });
   });
 
+  it('opens the climb of the large video from its name, and has its menu', () => {
+    phone.found = { climb: { uuid: 'climb-a' }, board: { sizeId: 10 } };
+    render(card(withVideos(THREE)));
+    expect(climbMenuTestState.target).toEqual({ climb: { uuid: 'climb-a' }, boardConfig: { sizeId: 10 } });
+    fireEvent.click(screen.getByLabelText('Open Climb a'));
+    expect(phone.climbs).toEqual([{ kind: 'climb', climb: { uuid: 'climb-a' }, boardConfig: { sizeId: 10 } }]);
+    expect([phone.opened, pressed.mock.calls]).toEqual([[], []]);
+  });
+
+  it('looks nothing up when that is the hardest send, at the same angle', () => {
+    const { rerender } = render(card(withVideos([video('a', { climbUuid: 'hardest' })])));
+    expect(phone.given.at(-1)).toEqual({ climb: { uuid: 'hardest' }, board: { sizeId: 7 } });
+    rerender(card(withVideos([video('a', { climbUuid: 'hardest', angle: 25 })])));
+    expect(phone.given.at(-1)).toEqual({});
+  });
+
+  it('opens a climb it does not have yet by its id, without a menu', () => {
+    render(card(withVideos([video('a', { layoutId: 1 })])));
+    expect(climbMenuTestState.target).toBeNull();
+    fireEvent.click(screen.getByLabelText('Open Climb a'));
+    expect(phone.climbs).toMatchObject([{ kind: 'ref', climbUuid: 'climb-a', boardType: 'kilter', layoutId: 1 }]);
+  });
+
+  it('only names a climb that they can not open', () => {
+    render(card(withVideos([video('a', { layoutId: null })])));
+    expect(words()).toContain('Climb a');
+    expect(screen.queryByLabelText('Open Climb a')).toBeNull();
+  });
+
   it('drops one that was deleted or reported here at once, and the last one gives way to the hardest send', () => {
     render(card(withVideos(THREE.slice(0, 2))));
     act(() => goneVideos.hide(['a']));
@@ -254,5 +359,27 @@ describe('a cell that goes to another session', () => {
     expect(pictures()).toEqual([]);
     rerender(card(withVideos([video('a', { posterUrl: 'https://videos/a?2' })])));
     expect(pictures()).toEqual(['https://videos/a?2']);
+  });
+
+  it('tries the same link again as they come back, and leaves the stills that did load', () => {
+    render(card(withVideos([video('a'), video('b')])));
+    const loaded = screen.getAllByTestId('picture')[1];
+    act(() => phone.breaks.get('https://videos/a?1')?.());
+    expect(pictures()).toEqual(['https://videos/b?1']);
+    act(() => retryPosters());
+    expect(pictures()).toEqual(['https://videos/a?1', 'https://videos/b?1']);
+    expect(screen.getAllByTestId('picture')[1]).toBe(loaded);
+    // Nothing waits any more.
+    act(() => retryPosters());
+    expect(pictures()).toHaveLength(2);
+  });
+
+  it('is still without its picture after a refresh within the hour, which gives the same link', () => {
+    const { rerender } = render(card(withVideos([video('a')])));
+    act(() => phone.breaks.get('https://videos/a?1')?.());
+    rerender(card(withVideos([video('a')])));
+    expect(pictures()).toEqual([]);
+    act(() => retryPosters());
+    expect(pictures()).toEqual(['https://videos/a?1']);
   });
 });

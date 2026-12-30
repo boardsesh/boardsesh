@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { GET_CREW_FEED } from '@boardsesh/graphql/operations';
 import type { CrewFeedResult } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
-import { renewOldPosters } from '../../climb-videos/crew-posters';
+import { renewOldPosters, retryPosters, type CrewFeedPage } from '../../climb-videos/crew-posters';
 import { rowsOfSession } from '../../climb-videos/session-videos';
 import { listening } from '../../video-post/climb-video-requests';
 import { getHttpClient } from '../client';
@@ -26,7 +26,7 @@ import { getDeviceTimezone } from '../../device-timezone';
  */
 const TIME_ZONE = getDeviceTimezone();
 
-async function crewFeedPage(cursor: string | null) {
+async function crewFeedPage(cursor: string | null): Promise<CrewFeedPage> {
   // As for every list with videos: what is on screen hears their likes, their comments and the logs they are on.
   const hear = listening();
   const page = await getHttpClient().request<{ crewFeed: CrewFeedResult }>(GET_CREW_FEED, {
@@ -38,14 +38,19 @@ async function crewFeedPage(cursor: string | null) {
   hear(
     page.crewFeed.items.flatMap((item) => (item.__typename === 'CrewSessionItem' ? rowsOfSession(item.session) : [])),
   );
-  return page;
+  return cursor === null ? { ...page, receivedAt: Date.now() } : page;
 }
 
 export function useCrewFeed(enabled: boolean) {
   const { userId } = useStoredUserId(enabled);
   const client = useQueryClient();
   // Home stays mounted behind the other tabs, and the links to its stills run out meanwhile.
-  useFocusEffect(useCallback(() => renewOldPosters(client), [client]));
+  useFocusEffect(
+    useCallback(() => {
+      renewOldPosters(client);
+      retryPosters();
+    }, [client]),
+  );
   return useInfiniteQuery({
     // The zone keys the cache: a climber who crosses one must not keep reading
     // yesterday's grouping.

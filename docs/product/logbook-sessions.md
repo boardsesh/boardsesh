@@ -106,12 +106,13 @@ log is on no card.
   tests in `session-feed-videos.test.ts`.
 - **In the app** `SessionVideos.tsx` draws them on Home's cards, see
   [Home](../mobile/screens/02-home.md#videos-on-a-session-card).
-  `refreshHostedLists` (and so `refreshVideoLists`) in
-  `packages/mobile/src/lib/climb-videos/video-lists.ts` invalidates
-  `['crewFeed']` too, or a video that was deleted, reported or taken down would
-  stay on its card. A `posterUrl` works for one to two hours after the answer,
-  so `crew-posters.ts` asks for the feed again when it is older than 55 minutes
-  as they come back to Home, and once when a still does not load.
+  `refreshVideoLists` in `packages/mobile/src/lib/climb-videos/video-lists.ts`
+  invalidates `['crewFeed']` too, or a video that was deleted, reported, moved or
+  taken down would stay on its card. `refreshHostedLists`, which a failed like
+  and an attached link use, leaves the feed alone. The links to the covers work
+  for one to two hours after the answer, so `crew-posters.ts` asks for the feed
+  again once its first page is an hour old: as they come back to Home, or when a
+  still does not load.
 - Only the `GetCrewFeed` document asks for them. An app update waits for the
   backend, see [publish ordering](../operations/mobile-ota-updates.md#publish-ordering-an-ota-must-not-outrun-the-backend-schema).
 

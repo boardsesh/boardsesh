@@ -13,6 +13,8 @@ export const rowsOfSession = ({ videos }: Pick<SessionFeedItem, 'videos'>): read
 
 export type SessionVideos = {
   videos: readonly ShownVideo[];
+  /** The cover of the first in full size. Null when there is none, and then its small one is all there is. */
+  largePosterUrl: string | null;
   /** Videos of the session that the card has no room for. */
   moreCount: number;
 };
@@ -23,8 +25,12 @@ export function videosOfSession(
   gone: ReadonlySet<string>,
 ): SessionVideos {
   const rows = rowsOfSession(session);
-  const watchable = rows.map(shownRow).filter((video) => !isHidden(gone, video));
-  const videos = watchable.slice(0, AT_MOST);
+  const watchable = rows.filter((row) => !isHidden(gone, shownRow(row)));
+  const videos = watchable.slice(0, AT_MOST).map(shownRow);
   const unseen = Math.max(0, (session.videoCount ?? rows.length) - rows.length);
-  return { videos, moreCount: unseen + watchable.length - videos.length };
+  return {
+    videos,
+    largePosterUrl: watchable[0]?.largePosterUrl ?? null,
+    moreCount: unseen + watchable.length - videos.length,
+  };
 }

@@ -274,6 +274,7 @@
     "flashesCount_one": "{{count}} 次 Flash",
     "flashesCount_other": "{{count}} 次 Flash",
     "hardestGrade": "最高难度 {{grade}}",
+    "hardestInLine": "最高难度 {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "完攀",

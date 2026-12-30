@@ -1,6 +1,7 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { usePullRefresh } from '../../hooks/use-pull-refresh';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
@@ -36,13 +37,7 @@ export function useHomeRefresh({
   const playlistsVisible = sectionLayout.visible.playlists;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
-  // The spinner follows the feed's refetch while the feed shows, as it always
-  // has. Without the feed it follows the sections' own refetches.
-  const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
-  // Which pull is the latest, so an earlier one settling can't drop the spinner
-  // while a later one is still out.
-  const latestRefreshRef = useRef(0);
-  const handleRefresh = useCallback(() => {
+  const refresh = useCallback(() => {
     // Only what is on screen. Each section subscribes to its own query, so the
     // screen refreshes it by key.
     const sectionRefetches: Promise<void>[] = [];
@@ -61,24 +56,18 @@ export function useHomeRefresh({
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
     }
-    if (sectionRefetches.length > 0) {
-      latestRefreshRef.current += 1;
-      const refresh = latestRefreshRef.current;
-      setSectionsRefreshing(true);
-      void Promise.allSettled(sectionRefetches).then(() => {
-        if (latestRefreshRef.current === refresh) {
-          setSectionsRefreshing(false);
-        }
-      });
-    }
+    // Without a connection a query waits for one, and the spinner should not wait with it.
+    const isOnline = onlineManager.isOnline();
     if (!feedVisible) {
-      return;
+      return isOnline ? Promise.all(sectionRefetches) : undefined;
     }
     void sessionVoteSummaries.refetch();
     void tickVoteSummaries.refetch();
-    if (isAuthenticated) {
-      void feed.refetch();
+    if (!isAuthenticated) {
+      return undefined;
     }
+    const refetch = feed.refetch();
+    return isOnline ? refetch : undefined;
   }, [
     queryClient,
     ringsVisible,
@@ -93,5 +82,7 @@ export function useHomeRefresh({
     tickVoteSummaries,
   ]);
 
-  return { handleRefresh, sectionsRefreshing };
+  // The feed asks again on its own too, for new links to its videos. Only a pull shows the spinner: while the
+  // feed shows until that is in, and else until the sections are.
+  return usePullRefresh(refresh);
 }

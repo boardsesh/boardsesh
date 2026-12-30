@@ -114,7 +114,10 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   // So it does for a link they reported on this phone: a loaded feed still has that one.
   const gone = useGoneVideos();
   // Videos posted here go before both. An app without the video player can't open them.
-  const { videos, moreCount } = useMemo(() => videosOfSession(canCompareVideos ? session : {}, gone), [session, gone]);
+  const { videos, largePosterUrl, moreCount } = useMemo(
+    () => videosOfSession(canCompareVideos ? session : {}, gone),
+    [session, gone],
+  );
   const linked = session.featuredBeta ? mapBetaLink(session.featuredBeta.betaLink) : null;
   const betaLink = linked && !isLinkHidden(gone, linked) ? linked : null;
   const featuredBeta = betaLink ? (session.featuredBeta ?? null) : null;
@@ -212,6 +215,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       session={session}
       metaLine={metaLine}
       displayHardestGrade={displayHardestGrade}
+      isHardestInLine={videos.length > 0}
       onPress={handleCardPress}
       workoutHeadline={workoutHeadline}
       avatars={<AvatarGroup participants={session.participants} size={36} />}
@@ -224,7 +228,13 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       }
       hero={
         videos.length > 0 ? (
-          <SessionVideos videos={videos} moreCount={moreCount} />
+          <SessionVideos
+            videos={videos}
+            largePosterUrl={largePosterUrl}
+            moreCount={moreCount}
+            hardestSend={hardestSend}
+            onOpenSession={handleCardPress}
+          />
         ) : (
           <CardClimbWithBookmark
             bookmarkTop={
