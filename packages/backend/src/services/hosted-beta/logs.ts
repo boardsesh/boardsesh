@@ -77,7 +77,7 @@ type Wanted = { atMost: number; uuid?: string; skipLocked?: true };
  * the MoonBoard, so this goes on in both directions until there is nothing new. A list, so
  * a query for logs can use their index.
  */
-const climbNames = (boardName: SQLWrapper, climbUuid: SQLWrapper) => sql`ARRAY(
+export const climbNames = (boardName: SQLWrapper, climbUuid: SQLWrapper) => sql`ARRAY(
   WITH RECURSIVE same_climb(uuid) AS (
     SELECT ${climbUuid}
     UNION

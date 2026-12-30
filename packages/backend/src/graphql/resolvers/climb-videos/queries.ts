@@ -15,6 +15,7 @@ import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
 import { listFittingBoards, NO_BOARDS } from './boards';
+import { climbVideoCounts } from './counts';
 import { climbVideoFeed } from './feed';
 import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema, PlaybackIdsSchema } from './input';
 import { listVideos } from './list';
@@ -50,6 +51,7 @@ async function linksTo(ids: string[], viewerId: string | null): Promise<Map<stri
 }
 
 export const climbVideoQueries = {
+  climbVideoCounts,
   climbVideoFeed,
 
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {

@@ -6,6 +6,7 @@ import type { ImportRun } from '../../../lib/attempts/import-pipeline/state';
 import type { Archive } from '../../../lib/attempts/use-archive';
 
 type Container = { children?: ReactNode };
+type Last = { line: string; onUndo: () => boolean };
 const app = vi.hoisted(() => ({
   run: null as object | null,
   isPicking: false,
@@ -19,6 +20,10 @@ const app = vi.hoisted(() => ({
   isAboutRun: vi.fn(),
   awake: vi.fn(),
   questions: vi.fn(),
+  last: null as object | null,
+  counted: vi.fn(),
+  asking: vi.fn(),
+  ask: vi.fn(),
 }));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
@@ -52,14 +57,17 @@ vi.mock('../WorkingStep', () => ({
   WorkingStep: ({ notice }: { notice: string | null }) => <p>{['working', notice].filter(Boolean).join(' ')}</p>,
 }));
 vi.mock('../DoneView', () => ({
-  DoneView: ({ onCheck, notice }: { onCheck: () => void; notice: string | null }) => (
+  DoneView: ({ onCheck, notice, last }: { onCheck: () => void; notice: string | null; last: Last | null }) => (
     <>
       <button onClick={onCheck}>done</button>
+      {last ? <button onClick={last.onUndo}>{last.line}</button> : null}
       <p>{notice}</p>
     </>
   ),
 }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
+vi.mock('../use-last-answer', () => ({ useLastAnswer: () => app.last }));
+vi.mock('../use-count-steps', () => ({ useCountSteps: app.counted }));
 vi.mock('../../attempts/use-run-questions', () => ({ useRunQuestions: app.questions }));
 vi.mock('../use-import-run', () => ({ useImportRun: () => app.run, useCheckHold: () => app.hold }));
 vi.mock('../use-wizard-pick', () => ({
@@ -67,8 +75,9 @@ vi.mock('../use-wizard-pick', () => ({
 }));
 vi.mock('../use-done', () => ({ useDone: () => ({ saved: 0, notice: null, sheet: null, isReading: app.isReading }) }));
 vi.mock('../use-check', () => ({
-  useCheck: ({ isAboutRun }: { isAboutRun: boolean }) => {
+  useCheck: ({ isAboutRun, isAsking }: { isAboutRun: boolean; isAsking: boolean }) => {
     app.isAboutRun(isAboutRun);
+    app.asking(isAsking);
     return {
       cardCount: app.cards,
       card: app.cards ? { id: 'card', type: 'which-climb', videoIds: [], question: { key: '' } } : undefined,
@@ -80,6 +89,7 @@ vi.mock('../use-check', () => ({
   },
 }));
 vi.mock('../../../lib/attempts/ending-scan-engine', () => ({ endingScan: { start: app.startCheck } }));
+vi.mock('../../../lib/attempts/import-wizard/leftover-turns', () => ({ leftoverTurns: { ask: app.ask } }));
 vi.mock('../../../lib/attempts/check-questions/read-videos', () => ({ readVideos: () => [] }));
 
 import { ImportWizard, type ImportWizardProps } from '../ImportWizard';
@@ -101,6 +111,7 @@ beforeEach(() => {
     detour: null,
     isReading: false,
     hold: null,
+    last: null,
   });
 });
 afterEach(cleanup);
@@ -123,6 +134,7 @@ it('goes from the videos coming in to the questions to the end', () => {
   expect(app.again).toHaveBeenCalledOnce();
   // Only a tap like this one lifts a Stop of the check, also one from before a restart.
   expect(app.startCheck).toHaveBeenCalledWith('import');
+  expect(app.ask).toHaveBeenCalledOnce();
   shows('check');
 });
 
@@ -210,4 +222,32 @@ it('no longer says what went wrong once the run moves on', () => {
   app.run = runOf('copying');
   wizard.rerender(ui());
   shows('working');
+});
+
+it('goes back to the question when they take the last answer back at the end', () => {
+  const onUndo = vi.fn(() => {
+    app.cards = 1;
+    return true;
+  });
+  Object.assign(app, { run: runOf('ready'), cards: 0, last: { line: 'Last answer: Attempt', onUndo } });
+  render(ui({ mode: 'resume', step: 'done' }));
+  fireEvent.click(screen.getByText('Last answer: Attempt'));
+  expect(onUndo).toHaveBeenCalledOnce();
+  shows('check');
+});
+
+it('stays on the last page when the tap took nothing back', () => {
+  const last = { line: 'Last answer: Attempt', onUndo: () => false };
+  Object.assign(app, { run: runOf('needs-look'), cards: 1, last });
+  render(ui({ mode: 'resume', step: 'done' }));
+  fireEvent.click(screen.getByText('Last answer: Attempt'));
+  shows('done');
+});
+
+it('looks for tries only while the questions are on screen', () => {
+  Object.assign(app, { run: runOf('needs-look'), cards: 1 });
+  const wizard = render(ui({ mode: 'resume', step: 'check' }));
+  expect(app.asking).toHaveBeenLastCalledWith(true);
+  wizard.rerender(ui({ mode: 'resume', step: 'check', focused: false }));
+  expect(app.asking).toHaveBeenLastCalledWith(false);
 });

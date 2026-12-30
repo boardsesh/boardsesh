@@ -1429,7 +1429,18 @@
       "remove": "Aus dieser Liste entfernen"
     },
     "showVideo": "Video {{index}} von {{total}} zeigen",
-    "reading": "Dein Routenbuch wird gelesen …"
+    "reading": "Dein Routenbuch wird gelesen …",
+    "options": "Videooptionen",
+    "remove": "Video entfernen",
+    "adjustSplit": "Aufteilung anpassen",
+    "last": {
+      "line": "Letzte Antwort: {{answer}}",
+      "skipped": "Übersprungen",
+      "undo": "Letzte Antwort rückgängig machen"
+    },
+    "trimmed": "Gekürzt · {{time}}",
+    "replayFinish": "Ende noch mal ansehen",
+    "undoTrim": "Schnitt aufheben"
   },
   "wizard": {
     "pick": {
@@ -1495,7 +1506,11 @@
       "undoKeep": "So lassen",
       "undoOne": "{{name}}, {{time}} rückgängig machen",
       "undone_one": "{{count}} Video zurückgenommen. Bitte noch ansehen.",
-      "undone_other": "{{count}} Videos zurückgenommen. Bitte noch ansehen."
+      "undone_other": "{{count}} Videos zurückgenommen. Bitte noch ansehen.",
+      "undoTrimOne": "Schnitt von {{name}}, {{time}} aufheben",
+      "untrimmed": "Das ganze Video ist wieder da.",
+      "instagram_one": "{{count}} Begehung für Instagram prüfen",
+      "instagram_other": "{{count}} Begehungen für Instagram prüfen"
     },
     "refused": {
       "title_one": "{{count}} Video bleibt, wo es ist",

@@ -1429,7 +1429,18 @@
       "remove": "Quitarlo de esta lista"
     },
     "showVideo": "Mostrar vídeo {{index}} de {{total}}",
-    "reading": "Leyendo tu logbook…"
+    "reading": "Leyendo tu logbook…",
+    "options": "Opciones del vídeo",
+    "remove": "Quitar vídeo",
+    "adjustSplit": "Ajustar división",
+    "last": {
+      "line": "Última respuesta: {{answer}}",
+      "skipped": "Omitido",
+      "undo": "Deshacer la última respuesta"
+    },
+    "trimmed": "Recortado · {{time}}",
+    "replayFinish": "Volver a ver el final",
+    "undoTrim": "Deshacer recorte"
   },
   "wizard": {
     "pick": {
@@ -1495,7 +1506,11 @@
       "undoKeep": "Dejarlos como están",
       "undoOne": "Deshacer {{name}}, {{time}}",
       "undone_one": "{{count}} vídeo deshecho. Necesita un vistazo.",
-      "undone_other": "{{count}} vídeos deshechos. Necesitan un vistazo."
+      "undone_other": "{{count}} vídeos deshechos. Necesitan un vistazo.",
+      "undoTrimOne": "Deshacer el recorte de {{name}}, {{time}}",
+      "untrimmed": "El vídeo vuelve a estar entero.",
+      "instagram_one": "Revisar {{count}} encadene para Instagram",
+      "instagram_other": "Revisar {{count}} encadenes para Instagram"
     },
     "refused": {
       "title_one": "{{count}} vídeo se queda donde está",

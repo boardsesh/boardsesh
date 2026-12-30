@@ -6,6 +6,7 @@ import { putBack, putBackRefusal, readReviewRecord, type PutBackRefusal, type Re
 import { linkOf } from '../catalog';
 import { matchesTrimSource } from '../review-sources';
 import { clipsThatLeft, fileReview, lookAtTrimmed, type ReviewClip, type ReviewRow, type ReviewSave } from '../review';
+import { trimmedLength } from '../trim-to-file';
 import { readClip, readProject, type Attempt, type AttemptProject } from '../types';
 import { loginOf } from './login-mark';
 
@@ -28,6 +29,8 @@ export type FiledVideo = {
   doubt: boolean;
   /** A key in the `video` namespace. */
   doubtReason: CheckText | null;
+  /** How long the part is that it was cut to as it was filed. Null for all of it, and once they changed it. */
+  trimmedMs: number | null;
   /** Why Undo can't take it back now. Null while it can. */
   refusal: PutBackRefusal | null;
 };
@@ -164,7 +167,10 @@ export async function filedClips(archive: Archive, run: string): Promise<Labelle
   });
 }
 
-/** What was filed without a tap, in the order it was filmed. Not what the climber answered, or deleted since. */
+/**
+ * What was filed without a tap, in the order it was filmed. Not what the climber answered in full, or deleted since. One
+ * whose climb they picked and whose result came from its log is in it: they never said the result.
+ */
 export function listFiled(archive: Archive, isPosting: (id: string) => boolean): Promise<FiledVideo[]> {
   const { catalog } = archive;
   return archive.run(async () => {
@@ -190,6 +196,7 @@ export function listFiled(archive: Archive, isPosting: (id: string) => boolean):
         reason: { key: 'bulk.logged', times: { time: loggedAt } },
         doubt,
         doubtReason: doubt ? { key: clip.outcome === 'send' ? 'bulk.checkFinish' : 'bulk.possibleSend' } : null,
+        trimmedMs: row.payload === payload && !clip.postId ? trimmedLength(clip) : null,
         refusal: refusal === 'stored' && canTakeOut(archive, row) ? null : refusal,
         filmedMs: clip.recordedAt,
       });
@@ -205,7 +212,11 @@ const excluded = (id: string) => 'exclude:' + id;
 const canTakeOut = ({ sync }: Archive, { state }: ClipRow) => !!sync?.enabled && state === 'ready';
 
 type Undoing = { filed: FiledRow; before: ReviewRecord; refusal: PutBackRefusal | null };
-async function findFiled(archive: Archive, id: string, isPosting: (id: string) => boolean): Promise<Undoing | null> {
+export async function findFiled(
+  archive: Archive,
+  id: string,
+  isPosting: (id: string) => boolean,
+): Promise<Undoing | null> {
   const { catalog } = archive;
   const sql = `SELECT filed.* ${ofLogin} AND filed.id=?`;
   const filed = await catalog.db.getFirstAsync<FiledRow>(sql, [...loginNow(archive), id]);
@@ -221,7 +232,7 @@ async function findFiled(archive: Archive, id: string, isPosting: (id: string) =
  * Takes the copy out of their personal storage, the way "remove from storage" does. That also keeps it out from then
  * on, which nobody asked for here. The answer lets it in again, for when it is saved once more or stays filed after all.
  */
-async function takeOutOfStorage(archive: Archive, id: string): Promise<() => Promise<void>> {
+export async function takeOutOfStorage(archive: Archive, id: string): Promise<() => Promise<void>> {
   const { catalog, sync } = archive;
   const { row, wasExcluded } = await archive.run(async () => ({
     row: await catalog.find(id),

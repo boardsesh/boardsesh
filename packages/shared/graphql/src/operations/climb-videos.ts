@@ -5,6 +5,8 @@ export type {
   ClimbVideoAccess,
   ClimbVideoBoard,
   ClimbVideoBoardChoices,
+  ClimbVideoCount,
+  ClimbVideoCountInput,
   ClimbVideoFailure,
   ClimbVideoFeed,
   ClimbVideoFeedItem,
@@ -121,6 +123,27 @@ export const GET_CLIMB_VIDEO_FEED = gql`
       endCursor
       hasMore
       openForHome
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Videos by others on at most 20 climbs, in the order asked for. `videos` has the 3 newest, `newest` the first of them. */
+export const GET_CLIMB_VIDEO_COUNTS = gql`
+  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {
+    climbVideoCounts(climbs: $climbs) {
+      boardName
+      climbUuid
+      count
+      unwatchedCount
+      newSinceCount
+      newest {
+        id
+        postedAt
+      }
+      videos {
+        ...ClimbVideoFields
+      }
     }
   }
   ${CLIMB_VIDEO_FIELDS}
