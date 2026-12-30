@@ -8,6 +8,10 @@ import { setSerialPlan } from '../util/serial-plan';
 
 type Db = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
+// Not `1n`: the web app compiles this file for a target without BigInt literals.
+const ONE = BigInt(1);
+const TWO = BigInt(2);
+
 /** One day's weekly snapshot of one board, as an id range of `board_climb_stats_history`. */
 export type HistorySnapshot = { boardType: string; day: string; firstId: string; lastId: string };
 
@@ -32,16 +36,16 @@ async function firstHistoryIdSince(db: Db, since: string): Promise<bigint | null
     return null;
   }
   let low = BigInt(bounds.first);
-  let high = BigInt(bounds.last) + 1n;
+  let high = BigInt(bounds.last) + ONE;
   let found: bigint | null = null;
   while (low < high) {
-    const middle = (low + high) / 2n;
+    const middle = (low + high) / TWO;
     const row = await probe(middle);
     if (row === null || row.recent) {
       found = row?.id ?? found;
       high = middle;
     } else {
-      low = row.id + 1n;
+      low = row.id + ONE;
     }
   }
   return found;
