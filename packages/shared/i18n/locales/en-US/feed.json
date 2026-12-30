@@ -92,7 +92,7 @@
       }
     },
     "liveSessions": {
-      "title": "Climbing now",
+      "title": "Your crew now",
       "liveCount_one": "{{count}} live",
       "liveCount_other": "{{count}} live",
       "live": "Live",

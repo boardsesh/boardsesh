@@ -92,7 +92,7 @@
       }
     },
     "liveSessions": {
-      "title": "In arrampicata ora",
+      "title": "La tua crew ora",
       "liveCount_one": "{{count}} in diretta",
       "liveCount_other": "{{count}} in diretta",
       "live": "In diretta",

@@ -92,7 +92,7 @@
       }
     },
     "liveSessions": {
-      "title": "En train de grimper",
+      "title": "Ton crew en ce moment",
       "liveCount_one": "{{count}} en direct",
       "liveCount_other": "{{count}} en direct",
       "live": "En direct",

@@ -92,7 +92,7 @@
       }
     },
     "liveSessions": {
-      "title": "Gerade am Klettern",
+      "title": "Deine Crew jetzt",
       "liveCount_one": "{{count}} live",
       "liveCount_other": "{{count}} live",
       "live": "Live",

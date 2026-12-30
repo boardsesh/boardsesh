@@ -1,12 +1,7 @@
 import { importSettingOnce } from '../settings/import-once';
 import { getSetting } from '../settings/hooks';
 import { migrateHomeSectionsV1 } from './home-sections-migration';
-import {
-  hasOptionalSectionOn,
-  isSameSectionLayout,
-  type SectionLayout,
-  type SectionLayoutSpec,
-} from './section-layout';
+import { isSameSectionLayout, type SectionLayout, type SectionLayoutSpec } from './section-layout';
 import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } from './section-layout-store';
 
 // The sections Home shows, and in what order (Home v3, #9611). From the top: your
@@ -95,6 +90,7 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
   lockedLast: 'feed',
   pinned: ['jumpBackIn'],
   mayPrecedePinned: ['rings'],
+  newSectionsStayOffWhenEmptied: true,
 };
 
 /** What "Focused" shows: the way back to climbing, new beta for your projects, your week and the feed. */
@@ -140,11 +136,6 @@ export function homeLayoutPreset(layout: SectionLayout<HomeSectionId>): HomeLayo
 /** The sections above the feed that are switched on, in order. */
 export function visibleTopHomeSections(layout: SectionLayout<HomeSectionId>): HomeTopSectionId[] {
   return layout.order.filter(isTopSection).filter((sectionId) => layout.visible[sectionId]);
-}
-
-/** Whether the climber switched off everything above the feed that has a switch. */
-export function isHomeEmptied(layout: SectionLayout<HomeSectionId>): boolean {
-  return !hasOptionalSectionOn(HOME_SECTIONS, layout.visible);
 }
 
 export const homeSectionsStore = createSectionLayoutStore({

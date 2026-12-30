@@ -39,11 +39,8 @@ export const HomeSections = memo(function HomeSections({
   betaBoard,
   onInvite,
 }: HomeSectionsProps) {
-  // Until it has the board card (#9611), Jump back in is the Session card. A
-  // climber who put Session on Home has that card there, so it is drawn once.
-  const sessionShows = sectionIds.includes('session');
-  // That card offers Start, so the crew row doesn't offer it a second time.
-  const startShows = sessionShows || sectionIds.includes('jumpBackIn');
+  // Jump back in offers Start, so the crew row doesn't offer it a second time.
+  const startShows = sectionIds.includes('jumpBackIn');
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
   const projectsShow = sectionIds.includes('projects');
   const beta = {
@@ -57,7 +54,7 @@ export const HomeSections = memo(function HomeSections({
       case 'week':
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
       case 'jumpBackIn':
-        return cardsReady && !sessionShows ? <HomeSessionSection key={sectionId} isJumpBackIn /> : null;
+        return cardsReady ? <HomeSessionSection key={sectionId} isJumpBackIn /> : null;
       // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'projectBeta':
       case 'boardWeek':
@@ -73,7 +70,7 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeNewBenchmarksSection key={sectionId} /> : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
-      // Climbing now, until the crew rings replace it (#9611). The rail mounts as it always has and holds
+      // The live sessions rail, until the crew rings replace it (#9611). It mounts as it always has and holds
       // its own reads until Home is focused.
       case 'rings':
         return (
