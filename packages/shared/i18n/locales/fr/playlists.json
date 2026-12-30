@@ -181,19 +181,19 @@
     "smart": {
       "fiveStars": {
         "title": "Voies aimées",
-        "description": "Les blocs auxquels vous avez donné cinq étoiles.",
+        "description": "Les blocs auxquels tu as donné cinq étoiles.",
         "empty": {
           "title": "Aucun bloc aimé pour l'instant",
-          "supporting": "Donnez cinq étoiles à un bloc quand vous l'enregistrez dans le carnet : il apparaît ici."
+          "supporting": "Donne cinq étoiles à un bloc quand tu l'enregistres dans le carnet : il apparaît ici."
         }
       },
       "mostRepeated": {
         "title": "Les plus répétées",
-        "description": "Les voies sur lesquelles vous revenez sans cesse."
+        "description": "Les voies sur lesquelles tu reviens sans cesse."
       },
       "projects": {
-        "title": "Vos projets",
-        "description": "Des blocs avec des essais dans votre carnet, que vous n'avez pas encore enchaînés."
+        "title": "Tes projets",
+        "description": "Des blocs avec des essais dans ton carnet, que tu n'as pas encore enchaînés."
       },
       "climbLater": {
         "title": "À grimper plus tard",
@@ -234,15 +234,15 @@
       },
       "crowdFavorites": {
         "title": "Favoris de la communauté",
-        "description": "Des blocs populaires pour votre board, pas encore dans votre carnet."
+        "description": "Des blocs populaires pour ta board, pas encore dans ton carnet."
       },
       "hiddenGems": {
         "title": "Pépites cachées",
-        "description": "Des blocs bien notés et peu répétés, pas encore dans votre carnet."
+        "description": "Des blocs bien notés et peu répétés, pas encore dans ton carnet."
       },
       "atYourLevel": {
-        "title": "À votre niveau",
-        "description": "Des blocs autour de votre niveau, pas encore dans votre carnet."
+        "title": "À ton niveau",
+        "description": "Des blocs autour de ton niveau, pas encore dans ton carnet."
       },
       "trending": {
         "title": "Tendances",

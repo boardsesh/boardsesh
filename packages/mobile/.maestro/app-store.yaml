@@ -94,6 +94,12 @@ name: app-store screenshots
       id: 'home-crew-rings-loading'
     timeout: 90000
 # The crew rings can settle while the crew feed renders an error or skeleton.
+# Home sections can fill the first viewport before the feed starts.
+- scrollUntilVisible:
+    element:
+      id: 'session-feed-card'
+    direction: DOWN
+    timeout: 90000
 - extendedWaitUntil:
     visible:
       id: 'session-feed-card'

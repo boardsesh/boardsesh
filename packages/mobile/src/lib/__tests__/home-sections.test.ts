@@ -130,6 +130,30 @@ describe('Home sections', () => {
     expect(isDefaultHomeLayout(homeSectionsStore.getLayout())).toBe(true);
     expect(settings.values.has('homeSectionsV1')).toBe(false);
   });
+
+  it('keeps an emptied Home empty when boardWeek and gym land', async () => {
+    // Everything off, written by a release where those two drew nothing: it has no switch for them.
+    settings.values.set('homeSectionsV2', {
+      version: 1,
+      order: NEW_ORDER,
+      visible: {
+        rings: false,
+        jumpBackIn: true,
+        projectBeta: false,
+        week: false,
+        projects: false,
+        climbLater: false,
+        newBenchmarks: false,
+        playlists: false,
+        session: false,
+        feed: false,
+      },
+    });
+    const { homeSectionsStore } = await loadHomeSections();
+    expect(homeSectionsStore.getLayout().visible).toMatchObject({ boardWeek: false, gym: false });
+    expect(homeSectionsStore.isEmptied()).toBe(true);
+    expect(await shownAtLaunch()).toEqual(['jumpBackIn']);
+  });
 });
 
 describe('Home sections carried over from homeSectionsV1', () => {

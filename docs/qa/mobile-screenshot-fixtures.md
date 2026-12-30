@@ -839,6 +839,8 @@ adding a default. A default is keyed by operation name, so it can't answer for a
 | Crew rings, live | `FollowedLiveSessions` | recorded |
 | Crew rings and New beta for your projects | `CrewVideoRings`, `ClimbVideoCounts` | never sent: `ClimbVideoAccess` defaults to may not watch |
 | Playlists shelf | `GetMySmartPlaylistCounts` | recorded, from before the New list narrowed |
+| New benchmarks | `GetNewBenchmarksForMe` | default: empty, no shelf |
+| Climb later | `MyClimbLater` | default: empty, no section |
 | This week on your board | `GetWeekOnBoard` | default: two empty lists, no section |
 | At your gym | `GetGym`, `GymNotice`, `GetGymPicksForHome`, `GetGymToday` | default: no gym, so no section |
 | At your gym, the comp | `GetBoardUpcomingComp` | never sent: `gym-comps` is off |

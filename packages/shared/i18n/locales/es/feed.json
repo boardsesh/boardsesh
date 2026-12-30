@@ -21,10 +21,10 @@
       "betaCardLabel": "Abrir vídeo de beta",
       "feedTitle": "De tu crew",
       "signInTitle": "Inicia sesión para ver tu feed",
-      "signInBody": "Sigue a escaladores y equipadores para ver sus encadenes y bloques nuevos aquí.",
+      "signInBody": "Sigue a escaladores y setters para ver sus encadenes y bloques nuevos aquí.",
       "searchAction": "Buscar escaladores",
       "emptyTitle": "Aún no hay actividad",
-      "emptyBody": "Sigue a escaladores y equipadores para llenar esto.",
+      "emptyBody": "Sigue a escaladores y setters para llenar esto.",
       "sections": {
         "week": {
           "title": "Esta semana",

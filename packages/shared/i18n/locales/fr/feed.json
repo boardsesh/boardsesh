@@ -19,12 +19,12 @@
       },
       "betaOpenError": "Impossible d'ouvrir cette vidéo beta.",
       "betaCardLabel": "Ouvrir la vidéo beta",
-      "feedTitle": "De votre crew",
-      "signInTitle": "Connectez-vous pour voir votre fil",
-      "signInBody": "Suivez des grimpeurs et des ouvreurs pour voir leurs croix et leurs nouveaux blocs ici.",
+      "feedTitle": "De ton crew",
+      "signInTitle": "Connecte-toi pour voir ton fil",
+      "signInBody": "Suis des grimpeurs et des ouvreurs pour voir leurs croix et leurs nouveaux blocs ici.",
       "searchAction": "Chercher des grimpeurs",
       "emptyTitle": "Aucune activité pour le moment",
-      "emptyBody": "Suivez des grimpeurs et des ouvreurs pour remplir ce fil.",
+      "emptyBody": "Suis des grimpeurs et des ouvreurs pour remplir ce fil.",
       "sections": {
         "week": {
           "title": "Cette semaine",
