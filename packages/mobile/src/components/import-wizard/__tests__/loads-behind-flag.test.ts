@@ -1,4 +1,5 @@
-// Nothing of the wizard is loaded with `video-import-wizard` off: the only way in is the lazy import of its route.
+// Nothing of the wizard is loaded with `video-import-wizard` off: the only ways in are the lazy imports of its route and
+// of Home's card for a run.
 import { expect, it } from 'vitest';
 import { readMobileSources, stripComments } from '../../__tests__/source-scan';
 
@@ -14,7 +15,11 @@ it('is imported from nowhere else', () => {
     const types = stripComments(source).match(/import type [^;]*?from '[^']*\/import-wizard\/[^']*'/g) ?? [];
     return found.length > types.length ? [[path, found]] : [];
   });
-  expect(importers).toEqual([
+  expect(importers.sort(([one], [other]) => (one < other ? -1 : 1))).toEqual([
     ['app/review-videos.tsx', [expect.stringMatching(/^import\('.*\/import-wizard\/ImportWizard'$/)]],
+    [
+      'src/components/home/jump-back-in/HomeImportHero.tsx',
+      [expect.stringMatching(/^import\('.*\/import-wizard\/HomeRunHero'$/)],
+    ],
   ]);
 });

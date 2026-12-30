@@ -38,7 +38,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | `LiveSessionsRail`, until the crew rings replace it | shown |
-| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); see below. The import card and the quick tiles join it later. Pinned | always shown |
+| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. The quick tiles join it later. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Not built yet | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
@@ -69,6 +69,20 @@ The climber shows or hides each section and orders all but the feed, which stays
 - **Reading the board:** a skeleton while it is worked out, and Retry when the stored board could not be read. Neither ever says Find your board, and a failed read never falls back to a board Home worked out: Climb would save that one over the climber's pick.
 - **Changing board:** the whole top of the card is one button and one screen reader stop. It opens the board picker, which comes back to Home.
 - The board is `useHomeBoard()`, which Fresh beta reads too, so a switch moves both. It can be a board Home worked out from the climber's own before they picked one; Climb and Start then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
+
+#### Your import
+
+`HomeImportHero` is the way back into a video import. It sits under the board card, never above it, and has no switch of its own. Without an import it draws nothing and reads none of its videos. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
+
+- **Coming in:** the import's title, what it does now and the bar. The whole card opens the wizard on Working.
+- **Needs a look:** "4 need a look", how many it filed, and **Carry on**, which opens Check. It shows as soon as the logbook is known, so also while other videos are still being checked. An import that has a question says it here with the same button.
+- **Done:** the import's title, "6 sends ready to post" and **Post 6 sends**. With none to post the button is **See the import**.
+- **Failed or stopped:** what the import says, with **Try again** where its task has a `retry`, else **See the import**.
+- Done, failed and stopped have a ✕. It is the `clear` of the import's task, so the activity sheet loses the row too. Home stores nothing about it.
+- No button here is ever filled: Climb on the board card is the one filled button of the first screen.
+- At most four pictures, each an `AttemptStill`, which hides it from session replays.
+- With `video-import-wizard` on it follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). With the flag off there is no run, so it counts what waits in review and hides while videos come in, as "Running now" has those. The browser app has no imports.
+- "Running now" leaves out the import that has this card; see [long-running tasks](../long-running-tasks.md#where-tasks-show).
 
 ### Climb later
 
@@ -136,6 +150,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Section      | Data                                             | Offline                                                                                  |
 | ------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Jump back in | active board and queue session id (local); `sessionSummary` | Climb works. The stored board has no name or gym, so they come from the climber's boards when those are cached; without them the card says the board type and size. The send count waits for the server |
+| Your import  | the import run, its videos and its task (local)  | Shows as online; the import says itself what it waits for |
 | Session      | queue session id, last workout (local); `sessionSummary` | The card shows; the timer stays hidden until the start time loads             |
 | Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
@@ -149,5 +164,6 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 - Board name and Find your board → the board picker (`/boards`)
 - Start a session with crew → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
+- Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'import' | 'post' }`
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - Your crew now and feed cards → as before (join preview, session detail, play drawer)

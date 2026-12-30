@@ -1443,6 +1443,15 @@
     "undoTrim": "Annulla taglio"
   },
   "wizard": {
+    "home": {
+      "title": "La tua importazione",
+      "carryOn": "Continua",
+      "ready_one": "{{count}} ripetizione pronta da pubblicare",
+      "ready_other": "{{count}} ripetizioni pronte da pubblicare",
+      "see": "Vedi l’importazione",
+      "openHint": "Apre l’importazione",
+      "hide": "Nascondi questa importazione"
+    },
     "pick": {
       "lead": "Scegli i video della tua sessione. Mettiamo ognuno sul blocco che hai registrato.",
       "private": "I tuoi video restano in Foto. Li vedi solo tu finché non ne pubblichi uno.",

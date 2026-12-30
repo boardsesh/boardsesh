@@ -57,11 +57,16 @@ export function holdWizard(): () => void {
  * Opens the review, or goes back to the one that is open under other screens: there is only ever one. One that is open
  * has read its intent already, so it hears the step as its route's `step` parameter.
  */
-export function showReview(archive: Archive, isOpen: boolean, step?: ImportStep) {
+export function showReview(
+  archive: Archive,
+  isOpen: boolean,
+  step?: ImportStep,
+  surface: VideoImportSurface = 'library',
+) {
   if (isOpen || openWizards > 0) {
     router.dismissTo(step ? { pathname: '/review-videos', params: { step } } : '/review-videos');
   } else {
-    openReview(archive, 'resume', 'library', undefined, undefined, step);
+    openReview(archive, 'resume', surface, undefined, undefined, step);
   }
 }
 export const reviewIntent = () => pending;

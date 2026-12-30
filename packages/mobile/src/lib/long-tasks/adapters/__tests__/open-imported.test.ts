@@ -60,11 +60,17 @@ it('opens Your videos once they are all sorted: an empty review would open Photo
 it('says which step of an import to open, unless nothing is left to show there', async () => {
   app.archive = library(2);
   await openImported('check');
-  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'check');
+  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'check', 'library');
   app.archive = library(0);
   await openImported('done');
   expect(showReview).toHaveBeenCalledOnce();
   expect(openAllVideos).toHaveBeenCalledWith('alex');
+});
+
+it('says where it was opened from', async () => {
+  app.archive = library(2);
+  await openImported('check', 'home');
+  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'check', 'home');
 });
 
 it('opens the last page of an import that has one, also with nothing left to look at', async () => {
@@ -73,7 +79,7 @@ it('opens the last page of an import that has one, also with nothing left to loo
   expect(showReview).not.toHaveBeenCalled();
   app.isWizardOn = true;
   await openImported('done');
-  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
+  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done', 'library');
   app.run = null;
   await openImported('done');
   expect(showReview).toHaveBeenCalledOnce();
@@ -84,7 +90,7 @@ it.each(['done', 'check'] as const)(
   async (step) => {
     Object.assign(app, { isWizardOn: true, filed: [{ id: 'a' }] });
     await openImported(step);
-    expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
+    expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done', 'library');
     expect(openAllVideos).not.toHaveBeenCalled();
   },
 );

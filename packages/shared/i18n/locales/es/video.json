@@ -1443,6 +1443,15 @@
     "undoTrim": "Deshacer recorte"
   },
   "wizard": {
+    "home": {
+      "title": "Tu importación",
+      "carryOn": "Continúa",
+      "ready_one": "{{count}} encadene listo para publicar",
+      "ready_other": "{{count}} encadenes listos para publicar",
+      "see": "Ver la importación",
+      "openHint": "Abre la importación",
+      "hide": "Ocultar esta importación"
+    },
     "pick": {
       "lead": "Elige los vídeos de tu sesión. Ponemos cada uno en el bloque que registraste.",
       "private": "Tus vídeos se quedan en Fotos. Solo tú los ves hasta que publiques uno.",

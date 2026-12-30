@@ -1443,6 +1443,15 @@
     "undoTrim": "Undo trim"
   },
   "wizard": {
+    "home": {
+      "title": "Your import",
+      "carryOn": "Carry on",
+      "ready_one": "{{count}} send ready to post",
+      "ready_other": "{{count}} sends ready to post",
+      "see": "See the import",
+      "openHint": "Opens the import",
+      "hide": "Hide this import"
+    },
     "pick": {
       "lead": "Pick the videos from your session. We put each one on the climb you logged.",
       "private": "Your videos stay in Photos. Only you can see them until you post one.",
