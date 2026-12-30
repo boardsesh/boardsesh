@@ -5,6 +5,7 @@ import {
   videoHoldSearchUsed,
   videoImportAbandoned,
   videoImportChecked,
+  videoImportEnded,
   videoImportPicked,
   videoImportStarted,
   videoImportStepReached,
@@ -12,7 +13,6 @@ import {
   videoImportUndone,
   videoPostConfirmed,
   videoSharedOut,
-  videoSortSaved,
 } from '../video-import-events';
 
 describe('video import events', () => {
@@ -20,7 +20,6 @@ describe('video import events', () => {
     expect(Object.values(VIDEO_IMPORT_EVENTS)).toEqual([
       'Video Import Started',
       'Video Import Picked',
-      'Video Sort Saved',
       'Video Import Step',
       'Video Post Confirmed',
       'Video Shared Out',
@@ -34,10 +33,12 @@ describe('video import events', () => {
       count_bucket: '6-20',
       access: 'limited',
     });
-    expect(videoSortSaved({ saved: 4, left: 0, matched: 2 }).properties).toEqual({
-      saved_bucket: '2-5',
-      left_bucket: '0',
-      matched_share_bucket: '>=50',
+    expect(videoImportStepReached('check').properties).toEqual({ step: 'check' });
+    expect(videoImportEnded({ result: 'needs-look', filed: 9, needsLook: 3 }).properties).toEqual({
+      step: 'ended',
+      result: 'needs-look',
+      filed_bucket: '6-20',
+      needs_look_bucket: '2-5',
     });
     expect(videoPostConfirmed({ count: 1, surface: 'climb' }).properties).toEqual({
       count_bucket: '1',
@@ -83,14 +84,6 @@ describe('video import events', () => {
   it('buckets at the edges', () => {
     const counts = [1, 2, 5, 6, 20, 21].map((count) => videoImportPicked({ count, access: 'all' }));
     expect(counts.map(({ properties }) => properties.count_bucket)).toEqual(['1', '2-5', '2-5', '6-20', '6-20', '21+']);
-    const shares = [0, 1, 5, 9, 10].map((matched) => videoSortSaved({ saved: 10, left: 1, matched }));
-    expect(shares.map(({ properties }) => properties.matched_share_bucket)).toEqual([
-      '0',
-      '<50',
-      '>=50',
-      '>=50',
-      '100',
-    ]);
   });
 
   it('stays out of the events www shares', () => {

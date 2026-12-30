@@ -335,13 +335,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'video-import-wizard',
-    label: 'Video import wizard',
-    description:
-      'Runs a video import as one pipeline that goes on without its screen and picks up after a restart. No screen starts one yet. Read once per launch from the value the last launch kept: after a change, force-quit the app and open it again. A POSITIVE rollout flag: unresolved or off keeps the import as it is, and nothing is written.',
-    defaultEnabled: false,
-  },
-  {
     key: 'native-video-upload',
     label: 'Native video upload',
     description:

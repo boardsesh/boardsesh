@@ -4,12 +4,10 @@ import type { ReviewClip } from '../review';
 import {
   acceptedReadings,
   groupReadings,
-  nextReviewClip,
   openingTrim,
   readClips,
   reconcileEndings,
   reviewEnding,
-  tappedOutcome,
   type Ending,
 } from '../review-groups';
 import { bringInto } from '../review-session';
@@ -199,12 +197,6 @@ describe('what one save takes', () => {
     const checked = reconcileEndings(clips, outcomes, { hints, visited: new Set(hints.keys()) });
     const readings = readClips(clips, matches, checked.defaults);
     expect([...acceptedReadings(readings).keys()]).toEqual(['low', 'waiting']);
-    expect(nextReviewClip(readings, 'low', new Set(), checked.hints)).toMatchObject({
-      clip: { id: 'borderline' },
-      project,
-      outcome: null,
-      isReady: false,
-    });
     expect(checked.hints.get('uncertain')).toMatchObject({ priority: 'check', loop: [4.5, 9.5] });
     expect(outcomes.get('uncertain')).toEqual(says('try'));
   });
@@ -368,25 +360,6 @@ describe('who labels a video', () => {
   ] as const)('%s', (_, suggestion, scanned, patch, expected) => {
     expect(read(suggestion, scanned, patch)).toEqual(expected);
   });
-
-  it('gives a send on the first tap where one is likely, and flips a label', () => {
-    const taps = (clips: ReviewClip[], hints?: Map<string, Ending>) => {
-      const readings = readClips(clips, new Map(), new Map(), hints);
-      return groupReadings(readings, new Map(), () => noon).map((group) =>
-        group.clips.map((reading) => tappedOutcome(reading, group)).join(' '),
-      );
-    };
-    const on = (id: string, at: number, patch: Partial<ReviewClip> = {}) => film(id, at, { project, ...patch });
-    expect(taps([on('a', 0), on('b', 1), on('c', 2)])).toEqual(['try try send']);
-    expect(taps([on('a', 0, { outcome: 'send' }), on('b', 1)])).toEqual(['try try']);
-    expect(taps([on('a', 0, { outcome: 'try' }), on('b', 1)])).toEqual(['send send']);
-    // Without a climb there is no last try. A hint still counts, but an unsure finish does not.
-    const hints = new Map([
-      ['a', possible],
-      ['b', unsure],
-    ]);
-    expect(taps([film('a', 0), film('b', 1)], hints)).toEqual(['send try']);
-  });
 });
 
 describe('piles in the list', () => {
@@ -444,23 +417,4 @@ describe('piles in the list', () => {
     bringInto('session', 'x');
     expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'x', 'a']);
   });
-});
-
-it('wraps from a likely send to unanswered videos without reopening skipped ones', () => {
-  const rows = readClips(
-    [film('a', 1), film('b', 2), film('c', 3), film('d', 4, { missing: true })],
-    new Map(),
-    new Map(),
-  );
-  const hints = new Map([
-    ['c', { priority: 'possible' as const }],
-    ['d', { priority: 'possible' as const }],
-  ]);
-  expect(nextReviewClip(rows, 'a', new Set(), hints)).toBe(rows[2]);
-  expect(nextReviewClip(rows, 'c', new Set(['c']), hints)).toBe(rows[0]);
-  expect(nextReviewClip(rows, 'a', new Set(['a', 'c']), hints)).toBe(rows[1]);
-  expect(nextReviewClip(rows, 'b', new Set(['a', 'b', 'c']), hints)).toBeUndefined();
-  const mixed = new Map<string, { priority: 'check' | 'possible' }>([...hints, ['b', { priority: 'check' }]]);
-  expect(nextReviewClip(rows, 'a', new Set(), mixed)).toBe(rows[2]);
-  expect(nextReviewClip(rows, 'c', new Set(['c']), mixed)).toBe(rows[1]);
 });

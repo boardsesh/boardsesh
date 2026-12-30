@@ -1,5 +1,5 @@
 // What a check of how videos end knows about them, as plain data: one reading per video, and what the readings say
-// together about the videos on screen. The run is in `ending-scan-engine.ts` and the screen in `use-ending-scan.ts`.
+// together about the videos on screen. The run is in `ending-scan-engine.ts` and a screen.
 
 import type { VideoTrim } from '@boardsesh/video-edit';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
@@ -36,7 +36,7 @@ export type Reading = {
 };
 export type Readings = ReadonlyMap<string, Reading>;
 export type Outcomes = ReadonlyMap<string, OutcomeSuggestion>;
-/** The labelled videos that Suggest trims was asked to check as well, each with the version it had then. */
+/** The labelled videos that a check was asked to read as well, to trim them, each with the version it had then. */
 export type Requested = ReadonlyMap<string, number | undefined>;
 
 /** A check could read this video now. */
@@ -163,9 +163,9 @@ export function viewScan({ clips, readings, outcomes, isRunning, requested }: Sc
   const readable = clips.filter(scannable);
   const unanswered = readable.filter((clip) => clip.outcome === null);
   const { hints, defaults } = reconcile(checked, unanswered, outcomes);
-  // Suggest trims includes manual labels. Remember just those sources through
-  // a retry if the scan reopens a logged attempt. An answer during Find the
-  // sends still cancels work on that clip until the next explicit trim request.
+  // Asking for trims includes manual labels. Remember just those sources through
+  // a retry if the scan reopens a logged attempt. An answer during a plain
+  // check still cancels work on that clip until the next explicit trim request.
   const hasOpen = clips.some((clip) => !clip.missing && !reviewOutcome(clip, defaults.get(clip.id)));
   const targets =
     !isRunning && !hasOpen

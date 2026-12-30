@@ -31,7 +31,7 @@ describe('the question before a video leaves Boardsesh', () => {
   });
 
   it('does not say that it stays when it may be gone from there already', () => {
-    expect(ask([linked], 'gone').message).toBe('1 linked video leaves Boardsesh. Nothing in your photos is deleted.');
+    expect(ask([linked], 'gone').message).toBe('1 video leaves Boardsesh. Nothing in your photos is deleted.');
   });
 
   it('says plainly that one that only this phone has is gone for good', () => {
@@ -49,6 +49,6 @@ describe('the question before a video leaves Boardsesh', () => {
   it('counts each kind when there are more', () => {
     const { title, message } = ask([own, own, linked]);
     expect(title).toBe('Remove 3 videos?');
-    expect(message).toMatch(/^2 videos \(600 MB\) are deleted from this phone for good\..*1 linked video leaves/);
+    expect(message).toMatch(/^2 videos \(600 MB\) are deleted from this phone for good\..*1 video leaves/);
   });
 });

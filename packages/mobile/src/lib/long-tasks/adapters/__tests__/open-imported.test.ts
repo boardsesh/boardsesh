@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const app = vi.hoisted(() => ({
   archive: null as object | null,
   job: null as { phase: string; slots: object[] } | null,
-  isWizardOn: false,
   run: null as object | null,
   filed: [] as object[],
 }));
@@ -12,7 +11,6 @@ const openAllVideos = vi.hoisted(() => vi.fn());
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview }));
 vi.mock('../../../../components/attempts/open-attempts', () => ({ openAllVideos }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: { hasReview: () => false } }));
-vi.mock('../../../attempts/import-pipeline/flag', () => ({ isImportWizardOn: () => app.isWizardOn }));
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({
   importPipeline: { snapshot: () => app.run, filedForYou: async () => app.filed },
 }));
@@ -34,7 +32,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   app.archive = library(0);
   app.job = null;
-  app.isWizardOn = false;
   app.run = null;
   app.filed = [];
 });
@@ -70,9 +67,6 @@ it('says which step of an import to open, unless nothing is left to show there',
 it('opens the last page of an import that has one, also with nothing left to look at', async () => {
   app.run = {};
   await openImported('done');
-  expect(showReview).not.toHaveBeenCalled();
-  app.isWizardOn = true;
-  await openImported('done');
   expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
   app.run = null;
   await openImported('done');
@@ -82,19 +76,16 @@ it('opens the last page of an import that has one, also with nothing left to loo
 it.each(['done', 'check'] as const)(
   'has the last page after a restart while Undo has something, from %s',
   async (step) => {
-    Object.assign(app, { isWizardOn: true, filed: [{ id: 'a' }] });
+    app.filed = [{ id: 'a' }];
     await openImported(step);
     expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
     expect(openAllVideos).not.toHaveBeenCalled();
   },
 );
 
-it('opens Your videos once nothing can be taken back, or when the import has no pages of its own', async () => {
-  app.isWizardOn = true;
+it('opens Your videos once nothing can be taken back', async () => {
   await openImported('done');
-  Object.assign(app, { isWizardOn: false, filed: [{ id: 'a' }] });
-  await openImported('done');
-  expect(openAllVideos).toHaveBeenCalledTimes(2);
+  expect(openAllVideos).toHaveBeenCalledOnce();
   expect(showReview).not.toHaveBeenCalled();
 });
 

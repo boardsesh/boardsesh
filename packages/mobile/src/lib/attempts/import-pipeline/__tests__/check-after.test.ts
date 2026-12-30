@@ -56,7 +56,7 @@ describe('a run that ended', () => {
     expect(world.saved()).toMatchObject([{ id: first, outcome: 'try', filedBy: { label: 'user' } }, { id: second }]);
   });
 
-  it('hears what Find the sends in the review finds after Low Power Mode kept it from checking', async () => {
+  it('hears what a later check finds after Low Power Mode kept it from checking', async () => {
     const world = await anIPhone();
     // Not sure yet, so it stays in review.
     world.app.ticks = [tick()];
