@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} Videos sind importiert"
     },
     "run": {
+      "stoppedNone": "Import gestoppt. Es kam kein Video an.",
+      "stoppedAt_one": "Import gestoppt. {{done}} von {{count}} Video ist da.",
+      "stoppedAt_other": "Import gestoppt. {{done}} von {{count}} Videos sind da.",
       "getting": "Videos werden geholt",
       "bringing": "Videos werden importiert",
       "bringingCount": "{{done}} von {{total}} importiert",
@@ -1393,5 +1396,117 @@
     "unavailable": "Dieses Video ist nicht verfügbar",
     "findClimb": "Boulder finden",
     "openClimb": "Boulder öffnen"
+  },
+  "check": {
+    "whichClimb": {
+      "previous": "Gleicher Boulder wie im Video davor",
+      "question_one": "Welcher Boulder ist das?",
+      "question_other": "Welcher Boulder ist in diesen {{count}} Videos zu sehen?",
+      "other": "Anderen Boulder wählen"
+    },
+    "splitVideo": {
+      "question_one": "Dieses Video enthält {{count}} Versuch. Aufteilen?",
+      "question_other": "Dieses Video enthält {{count}} Versuche. Aufteilen?",
+      "split": "Aufteilen",
+      "keep": "Als ein Video behalten"
+    },
+    "sendOrAttempt": {
+      "question": "Hast du ihn getoppt?"
+    },
+    "source": {
+      "log": "Laut deinem Routenbuch",
+      "scan": "Sieht nach einer Begehung aus",
+      "model": "Unsere beste Vermutung",
+      "wall": "Am Board beleuchtet"
+    },
+    "position": "{{index}} von {{total}}",
+    "filed_one": "{{count}} für dich zugeordnet",
+    "filed_other": "{{count}} für dich zugeordnet",
+    "needLook_one": "{{count}} noch ansehen",
+    "needLook_other": "{{count}} noch ansehen",
+    "gone": {
+      "question": "Dieses Video ist nicht mehr auf diesem Handy.",
+      "remove": "Aus dieser Liste entfernen"
+    },
+    "showVideo": "Video {{index}} von {{total}} zeigen",
+    "reading": "Dein Routenbuch wird gelesen …"
+  },
+  "wizard": {
+    "pick": {
+      "lead": "Wähle die Videos deiner Session. Wir ordnen jedes dem Boulder zu, den du eingetragen hast.",
+      "private": "Deine Videos bleiben in Fotos. Nur du siehst sie, bis du eins postest.",
+      "accessOff": "Boardsesh kann Fotos nicht öffnen. Deshalb belegen die gewählten Videos zusätzlich Speicher auf diesem Handy. Nur du siehst sie, bis du eins postest.",
+      "start": "Videos wählen",
+      "tooMany": "Android lässt Boardsesh nur eine begrenzte Zahl von Videos behalten. Entferne zuerst welche unter „Deine Videos“.",
+      "again": "Noch mal versuchen"
+    },
+    "working": {
+      "running": "Ein Import läuft schon.",
+      "closeHint": "Der Import läuft weiter",
+      "options": "Importoptionen",
+      "grid_one": "{{done}} von {{count}} Video ist da",
+      "grid_other": "{{done}} von {{count}} Videos sind da"
+    },
+    "stop": {
+      "action": "Import stoppen",
+      "title": "Diesen Import stoppen?",
+      "body": "Videos, die schon da sind, bleiben erhalten. Der Rest wird nicht importiert.",
+      "keep": "Weitermachen"
+    },
+    "ask": {
+      "dataTitle_one": "{{count}} Video über mobile Daten laden?",
+      "dataTitle_other": "{{count}} Videos über mobile Daten laden?",
+      "dataBody": "Sie sind in iCloud. Wenn du wartest, kommen sie, sobald du WLAN hast.",
+      "useData": "Mobile Daten nutzen",
+      "wait": "Auf WLAN warten",
+      "accessBody": "Gib in Fotos Zugriff darauf oder lass sie bei diesem Import weg.",
+      "roomTitle_one": "{{count}} Video belegt Speicher auf diesem Handy",
+      "roomTitle_other": "{{count}} Videos belegen Speicher auf diesem Handy",
+      "room": "Boardsesh kann sie in Fotos nicht öffnen. Deshalb liegen sie auch in Boardsesh.",
+      "roomSize": "Boardsesh kann sie in Fotos nicht öffnen. Deshalb liegen sie auch in Boardsesh. Das braucht {{size}}.",
+      "importAnyway": "Importieren"
+    },
+    "done": {
+      "saved_one": "{{count}} Video gespeichert",
+      "saved_other": "{{count}} Videos gespeichert",
+      "none": "Keine Videos gespeichert",
+      "private": "Nur du kannst sie sehen.",
+      "reading": "Deine Videos werden geladen …",
+      "lowPower": "Der Stromsparmodus ist an. Wir schauen uns das Ende deiner Videos an, sobald er aus ist.",
+      "post_one": "{{count}} Begehung posten",
+      "post_other": "{{count}} Begehungen posten",
+      "postNote": "Ein Video pro Boulder",
+      "log_one": "{{count}} Begehung eintragen",
+      "log_other": "{{count}} Begehungen eintragen",
+      "logNote_one": "Fehlt noch in deinem Routenbuch",
+      "logNote_other": "Fehlen noch in deinem Routenbuch",
+      "more_one": "Noch {{count}} Video ansehen",
+      "more_other": "Noch {{count}} Videos ansehen",
+      "saveReady_one": "{{count}} Video speichern, das zu deinem Routenbuch passt",
+      "saveReady_other": "{{count}} Videos speichern, die zu deinem Routenbuch passen",
+      "see": "„Deine Videos“ ansehen",
+      "space_one": "{{count}} Video belegt Speicher auf diesem Handy",
+      "space_other": "{{count}} Videos belegen Speicher auf diesem Handy",
+      "filed_one": "Für dich zugeordnet ({{count}})",
+      "filed_other": "Für dich zugeordnet ({{count}})",
+      "undoAll": "Alle rückgängig",
+      "undoAsk_one": "{{count}} Video zurück zu „Noch ansehen“ legen?",
+      "undoAsk_other": "{{count}} Videos zurück zu „Noch ansehen“ legen?",
+      "undoKeep": "So lassen",
+      "undoOne": "{{name}}, {{time}} rückgängig machen",
+      "undone_one": "{{count}} Video zurückgenommen. Bitte noch ansehen.",
+      "undone_other": "{{count}} Videos zurückgenommen. Bitte noch ansehen."
+    },
+    "refused": {
+      "title_one": "{{count}} Video bleibt, wo es ist",
+      "title_other": "{{count}} Videos bleiben, wo sie sind",
+      "posted": "Schon gepostet. Lösch zuerst den Post.",
+      "posting": "Wird gerade gepostet oder wartet darauf.",
+      "edited": "Du hast es nach dem Zuordnen geändert.",
+      "deleted": "Wurde unter „Deine Videos“ gelöscht.",
+      "stored": "Liegt in deinem Cloudspeicher und ließ sich dort nicht entfernen.",
+      "notFiled": "Ist zu lange her oder wurde schon zurückgenommen.",
+      "failed": "Etwas ist schiefgelaufen. Versuch es noch mal."
+    }
   }
 }

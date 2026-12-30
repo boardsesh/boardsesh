@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} vídeos importados"
     },
     "run": {
+      "stoppedNone": "La importación se detuvo. No llegó ningún vídeo.",
+      "stoppedAt_one": "La importación se detuvo. {{done}} de {{count}} vídeo importado.",
+      "stoppedAt_other": "La importación se detuvo. {{done}} de {{count}} vídeos importados.",
       "getting": "Preparando los vídeos",
       "bringing": "Importando los vídeos",
       "bringingCount": "Importados {{done}} de {{total}}",
@@ -1393,5 +1396,117 @@
     "unavailable": "Este vídeo no está disponible",
     "findClimb": "Buscar un bloque",
     "openClimb": "Abrir el bloque"
+  },
+  "check": {
+    "whichClimb": {
+      "previous": "El mismo bloque que en el vídeo anterior",
+      "question_one": "¿Qué bloque es este?",
+      "question_other": "¿Qué bloque sale en estos {{count}} vídeos?",
+      "other": "Elegir otro bloque"
+    },
+    "splitVideo": {
+      "question_one": "Este vídeo tiene {{count}} intento. ¿Dividirlo?",
+      "question_other": "Este vídeo tiene {{count}} intentos. ¿Dividirlo?",
+      "split": "Dividir",
+      "keep": "Dejar en un vídeo"
+    },
+    "sendOrAttempt": {
+      "question": "¿Lo encadenaste?"
+    },
+    "source": {
+      "log": "Según tu logbook",
+      "scan": "Parece un encadene",
+      "model": "Es lo más probable",
+      "wall": "Iluminado en el plafón"
+    },
+    "position": "{{index}} de {{total}}",
+    "filed_one": "{{count}} colocado para ti",
+    "filed_other": "{{count}} colocados para ti",
+    "needLook_one": "{{count}} necesita un vistazo",
+    "needLook_other": "{{count}} necesitan un vistazo",
+    "gone": {
+      "question": "Este vídeo ya no está en este teléfono.",
+      "remove": "Quitarlo de esta lista"
+    },
+    "showVideo": "Mostrar vídeo {{index}} de {{total}}",
+    "reading": "Leyendo tu logbook…"
+  },
+  "wizard": {
+    "pick": {
+      "lead": "Elige los vídeos de tu sesión. Ponemos cada uno en el bloque que registraste.",
+      "private": "Tus vídeos se quedan en Fotos. Solo tú los ves hasta que publiques uno.",
+      "accessOff": "Boardsesh no puede abrir Fotos, así que los vídeos que elijas también ocuparán espacio en este teléfono. Solo tú los ves hasta que publiques uno.",
+      "start": "Elegir vídeos",
+      "tooMany": "Android solo deja que Boardsesh guarde un número limitado de vídeos. Quita antes algunos de «Tus vídeos».",
+      "again": "Reintentar"
+    },
+    "working": {
+      "running": "Ya hay una importación en curso.",
+      "closeHint": "La importación sigue",
+      "options": "Opciones de la importación",
+      "grid_one": "{{done}} de {{count}} vídeo importado",
+      "grid_other": "{{done}} de {{count}} vídeos importados"
+    },
+    "stop": {
+      "action": "Detener la importación",
+      "title": "¿Detener esta importación?",
+      "body": "Los vídeos que ya están se conservan. El resto no se importa.",
+      "keep": "Seguir"
+    },
+    "ask": {
+      "dataTitle_one": "¿Descargar {{count}} vídeo con datos móviles?",
+      "dataTitle_other": "¿Descargar {{count}} vídeos con datos móviles?",
+      "dataBody": "Están en iCloud. Si esperas, llegarán cuando tengas wifi.",
+      "useData": "Usar datos móviles",
+      "wait": "Esperar al wifi",
+      "accessBody": "Da acceso a ellos en Fotos o déjalos fuera de esta importación.",
+      "roomTitle_one": "{{count}} vídeo ocupa espacio en este teléfono",
+      "roomTitle_other": "{{count}} vídeos ocupan espacio en este teléfono",
+      "room": "Boardsesh no puede abrirlos en Fotos, así que también se guardan en Boardsesh.",
+      "roomSize": "Boardsesh no puede abrirlos en Fotos, así que también se guardan en Boardsesh. Ocupan {{size}}.",
+      "importAnyway": "Importarlos"
+    },
+    "done": {
+      "saved_one": "{{count}} vídeo guardado",
+      "saved_other": "{{count}} vídeos guardados",
+      "none": "Ningún vídeo guardado",
+      "private": "Solo tú puedes verlos.",
+      "reading": "Cargando tus vídeos…",
+      "lowPower": "El modo de bajo consumo está activado. Veremos cómo acaban tus vídeos cuando lo desactives.",
+      "post_one": "Publicar {{count}} encadene",
+      "post_other": "Publicar {{count}} encadenes",
+      "postNote": "Un vídeo por bloque",
+      "log_one": "Registrar {{count}} encadene",
+      "log_other": "Registrar {{count}} encadenes",
+      "logNote_one": "Todavía no está en tu logbook",
+      "logNote_other": "Todavía no están en tu logbook",
+      "more_one": "Revisar {{count}} vídeo más",
+      "more_other": "Revisar {{count}} vídeos más",
+      "saveReady_one": "Guardar {{count}} vídeo que encaja con tu logbook",
+      "saveReady_other": "Guardar {{count}} vídeos que encajan con tu logbook",
+      "see": "Ver «Tus vídeos»",
+      "space_one": "{{count}} vídeo ocupa espacio en este teléfono",
+      "space_other": "{{count}} vídeos ocupan espacio en este teléfono",
+      "filed_one": "Colocado para ti ({{count}})",
+      "filed_other": "Colocados para ti ({{count}})",
+      "undoAll": "Deshacer todo",
+      "undoAsk_one": "¿Devolver {{count}} vídeo a «Necesita un vistazo»?",
+      "undoAsk_other": "¿Devolver {{count}} vídeos a «Necesita un vistazo»?",
+      "undoKeep": "Dejarlos como están",
+      "undoOne": "Deshacer {{name}}, {{time}}",
+      "undone_one": "{{count}} vídeo deshecho. Necesita un vistazo.",
+      "undone_other": "{{count}} vídeos deshechos. Necesitan un vistazo."
+    },
+    "refused": {
+      "title_one": "{{count}} vídeo se queda donde está",
+      "title_other": "{{count}} vídeos se quedan donde están",
+      "posted": "Ya está publicado. Borra antes la publicación.",
+      "posting": "Se está publicando o espera su turno para publicarse.",
+      "edited": "Lo cambiaste después de colocarlo.",
+      "deleted": "Se borró de «Tus vídeos».",
+      "stored": "Está en tu almacenamiento en la nube y no se pudo sacar.",
+      "notFiled": "Se colocó hace demasiado o ya se había deshecho.",
+      "failed": "Algo ha ido mal. Inténtalo de nuevo."
+    }
   }
 }

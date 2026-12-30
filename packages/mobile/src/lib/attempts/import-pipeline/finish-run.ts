@@ -10,6 +10,7 @@ import { writePreset } from './preset-write';
 import type { RunRecord } from './run-record';
 import { SendCheck } from './send-check';
 import { idsOf, unmatched, type PipelineQuestion } from './state';
+import { TurnCheck } from './turn-check';
 import { rejudge, relook } from './verdict';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
@@ -56,6 +57,30 @@ async function fetchFromCloud(
   await cloud.fetch(linked);
 }
 
+const onFound = (record: RunRecord, ports: PipelinePorts) => () => {
+  if (!record.isRetired) {
+    rejudge(record);
+    record.endIfDone();
+    // A video can be filed now, or another one in its place.
+    void catchUp(record, ports);
+  }
+};
+
+/** From here on no video is filed that can still turn out to have several tries. Not where the climber stopped the check. */
+function expectTurns(record: RunRecord, ports: PipelinePorts) {
+  const { check } = ports;
+  if (check?.turns) {
+    const { isInFront, subscribeFront } = ports;
+    const app = { isInFront, subscribeFront, isLowPower: check.isLowPower };
+    record.turns ??= new TurnCheck(record.archive, check.turns, app, onFound(record, ports));
+    if (record.hasStoppedCheck) {
+      record.turns.letGo();
+    } else {
+      record.turns.expect();
+    }
+  }
+}
+
 /** Hands the videos to the check of the endings, and waits for what an earlier one found. It never fails the match. */
 async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () => boolean): Promise<SendCheck | null> {
   if (!ports.check) {
@@ -66,14 +91,7 @@ async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () 
     hasStopped: record.hasStoppedCheck,
     onStopped: (hasStopped: boolean) => record.stoppedCheck(hasStopped),
   };
-  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, climber, () => {
-    if (!record.isRetired) {
-      rejudge(record);
-      record.endIfDone();
-      // A video can be filed now, or another one in its place.
-      void catchUp(record, ports);
-    }
-  }));
+  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, climber, onFound(record, ports)));
   if (!(await relook(record, isOurs))) {
     return null;
   }
@@ -138,6 +156,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
         return;
       }
       record.filings.tryAllAgain();
+      expectTurns(record, ports);
       if (!record.now.preset) {
         // Once more when the archive could not be read. After that `readOwed` gets to it.
         const prepare = () => prepareCheck(record, ports, isOurs);
@@ -181,13 +200,29 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (!isOurs()) {
       return;
     }
+    if (record.hasStoppedCheck) {
+      record.turns?.letGo();
+    }
     // Whatever waited for a reading that didn't come.
     await catchUp(record, ports);
     if (!isOurs()) {
       return;
     }
   }
+  // After the endings, because the system's card is only given right after a tap.
+  if (toSort.size && record.turns?.hasLeft() && !record.hasStoppedCheck) {
+    record.enter('checking');
+    await record.turns.follow();
+    if (!isOurs()) {
+      return;
+    }
+    await catchUp(record, ports);
+    if (!isOurs()) {
+      return;
+    }
+  }
   check?.letGo();
+  record.turns?.letGo();
   record.end();
   // An answer can have come while it matched.
   void catchUp(record, ports);

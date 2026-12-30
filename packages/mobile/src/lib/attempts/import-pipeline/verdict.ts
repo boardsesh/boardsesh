@@ -27,19 +27,23 @@ export function inReview(record: RunRecord, clips: readonly ReviewClip[]) {
 
 /** Null without a judge, or without anything read yet. `found`: what the check of the endings says beside the logbook. */
 function judgeNow(
-  { archive, judge, basis, pass }: RunRecord,
+  { archive, judge, basis, pass, turns }: RunRecord,
   found?: Pick<CheckContext, 'readScan' | 'playbackLengths'>,
 ): Judged | null {
   if (!judge || !basis) {
     return null;
   }
   const { clips, filed } = basis;
-  return judge.look(clips, { ...found, pass, filed, deletedTicks: bridgeFor(archive)?.deletedTicks ?? nothingDeleted });
+  const deletedTicks = bridgeFor(archive)?.deletedTicks ?? nothingDeleted;
+  return judge.look(clips, { ...found, turns: turns?.found, pass, filed, deletedTicks });
 }
 
 /** Works out again what is sure, at once and from what is on hand. Shows it together with what the check says. */
 export function rejudge(record: RunRecord) {
-  const { check, basis } = record;
+  const { check, basis, turns } = record;
+  if (turns && record.now.turns !== turns.found) {
+    record.show({ turns: turns.found });
+  }
   const judged = judgeNow(record, basis ? check?.found(basis.clips) : undefined);
   const mine = basis ? inReview(record, basis.clips) : [];
   if (check) {
@@ -73,6 +77,7 @@ export async function relook(record: RunRecord, isOurs: () => boolean): Promise<
   }
   record.basis = { clips, filed };
   record.filings.lookedUp(saved);
+  record.turns?.bring(inReview(record, clips));
   record.filings.settle(new Set(settled.flatMap(({ id, filedBy }) => (filedBy?.label === 'user' ? [] : [id]))));
   const { match } = judgeNow(record) ?? record.now;
   record.check?.bring(inReview(record, clips), match?.outcomes, record.filings.toCheck());

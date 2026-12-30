@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} vidéos importées"
     },
     "run": {
+      "stoppedNone": "Import arrêté. Aucune vidéo n’est arrivée.",
+      "stoppedAt_one": "Import arrêté. {{done}} vidéo sur {{count}} importée.",
+      "stoppedAt_other": "Import arrêté. {{done}} vidéos sur {{count}} importées.",
       "getting": "Récupération des vidéos",
       "bringing": "Importation des vidéos",
       "bringingCount": "{{done}} sur {{total}} importées",
@@ -1393,5 +1396,117 @@
     "unavailable": "Cette vidéo n’est pas disponible",
     "findClimb": "Trouver un bloc",
     "openClimb": "Ouvrir le bloc"
+  },
+  "check": {
+    "whichClimb": {
+      "previous": "Même bloc que la vidéo d’avant",
+      "question_one": "C’est quel bloc ?",
+      "question_other": "Quel bloc voit-on dans ces {{count}} vidéos ?",
+      "other": "Choisir un autre bloc"
+    },
+    "splitVideo": {
+      "question_one": "Cette vidéo contient {{count}} essai. La diviser ?",
+      "question_other": "Cette vidéo contient {{count}} essais. La diviser ?",
+      "split": "Diviser",
+      "keep": "Garder une seule vidéo"
+    },
+    "sendOrAttempt": {
+      "question": "Tu l’as enchaîné ?"
+    },
+    "source": {
+      "log": "D’après ton carnet",
+      "scan": "Ça ressemble à une croix",
+      "model": "Notre meilleure hypothèse",
+      "wall": "Allumé sur le mur"
+    },
+    "position": "{{index}} sur {{total}}",
+    "filed_one": "{{count}} classée pour toi",
+    "filed_other": "{{count}} classées pour toi",
+    "needLook_one": "{{count}} à regarder",
+    "needLook_other": "{{count}} à regarder",
+    "gone": {
+      "question": "Cette vidéo n’est plus sur ce téléphone.",
+      "remove": "La retirer de cette liste"
+    },
+    "showVideo": "Afficher la vidéo {{index}} sur {{total}}",
+    "reading": "Lecture de ton carnet…"
+  },
+  "wizard": {
+    "pick": {
+      "lead": "Choisis les vidéos de ta séance. On place chacune sur le bloc que tu as noté.",
+      "private": "Tes vidéos restent dans Photos. Toi seul·e les vois tant que tu n’en publies pas.",
+      "accessOff": "Boardsesh ne peut pas ouvrir Photos, donc les vidéos que tu choisis prennent aussi de la place sur ce téléphone. Toi seul·e les vois tant que tu n’en publies pas.",
+      "start": "Choisir des vidéos",
+      "tooMany": "Android limite le nombre de vidéos que Boardsesh peut garder. Retires-en d’abord de « Tes vidéos ».",
+      "again": "Réessayer"
+    },
+    "working": {
+      "running": "Un import est déjà en cours.",
+      "closeHint": "L’import continue",
+      "options": "Options de l’import",
+      "grid_one": "{{done}} vidéo sur {{count}} importée",
+      "grid_other": "{{done}} vidéos sur {{count}} importées"
+    },
+    "stop": {
+      "action": "Arrêter l’import",
+      "title": "Arrêter cet import ?",
+      "body": "Les vidéos déjà importées sont gardées. Les autres ne sont pas importées.",
+      "keep": "Continuer"
+    },
+    "ask": {
+      "dataTitle_one": "Télécharger {{count}} vidéo avec les données mobiles ?",
+      "dataTitle_other": "Télécharger {{count}} vidéos avec les données mobiles ?",
+      "dataBody": "Elles sont sur iCloud. Si tu attends, elles arriveront dès que tu auras le Wi-Fi.",
+      "useData": "Utiliser les données mobiles",
+      "wait": "Attendre le Wi-Fi",
+      "accessBody": "Donne-leur accès dans Photos, ou laisse-les hors de cet import.",
+      "roomTitle_one": "{{count}} vidéo prend de la place sur ce téléphone",
+      "roomTitle_other": "{{count}} vidéos prennent de la place sur ce téléphone",
+      "room": "Boardsesh ne peut pas les ouvrir dans Photos, donc elles sont aussi gardées dans Boardsesh.",
+      "roomSize": "Boardsesh ne peut pas les ouvrir dans Photos, donc elles sont aussi gardées dans Boardsesh. Cela prend {{size}}.",
+      "importAnyway": "Les importer"
+    },
+    "done": {
+      "saved_one": "{{count}} vidéo enregistrée",
+      "saved_other": "{{count}} vidéos enregistrées",
+      "none": "Aucune vidéo enregistrée",
+      "private": "Visibles seulement par toi.",
+      "reading": "Chargement de tes vidéos…",
+      "lowPower": "Le mode économie d’énergie est activé. On regardera la fin de tes vidéos quand il sera désactivé.",
+      "post_one": "Publier {{count}} croix",
+      "post_other": "Publier {{count}} croix",
+      "postNote": "Une vidéo par bloc",
+      "log_one": "Noter {{count}} croix",
+      "log_other": "Noter {{count}} croix",
+      "logNote_one": "Pas encore dans ton carnet",
+      "logNote_other": "Pas encore dans ton carnet",
+      "more_one": "Vérifier encore {{count}} vidéo",
+      "more_other": "Vérifier encore {{count}} vidéos",
+      "saveReady_one": "Enregistrer {{count}} vidéo qui correspond à ton carnet",
+      "saveReady_other": "Enregistrer {{count}} vidéos qui correspondent à ton carnet",
+      "see": "Voir « Tes vidéos »",
+      "space_one": "{{count}} vidéo prend de la place sur ce téléphone",
+      "space_other": "{{count}} vidéos prennent de la place sur ce téléphone",
+      "filed_one": "Classée pour toi ({{count}})",
+      "filed_other": "Classées pour toi ({{count}})",
+      "undoAll": "Tout annuler",
+      "undoAsk_one": "Remettre {{count}} vidéo dans « À regarder » ?",
+      "undoAsk_other": "Remettre {{count}} vidéos dans « À regarder » ?",
+      "undoKeep": "Les laisser classées",
+      "undoOne": "Annuler {{name}}, {{time}}",
+      "undone_one": "{{count}} vidéo retirée. Elle est à regarder.",
+      "undone_other": "{{count}} vidéos retirées. Elles sont à regarder."
+    },
+    "refused": {
+      "title_one": "{{count}} vidéo reste où elle est",
+      "title_other": "{{count}} vidéos restent où elles sont",
+      "posted": "Déjà publiée. Supprime d’abord la publication.",
+      "posting": "Publication en cours ou en attente.",
+      "edited": "Tu l’as modifiée après son classement.",
+      "deleted": "Supprimée de « Tes vidéos ».",
+      "stored": "Elle est dans ton stockage cloud et n’a pas pu en être retirée.",
+      "notFiled": "Son classement est trop ancien ou déjà annulé.",
+      "failed": "Un problème est survenu. Réessaie."
+    }
   }
 }

@@ -2,8 +2,8 @@ import * as Notifications from 'expo-notifications';
 import { sprayImportRoute } from '../lib/spray/spray-import-progress';
 import { isWallDisplayOpen } from '../lib/wall-display-presence';
 import type { ImportStep } from '../components/attempts/open-review';
-import { endedTaskTapOf } from './ended-task-tap';
 import { importNoticeStep } from './import-done-notice';
+import { endedTaskTapOf } from './ended-task-tap';
 import { videoCommentPushOf, type VideoCommentPush } from './video-comment-push';
 
 type RouterLike = { push: (href: never) => void; dismissTo?: (href: never) => void };

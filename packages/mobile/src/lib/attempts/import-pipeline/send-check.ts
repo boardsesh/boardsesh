@@ -6,6 +6,7 @@ import type { ReviewClip } from '../review';
 import type { Attempt } from '../types';
 import type { LabelledClip } from './filings';
 import type { ImportCheck, PhaseCount, VideoCheck } from './state';
+import type { TurnPorts } from './turn-check';
 
 /** How long a phone that is too hot, or whose Vision stopped, is left alone before the next try. */
 export const checkAgainMs = 60_000;
@@ -27,6 +28,8 @@ export type CheckPorts = {
     | 'putLast'
     | 'onImportGoesOn'
   >;
+  /** Left out where it can't look for several tries in one video. */
+  turns?: TurnPorts;
   isLowPower: () => Promise<boolean>;
   subscribeLowPower: (listener: () => void) => () => void;
   /** The app went to the background, or the phone was locked. */

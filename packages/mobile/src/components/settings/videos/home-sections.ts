@@ -3,6 +3,7 @@ import type { MoreFormModel, MoreRow, MoreSection } from '../../MoreForm.types';
 import type { SettingsTranslate } from '../root/settings-pages';
 import { personalWords, type PersonalTrouble } from './personal-status';
 import { buildNoticesSection, type NoticesState } from './notices-section';
+import { toSortWords } from './to-sort-words';
 import { buildWatchingSection, type WatchingState } from './watching-section';
 
 export type VideosHomeState = {
@@ -36,7 +37,7 @@ export function buildVideosHome(t: SettingsTranslate, state: VideosHomeState): M
       key: 'library',
       label: t('video:yours.title'),
       value: library.count === null ? undefined : String(library.count),
-      subtitle: library.toSort > 0 ? t('video:yours.toSort', { count: library.toSort }) : undefined,
+      subtitle: library.toSort > 0 ? toSortWords(t, library.toSort) : undefined,
       onPress: library.onOpen,
     });
   }

@@ -1,4 +1,5 @@
 import type { Archive } from '../archive';
+import { notifyArchive } from '../changes';
 import { newPass } from '../check-questions/queue';
 import type { CheckPass } from '../check-questions/types';
 import { weakest } from '../filed-by';
@@ -11,6 +12,7 @@ import type { Filings, SureVideo } from './filings';
 import type { Judge, Judged } from './judge';
 import { RunFilings } from './run-filings';
 import type { SendCheck } from './send-check';
+import type { TurnCheck } from './turn-check';
 import { RunJournal, type StoredRun } from './journal';
 import { several, video, videosOf } from './picked-videos-of';
 import { PresetOnLanding } from './preset-write';
@@ -59,6 +61,7 @@ export class RunRecord {
   held: HeldCopies | null = null;
   cloud: CloudWatch | null = null;
   check: SendCheck | null = null;
+  turns: TurnCheck | null = null;
   private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
@@ -389,7 +392,9 @@ export class RunRecord {
   heardOfFiled({ speaksAgainst, isDoneWith }: Pick<SendCheck, 'speaksAgainst' | 'isDoneWith'>) {
     const doubted = this.filings.doubt(speaksAgainst);
     if (doubted.length) {
-      void this.journal.mark(this.run.id, 'isDoubted', doubted);
+      // Once it is written: with no run on screen, that is where Done hears of it.
+      const written = this.journal.mark(this.run.id, 'isDoubted', doubted);
+      void written.then(() => this.filings.isNews(doubted) && notifyArchive());
       this.show({ filing: this.countFilings() });
     }
     const checked = this.filings.checked(isDoneWith);
@@ -406,11 +411,12 @@ export class RunRecord {
     const sure = new Set([...this.filings.filedIds(), ...fit]);
     const needLook = new Set(mine.flatMap(({ id }) => (sure.has(id) ? [] : [id])));
     const match = { ...judged.match, context: judged.context, isLogbookKnown: true, sure, needLook };
-    return { match, filing: this.countFilings(fit.filter((id) => this.check?.holds(id)).length) };
+    return { match, filing: this.countFilings(fit.filter((id) => this.isHeld(id)).length) };
   }
+  private isHeld = (id: string) => !!this.check?.holds(id) || !!this.turns?.holds(id);
   /** Sure by now, in review, and nobody still has to read it. */
   canFile(id: string) {
-    return !!this.judge && !this.isFiled(id) && !!this.run.match?.sure.has(id) && !this.check?.holds(id);
+    return !!this.judge && !this.isFiled(id) && !!this.run.match?.sure.has(id) && !this.isHeld(id);
   }
   toFile() {
     return [...(this.run.match?.sure ?? [])].filter((id) => this.canFile(id));
@@ -471,6 +477,7 @@ export class RunRecord {
     this.leaveCopies = null;
     this.cloud?.close();
     this.check?.close();
+    this.turns?.close();
     this.letGo();
   }
 }

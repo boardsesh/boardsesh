@@ -27,7 +27,12 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache' }, availableDiskSpace: 1e10 } }));
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({
-  importPipeline: { snapshot: () => app.run, subscribe: listenTo(app.hears.run), ...pipeline },
+  importPipeline: {
+    snapshot: () => app.run,
+    subscribe: listenTo(app.hears.run),
+    phases: ['linking', 'copying', 'fetching-cloud', 'matching', 'checking'],
+    ...pipeline,
+  },
 }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({
   endingScan: { state: () => ({ run: { id: '7', status: 'running' } }), subscribe: () => () => {} },

@@ -55,6 +55,10 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   // watching the wall, dozens of times a category, so both stay under the
   // thumb. Close and Next climb stay in the top bar.
   'src/components/comp-console/JudgePadView.tsx',
+  // Checking imported videos (#9565): "Did you send it?" is Attempt or Send and
+  // "Split it?" is two answers, video after video, so they stay under the thumb
+  // (owner decision). Close and Skip are in the top bar.
+  'src/components/import-wizard/CheckView.tsx',
   // Lining up two videos: a climber lines up one move after the other with a
   // thumb on the filmstrips right above, so the button stays there too. Close
   // and Done stay in the top bar (owner-approved redesign).

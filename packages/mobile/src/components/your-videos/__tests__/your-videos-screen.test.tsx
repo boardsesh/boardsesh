@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archive, choice, fakeArchive, has, open, press, putAway, startPhone } from './your-videos-harness';
 
@@ -305,6 +305,22 @@ describe('where they came from', () => {
     everything();
     press('3 to sort');
     expect(phone.review).toHaveBeenCalledWith(archive, 'resume', 'library');
+  });
+
+  it('has the way to what the last import filed for as long as Undo works', async () => {
+    Object.assign(phone, { isWizardOn: true, filed: [{ id: 'late' }, { id: 'early' }] });
+    everything();
+    fireEvent.click(await screen.findByText('wizard.done.filed 2'));
+    expect(phone.review).toHaveBeenCalledWith(archive, 'resume', 'library', undefined, undefined, 'done');
+    cleanup();
+    open();
+    await act(async () => {});
+    expect(has('wizard.done.filed 2')).toBe(false);
+    cleanup();
+    phone.filed = [];
+    everything();
+    await act(async () => {});
+    expect(screen.queryByText(/wizard.done.filed/)).toBeNull();
   });
 
   it('puts an import on the climb, or lets them sort it when there is none', () => {

@@ -178,6 +178,26 @@ it('brings no videos of a run that is over', async () => {
   expect(world.scan().importView().targets).toEqual([]);
 });
 
+it('says after a restart why nothing is read, when the import was done and has no run', async () => {
+  const world = await anIPhone();
+  world.app.ticks = [tick()];
+  await world.setLowPower(true);
+  await world.bringIn(2);
+  expect(world.run()?.phase).toBe('ready');
+  world.relaunch();
+  expect(world.pipeline.checkHold()).toBeNull();
+  const heard = vi.fn();
+  world.pipeline.subscribe(heard);
+  await world.pipeline.resume();
+  await settle();
+  expect(world.run()).toBeNull();
+  expect(world.pipeline.checkHold()).toBe('low-power');
+  expect(heard).toHaveBeenCalled();
+  await world.setLowPower(false);
+  expect(reads).toHaveLength(1);
+  expect(world.pipeline.checkHold()).toBeNull();
+});
+
 describe('the card of iOS', () => {
   it('is not asked for when the pick was too long ago', async () => {
     const world = await anIPhone();

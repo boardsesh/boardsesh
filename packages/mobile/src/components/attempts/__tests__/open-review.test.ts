@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
-import { clearIntent, openReview, reviewIntent, showReview } from '../open-review';
+import { clearIntent, holdWizard, openReview, reviewIntent, showReview } from '../open-review';
 
 const push = vi.hoisted(() => vi.fn());
 const dismissTo = vi.hoisted(() => vi.fn());
@@ -34,4 +34,22 @@ it('takes the step of an import along, to a new review and to one that is open',
     ['/review-videos'],
   ]);
   expect(reviewIntent()).toBeNull();
+});
+
+it("goes back to the import's screens for as long as they are open", () => {
+  const archive = { current: () => true } as unknown as Archive;
+  dismissTo.mockClear();
+  const leave = holdWizard();
+  showReview(archive, false, 'check');
+  expect(dismissTo).toHaveBeenCalledWith({ pathname: '/review-videos', params: { step: 'check' } });
+  expect(reviewIntent()).toBeNull();
+  leave();
+  leave();
+  const again = holdWizard();
+  showReview(archive, false);
+  expect(dismissTo).toHaveBeenCalledTimes(2);
+  again();
+  showReview(archive, false);
+  expect(reviewIntent()).toMatchObject({ mode: 'resume' });
+  clearIntent(reviewIntent());
 });

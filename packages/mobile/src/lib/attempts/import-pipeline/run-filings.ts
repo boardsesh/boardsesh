@@ -12,6 +12,9 @@ export class RunFilings {
   /** Sure, and could not be filed. Not tried again for as long as they stay the same. */
   private readonly unfit = new Map<string, ReviewClip>();
 
+  /** Doubted at any time since this run was taken up. */
+  private readonly told = new Set<string>();
+
   constructor(private all: Filings = new Map()) {
     this.settledBefore = new Set([...all].flatMap(([id, { isChecked }]) => (isChecked ? [id] : [])));
   }
@@ -88,6 +91,12 @@ export class RunFilings {
       }
     }
     return fresh;
+  }
+  /** Whether one of these was never doubted before. Once for each, so that telling of it can't go round in circles. */
+  isNews(doubted: readonly string[]) {
+    const fresh = doubted.filter((id) => !this.told.has(id));
+    fresh.forEach((id) => this.told.add(id));
+    return fresh.length > 0;
   }
   /** `open`: without an answer of the climber since. */
   settle(open: ReadonlySet<string>) {

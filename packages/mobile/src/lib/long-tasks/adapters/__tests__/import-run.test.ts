@@ -62,6 +62,7 @@ const leave = () => {
 function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
   const scan = fakeScan(OWNER);
   const open = vi.fn();
+  const resumeCheck = vi.fn();
   let faked: ImportRun | null = null;
   const fakes = new Set<() => void>();
   const theirs = { owner: OWNER as string | null };
@@ -101,6 +102,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
     actions: {
       stop: world.pipeline.stop,
       retry: () => void world.pipeline.resume(),
+      resumeCheck,
       open: ({ state }) => open(importStep(state)),
     },
     now: Date.now,
@@ -157,6 +159,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
     tasks,
     scan,
     open,
+    resumeCheck,
     queue,
     only,
     names: () => tasks.actionNames(only().id),
@@ -382,6 +385,16 @@ describe('what the row can do', () => {
       title: { key: 'bulk.run.onClimbs', params: { count: 2 } },
     });
     expect(names()).toBe('clear,open');
+  });
+
+  it('goes on with a check that the climber paused', async () => {
+    const { only, names, act, fake, resumeCheck } = connect(await aPhone());
+    const run = checkingRun(1, 3);
+    fake({ ...run, check: { hold: 'paused', videos: new Map(), hints: new Map(), withdrawn: new Set() } });
+    expect(only().state).toEqual({ is: 'paused', by: 'user' });
+    expect(names()).toBe('stop,resume,open');
+    act().resume?.();
+    expect(resumeCheck).toHaveBeenCalledOnce();
   });
 
   it('waits while its copies need the app to come back', async () => {

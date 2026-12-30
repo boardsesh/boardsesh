@@ -19,12 +19,12 @@ export const minute = 60_000;
 export const filmed = Date.parse('2026-06-01T18:00:00Z');
 
 /** What is in a copied file. The tests answer `lookAtVideo` from it. */
-type FileContent = 'empty' | { filmedMs: number };
+type FileContent = 'empty' | { filmedMs: number; seconds?: number };
 const contents = new Map<string, FileContent>();
 export async function lookAtFile(uri: string) {
   const content = contents.get(uri);
   return typeof content === 'object'
-    ? { video: { width: 720, height: 1280, seconds: 11 }, filmedMs: content.filmedMs }
+    ? { video: { width: 720, height: 1280, seconds: content.seconds ?? 11 }, filmedMs: content.filmedMs }
     : 'empty';
 }
 

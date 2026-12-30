@@ -14,13 +14,22 @@ import { validateLoginFields, type LoginErrors } from './validate-fields';
 type ChangeEmailProps = {
   email: string;
   bearer?: string;
+  unverified?: boolean;
   pendingEmail?: string;
   onSent: (newEmail: string) => void;
   onCancel: () => void;
   onUnavailable: (status: 'disabled' | 'unavailable') => void;
 };
 
-export function ChangeEmailForm({ email, bearer, pendingEmail, onSent, onCancel, onUnavailable }: ChangeEmailProps) {
+export function ChangeEmailForm({
+  email,
+  bearer,
+  unverified,
+  pendingEmail,
+  onSent,
+  onCancel,
+  onUnavailable,
+}: ChangeEmailProps) {
   const { t, i18n } = useTranslation('auth');
   const formId = useId();
   const [newEmail, setNewEmail] = useState(pendingEmail ?? '');
@@ -80,7 +89,7 @@ export function ChangeEmailForm({ email, bearer, pendingEmail, onSent, onCancel,
     <FormShell id={formId} error={failure} onSubmit={submit}>
       {bearer && (
         <Typography variant="body2" color="text.secondary">
-          {t('accountEmail.keepCurrent')} {t('accountEmail.notify')}
+          {t('accountEmail.keepCurrent')} {!unverified && t('accountEmail.notify')}
         </Typography>
       )}
       <FormField label={t('accountEmail.newEmail')} error={errors.email}>
