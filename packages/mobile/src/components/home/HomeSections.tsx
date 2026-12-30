@@ -7,6 +7,7 @@ import { HomeClimbLaterSection } from './HomeClimbLaterSection';
 import { HomeCrewRingsSection } from './HomeCrewRingsSection';
 import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
+import { HomeProjectBetaSection } from './HomeProjectBetaSection';
 import { HomeProjectsSection } from './HomeProjectsSection';
 import { HomeSessionSection } from './HomeSessionSection';
 import { HomeWeekSection } from './HomeWeekSection';
@@ -55,8 +56,9 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
       case 'jumpBackIn':
         return cardsReady ? <JumpBackInSection key={sectionId} crewIsAsked={sectionIds.includes('rings')} /> : null;
-      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'projectBeta':
+        return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
+      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'boardWeek':
       case 'gym':
         return null;

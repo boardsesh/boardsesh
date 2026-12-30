@@ -68,6 +68,14 @@
           "seeAll": "Tout voir",
           "unknownClimb": "Bloc inconnu"
         },
+        "projectBeta": {
+          "title": "Nouvelle beta pour tes projets",
+          "triesOver": "{{tries}} en {{sessions}}",
+          "newVideos_one": "{{count}} nouvelle vidéo",
+          "newVideos_other": "{{count}} nouvelles vidéos",
+          "watch": "Regarder",
+          "watchClimb": "Regarder la nouvelle beta de {{climb}}"
+        },
         "climbLater": {
           "seeAll": "Tout voir",
           "seeAllCount_one": "Voir {{count}} bloc",
@@ -104,7 +112,11 @@
         },
         "beta": {
           "title": "Beta récente",
-          "titleBoard": "Beta récente sur cette board",
+          "titleNamed": "Beta récente sur ta {{board}}",
+          "likes_one": "{{count}} j'aime",
+          "likes_other": "{{count}} j'aime",
+          "replies_one": "{{count}} réponse",
+          "replies_other": "{{count}} réponses",
           "empty": "Aucune vidéo beta pour le moment",
           "error": "Impossible de charger les vidéos beta.",
           "offline": "Pas de réseau. La beta récente réapparaîtra quand tu seras de nouveau en ligne.",

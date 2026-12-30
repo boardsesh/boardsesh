@@ -10,10 +10,10 @@ export const NO_PROJECTS: readonly ClimbProject<ActivityTick>[] = [];
 /** Two sections ask about the same logbook, so its projects are worked out once. */
 const projectsByTicks = new WeakMap<readonly ActivityTick[], readonly ClimbProject<ActivityTick>[]>();
 
-function shownProjectsOf(ticks: readonly ActivityTick[]): readonly ClimbProject<ActivityTick>[] {
+function projectsOf(ticks: readonly ActivityTick[]): readonly ClimbProject<ActivityTick>[] {
   let projects = projectsByTicks.get(ticks);
   if (!projects) {
-    projects = deriveProjects(ticks).slice(0, SHELF_ROWS);
+    projects = deriveProjects(ticks);
     projectsByTicks.set(ticks, projects);
   }
   return projects;
@@ -26,14 +26,19 @@ function shownProjectsOf(ticks: readonly ActivityTick[]): readonly ClimbProject<
  * phone's logbook cannot answer.
  */
 export function useShownProjects(enabled: boolean): readonly ClimbProject<ActivityTick>[] | undefined {
+  return useLatestProjects(enabled, SHELF_ROWS);
+}
+
+/** The same, for a section that starts from more of them than Back to your projects shows. */
+export function useLatestProjects(enabled: boolean, atMost: number): readonly ClimbProject<ActivityTick>[] | undefined {
   const { ticks, isLoading } = useActivityTicksRead(enabled);
   return useMemo(() => {
     if (!enabled) {
       return NO_PROJECTS;
     }
     if (ticks) {
-      return shownProjectsOf(ticks);
+      return projectsOf(ticks).slice(0, atMost);
     }
     return isLoading ? undefined : NO_PROJECTS;
-  }, [enabled, ticks, isLoading]);
+  }, [enabled, atMost, ticks, isLoading]);
 }

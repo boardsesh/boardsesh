@@ -175,6 +175,7 @@ describe('HomeCustomizeSheet', () => {
     renderSheet();
     expect(switchLabels()).toEqual([
       `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
       `${SECTION_KEY}.projects`,
@@ -200,16 +201,16 @@ describe('HomeCustomizeSheet', () => {
     const arrow = (testId: string) => screen.getByTestId(testId) as HTMLButtonElement;
     expect(screen.getByTestId('section-layout-always-jumpBackIn').textContent).toContain(`${SECTION_KEY}.jumpBackIn`);
     expect(arrow('section-layout-move-down-jumpBackIn').disabled).toBe(true);
-    expect(arrow('section-layout-move-up-beta').disabled).toBe(true);
+    expect(arrow('section-layout-move-up-projectBeta').disabled).toBe(true);
     act(() => {
       fireEvent.click(arrow('section-layout-move-up-jumpBackIn'));
     });
     expect(homeSectionsStore.getLayout().order.slice(0, 2)).toEqual(['jumpBackIn', 'rings']);
     expect(arrow('section-layout-move-down-jumpBackIn').disabled).toBe(false);
-    expect(arrow('section-layout-move-up-beta').disabled).toBe(false);
+    expect(arrow('section-layout-move-up-projectBeta').disabled).toBe(false);
   });
 
-  it('Focused keeps your week and the feed, and hides the rest', () => {
+  it('Focused keeps new beta for your projects, your week and the feed, and hides the rest', () => {
     renderSheet();
     act(() => {
       fireEvent.click(screen.getByTestId('home-customize-focused'));
@@ -217,6 +218,7 @@ describe('HomeCustomizeSheet', () => {
     expect(isFocusedHomeLayout(homeSectionsStore.getLayout())).toBe(true);
     const on = screen.getAllByRole('switch').filter((element) => (element as HTMLInputElement).checked);
     expect(on.map((element) => element.getAttribute('aria-label'))).toEqual([
+      `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.week`,
       `${SECTION_KEY}.feed`,
     ]);
@@ -240,7 +242,7 @@ describe('HomeCustomizeSheet', () => {
       fireEvent.click(screen.getByTestId('section-layout-move-up-projects'));
     });
     // Past the week on your board and your gym, which have no row yet.
-    expect(switchLabels().slice(2, 4)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.week`]);
+    expect(switchLabels().slice(3, 5)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.week`]);
     expect(analytics.trackSettingChanged.mock.calls).toEqual([['homeScreen', 'moveUp', 'projects']]);
   });
 
@@ -260,7 +262,7 @@ describe('HomeCustomizeSheet', () => {
 
   it('refuses a move that cannot happen, without reporting it', () => {
     const { result } = renderHook(() => useHomeSectionControls());
-    expect([result.current.onMove('session', 1), result.current.onMove('beta', -1)]).toEqual([false, false]);
+    expect([result.current.onMove('session', 1), result.current.onMove('projectBeta', -1)]).toEqual([false, false]);
     expect(analytics.trackSettingChanged).not.toHaveBeenCalled();
   });
 

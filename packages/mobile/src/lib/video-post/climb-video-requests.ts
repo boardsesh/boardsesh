@@ -7,6 +7,7 @@ import {
   GET_CLIMB_VIDEO,
   GET_CLIMB_VIDEO_ACCESS,
   GET_CLIMB_VIDEO_BOARDS,
+  GET_CLIMB_VIDEO_COUNTS,
   GET_CLIMB_VIDEO_FEED,
   GET_CLIMB_VIDEO_PLAYBACK,
   GET_CLIMB_VIDEO_PLAYBACKS,
@@ -19,6 +20,7 @@ import {
   type ClimbVideo as SchemaClimbVideo,
   type ClimbVideoAccess as SchemaClimbVideoAccess,
   type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
+  type ClimbVideoCount as SchemaClimbVideoCount,
   type ClimbVideoFeed as SchemaClimbVideoFeed,
   type ClimbVideoPlayback as SchemaClimbVideoPlayback,
   type ClimbVideoUpload as SchemaClimbVideoUpload,
@@ -67,6 +69,13 @@ export type ClimbVideoAccess = ServerAnswer<SchemaClimbVideoAccess>;
 export type ClimbVideoFeed = ServerAnswer<SchemaClimbVideoFeed>;
 /** One climber they follow who posted lately. `videos` has five at most, and the unwatched ones go first for a place. */
 export type CrewVideoRing = ServerAnswer<Omit<SchemaCrewVideoRing, 'videos'>> & { videos: readonly ClimbVideo[] };
+/** What is new on one climb. `climbUuid` is the one that was asked for, and a merged climb's videos can have another. */
+export type ClimbVideoCount = Pick<
+  ServerAnswer<SchemaClimbVideoCount>,
+  'boardName' | 'climbUuid' | 'count' | 'unwatchedCount' | 'newSinceCount'
+> & { videos: readonly ClimbVideo[] };
+/** `since` with a time zone, or the server refuses the question. */
+export type ClimbToCount = { boardName: string; climbUuid: string; since?: string };
 /** The board that a feed is for. A cursor only works for the same one. */
 export type VideoFeedBoard = { boardName: string; layoutId: number; angle: number };
 
@@ -178,6 +187,16 @@ export async function crewVideoRings(): Promise<readonly CrewVideoRing[]> {
   const answer = await askForVideos<{ crewVideoRings: readonly CrewVideoRing[] }>(GET_CREW_VIDEO_RINGS, {});
   hear(answer.crewVideoRings.flatMap(({ videos }) => videos));
   return answer.crewVideoRings;
+}
+
+/** How many videos by others there are on each of these climbs, with the 3 newest. In the same order, 20 climbs at most. */
+export async function climbVideoCounts(climbs: readonly ClimbToCount[]): Promise<readonly ClimbVideoCount[]> {
+  const hear = listening();
+  const answer = await askForVideos<{ climbVideoCounts: readonly ClimbVideoCount[] }>(GET_CLIMB_VIDEO_COUNTS, {
+    climbs,
+  });
+  hear(answer.climbVideoCounts.flatMap(({ videos }) => videos));
+  return answer.climbVideoCounts;
 }
 
 /** Every reason why this one can't be watched gives the same error. */

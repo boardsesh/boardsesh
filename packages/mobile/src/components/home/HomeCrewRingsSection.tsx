@@ -69,7 +69,12 @@ export const HomeCrewRingsSection = memo(function HomeCrewRingsSection() {
         markCrewRingOpened(viewerId, userId, ring.latestPostedAt);
       }
       noteOpened();
-      openVideo({ video, list: { videos: ring.videos, from: { kind: 'climber', userId } }, leaveClimb });
+      openVideo({
+        video,
+        list: { videos: ring.videos, from: { kind: 'climber', userId } },
+        leaveClimb,
+        source: 'crew_ring',
+      });
     },
     [viewerId, openLiveSession, noteOpened],
   );

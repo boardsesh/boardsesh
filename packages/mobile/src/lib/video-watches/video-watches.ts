@@ -24,10 +24,10 @@ function quietly<Answer>(use: () => Answer): Answer | null {
   }
 }
 
-const sentListeners = new Set<() => void>();
-
-/** Calls each time the server took some looks, so what it says about "watched" has changed. Returns the way to stop. */
-export function onWatchesSent(listener: () => void): () => void {
+type SentListener = (videoIds: readonly string[]) => void;
+const sentListeners = new Set<SentListener>();
+/** Calls with the videos of each batch of looks that the server took. Returns the way to stop. */
+export function onWatchesSent(listener: SentListener): () => void {
   sentListeners.add(listener);
   return () => {
     sentListeners.delete(listener);
@@ -42,7 +42,8 @@ export const videoWatches = new WatchQueue({
   },
   send: async (looks, sentAt, signal) => {
     await sendLooks(looks, sentAt, signal);
-    sentListeners.forEach((listener) => listener());
+    const videoIds = looks.map(({ id }) => id);
+    sentListeners.forEach((listener) => listener(videoIds));
   },
   now: nowMs,
   generation: captureAuthCredentialGeneration,

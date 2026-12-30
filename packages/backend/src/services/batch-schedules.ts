@@ -3,7 +3,9 @@
  *
  * - **On by default, with a kill switch.** Every family runs. `BATCH_FAMILIES_DISABLED`
  *   is a comma list of family names to turn off, or `all`; an unknown name
- *   removes every family schedule and throws instead of guessing.
+ *   removes every family schedule and throws instead of guessing. A family with
+ *   a `scheduleSwitch` is the exception: its schedules also need that variable
+ *   to be `on`.
  * - **One trigger queue.** Each family schedule is a pg-boss schedule on
  *   `background-schedule` keyed `<family>/<key>`, carrying `{ family, key }`.
  *   Disabling a family removes its schedules on the next boot.
@@ -43,6 +45,21 @@ export function enabledBatchFamilies(
   }
   const disabled = new Set(names);
   return BACKGROUND_JOB_FAMILIES.filter((family) => !disabled.has(family));
+}
+
+/** Whether a family's own switch, if it has one, lets its schedules run. Anything but `on` is off. */
+export function scheduleSwitchedOn(
+  { name, scheduleSwitch }: Pick<BackgroundJobFamilyModule, 'name' | 'scheduleSwitch'>,
+  environment: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (!scheduleSwitch) {
+    return true;
+  }
+  const value = environment[scheduleSwitch]?.trim() ?? '';
+  if (value !== '' && value !== 'on' && value !== 'off') {
+    logger.warn(`[batch-schedules] ${scheduleSwitch} is neither on nor off; ${name} stays unscheduled`);
+  }
+  return value === 'on';
 }
 
 let requestPathFamilies: { raw: string | undefined; families: ReadonlySet<BackgroundJobFamily> } | null = null;
@@ -191,8 +208,12 @@ export async function startBatchSchedules(
   try {
     enabledFamilies = new Set<string>(enabledBatchFamilies(environment));
     for (const family of allFamilies()) {
-      if (enabledFamilies.has(family.name)) {
-        assertScheduleRoles(family);
+      if (!enabledFamilies.has(family.name)) {
+        continue;
+      }
+      assertScheduleRoles(family);
+      if (!scheduleSwitchedOn(family, environment)) {
+        enabledFamilies.delete(family.name);
       }
     }
   } catch (error) {

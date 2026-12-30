@@ -102,13 +102,16 @@ const BoardseshBetaCard: React.FC<BoardseshBetaCardProps> = ({
           rel={opensClimb ? undefined : 'noopener noreferrer'}
           className={styles.bodyLink}
           aria-label={opensClimb ? t('betaVideos.openClimb', { climb: climbLabel }) : ariaLabel}
-          onClick={() =>
-            track(opensClimb ? 'Beta Video Climb Clicked' : 'Beta Video Link Clicked', {
-              platform: analyticsPlatform,
-              climbUuid: link.climb_uuid,
-              source,
-              ...(link.foreign_username ? { foreignUsername: link.foreign_username } : {}),
-            })
+          onClick={
+            opensClimb
+              ? undefined
+              : () =>
+                  track('Beta Video Link Clicked', {
+                    platform: analyticsPlatform,
+                    climbUuid: link.climb_uuid,
+                    source,
+                    ...(link.foreign_username ? { foreignUsername: link.foreign_username } : {}),
+                  })
           }
         >
           <img
@@ -145,13 +148,6 @@ const BoardseshBetaCard: React.FC<BoardseshBetaCardProps> = ({
               prefetch={false}
               className={styles.climbChip}
               aria-label={`View climb ${climbLabel}`}
-              onClick={() =>
-                track('Beta Video Climb Clicked', {
-                  platform: analyticsPlatform,
-                  climbUuid: link.climb_uuid,
-                  source,
-                })
-              }
             >
               {climbLabel}
             </LocaleLink>

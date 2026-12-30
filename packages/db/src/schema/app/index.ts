@@ -91,3 +91,4 @@ export * from './beta-link-reports';
 export * from './comment-reports';
 export * from './referrals';
 export * from './contribution-points';
+export * from './climb-trending';

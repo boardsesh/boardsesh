@@ -426,6 +426,7 @@ describe('a tap', () => {
           videos: [expect.objectContaining({ id: 'kim-21' }), expect.objectContaining({ id: 'kim-20' })],
           from: { kind: 'climber', userId: 'kim' },
         },
+        source: 'crew_ring',
       }),
     );
   });
