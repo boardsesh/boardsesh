@@ -94,7 +94,6 @@ function main(): void {
     [
       'HOSTED_BETA_ENABLED=true',
       `HOSTED_BETA_USER_IDS=${uploaders.join(',')}`,
-      'FEATURE_FLAG_OVERRIDES=climb-video-posting,climb-video-watching',
       `HOSTED_BETA_WORKER_URL=${origin}`,
       secrets,
     ].join('\n'),

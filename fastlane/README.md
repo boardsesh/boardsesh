@@ -33,11 +33,8 @@ climb and angle. That change went out with 2.9.1 and is announced here on purpos
 The seven Apple locales carry the full notes. The six Play locales carry the
 same five highlights inside the 500-character cap.
 
-1. Before the stores go live, open video watching and posting to everyone:
-   the server switches `climb-video-watching` and `climb-video-posting` still
-   list tester accounts only, and the notes promise both. Move
-   `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE` to the release day.
-2. After merge, verify both selected binaries report **3.0.0** from
+1. Move `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE` to the release day.
+2. After step 1 is merged, verify both selected binaries report **3.0.0** from
    `packages/mobile/app.config.ts`. Record each build number or versionCode,
    immutable build tag and source SHA from the upload receipt.
 3. Check the editable Apple version before refreshing its text. Run
@@ -48,6 +45,10 @@ same five highlights inside the 500-character cap.
    and review [local custom product page videos](#local-custom-product-page-videos)
    separately. Follow the [store release runbook](../docs/operations/mobile-store-release.md)
    for the final audit. The release owner submits the iOS version in App Store Connect.
+5. Last, once both stores have 3.0.0: merge the PR that opens videos to everyone,
+   by the [launch-day order](../docs/operations/hosted-beta.md#launch-day). The
+   notes promise watching and posting to everyone, and until that merge the server
+   lets in tester accounts only.
 
 ## Archived release preparation — 2.8.3
 

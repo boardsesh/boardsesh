@@ -1455,6 +1455,7 @@
       "off": "Kommentare zu Videos sind gerade aus.",
       "stopped": "Du kannst Videos gerade nicht kommentieren.",
       "stoppedLog": "Du kannst diesen Eintrag gerade nicht kommentieren.",
+      "rules": "Stimm zuerst in der App den Regeln für Videos zu. Sie öffnen sich, wenn du dort kommentierst.",
       "gone": "Du kannst das nicht mehr kommentieren.",
       "parentGone": "Der Kommentar ist weg, du kannst nicht mehr darauf antworten."
     },

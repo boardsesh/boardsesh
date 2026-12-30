@@ -1,14 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { vi } from 'vite-plus/test';
 import { comments } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../db/client';
 import { climbVideoQueries } from '../../graphql/resolvers/climb-videos';
 import { socialCommentMutations, socialCommentQueries } from '../../graphql/resolvers/social/comments';
 import { acceptRules } from '../../services/hosted-beta/rules';
-
-/** Videos switched on for everybody, and comments with them. */
-export const switchVideosOn = () => vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
 
 /** These people agreed to the rules for videos that count now. */
 export const agreeToRules = (userIds: string[]) =>

@@ -306,7 +306,7 @@ describe('what stops it between the notice and the phone', () => {
     ['the video is deleted', (id) => db.delete(videos).where(eq(videos.id, id))],
     ['they switched pushes off', () => change({ commentPushes: false })],
     ['they switched comments off', () => change({ comments: false })],
-    ['watching is off for them', () => vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting')],
+    ['nobody can watch now', () => vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', '')],
     ['nobody hosts videos now', () => vi.stubEnv('HOSTED_BETA_ENABLED', 'false')],
   ])('sends nothing when %s', async (_when, happens) => {
     await world.addPhone(owner);

@@ -189,9 +189,9 @@ describe('an answer', () => {
     await world.report(rude.uuid, viewer(world.people.insider), { reason: 'SPAM' });
     const live = vi.spyOn(pubsub, 'publishCommentEvent');
     // Also with the switches off, and for a video that is hidden meanwhile.
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(world.resolve({ commentUuid: rude.uuid, decision: 'REMOVE', upTo })).resolves.toBe(true);
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
 
     for (const reader of [viewer(author), viewer(world.people.owner), signedOut()]) {
       await expect(world.read(reader, on, answered.uuid)).resolves.toEqual([]);

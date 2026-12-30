@@ -373,7 +373,7 @@ export const socialCommentMutations = {
     const userId = ctx.userId!;
     const { target, sharesThread } = await placeForComment(validated, parentCommentUuid, userId);
     const { entityType, entityId } = target;
-    await requireCommenting(ctx, { entityType, entityId }, userId, validated);
+    await requireCommenting({ entityType, entityId }, userId, validated);
 
     await validateEntityExists(entityType, entityId, userId);
     if (!(await canReadSocialEntity(entityType, entityId, userId))) {
@@ -466,7 +466,7 @@ export const socialCommentMutations = {
     if (comment.deletedAt) {
       throw new Error('Cannot edit a deleted comment');
     }
-    await requireCommenting(ctx, comment, userId);
+    await requireCommenting(comment, userId);
     if (!(await isThreadOpen(ctx, comment))) {
       throw new Error('Content not available');
     }

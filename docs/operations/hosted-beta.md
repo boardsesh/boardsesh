@@ -1,10 +1,10 @@
 # Beta videos posted to Boardsesh
 
-Climbers post a video of a climb, and whoever may see that climb watches it in the app. It all starts
-**off**. The app has the screens for it: [the upload queue](#how-the-phone-keeps-an-upload-going) (#9072),
+Climbers post a video of a climb, and whoever may see that climb watches it in the app. That is open to
+everybody since 3.0, [as long as the server has it on](#switches). The app has the screens for it: [the upload queue](#how-the-phone-keeps-an-upload-going) (#9072),
 [posting](#posting-a-video-from-a-climb) (#9073), [watching](#watching-a-video) (#9074) and
-[reports, blocks and the rules](#reports-blocks-and-the-rules) (#9077). Who gets them is up to the
-[switches](#switches).
+[reports, blocks and the rules](#reports-blocks-and-the-rules) (#9077). What an app from before those screens shows
+is in [Apps from before 3.0](#apps-from-before-30).
 
 The server still answers the pilot that came first. A clip in the pilot belongs to its uploader, who is the
 only one who can watch it. Uploading never logs a tick, publishes a beta link or adds a clip to a feed.
@@ -280,42 +280,57 @@ the rules for who sees it are there. Nothing writes them yet.
 
 ### Switches
 
-Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
-somebody turns it on, and off again when there is no answer.
+Two settings of the backend, on Railway. They are the same for everybody. There is no list of testers and
+no percentage any more, and PostHog has no say.
 
-| Switch | Decides |
-|---|---|
-| `HOSTED_BETA_ENABLED` | All of them, for everybody, and the pilot too. Anything but `true` is off, whatever the flags say |
-| `climb-video-posting` | Who can post. Asked on every `postClimbVideo`, also for a video that is halfway |
-| `climb-video-watching` | Who can watch, and read and write [comments](../product/video-comments.md). Asked on every list, for every playback link, for every like and comment, and for notices about comments |
+| Setting | On | Off | Decides |
+|---|---|---|---|
+| `HOSTED_BETA_ENABLED` | Only `true` | Everything else, and when it isn't there | **The emergency stop.** Everything with videos, and the pilot too |
+| `HOSTED_BETA_POSTING_ENABLED` | `true`, and when it isn't there | Everything else, also nothing after the `=` | New videos, and going on with one that is halfway. Asked on every `postClimbVideo` |
 
-The backend asks two questions (`packages/backend/src/services/hosted-beta/switches.ts`):
-
-1. **Is it on for everyone?** One answer for the whole service, about a fixed id. That id is the last one a
-   rollout reaches, past 99.999%, so 50% or 99% is never "everyone".
-2. If not, **is it on for this account?** That is how testers get in, by their `users.id`.
-
-- **Signed out, only the first question counts.** Somebody without an account can watch when the watching
-  flag is at 100% without conditions, and never before. Private accounts and private spray walls stay closed to
-  them then too, see the table below. Nobody posts without an account.
-- An answer is kept for up to a minute, per question and per backend process. So **a flag that is turned off is
-  off everywhere within a minute**.
-- When PostHog doesn't answer, "on for everyone" holds for one more minute and is off after that. Testers are
-  off within the minute. Videos come back by themselves with PostHog.
-- `FEATURE_FLAG_OVERRIDES` on the backend goes before PostHog. `climb-video-posting=false` stops posting and
-  `climb-video-watching=false` stops watching, for everybody, comments included. Without `=false` the name opens it for everybody,
-  signed out too. A change needs a restart of the backend, not new code.
-- At 100% a condition that leaves somebody out does nothing, because the first question is yes for everybody. Stop
-  one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
+- **Who and how long.** The owner changes them in the variables of the backend on Railway and deploys that. It takes
+  a restart of the backend and no new code. Count on a few minutes: nobody has timed it. Until the old instance is gone
+  it goes by the old value.
+- **Both fail to off.** A backend without the first, without the Worker's address or without its token shows and takes no videos. A second one
+  that is spelled wrong stops posting. Only one that isn't there leaves it on, so that a new environment needs one
+  setting and not two.
+- **Watching has none of its own.** It needs the [playback key](#keys) as well, because without that there are no links.
+  Liking, and reading and writing [comments](../product/video-comments.md), go with watching. The code is
+  `packages/backend/src/services/hosted-beta/switches.ts`.
+- **Signed out**, the server lets somebody watch and never post. The app asks about videos only for whoever is signed
+  in, so signed out it shows links. Private accounts, private spray walls, blocks, hidden videos
+  and the [audience of a log](#one-audience-for-both) are not up to a switch, see the
+  [table](#watching-videos-on-a-climb) below.
+- **One climber** is stopped with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins), at once.
+- `HOSTED_BETA_POSTING_ENABLED` says nothing about the pilot, which only has its own list `HOSTED_BETA_USER_IDS`.
+- The [order of the feed](../product/video-feed.md) still has flags in PostHog. Those choose an order and never whether
+  there is a feed.
 
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
 `appealClimbVideo`, `removeClimbVideoFromWall`, `removeCommentFromClimbVideo`, `setClimbVideoBoard`, `setClimbVideoLog`, the admins' queue and its links,
 `acceptClimbVideoRules`, the switch for [what a climber watched](#what-a-climber-watched) and clearing it, deleting
-an account and the cleanup job. With watching off, climbers don't see their own videos in a list
+an account and the cleanup job. With videos off, climbers don't see their own videos in a list
 either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
 say to [write to us](#somebody-asks-us-to-delete-a-video).
 
 A phone can't tell a switch that is off from any other `CLIMB_VIDEO_UNAVAILABLE`.
+
+### Apps from before 3.0
+
+2.9.1 and older have no player and no page to post a video, and they never ask the server about videos. What
+their climbers do meet, now that everybody can post:
+
+| Where | What they get |
+|---|---|
+| **Beta Videos** on a climb | Links to Instagram and TikTok, as before. Not a word about our own videos |
+| A log with a public video | The likes and comments of both together, because that is [one conversation](../product/video-comments.md#one-conversation-with-the-log). A like there also takes back one they gave the video elsewhere |
+| A comment on such a log | It goes up **without the rules**, which those apps can't show, and is read under the video too. An app that can show them says so with `canShowVideoRules` in `addComment`. Whoever an admin stopped is still refused |
+| A reply on www to a comment that sits on the video of a log | **Refused** for whoever never agreed to the rules, because a reply goes where its comment is. www says to agree to them in the app first. A new comment on that log goes up. 2.9.1 and older have no replies on a log |
+| A notice about a video | The general line with the bell. It opens the climb when it has one, and a reply opens the comments. Only somebody who also uses a newer app gets these |
+| A push about a comment on a video | Opens the app |
+
+They have no way to report a comment or a climber. That is why 3.0 has to be in the stores
+[before this opens](#launch-day). www has the same say on logs as an old app: likes and comments, no rules, no videos.
 
 ### The rules
 
@@ -354,7 +369,8 @@ Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-vi
 40 is twice the 20 that may stay, so every video of a full day can be redone once. What it can cost, with two
 encoders running side by side:
 
-- 40 minutes of 4K, at 107 seconds each in CI, hold up everybody else for about 36 minutes.
+- 40 minutes of 4K, at 107 seconds each in CI, hold up everybody else for about 36 minutes. That was timed before
+  27 December 2026. The encoder setting since then takes about twice the CPU time, so count on about 70 minutes.
 - 40 clips that each run into the seven-minute limit hold them up for just under three hours. A clip that
   crashes the encoder is tried four times, so on purpose it can be more. Stop that climber posting, or posting
   as a whole.
@@ -378,7 +394,7 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 - The app says "You already have a video here", because a video from Photos or Beta Videos need not be a send. A post
   on the same climb waits until the phone has let go of the one that was just stopped. An app from before 26 December
   2026 doesn't know the code. It takes the refusal for a lost connection, tries again for about two minutes and then
-  says that the connection kept dropping. Only testers could post back then.
+  says that the connection kept dropping. No version in the stores could post back then.
 
 ### Watching videos on a climb
 
@@ -391,7 +407,7 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
 
-With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
+With `HOSTED_BETA_ENABLED` off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
@@ -491,7 +507,7 @@ A like is a vote on the social entity `climb_video`, whose `entityId` is the id 
 The app sends it with the same `vote` mutation as a like on a log: once to like, again to take it back. What a climber
 sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
 
-- **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
+- **Who.** Whoever may watch the video, while videos are [on](#switches). Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
 - **Only up.** `value: -1` is refused.
 - **One with the log.** A like on the log or on another video there is the same like
@@ -1405,7 +1421,7 @@ already trusts.
    In a third, run the second one to start Metro. Use the address from the
    `[dev] Backend:` line, because the port and HTTPS depend on your machine.
 3. Sign in as `test@boardsesh.com` / `test`. Every local account can post and watch, because
-   `backend.env` turns both [switches](#switches) on with `FEATURE_FLAG_OVERRIDES`.
+   `backend.env` turns [videos](#switches) on.
 4. Open a climb, then tap **+** on **Beta Videos**.
 
 The app must be a build that includes `expo-video`. Clips, the certificate and both secrets
@@ -1459,7 +1475,7 @@ belong in the app or backend.
    stops, before anything changes, when one is missing, malformed or the same as the other. The job
    verifies the custom domain, an unsigned rejection, an authenticated status request
    for an unused ID and that the Worker has its playback key. This does not test encoding, nor
-   whether Railway has the same playback key: play one [video on a climb](#opening-videos-on-a-climb)
+   whether Railway has the same playback key: play one [video on a climb](#launch-day)
    to see that. If certificate issuance takes longer than the probe window, confirm
    the custom domain is active and rerun the workflow. From here on every merge deploys what it changes.
 4. After the job passes, set `HOSTED_BETA_USER_IDS` on Railway to a comma-separated
@@ -1477,9 +1493,8 @@ belong in the app or backend.
    videos on a climb. Posting and the pilot go on.
 3. Wait for "Video server deployed" in the Discord deploy channel. Pilot links that are out end here, and the
    player asks for a new one on retry.
-4. Ask `{ climbVideoAccess { canPost canWatch } }`. Both are false until the [flags](#opening-videos-on-a-climb) are
-   on. Until then nothing shows whether Railway and the Worker have the same playback key, because the Worker signs the
-   links of the pilot itself.
+4. Play a video on a climb. That is the only check that Railway and the Worker have the same playback key, because the
+   Worker signs the links of the pilot itself.
 
 The other way around works too: a new Worker with an old backend serves the pilot.
 
@@ -1547,38 +1562,36 @@ next change to the Worker goes over it. **To go back for good**, revert on `main
 A run that hangs at the approval gate of the `Production` environment holds up the ones after it, and nobody is told.
 The [watchdog](production-deploy.md#the-watchdog) doesn't look at this workflow.
 
-### Opening videos on a climb
+### Launch day
 
-Every step can wait as long as you like, and each can be taken back alone. Do the steps above first.
+Videos on a climb open to everybody in one step, with the backend that has no PostHog flags for them. The owner
+does every step.
 
-1. **Before anything opens.** The owner has approved the [rules](#the-rules), the terms and the privacy text on www.
-   That text only speaks of reports on videos (`reports` under "Videos you post" in `marketing.json`), and needs a line
-   about reports on a climber first. We keep the reason and the note, who sent it, the name and the picture's address as
-   they saw them, and what the admin wrote. It goes with the reported account. When whoever sent it deletes theirs, it
-   stays without their name.
-   The app version that is in the stores can show the rules, report a video, report a climber (Google asks for that)
-   and block a climber. The [store forms](#store-forms-a-proposal) are sent. The flags are off, or don't exist yet.
-2. **Turn on `HOSTED_BETA_ENABLED`**, if the pilot hasn't already. That opens nothing on a climb. Check
-   `{ climbVideoAccess { canPost canWatch rulesVersion } }`: false, false and the version on www.
-3. **Watching, for testers.** Make a boolean flag `climb-video-watching` in PostHog that is on for a list of
-   account ids (`distinct_id`). A static cohort works too, but misses testers who said no to analytics,
-   because PostHog doesn't know them. Never by email or another property: anybody can set those on themselves.
-   `canWatch` is true for a tester within a minute. If it stays false and the id is right, check the
-   [playback key](#keys) on Railway.
-4. **Posting, for testers.** The same with `climb-video-posting`. `canPost` is true within a minute. Have them post a
-   video and **play it first**: that is the only check that Railway and the Worker have the same playback key. When a
-   video that is live has no cover and doesn't play, the two differ. Then have them report, ask for another look and
-   delete. Answer the reports in the queue.
-5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Comments
-   open with it, so the app in the stores has to show, report and remove them first. Do this
-   before posting, so that whoever posts can also see it.
-6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
-   [the numbers](#what-to-watch) are quiet.
-7. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
-   in `packages/web/app/(site)/video-rules/page.tsx` and in all six `marketing.json` files. The version of the rules
-   stays the same.
+**Before the merge**
 
-Anything between 0 and 100% lets in a part of the accounts and nobody who is signed out.
+- 3.0 is live in both stores. It shows the rules, and reports videos, comments and climbers. Both stores ask for that, and
+  2.9.1 can't do it.
+- The [rules](#the-rules), the terms and the privacy text on www are approved. The privacy text only speaks of reports on
+  videos (`reports` under "Videos you post" in `marketing.json`) and needs a line about reports on a climber. We keep
+  the reason and the note, who sent it, the name and the picture's address as they saw them, and what the admin wrote. It
+  goes with the reported account. When whoever sent it deletes theirs, it stays without their name.
+- The [store forms](#store-forms-a-proposal) are sent.
+- Railway has `HOSTED_BETA_ENABLED=true` and `HOSTED_BETA_PLAYBACK_KEY`. To open watching a day before posting, set
+  `HOSTED_BETA_POSTING_ENABLED=false` as well, and take it out again when posting may open.
+
+**The order**
+
+1. **Merge.** The backend opens as soon as its deploy is done, usually 12 to 40 minutes later. The app update waits for it.
+2. **Check, signed out:** `{ climbVideoAccess { canPost canWatch rulesVersion } }` says false, true and the version on www. With an
+   account that was never a tester both are true. When `canWatch` is false, look at the [playback key](#keys) on Railway.
+3. **Post one and play it** from that account, on a phone with 3.0. A video that is live without a cover and doesn't play means
+   that Railway and the Worker have different playback keys. Then report it from another account, answer that in the
+   queue and delete it.
+4. **Watch [the numbers](#what-to-watch)** for a week. [How to go back](#how-to-go-back) has every way to stop. All of
+   them are switches: **don't redeploy an older backend**.
+5. **After that week**, archive the flags `climb-video-watching` and `climb-video-posting` in PostHog, and take both names out
+   of `FEATURE_FLAG_OVERRIDES` on Railway when they are there. Nothing reads them. Not sooner: a backend from before the
+   merge still goes by them, and with the flags gone it shows videos to nobody.
 
 ### What to watch
 
@@ -1595,33 +1608,54 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
-Next to those, at least once a day while a step is new:
+Next to those, at least once a day in the first two weeks:
 
 - The admins' queue: how long the first video in it waits.
-- Cloudflare: the oldest message in the encode queue, anything in `boardsesh-beta-failures`, and the size of the
-  two buckets.
-- Backend warnings with `[HostedBeta]`. One of them says that PostHog doesn't answer.
+- Cloudflare: [how long the encode queue is](#when-the-encode-queue-is-too-long), anything in
+  `boardsesh-beta-failures`, and the size of the two buckets.
+- Backend warnings with `[HostedBeta]`.
+
+#### When the encode queue is too long
+
+**Set `HOSTED_BETA_POSTING_ENABLED=false` when the oldest message in `boardsesh-beta-encode` is older than 90 minutes
+and it isn't one climber's doing.**
+Take it out again once that is under 30. If it is one climber's doing, stop only that one.
+
+- **Why 90.** Two videos are encoded at a time. The most that one climber can send in a day holds the queue up for
+  [about 70 minutes](#limits), so more than 90 is more than one busy climber. From 30 minutes on, look whether it is one
+  climber's doing. A video that isn't done a day after its upload is given up as `INTERNAL`, so 90 minutes leaves room
+  to catch up. The 70 is worked out from encodes timed in CI and on a Mac. Nobody has timed the encoder on Cloudflare
+  under load, so change both numbers once there are real ones.
+- **Where to read it.** Ask Cloudflare's [API](https://developers.cloudflare.com/queues/observability/metrics/#realtime-backlog)
+  for `/accounts/{account_id}/queues/{queue_id}/metrics`: now minus `oldest_message_timestamp_ms` is the age. Look at
+  `backlog_count` first: at 0 nothing waits, and Cloudflare doesn't say what the timestamp is then. The charts of the queue
+  in the dashboard come from averages, the backlog and the lag, and are enough to see that it grows. Nothing sends an alert.
+- **Go by the age, not by the number of messages.** A video that waits longer than 12 minutes gets a second message from
+  the alarm that looks for lost work. That one does nothing once the video is done.
+- **What it does.** No new videos. What is on its way up still goes in the queue, so the age can rise for a while.
+  Watching and comments go on. If the queue doesn't get shorter at all, the encoder is broken and not busy: look in
+  `boardsesh-beta-failures` and at [Recovery and rollback](#recovery-and-rollback).
 
 ### How to go back
 
+**Use a switch. Don't redeploy an older backend.** The app sends `canShowVideoRules` with every comment on a log, and a
+backend from before #9424 (28 December 2026) doesn't know that field and refuses the comment, on logs without a video
+too. One from before launch day goes by the PostHog flags again, so only testers have videos. What else breaks is in
+[Recovery and rollback](#recovery-and-rollback).
+
 | You want to stop | Do this | Done in |
 |---|---|---|
-| New videos | Turn `climb-video-posting` off in PostHog | A minute |
-| Watching | Turn `climb-video-watching` off in PostHog | A minute for lists and new links. **Links that are out play on for up to two hours**. Climbers lose the list of their own videos too, so expect [emails](#somebody-asks-us-to-delete-a-video) |
-| Comments on videos | Only together with watching. For one climber `setClimbVideoPosting` stops both posting and comments | A minute |
-| Any of these, while PostHog is down or wrong | `climb-video-posting=false` or `climb-video-watching=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
-| All of them, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
+| New videos | `HOSTED_BETA_POSTING_ENABLED=false` on Railway | A restart of the backend |
+| Everything with videos, and the pilot | `HOSTED_BETA_ENABLED=false` on Railway | A restart of the backend for lists and new links. **Links that are out play on for up to two hours**. Climbers lose the list of their own videos too, so expect [emails](#somebody-asks-us-to-delete-a-video) |
+| Comments on videos | Only together with everything. For one climber `setClimbVideoPosting` stops both posting and comments | |
 | One climber | `setClimbVideoPosting` | At once |
 | One video, with its links | Report it, then take it down in the queue | At once |
 | Every link that is out | [A new playback key](#recovery-and-rollback) | One run of [the deploy workflow](#how-the-video-server-deploys) by hand |
 | Uploads that are halfway | [A new service token](#recovery-and-rollback) | The same |
 
-Turning a switch off deletes nothing.
-
-**When PostHog is down and videos should stay up**, a flag that was at 100% can go in `FEATURE_FLAG_OVERRIDES` by its
-name alone, such as `climb-video-watching`. Take it out afterwards. **Never do that for a flag that is on for testers or
-for a percentage.** The override opens it for every account, and watching for people who are signed out too. Leave that
-one off until PostHog answers.
+Turning a switch off deletes nothing. The owner does it, and `{ climbVideoAccess { canPost canWatch } }` says when it is
+through. To go on, put the value back and deploy once more. A post that was halfway then continues, for as long as its
+upload is kept.
 
 ### Somebody asks us to delete a video
 
@@ -1694,17 +1728,17 @@ and [Google's policy](https://support.google.com/googleplay/android-developer/an
 | Contact details | Yes, `legal@boardsesh.com` |
 | Apple: a filter for what gets posted | **No.** Nothing looks at a video before it is up. We have the rules, reports that hide a video at once, and a stop for a climber. Apple can ask for more |
 
-The owner decides about the filter, the one that is missing, before step 6 of
-[Opening videos on a climb](#opening-videos-on-a-climb).
+The owner decides about the filter, the one that is missing, before [launch day](#launch-day).
 
 **Review notes, both stores.** Rules: `https://www.boardsesh.com/video-rules`. Contact for reports:
-`legal@boardsesh.com`, on that page and on `/legal`. A reviewer needs an account that both switches are on for.
+`legal@boardsesh.com`, on that page and on `/legal`. Any account can watch and post once this is [open](#launch-day).
 
 ### Phone checks
 
-1. With an account that may not watch or post, check a climb's Beta Videos and its **+**, the profile shelf and
-   See all. They show links and add links, as before.
-2. Enable one tester. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
+1. Sign in with an account that was never a tester, and watch a video from a climb's Beta Videos. Sign out: the same
+   climb has links only, because the app shows videos only to whoever is signed in. On a phone with 2.9.1 it has links
+   only, signed in too.
+2. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed. The screen closes, and Your videos has a row for it on top. Open that and
    stop it once. Post it again, go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
@@ -1823,11 +1857,11 @@ all new uploads, fresh upload links and playback grants in one go, of the pilot 
 The app goes by the server's answer, so the controls go the next time it asks, and an app without a signal keeps
 them until then. Links to watch that are out still work: up to two hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
 backend cleanup job running so queued work can finish, account erasure still works and a video that is
-taken down stays down. Deleting, reporting and the admins' queue don't ask for the rollout switches.
+taken down stays down. Deleting, reporting and the admins' queue ask for no switch.
 
 **The switch does not stop an upload whose links are out.** The Worker completes and encodes it
-without asking the backend, until a day after it began. The same goes when `climb-video-posting`
-is turned off, for them or for everybody, and for a climber who is stopped by an admin or loses access to the climb
+without asking the backend, until a day after it began. The same goes for
+`HOSTED_BETA_POSTING_ENABLED`, and for a climber who is stopped by an admin or loses access to the climb
 halfway. To stop those too:
 
 - For one video, delete it.
@@ -1891,7 +1925,7 @@ On the native release branch, also run `vp test run --project mobile hosted-beta
 `climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
 The `climb-video-log*.test.ts` are about the log a video is on: posting, deleting, the cleanup job, the one audience, and
 every way to a video while its log is closed.
-`climb-video-switches.test.ts` turns every switch on and off, with PostHog down too, and asks each way to a video.
+`climb-video-switches.test.ts` turns both switches on and off, and asks each way to a video.
 `climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts.
 The four `climb-video-watch*.test.ts` are about what a climber watched, and the three `climb-video-feed*.test.ts`
 about the feed. The tests of

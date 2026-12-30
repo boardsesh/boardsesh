@@ -17,7 +17,7 @@ import { pushDevicesOf, queuePushTo } from '../notification-push-queue';
 import { pushStrings } from '../push-catalogs';
 import { openableClimbCondition } from './admission';
 import { readVideoNotificationSettings } from './notification-settings';
-import { isWatchingOpenFor } from './switches';
+import { isWatchingOn } from './switches';
 
 export const COMMENT_PUSHES_PER_DAY = 5;
 // The clock of the database, because every instance has its own.
@@ -99,7 +99,7 @@ type Delivery = Pick<
 
 /**
  * What goes to the phone, asked again before each try to send it. Null once the
- * comment, the video or their wish for a push is gone, watching is off for them, they
+ * comment, the video or their wish for a push is gone, watching is off, they
  * read the notice, or it is over an hour old. Never the words of the comment.
  */
 // i18n-keep notifications.push.videoCommentTitle
@@ -110,8 +110,7 @@ export async function videoCommentPushTarget(
   { notificationUuid, recipientId, locale, ticketId }: Delivery,
   tx: DbTransaction,
 ) {
-  // Over the network, so before the lock.
-  if (!(await isWatchingOpenFor(recipientId))) {
+  if (!isWatchingOn()) {
     return null;
   }
   await lockCommentPushes(tx, recipientId);

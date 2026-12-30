@@ -15,7 +15,7 @@ import type { DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
-import { isWatchingOpenFor } from './switches';
+import { isWatchingOn } from './switches';
 
 // Likes on a video (docs/operations/hosted-beta.md, "Likes on a video"). They are votes on the
 // social entity `climb_video`, whose id is the video's id. Writing one is in thread-likes.ts,
@@ -68,7 +68,7 @@ type SocialNotice = NoticeClimbFields & {
  * Adds the climb to the notices about a like or a comment on a video among these
  * notifications or groups, and which comment it is. The apps that are out open the climb
  * for a like, and the sheet they have for any comments for a reply. The words go while
- * watching is off for the receiver.
+ * watching is off.
  */
 export async function enrichVideoSocialNotices(targets: SocialNotice[], recipientId: string) {
   const isAboutComment = ({ type, entityType }: SocialNotice) =>
@@ -81,7 +81,7 @@ export async function enrichVideoSocialNotices(targets: SocialNotice[], recipien
   if (holders.length === 0) {
     return;
   }
-  await addComments(targets.filter(isAboutComment), recipientId);
+  await addComments(targets.filter(isAboutComment));
   const rows = await db
     .select({ id: videos.id, climbUuid: videos.climbUuid, boardName: videos.boardName, climb: noticeClimbColumns })
     .from(videos)
@@ -108,7 +108,7 @@ export async function enrichVideoSocialNotices(targets: SocialNotice[], recipien
   }
 }
 
-async function addComments(notices: SocialNotice[], recipientId: string) {
+async function addComments(notices: SocialNotice[]) {
   if (notices.length === 0) {
     return;
   }
@@ -125,7 +125,7 @@ async function addComments(notices: SocialNotice[], recipientId: string) {
       ),
     );
   const byNotice = new Map(rows.map((row) => [row.noticeUuid, row]));
-  const mayRead = await isWatchingOpenFor(recipientId);
+  const mayRead = isWatchingOn();
   for (const notice of notices) {
     const found = byNotice.get(notice.uuid);
     notice.commentUuid = found?.commentUuid;

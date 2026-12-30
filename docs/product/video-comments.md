@@ -22,7 +22,7 @@ the name that the log leaves out. Only the climber sees one there.
   both ends all the same, for each viewer. One that is closed to somebody gives the same answer as one that never was: an
   empty list, zeros, "Content not available".
 - **A video that is hidden, taken down, not ready or reported by the viewer** has no part in it for them. The log
-  goes on with its own likes and comments. So does it for whoever watching is off for.
+  goes on with its own likes and comments. So does it for everybody while videos are off.
 - **A like counts once for each climber**, also when they liked both ends before. Tapping again takes all of them back,
   wherever they are. The answer of `vote` has the number of the whole conversation, under the id that was asked about.
 - **A reply goes where its comment is**, whichever end it is sent to. `entityType` and `entityId` of a comment in the
@@ -48,20 +48,21 @@ are changed by one at a time (`holdLikeCounts`), or `vote_counts` misses one.
 
 `logExtras(tickUuids)` answers the likes, the comments and the videos of up to 100 logs, in as many queries as
 for one. A log that the viewer can't read is left out. `videoCount` is for its climber every video they posted there, whatever became of
-it and also with watching off, and for others the ones they can watch. For its climber it counts what `deleteTick` would
+it and also with videos off, and for others the ones they can watch. For its climber it counts what `deleteTick` would
 take: when Aurora gave us one send twice, also the videos on the log that the logbook hides. `audience` is who can read the log and
 watch its videos, with the climber's default worked in, and null for everybody but its climber.
 
 ## The switch
 
-Comments have none of their own. Whoever can watch has them, by the flag
-[`climb-video-watching`](../operations/hosted-beta.md#switches).
+Comments have none of their own. They are on while videos are, by
+[`HOSTED_BETA_ENABLED`](../operations/hosted-beta.md#switches), and whoever can watch a video has them.
 
-With watching off there is an empty list, no live updates, and `CLIMB_VIDEO_COMMENTS_OFF` for whoever writes.
+With videos off there is an empty list, no live updates, and `CLIMB_VIDEO_COMMENTS_OFF` for whoever writes.
 `ClimbVideoAccess.commentsOpen` is the same as `canWatch`. It stays, because the apps ask for it.
 
-**So don't open watching to everybody before the app in the stores can [report a comment](comment-reports.md).** Both
-stores ask for that, and the rules on www say climbers can.
+**So the app in the stores has to be able to [report a comment](comment-reports.md) before
+[videos open to everybody](../operations/hosted-beta.md#launch-day).** Both stores ask for that, and the rules on www say
+climbers can.
 
 ## Who may read and write
 
@@ -84,15 +85,15 @@ What a write is refused with, in the order they are checked:
 | Code | When |
 |---|---|
 | `COMMENT_WORDS_REFUSED` | The [word filter](comment-filter.md) |
-| `CLIMB_VIDEO_COMMENTS_OFF` | Watching is off for them |
+| `CLIMB_VIDEO_COMMENTS_OFF` | Videos are off |
 | `CLIMB_VIDEO_POSTING_STOPPED` | An admin [stopped them posting](video-moderation.md#for-admins). That covers comments on videos too |
 | `CLIMB_VIDEO_RULES` | They haven't agreed to the [rules](../operations/hosted-beta.md#the-rules) as they are now |
 | "Content not available", no code | The video isn't there for them |
 
 Editing a comment on a video asks all of the same. Deleting your own asks nothing.
 
-**On a log with a video that is up** the last ones count too, because it is read under the video: the stop for everybody
-who has videos at all, and the rules for whoever can watch one of those on the log. On any other log neither is asked.
+**On a log with a video that is up** the last ones count too, because it is read under the video: the stop for everybody,
+and the rules for whoever can watch one of those on the log. On any other log neither is asked.
 
 **The rules are only asked there of an app that can show them.** It says so with `canShowVideoRules: true` in
 `addComment`, and our app does for every comment on a log. Apps from before videos and the comments on www leave it out.
@@ -103,8 +104,9 @@ asks for the rules, because only www can edit. The stop goes for all of them.
   on the log.
 - **A reply on www to a comment that sits on the video of a log is still refused** for somebody who never agreed to the
   rules. It goes [where its comment is](#one-conversation-with-the-log), on the video. www shows that comment on the log
-  with a **Reply** like any other, can't show the rules, and says "Failed to post reply". They can comment on the log
-  itself there, or reply in the app. 2.9.1 and older have no replies on a log.
+  with a **Reply** like any other and can't show the rules, so it says to agree to them in the app first
+  (`comment.refused.rules`). They can comment on the log itself there, which needs no rules. 2.9.1 and older have no
+  replies on a log.
 
 ## The count
 
@@ -168,9 +170,8 @@ whichever end (`services/hosted-beta/like-notices.ts`).
   written, so the two can't differ.
 - **When it goes.** With the comment, however it was taken away, with its author's account, with a block, and while the
   video is hidden or taken down: there is no thread to open then. A like stays through that.
-- **The switch.** While watching is off for the receiver, nothing new is written or pushed. What they heard before
-  stays in the inbox without the words. Without a usable answer from PostHog it counts as off, and that notice or push
-  isn't tried again.
+- **The switch.** While videos are off, nothing new is written or pushed, and it isn't tried again. What
+  somebody heard before stays in the inbox without the words.
 
 ### The push
 
@@ -198,7 +199,7 @@ that doesn't know the type just opens.
 
 `climbVideoNotificationSettings` reads it and `setClimbVideoNotificationSettings(input)` changes it. All three are on
 until somebody switches one off. They are saved with the account (`climb_video_notification_settings`), and work with
-every flag off.
+videos off.
 
 | Field | Decides |
 |---|---|

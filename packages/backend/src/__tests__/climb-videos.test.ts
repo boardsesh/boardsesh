@@ -75,7 +75,6 @@ beforeEach(async () => {
   worker = fakeVideoWorker(origin);
   vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
   vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
   vi.stubEnv('HOSTED_BETA_WORKER_URL', origin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', 'a'.repeat(32));
   vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', 'b'.repeat(32));

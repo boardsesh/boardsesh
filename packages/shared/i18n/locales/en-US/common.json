@@ -1455,6 +1455,7 @@
       "off": "Comments on videos are off right now.",
       "stopped": "You can’t comment on videos right now.",
       "stoppedLog": "You can’t comment on this log right now.",
+      "rules": "Agree to the video rules in the app first. They open when you comment there.",
       "gone": "You can’t comment on this any more.",
       "parentGone": "That comment is gone, so you can’t reply to it."
     },

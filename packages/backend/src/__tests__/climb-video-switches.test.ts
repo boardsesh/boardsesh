@@ -5,19 +5,14 @@ import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/sh
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { runHostedBetaCleanup } from '../services/hosted-beta/lifecycle';
 import { acceptRules } from '../services/hosted-beta/rules';
-import { postingSwitch, watchingSwitch } from '../services/hosted-beta/switches';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
-import { signedOut, viewer } from './helpers/climb-video-world';
-import { fakeFlagRollout, placeInRollout, posthogOrigin } from './helpers/fake-flag-rollout';
+import { signedOut, videoOrigin, viewer } from './helpers/climb-video-world';
 
-const POSTING = 'climb-video-posting';
-const WATCHING = 'climb-video-watching';
-const MINUTE = 60_000;
 let world: ClimbVideoReviewWorld;
-let posthog = fakeFlagRollout();
 
 const climber = () => viewer(world.people.owner);
-const tester = () => viewer(world.people.member);
+const other = () => viewer(world.people.stranger);
+const posting = (value: string | undefined) => vi.stubEnv('HOSTED_BETA_POSTING_ENABLED', value);
 const access = async (ctx: ConnectionContext) => {
   const { canPost, canWatch } = await climbVideoQueries.climbVideoAccess(null, {}, ctx);
   return { canPost, canWatch };
@@ -58,178 +53,86 @@ const signIn = 'Authentication required to perform this operation';
 
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
-  posthog = fakeFlagRollout();
-  const { fetch: askWorker } = world.worker;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init: { body: string }) =>
-      String(url).startsWith(posthogOrigin) ? posthog.fetch(url, init) : askWorker(url, init),
-    ),
-  );
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
-  vi.stubEnv('POSTHOG_PROJECT_KEY', 'phc_test');
-  vi.stubEnv('POSTHOG_HOST', posthogOrigin);
-  postingSwitch.resetForTests();
-  watchingSwitch.resetForTests();
-  await Promise.all([climber(), tester()].map(({ userId }) => acceptRules(userId, CLIMB_VIDEO_RULES_VERSION)));
+  await Promise.all([climber(), other()].map(({ userId }) => acceptRules(userId, CLIMB_VIDEO_RULES_VERSION)));
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-describe('who a switch lets in', () => {
-  it('lets in nobody for a flag that is missing or off', async () => {
-    for (const ctx of [signedOut(), climber(), tester()]) {
-      await expect(access(ctx)).resolves.toEqual(nothing);
-    }
-    // Nobody can be named in a flag that PostHog does not have, so it is not asked about each.
-    expect(new Set(posthog.asked).size).toBe(2);
-    Object.assign(posthog.flags, { [POSTING]: {}, [WATCHING]: {} });
-    postingSwitch.resetForTests();
-    watchingSwitch.resetForTests();
-    for (const ctx of [signedOut(), climber(), tester()]) {
-      await expect(access(ctx)).resolves.toEqual(nothing);
-    }
-  });
-
-  it('lets in the testers it names and nobody else', async () => {
-    const testers = [world.people.member];
-    Object.assign(posthog.flags, { [POSTING]: { testers }, [WATCHING]: { testers } });
-    await expect(access(tester())).resolves.toEqual(everything);
-    await expect(access(climber())).resolves.toEqual(nothing);
-    await expect(access(signedOut())).resolves.toEqual(nothing);
-    // A claimed id counts for nothing without a session.
-    await expect(access({ ...tester(), isAuthenticated: false })).resolves.toEqual(nothing);
-  });
-
-  it('is only on for everyone at 100%, and then signed-out people can watch', async () => {
-    Object.assign(posthog.flags, { [POSTING]: { percentage: 99.99 }, [WATCHING]: { percentage: 99.99 } });
-    await expect(access(signedOut())).resolves.toEqual(nothing);
-    const { member } = world.people;
-    await expect(access(tester())).resolves.toEqual({
-      canPost: placeInRollout(POSTING, member) <= 99.99,
-      canWatch: placeInRollout(WATCHING, member) <= 99.99,
-    });
-    Object.assign(posthog.flags, { [POSTING]: { percentage: 100 }, [WATCHING]: { percentage: 100 } });
-    postingSwitch.resetForTests();
-    watchingSwitch.resetForTests();
-    await expect(access(signedOut())).resolves.toEqual({ canPost: false, canWatch: true });
+describe('with videos on', () => {
+  it('lets everybody watch, and everybody with an account post', async () => {
+    const id = await world.addVideo();
     await expect(access(climber())).resolves.toEqual(everything);
-    await expect(access(tester())).resolves.toEqual(everything);
-    // One answer for all of them, not a question for each.
-    expect(posthog.asked.slice(-2).sort()).toEqual([
-      expect.stringContaining('system:climb-video-posting'),
-      expect.stringContaining('system:climb-video-watching'),
-    ]);
+    await expect(access(other())).resolves.toEqual(everything);
+    await expect(access(signedOut())).resolves.toEqual({ canPost: false, canWatch: true });
+    // A claimed id counts for nothing without a session.
+    await expect(access({ ...climber(), isAuthenticated: false })).resolves.toEqual({ canPost: false, canWatch: true });
+    await expect(tryAll(other(), id)).resolves.toEqual({ ...seen, post: 'works' });
+    await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...seen, post: signIn });
   });
 
-  it('lets in nobody while PostHog is down, answers nonsense or has no key', async () => {
-    Object.assign(posthog.flags, { [POSTING]: { percentage: 100 }, [WATCHING]: { percentage: 100 } });
-    const reset = () => [postingSwitch, watchingSwitch].forEach((videoSwitch) => videoSwitch.resetForTests());
-    const answers: (() => Promise<Response>)[] = [
-      () => Promise.reject(new Error('unreachable')),
-      async () => new Response(null, { status: 503 }),
-      async () => new Response('{'),
-      async () => Response.json({ flags: {}, errorsWhileComputingFlags: true }),
-      async () => Response.json({ flags: {}, quotaLimited: ['feature_flags'] }),
-    ];
-    for (const answer of answers) {
-      reset();
-      posthog.fetch.mockImplementation(answer);
-      await expect(access(signedOut())).resolves.toEqual(nothing);
-      await expect(access(climber())).resolves.toEqual(nothing);
+  it('has nothing left to ask PostHog, or of its flags from the pilot', async () => {
+    vi.stubEnv('POSTHOG_PROJECT_KEY', 'phc_test');
+    vi.stubEnv('POSTHOG_HOST', 'https://posthog.example');
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
+    const askWorker = vi.spyOn(world.worker, 'fetch');
+    vi.stubGlobal('fetch', askWorker);
+    const id = await world.addVideo();
+    await expect(tryAll(climber(), id)).resolves.toEqual({ ...seen, post: 'works' });
+    expect(askWorker.mock.calls.length).toBeGreaterThan(0);
+    for (const [url] of askWorker.mock.calls) {
+      expect(String(url).startsWith(videoOrigin)).toBe(true);
     }
-    // The first question is answered and the one about this account is not.
-    reset();
-    posthog.fetch.mockImplementation(async (_url, init) =>
-      init.body.includes('system:')
-        ? Response.json({ flags: { [POSTING]: { enabled: false }, [WATCHING]: { enabled: false } } })
-        : new Response(null, { status: 503 }),
-    );
-    await expect(access(climber())).resolves.toEqual(nothing);
-    reset();
-    vi.stubEnv('POSTHOG_PROJECT_KEY', '');
-    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', '');
-    await expect(access(climber())).resolves.toEqual(nothing);
   });
 });
 
 describe('what each switch turns off', () => {
-  it('watching: both lists and every new link, also for the climber who posted', async () => {
-    const id = await world.addVideo();
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING},${WATCHING}=false`);
-    await expect(tryAll(climber(), id)).resolves.toEqual({ ...unseen, post: 'works' });
-    await expect(tryAll(tester(), id)).resolves.toEqual({ ...unseen, post: 'works' });
-    await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...unseen, post: signIn });
-  });
-
-  it('posting: every new video, and going on with one that is under way', async () => {
+  it('HOSTED_BETA_POSTING_ENABLED: every new video, and going on with one that is under way', async () => {
     const id = await world.addVideo();
     const input = await newInput();
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING},${WATCHING}`);
-    await climbVideoMutations.postClimbVideo(null, { input }, climber());
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING}=false,${WATCHING}`);
+    const post = () => climbVideoMutations.postClimbVideo(null, { input }, climber());
+    await expect(post()).resolves.toMatchObject({ state: 'UPLOADING' });
+    posting('false');
+    await expect(access(climber())).resolves.toEqual({ canPost: false, canWatch: true });
     await expect(tryAll(climber(), id)).resolves.toEqual({ ...seen, post: unavailable });
     await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...seen, post: signIn });
-    const again = climbVideoMutations.postClimbVideo(null, { input }, climber());
-    await expect(again).rejects.toMatchObject(refusedWith(unavailable));
+    await expect(post()).rejects.toMatchObject(refusedWith(unavailable));
+    await expect(world.row(input.id)).resolves.toMatchObject({ status: 'UPLOADING' });
+    // The same post goes on once it is back.
+    posting(undefined);
+    await expect(post()).resolves.toMatchObject({ id: input.id, state: 'UPLOADING' });
   });
 
-  it('takes the override before PostHog, and HOSTED_BETA_ENABLED before both', async () => {
-    const id = await world.addVideo();
-    Object.assign(posthog.flags, { [POSTING]: { percentage: 100 }, [WATCHING]: { percentage: 100 } });
-    await expect(access(climber())).resolves.toEqual(everything);
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING}=false,${WATCHING}=false`);
-    await expect(access(climber())).resolves.toEqual(nothing);
-
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING},${WATCHING}`);
-    posthog.asked.length = 0;
-    for (const [name, off] of [
-      ['HOSTED_BETA_ENABLED', 'false'],
-      ['HOSTED_BETA_ENABLED', ''],
-      ['HOSTED_BETA_WORKER_URL', ''],
-    ]) {
-      const before = process.env[name];
-      vi.stubEnv(name, off);
-      for (const ctx of [climber(), signedOut()]) {
-        await expect(access(ctx)).resolves.toEqual(nothing);
-        await expect(tryAll(ctx, id)).resolves.toMatchObject(unseen);
-      }
-      vi.stubEnv(name, before);
+  it('posting is on without the setting, and off for anything in it but true', async () => {
+    for (const value of [undefined, 'true']) {
+      posting(value);
+      await expect(access(climber())).resolves.toEqual(everything);
     }
-    await expect(access(climber())).resolves.toEqual(everything);
-    expect(posthog.asked).toEqual([]);
-  });
-});
-
-describe('turning a switch off', () => {
-  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: Date.now() }));
-  const wait = (time: number) => vi.setSystemTime(Date.now() + time);
-
-  it('is there within a minute, for everyone and for a tester', async () => {
-    const testers = [world.people.member];
-    Object.assign(posthog.flags, { [POSTING]: { testers }, [WATCHING]: { percentage: 100 } });
-    await expect(access(tester())).resolves.toEqual(everything);
-    Object.assign(posthog.flags, { [POSTING]: { testers: [] }, [WATCHING]: { percentage: 0 } });
-    wait(MINUTE - 1);
-    await expect(access(tester())).resolves.toEqual(everything);
-    wait(1);
-    await expect(access(tester())).resolves.toEqual(nothing);
-    await expect(access(signedOut())).resolves.toEqual(nothing);
+    for (const value of ['', 'false', 'FALSE', '0', 'off', 'no', 'True']) {
+      posting(value);
+      await expect(access(climber())).resolves.toEqual({ canPost: false, canWatch: true });
+    }
   });
 
-  it('ends by itself when PostHog stays away for two minutes', async () => {
-    posthog.flags[WATCHING] = { percentage: 100 };
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: true });
-    posthog.fetch.mockImplementation(async () => new Response(null, { status: 503 }));
-    wait(MINUTE);
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: true });
-    wait(MINUTE);
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: false });
+  it.each([
+    ['HOSTED_BETA_ENABLED', undefined],
+    ['HOSTED_BETA_ENABLED', ''],
+    ['HOSTED_BETA_ENABLED', '1'],
+    ['HOSTED_BETA_ENABLED', 'false'],
+    ['HOSTED_BETA_WORKER_URL', ''],
+    ['HOSTED_BETA_SERVICE_TOKEN', ''],
+  ])('%s as %j: everything, for everybody', async (name, value) => {
+    const id = await world.addVideo();
+    vi.stubEnv(name, value);
+    posting('true');
+    for (const ctx of [climber(), other(), signedOut()]) {
+      await expect(access(ctx)).resolves.toEqual(nothing);
+    }
+    await expect(tryAll(climber(), id)).resolves.toEqual({ ...unseen, post: unavailable });
+    await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...unseen, post: signIn });
   });
 });
 
@@ -244,8 +147,8 @@ it('keeps deleting, reporting, deciding and the sweep going with everything off'
     await world.addVideo(),
   ];
   vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING}=false,${WATCHING}=false`);
-  await expect(world.report(reported, 'ABUSE', tester())).resolves.toBe(true);
+  posting('false');
+  await expect(world.report(reported, 'ABUSE', other())).resolves.toBe(true);
   await expect(world.takeOffWall(shared)).resolves.toBe(true);
   await world.reportByAnybody(taken, 'NOT_THEIRS');
   await expect(world.decide(taken, 'TAKE_DOWN')).resolves.toBe(true);
@@ -261,5 +164,4 @@ it('keeps deleting, reporting, deciding and the sweep going with everything off'
   const underWay = await world.addVideo({ status: 'PROCESSING', generation: null, width: null, height: null });
   await runHostedBetaCleanup();
   expect(await world.row(underWay)).toMatchObject({ status: 'READY' });
-  expect(posthog.asked).toEqual([]);
 });

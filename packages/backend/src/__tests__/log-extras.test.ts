@@ -79,7 +79,7 @@ it('tells the climber about every video there, and others only about the ones th
   }
 
   // Deleting the log can take these down, so its climber hears of them without watching too.
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
+  vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
   await expect(videosOn([tickUuid], 'owner')).resolves.toEqual({ [tickUuid]: [5, []] });
   await expect(videosOn([tickUuid], 'stranger')).resolves.toEqual({ [tickUuid]: [0, []] });
 });

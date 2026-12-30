@@ -5,10 +5,9 @@ import { db } from '../../db/client';
 
 export const videoOrigin = 'https://video.example';
 
-/** Posting and watching switched on for everybody. Undo it with `vi.unstubAllEnvs()`. */
+/** Posting and watching switched on. Undo it with `vi.unstubAllEnvs()`. */
 export function switchVideosOn() {
   vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
   vi.stubEnv('HOSTED_BETA_WORKER_URL', videoOrigin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', 'service-token'.repeat(3));
   vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', 'playback-key'.repeat(3));

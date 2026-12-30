@@ -281,18 +281,17 @@ describe('who gets to see what', () => {
     const { page, me } = world;
     const closed = { items: [], endCursor: null, hasMore: false, openForHome: false };
     await expect(page()).resolves.toMatchObject({ openForHome: true });
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching=false');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     const select = vi.spyOn(db, 'select');
     await expect(page()).resolves.toEqual(closed);
     await expect(page({}, signedOut())).resolves.toEqual(closed);
     expect(select).not.toHaveBeenCalled();
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
     await expect(page({ boardName: 'nothing' }, me)).rejects.toThrow();
   });
 
   it('answers 120 pages a minute', async () => {
     const gym = { ...signedOut(), clientIp: '203.0.113.93' };
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
     await db.delete(hostedBetaVideos);
     for (let nth = 0; nth < 120; nth++) {
       await world.page({}, gym);

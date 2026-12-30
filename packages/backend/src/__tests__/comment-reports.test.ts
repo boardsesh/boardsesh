@@ -197,7 +197,6 @@ describe('reportComment', () => {
     const { uuid } = await world.write(author, 'Rude', on);
     await db.insert(schema.climbVideoPostingStops).values({ userId: reporter.userId });
     vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
     await expect(world.report(uuid, reporter)).resolves.toBe(true);
   });
 

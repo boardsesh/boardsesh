@@ -7,9 +7,10 @@ import { db } from '../../../db/client';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
 import { likeableVideoQuery, lockLikeableVideo } from '../../../services/hosted-beta/likes';
 import { holdLog, isThreadPlace, threadOf } from '../../../services/hosted-beta/log-thread';
+import { isWatchingOn } from '../../../services/hosted-beta/switches';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
 import { lockAccounts } from '../../../services/lock-accounts';
-import { canWatch, requireLogCommenting, requireVideoCommenting, viewerOf } from '../climb-videos/access';
+import { requireLogCommenting, requireVideoCommenting, viewerOf } from '../climb-videos/access';
 import { commentPrivacyCondition, socialEntityPrivacyCondition } from '../shared/activity-privacy';
 import { isAtPlace } from '../shared/social-places';
 
@@ -42,7 +43,7 @@ export async function isThreadOpen(
   if (entityType !== 'climb_video') {
     return !(await isCommentOnVideo(item));
   }
-  return (await canWatch(ctx)) && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
+  return isWatchingOn() && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
 }
 
 /**
@@ -53,13 +54,12 @@ export async function isThreadOpen(
  * No client that edits a comment on a log can show them, so an edit leaves it out.
  */
 export async function requireCommenting(
-  ctx: ConnectionContext,
   item: CommentTarget,
   userId: string,
   sent?: { entityType: SocialEntityType; canShowVideoRules?: boolean | null },
 ) {
   if (item.entityType === 'climb_video') {
-    await requireVideoCommenting(ctx, userId);
+    await requireVideoCommenting(userId);
   } else if (item.entityType === 'tick') {
     const canShowVideoRules = sent?.canShowVideoRules === true || sent?.entityType === 'climb_video';
     await requireLogCommenting(item.entityId, userId, canShowVideoRules);

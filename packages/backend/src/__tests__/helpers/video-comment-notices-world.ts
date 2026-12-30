@@ -12,7 +12,7 @@ import { NotificationWorker } from '../../events/notification-worker';
 import { startJobQueue } from '../../services/job-queue';
 import { deliverSprayNotification } from '../../services/spray-detection-notifications';
 import { climbVideoReviewWorld } from './climb-video-review-world';
-import { agreeToRules, switchVideosOn, writeComment } from './video-comments';
+import { agreeToRules, writeComment } from './video-comments';
 
 const { notificationDeliveries: deliveries, notifications, climbVideoCommentPushes: pushes } = schema;
 
@@ -40,10 +40,9 @@ export const commentEvent = (written: Written, parentCommentId?: string): Social
   metadata: { commentUuid: written.uuid, ...(parentCommentId ? { parentCommentId } : {}) },
 });
 
-/** `climbVideoReviewWorld` with videos switched on, phones, and a push service that remembers what it got. */
+/** `climbVideoReviewWorld` with phones, and a push service that remembers what it got. */
 export async function videoCommentNoticesWorld() {
   const world = await climbVideoReviewWorld();
-  switchVideosOn();
   await agreeToRules(Object.values(world.people));
 
   const pushed: Pushed[] = [];

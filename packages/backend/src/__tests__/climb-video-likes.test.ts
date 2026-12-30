@@ -106,9 +106,9 @@ describe('liking a video', () => {
 
   it('is closed together with watching', async () => {
     const id = await world.addVideo();
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching=false');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(like(id, as('stranger'))).rejects.toThrow(notAvailable);
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
     await expect(like(id, as('stranger'))).resolves.toMatchObject({ upvotes: 1 });
   });
 

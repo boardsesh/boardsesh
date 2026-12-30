@@ -1455,6 +1455,7 @@
       "off": "Les commentaires sur les vidéos sont désactivés pour le moment.",
       "stopped": "Tu ne peux pas commenter les vidéos pour le moment.",
       "stoppedLog": "Tu ne peux pas commenter cette entrée pour le moment.",
+      "rules": "Accepte d’abord les règles pour les vidéos dans l’app. Elles s’ouvrent quand tu y commentes.",
       "gone": "Tu ne peux plus commenter ici.",
       "parentGone": "Ce commentaire n’est plus là, tu ne peux donc pas y répondre."
     },
