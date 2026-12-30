@@ -444,6 +444,18 @@ export function createImportPipeline(ports: PipelinePorts) {
         void catchUp(live, ports);
       }
     },
+    /**
+     * An answer about these is being taken back, so none of them is filed by it any more. `setPass` comes after that, and
+     * has the run look at them anew.
+     */
+    unsettle: (ids: ReadonlySet<string>) => {
+      const match = live?.now.match;
+      if (live && match) {
+        const sure = new Set([...match.sure].filter((id) => !ids.has(id)));
+        const back = [...match.sure].filter((id) => ids.has(id));
+        live.show({ match: { ...match, sure, needLook: new Set([...match.needLook, ...back]) } });
+      }
+    },
     start,
     stop,
     resume,

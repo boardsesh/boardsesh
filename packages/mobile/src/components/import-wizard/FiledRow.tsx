@@ -13,6 +13,8 @@ import { useReviewText } from '../attempts/review-text';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
+import { formatClock } from '../video-compare/format-clock';
+import { InlineUndo } from './InlineUndo';
 import { useCheckText } from './use-check-text';
 
 /** Stable. The catalogue knows the grade of a climb, and these rows do not. */
@@ -24,6 +26,7 @@ type Props = {
   /** Its picture and time. Undefined while they are being read. */
   clip: Attempt | undefined;
   onUndo: (id: string) => void;
+  onUndoTrim: (id: string) => void;
 };
 
 function positionOf({ isFirst, isLast }: VideoRow): InsetGroupedCellPosition {
@@ -34,11 +37,11 @@ function positionOf({ isFirst, isLast }: VideoRow): InsetGroupedCellPosition {
 }
 
 /** A video that was put on its climb without a tap: what it was filed as, why, and the way back. */
-export const FiledVideoRow = memo(function FiledVideoRow({ archive, row, clip, onUndo }: Props) {
+export const FiledVideoRow = memo(function FiledVideoRow({ archive, row, clip, onUndo, onUndoTrim }: Props) {
   const { t } = useTranslation('video');
   const { join, clock } = useReviewText();
   const textOf = useCheckText();
-  const { id, project, outcome, reason, isDoubted, doubtReason } = row.video;
+  const { id, project, outcome, reason, isDoubted, doubtReason, trimmedMs } = row.video;
   const time = clip && !clip.undated ? clock(clip.recordedAt) : null;
   const what = outcome === 'send' ? t('bulk.ascent') : t('bulk.attempt');
   const why = textOf(reason);
@@ -61,9 +64,18 @@ export const FiledVideoRow = memo(function FiledVideoRow({ archive, row, clip, o
             </Text>
           </View>
         ) : null}
+        {trimmedMs !== null ? (
+          <InlineUndo
+            line={t('check.trimmed', { time: formatClock(trimmedMs / 1000) })}
+            action={t('check.undoTrim')}
+            accessibilityLabel={t('wizard.done.undoTrimOne', { name: project.climbName, time: time ?? why })}
+            onPress={() => onUndoTrim(id)}
+            testID={`filed-trimmed-${id}`}
+          />
+        ) : null}
       </View>
     ),
-    [why, doubt],
+    [t, why, doubt, trimmedMs, project.climbName, time, onUndoTrim, id],
   );
   const undo = useMemo(
     () => (

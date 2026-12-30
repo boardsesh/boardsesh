@@ -1,32 +1,47 @@
-import { type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SuggestedBy } from '../../lib/attempts/check-questions/types';
 import { spacing } from '../../theme/tokens';
+import { AppMenu } from '../AppMenu';
 import { BottomActionBar } from '../BottomActionBar';
 import { Icon } from '../Icon';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { AnswerList, type AnswerListProps } from './AnswerList';
+import { InlineUndo } from './InlineUndo';
+import type { LastAnswerLine } from './use-last-answer';
 
 /** From here the video goes beside its question. */
 const WIDE = 700;
 
 export type CheckChoice = { id: string; label: string; suggestedBy: SuggestedBy | null };
+/** What there is to do with the video itself, whatever is asked about it. */
+export type CheckMenu = {
+  /** The video on screen, so that a menu opened over another one does nothing. */
+  id: string;
+  /** Null where no video can be split. */
+  onSplit: (() => void) | null;
+  onRemove: () => void;
+};
 type ViewProps = {
   position: { index: number; total: number };
   filed: number;
   needLook: number;
   /** Under the numbers: a question of the import itself is open, or an answer that could not be written. */
   notice: string | null;
+  last?: LastAnswerLine | null;
+  menu?: CheckMenu;
   player: ReactNode;
   /** The other videos of the same question. */
   strip?: ReactNode;
   question: string;
   /** What the question is about: the climb. */
   about?: ReactNode;
+  /** The cut that this video gets, and the way to keep all of it. */
+  trimmed?: { time: string; onUndo: () => void } | null;
   /** The one row there is to tap. */
   row?: ReactNode;
   /** Climbs to choose from. */
@@ -38,10 +53,31 @@ type ViewProps = {
   onClose: () => void;
 };
 
+function VideoMenu({ id, onSplit, onRemove }: CheckMenu) {
+  const { t } = useTranslation('video');
+  const canSplit = onSplit !== null;
+  const actions = useMemo(
+    () => [
+      ...(canSplit ? [{ label: t('check.adjustSplit'), systemIcon: 'scissors' }] : []),
+      { label: t('check.remove'), systemIcon: 'trash', destructive: true },
+    ],
+    [t, canSplit],
+  );
+  return (
+    <AppMenu
+      iconName="more"
+      accessibilityLabel={t('check.options')}
+      menuKey={id}
+      actions={actions}
+      onSelectIndex={(index) => (onSplit && index === 0 ? onSplit() : onRemove())}
+    />
+  );
+}
+
 /** One question at a time: the video, what is asked, and the answers. */
 export function CheckView(props: ViewProps) {
   const { position, filed, needLook, notice, player, strip, question, about, row, climbs, choices } = props;
-  const { onAnswer, onSkip, onClose } = props;
+  const { last, menu, trimmed, onAnswer, onSkip, onClose } = props;
   const { t } = useTranslation('video');
   const { width, height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
@@ -63,6 +99,14 @@ export function CheckView(props: ViewProps) {
         {question}
       </Text>
       {about}
+      {trimmed ? (
+        <InlineUndo
+          line={t('check.trimmed', { time: trimmed.time })}
+          action={t('check.undoTrim')}
+          onPress={trimmed.onUndo}
+          testID="check-trimmed"
+        />
+      ) : null}
     </>
   );
   return (
@@ -71,10 +115,21 @@ export function CheckView(props: ViewProps) {
         title={t('check.position', position)}
         leading={{ kind: 'close', onPress: onClose }}
         trailing={{ label: t('bulk.skip'), kind: 'forward', onPress: onSkip, testID: 'check-skip' }}
+        trailingAccessory={menu ? <VideoMenu {...menu} /> : undefined}
       />
       <Text variant="subheadline" color={colors.secondaryLabel} style={styles.summary} testID="check-summary">
         {summary}
       </Text>
+      {last ? (
+        <InlineUndo
+          line={last.line}
+          action={t('bulk.undo')}
+          accessibilityLabel={t('check.last.undo')}
+          onPress={last.onUndo}
+          isCentred
+          testID="check-last"
+        />
+      ) : null}
       {notice ? (
         <View style={styles.notice} accessibilityRole="alert">
           <Icon name="error" size={18} color={colors.error} />

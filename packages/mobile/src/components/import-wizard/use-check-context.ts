@@ -17,6 +17,8 @@ export function useCheckContext(
   run: ImportRun | null,
   clips: readonly ReviewClip[],
   session?: ReviewSession,
+  /** Of the videos that the run has nothing to do with. */
+  leftover?: CheckContext['turns'],
 ): { context: CheckContext; isReading: boolean } {
   // A run whose climb was known before it started never read the logbook.
   const ofRun = run?.match?.isLogbookKnown && !run.preset ? run.match.context : null;
@@ -37,10 +39,13 @@ export function useCheckContext(
       isHere = false;
     };
   }, [archive, isOwn, revision]);
-  const turns = run?.turns;
-  const context = useMemo(
-    () => ofRun ?? { matches, logs, recent, since, filed, turns },
-    [ofRun, matches, logs, recent, since, filed, turns],
-  );
+  const byRun = run?.turns;
+  const turns = useMemo(() => (leftover?.size ? new Map([...leftover, ...(byRun ?? [])]) : byRun), [leftover, byRun]);
+  const context = useMemo(() => {
+    if (ofRun) {
+      return leftover?.size ? { ...ofRun, turns } : ofRun;
+    }
+    return { matches, logs, recent, since, filed, turns };
+  }, [ofRun, matches, logs, recent, since, filed, turns, leftover]);
   return { context, isReading: isOwn && loading };
 }

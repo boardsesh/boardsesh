@@ -1,6 +1,7 @@
 import { notifyArchive } from '../changes';
 import { isClimbers } from '../filed-by';
 import { acceptedReadings } from '../review-groups';
+import { trimToFile, withoutTrim, withTrim } from '../trim-to-file';
 import { bridgeFor } from './bridge';
 import { fileVideo, type SureVideo } from './filings';
 import { whoDecided } from './judge';
@@ -20,8 +21,8 @@ function mayFile(record: RunRecord, ports: PipelinePorts) {
   return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || canReadLogbook(record, ports));
 }
 
-/** Exactly what Save would file for it, and why. Null when it doesn't say which log it goes by. */
-function sureVideo({ verdict }: RunRecord, id: string): SureVideo | null {
+/** Exactly what Save would file for it, with its cut, and why. Null when it doesn't say which log it goes by. */
+function sureVideo({ verdict, archive }: RunRecord, id: string, { check }: PipelinePorts): SureVideo | null {
   const reading = verdict?.sure.find(({ clip }) => clip.id === id);
   const save = reading && acceptedReadings([reading]).get(id);
   if (!verdict || !save) {
@@ -31,7 +32,27 @@ function sureVideo({ verdict }: RunRecord, id: string): SureVideo | null {
   const { context } = verdict;
   const by = whoDecided(reading, context);
   const loggedAt = (project?.tickUuid && context.logs.get(project.tickUuid)?.at) || null;
-  return loggedAt !== null || isClimbers(by) ? { clip, save, by, loggedAt } : null;
+  if (loggedAt === null && !isClimbers(by)) {
+    return null;
+  }
+  const scan = check?.scan.state();
+  const said = scan?.archive === archive ? scan.readings.get(id) : undefined;
+  // The card of a video that they labelled showed its cut. Any other one is shown on the last page, with Undo.
+  const outcome = by.label === 'user' ? null : reading.outcome;
+  const trim = trimToFile(clip, said, outcome, !!context.turns?.get(id)?.breaks.length);
+  return { clip, save: withTrim(save, clip, trim), by, loggedAt };
+}
+
+/** With its cut, or all of it when nobody can say now that the cut is still about this video. */
+async function fileWithTrim(archive: RunRecord['archive'], run: string, video: SureVideo, mayFile: () => boolean) {
+  try {
+    return await fileVideo(archive, run, video, mayFile);
+  } catch (failure) {
+    if (!video.save.trim) {
+      throw failure;
+    }
+    return fileVideo(archive, run, { ...video, save: withoutTrim(video.save) }, mayFile);
+  }
 }
 
 /**
@@ -48,10 +69,10 @@ export async function fileSure(record: RunRecord, ports: PipelinePorts, isOurs: 
       if (!isWanted()) {
         continue;
       }
-      const video = sureVideo(record, id);
+      const video = sureVideo(record, id, ports);
       const clip = record.basis?.clips.find((one) => one.id === id);
       try {
-        if (video && (await fileVideo(archive, record.now.id, video, isWanted))) {
+        if (video && (await fileWithTrim(archive, record.now.id, video, isWanted))) {
           record.filed(video);
           hasFiled = true;
         } else if (!video && clip) {

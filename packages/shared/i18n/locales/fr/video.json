@@ -1429,7 +1429,18 @@
       "remove": "La retirer de cette liste"
     },
     "showVideo": "Afficher la vidéo {{index}} sur {{total}}",
-    "reading": "Lecture de ton carnet…"
+    "reading": "Lecture de ton carnet…",
+    "options": "Options de la vidéo",
+    "remove": "Retirer la vidéo",
+    "removeCopy": "La copie dans Boardsesh est supprimée définitivement, ce qui libère {{size}}. Rien n’est supprimé dans tes photos.",
+    "adjustSplit": "Ajuster la division",
+    "last": {
+      "line": "Dernière réponse : {{answer}}",
+      "skipped": "Passée",
+      "undo": "Annuler la dernière réponse"
+    },
+    "trimmed": "Découpée · {{time}}",
+    "undoTrim": "Annuler la découpe"
   },
   "wizard": {
     "pick": {
@@ -1495,7 +1506,11 @@
       "undoKeep": "Les laisser classées",
       "undoOne": "Annuler {{name}}, {{time}}",
       "undone_one": "{{count}} vidéo retirée. Elle est à regarder.",
-      "undone_other": "{{count}} vidéos retirées. Elles sont à regarder."
+      "undone_other": "{{count}} vidéos retirées. Elles sont à regarder.",
+      "undoTrimOne": "Annuler la découpe de {{name}}, {{time}}",
+      "untrimmed": "La vidéo est de nouveau entière.",
+      "instagram_one": "Vérifier {{count}} croix pour Instagram",
+      "instagram_other": "Vérifier {{count}} croix pour Instagram"
     },
     "refused": {
       "title_one": "{{count}} vidéo reste où elle est",

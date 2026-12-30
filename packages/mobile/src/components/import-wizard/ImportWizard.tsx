@@ -28,8 +28,10 @@ import { DoneView } from './DoneView';
 import { PickIntro } from './PickIntro';
 import { useCheck } from './use-check';
 import { useCheckText } from './use-check-text';
+import { useCountSteps } from './use-count-steps';
 import { useDone } from './use-done';
 import { useCheckHold, useImportRun } from './use-import-run';
+import { useLastAnswer } from './use-last-answer';
 import { useRunQuestions } from '../attempts/use-run-questions';
 import { useWizardPick } from './use-wizard-pick';
 import { WorkingStep } from './WorkingStep';
@@ -61,7 +63,8 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   const [isFromBefore] = useState(() => mode !== 'add' && run === null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(holdWizard, []);
-  const check = useCheck({ archive, run, isAboutRun, hidden, session });
+  const [isAsking, setAsking] = useState(false);
+  const check = useCheck({ archive, run, isAboutRun, isAsking: focused && isAsking, hidden, session });
   // What they opened over a question stays, also when the run answers that question meanwhile.
   const cards = check.detour ? Math.max(1, check.cardCount ?? 0) : check.cardCount;
   const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards, isFromBefore });
@@ -88,6 +91,9 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     session,
     isShown: step === 'done',
   });
+  useEffect(() => setAsking(step === 'check'), [step]);
+  const last = useLastAnswer(check.last);
+  useCountSteps({ step, left: check.needLook, isAboutRun, trimmed: done.trimmed, counts: check.counts });
   const place = run && `${run.id} ${run.phase} ${run.questions[0]?.about ?? ''}`;
   useEffect(() => setProblem(null), [place]);
   useRunQuestions(run, focused && step !== 'pick' && !check.detour, setProblem);
@@ -150,18 +156,30 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           covers={done.covers}
           toPost={done.toPost}
           toLog={done.toLog}
+          toShare={done.toShare}
           leftToCheck={check.leftToCheck}
           readyCount={check.readyCount}
           takingSpace={done.takingSpace}
           missed={done.missed}
           onRetry={done.retry}
           notice={check.error ?? done.notice ?? (isSavingPower ? t('wizard.done.lowPower') : null)}
+          last={
+            last && {
+              ...last,
+              onUndo: () => {
+                last.onUndo();
+                setWanted('check');
+              },
+            }
+          }
           isUndoing={done.isUndoing}
           renderGrade={gradeOf}
           onUndo={done.undo}
+          onUndoTrim={done.undoTrim}
           onUndoAll={() => void done.undoAll()}
           onPost={done.post}
           onLog={done.log}
+          onShare={done.share}
           onCheck={() => {
             check.again();
             // A tap is what lifts a Stop of the check of how they end, also one from before a restart.
