@@ -5,6 +5,7 @@ import {
   accountEmailProofsEnabled,
   accountEmailRequired,
 } from '@boardsesh/db/queries/account-email';
+import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import {
   WEB_VERIFICATION_DELIVERY_PATH,
   webVerificationDeliverySchema,
@@ -126,11 +127,11 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     return reply;
   }
   const required = accountEmailRequired();
-  if (!required && (!accountEmailProofsEnabled() || command.action === 'resend' || command.action === 'change')) {
+  if (!required && (!accountEmailProofsEnabled() || command.action === 'resend')) {
     return { status: 'disabled' };
   }
   if (
-    (command.action === 'verification-status' || command.action === 'verify-current') &&
+    (command.action === 'verification-status' || command.action === 'verify-current' || command.action === 'change') &&
     !required &&
     !accountEmailOptional()
   ) {
@@ -154,7 +155,8 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     }
     return { status: 'sent' };
   }
-  if (req.headers.authorization === undefined && command.action === 'change') {
+  // Only enforcement can prevent an unverified owner from signing in first.
+  if (required && req.headers.authorization === undefined && command.action === 'change') {
     return changeEmail(command);
   }
   const actor = await authenticateSessionRequest(req);
@@ -168,6 +170,19 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     return verifyCurrentEmail(db, actor.userId, command.email, command.locale ?? 'en');
   }
   if (command.action === 'change') {
+    if (!required) {
+      // Reject stale or unrelated inboxes before charging their password limits.
+      // The issuer rechecks ownership and proof under lock after authentication.
+      const current = await accountEmailVerificationStatus(db, actor.userId);
+      if (
+        current.status !== 'idle' ||
+        !current.hasPassword ||
+        !current.email ||
+        normalizeAccountEmail(current.email) !== normalizeAccountEmail(command.email)
+      ) {
+        return { status: 'invalid' };
+      }
+    }
     return changeEmail(command, actor.userId);
   }
   const settings = await accountEmailSettings(db, actor.userId, command.action === 'cancel');

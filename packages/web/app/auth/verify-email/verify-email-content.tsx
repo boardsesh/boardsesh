@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -10,7 +10,9 @@ import CardContent from '@mui/material/CardContent';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import { requestAccountEmail, type AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
+import { ChangeEmailForm } from '@/app/components/auth/change-email-form';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
@@ -52,28 +54,39 @@ function VerificationError({ status }: Pick<AccountEmailReply, 'status'>) {
 function SignedInVerification({ bearer }: { bearer: string }) {
   const { t, i18n } = useTranslation('auth');
   const [account, setAccount] = useState<AccountEmailReply>();
+  const [editing, setEditing] = useState(false);
+  const [changeError, setChangeError] = useState(false);
   const [sending, setSending] = useState(false);
   const deliveryPending = useRef(false);
   const revision = useRef(0);
 
+  // Recheck after the user follows the second link in a different tab.
+  const readStatus = useCallback(() => {
+    if (deliveryPending.current) {
+      return;
+    }
+    const request = ++revision.current;
+    void requestAccountEmail(getBackendHttpUrl(), { action: 'verification-status' }, bearer, guardedFetch).then(
+      (reply) => {
+        if (request === revision.current) {
+          setAccount((previous) => {
+            const sameDelivery =
+              previous?.status === 'sent' &&
+              reply.status === 'idle' &&
+              previous.email === reply.email &&
+              previous.pendingEmail === reply.pendingEmail;
+            return sameDelivery ? { ...reply, status: 'sent' } : reply;
+          });
+        }
+      },
+    );
+  }, [bearer]);
+
   useEffect(() => {
-    // Recheck after the user follows the second link in a different tab.
-    function readStatus() {
-      if (deliveryPending.current) {
-        return;
-      }
-      const request = ++revision.current;
-      void requestAccountEmail(getBackendHttpUrl(), { action: 'verification-status' }, bearer, guardedFetch).then(
-        (reply) => {
-          if (request === revision.current) {
-            setAccount((previous) =>
-              previous?.status === 'sent' && reply.status === 'idle' && previous.email === reply.email
-                ? previous
-                : reply,
-            );
-          }
-        },
-      );
+    // Leave the form intact while editing. On return, re-read the actual
+    // pending address even if SMTP failed after the request was saved.
+    if (editing) {
+      return;
     }
     readStatus();
     window.addEventListener('focus', readStatus);
@@ -81,30 +94,37 @@ function SignedInVerification({ bearer }: { bearer: string }) {
       ++revision.current;
       window.removeEventListener('focus', readStatus);
     };
-  }, [bearer]);
+  }, [readStatus, editing]);
 
-  async function send(email: string) {
-    if (deliveryPending.current) {
+  async function update(action: 'cancel' | 'verify-current') {
+    if (deliveryPending.current || !account?.email) {
       return;
     }
     deliveryPending.current = true;
     ++revision.current;
     setSending(true);
+    setChangeError(false);
     const reply = await requestAccountEmail(
       getBackendHttpUrl(),
-      { action: 'verify-current', email, locale: i18n.language },
+      action === 'cancel' ? { action } : { action, email: account.email, locale: i18n.language },
       bearer,
       guardedFetch,
     );
     deliveryPending.current = false;
-    setAccount({ status: reply.status, email });
+    if (reply.status === 'cancelled') {
+      // Confirmation in another tab may have won the race with cancellation.
+      setAccount(undefined);
+      readStatus();
+    } else {
+      setAccount({ ...account, status: reply.status });
+    }
     setSending(false);
   }
 
   if (!account) {
     return <Skeleton height={96} />;
   }
-  const { status, email } = account;
+  const { status, email, pendingEmail } = account;
   const switchAccount = (
     <Button component={LocaleLink} href={`/auth/signout?callbackUrl=${returnPath}`} prefetch={false} disabled={sending}>
       {t('accountEmail.switchAccount')}
@@ -119,6 +139,82 @@ function SignedInVerification({ bearer }: { bearer: string }) {
     );
   }
 
+  const canChange = status !== 'confirmed' && account.hasPassword === true && !account.requiresPasswordReset;
+  function edit() {
+    setChangeError(false);
+    setEditing(true);
+  }
+
+  const actions = () => {
+    if (status === 'confirmed') {
+      return (
+        <Alert severity="success" role="status">
+          {t('accountEmail.confirmed')}
+        </Alert>
+      );
+    }
+    if (editing && canChange) {
+      return (
+        <ChangeEmailForm
+          unverified
+          email={email}
+          bearer={bearer}
+          pendingEmail={pendingEmail}
+          onCancel={() => setEditing(false)}
+          onUnavailable={() => {
+            setChangeError(true);
+            setAccount(undefined);
+            setEditing(false);
+          }}
+          onSent={(target) => {
+            setAccount({ ...account, status: 'sent', pendingEmail: normalizeAccountEmail(target) });
+            setEditing(false);
+          }}
+        />
+      );
+    }
+    if (pendingEmail) {
+      return (
+        <>
+          <Alert severity="info" role="status" sx={{ overflowWrap: 'anywhere' }}>
+            {status === 'sent'
+              ? t('accountEmail.sent', { email: pendingEmail })
+              : t('accountEmail.pending', { email: pendingEmail })}
+          </Alert>
+          {status === 'sent' && <Typography>{t('accountEmail.finishVerification')}</Typography>}
+          <Typography>{t('accountEmail.keepCurrent')}</Typography>
+          {canChange && (
+            <Button variant="outlined" disabled={sending} onClick={edit}>
+              {t('accountEmail.resend')}
+            </Button>
+          )}
+          <Button disabled={sending} onClick={() => void update('cancel')}>
+            {t('accountEmail.cancelChange')}
+          </Button>
+        </>
+      );
+    }
+    return (
+      <>
+        {status === 'sent' ? (
+          <Alert severity="success" role="status">
+            {t('accountEmail.finishVerification')}
+          </Alert>
+        ) : (
+          <Typography>{t('accountEmail.invitation')}</Typography>
+        )}
+        <Button variant="contained" disabled={sending} onClick={() => void update('verify-current')}>
+          {status === 'sent' ? t('accountEmail.resend') : t('accountEmail.submit')}
+        </Button>
+        {canChange && (
+          <Button variant="outlined" disabled={sending} onClick={edit}>
+            {t('accountEmail.useDifferent')}
+          </Button>
+        )}
+      </>
+    );
+  };
+
   return (
     <>
       <Stack spacing={0.5}>
@@ -127,26 +223,10 @@ function SignedInVerification({ bearer }: { bearer: string }) {
         </Typography>
         <Typography sx={{ overflowWrap: 'anywhere' }}>{email}</Typography>
       </Stack>
-      <Typography>{t('accountEmail.checkInvitationAddress')}</Typography>
-      {status === 'confirmed' ? (
-        <Alert severity="success" role="status">
-          {t('accountEmail.confirmed')}
-        </Alert>
-      ) : (
-        <>
-          {status === 'sent' ? (
-            <Alert severity="success" role="status">
-              {t('accountEmail.finishVerification')}
-            </Alert>
-          ) : (
-            <Typography>{t('accountEmail.invitation')}</Typography>
-          )}
-          <Button variant="contained" disabled={sending} onClick={() => void send(email)}>
-            {status === 'sent' ? t('accountEmail.resend') : t('accountEmail.submit')}
-          </Button>
-        </>
-      )}
-      {switchAccount}
+      {!editing && <Typography>{t('accountEmail.checkInvitationAddress')}</Typography>}
+      {changeError && status !== 'confirmed' && <Alert severity="error">{t('accountEmail.unavailable')}</Alert>}
+      {actions()}
+      {!editing && switchAccount}
     </>
   );
 }
