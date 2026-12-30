@@ -755,12 +755,11 @@ jobs:
       - name: Check web and native React declaration isolation
         run: vp test run --project scripts scripts/__tests__/react-types-resolution.test.ts --reporter=agent
       - name: Lint full repo
-        # Run 50941638740 lost the entire runner (exit 143) during this
-        # step. Give tsgolint three of four CPUs and a soft Go memory
-        # target, leaving room for the runner and the rest of Vite+.
+        # Vite+ otherwise selects tsgolint. Match the standalone compiler's
+        # checker settings so fast mode cannot change diagnostics.
         env:
-          GOMAXPROCS: 3
-          GOMEMLIMIT: 9GiB
+          OXLINT_TSGOLINT_PATH: ${{ github.workspace }}/node_modules/.bin/tsrs-lint
+          TSRS_FAST: '0'
         run: |
           # Stream CPU, swap and memory samples even if the runner shuts
           # down before we can print the log.
@@ -771,8 +770,8 @@ jobs:
           # Vite+ can panic with EAGAIN on the runner's non-blocking stdout.
           vp check > vp-check.log 2>&1 && status=0 || status=$?
           cat vp-check.log || true
-          if [ "$status" -ne 0 ] && grep -q "signal: 'SIGKILL'" vp-check.log; then
-            echo "::error::tsgolint received SIGKILL. Check memory pressure in the vmstat samples. cgroup memory.max=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown)"
+          if [ "$status" -ne 0 ] && grep -q "SIGKILL" vp-check.log; then
+            echo "::error::Type-aware lint received SIGKILL. Check memory pressure in the vmstat samples. cgroup memory.max=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown)"
           fi
           exit $status
 
@@ -1216,18 +1215,11 @@ jobs:
     needs: [changes]
     # Catalog-only changes can grow the homepage RSC payload too.
     if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.i18nCatalogs == 'true' || needs.changes.outputs.publicOverflow == 'true'
-    # Stays GitHub-hosted: OOM-killed on the self-hosted fleet, exit 137, on
-    # every run, because a slot there has ~3.4 GB. Same failure family as lint's
-    # tsgolint, which is why both sit in MEMORY_BOUND_JOBS. Re-route only when a
-    # slot can hold the peak that the [memory] lines in this job's log show.
-    #
-    # The backend builds in its own step, before everything else. Its `tsc`
-    # reaches ~10 GB of the hosted runner's 16. When it ran beside `next build`
-    # and the mobile `tsc`, the runner ran out of memory and died with "received
-    # a shutdown signal", exit 143 (#9436). The second step leaves the backend
-    # out of the graph instead of trusting the task cache to skip it: each task
-    # lists every package folder, so any new `dist` is a cache miss. Together
-    # the two steps cover all of `vp run typecheck`.
+    # Keep this job on GitHub-hosted runners until the memory logs show
+    # Next.js plus concurrent tsrs tasks fit in a ~3.4 GB self-hosted slot.
+    # Run the backend first. Overlapping its tsc build with Next.js and mobile
+    # previously exhausted even a 16 GB runner (#9436). Exclude the backend
+    # from the second graph because new dist files can invalidate task caches.
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.public_climb_baseline != '' && 60 || 35 }}
     steps:
@@ -1238,7 +1230,8 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install dependencies
         run: vp install --frozen-lockfile
-      # Must stay ahead of the next step; see the comment above the job.
+      # Vite+ selects tsrs for compiler builds and standalone checks on
+      # GitHub Actions. Next.js still runs its own TypeScript CLI check.
       - name: Typecheck the backend and its packages
         timeout-minutes: 10
         run: bash scripts/ci/with-memory-log.sh vp run build:backend

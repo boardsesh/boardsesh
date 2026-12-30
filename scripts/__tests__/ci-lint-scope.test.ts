@@ -93,21 +93,19 @@ describe('CI lint scope contract', () => {
     expect(lintSteps).toContain('exit $status');
   });
 
-  it('leaves CPU and memory for the hosted runner during type-aware lint', () => {
+  it('uses the Rust lint backend with the same checker settings as standalone tsrs', () => {
     const { lint } = parse(lintJob) as { lint: { steps: { name?: string; env?: Record<string, unknown> }[] } };
     const lintStep = lint.steps.find((step) => step.name === 'Lint full repo');
-    expect(lintStep?.env).toMatchObject({ GOMAXPROCS: 3, GOMEMLIMIT: '9GiB' });
+    expect(lintStep?.env).toMatchObject({
+      OXLINT_TSGOLINT_PATH: '${{ github.workspace }}/node_modules/.bin/tsrs-lint',
+      TSRS_FAST: '0',
+    });
   });
 
-  it('reports a killed tsgolint without assuming the cause', () => {
-    // The vite-plus 0.3.0 bump (oxlint-tsgolint 0.23 -> 7.0.2001, #5108) pushed
-    // the full-repo type-aware pass past the memory a self-hosted slot has, and
-    // the kernel killed tsgolint. All the job surfaced was "Process completed
-    // with exit code 1": oxlint's own line is "Linting could not start", and the
-    // one piece of hard evidence is a `signal: 'SIGKILL'` buried in a Node stack
-    // inside the redirected log. Keep the annotation that reads that stack for us.
-    expect(lintSteps).toContain(`grep -q "signal: 'SIGKILL'" vp-check.log`);
-    expect(lintSteps).toContain('::error::tsgolint received SIGKILL');
+  it('reports a killed lint process without assuming the cause', () => {
+    // A killed backend can leave only a signal in the redirected log.
+    expect(lintSteps).toContain('grep -q "SIGKILL" vp-check.log');
+    expect(lintSteps).toContain('::error::Type-aware lint received SIGKILL');
     expect(lintSteps).toContain('/sys/fs/cgroup/memory.max');
   });
 

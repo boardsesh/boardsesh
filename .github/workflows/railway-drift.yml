@@ -237,4 +237,4 @@ jobs:
             --reporter=agent
 
       - name: Typecheck the apply script
-        run: vp exec tsc -p scripts/tsconfig.json --noEmit
+        run: vp exec tsrs -p scripts/tsconfig.json --noEmit

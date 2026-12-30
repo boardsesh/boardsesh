@@ -36,7 +36,7 @@ jobs:
           cache: false
           run-install: false
       - run: vp install --frozen-lockfile
-      - run: vp exec tsc --noEmit
+      - run: vp exec tsrs --noEmit
       - run: vp exec vitest run --reporter=agent
       - run: vp exec esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs
 

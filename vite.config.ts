@@ -2,6 +2,7 @@ import { docsTypecheckTasks } from './scripts/lib/docs-typecheck-tasks';
 import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
 import { otaTasks } from './scripts/lib/ota-tasks';
 import { selfContainedTypecheckTaskNames, selfContainedTypecheckTasks } from './scripts/lib/shared-typecheck-tasks';
+import { buildTypeScript, checkTypeScript, typescriptCompiler } from './scripts/lib/typescript-tasks';
 import { videoTasks } from './scripts/lib/video-tasks';
 import { defineConfig } from 'vite-plus';
 
@@ -593,14 +594,14 @@ export default defineConfig({
 
       // --- Build (topological order via dependsOn) ---
       'build:shared': {
-        command: 'pnpm --filter @boardsesh/shared-schema run build',
+        command: buildTypeScript('shared-schema'),
         dependsOn: ['codegen'],
       },
       'build:crypto': {
-        command: 'pnpm --filter @boardsesh/crypto run build',
+        command: buildTypeScript('crypto'),
       },
       'build:constants': {
-        command: 'pnpm --filter @boardsesh/board-constants run build',
+        command: buildTypeScript('board-constants'),
         dependsOn: ['build:shared'],
       },
       'generate:board-constants': {
@@ -608,37 +609,37 @@ export default defineConfig({
         cache: false,
       },
       'build:db': {
-        command: 'pnpm --filter @boardsesh/db run build',
+        command: buildTypeScript('db'),
         dependsOn: ['build:shared'],
       },
       'build:sync-runtime': {
-        command: 'pnpm --filter @boardsesh/sync-runtime run build',
+        command: buildTypeScript('sync-runtime'),
       },
       'build:scheduler': {
-        command: 'pnpm --filter @boardsesh/scheduler run build',
+        command: buildTypeScript('scheduler'),
       },
       'build:location-sync': {
-        command: 'pnpm --filter @boardsesh/location-sync run build',
+        command: buildTypeScript('location-sync'),
         dependsOn: ['build:shared', 'build:constants', 'build:db'],
       },
       'build:moonboard-sync': {
-        command: 'pnpm --filter @boardsesh/moonboard-sync run build',
+        command: buildTypeScript('moonboard-sync'),
         dependsOn: ['build:db', 'build:location-sync'],
       },
       'build:quantum-sync': {
-        command: 'pnpm --filter @boardsesh/quantum-sync run build',
+        command: buildTypeScript('quantum-sync'),
         dependsOn: ['build:sync-runtime'],
       },
       'build:aurora': {
-        command: 'pnpm --filter @boardsesh/aurora-sync run build',
+        command: buildTypeScript('aurora-sync'),
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:location-sync', 'build:sync-runtime'],
       },
       'build:kilter': {
-        command: 'pnpm --filter @boardsesh/kilter-sync run build',
+        command: buildTypeScript('kilter-sync'),
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:location-sync', 'build:sync-runtime'],
       },
       'build:backend': {
-        command: 'pnpm --filter boardsesh-backend run build',
+        command: buildTypeScript('backend'),
         dependsOn: [
           'build:shared',
           'build:crypto',
@@ -965,269 +966,250 @@ export default defineConfig({
       // copy workspace manifests from packages/ only, so a workspace outside it
       // fails check:service-deploy-inputs and would need all three Dockerfiles
       // changed to ship build tooling into production images.
+      'typecheck:video-worker': {
+        command: `${typescriptCompiler} -p infra/video/tsconfig.json`,
+      },
       'typecheck:scripts': {
-        command: 'tsc -p scripts/tsconfig.json',
+        command: `${typescriptCompiler} -p scripts/tsconfig.json`,
         dependsOn: ['codegen', 'typecheck:video-worker'],
       },
       'typecheck:shared': {
-        command: 'pnpm --filter @boardsesh/shared-schema run typecheck',
+        command: checkTypeScript('shared-schema'),
         dependsOn: ['build:shared'],
       },
       'typecheck:db': {
-        command: 'pnpm --filter @boardsesh/db run typecheck',
+        command: checkTypeScript('db'),
         dependsOn: ['build:db'],
       },
       'typecheck:backend': {
-        command: 'pnpm --filter boardsesh-backend run typecheck',
+        command: checkTypeScript('backend'),
         dependsOn: ['build:backend'],
       },
       'typecheck:web': {
-        command: 'pnpm --filter @boardsesh/web run typecheck',
+        command: checkTypeScript('web'),
         dependsOn: ['build:web'],
       },
       'typecheck:auth-proofs': {
-        command: 'tsc -p packages/web/auth-proofs/tsconfig.json --noEmit',
+        command: `${typescriptCompiler} -p packages/web/auth-proofs/tsconfig.json --noEmit`,
         // The proofs import both packages; always verify their explicit TS project.
         cache: false,
       },
       'typecheck:ble-core': {
-        command: 'pnpm --filter @boardsesh/ble-core run typecheck',
+        command: checkTypeScript('shared/ble-core'),
       },
       'typecheck:aurora-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/aurora-ble-protocol run typecheck',
+        command: checkTypeScript('shared/aurora-ble-protocol'),
       },
       'typecheck:kilter-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/kilter-ble-protocol run typecheck',
+        command: checkTypeScript('shared/kilter-ble-protocol'),
       },
       'typecheck:moonboard-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/moonboard-ble-protocol run typecheck',
+        command: checkTypeScript('shared/moonboard-ble-protocol'),
       },
       'typecheck:quantum-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/quantum-ble-protocol run typecheck',
+        command: checkTypeScript('shared/quantum-ble-protocol'),
       },
       'typecheck:woods-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/woods-ble-protocol run typecheck',
+        command: checkTypeScript('shared/woods-ble-protocol'),
       },
       'typecheck:ble-protocol': {
-        command: 'pnpm --filter @boardsesh/ble-protocol run typecheck',
+        command: checkTypeScript('shared/ble-protocol'),
         dependsOn: ['codegen'],
       },
       'typecheck:queue': {
-        command: 'pnpm --filter @boardsesh/queue run typecheck',
+        command: checkTypeScript('shared/queue'),
       },
       'typecheck:privacy': {
-        command: 'pnpm --filter @boardsesh/privacy run typecheck',
+        command: checkTypeScript('shared/privacy'),
       },
       'typecheck:queue-runtime': {
-        command: 'pnpm --filter @boardsesh/queue-runtime run typecheck',
+        command: checkTypeScript('shared/queue-runtime'),
         dependsOn: ['codegen'],
       },
       'typecheck:offline-sync': {
-        command: 'pnpm --filter @boardsesh/offline-sync run typecheck',
+        command: checkTypeScript('shared/offline-sync'),
         // The mutation whitelist drift test reads generated schema types.
         dependsOn: ['codegen'],
       },
       'typecheck:queue-react': {
-        command: 'pnpm --filter @boardsesh/queue-react run typecheck',
+        command: checkTypeScript('shared/queue-react'),
         dependsOn: ['codegen'],
       },
       'typecheck:board-presence': {
-        command: 'pnpm --filter @boardsesh/board-presence run typecheck',
+        command: checkTypeScript('shared/board-presence'),
         dependsOn: ['build:shared'],
       },
       'typecheck:board-presence-react': {
-        command: 'pnpm --filter @boardsesh/board-presence-react run typecheck',
+        command: checkTypeScript('shared/board-presence-react'),
         dependsOn: ['build:shared'],
       },
       'typecheck:playlists-react': {
-        command: 'pnpm --filter @boardsesh/playlists-react run typecheck',
+        command: checkTypeScript('shared/playlists-react'),
         dependsOn: ['codegen'],
       },
       'typecheck:board-react': {
-        command: 'pnpm --filter @boardsesh/board-react run typecheck',
+        command: checkTypeScript('shared/board-react'),
         dependsOn: ['codegen'],
       },
       'typecheck:create-climb-react': {
-        command: 'pnpm --filter @boardsesh/create-climb-react run typecheck',
+        command: checkTypeScript('shared/create-climb-react'),
         // This compiler follows shared-schema source while codegen rewrites it.
         dependsOn: ['codegen'],
       },
       'typecheck:party-profile': {
-        command: 'pnpm --filter @boardsesh/party-profile run typecheck',
+        command: checkTypeScript('shared/party-profile'),
       },
       'typecheck:watch-pairing': {
-        command: 'pnpm --filter @boardsesh/watch-pairing run typecheck',
+        command: checkTypeScript('shared/watch-pairing'),
       },
       'typecheck:auth-protocol': {
-        command: 'pnpm --filter @boardsesh/auth-protocol run typecheck',
+        command: checkTypeScript('shared/auth-protocol'),
       },
       'typecheck:public-api': {
-        command: 'pnpm --filter @boardsesh/public-api run typecheck',
+        command: checkTypeScript('shared/public-api'),
       },
       'typecheck:mcp': {
-        command: 'vp exec tsc --noEmit -p packages/mcp/tsconfig.json',
+        command: checkTypeScript('mcp'),
       },
       'package:mcp': {
         command: 'node packages/mcp/scripts/package.mjs',
         cache: false,
       },
       'typecheck:analytics': {
-        command: 'pnpm --filter @boardsesh/analytics run typecheck',
+        command: checkTypeScript('shared/analytics'),
       },
       'typecheck:pr-body': {
-        command: 'pnpm --filter @boardsesh/pr-body run typecheck',
+        command: checkTypeScript('shared/pr-body'),
       },
       'typecheck:static-assets': {
-        command: 'pnpm --filter @boardsesh/static-assets run typecheck',
+        command: checkTypeScript('shared/static-assets'),
       },
       'typecheck:climb-actions': {
-        command: 'pnpm --filter @boardsesh/climb-actions run typecheck',
+        command: checkTypeScript('shared/climb-actions'),
         dependsOn: ['codegen'],
       },
       'typecheck:key-value-storage': {
-        command: 'pnpm --filter @boardsesh/key-value-storage run typecheck',
+        command: checkTypeScript('shared/key-value-storage'),
       },
       'typecheck:wled-ble-protocol': {
-        command: 'pnpm --filter @boardsesh/wled-ble-protocol run typecheck',
+        command: checkTypeScript('shared/wled-ble-protocol'),
         cache: false,
       },
       'typecheck:led-controller': {
-        command: 'pnpm --filter @boardsesh/led-controller run typecheck',
+        command: checkTypeScript('shared/led-controller'),
       },
       'typecheck:board-config': {
-        command: 'pnpm --filter @boardsesh/board-config run typecheck',
+        command: checkTypeScript('shared/board-config'),
         dependsOn: ['codegen'],
       },
       'typecheck:frosted-bokeh': {
-        command: 'pnpm --filter @boardsesh/frosted-bokeh run typecheck',
+        command: checkTypeScript('shared/frosted-bokeh'),
       },
       'typecheck:board-layers': {
-        command: 'pnpm --filter @boardsesh/board-layers run typecheck',
+        command: checkTypeScript('shared/board-layers'),
         dependsOn: ['codegen'],
       },
       'typecheck:board-render': {
-        command: 'pnpm --filter @boardsesh/board-render run typecheck',
+        command: checkTypeScript('shared/board-render'),
         dependsOn: ['build:constants'],
       },
       'typecheck:hold-detection': {
-        command: 'pnpm --filter @boardsesh/hold-detection run typecheck',
+        command: checkTypeScript('shared/hold-detection'),
       },
       'typecheck:board-art-geometry': {
-        command: 'pnpm --filter @boardsesh/board-art-geometry run typecheck',
+        command: checkTypeScript('shared/board-art-geometry'),
         dependsOn: ['build:constants'],
       },
       'typecheck:play-view': {
-        command: 'pnpm --filter @boardsesh/play-view run typecheck',
+        command: checkTypeScript('shared/play-view'),
         dependsOn: ['codegen'],
       },
       'typecheck:playback-react': {
-        command: 'pnpm --filter @boardsesh/playback-react run typecheck',
+        command: checkTypeScript('shared/playback-react'),
         dependsOn: ['build:constants'],
       },
       'typecheck:profile-stats': {
-        command: 'pnpm --filter @boardsesh/profile-stats run typecheck',
+        command: checkTypeScript('shared/profile-stats'),
         dependsOn: ['build:constants'],
       },
       'typecheck:playlist-generator': {
-        command: 'pnpm --filter @boardsesh/playlist-generator run typecheck',
+        command: checkTypeScript('shared/playlist-generator'),
       },
       'typecheck:workout-summary': {
-        command: 'pnpm --filter @boardsesh/workout-summary run typecheck',
+        command: checkTypeScript('shared/workout-summary'),
       },
       'typecheck:new-benchmarks': {
-        command: 'pnpm --filter @boardsesh/new-benchmarks run typecheck',
+        command: checkTypeScript('shared/new-benchmarks'),
       },
       'typecheck:playlist-covers': {
-        command: 'pnpm --filter @boardsesh/playlist-covers run typecheck',
+        command: checkTypeScript('shared/playlist-covers'),
       },
       'typecheck:connected-apps': {
-        command: 'pnpm --filter @boardsesh/connected-apps run typecheck',
+        command: checkTypeScript('shared/connected-apps'),
       },
       'typecheck:climb-filters': {
-        command: 'pnpm --filter @boardsesh/climb-filters run typecheck',
+        command: checkTypeScript('shared/climb-filters'),
         dependsOn: ['codegen'],
       },
       'typecheck:gym-filters': {
-        command: 'pnpm --filter @boardsesh/gym-filters run typecheck',
+        command: checkTypeScript('shared/gym-filters'),
         dependsOn: ['codegen'],
       },
       ...selfContainedTypecheckTasks,
       'typecheck:graphql': {
-        command: 'pnpm --filter @boardsesh/graphql run typecheck',
+        command: checkTypeScript('shared/graphql'),
         dependsOn: ['codegen'],
       },
       'typecheck:graphql-client': {
-        command: 'pnpm --filter @boardsesh/graphql-client run typecheck',
+        command: checkTypeScript('shared/graphql-client'),
       },
       'typecheck:mobile': {
-        command: 'pnpm --filter @boardsesh/mobile run typecheck',
+        command: checkTypeScript('mobile'),
         dependsOn: ['build:shared', 'build:constants', 'mobile:web-runtime:install'],
       },
       'typecheck:hold-detector': {
-        command: 'pnpm --filter @boardsesh/hold-detector run typecheck',
+        command: checkTypeScript('hold-detector'),
         dependsOn: ['build:db', 'build:shared'],
       },
       'typecheck:kilter': {
-        command: 'pnpm --filter @boardsesh/kilter-sync run typecheck',
+        command: checkTypeScript('kilter-sync'),
         dependsOn: ['build:kilter'],
       },
       'typecheck:aurora': {
-        command: 'pnpm --filter @boardsesh/aurora-sync run typecheck',
+        command: checkTypeScript('aurora-sync'),
         dependsOn: ['build:aurora'],
       },
       'typecheck:location-sync': {
-        command: 'pnpm --filter @boardsesh/location-sync run typecheck',
+        command: checkTypeScript('location-sync'),
         dependsOn: ['build:location-sync'],
       },
       'typecheck:moonboard-sync': {
-        command: 'pnpm --filter @boardsesh/moonboard-sync run typecheck',
+        command: checkTypeScript('moonboard-sync'),
         dependsOn: ['build:moonboard-sync'],
       },
       'typecheck:quantum-sync': {
-        command: 'pnpm --filter @boardsesh/quantum-sync run typecheck',
+        command: checkTypeScript('quantum-sync'),
         dependsOn: ['build:quantum-sync'],
       },
       'typecheck:sync-runtime': {
-        command: 'pnpm --filter @boardsesh/sync-runtime run typecheck',
+        command: checkTypeScript('sync-runtime'),
         dependsOn: ['build:sync-runtime'],
       },
-      // The nine `build:*` entries in this list stand in for the `typecheck:*`
-      // tasks of the same packages (shared-schema, db, backend, aurora-sync,
-      // kilter-sync, location-sync, moonboard-sync, quantum-sync, sync-runtime). Each of them
-      // runs plain `tsc` for `build` and `tsc --noEmit` for `typecheck` against
-      // the SAME tsconfig.json — same `include: ["src/**/*"]`, which covers
-      // their test files too — and every `typecheck:X` already dependsOn
-      // `build:X`. Listing both compiled each package twice back to back: 51
-      // CPU-seconds of literal duplicate work per CI run, with
-      // `typecheck:backend` the task that ended the non-web half of the job.
-      // No coverage is lost: emit-mode `tsc` reports a superset of `--noEmit`
-      // diagnostics over the same files (it adds declaration-emit errors).
-      //
-      // THE INVARIANT THIS BUYS INTO, which is invisible from this file: it
-      // holds only while those nine packages' `build` script stays plain `tsc`
-      // over the same tsconfig their `typecheck` script uses. The day one of
-      // them gains a `tsconfig.build.json` that excludes tests, or switches
-      // `build` to a bundler (tsup/esbuild/`bun build`), this aggregate
-      // silently stops type-checking it — nothing goes red, coverage just
-      // evaporates. Put that package's `typecheck:X` back in this list in the
-      // same commit. The `typecheck:X` task definitions above are deliberately
-      // kept so `vp run typecheck:backend` still works on its own locally.
-      //
-      // All nine are named, though some also arrive transitively, so an edit to
-      // someone else's dependsOn cannot quietly drop one from the graph.
-      // `scheduler` follows the same plain-`tsc` build/typecheck pattern, so the
-      // aggregate `typecheck` task below depends on `build:scheduler` rather
-      // than this standalone task (kept for `vp run typecheck:scheduler`).
+      // For packages with a plain compiler build, emit checks the same files
+      // as --noEmit plus declaration diagnostics. List their builds explicitly
+      // in the aggregate so dependency changes cannot drop coverage. Keep the
+      // standalone typecheck tasks for local use. If a build starts excluding
+      // tests or switches to a bundler, restore its typecheck here as well.
       'typecheck:scheduler': {
-        command: 'pnpm --filter @boardsesh/scheduler run typecheck',
+        command: checkTypeScript('scheduler'),
         dependsOn: ['build:scheduler'],
       },
       typecheck: {
         command: 'true',
         dependsOn: ['build:backend', 'build:kilter', 'build:aurora', 'typecheck:without-backend'],
       },
-      // CI runs `build:backend` (it pulls in kilter and aurora) and then this, so
-      // the backend's ~10 GB `tsc` never overlaps `next build` (#9436).
+      // CI runs `build:backend` (including kilter and aurora) before this
+      // aggregate so the backend compiler never overlaps `next build` (#9436).
       'typecheck:without-backend': {
         command: 'true',
         dependsOn: [

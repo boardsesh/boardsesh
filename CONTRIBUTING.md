@@ -49,7 +49,7 @@ Every pull request that touches the mobile app can get its own over-the-air upda
 
 ## The vp toolchain
 
-The repo is driven by [Vite+](https://viteplus.dev), invoked as `vp`. It runs lint, format, tests, typecheck, and every custom dev task from one config (`vite.config.ts`), so everyone gets the same behavior locally and in CI.
+The repo is driven by [Vite+](https://viteplus.dev), invoked as `vp`. It runs lint, format, tests, typecheck, and every custom dev task from one config (`vite.config.ts`), so local and CI tasks share the same dependency graph.
 
 Use `vp` for all validation (lint, format, typecheck, tests). `pnpm run`, `npm run` and `npx` bypass the unified config and can mutate `pnpm-lock.yaml`. Reach for `vp exec <bin>` to run a workspace binary and `vp dlx <pkg>@<version>` to run a pinned remote one. The only sanctioned non-`vp` invocations are `vp exec drizzle-kit generate` for migrations and `pnpm --filter boardsesh-backend run start` for the production backend. Claude Code agents working in the repo have this enforced by a hook (`.claude/hooks/block-raw-package-manager.sh`); humans just follow the convention.
 
@@ -71,6 +71,19 @@ Commands you will use most:
 | `vp run dev:mobile`                          | Start the mobile Metro bundler.                                                                                         |
 
 Use `vp check` and `vp run typecheck` to validate, not `vp run build` (a build interferes with the dev server).
+
+### Reproducing the Rust compiler checks
+
+GitHub Actions uses [tsrs](https://oxc.rs/docs/guide/usage/typechecker) for standalone TypeScript checks, compiler builds and type-aware lint. To reproduce these jobs on Linux or macOS, run the following from the repository root.
+
+```sh
+BOARDSESH_TSRS=1 vp run build:backend
+BOARDSESH_TSRS=1 vp run typecheck:without-backend
+(cd integrations/kilter-links && vp install --frozen-lockfile --ignore-scripts)
+OXLINT_TSGOLINT_PATH="$PWD/node_modules/.bin/tsrs-lint" TSRS_FAST=0 vp check
+```
+
+For a smaller comparison, run `BOARDSESH_TSRS=1 vp run typecheck:mobile` and then `vp run typecheck:mobile`. The second command uses the workspace TypeScript compiler. Next.js still runs its own TypeScript check during builds. Keep both compiler installations when updating dependencies.
 
 ## Running the stack
 

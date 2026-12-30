@@ -89,10 +89,10 @@ jobs:
         run: vp run build:aurora && vp run build:constants
 
       - name: Typecheck web
-        run: vp exec pnpm --filter @boardsesh/web run typecheck
+        run: vp exec tsrs --noEmit -p packages/web
 
       - name: Typecheck backend
-        run: vp exec pnpm --filter boardsesh-backend run typecheck
+        run: vp exec tsrs --noEmit -p packages/backend
 
   # ---------------------------------------------------------------------------
   # Build — runs in parallel with typecheck. Produces a single artifact that

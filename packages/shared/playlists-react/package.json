@@ -21,7 +21,8 @@
   },
   "dependencies": {
     "@boardsesh/graphql": "workspace:*",
-    "@boardsesh/queue": "workspace:*"
+    "@boardsesh/queue": "workspace:*",
+    "@boardsesh/shared-schema": "workspace:*"
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.101.4",
