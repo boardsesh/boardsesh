@@ -1,4 +1,14 @@
-import { bigint, date, doublePrecision, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 /**
  * Climbs rising on their board, written by the nightly `refresh-climb-trending`
@@ -9,10 +19,9 @@ import { bigint, date, doublePrecision, integer, pgTable, primaryKey, text, time
  * `board_climb_popularity`: that table's trigger bumps `sync_seq`, so a nightly
  * change would make every device re-pull the climb.
  *
- * Whoever reads this checks `board_climb_trending_runs.computed_at` first (no
- * value means the board was never computed, not that nothing is rising), and
- * joins the live climb: one hidden or unlisted today keeps its row until
- * tonight.
+ * Readers use `trendingBoardReadyCondition` and `trendingRowReadyCondition`
+ * (`@boardsesh/db/queries`), and join the live climb: one hidden or unlisted
+ * today keeps its row until tonight.
  */
 export const boardClimbTrending = pgTable(
   'board_climb_trending',
@@ -22,9 +31,9 @@ export const boardClimbTrending = pgTable(
     /** 7 (against the 4 weeks before) or 28 (against the 8 weeks before). */
     windowDays: integer('window_days').notNull(),
     climbUuid: text('climb_uuid').notNull(),
-    /** The larger of the two counts; see `source`. */
+    /** Climbers on `boardsesh` rows, ascents on `app` rows. See `source`. */
     climbers: integer('climbers').notNull(),
-    /** What the climb's share of the board over the weeks before predicts, to 2 decimals. */
+    /** What the climb's share of the board over the weeks before predicts, scaled up for a climb set during them. To 2 decimals. */
     expected: doublePrecision('expected').notNull(),
     /** `app`: the rise in `ascensionist_count`. `boardsesh`: distinct climbers who logged it here. */
     source: text('source').$type<'app' | 'boardsesh'>().notNull(),
@@ -51,9 +60,13 @@ export const boardClimbTrending = pgTable(
  * changed, on the boards whose app counts stay in sync. The weekly
  * `board_climb_stats_history` is too coarse for a 7-day window.
  *
- * `gained` is the change since the key's previous row, so a window is a plain
- * sum. A key's newest row is kept however old it is: tomorrow's count is
- * compared with it.
+ * `gained` is how far the count went past the highest one on record, so a
+ * window is a plain sum. It is 0 when the change was not climbing (see
+ * `foldAscentCounts`). A key's newest row is kept however old it is: tomorrow's
+ * count is compared with it.
+ *
+ * Never a source for "new" climbs: a climb's first row is the day we first saw
+ * it. Read `board_climb_stats` for those.
  */
 export const boardClimbAscentDays = pgTable(
   'board_climb_ascent_days',
@@ -64,7 +77,6 @@ export const boardClimbAscentDays = pgTable(
     /** UTC day of the run (or history snapshot) that saw the count. */
     day: date('day', { mode: 'string' }).notNull(),
     ascensionistCount: bigint('ascensionist_count', { mode: 'number' }).notNull(),
-    /** 0 on the first row of a climb: a count seen for the first time is not a rise. */
     gained: integer('gained').notNull(),
   },
   (table) => ({
@@ -72,6 +84,8 @@ export const boardClimbAscentDays = pgTable(
       name: 'board_climb_ascent_days_pk',
       columns: [table.boardType, table.climbUuid, table.angle, table.day],
     }),
+    // One board's days in a window, and which days are on record at all.
+    boardDayIdx: index('board_climb_ascent_days_board_day_idx').on(table.boardType, table.day),
   }),
 );
 
@@ -81,9 +95,11 @@ export const boardClimbTrendingRuns = pgTable('board_climb_trending_runs', {
   /**
    * Newest `board_climb_stats.updated_at` folded into `board_climb_ascent_days`.
    * NULL until the backfill and the first full read are done, and always NULL
-   * on a board that only counts Boardsesh logs.
+   * on a board that only ever counted Boardsesh logs.
    */
   statsUpdatedThrough: timestamp('stats_updated_through', { mode: 'string' }),
+  /** First day of the unbroken nightly record of app counts. Moves forward after a pause. */
+  dailySince: date('daily_since', { mode: 'string' }),
   /** Last finished computation of both windows. NULL: not built yet. */
   computedAt: timestamp('computed_at'),
 });

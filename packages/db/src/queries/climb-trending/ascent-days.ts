@@ -1,7 +1,7 @@
-import { and, eq, gte, inArray, lt, max, sql, type SQL } from 'drizzle-orm';
+import { and, eq, lt, max, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardClimbAscentDays } from '../../schema/app/climb-trending';
-import { boardClimbStats, boardClimbStatsHistory } from '../../schema/boards/unified';
+import { boardClimbAliases, boardClimbStats } from '../../schema/boards/unified';
 import { rowsOf } from '../util/rows';
 
 /**
@@ -17,43 +17,21 @@ type Db = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  */
 const WATERMARK_SLACK = '1 hour';
 
-/** One day's weekly snapshot of one board, as an id range of `board_climb_stats_history`. */
-export type HistorySnapshot = { boardType: string; day: string; firstId: string; lastId: string };
+/** One angle may gain this many ascents a day, or this share of its count, before we stop calling it climbing. */
+const MAX_DAILY_GAIN = 50;
+const MAX_DAILY_GAIN_SHARE = 0.25;
 
 /**
- * The weekly snapshots taken since `since`, oldest first. The table has no
- * index on `created_at`, so this is one scan of it: call it once per run, for
- * every board still to be built.
+ * A merge changes the count some time after the alias appears: the stats are
+ * recomputed later, and synced later still.
  */
-export async function listHistorySnapshots(
-  db: Db,
-  boardTypes: readonly string[],
-  since: string,
-): Promise<HistorySnapshot[]> {
-  const day = sql<string>`${boardClimbStatsHistory.createdAt}::date::text`;
-  return db
-    .select({
-      boardType: boardClimbStatsHistory.boardType,
-      day,
-      firstId: sql<string>`min(${boardClimbStatsHistory.id})::text`,
-      lastId: sql<string>`max(${boardClimbStatsHistory.id})::text`,
-    })
-    .from(boardClimbStatsHistory)
-    .where(
-      and(inArray(boardClimbStatsHistory.boardType, [...boardTypes]), gte(boardClimbStatsHistory.createdAt, since)),
-    )
-    .groupBy(boardClimbStatsHistory.boardType, day)
-    .orderBy(boardClimbStatsHistory.boardType, day);
-}
+const MERGE_SETTLE_DAYS = 7;
 
-/** The counts in one weekly snapshot, read through the primary key. */
-export function snapshotCounts({ boardType, day, firstId, lastId }: HistorySnapshot): SQL {
-  return sql`SELECT climb_uuid, angle, max(ascensionist_count) AS ascents
-    FROM ${boardClimbStatsHistory}
-    WHERE id BETWEEN ${firstId}::bigint AND ${lastId}::bigint
-      AND board_type = ${boardType} AND created_at::date = ${day}::date AND ascensionist_count IS NOT NULL
-    GROUP BY climb_uuid, angle`;
-}
+/**
+ * Two recorded days may be this far apart. The weekly history has a point every
+ * 7 or 8 days, so more than this means the counts stopped.
+ */
+export const MAX_RECORD_GAP_DAYS = 9;
 
 /**
  * Today's counts of the stats rows updated since the last run, through
@@ -76,42 +54,110 @@ export async function statsHighWaterMark(db: Db, boardType: string): Promise<str
 }
 
 /**
+ * Whether the manufacturer's sync changed any of the board's counts since
+ * `since`. Setting `upstream_synced_at` also sets `updated_at`, so the cursor
+ * index narrows the read to the rows touched since then.
+ */
+export async function hasUpstreamCountsSince(db: Db, boardType: string, since: string): Promise<boolean> {
+  const [row] = rowsOf<{ synced: boolean }>(
+    await db.execute(sql`
+      SELECT EXISTS (
+        SELECT 1 FROM ${boardClimbStats}
+        WHERE board_type = ${boardType} AND updated_at >= ${since}::timestamp AND upstream_synced_at >= ${since}::timestamp
+      ) AS synced`),
+  );
+  return row?.synced ?? false;
+}
+
+/** The newest recorded day before `day`, or null. */
+export async function lastRecordedDay(db: Db, boardType: string, day: string): Promise<string | null> {
+  const [row] = await db
+    .select({ last: max(boardClimbAscentDays.day) })
+    .from(boardClimbAscentDays)
+    .where(and(eq(boardClimbAscentDays.boardType, boardType), lt(boardClimbAscentDays.day, day)));
+  return row?.last ?? null;
+}
+
+/**
+ * The longest stretch without a recorded day between `start` and `end`, in
+ * days. Null when nothing on record reaches back to `start`. Hops from day to
+ * day through `board_climb_ascent_days_board_day_idx`, one row each.
+ */
+export async function longestRecordGap(db: Db, boardType: string, start: string, end: string): Promise<number | null> {
+  const nextDay = (after: SQL) => sql`(SELECT min(day) FROM ${boardClimbAscentDays}
+    WHERE board_type = ${boardType} AND day > ${after} AND day <= ${end}::date)`;
+  const [row] = rowsOf<{ gap: number | null }>(
+    await db.execute(sql`
+      WITH RECURSIVE recorded AS (
+        SELECT max(day) AS day FROM ${boardClimbAscentDays} WHERE board_type = ${boardType} AND day <= ${start}::date
+        UNION ALL
+        SELECT ${nextDay(sql`recorded.day`)} FROM recorded WHERE recorded.day IS NOT NULL
+      )
+      SELECT CASE WHEN bool_or(day <= ${start}::date) THEN max(gap) END::int AS gap
+      FROM (
+        SELECT day, COALESCE(lead(day) OVER (ORDER BY day), ${end}::date) - GREATEST(day, ${start}::date) AS gap
+        FROM recorded WHERE day IS NOT NULL
+      ) stretches`),
+  );
+  return row?.gap ?? null;
+}
+
+/**
  * Record the counts that differ from each key's newest row on or before `day`.
  *
- * A climb nobody recorded before starts at its count with nothing gained: a
- * climb that reaches our catalogue late arrives with years of ascents. A new
- * angle of a climb already on record starts from zero, so its count is a gain.
+ * `gained` is how far the count went past the highest one on record, so a count
+ * that dips and recovers gains nothing. It is also 0 when the change was not
+ * climbing:
+ *
+ * - the climb is on record for the first time: one that reaches our catalogue
+ *   late arrives with years of ascents. A new angle of a climb already on
+ *   record starts from zero, so its count is a gain;
+ * - another climb was merged into it since the last row, or in the week before;
+ * - one angle jumped further than climbers can take it.
  *
  * Folding the same counts again writes nothing. A second, different count on
- * one day adds to that day's row.
+ * one day replaces that day's row.
  */
 export async function foldAscentCounts(db: Db, boardType: string, day: string, counts: SQL): Promise<number> {
   const result = await db.execute(sql`
-    WITH written AS (
+    WITH board AS (
+      SELECT GREATEST(${day}::date - COALESCE(max(day), ${day}::date - 1), 1) AS days_since_last
+      FROM ${boardClimbAscentDays} WHERE board_type = ${boardType} AND day < ${day}::date
+    ),
+    written AS (
       INSERT INTO ${boardClimbAscentDays} AS recorded
         (board_type, climb_uuid, angle, day, ascensionist_count, gained)
       SELECT ${boardType}, counts.climb_uuid, counts.angle, ${day}::date, counts.ascents,
         CASE
-          WHEN previous.ascents IS NOT NULL THEN counts.ascents - previous.ascents
-          WHEN EXISTS (
+          WHEN counts.ascents <= COALESCE(previous.highest, 0) THEN 0
+          WHEN previous.highest IS NULL AND NOT EXISTS (
             SELECT 1 FROM ${boardClimbAscentDays} known
             WHERE known.board_type = ${boardType} AND known.climb_uuid = counts.climb_uuid AND known.day < ${day}::date
-          ) THEN counts.ascents
-          ELSE 0
+          ) THEN 0
+          WHEN counts.ascents - COALESCE(previous.highest, 0)
+            > GREATEST(${MAX_DAILY_GAIN}::float8, ${MAX_DAILY_GAIN_SHARE}::float8 * COALESCE(previous.highest, 0))
+              * (SELECT days_since_last FROM board) THEN 0
+          WHEN EXISTS (
+            SELECT 1 FROM ${boardClimbAliases} merged
+            WHERE merged.board_type = ${boardType} AND merged.canonical_uuid = counts.climb_uuid
+              AND merged.first_seen_at < ${day}::date + 1
+              AND merged.first_seen_at >= LEAST(previous.last_day, ${day}::date - ${MERGE_SETTLE_DAYS}::int)
+          ) THEN 0
+          ELSE counts.ascents - COALESCE(previous.highest, 0)
         END
       FROM (${counts}) counts
       LEFT JOIN LATERAL (
-        SELECT earlier.ascensionist_count AS ascents
+        SELECT max(earlier.ascensionist_count) FILTER (WHERE earlier.day < ${day}::date) AS highest,
+          max(earlier.day) FILTER (WHERE earlier.day < ${day}::date) AS last_day,
+          (array_agg(earlier.ascensionist_count ORDER BY earlier.day DESC))[1] AS latest
         FROM ${boardClimbAscentDays} earlier
         WHERE earlier.board_type = ${boardType} AND earlier.climb_uuid = counts.climb_uuid
           AND earlier.angle = counts.angle AND earlier.day <= ${day}::date
-        ORDER BY earlier.day DESC
-        LIMIT 1
       ) previous ON true
-      WHERE counts.ascents IS DISTINCT FROM previous.ascents
-        AND (previous.ascents IS NOT NULL OR counts.ascents > 0)
+      WHERE counts.ascents IS DISTINCT FROM previous.latest
+        AND (previous.latest IS NOT NULL OR counts.ascents > 0)
       ON CONFLICT (board_type, climb_uuid, angle, day) DO UPDATE SET
-        gained = recorded.gained + (excluded.ascensionist_count - recorded.ascensionist_count),
+        gained = excluded.gained,
         ascensionist_count = excluded.ascensionist_count
       RETURNING 1
     )

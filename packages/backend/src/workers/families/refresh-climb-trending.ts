@@ -28,6 +28,8 @@ export const refreshClimbTrendingFamily: BackgroundJobFamilyModule<z.infer<typeo
   },
   payload,
   singletonKey: () => 'nightly',
+  // Off until the first run, started by hand, has been checked (docs/data/trending.md).
+  scheduleSwitch: 'CLIMB_TRENDING_SCHEDULE',
   schedules: [{ key: 'nightly', cron: '50 6 * * *', fanOut: async () => [{ payload: {} }] }],
   async execute(context) {
     await runRefreshClimbTrending({

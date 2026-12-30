@@ -26,5 +26,8 @@ CREATE TABLE "board_climb_trending" (
 CREATE TABLE "board_climb_trending_runs" (
 	"board_type" text PRIMARY KEY NOT NULL,
 	"stats_updated_through" timestamp,
+	"daily_since" date,
 	"computed_at" timestamp
 );
+--> statement-breakpoint
+CREATE INDEX "board_climb_ascent_days_board_day_idx" ON "board_climb_ascent_days" USING btree ("board_type","day");

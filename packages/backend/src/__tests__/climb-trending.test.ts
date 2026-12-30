@@ -3,177 +3,39 @@
  * against the test Postgres: which climbs come out as rising from the app
  * counts and from our own logs, what is left out, and what a second run writes.
  */
-import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import * as dbSchema from '@boardsesh/db/schema';
-import { runRefreshClimbTrending, TRENDING_BOARDS, type JobTransact } from '@boardsesh/db/jobs';
-import type { BoardName } from '@boardsesh/shared-schema';
+import { TRENDING_BOARDS, type JobTransact } from '@boardsesh/db/jobs';
 import { db } from '../db/client';
 import { deleteClimbReferenceRows } from '../graphql/resolvers/climbs/climb-cleanup';
+import {
+  CLIMBERS,
+  LAYOUT,
+  NIGHT,
+  PRIVATE_CLIMBER,
+  SETTER,
+  STEADY,
+  insertAppCounts,
+  insertClimb,
+  insertTick,
+  nightAfter,
+  resetTrendingFixture,
+  rowVersions,
+  run,
+  runMark,
+  seedSteadyBoard,
+  seedUsualWeeks,
+  syncCount,
+  trending,
+  trendingNames,
+  uuidOf,
+  weekly,
+} from './helpers/climb-trending-fixture';
 
-const PREFIX = 'climb-trending-';
-const NIGHT = new Date('2026-12-30T06:50:00Z');
-const LAYOUT = 11;
-const STEADY = Array.from({ length: 10 }, (_, index) => `steady-${index}`);
-const CLIMBERS = Array.from({ length: 6 }, (_, index) => `${PREFIX}climber-${index}`);
-const PRIVATE_CLIMBER = `${PREFIX}private`;
-const SETTER = `${PREFIX}setter`;
-
-const silentLog = { info: () => {}, warn: () => {} };
-
-function uuidOf(name: string): string {
-  return `${PREFIX}${name}`;
-}
-
-/** `days` before the night's UTC day, at noon. */
-function noonBefore(days: number): string {
-  return new Date(Date.UTC(2026, 11, 30 - days, 12)).toISOString();
-}
-
-function nightAfter(days: number): Date {
-  return new Date(NIGHT.getTime() + days * 86_400_000);
-}
-
-function run(board: BoardName, now = NIGHT, overrides: { transact?: JobTransact; signal?: AbortSignal } = {}) {
-  return runRefreshClimbTrending({
-    db,
-    signal: new AbortController().signal,
-    log: silentLog,
-    now,
-    boards: [board],
-    ...overrides,
-  }).then(([result]) => result);
-}
-
-async function insertClimb(
-  boardType: BoardName,
-  name: string,
-  overrides: Partial<typeof dbSchema.boardClimbs.$inferInsert> = {},
-): Promise<void> {
-  await db.insert(dbSchema.boardClimbs).values({
-    uuid: uuidOf(name),
-    boardType,
-    layoutId: LAYOUT,
-    name,
-    frames: '',
-    framesCount: 1,
-    isDraft: false,
-    isListed: true,
-    createdAt: '2025-03-01 10:00:00.000000',
-    ...overrides,
-  });
-}
-
-/** Weekly snapshots of `counts` (oldest first, the last one a week before the night), then today's stats. */
-async function insertAppCounts(boardType: BoardName, name: string, counts: number[], angle = 40): Promise<void> {
-  const history = counts.slice(0, -1);
-  if (history.length > 0) {
-    await db.insert(dbSchema.boardClimbStatsHistory).values(
-      history.flatMap((ascensionistCount, index) =>
-        // Like the real snapshot, which skips climbs with no ascents.
-        ascensionistCount > 0
-          ? [
-              {
-                boardType,
-                climbUuid: uuidOf(name),
-                angle,
-                ascensionistCount,
-                createdAt: noonBefore((history.length - index) * 7),
-              },
-            ]
-          : [],
-      ),
-    );
-  }
-  await db
-    .insert(dbSchema.boardClimbStats)
-    .values({ boardType, climbUuid: uuidOf(name), angle, ascensionistCount: counts.at(-1) });
-}
-
-/** Thirteen weekly snapshots and today: `start`, then `usual` more each week, then `lastWeek` more. */
-function weekly(start: number, usual: number, lastWeek: number): number[] {
-  const history = Array.from({ length: 13 }, (_, week) => start + week * usual);
-  return [...history, history[12] + lastWeek];
-}
-
-async function insertTick(
-  boardType: BoardName,
-  name: string,
-  userId: string,
-  daysAgo: number,
-  overrides: Partial<typeof dbSchema.boardseshTicks.$inferInsert> = {},
-): Promise<string> {
-  const uuid = randomUUID();
-  await db.insert(dbSchema.boardseshTicks).values({
-    uuid,
-    userId,
-    boardType,
-    climbUuid: uuidOf(name),
-    angle: 40,
-    status: 'send',
-    climbedAt: noonBefore(daysAgo),
-    ...overrides,
-  });
-  return uuid;
-}
-
-async function trending(boardType: BoardName, windowDays = 7) {
-  const rows = await db
-    .select()
-    .from(dbSchema.boardClimbTrending)
-    .where(
-      and(eq(dbSchema.boardClimbTrending.boardType, boardType), eq(dbSchema.boardClimbTrending.windowDays, windowDays)),
-    )
-    .orderBy(dbSchema.boardClimbTrending.climbUuid);
-  return rows.map(({ climbUuid, computedAt: _computedAt, boardType: _boardType, windowDays: _window, ...row }) => ({
-    climb: climbUuid.slice(PREFIX.length),
-    ...row,
-  }));
-}
-
-async function trendingNames(boardType: BoardName, windowDays = 7): Promise<string[]> {
-  return (await trending(boardType, windowDays)).map((row) => row.climb);
-}
-
-async function runMark(boardType: BoardName) {
-  const [mark] = await db
-    .select()
-    .from(dbSchema.boardClimbTrendingRuns)
-    .where(eq(dbSchema.boardClimbTrendingRuns.boardType, boardType));
-  return mark;
-}
-
-/** Row versions of both written tables: any write, even one that changes nothing, moves an xmin. */
-async function rowVersions(): Promise<unknown[]> {
-  return [
-    ...(await db.execute(sql`
-      SELECT climb_uuid, window_days::text AS part, xmin::text AS version FROM board_climb_trending
-      UNION ALL
-      SELECT climb_uuid, angle || ':' || day, xmin::text FROM board_climb_ascent_days
-      ORDER BY 1, 2`)),
-  ];
-}
-
-beforeEach(async () => {
-  await db.execute(sql`
-    TRUNCATE board_climb_trending, board_climb_ascent_days, board_climb_trending_runs, board_climb_stats_history,
-      board_climb_stats, boardsesh_ticks, board_climbs, content_privacy CASCADE`);
-  await db.execute(sql`DELETE FROM users WHERE id LIKE ${`${PREFIX}%`}`);
-  await db
-    .insert(dbSchema.users)
-    .values([...CLIMBERS, PRIVATE_CLIMBER, SETTER].map((id) => ({ id, email: `${id}@example.invalid`, name: id })));
-  await db.insert(dbSchema.userProfiles).values({ userId: PRIVATE_CLIMBER, isPrivate: true });
-});
+beforeEach(resetTrendingFixture);
 
 describe('trending from the app counts', () => {
-  async function seedSteadyBoard(lastWeek = 4): Promise<void> {
-    for (const name of STEADY) {
-      await insertClimb('tension', name);
-      await insertAppCounts('tension', name, weekly(100, 4, lastWeek));
-    }
-  }
-
   it('finds the climb that rose against its board, from the weekly history on the first night', async () => {
     await seedSteadyBoard();
     await insertClimb('tension', 'riser');
@@ -203,8 +65,8 @@ describe('trending from the app counts', () => {
   it('leaves out new, hidden, unlisted and draft climbs, and one that reached the catalogue late', async () => {
     await seedSteadyBoard();
     const leftOut = {
-      'set-last-week': { createdAt: '2026-12-22 09:00:00.000000' },
-      'published-last-week': { publishedAt: '2026-12-22T09:00:00.000Z' },
+      'set-last-week': { createdAt: '2026-10-20 09:00:00.000000' },
+      'published-last-week': { publishedAt: '2026-10-20T09:00:00.000Z' },
       hidden: { isHidden: true },
       unlisted: { isListed: false },
       draft: { isDraft: true },
@@ -214,7 +76,7 @@ describe('trending from the app counts', () => {
       await insertAppCounts('tension', name, weekly(5, 0, 20));
     }
     // Exactly 30 days old: no longer new.
-    await insertClimb('tension', 'month-old', { createdAt: '2026-11-30 09:00:00.000000' });
+    await insertClimb('tension', 'month-old', { createdAt: '2026-09-28 09:00:00.000000' });
     await insertAppCounts('tension', 'month-old', weekly(5, 0, 20));
     await insertClimb('tension', 'late-arrival');
     await insertAppCounts('tension', 'late-arrival', [500]);
@@ -240,7 +102,7 @@ describe('trending from the app counts', () => {
     await run('tension');
     const before = await rowVersions();
 
-    const again = await run('tension', new Date('2026-12-30T09:00:00Z'));
+    const again = await run('tension', new Date('2026-10-28T09:00:00Z'));
 
     expect(again).toMatchObject({ recorded: 0, written: 0, removed: 0 });
     expect(await rowVersions()).toEqual(before);
@@ -252,15 +114,10 @@ describe('trending from the app counts', () => {
     await insertAppCounts('tension', 'riser', weekly(20, 1, 12));
     await run('tension');
 
-    const setCount = (name: string, ascensionistCount: number) =>
-      db
-        .update(dbSchema.boardClimbStats)
-        .set({ ascensionistCount, updatedAt: sql`now() + interval '1 minute'` })
-        .where(eq(dbSchema.boardClimbStats.climbUuid, uuidOf(name)));
-    await setCount('steady-0', 155);
+    await syncCount('tension', 'steady-0', 155, { night: nightAfter(1) });
     expect((await run('tension', nightAfter(1))).recorded).toBe(1);
-    // A correction on the same day adds up instead of replacing the day.
-    await setCount('steady-0', 153);
+    // A second count on the same day replaces the first.
+    await syncCount('tension', 'steady-0', 153, { night: nightAfter(1) });
     expect((await run('tension', nightAfter(1))).recorded).toBe(1);
     const days = await db
       .select({
@@ -272,11 +129,13 @@ describe('trending from the app counts', () => {
       .where(eq(dbSchema.boardClimbAscentDays.climbUuid, uuidOf('steady-0')))
       .orderBy(dbSchema.boardClimbAscentDays.day);
     expect(days.slice(-2)).toEqual([
-      { day: '2026-12-30', ascents: 152, gained: 4 },
-      { day: '2026-12-31', ascents: 153, gained: 1 },
+      { day: '2026-10-28', ascents: 152, gained: 4 },
+      { day: '2026-10-29', ascents: 153, gained: 1 },
     ]);
 
-    const result = await run('tension', nightAfter(14));
+    // A week on, the rise is behind the window.
+    await syncCount('tension', 'steady-0', 157, { night: nightAfter(8) });
+    const result = await run('tension', nightAfter(8));
     expect(result.removed).toBeGreaterThan(0);
     expect(await trendingNames('tension')).toEqual([]);
   });
@@ -301,8 +160,8 @@ describe('trending from the app counts', () => {
     await insertAppCounts('tension', 'quiet', weekly(7, 0, 0));
     await run('tension');
 
-    // Sunday 9 May 2027: every seeded day is out of reach.
-    await run('tension', new Date('2027-05-09T06:50:00Z'));
+    // Sunday 7 March 2027: every seeded day is out of reach.
+    await run('tension', new Date('2027-03-07T06:50:00Z'));
 
     const kept = await db
       .select({
@@ -352,15 +211,6 @@ describe('trending from the app counts', () => {
 });
 
 describe('trending from our own logs', () => {
-  /** Two climbers on the usual climb every week, so the board has a baseline. */
-  async function seedUsualWeeks(): Promise<void> {
-    await insertClimb('moonboard', 'usual');
-    for (let week = 0; week < 12; week += 1) {
-      await insertTick('moonboard', 'usual', CLIMBERS[0], week * 7 + 2);
-      await insertTick('moonboard', 'usual', CLIMBERS[1], week * 7 + 4);
-    }
-  }
-
   it('uses logs, not the app count, on MoonBoard', async () => {
     await seedUsualWeeks();
     await insertClimb('moonboard', 'riser');

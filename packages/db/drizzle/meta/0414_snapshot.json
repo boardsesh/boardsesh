@@ -1,5 +1,5 @@
 {
-  "id": "47e9c28b-9392-43de-9540-9a66573304e3",
+  "id": "3789d704-2a3c-4d93-b932-93b67be15695",
   "prevId": "104e1f5f-0bce-453e-aa5b-b55da2ec41b6",
   "version": "7",
   "dialect": "postgresql",
@@ -35241,7 +35241,29 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "board_climb_ascent_days_board_day_idx": {
+          "name": "board_climb_ascent_days_board_day_idx",
+          "columns": [
+            {
+              "expression": "board_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "board_climb_ascent_days_pk": {
@@ -35361,6 +35383,12 @@
         "stats_updated_through": {
           "name": "stats_updated_through",
           "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "daily_since": {
+          "name": "daily_since",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

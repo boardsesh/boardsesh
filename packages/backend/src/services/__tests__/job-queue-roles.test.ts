@@ -444,7 +444,7 @@ describe('batch worker grants', () => {
         .where(eq(dbSchema.boardClimbNeighborRuns.boardType, NEIGHBOR_BOARD));
       expect(neighborRun.fullBuildStartedAt).toBeNull();
       // The trending job: the backfill, both windows, the run marks.
-      const trendingMark = await runTrendingUnderBatchGrants(context('refresh-climb-trending'));
+      const trendingMark = await runTrendingUnderBatchGrants(context('refresh-climb-trending'), ownerDatabase);
       expect(trendingMark.statsUpdatedThrough).not.toBeNull();
       // Both MoonBoard estimate families need only the grade job's grants above.
       await refreshMoonboardAngleEstimatesFamily.execute(context('refresh-moonboard-angle-estimates'), {

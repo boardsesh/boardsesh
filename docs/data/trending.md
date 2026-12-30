@@ -2,15 +2,17 @@
 
 Which climbs more people are climbing this week than their board would predict. The nightly `refresh-climb-trending` job works it out for every board (board type + layout) and stores the result in `board_climb_trending`. Nothing reads the table yet: Home's Trending list is #8256.
 
+**The job ships switched off.** Its schedule needs `CLIMB_TRENDING_SCHEDULE=on` on the backend. See [First run](#first-run).
+
 The popular sort ([climb-popularity.md](climb-popularity.md)) answers a different question. It ranks all-time ascents and barely changes: 17 of the 20 Kilter Original climbs with the most new ascents in one November week had been in the top 20 for five weeks running.
 
 ## What "rising" means
 
 For one climb in one window:
 
-- `c` is the number of climbers on it in the window.
-- `e` is what the board predicts: the board's climbers in the window × the climb's share of the board's climbers in the period before (the baseline).
-- It is rising when `c ≥ 3`, `c ≥ 2 × (e + 0.5)` and `c − e ≥ 2`. When `c` comes from our own logs, they must also fall on 2 or more days, so one crew's evening is not a trend.
+- `c` is the count on it in the window: climbers from our logs, or ascents from the app counts.
+- `e` is what the board predicts: the board's count in the window × the climb's share of the board's count in the period before (the baseline).
+- It is rising when `c ≥ 3`, `c ≥ 2 × (e + 0.5)` and `c − e ≥ 2`.
 
 A busy week lifts `e` for every climb, so it does not flag the whole board. A board nobody climbed in the baseline has no prediction, and nothing on it rises.
 
@@ -21,68 +23,107 @@ A busy week lifts `e` for every climb, so it does not flag the whole board. A bo
 
 The 28-day window is for boards too quiet for one week to say anything, MoonBoard mostly.
 
-Left out: climbs set in the last 30 days (they belong to the New list), spray walls, and unlisted, draft, hidden and withdrawn climbs. "Set" is the day a climb was published, or created when it has no publish date. The check is `newClimbCondition` in `@boardsesh/db/queries`; the New list should use its opposite, so no climb is in both.
+**Young climbs.** A climb set during the baseline had less time to collect its share, so `e` is scaled by baseline days ÷ days the climb existed in the baseline. Without that, a climb set 35 days ago and climbed at a steady rate looks like it is rising over 28 days. With fewer than 14 such days there is nothing to compare with, and the climb cannot rise in that window.
+
+**Left out:** climbs set in the last 30 days (they belong to the New list), spray walls, and unlisted, draft, hidden and withdrawn climbs. "Set" is the day a climb was published, or created when it has no publish date. The check is `newClimbCondition` in `@boardsesh/db/queries`; the New list should use its opposite, so no climb is in both.
 
 ## Where the counts come from
 
 Two counts, and the larger one wins (`source` says which). A climb is always compared with the prediction from the same source.
 
-- **App count (`app`):** the rise in `board_climb_stats.ascensionist_count`, summed over angles. It includes climbers of the manufacturers' apps.
-- **Our count (`boardsesh`):** distinct Boardsesh climbers who logged the climb, by `climbed_at`, sends and tries, whatever the log's origin. The setter's own logs and logs that are not public are left out. A log on a merged duplicate counts for the climb it was merged into. The window ends at the end of yesterday, UTC.
+- **Our count (`boardsesh`):** distinct Boardsesh climbers who logged the climb, by `climbed_at`, sends and tries, whatever the log's origin. The setter's own logs and logs that are not public are left out. A log on a merged duplicate counts for the climb it was merged into. The window ends at the end of yesterday, UTC. The logs must be spread over 18 hours or more, so one crew's evening is not a trend. Hours, not dates: an evening in California runs across midnight UTC.
+- **App count (`app`):** the rise in `board_climb_stats.ascensionist_count`, summed over angles. It includes climbers of the manufacturers' apps. **The number is ascents, not climbers**, and must not be shown as "12 climbers".
 
-| Boards | Sources |
-| --- | --- |
-| Kilter, Tension, Decoy, Touchstone, Grasshopper, So iLL | both |
-| MoonBoard, Woods, Quantum | our logs only |
-| Spray walls | not computed |
+The app count is public and anonymous. It may include the setter, a climber with a private profile, one climber at several angles, and a send logged here and pushed to the app, which counts twice for a while. So one person must never be able to create a rise:
 
-MoonBoard's app count only moves when a capture is imported, which would look like months of climbing in one night.
+- a tie goes to our logs;
+- one angle alone must gain 3 or more;
+- a gain under 10 must come from two or more recorded days.
+
+An app count that misses one of the last two is ignored, and the climb is judged on our logs.
+
+### Which boards use app counts
+
+Read from the data every night, not from a list. Kilter, Tension, Decoy, Touchstone, Grasshopper and So iLL are candidates. A candidate counts as synced when the manufacturer's sync changed one of its counts in the last 3 days (`upstream_synced_at`). Touchstone has no linked account, so nothing syncs it and it uses our logs until that changes.
+
+MoonBoard, Woods and Quantum always use our logs. MoonBoard's app count only moves when a capture is imported, which would look like months of climbing in one night. Spray walls are not computed.
+
+A synced board's app counts are used for a window only when the record has no hole over 9 days between the start of its baseline and today. Otherwise the board uses our logs for that window, and the job logs a warning. While a sync is stopped nothing is recorded, so the ascents that arrive together when it returns sit behind such a hole.
 
 ## The tables
 
 - **`board_climb_trending`**: one row per rising climb and window: `climbers`, `expected` (2 decimals), `source`, `sends`, `days`, `top_angle`, `computed_at`. A climb that stops rising loses its row. `days` counts days with one of our logs, so it is 0 when only the apps saw the climb. `computed_at` is when the row last changed.
-- **`board_climb_ascent_days`**: the daily record of `ascensionist_count`, one row per climb, angle and day the count changed. `gained` is the change since the row before. The weekly `board_climb_stats_history` is too coarse for a 7-day window.
-- **`board_climb_trending_runs`**: one row per board type. `computed_at` is the readiness marker. `stats_updated_through` is how far the job has read `board_climb_stats`.
+- **`board_climb_ascent_days`**: the daily record of `ascensionist_count`, one row per climb, angle and day the count changed. The weekly `board_climb_stats_history` is too coarse for a 7-day window.
+- **`board_climb_trending_runs`**: one row per board type. `computed_at` is the last finished computation, `daily_since` the first day of the unbroken nightly record, `stats_updated_through` how far the job has read `board_climb_stats`.
 
-They are side tables for the reason `board_climb_popularity` is one: a write to `board_climbs` bumps `sync_seq`, and every device pulls the climb again.
+They are side tables for the reason `board_climb_popularity` is one: a write to `board_climbs` bumps `sync_seq`, and every device pulls the climb again. Clearing a board for an Aurora re-import (`clear-aurora-board.ts`) empties all three for that board.
+
+### What counts as gained
+
+`gained` is how far a count went past the highest one on record. It is 0 when the change was not climbing:
+
+- **First sight of a climb.** One that reaches the catalogue late arrives with years of ascents. A new angle of a known climb does count.
+- **A dip that recovers.** Only ascents past the old high count.
+- **A merge.** Another climb was merged into it (`board_climb_aliases.first_seen_at`) since its last row, or in the 7 days before.
+- **A jump.** One angle gained more than 50 ascents, or more than 25% of its count when that is higher, for each day since the board was last recorded.
 
 ### Reading it
 
-1. Read `board_climb_trending_runs.computed_at` for the board type. No row or NULL means "not built yet". A date with no trending rows means "nothing is rising".
+1. Join `board_climb_trending_runs` on `board_type` and use the shared conditions from `@boardsesh/db/queries`. Do not write your own.
+   - `trendingBoardReadyCondition()`: the board was computed in the last 48 hours. False means "not ready", not "nothing is rising". True with no rows means nothing is rising.
+   - `trendingRowReadyCondition()`: the same, and an `app` row has 7 nightly runs behind it. Until then a board only has the weekly history, and a "7-day" gain can hold up to two weeks.
 2. Filter on `(board_type, layout_id, window_days)`, the start of the primary key.
-3. Join `board_climbs` and check the climb is still public. One hidden today keeps its row until tonight. A deleted climb's rows go with it.
+3. Join `board_climbs` and check the climb is still public. One hidden today keeps its row until the next run. A deleted climb's rows go with it.
 4. Order by `climbers - expected`, then `sends`, then the climb's quality.
 
-`climbers` is a count. The tables hold no user ids, and no list built on them may name or rank a climber without its own privacy check.
+**The New list must read `board_climb_stats`, never `board_climb_ascent_days`.** A climb's first row there gained nothing by design, so a climb's first ascents are missing.
+
+The tables hold no user ids. No list built on them may name or rank a climber without its own privacy check.
 
 ## The job
 
-Family `refresh-climb-trending`, 06:50 UTC every night on the batch worker ([background-workers.md](../backend/background-workers.md)). The body is `packages/db/src/jobs/refresh-climb-trending.ts`, the queries are in `packages/db/src/queries/climb-trending/`. For each board type:
+Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switched on ([background-workers.md](../backend/background-workers.md)). The body is `packages/db/src/jobs/refresh-climb-trending.ts`, the queries are in `packages/db/src/queries/climb-trending/`.
 
-1. **First run only:** fold the last 98 days of weekly `board_climb_stats_history` snapshots into `board_climb_ascent_days`, one transaction per snapshot. The board's `stats_updated_through` is set after the last one, so a run that is cut off starts the backfill again and the finished snapshots write nothing.
-2. Fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late).
+1. For each synced board, on its first run: fold the last 98 days of weekly `board_climb_stats_history` snapshots into `board_climb_ascent_days`, one transaction per snapshot. The start is found by halving the id range, not by scanning the table. `stats_updated_through` is set after the last one, so a run that is cut off starts the backfill again and the finished snapshots write nothing.
+2. For each synced board: fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late).
 3. On Sundays, delete recorded days older than 98 days. The newest row of every key stays, because tomorrow's count is compared with it.
-4. Compute both windows in SQL and write the difference with the stored rows, in one transaction with `computed_at`.
+4. Compute each window for all boards in one read.
+5. For each board type, write the difference with the stored rows in one transaction with `computed_at`.
 
-A second run on the same day writes nothing but the run marks. The app loads only the rising rows, a few hundred per board; everything else stays in Postgres.
+A second run on the same day writes nothing but the run marks. The job loads only the rising rows; everything else stays in Postgres.
+
+**The breaker.** When more than max(200, 5% of the climbs climbed in the window) rise on one layout, the counts are wrong, not the week. The board type keeps its previous rows and its old `computed_at`, and the job logs `breaker tripped`. After 48 hours the readers stop showing the board. The same limits guard [new-benchmarks.md](new-benchmarks.md).
 
 ### Cost
 
-- **Sizing (26 Nov 2026, read replica, from #8254):** each query under 10 s with parallel workers off. About 22,000 stats rows changed in a day, and 477 Kilter Original climbs were rising over 7 days.
-- **Estimated, not measured:** `board_climb_ascent_days` settles around 2.5 million rows and 390 MB, most of it the newest row of each climb and angle.
-- **Not measured:** the job's own time in production. The goal is under a minute on a normal night. The first run is longer: it scans `board_climb_stats_history` once (no index on `created_at`) and folds about 14 snapshots per app board.
+- **Sizing (26 Nov 2026, read replica, from #8254):** each query under 10 s with parallel workers off. About 22,000 stats rows changed in a day, and 477 Kilter Original climbs were rising over 7 days by the plain rule, before the guards above.
+- **Estimated, not measured:** `board_climb_ascent_days` settles around 2.5 million rows and 390 MB plus its `(board_type, day)` index.
+- **Not measured:** the job's own time in production, on a normal night and for the backfill. One backfill snapshot is one write batch and must finish inside 290 s (the 300 s heartbeat minus the 10 s touch lag). The measurements still owed are in #9641.
 
 ## Known limits
 
-- **A count seen for the first time is not a rise.** A climb that reaches the catalogue late arrives with years of ascents. The price: a climb that sat at 0 ascents everywhere and then gets its first few in the apps shows up once our own logs say so, or on the next rise. A new angle of a known climb does count.
-- **A correction can look like a rise.** When duplicates merge or a stats repair raises a count, the difference lands on that day.
-- **A missed night** puts its ascents on the next run's day. The 7-day window can be off by that day, the 28-day one hardly.
-- **App counts need the whole baseline on record.** Until `board_climb_ascent_days` reaches back that far (35 days for the short window, 84 for the long one), the board uses our logs alone. The backfill normally covers both.
+- A climb at 0 ascents everywhere that then gets its first few in the apps shows up once our own logs say so, or on the next rise.
+- After a real correction downward, a climb gains nothing until it passes its old high, or until that high is over 98 days old.
+- A gain thrown away as a merge or a jump is also missing from the baseline later, which makes the climb a little easier to rise for the weeks after.
+- A climb that reaches our catalogue long after it was set counts as having existed all along, so its scaled expectation is too low for the first weeks.
+- One missed night puts its ascents on the next run's day.
+- An evening across the 06:50 UTC run can land on two recorded days. For an app gain under 10 that is enough to pass the two-day rule.
 
 ## Runbook
 
-- **Check a run:** the worker logs one `[trending]` line per board with the rising counts, rows written and seconds. In the database, `SELECT * FROM board_climb_trending_runs`; a `computed_at` older than a day means the job is failing.
-- **Run it now:** `operator.ts enqueue refresh-climb-trending` on the batch host (see background-workers.md, "Operator runs").
-- **Turn it off:** add `refresh-climb-trending` to `BATCH_FAMILIES_DISABLED`. The rows stay as they are, so a reader should treat an old `computed_at` as not built. After a pause, the first run records all missed ascents on one day; rebuild instead if the pause was longer than a few days.
+### First run
+
+1. Do the measurements in #9641.
+2. Deploy the worker, then the backend. The migrator needs `batch=<login>` in `MIGRATION_WORKER_ROLES`, as for every batch family.
+3. At a quiet hour, start it by hand on the batch host: `operator.ts enqueue refresh-climb-trending` (background-workers.md, "Operator runs"). It does the backfill.
+4. Read the `[trending]` log lines: seconds per window, rising counts, warnings.
+5. Set `CLIMB_TRENDING_SCHEDULE=on` on the backend and redeploy it. App rows are ready after 7 nightly runs.
+
+### After that
+
+- **Check a run:** `SELECT * FROM board_climb_trending_runs`. A `computed_at` older than a day means the job is failing or the breaker tripped; the log says which.
+- **Turn it off:** set `CLIMB_TRENDING_SCHEDULE=off` on the backend, then redeploy. `BATCH_FAMILIES_DISABLED` works too, and is also read by the backend at boot, never by the worker. Readers stop showing the lists after 48 hours.
+- **Turn it on again:** nothing to clean up. The hole keeps app counts out of the windows until it is behind them; to skip the wait, rebuild.
 - **Rebuild a board:** delete its rows from `board_climb_ascent_days` and `board_climb_trending_runs`, then run the job. The backfill reads the weekly history again.
-- **Change the rule:** the thresholds and windows are constants in `rising.ts`. The next run rewrites the rows that differ. A longer baseline also needs older days than the 98 kept.
+- **The breaker keeps tripping:** look at the climbs that gained most in `board_climb_ascent_days` for that day. A merge or a repair without aliases is the usual cause. Set `gained` to 0 on those rows, then run the job.
+- **Change the rule:** the thresholds and windows are constants in `rising.ts`, the guards on gains in `ascent-days.ts`. The next run rewrites the rows that differ. A longer baseline also needs older days than the 98 kept.

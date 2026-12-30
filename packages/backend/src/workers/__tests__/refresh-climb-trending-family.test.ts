@@ -25,6 +25,10 @@ it('is registered on the batch role only', () => {
   expect(familiesForRole('batch')).toContain(refreshClimbTrendingFamily);
 });
 
+it('is scheduled only once the backend switch is on', () => {
+  expect(refreshClimbTrendingFamily.scheduleSwitch).toBe('CLIMB_TRENDING_SCHEDULE');
+});
+
 it('runs once a night, gives up before the next night, and has one queue slot', async () => {
   const { options, schedules, payload } = refreshClimbTrendingFamily;
   expect(schedules?.map(({ key, cron }) => ({ key, cron }))).toEqual([{ key: 'nightly', cron: '50 6 * * *' }]);
