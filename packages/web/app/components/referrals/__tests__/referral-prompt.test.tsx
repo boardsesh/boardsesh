@@ -8,7 +8,8 @@ import '../referral-invitation';
 import ReferralPrompt from '../referral-prompt';
 
 const request = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+const page = vi.hoisted(() => ({ path: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => page.path }));
 vi.mock('@/app/components/providers/session-provider', () => ({
   useBrowserSession: () => ({ data: { user: { id: 'climber' } }, status: 'authenticated' }),
 }));
@@ -31,6 +32,7 @@ function click(name: string) {
 }
 
 beforeEach(() => {
+  page.path = '/';
   request.mockReset().mockResolvedValueOnce(eligibility(true));
   document.cookie = 'bse_ref=crimpcrew; Path=/';
 });
@@ -131,6 +133,18 @@ describe('referral on first use', { timeout: 15000 }, () => {
     document.cookie = 'bse_ref=maya; Path=/';
     fireEvent(window, new Event('focus'));
     expect(screen.getByRole('button', { name: 'Confirm referral' }).hasAttribute('disabled')).toBe(true);
+  });
+  it.each([
+    '/auth/verify-email',
+    '/developers/apps',
+    '/api/links/auth/confirm-first-password',
+    '/es/api/links/auth/confirm-email',
+  ])('never covers %s', async (path) => {
+    page.path = path;
+    mount();
+    await Promise.resolve();
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('keeps an invitation that arrived in a different tab', () => {
     document.cookie = 'bse_ref=latest; Path=/';
