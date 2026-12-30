@@ -1,6 +1,22 @@
 {
-  "generatedAt": "2026-12-30T12:36:41.431Z",
+  "generatedAt": "2026-12-30T13:52:31.596Z",
   "entries": [
+    {
+      "prNumber": 9653,
+      "category": "new",
+      "title": "Your top project's tile on Home now tells you when there's new beta.",
+      "mergedAt": "2026-12-30T13:39:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9653",
+      "body": "Watch all its new videos and the mark goes away."
+    },
+    {
+      "prNumber": 9646,
+      "category": "new",
+      "title": "See who in your crew is climbing right now, at the top of Home",
+      "mergedAt": "2026-12-30T13:17:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9646",
+      "body": "Tap a friend's ring to join their session or watch their new videos\nThe board card says how many climbers are in a session on your board"
+    },
     {
       "prNumber": 9638,
       "category": "new",
