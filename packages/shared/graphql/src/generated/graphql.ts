@@ -1386,6 +1386,30 @@ export type BoardLeaderboardInput = {
 };
 
 /**
+ * A climber's level on one board. A board is its type and layout: every size, hold
+ * set and angle shares it. Grades are difficulty ids, and the range is whole V grades.
+ */
+export type BoardLevel = {
+  __typename?: 'BoardLevel';
+  /** The hardest send with a trusted grade on this board. Null when the level was picked. */
+  bestGrade?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  layoutId: Scalars['Int']['output'];
+  maxGrade: Scalars['Int']['output'];
+  minGrade: Scalars['Int']['output'];
+  source: BoardLevelSource;
+};
+
+/** Where a board level comes from. A picked one always goes first, then the usual range, then the best send. */
+export type BoardLevelSource =
+  /** Two grades below their best send on the board to one above */
+  | 'BEST_SEND'
+  /** The climber picked it. It stays until they pick again or clear it */
+  | 'PICKED'
+  /** The middle half of each recent climbing day's hardest send */
+  | 'USUAL_RANGE';
+
+/**
  * A climb reported as lit on a physical board. Denormalised for display (mirrors
  * the ESP32 LedUpdate payload) plus server-derived attribution and ordering.
  */
@@ -5887,7 +5911,7 @@ export type GetSmartPlaylistInput = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   /** Filter to a board type (optional) */
   boardName?: InputMaybe<Scalars['String']['input']>;
-  /** Recommendation: the specific owned board (uuid) to recommend for */
+  /** Recommendation: the board (uuid) to recommend for, one the user owns or follows */
   boardUuid?: InputMaybe<Scalars['String']['input']>;
   /** Page number */
   page?: InputMaybe<Scalars['Int']['input']>;
@@ -7986,6 +8010,13 @@ export type Mutation = {
   claimReferral: Scalars['Boolean']['output'];
   claimReferralUsername: Scalars['String']['output'];
   /**
+   * Forget the grades the caller picked for a board and go by their sends again.
+   * Returns the level now in use, or null when they have no send there with a
+   * trusted grade. Does nothing when they picked none.
+   * Requires authentication.
+   */
+  clearBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
    * climber about far fewer climbs than the list now holds.
    * @deprecated Use clearClimbLaterList.
@@ -8363,6 +8394,13 @@ export type Mutation = {
   navigateQueue?: Maybe<ClimbQueueItem>;
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
+  /**
+   * Keep the grades the caller picked for a board. They are their level there from
+   * now on, whatever they send, until they pick again or call clearBoardLevel.
+   * Returns that level, widened to whole V grades.
+   * Requires authentication.
+   */
+  pickBoardLevel: BoardLevel;
   /**
    * Pin a board to the front of the viewer's board list. Idempotent — re-pinning
    * an already-pinned board keeps its original pin time, so pinning something
@@ -9351,6 +9389,12 @@ export type MutationClaimReferralUsernameArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClearBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -9777,6 +9821,11 @@ export type MutationNavigateQueueArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPauseCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPickBoardLevelArgs = {
+  input: PickBoardLevelInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -11322,6 +11371,18 @@ export type PendingGymClaimsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Input for pickBoardLevel. */
+export type PickBoardLevelInput = {
+  /** Board type. A spray wall has no crowd grades, so it is refused. */
+  boardType: Scalars['String']['input'];
+  /** Layout, from the board catalogue */
+  layoutId: Scalars['Int']['input'];
+  /** Highest difficulty id, as in ClimbSearchInput.maxGrade */
+  maxGrade: Scalars['Int']['input'];
+  /** Lowest difficulty id, as in ClimbSearchInput.minGrade */
+  minGrade: Scalars['Int']['input'];
 };
 
 /** Input for pinning/unpinning a board. */
@@ -13384,6 +13445,12 @@ export type Query = {
    */
   myAppBugReports: AppBugReportConnection;
   /**
+   * The caller's own level on a board, or null when they have no send there with a
+   * trusted grade and picked none. Never taken from another board.
+   * Requires authentication.
+   */
+  myBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Recorded board configurations for the current user keyed by controller serial.
    * Used as a fallback when boardsBySerialNumbers returns nothing for a serial,
    * and to detect connect-time config mismatches. Requires authentication.
@@ -13457,7 +13524,7 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
-   * Used to render the smart-playlist cards on the library page.
+   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
    * Requires authentication.
    */
   mySmartPlaylistCounts: Array<SmartPlaylistCount>;
@@ -14740,6 +14807,12 @@ export type QueryMyAppBugReportsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryMyBoardSerialConfigsArgs = {
   serialNumbers: Array<Scalars['String']['input']>;
 };
@@ -14774,6 +14847,13 @@ export type QueryMyGymsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyPinnedPlaylistsArgs = {
   input: GetMyPinnedPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMySmartPlaylistCountsArgs = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17703,7 +17783,8 @@ export type SmartPlaylistResult = {
  * excluding ones they've already sent):
  * - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
- * - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+ * - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+ *   board (myBoardLevel) and one grade up; without, near their hardest send anywhere
  * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
  */
 export type SmartPlaylistType =
@@ -26058,6 +26139,17 @@ export type GetSessionWorkoutHeadlinesQuery = {
     blockCount: number;
     extraMainBlocks: number;
   }>;
+};
+
+export type GetMySmartPlaylistCountsForBoardQueryVariables = Exact<{
+  boardUuid: Scalars['String']['input'];
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  angle?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type GetMySmartPlaylistCountsForBoardQuery = {
+  __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
 };
 
 export type FollowUserMutationVariables = Exact<{
@@ -42906,6 +42998,66 @@ export const GetSessionWorkoutHeadlinesDocument = {
     },
   ],
 } as unknown as DocumentNode<GetSessionWorkoutHeadlinesQuery, GetSessionWorkoutHeadlinesQueryVariables>;
+export const GetMySmartPlaylistCountsForBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMySmartPlaylistCountsForBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sizeId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMySmartPlaylistCountsForBoardQuery, GetMySmartPlaylistCountsForBoardQueryVariables>;
 export const FollowUserDocument = {
   kind: 'Document',
   definitions: [
