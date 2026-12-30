@@ -40,6 +40,8 @@ type VideoCardFaceProps = Pick<
   'onPress' | 'accessibilityRole' | 'accessibilityLabel' | 'accessibilityHint'
 > & {
   size: VideoCardSize;
+  /** For a card that its page sizes itself. The badges and the words stay those of `size`. */
+  width?: number;
   /** Null while there is none: a camera stands in for it. */
   picture: VideoCardPicture | null;
   isDimmed?: boolean;
@@ -50,6 +52,7 @@ type VideoCardFaceProps = Pick<
 /** The one card for a video: a portrait picture that opens it, with room in the corners. It never plays by itself. */
 export const VideoCardFace = memo(function VideoCardFace({
   size,
+  width,
   picture,
   isDimmed = false,
   children,
@@ -63,7 +66,7 @@ export const VideoCardFace = memo(function VideoCardFace({
       {...pressable}
       style={({ pressed }) => [
         styles.card,
-        videoCardSize(size),
+        width === undefined ? videoCardSize(size) : { width, height: width / VIDEO_CARD_ASPECT },
         { backgroundColor: systemColors.fill, borderColor: systemColors.separator },
         pressed && styles.pressed,
       ]}

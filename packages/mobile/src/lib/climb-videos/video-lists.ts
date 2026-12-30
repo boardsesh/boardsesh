@@ -1,10 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { VideoFeedBoard } from '../video-post/climb-video-requests';
+import type { ClimbToCount, VideoFeedBoard } from '../video-post/climb-video-requests';
 
 const ON_A_CLIMB = 'climbVideos';
 const OF_A_CLIMBER = 'userVideos';
 export const VIDEO_FEED_KEY = 'climbVideoFeed';
 const ON_LOGS = 'logExtras';
+const COUNTS = 'climbVideoCounts';
 
 /** `generation` is `useAuthGeneration`'s: who may watch what depends on who is asking. */
 export const climbVideosKey = (generation: number, boardName: string, climbUuid: string) =>
@@ -15,12 +16,21 @@ export const userVideosKey = (generation: number, userId: string | null | undefi
 export const videoFeedKey = (generation: number, board: VideoFeedBoard | null) =>
   [VIDEO_FEED_KEY, generation, board?.boardName, board?.layoutId, board?.angle] as const;
 
+/** What is new on a set of climbs, such as the climber's projects. */
+export const climbVideoCountsKey = (generation: number, climbs: readonly ClimbToCount[]) =>
+  [COUNTS, generation, climbs] as const;
+
 /** What hangs on a page of logs, their videos too. */
 export const logExtrasKey = (generation: number, tickUuids: readonly string[]) =>
   [ON_LOGS, generation, tickUuids] as const;
 
 /** A list keeps small signed pictures, which run out, so it is never old for long. */
 export const VIDEO_LIST_STALE_MS = 5 * 60_000;
+
+/** Asks again what is new, where that is on screen. Several can ask for the same news, and one request does. */
+export function refreshVideoCounts(client: Pick<QueryClient, 'invalidateQueries'>): Promise<void> {
+  return client.invalidateQueries({ queryKey: [COUNTS] }, { cancelRefetch: false });
+}
 
 /** Asks again about the logs on screen: they pulled their logbook down, or a video of it changed. */
 export function refreshLogExtras(client: Pick<QueryClient, 'invalidateQueries'>): void {
@@ -32,6 +42,7 @@ export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'
   void client.invalidateQueries({ queryKey: [ON_A_CLIMB] });
   void client.invalidateQueries({ queryKey: [OF_A_CLIMBER] });
   void client.invalidateQueries({ queryKey: [VIDEO_FEED_KEY] });
+  void refreshVideoCounts(client);
 }
 
 /** The same with the logs that are on screen, for when a video came, went or moved. */

@@ -420,7 +420,7 @@ export const SHARED_EVENTS = {
   AppWorkoutCompleted: 'App Workout Completed',
   ...SESSION_EVENTS,
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
+  // | 'projects' | 'projectBeta' ('watch', 'climb') | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
@@ -893,7 +893,6 @@ export const SHARED_EVENTS = {
   SearchZoneModeChanged: 'Search Zone Mode Changed',
   // Beta videos
   BetaVideoLinkClicked: 'Beta Video Link Clicked',
-  BetaVideoClimbClicked: 'Beta Video Climb Clicked',
   // "Share your beta" outbound flow: caption copied to clipboard, and Instagram
   // launched to post the reel. Web fires the matching raw-string names today, so
   // both platforms land in one funnel.

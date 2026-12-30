@@ -58,6 +58,14 @@
           "seeAll": "查看全部",
           "unknownClimb": "未知线路"
         },
+        "projectBeta": {
+          "title": "磕线目标的新 Beta",
+          "triesOver": "{{sessions}}，{{tries}}",
+          "newVideos_one": "{{count}} 个新视频",
+          "newVideos_other": "{{count}} 个新视频",
+          "watch": "观看",
+          "watchClimb": "观看 {{climb}} 的新 Beta"
+        },
         "climbLater": {
           "seeAll": "查看全部",
           "seeAllCount_one": "查看全部 {{count}} 条",

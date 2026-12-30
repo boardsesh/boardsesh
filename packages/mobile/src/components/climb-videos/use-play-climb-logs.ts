@@ -59,7 +59,7 @@ export function usePlayClimbLogs({ climb, logs, source, leaveClimb }: ClimbLogsT
       });
       setOpen(source.isComing ? { boardName, uuid, list: own } : null);
       // Only the climb's own drawer has a way out of it to give. The logbook's thread of a log has none.
-      openOwnVideos(leaveClimb ? { own, leaveClimb, isFromClimb: true } : { own });
+      openOwnVideos({ own, source: 'logbook', ...(leaveClimb ? { leaveClimb, isFromClimb: true } : {}) });
     },
     [boardName, layoutId, uuid, name, logs, source, leaveClimb],
   );

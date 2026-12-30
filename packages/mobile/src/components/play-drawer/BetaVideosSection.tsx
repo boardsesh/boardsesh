@@ -89,7 +89,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     (video: ShownVideo, whyFirst: boolean) => {
       const from = { kind: 'climb', boardName, uuid: climb.uuid, name: climb.name, isMirrored } as const;
       const list = { videos: videosOf(latestItems.current), from };
-      openVideo({ video, list, climb, board, leaveClimb, whyFirst });
+      openVideo({ video, list, climb, board, leaveClimb, whyFirst, source: 'climb' });
     },
     [climb, boardName, board, isMirrored, leaveClimb],
   );

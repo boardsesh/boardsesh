@@ -58,6 +58,14 @@
           "seeAll": "See all",
           "unknownClimb": "Unknown climb"
         },
+        "projectBeta": {
+          "title": "New beta for your projects",
+          "triesOver": "{{tries}} over {{sessions}}",
+          "newVideos_one": "{{count}} new video",
+          "newVideos_other": "{{count}} new videos",
+          "watch": "Watch",
+          "watchClimb": "Watch the new beta for {{climb}}"
+        },
         "climbLater": {
           "seeAll": "See all",
           "seeAllCount_one": "See all {{count}}",

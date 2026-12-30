@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
+import { betaVideoOpened, type VideoOpenedSource } from '@boardsesh/analytics';
 import type { Climb } from '@boardsesh/shared-schema';
+import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { isAttributionAuthorityGranted } from '../../lib/consent-state';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { drawerOverVideo, videoRouteUnder, type PlayerRoute } from '../../lib/climb-videos/drawer-over-video';
@@ -49,6 +52,8 @@ export type VideoToWatch = {
   isForWork?: boolean;
   /** Back from the climb of a video: where they were. Left out for one they tapped. */
   startsAt?: PagerPlace;
+  /** The screen they tapped it on, for the count of opened videos. `other` when left out. */
+  source?: VideoOpenedSource;
 };
 
 /** The climber's own videos, posted and private, from their own logs or from Your videos. */
@@ -56,7 +61,7 @@ export type OwnToWatch = {
   own: OwnVideoList;
   /** From the climb's own drawer, so every video in it is of that climb. Left out everywhere else. */
   isFromClimb?: true;
-} & Pick<VideoToWatch, 'leaveClimb' | 'startsAt'>;
+} & Pick<VideoToWatch, 'leaveClimb' | 'startsAt' | 'source'>;
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch | OwnToWatch>();
@@ -129,8 +134,32 @@ function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
   return true;
 }
 
+/**
+ * Counts one that they opened, without saying which. Coming back to one from its climb is not another one, an admin at
+ * work watches nothing, and a private attempt is never counted. Like the first swipe it takes their own Allow.
+ */
+function countOpened(toWatch: VideoToWatch | OwnToWatch): void {
+  if (toWatch.startsAt || !isAttributionAuthorityGranted()) {
+    return;
+  }
+  const videoOpened = () => {
+    if ('own' in toWatch) {
+      const page = toWatch.own.now().pages.at(toWatch.own.start);
+      return page?.kind === 'posted' ? page.video : null;
+    }
+    return toWatch.review || toWatch.isForWork ? null : toWatch.video;
+  };
+  const video = videoOpened();
+  if (video) {
+    const { source = 'other' } = toWatch;
+    const { name, properties } = betaVideoOpened({ source, boardName: video.climb.boardName, isOwn: video.isMine });
+    track(name, properties);
+  }
+}
+
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
+  countOpened(toWatch);
   if (isOpenedPastDrawer(toWatch, pushVideo)) {
     return;
   }
@@ -147,6 +176,7 @@ function pushVideo(toWatch: VideoToWatch): void {
 
 /** Opens the player on the one they tapped. The id of an attempt stays out of the address. */
 export function openOwnVideos(toWatch: OwnToWatch): void {
+  countOpened(toWatch);
   if (isOpenedPastDrawer(toWatch, pushOwnVideos)) {
     return;
   }

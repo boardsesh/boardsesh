@@ -20,5 +20,6 @@ export function openLogVideos(
     video,
     list: userId ? { videos: posted, from: { kind: 'climber', userId } } : undefined,
     leaveClimb,
+    source: 'logbook',
   });
 }

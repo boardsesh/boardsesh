@@ -22,23 +22,32 @@ export type ClimbProject<T extends ProjectTickEntry> = {
   latest: T;
   /** Every try on the climb, at every angle. */
   tries: number;
+  /** Climbing days with a try on it, as This week counts sessions. At least one. */
+  sessions: number;
   lastTriedMs: number;
 };
 
 /** The climber's projects, the latest tried first. */
 export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]): ClimbProject<T>[] {
-  const byClimb = new Map<string, ClimbProject<T> & { sent: boolean }>();
+  const byClimb = new Map<string, Omit<ClimbProject<T>, 'sessions'> & { sent: boolean; days: Set<number> }>();
   for (const entry of entries) {
     const key = `${entry.boardType}\u0000${entry.climbUuid}`;
-    const parsedMs = parseTickTime(entry.climbedAt).valueOf();
+    const climbedAt = parseTickTime(entry.climbedAt);
+    const parsedMs = climbedAt.valueOf();
     // An unreadable date still counts its tries, but never reads as the latest.
     const climbedMs = Number.isNaN(parsedMs) ? 0 : parsedMs;
     const tries = Math.max(1, entry.attemptCount ?? 1);
     const sent = entry.status === 'flash' || entry.status === 'send';
+    // A number and not a formatted day: this runs over every tick of a logbook.
+    const day = climbedAt.year() * 10_000 + climbedAt.month() * 100 + climbedAt.date();
     const existing = byClimb.get(key);
     if (!existing) {
-      byClimb.set(key, { latest: entry, tries, lastTriedMs: climbedMs, sent });
+      const days = new Set(climbedMs === 0 ? [] : [day]);
+      byClimb.set(key, { latest: entry, tries, lastTriedMs: climbedMs, sent, days });
       continue;
+    }
+    if (climbedMs !== 0) {
+      existing.days.add(day);
     }
     existing.tries += tries;
     existing.sent ||= sent;
@@ -48,9 +57,9 @@ export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]
     }
   }
   const projects: ClimbProject<T>[] = [];
-  for (const { sent, ...project } of byClimb.values()) {
+  for (const { sent, days, ...project } of byClimb.values()) {
     if (!sent) {
-      projects.push(project);
+      projects.push({ ...project, sessions: Math.max(1, days.size) });
     }
   }
   // Ties break on board and climb, as the server's list does, so the order is stable.
