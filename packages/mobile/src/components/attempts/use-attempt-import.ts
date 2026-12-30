@@ -4,6 +4,7 @@ import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { importAttempts } from './import-attempts';
+import type { ImportWay } from './import-way';
 import { hadNoPicker, hadNoRoom } from './open-intake';
 import { useImportGate } from './use-import-gate';
 import { useLinkQuestions } from './use-link-questions';
@@ -23,12 +24,15 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
   const { t: session } = useTranslation('session');
   const gate = useImportGate();
   const ask = useLinkQuestions();
-  const bringIn = async () => {
+  /** `passed`: the gate and the count of this import are behind them already (`use-climb-add.ts`). */
+  const bringIn = async (passed?: ImportWay) => {
     if (!project) {
       return;
     }
-    trackVideoImport(videoImportStarted('climb'));
-    const way = await gate.pass();
+    if (!passed) {
+      trackVideoImport(videoImportStarted('climb'));
+    }
+    const way = passed ?? (await gate.pass());
     if (!way || !archive.current()) {
       return;
     }
@@ -57,10 +61,10 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
       setNotice(notes.join(' '));
     }
   };
-  const pick = () =>
+  const pick = (passed?: ImportWay) =>
     void run(async () => {
       try {
-        await bringIn();
+        await bringIn(passed);
       } catch (failure) {
         if (await hadNoRoom(failure)) {
           setProblem(t('linked.room'));

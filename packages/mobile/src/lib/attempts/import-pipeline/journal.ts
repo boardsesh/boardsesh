@@ -44,10 +44,10 @@ function readPreset(words: string | null): ClimbPreset | null {
     return null;
   }
   const { climb, outcome } = JSON.parse(words) as Partial<ClimbPreset>;
-  if (outcome && outcome !== 'send' && outcome !== 'try') {
+  if (outcome !== undefined && outcome !== 'send' && outcome !== 'try') {
     throw new Error('Invalid preset');
   }
-  return { climb: readProject(climb), outcome: outcome ?? null };
+  return { climb: readProject(climb), ...(outcome && { outcome }) };
 }
 
 const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: RunVideo) => [

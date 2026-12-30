@@ -54,7 +54,7 @@ export type RunVideo = {
   problem: ImportProblem | null;
   /** Why it gets a copy instead of a link. Null for a link, and when they chose copies. */
   cause: CopyCause | null;
-  /** Who decided on its climb and label. Null until somebody did, and after Undo. */
+  /** Who decided on its climb and label, or to leave it out. Null until somebody did, and after Undo. */
   provenance: Provenance | null;
 };
 
@@ -71,10 +71,10 @@ export type PipelineAnswer =
   | { about: 'copies'; answer: 'copy' | 'leave' };
 
 /**
- * Every video goes on this climb, so nothing is matched. `outcome` is only what the climber said themselves: without
- * it each video is asked about.
+ * Every video goes on this climb, so nothing is matched. Without `outcome` only the climb is written, and each video
+ * still asks Attempt or Send: a result counts as the climber's own word, and nobody said one.
  */
-export type ClimbPreset = { climb: AttemptProject; outcome: 'send' | 'try' | null };
+export type ClimbPreset = { climb: AttemptProject; outcome?: 'send' | 'try' };
 
 export type RunMatch = MatchResult & {
   /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */

@@ -136,6 +136,13 @@ describe('an import that waits', () => {
     const all = facts(runOf({ phase: 'needs-look', videos: landed, match: matched(12) }));
     expect(all.title).toEqual(words('run.needLookAlone', { count: 12 }));
     const short = [...videos(10, 'landed'), ...videos(2, 'failed', { problem: 'offline' })];
+    // One that was here before waits for the climb of this import. It takes nothing from what came in.
+    const before = [
+      ...videos(4, 'landed').map((one) => ({ ...one, clipId: 'new' })),
+      ...videos(1, 'repeat', { clipId: 'clip-0' }),
+    ];
+    const again = facts(runOf({ phase: 'needs-look', videos: before, match: matched(1) }));
+    expect(again.title).toEqual(words('run.readyNeedLook', { ready: 4, count: 1 }));
     const left = facts(runOf({ phase: 'needs-look', videos: short, match: matched(0) }));
     expect(left.title).toEqual(words('run.readyLeftOut', { ready: 10, count: 2 }));
   });

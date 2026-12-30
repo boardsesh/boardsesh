@@ -6,7 +6,7 @@ import { newPass } from '../../check-questions/queue';
 import { planRemoval, removeConfirmed } from '../../cleanup';
 import { library, phoneStorage } from '../../__tests__/linked-archive';
 import { scanRun } from '../../scan-run';
-import { filmed, linking, lookAtFile, settle, tick } from './pipeline-phone';
+import { filmed, linking, lookAtFile, settle, tall, tick } from './pipeline-phone';
 
 // Videos that were filed before any check read them. They still get their turn.
 
@@ -88,6 +88,18 @@ describe('after Low Power Mode', () => {
     expect(await doubts(world)).toEqual([true, false]);
     expect(world.run()).toBeNull();
     expect(world.storedRuns()).toMatchObject([{ phase: 'ready' }]);
+  });
+
+  it('leaves alone what they said about one climb themselves', async () => {
+    const world = await anIPhone();
+    const climb = { ...tall, tickUuid: null };
+    await world.pipeline.start(linking(['one']), { preset: { climb, outcome: 'try' } });
+    await settle();
+    expect(world.saved()).toHaveLength(1);
+    world.relaunch();
+    expect(await world.pipeline.resume()).toBe('nothing');
+    await settle();
+    expect(reads).toEqual([]);
   });
 
   it('makes way for the next import, whose videos are read first', async () => {

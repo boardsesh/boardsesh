@@ -133,7 +133,7 @@ it('needs only an answer for videos that all go on one climb', async () => {
   await land(0);
   // This one got another climb and no result while the second was still on its way.
   const [id] = landedOf(world);
-  await world.archive.updateReview([id], { project });
+  await world.archive.updateReview([id], { project, outcome: null });
   await land(1);
   expect([...world.run()!.match!.needLook]).toEqual([id]);
   await world.archive.updateReview([id], { outcome: 'send' });

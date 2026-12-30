@@ -3,6 +3,7 @@ import type { FiledLog, ReviewClip } from '../review';
 import { bridgeFor } from './bridge';
 import { filedClips } from './filings';
 import type { Judged } from './judge';
+import { isOnClimb } from './preset-write';
 import type { RunRecord } from './run-record';
 import { idsOf } from './state';
 
@@ -11,10 +12,17 @@ export type Basis = { clips: readonly ReviewClip[]; filed: ReadonlyMap<string, F
 
 const nothingDeleted: ReadonlySet<string> = new Set();
 
-/** The videos of the run that wait in review. */
+/**
+ * The videos of the run that wait in review. With a preset also those that were here before and wait for that climb,
+ * because they were picked for it.
+ */
 export function inReview(record: RunRecord, clips: readonly ReviewClip[]) {
-  const landed = new Set(idsOf(record.now.videos, 'landed'));
-  return clips.filter(({ id }) => landed.has(id) && !record.isFiled(id));
+  const { videos, preset } = record.now;
+  const landed = new Set(idsOf(videos, 'landed'));
+  const repeats = new Set(preset ? idsOf(videos, 'repeat') : []);
+  const isMine = ({ id, project }: ReviewClip) =>
+    landed.has(id) || (preset !== null && repeats.has(id) && isOnClimb(project, preset));
+  return clips.filter((clip) => isMine(clip) && !record.isFiled(clip.id));
 }
 
 /** Null without a judge, or without anything read yet. `found`: what the check of the endings says beside the logbook. */

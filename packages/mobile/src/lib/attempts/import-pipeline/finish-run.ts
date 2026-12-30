@@ -1,16 +1,15 @@
 import type { Archive } from '../archive';
-import { notifyArchive } from '../changes';
 import { scannable } from '../ending-scan-readings';
-import { editReview, type ReviewClip } from '../review';
 import { catchUp, fileSure, matchAgain, readOwed } from './auto-file';
 import { bridgeFor } from './bridge';
 import { CloudWatch } from './cloud-watch';
 import { filedClips, readFilings } from './filings';
 import { climbersWord } from './judge';
 import type { PipelinePorts } from './ports';
+import { writePreset } from './preset-write';
 import type { RunRecord } from './run-record';
 import { SendCheck } from './send-check';
-import { idsOf, unmatched, type ClimbPreset, type PipelineQuestion } from './state';
+import { idsOf, unmatched, type PipelineQuestion } from './state';
 import { rejudge, relook } from './verdict';
 
 /** Says how the fetching goes, and asks about mobile data for as long as that is what holds it up. */
@@ -55,42 +54,6 @@ async function fetchFromCloud(
   }));
   record.enter('fetching-cloud');
   await cloud.fetch(linked);
-}
-
-type Answers = { project: string | null; outcome: ReviewClip['outcome'] };
-
-/**
- * The climb is known, so it goes on the videos the way a tap in the review would put it there. Only on the ones that
- * this run brought in, and a climb or a label that somebody gave one of them since stays.
- */
-async function applyPreset(record: RunRecord, landed: ReadonlySet<string>, { climb, outcome }: ClimbPreset) {
-  const { archive } = record;
-  const { db } = archive.catalog;
-  const written = new Set<string>();
-  await archive.run(async () => {
-    await archive.transaction(async () => {
-      for (const id of landed) {
-        const answers = await db.getFirstAsync<Answers>(
-          "SELECT project,outcome FROM review WHERE id=? AND state IN ('ready','missing')",
-          [id],
-        );
-        if (answers && answers.project === null) {
-          await editReview(db, id, { project: climb, outcome: answers.outcome ?? outcome });
-          written.add(id);
-        }
-      }
-    });
-  });
-  if (written.size) {
-    notifyArchive();
-  }
-  if (written.size && outcome) {
-    record.replaceVideos(
-      record.now.videos.map((one) =>
-        one.clipId !== null && written.has(one.clipId) ? { ...one, provenance: 'user' } : one,
-      ),
-    );
-  }
 }
 
 /** Hands the videos to the check of the endings, and waits for what an earlier one found. It never fails the match. */
@@ -151,6 +114,8 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
   record.isPassOwed = false;
   const { archive } = record;
   const landed = new Set(idsOf(record.now.videos, 'landed'));
+  // They picked a repeat for that climb too. One that is filed already is not in review, and stays as it is.
+  const toSort = new Set([...landed, ...(record.now.preset ? idsOf(record.now.videos, 'repeat') : [])]);
   let check: SendCheck | null = null;
   try {
     if (landed.size && from === 'cloud') {
@@ -159,13 +124,15 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     if (!isOurs()) {
       return;
     }
-    if (landed.size) {
+    if (toSort.size) {
       record.enter('matching');
-      record.count('matching', { done: 0, total: landed.size });
+      record.count('matching', { done: 0, total: toSort.size });
       // Nothing is filed by what was known before.
       record.judge = null;
-      if (record.now.preset) {
-        await applyPreset(record, landed, record.now.preset);
+      const { preset } = record.now;
+      if (preset) {
+        // Each got the climb as it came in. This writes it where that had failed.
+        record.markPreset(await writePreset(archive, toSort, preset));
         record.judge = climbersWord;
       } else if (!(await matchAgain(record, ports, isOurs))) {
         return;
@@ -188,7 +155,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
       if (!isOurs()) {
         return;
       }
-      record.count('matching', { done: landed.size, total: landed.size });
+      record.count('matching', { done: toSort.size, total: toSort.size });
     }
   } catch {
     if (!isOurs()) {
@@ -196,7 +163,7 @@ export async function finishRun(record: RunRecord, ports: PipelinePorts, from: '
     }
     // The videos are in the library all the same, and wait there for a climb.
     record.judge = null;
-    const needLook = new Set([...landed].filter((id) => !record.isFiled(id)));
+    const needLook = new Set([...toSort].filter((id) => !record.isFiled(id)));
     const match = unmatched({ isLogbookKnown: true, sure: new Set(), needLook });
     record.show({ match, isReduced: false, isOffline: false });
   }

@@ -12,6 +12,7 @@ import type { Judge, Judged } from './judge';
 import { RunFilings } from './run-filings';
 import type { SendCheck } from './send-check';
 import { RunJournal, type StoredRun } from './journal';
+import { PresetOnLanding } from './preset-write';
 import {
   copiesIn,
   countOf,
@@ -78,6 +79,7 @@ export class RunRecord {
   private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
+  private readonly presets: PresetOnLanding;
   /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
   isPassOwed = false;
   /** Null for as long as nothing may be filed: without a logbook that was read in full. */
@@ -104,6 +106,7 @@ export class RunRecord {
   ) {
     this.openedFrom = opened;
     this.journal = new RunJournal(archive);
+    this.presets = new PresetOnLanding(archive, (written) => this.markPreset(written));
     this.run = {
       id,
       startedAt,
@@ -145,6 +148,7 @@ export class RunRecord {
       record.askForAccess();
     }
     record.write();
+    record.presets.apply(record.run);
     return record;
   }
 
@@ -269,6 +273,7 @@ export class RunRecord {
       this.askForAccess();
     }
     this.write();
+    this.presets.apply(this.run);
     return landed.length + repeats.length;
   }
 
@@ -289,7 +294,9 @@ export class RunRecord {
   }
   /** They are not asked again, also not after a restart. */
   goWithoutAccess() {
-    this.replaceVideos(this.run.videos.map((one) => (needsAccess(one) ? { ...one, cause: null } : one)));
+    this.replaceVideos(
+      this.run.videos.map((one) => (needsAccess(one) ? { ...one, cause: null, provenance: 'user' } : one)),
+    );
     this.answered('photos-access');
   }
 
@@ -310,7 +317,11 @@ export class RunRecord {
     this.answered('copies');
     if (held) {
       const places = new Set(held.places);
-      this.replaceVideos(this.run.videos.map((one, place) => (places.has(place) ? { ...one, state } : one)));
+      // Leaving them out is their own call, which tells these from the ones that had no room.
+      const decided = state === 'left-out' ? { provenance: 'user' as const } : {};
+      this.replaceVideos(
+        this.run.videos.map((one, place) => (places.has(place) ? { ...one, state, ...decided } : one)),
+      );
       if (state === 'left-out') {
         held.release();
         this.askForAccess();
@@ -323,6 +334,19 @@ export class RunRecord {
     const videos = this.run.videos.map((one, at) => (at === place ? { ...one, ...patch } : one));
     this.show({ videos });
     void this.journal.video(this.run.id, place, videos[place]);
+    this.presets.apply(this.run);
+  }
+
+  /** Their climb is the climber's own choice. Written video by video: a run that was replaced writes nothing. */
+  markPreset(written: ReadonlySet<string>) {
+    const isMine = ({ clipId, provenance }: RunVideo) => clipId !== null && written.has(clipId) && !provenance;
+    const places = this.run.videos.flatMap((one, place) => (isMine(one) ? [place] : []));
+    if (!places.length) {
+      return;
+    }
+    const videos = this.run.videos.map((one) => (isMine(one) ? { ...one, provenance: 'user' as const } : one));
+    this.show({ videos });
+    places.forEach((place) => void this.journal.video(this.run.id, place, videos[place]));
   }
 
   fail(place: number, problem: ImportProblem) {
@@ -342,6 +366,7 @@ export class RunRecord {
     this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
     this.askForAccess();
+    this.presets.apply(this.run);
   }
 
   /** They answered, skipped or left out something. It is written down, because one that they left out is never filed. */

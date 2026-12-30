@@ -12,6 +12,7 @@ import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
 import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
+import { writePreset } from './preset-write';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
 import { createUndo } from './undo';
@@ -260,10 +261,21 @@ export function createImportPipeline(ports: PipelinePorts) {
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
     const stored = await new RunJournal(archive).read();
     if (!stored || !canResume(stored, Date.now())) {
+      if (stored?.preset) {
+        // It is over, and the app can have ended before the climb was on everything that came in.
+        await writePreset(
+          archive,
+          [...idsOf(stored.videos, 'landed'), ...idsOf(stored.videos, 'repeat')],
+          stored.preset,
+        );
+      }
       return 'nothing';
     }
     const isDone = stored.phase === 'ready';
-    if (isDone && (behind || !ports.check || stored.hasStoppedCheck || !(await hasUnchecked(archive, stored.id)))) {
+    if (
+      isDone &&
+      (behind || !ports.check || stored.preset || stored.hasStoppedCheck || !(await hasUnchecked(archive, stored.id)))
+    ) {
       return 'nothing';
     }
     const access = await ports.access().catch(() => null);
@@ -377,6 +389,15 @@ export function createImportPipeline(ports: PipelinePorts) {
         added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
       }
       if (live !== record || record.isRetired) {
+        // The run is over, but these came in for its climb all the same.
+        const { preset } = record.now;
+        if (preset) {
+          await writePreset(
+            record.archive,
+            added.map(({ id }) => id),
+            preset,
+          );
+        }
         return;
       }
       record.addLinked(added);
