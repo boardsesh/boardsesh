@@ -38,7 +38,7 @@ type Props = {
 /** The next question of the visit. */
 export function CheckStep({ check, ...rest }: Props) {
   const { card } = check;
-  // A new card starts anew: its first video, from the start.
+  // A new card starts anew, with its first video.
   return card ? <Card key={card.id} {...rest} check={check} card={card} /> : null;
 }
 
@@ -158,6 +158,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
       clip={clip}
       playbackMs={playbackMs}
       isCovered={isCovered}
+      opensAtFinish={card.type === 'send-or-attempt'}
       label={t('bulk.position', { index: videoIds.indexOf(shown) + 1, total: videoIds.length })}
     />
   ) : null;

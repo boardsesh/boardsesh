@@ -8,6 +8,7 @@ import { endingScan } from '../../lib/attempts/ending-scan-engine';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { borderRadius } from '../../theme/tokens';
+import { FROM_THE_START } from '../video-compare/compare-deck';
 import { fitInside } from '../video-compare/stage-layout';
 import { PageScrubber } from '../video-player/PageScrubber';
 import { SCRUBBER } from '../video-player/page-layout';
@@ -17,8 +18,10 @@ import { StageSays } from '../video-player/StageSays';
 import { useIdlePlayback } from '../video-player/use-idle-playback';
 import { useStudy, type UnderFinger } from '../video-player/use-study';
 import { useOneAfterAnother } from '../video-player/VideoPage';
-import { WatchPlayer, type LiveVideo, type ReadPlace, type WatchPlace } from '../video-player/WatchPlayer';
+import { WatchPlayer, type LiveVideo, type ReadPlace } from '../video-player/WatchPlayer';
 import { useSortingSource } from '../your-videos/use-sorting-source';
+import { ReplayFinish } from './ReplayFinish';
+import { useFinishLoop } from './use-finish-loop';
 
 // A file on this phone costs nothing to read, and nobody counts who watches it.
 const LIMITS = limitsFor({ isActive: true, isStalled: false, isMetered: false });
@@ -34,41 +37,68 @@ type Props = {
   playbackMs?: number;
   /** Something else has the screen, so it stops and stays where it was. */
   isCovered: boolean;
+  /** The question is about how it ends, so it opens there and plays that part over and over. */
+  opensAtFinish: boolean;
   label: string;
 };
 
 /** The video that a question is about, with its line to drag. The same player as in Your videos, above the answers. */
-export function CheckPlayer({ archive, clip, playbackMs, isCovered, label }: Props) {
+export function CheckPlayer({ archive, clip, playbackMs, isCovered, opensAtFinish, label }: Props) {
   const { t } = useTranslation('video');
   const reducesMotion = useReducedMotion();
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     setRoom({ width: layout.width, height: layout.height });
   }, []);
+  const { loop: finish, opening } = useFinishLoop(archive, clip, opensAtFinish);
   const { watchable, notice, still, size } = useSortingSource(archive, clip, {
-    isWanted: !isCovered,
+    isWanted: !isCovered && opening !== null,
     kept: null,
     playbackMs,
   });
   const seconds = (playbackMs ?? clip.durationMs) / 1000;
-  const [first] = useState<WatchPlace>(() => ({ opening: { at: 0, rate: 1 }, runs: !reducesMotion }));
-  const place = useRef<ReadPlace>(() => first);
+  const opensAt = useRef(opening);
+  opensAt.current = opening;
+  const [runs] = useState(!reducesMotion);
+  const place = useRef<ReadPlace>(() => ({ opening: opensAt.current ?? FROM_THE_START, runs }));
   const finger = useRef<UnderFinger | null>(null);
   const slow = useRef(FIRST_SLOW);
   const [live, setLive] = useState<LiveVideo | null>(null);
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
   useEffect(() => {
-    if (isCovered) {
+    if (isCovered && opensAt.current) {
       const { opening } = place.current();
       place.current = () => ({ opening, runs: false });
     }
   }, [isCovered]);
   const player = useOneAfterAnother(watchable && `${watchable.key}-${visit}`, true);
-  const idle = useIdlePlayback(seconds, first.opening);
+  const idle = useIdlePlayback(seconds, opening ?? FROM_THE_START);
   const playback = live?.playback ?? idle;
   const { deck, timeline, view, ready, playhead } = playback;
   const { touch, grab, release, cutOff } = useStudy(playback, finger, slow);
+  const leaveLoop = useCallback(() => {
+    if (deck.place.loop) {
+      deck.send({ type: 'loop', loop: null });
+    }
+  }, [deck]);
+  const drag = useCallback(() => {
+    leaveLoop();
+    grab();
+  }, [leaveLoop, grab]);
+  // A screen reader moves the line without a finger on it.
+  const seek = useCallback(
+    (to: number) => {
+      leaveLoop();
+      deck.seek(to);
+    },
+    [leaveLoop, deck],
+  );
+  const replay = () => {
+    deck.send({ type: 'loop', loop: finish });
+    deck.seek(finish?.[0] ?? 0);
+    deck.playOn();
+  };
   const isPaused = view.phase === 'paused';
   // The check of the other videos needs the same part of the phone, so it waits while this one plays.
   const isPlaying = !!live && !isPaused && !isCovered;
@@ -85,54 +115,57 @@ export function CheckPlayer({ archive, clip, playbackMs, isCovered, label }: Pro
   const wait = live?.playback.ready && !live.isLoading ? null : 'loading';
   const says = watchable ? wait : notice;
   return (
-    <PostHogMaskView style={styles.fill} onLayout={measure} testID="check-player">
-      <View style={[styles.frame, frame]}>
-        {watchable && player !== null ? (
-          <WatchPlayer
-            key={player}
-            watchable={watchable}
-            isActive={!isCovered}
-            limits={LIMITS}
-            onNews={quiet}
-            isSoundOn={false}
-            place={place}
-            finger={finger}
-            look={NOBODY}
-            onLive={setLive}
-            onLost={reopen}
-          />
-        ) : null}
-        {still && !live?.isShown ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
-        <Pressable
-          style={styles.over}
-          onPress={() => deck.toggle()}
-          disabled={!ready}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityHint={isPaused ? t('compare.play') : t('compare.pause')}
-        />
-        {says ? <StageSays notice={says} isDim={!!still} /> : null}
-        {ready ? (
-          <View style={styles.line}>
-            <PageScrubber
-              playhead={playhead}
-              total={timeline.total}
-              elapsed={view.elapsed}
-              loop={view.loop}
-              look={touch === 'drag' ? 'held' : 'big'}
-              hasTimes={false}
-              lineAt={SCRUBBER - LINE_ABOVE}
-              disabled={isCovered}
-              onGrab={grab}
-              onSeek={deck.seek}
-              onRelease={release}
-              onCutOff={cutOff}
-              accessibilityLabel={t('compare.position')}
+    <View style={styles.fill}>
+      <PostHogMaskView style={styles.fill} onLayout={measure} testID="check-player">
+        <View style={[styles.frame, frame]}>
+          {watchable && player !== null ? (
+            <WatchPlayer
+              key={player}
+              watchable={watchable}
+              isActive={!isCovered}
+              limits={LIMITS}
+              onNews={quiet}
+              isSoundOn={false}
+              place={place}
+              finger={finger}
+              look={NOBODY}
+              onLive={setLive}
+              onLost={reopen}
             />
-          </View>
-        ) : null}
-      </View>
-    </PostHogMaskView>
+          ) : null}
+          {still && !live?.isShown ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+          <Pressable
+            style={styles.over}
+            onPress={() => deck.toggle()}
+            disabled={!ready}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityHint={isPaused ? t('compare.play') : t('compare.pause')}
+          />
+          {says ? <StageSays notice={says} isDim={!!still} /> : null}
+          {ready ? (
+            <View style={styles.line}>
+              <PageScrubber
+                playhead={playhead}
+                total={timeline.total}
+                elapsed={view.elapsed}
+                loop={view.loop}
+                look={touch === 'drag' ? 'held' : 'big'}
+                hasTimes={false}
+                lineAt={SCRUBBER - LINE_ABOVE}
+                disabled={isCovered}
+                onGrab={drag}
+                onSeek={seek}
+                onRelease={release}
+                onCutOff={cutOff}
+                accessibilityLabel={t('compare.position')}
+              />
+            </View>
+          ) : null}
+        </View>
+      </PostHogMaskView>
+      {finish && !notice ? <ReplayFinish onPress={replay} /> : null}
+    </View>
   );
 }
 

@@ -1439,6 +1439,7 @@
       "undo": "Annulla l’ultima risposta"
     },
     "trimmed": "Tagliato · {{time}}",
+    "replayFinish": "Rivedi il finale",
     "undoTrim": "Annulla taglio"
   },
   "wizard": {
