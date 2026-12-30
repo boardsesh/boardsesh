@@ -17,4 +17,6 @@ export function invalidateTickPlaylists(queryClient: QueryClient): void {
     void queryClient.invalidateQueries({ queryKey: ['smartPlaylist', playlistType] });
   }
   void queryClient.invalidateQueries({ queryKey: ['mySmartPlaylistCounts'] });
+  // Home's Trending and New on a board, which leave sent climbs out too.
+  void queryClient.invalidateQueries({ queryKey: ['weekOnBoard'] });
 }

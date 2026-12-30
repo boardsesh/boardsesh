@@ -244,6 +244,10 @@
         "title": "At Your Level",
         "description": "Climbs around your grade that you haven't logged yet."
       },
+      "trending": {
+        "title": "Trending",
+        "description": "Climbs getting more climbers than usual on your board."
+      },
       "fresh": {
         "title": "Fresh",
         "description": "New climbs for your board that you haven't logged yet."

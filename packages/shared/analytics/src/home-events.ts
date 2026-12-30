@@ -1,6 +1,6 @@
 export const HOME_EVENTS = {
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
+  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'boardWeek' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
@@ -12,6 +12,7 @@ export const HOME_EVENTS = {
   // 'importWorking' or 'importDone'. Its buttons send 'post' (Post N sends), 'importRetry' (Try again) and
   // 'importHide' (the ✕, until the next import).
   // projectBeta (New beta for your projects, #8250) sends 'watch' and 'climb'.
+  // boardWeek (This week on your board, #8257) sends 'trendingClimb', 'newClimb', 'trendingAll' and 'newAll'.
   HomeSectionTapped: 'Home Section Tapped',
   // Climb or Keep climbing on Home's board card (#9611): one tap from Home to the
   // climb list. { board_name: the board's type, has_session: boolean }. Divide by

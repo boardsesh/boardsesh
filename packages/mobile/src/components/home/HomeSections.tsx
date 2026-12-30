@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { LiveSessionsRail } from '../live-sessions/LiveSessionsRail';
 import type { HomeTopSectionId } from '../../lib/home-sections';
+import { HomeBoardWeekSection } from './board-week/HomeBoardWeekSection';
 import { FreshBetaGate } from './FreshBetaGate';
 import { HomeBetaSection } from './HomeBetaSection';
 import { HomeClimbLaterSection } from './HomeClimbLaterSection';
@@ -62,8 +63,9 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <JumpBackInSection key={sectionId} projectsShow={projectsShow} /> : null;
       case 'projectBeta':
         return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
-      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'boardWeek':
+        return cardsReady ? <HomeBoardWeekSection key={sectionId} /> : null;
+      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'gym':
         return null;
       case 'session':

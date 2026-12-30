@@ -68,6 +68,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['smartPlaylist', 'PROJECTS'],
     ['smartPlaylist', 'CLIMB_LATER'],
     ['mySmartPlaylistCounts'],
+    ['weekOnBoard'],
   ],
 
   // A rating-only change can arrive without a tick changing at all.

@@ -244,6 +244,10 @@
         "title": "À votre niveau",
         "description": "Des blocs autour de votre niveau, pas encore dans votre carnet."
       },
+      "trending": {
+        "title": "Tendances",
+        "description": "Des blocs plus grimpés que d'habitude sur ta board."
+      },
       "fresh": {
         "title": "Nouveautés",
         "description": "De nouveaux blocs pour votre board, pas encore dans votre carnet."

@@ -244,6 +244,10 @@
         "title": "Auf deinem Level",
         "description": "Boulder rund um deinen Grad, die du noch nicht geloggt hast."
       },
+      "trending": {
+        "title": "Im Trend",
+        "description": "Boulder, die auf deinem Board mehr geklettert werden als sonst."
+      },
       "fresh": {
         "title": "Frisch",
         "description": "Neue Boulder für dein Board, die du noch nicht geloggt hast."

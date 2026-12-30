@@ -244,6 +244,10 @@
         "title": "适合你的难度",
         "description": "与你的水平接近、你尚未记录攀爬的线路。"
       },
+      "trending": {
+        "title": "热门",
+        "description": "你的训练板上比平时更多人攀爬的线路。"
+      },
       "fresh": {
         "title": "新线路",
         "description": "适合你的训练板、你尚未记录攀爬的新线路。"
