@@ -2756,12 +2756,13 @@ export type ClimbVideoCount = {
    * it was filmed, doesn't count as new.
    */
   newSinceCount: Scalars['Int']['output'];
-  /** The first of videos. */
+  /** The first of videos: the newest one they didn't watch, or the newest when they watched them all. */
   newest?: Maybe<ClimbVideo>;
   /** Those they didn't watch yet. The same as count when signed out, or with their watch history off. */
   unwatchedCount: Scalars['Int']['output'];
   /**
-   * The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+   * At most 3: those they didn't watch first, then the rest, each newest first. So the first
+   * unwatchedCount of them are the unwatched ones. linksElsewhere is empty. To open the climb or ask climbVideos, use
    * the climbUuid of the video: for a merged climb it is not always the one asked for.
    */
   videos: Array<ClimbVideo>;

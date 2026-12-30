@@ -97,9 +97,14 @@ vi.mock('../../PressableSurface', () => ({
       children,
     ),
 }));
+vi.mock('../../climb-videos/VideoCardFace', () => ({ videoCardSize: () => ({ width: 130, height: 231 }) }));
+vi.mock('../../profile/ProfileGradePill', () => ({
+  ProfileGradePill: ({ grade }: { grade: string }) => createElement('b', null, grade),
+}));
+vi.mock('../../../hooks/use-grade-format', () => ({
+  useGradeFormat: () => ({ formatGrade: (difficulty: string | null) => difficulty }),
+}));
 vi.mock('../../play-drawer/BetaVideoCard', () => ({
-  BETA_CARD_WIDTH: 108,
-  BETA_CARD_HEIGHT: 192,
   BetaVideoCard: ({ link }: { link: { link: string } }) => createElement('a', { href: link.link }, 'video'),
 }));
 vi.mock('../../climb-videos/use-video-feed', () => ({
@@ -166,7 +171,7 @@ describe('HomeBetaSection', () => {
     state.query.data = [VIDEO];
     render(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, enabled: true }));
     expect(state.calls.at(-1)).toEqual([20, 'kilter', 1, true]);
-    expect(screen.getByText('mobile.home.sections.beta.titleBoard')).toBeTruthy();
+    expect(screen.getByText('mobile.home.sections.beta.titleNamed {"board":"Kilter"}')).toBeTruthy();
     expect(screen.getByTestId('beta-list').children).toHaveLength(1);
   });
 
@@ -184,15 +189,15 @@ describe('HomeBetaSection', () => {
     if (!getItemLayout) {
       throw new Error('the shelf gave no item layout');
     }
-    // 16 of inset, then 108 of card and 12 of gap per step.
-    expect(getItemLayout(null, 0)).toEqual({ length: 120, offset: 16, index: 0 });
-    expect(getItemLayout(null, 2)).toEqual({ length: 120, offset: 256, index: 2 });
+    // 16 of inset, then 130 of card and 12 of gap per step.
+    expect(getItemLayout(null, 0)).toEqual({ length: 142, offset: 16, index: 0 });
+    expect(getItemLayout(null, 2)).toEqual({ length: 142, offset: 300, index: 2 });
   });
 
   it('opens the climb under a card in the player', () => {
     state.query.data = [VIDEO];
     render(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, enabled: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'mobile.home.sections.beta.openClimb {"climb":"Slab Dog"}' }));
+    fireEvent.click(screen.getByRole('button', { name: /openClimb \{"climb":"Slab Dog"\}/ }));
     expect(openClimb).toHaveBeenCalledWith(
       { kind: 'ref', climbUuid: 'climb-1', boardType: 'kilter', layoutId: 1, angle: 40 },
       expect.anything(),
@@ -223,7 +228,7 @@ describe('HomeBetaSection', () => {
     state.query.data = [VIDEO];
     const { unmount } = render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
     const name = screen.getByRole('button', { name: /openClimb/ });
-    const height = 192 + styleOf(name.parentElement).gap + styleOf(name).minHeight;
+    const height = 231 + styleOf(name.parentElement).gap + styleOf(name).minHeight;
     unmount();
     state.query = { ...state.query, data: undefined, isPending: true };
     render(createElement(HomeBetaSection, { boardType: null, layoutId: null, enabled: true }));
@@ -310,11 +315,28 @@ describe('HomeBetaSection where there is a feed of videos posted here', () => {
     expect(cards()).toEqual(['watch one']);
   });
 
-  it('names no board, because they are of every layout of this type', () => {
+  it('names the type of board and not their layout, because the videos are of every layout', () => {
     posted.feed = feedOf('one');
     show();
-    expect(screen.getByText('mobile.home.sections.beta.title')).toBeTruthy();
-    expect(screen.queryByText('mobile.home.sections.beta.titleBoard')).toBeNull();
+    expect(screen.getByText('mobile.home.sections.beta.titleNamed {"board":"Kilter"}')).toBeTruthy();
+  });
+
+  it('writes the grade, the climber, the angle, the likes and the replies under a card', () => {
+    const video = row({ id: 'one', difficulty: '6c/V5', angle: 40, likeCount: 12, commentCount: 3 });
+    posted.feed = { ...feedOf(), videos: [shownRow(video)] };
+    show();
+    const caption = screen.getByRole('button', { name: /openClimb/ });
+    expect(caption.getAttribute('aria-label')).toContain('6c/V5');
+    expect(caption.textContent).toContain('compare.angle {"angle":40}');
+    expect(caption.textContent).toContain(
+      'mobile.home.sections.beta.likes {"count":12} · mobile.home.sections.beta.replies {"count":3}',
+    );
+  });
+
+  it('leaves the likes and replies out when there are none', () => {
+    posted.feed = feedOf('one');
+    show();
+    expect(screen.getByRole('button', { name: /openClimb/ }).textContent).not.toMatch(/beta\.(likes|replies)/);
   });
 
   describe('that comes after the links', () => {

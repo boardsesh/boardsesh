@@ -20,6 +20,8 @@ const posted = (id: string, displayName: string, name: string, seconds: number):
     climb: { ...climb, uuid: `story-climb-${id}`, name },
     climber: { id: `story-climber-${id}`, displayName, avatarUrl: null },
     seconds,
+    like: { liked: false, count: displayName.length },
+    commentCount: id === 'one' ? 3 : 0,
   }),
 });
 const POSTED = [
@@ -53,7 +55,7 @@ function BetaShelf({ items }: { items: readonly HomeBetaItem[] }) {
   return (
     <ToastProvider>
       <ShelfHeader
-        title={t('mobile.home.sections.beta.title')}
+        title={t('mobile.home.sections.beta.titleNamed', { board: 'Kilter' })}
         action={{ label: t('mobile.home.sections.beta.watchAll'), onPress: noop }}
       />
       <View style={{ paddingTop: SHELF_HEADER_CONTENT_GAP }}>

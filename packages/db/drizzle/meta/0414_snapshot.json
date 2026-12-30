@@ -1,5 +1,5 @@
 {
-  "id": "17bf26fa-8624-4c56-9afe-7d2e1f118a37",
+  "id": "3789d704-2a3c-4d93-b932-93b67be15695",
   "prevId": "104e1f5f-0bce-453e-aa5b-b55da2ec41b6",
   "version": "7",
   "dialect": "postgresql",
@@ -35200,16 +35200,91 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.user_board_levels": {
-      "name": "user_board_levels",
+    "public.board_climb_ascent_days": {
+      "name": "board_climb_ascent_days",
       "schema": "",
       "columns": {
-        "user_id": {
-          "name": "user_id",
+        "board_type": {
+          "name": "board_type",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
+        "climb_uuid": {
+          "name": "climb_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "angle": {
+          "name": "angle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ascensionist_count": {
+          "name": "ascensionist_count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gained": {
+          "name": "gained",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "board_climb_ascent_days_board_day_idx": {
+          "name": "board_climb_ascent_days_board_day_idx",
+          "columns": [
+            {
+              "expression": "board_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "board_climb_ascent_days_pk": {
+          "name": "board_climb_ascent_days_pk",
+          "columns": [
+            "board_type",
+            "climb_uuid",
+            "angle",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.board_climb_trending": {
+      "name": "board_climb_trending",
+      "schema": "",
+      "columns": {
         "board_type": {
           "name": "board_type",
           "type": "text",
@@ -35222,60 +35297,114 @@
           "primaryKey": false,
           "notNull": true
         },
-        "min_difficulty_id": {
-          "name": "min_difficulty_id",
+        "window_days": {
+          "name": "window_days",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "max_difficulty_id": {
-          "name": "max_difficulty_id",
+        "climb_uuid": {
+          "name": "climb_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "climbers": {
+          "name": "climbers",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "updated_at": {
-          "name": "updated_at",
+        "expected": {
+          "name": "expected",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sends": {
+          "name": "sends",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days": {
+          "name": "days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "top_angle": {
+          "name": "top_angle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "user_board_levels_user_id_users_id_fk": {
-          "name": "user_board_levels_user_id_users_id_fk",
-          "tableFrom": "user_board_levels",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
-        "user_board_levels_user_id_board_type_layout_id_pk": {
-          "name": "user_board_levels_user_id_board_type_layout_id_pk",
+        "board_climb_trending_pk": {
+          "name": "board_climb_trending_pk",
           "columns": [
-            "user_id",
             "board_type",
-            "layout_id"
+            "layout_id",
+            "window_days",
+            "climb_uuid"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "user_board_levels_band_order": {
-          "name": "user_board_levels_band_order",
-          "value": "\"user_board_levels\".\"min_difficulty_id\" <= \"user_board_levels\".\"max_difficulty_id\""
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.board_climb_trending_runs": {
+      "name": "board_climb_trending_runs",
+      "schema": "",
+      "columns": {
+        "board_type": {
+          "name": "board_type",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "stats_updated_through": {
+          "name": "stats_updated_through",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "daily_since": {
+          "name": "daily_since",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

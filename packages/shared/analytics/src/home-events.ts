@@ -8,6 +8,7 @@ export const HOME_EVENTS = {
   // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
   // jumpBackIn sends 'start' (Start a session with crew, #9611)
   // and 'open' (Open session).
+  // projectBeta (New beta for your projects, #8250) sends 'watch' and 'climb'.
   HomeSectionTapped: 'Home Section Tapped',
   // Climb or Keep climbing on Home's board card (#9611): one tap from Home to the
   // climb list. { board_name: the board's type, has_session: boolean }. Divide by

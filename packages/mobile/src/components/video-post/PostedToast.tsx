@@ -44,7 +44,7 @@ export function PostedToast({ owner }: { owner: string }) {
     const [video] = videos;
     const watch = {
       label: t('postingNow.watch'),
-      onPress: () => openVideo({ video, list: { videos, from: { kind: 'climber', userId: owner } } }),
+      onPress: () => openVideo({ video, list: { videos, from: { kind: 'climber', userId: owner } }, source: 'notice' }),
     };
     if (unseen.length > 0) {
       showToast(t('postingNow.onlyYou', { count: unseen.length }), 'warning', undefined, watch);

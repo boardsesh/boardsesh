@@ -92,3 +92,4 @@ export * from './comment-reports';
 export * from './referrals';
 export * from './contribution-points';
 export * from './user-board-levels';
+export * from './climb-trending';

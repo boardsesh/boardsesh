@@ -148,7 +148,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
       // A second quick tap comes while the player is on its way.
       if (clip && !working.current && isBack.current && archive.current()) {
         const pages = attemptPages(playedFrom(clip, listed.current), null);
-        openOwnVideos({ own: fixedVideos(archive.owner, pages) });
+        openOwnVideos({ own: fixedVideos(archive.owner, pages), source: 'your_videos' });
       }
     },
     [archive, working, isBack],
@@ -159,7 +159,8 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         hapticSelection();
         const { boardName, climbUuid } = project;
         const videos = elsewhere.shown.map((posted) => posted.video);
-        openVideo({ video, list: { videos, from: { kind: 'climb', boardName, uuid: climbUuid, name: climbName } } });
+        const from = { kind: 'climb', boardName, uuid: climbUuid, name: climbName } as const;
+        openVideo({ video, list: { videos, from }, source: 'your_videos' });
       }
     },
     [project, climbName, elsewhere, isBack],

@@ -9,6 +9,7 @@ import { cncGenerationFamily } from './cnc-generation';
 import { exportBoardSnapshotsFamily } from './export-board-snapshots';
 import { refreshClimbGradesFamily } from './refresh-climb-grades';
 import { refreshClimbNeighborsFamily } from './refresh-climb-neighbors';
+import { refreshClimbTrendingFamily } from './refresh-climb-trending';
 import { refreshHoldFeaturesFamily } from './refresh-hold-features';
 import { refreshMoonboardAngleEstimatesFamily } from './refresh-moonboard-angle-estimates';
 import { refreshMoonboardWideAngleEstimatesFamily } from './refresh-moonboard-wide-angle-estimates';
@@ -43,6 +44,7 @@ const FAMILY_MODULES = {
   'refresh-hold-features': refreshHoldFeaturesFamily,
   'refresh-climb-grades': refreshClimbGradesFamily,
   'refresh-climb-neighbors': refreshClimbNeighborsFamily,
+  'refresh-climb-trending': refreshClimbTrendingFamily,
   'export-board-snapshots': exportBoardSnapshotsFamily,
   'refresh-moonboard-angle-estimates': refreshMoonboardAngleEstimatesFamily,
   'refresh-moonboard-wide-angle-estimates': refreshMoonboardWideAngleEstimatesFamily,

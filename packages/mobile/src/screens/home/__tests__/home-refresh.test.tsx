@@ -15,6 +15,7 @@ describe('Home pull to refresh', () => {
       { queryKey: ['followed'] },
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['climbVideoCounts'] },
       { queryKey: ['newBenchmarksForMe'] },
     ]);
     unmount();
@@ -25,6 +26,7 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['sessionSummary'] },
+      { queryKey: ['climbVideoCounts'] },
     ]);
   });
 
