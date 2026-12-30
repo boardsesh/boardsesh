@@ -114,7 +114,8 @@
       },
       "tiles": {
         "topProject": "Top-Projekt",
-        "newBeta": "Neue Beta"
+        "newBeta": "Neue Beta",
+        "newBetaPill": "Neu"
       }
     },
     "liveSessions": {

@@ -6,8 +6,15 @@ import { smartPlaylistByType, smartPlaylistCoverId } from '../../../lib/smart-pl
 import { spacing } from '../../../theme/tokens';
 import { Icon } from '../../Icon';
 import { PlaylistCoverArt } from '../../playlist/PlaylistCoverArt';
-import { QUICK_TILE_HEIGHT, QuickTile, QuickTileGrid, type QuickTileGridTile } from '../../QuickTile';
+import {
+  QUICK_TILE_HEIGHT,
+  QuickTile,
+  QuickTileGrid,
+  QuickTilePlaceholder,
+  type QuickTileGridTile,
+} from '../../QuickTile';
 import { StatusPill } from '../../StatusPill';
+import { QUICK_TILE_KEYS, type QuickTileKey, type QuickTileSlot } from './home-quick-tile-slots';
 
 export type HomeQuickTilesProject = {
   name: string;
@@ -17,17 +24,16 @@ export type HomeQuickTilesProject = {
 };
 
 export type HomeQuickTilesViewProps = {
-  /** Null with no project: its tile is left out. */
+  /** Which places the grid has, and what each draws. A place left out takes no room. */
+  slots: Partial<Record<QuickTileKey, QuickTileSlot>>;
+  /** The top project, whenever its place draws a tile. */
   project: HomeQuickTilesProject | null;
   /** The climb on its board, 56pt square. */
   projectArt?: ReactNode;
   /** Somebody posted beta for the top project that the climber has not watched (#9628). */
   hasNewBeta?: boolean;
-  /** Climb later and At your level are the climber's own lists. */
-  showLists: boolean;
-  /** Null until the phone knows the saves. */
+  /** Read in the label, never drawn. Null until the phone knows the saves. */
   climbLaterCount: number | null;
-  showVideos: boolean;
   onOpenProject: () => void;
   onOpenClimbLater: () => void;
   onOpenAtLevel: () => void;
@@ -41,12 +47,11 @@ const AT_LEVEL = smartPlaylistByType('RECOMMENDED_AT_LEVEL');
 
 /** Jump back in's quick tiles (#9611), drawn from props. Quiet on purpose: Climb stays the one filled button. */
 export const HomeQuickTilesView = memo(function HomeQuickTilesView({
+  slots,
   project,
   projectArt,
   hasNewBeta = false,
-  showLists,
   climbLaterCount,
-  showVideos,
   onOpenProject,
   onOpenClimbLater,
   onOpenAtLevel,
@@ -58,81 +63,88 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
   const { t: tCommon } = useTranslation('common');
   const { t: tVideo } = useTranslation('video');
 
-  const tiles: QuickTileGridTile[] = [];
-  if (project) {
+  const projectTile = () => {
+    if (!project) {
+      return null;
+    }
     const newBeta = hasNewBeta ? t('mobile.home.tiles.newBeta') : null;
-    tiles.push({
-      key: 'topProject',
-      element: (
-        <QuickTile
-          art={projectArt}
-          title={project.name}
-          // One line, so the grade always has its own.
-          titleLines={newBeta || project.grade ? 1 : 2}
-          detail={project.grade}
-          mark={newBeta ? <StatusPill label={newBeta} icon="video.fill" testID="home-tile-new-beta" /> : null}
-          accessibilityLabel={[
-            t('mobile.home.tiles.topProject'),
-            project.name,
-            project.grade,
-            t('mobile.home.sections.projects.tries', { count: project.tries }),
-            newBeta,
-          ]
-            .filter(Boolean)
-            .join(', ')}
-          onPress={onOpenProject}
-          testID="home-tile-top-project"
-        />
-      ),
-    });
-  }
-  if (showLists) {
-    const climbLaterTitle = tCommon('climbLater.title');
-    const count = climbLaterCount === null ? null : tPlaylists('detail.climbCount', { count: climbLaterCount });
-    const atLevelTitle = tPlaylists('library.smart.atYourLevel.title');
-    tiles.push(
-      {
-        key: 'climbLater',
-        element: (
-          <QuickTile
-            art={<SmartListArt preset={CLIMB_LATER} />}
-            title={climbLaterTitle}
-            titleLines={count ? 1 : 2}
-            detail={count}
-            accessibilityLabel={[climbLaterTitle, count].filter(Boolean).join(', ')}
-            onPress={onOpenClimbLater}
-            testID="home-tile-climb-later"
-          />
-        ),
-      },
-      {
-        key: 'atLevel',
-        element: (
-          <QuickTile
-            art={<SmartListArt preset={AT_LEVEL} />}
-            title={atLevelTitle}
-            accessibilityLabel={atLevelTitle}
-            onPress={onOpenAtLevel}
-            testID="home-tile-at-level"
-          />
-        ),
-      },
+    return (
+      <QuickTile
+        art={projectArt}
+        title={project.name}
+        detail={project.grade}
+        // Short, so it fits on the grade's line; the label says "New beta".
+        mark={newBeta ? <StatusPill label={t('mobile.home.tiles.newBetaPill')} testID="home-tile-new-beta" /> : null}
+        accessibilityLabel={[
+          t('mobile.home.tiles.topProject'),
+          project.name,
+          project.grade,
+          t('mobile.home.sections.projects.tries', { count: project.tries }),
+          newBeta,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        onPress={onOpenProject}
+        testID="home-tile-top-project"
+      />
     );
-  }
-  if (showVideos) {
-    const videosTitle = tVideo('yours.title');
-    tiles.push({
-      key: 'yourVideos',
-      element: (
-        <QuickTile
-          art={<VideosArt />}
-          title={videosTitle}
-          accessibilityLabel={videosTitle}
-          onPress={onOpenVideos}
-          testID="home-tile-your-videos"
-        />
-      ),
-    });
+  };
+  const climbLaterTile = () => {
+    const title = tCommon('climbLater.title');
+    const count = climbLaterCount ? tPlaylists('detail.climbCount', { count: climbLaterCount }) : null;
+    return (
+      <QuickTile
+        art={<SmartListArt preset={CLIMB_LATER} />}
+        title={title}
+        accessibilityLabel={[title, count].filter(Boolean).join(', ')}
+        onPress={onOpenClimbLater}
+        testID="home-tile-climb-later"
+      />
+    );
+  };
+  const atLevelTile = () => {
+    const title = tPlaylists('library.smart.atYourLevel.title');
+    return (
+      <QuickTile
+        art={<SmartListArt preset={AT_LEVEL} />}
+        title={title}
+        accessibilityLabel={title}
+        onPress={onOpenAtLevel}
+        testID="home-tile-at-level"
+      />
+    );
+  };
+  const videosTile = () => {
+    const title = tVideo('yours.title');
+    return (
+      <QuickTile
+        art={<VideosArt />}
+        title={title}
+        accessibilityLabel={title}
+        onPress={onOpenVideos}
+        testID="home-tile-your-videos"
+      />
+    );
+  };
+  const build: Record<QuickTileKey, () => ReactNode> = {
+    topProject: projectTile,
+    climbLater: climbLaterTile,
+    atLevel: atLevelTile,
+    yourVideos: videosTile,
+  };
+
+  const tiles: QuickTileGridTile[] = [];
+  for (const key of QUICK_TILE_KEYS) {
+    const slot = slots[key];
+    if (slot) {
+      const element =
+        slot === 'tile' ? (
+          build[key]()
+        ) : (
+          <QuickTilePlaceholder isBlank={slot === 'gap'} testID={`home-tile-${slot}-${key}`} />
+        );
+      tiles.push({ key, element });
+    }
   }
 
   return tiles.length > 0 ? (

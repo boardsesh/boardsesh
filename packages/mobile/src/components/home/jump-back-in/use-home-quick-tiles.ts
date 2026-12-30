@@ -1,18 +1,27 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useClimbLaterCount, useClimbLaterStatus } from '../../../hooks/use-climb-later-saves';
+import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { track } from '../../../lib/analytics';
 import { useArchive } from '../../../lib/attempts/use-archive';
 import { useScopedRouter as useRouter } from '../../../lib/routing/scoped-navigation';
 import { smartPlaylistHref } from '../../../lib/smart-playlists';
+import { canCompareVideos } from '../../../lib/video-compare/can-compare';
 import { useAuth } from '../../../providers/auth-provider';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { openAllVideos } from '../../attempts/open-attempts';
 import { openProjectClimb } from '../open-project-climb';
 import { projectKey, useProjectClimbs } from '../use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from '../use-shown-projects';
+import {
+  EMPTY_GRID_MEMORY,
+  nextQuickTileGrid,
+  rememberTileDecisions,
+  type QuickTileState,
+} from './home-quick-tile-slots';
 import type { HomeQuickTilesViewProps } from './HomeQuickTilesView';
 
 type TileTarget = 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos';
@@ -20,26 +29,37 @@ type TileTarget = 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos';
 const tapped = (target: TileTarget) => track(SHARED_EVENTS.HomeSectionTapped, { section: 'jumpBackIn', target });
 
 /**
- * The quick tiles' reads and taps. Nothing here asks for more than Home and
- * Discover already do: the projects and their climbs are the ones Back to your
- * projects reads, and the Climb later count is the phone's own.
+ * The quick tiles' reads, places and taps.
+ *
+ * The projects come from the phone's logbook and the Climb later count from its
+ * saves. Naming the project's climb reads the board catalogue on this phone.
+ * When that does not have it, one query for the climber's latest attempts
+ * (`homeProjectAttempts`) can go to the server: the same entry Back to your
+ * projects uses. With that section hidden only the top project is looked up, so
+ * the other two never cause the call.
  */
-export function useHomeQuickTiles() {
+export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
   const { t } = useTranslation('feed');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { userId, isLoading: userLoading } = useStoredUserId(isAuthenticated);
   const { formatGradeByDifficultyId } = useGradeFormat();
+  const isFocused = useIsFocused();
 
-  const shown = useShownProjects(true) ?? NO_PROJECTS;
-  // The whole shelf, not just the first, so its reads are the shelf's own.
-  const climbViews = useProjectClimbs(shown);
-  const top = shown[0] ?? null;
+  const shown = useShownProjects(true);
+  // While the shelf shows, all of it, so its reads are the shelf's own.
+  const looked = useMemo(() => {
+    const projects = shown ?? NO_PROJECTS;
+    return projectsShow ? projects : projects.slice(0, 1);
+  }, [shown, projectsShow]);
+  const climbViews = useProjectClimbs(looked);
+  const top = looked[0] ?? null;
   const view = top ? (climbViews.get(projectKey(top.latest.boardType, top.latest.climbUuid)) ?? null) : null;
   const boardConfig = view?.boardConfig ?? null;
 
   const savedCount = useClimbLaterCount();
-  const isCountKnown = useClimbLaterStatus() === 'ready';
+  const climbLaterStatus = useClimbLaterStatus();
   const archive = useArchive();
 
   // Without the climb's board there is nothing to open, so no tile.
@@ -54,6 +74,35 @@ export function useHomeQuickTiles() {
       tries: top.tries,
     };
   }, [top, boardConfig, view?.name, t, formatGradeByDifficultyId]);
+
+  let account: string | null = null;
+  if (!authLoading && !userLoading) {
+    account = isAuthenticated ? (userId ?? null) : 'signed-out';
+  }
+  let projectState: QuickTileState = project ? 'tile' : 'none';
+  if (shown === undefined || view?.isResolving) {
+    projectState = 'pending';
+  }
+  let videosState: QuickTileState = archive ? 'tile' : 'none';
+  if (!archive && isAuthenticated && canCompareVideos) {
+    videosState = 'pending';
+  }
+  const [memory, setMemory] = useState(EMPTY_GRID_MEMORY);
+  const grid = nextQuickTileGrid(memory, {
+    account,
+    focused: isFocused,
+    states: {
+      topProject: projectState,
+      // Kept while the saves are still being read.
+      climbLater: isAuthenticated && climbLaterStatus !== 'unsupported' ? 'tile' : 'none',
+      atLevel: isAuthenticated ? 'tile' : 'none',
+      yourVideos: videosState,
+    },
+  });
+  if (grid.memory !== memory) {
+    setMemory(grid.memory);
+  }
+  useEffect(() => rememberTileDecisions(memory), [memory]);
 
   const onOpenProject = useCallback(() => {
     if (top && boardConfig) {
@@ -82,9 +131,8 @@ export function useHomeQuickTiles() {
     frames: view?.frames ?? null,
     boardConfig,
     project,
-    showLists: isAuthenticated,
-    climbLaterCount: isCountKnown ? savedCount : null,
-    showVideos: archive !== null,
+    slots: grid.slots,
+    climbLaterCount: climbLaterStatus === 'ready' ? savedCount : null,
     onOpenProject,
     onOpenClimbLater,
     onOpenAtLevel,

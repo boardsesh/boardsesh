@@ -8,6 +8,7 @@ import { JumpBackInColumn } from './JumpBackInSection';
 
 const noop = () => {};
 const PROJECT = { name: 'Jawbreaker', grade: 'V5', tries: 12 };
+const ALL_SLOTS = { topProject: 'tile', climbLater: 'tile', atLevel: 'tile', yourVideos: 'tile' } as const;
 
 function PlaceholderArt() {
   const { systemColors } = useTheme();
@@ -22,10 +23,9 @@ function QuickTilesStory({ onError, ...props }: StoryProps) {
   const tiles = (
     <JumpBackInColumn>
       <HomeQuickTilesView
+        slots={ALL_SLOTS}
         project={PROJECT}
         projectArt={<PlaceholderArt />}
-        showLists
-        showVideos
         climbLaterCount={7}
         onOpenProject={noop}
         onOpenClimbLater={noop}
@@ -47,7 +47,20 @@ const stories: StoryModule = {
     'no-project': {
       ...page,
       name: 'No project yet',
-      render: ({ onError }) => <QuickTilesStory onError={onError} project={null} />,
+      render: ({ onError }) => (
+        <QuickTilesStory
+          onError={onError}
+          project={null}
+          slots={{ climbLater: 'tile', atLevel: 'tile', yourVideos: 'tile' }}
+        />
+      ),
+    },
+    loading: {
+      ...page,
+      name: 'Top project still loading',
+      render: ({ onError }) => (
+        <QuickTilesStory onError={onError} project={null} slots={{ ...ALL_SLOTS, topProject: 'placeholder' }} />
+      ),
     },
     'new-beta': {
       ...page,

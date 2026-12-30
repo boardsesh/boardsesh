@@ -111,12 +111,16 @@ Rules that hold in every layout:
 
 | Tile | Shows | Opens | Left out |
 | --- | --- | --- | --- |
-| Top project | The climb on its board, its name and grade. The grade has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or its board is not known yet |
-| Climb later | The saves this phone knows, counted, sent climbs included | The Climb later list | Signed out. No count until the saves are known |
+| Top project | The climb on its board, its name (two lines) and grade. The grade has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or neither the phone nor the server knows its board |
+| Climb later | Its cover and title. The count is in the screen reader label only, and never "0 climbs" | The Climb later list | Signed out, or a server without Climb later. Kept while the saves load |
 | At your level | Its cover | The At your level smart list | Signed out |
-| Your videos | A video glyph | `/my-attempts` | No video library (signed out, or a build without one) |
+| Your videos | A video glyph | `/my-attempts` | Signed out, or a build without the video library |
 
-The tiles make no request of their own: the projects and their climbs are Back to your projects' reads, and the count is the phone's. Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`. The top project tile can carry a **New beta** pill (`hasNewBeta`); nothing passes it until #9628 lands.
+**Tiles never move under a thumb** (`home-quick-tile-slots.ts`). A tile still on its way (the top project's logbook or board, the video library opening) holds its place with a grey box. Whether each tile is on the grid is decided once per account per launch. A place whose tile is not coming turns blank and closes up when Home next comes into focus, so a first project logged mid-launch shows its tile from the next launch.
+
+**Reads.** The projects come from the phone's logbook and the count from the phone's saves. When the phone's board catalogue does not know the top project's climb, the one `homeProjectAttempts` query Back to your projects uses can go to the server; with that section hidden, only the top project is looked up.
+
+Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`. The top project tile can carry a short **New** pill on its grade line, read as "New beta" (`hasNewBeta`); nothing passes it until #9628 lands.
 
 ### Customize Home
 

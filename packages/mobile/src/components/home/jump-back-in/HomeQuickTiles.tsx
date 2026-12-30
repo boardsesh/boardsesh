@@ -10,8 +10,8 @@ import { useHomeQuickTiles } from './use-home-quick-tiles';
 const ART_SIZE = { width: QUICK_TILE_HEIGHT, height: QUICK_TILE_HEIGHT };
 
 /** Jump back in's quick tiles: top project, Climb later, At your level, Your videos. */
-export const HomeQuickTiles = memo(function HomeQuickTiles() {
-  const { top, frames, boardConfig, ...tiles } = useHomeQuickTiles();
+export const HomeQuickTiles = memo(function HomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
+  const { top, frames, boardConfig, ...tiles } = useHomeQuickTiles({ projectsShow });
   const { systemColors } = useTheme();
   const climbUuid = top?.latest.climbUuid;
   const projectArt = useMemo(

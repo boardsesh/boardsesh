@@ -6,15 +6,20 @@ import { HomeQuickTiles } from './HomeQuickTiles';
 
 /**
  * Jump back in, top to bottom: the board card, then the import card, then the
- * quick tiles (#9611; the last two are still to come). The board card stays
+ * quick tiles (#9611; the import card is still to come). The board card stays
  * first: nothing sits above the way to climbing. No shelf title, as the card
  * says itself where you are.
  */
-export const JumpBackInSection = memo(function JumpBackInSection() {
+export const JumpBackInSection = memo(function JumpBackInSection({
+  projectsShow,
+}: {
+  /** Back to your projects is on Home too. */
+  projectsShow: boolean;
+}) {
   return (
     <JumpBackInColumn>
       <HomeBoardCard />
-      <HomeQuickTiles />
+      <HomeQuickTiles projectsShow={projectsShow} />
     </JumpBackInColumn>
   );
 });

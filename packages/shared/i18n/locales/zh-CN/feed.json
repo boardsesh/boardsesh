@@ -114,7 +114,8 @@
       },
       "tiles": {
         "topProject": "首要项目",
-        "newBeta": "新 Beta"
+        "newBeta": "新 Beta",
+        "newBetaPill": "新"
       }
     },
     "liveSessions": {

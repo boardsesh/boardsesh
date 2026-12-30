@@ -29,11 +29,9 @@ export type QuickTileProps = {
   /** The art flush left, 56pt square. */
   art: ReactNode;
   title: string;
-  /** Lines the title may take. One where a `detail` line follows it. */
-  titleLines?: 1 | 2;
-  /** A line under the title, never cut: a grade or a count. */
+  /** A line under the title, never cut: a grade. */
   detail?: string | null;
-  /** A status beside the title, wrapping under it where there is no room. */
+  /** A status on the `detail` line, after it. */
   mark?: ReactNode;
   accessibilityLabel: string;
   onPress: () => void;
@@ -48,7 +46,6 @@ export type QuickTileProps = {
 export const QuickTile = memo(function QuickTile({
   art,
   title,
-  titleLines = 2,
   detail,
   mark,
   accessibilityLabel,
@@ -66,11 +63,6 @@ export const QuickTile = memo(function QuickTile({
     hapticLight();
     onPress();
   }, [onPress]);
-  const titleText = (
-    <Text variant="footnote" emphasized numberOfLines={titleLines} maxFontSizeMultiplier={titleMaxScale}>
-      {title}
-    </Text>
-  );
   return (
     <PressableSurface
       onPress={handlePress}
@@ -82,21 +74,47 @@ export const QuickTile = memo(function QuickTile({
     >
       {art}
       <View style={styles.text}>
-        {mark ? (
-          <View style={styles.titleRow}>
-            {titleText}
+        <Text variant="footnote" emphasized numberOfLines={2} maxFontSizeMultiplier={titleMaxScale}>
+          {title}
+        </Text>
+        {detail || mark ? (
+          <View style={styles.detailLine}>
+            {detail ? (
+              <Text variant="footnote" color={systemColors.secondaryLabel}>
+                {detail}
+              </Text>
+            ) : null}
             {mark}
           </View>
-        ) : (
-          titleText
-        )}
-        {detail ? (
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {detail}
-          </Text>
         ) : null}
       </View>
     </PressableSurface>
+  );
+});
+
+/**
+ * A tile's place with no tile in it, so the ones around it stay where they are:
+ * a grey box while the tile is on its way, nothing once it is not coming.
+ */
+export const QuickTilePlaceholder = memo(function QuickTilePlaceholder({
+  isBlank,
+  testID,
+}: {
+  isBlank: boolean;
+  testID?: string;
+}) {
+  const { systemColors } = useTheme();
+  const boxStyle = useMemo(
+    () => [styles.tile, isBlank ? null : { backgroundColor: systemColors.secondaryBackground }],
+    [isBlank, systemColors.secondaryBackground],
+  );
+  return (
+    <View
+      style={boxStyle}
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
   );
 });
 
@@ -163,5 +181,5 @@ const styles = StyleSheet.create({
     ...cardCorners,
   },
   text: { flex: 1, minWidth: 0, paddingHorizontal: spacing[2] },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing[1] },
+  detailLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
 });
