@@ -20,7 +20,7 @@ describe('openProjectClimb', () => {
       climbedAt: '2026-12-01T10:00:00Z',
     };
     openProjectClimb(
-      { latest: latest as never, tries: 3, lastTriedMs: 0 },
+      { latest: latest as never, tries: 3, sessions: 1, lastTriedMs: 0 },
       { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 20] },
       deps,
     );
