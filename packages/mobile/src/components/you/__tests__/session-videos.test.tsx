@@ -274,7 +274,11 @@ describe("a session's card with videos", () => {
     render(card(withVideos(THREE)));
     fireEvent.click(stills()[1]);
     expect(phone.opened).toEqual([
-      { video: shownRow(THREE[1]), list: { videos: THREE.map(shownRow), from: { kind: 'climber', userId: 'kim' } } },
+      {
+        video: shownRow(THREE[1]),
+        list: { videos: THREE.map(shownRow), from: { kind: 'climber', userId: 'kim' } },
+        source: 'feed_card',
+      },
     ]);
     expect(pressed).not.toHaveBeenCalled();
   });

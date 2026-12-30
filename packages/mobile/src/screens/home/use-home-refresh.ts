@@ -3,6 +3,7 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { usePullRefresh } from '../../hooks/use-pull-refresh';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
+import { refreshVideoCounts } from '../../lib/climb-videos/video-lists';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
@@ -35,6 +36,7 @@ export function useHomeRefresh({
   // The board card in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
+  const projectBetaVisible = sectionLayout.visible.projectBeta;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
   const refresh = useCallback(() => {
@@ -49,6 +51,9 @@ export function useHomeRefresh({
     }
     if (playlistsVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
+    }
+    if (projectBetaVisible) {
+      sectionRefetches.push(refreshVideoCounts(queryClient));
     }
     if (betaVisible) {
       sectionRefetches.push(refreshFreshBeta(queryClient));
@@ -73,6 +78,7 @@ export function useHomeRefresh({
     ringsVisible,
     sessionCardVisible,
     playlistsVisible,
+    projectBetaVisible,
     betaVisible,
     newBenchmarksVisible,
     feedVisible,

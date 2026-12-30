@@ -97,6 +97,7 @@ describe('VideoPostRuntime', () => {
       ['climbVideos'],
       ['userVideos'],
       ['climbVideoFeed'],
+      ['climbVideoCounts'],
       ['crewFeed'],
       ['logExtras'],
     ]);

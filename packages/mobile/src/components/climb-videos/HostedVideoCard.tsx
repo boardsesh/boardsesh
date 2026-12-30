@@ -26,12 +26,14 @@ const JUST_LIVE_MS = 1_500;
 type HostedVideoCardProps = {
   video: ShownVideo;
   size?: VideoCardSize;
+  /** See `VideoCardFace`. Only without a name on the card. */
+  width?: number;
   accessibilityHint?: string;
   /**
    * What the page around it already says. On a climb the card says whose it is, and its angle when that
    * is another than the climb is open at. On a climber's own page it says which climb.
    */
-  on: { page: 'climb'; angle: number } | { page: 'climber'; isNamedBelow: boolean };
+  on: { page: 'climb'; angle: number; isNamedBelow?: boolean } | { page: 'climber'; isNamedBelow: boolean };
   onOpen: (video: ShownVideo) => void;
 };
 
@@ -57,6 +59,7 @@ function useJustWentLive(id: string, isLive: boolean): boolean {
 export const HostedVideoCard = memo(function HostedVideoCard({
   video,
   size = 'default',
+  width,
   on,
   onOpen,
   accessibilityHint,
@@ -119,6 +122,9 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   };
   const renderName = () => {
     if (on.page === 'climb') {
+      if (on.isNamedBelow) {
+        return null;
+      }
       return <VideoCardName size={size}>{isMine ? t('compare.you') : name}</VideoCardName>;
     }
     return on.isNamedBelow || climb.name === null ? null : <VideoCardName size={size}>{climb.name}</VideoCardName>;
@@ -126,6 +132,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   return (
     <VideoCardFace
       size={size}
+      width={width}
       picture={picture}
       isDimmed={stage.kind === 'failed' || stage.kind === 'taken-down'}
       onPress={open}

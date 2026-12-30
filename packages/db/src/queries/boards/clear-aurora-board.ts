@@ -25,6 +25,7 @@ import {
   boardUsers,
   boardWalls,
 } from '../../schema/boards/unified';
+import { boardClimbAscentDays, boardClimbTrending, boardClimbTrendingRuns } from '../../schema/app/climb-trending';
 import { contributionBetaKeySql, enqueueContributionDirtyKeys } from '../contribution-dirty';
 
 // The unified Aurora importer (packages/db/scripts/import-aurora-board-unified.ts)
@@ -209,6 +210,12 @@ export async function clearAuroraBoardData(tx: Tx, boardName: string): Promise<B
   await tx
     .delete(boardClimbStats)
     .where(and(eq(boardClimbStats.boardType, boardName), notInArray(boardClimbStats.climbUuid, ownedClimbUuids)));
+
+  // Trending is derived from the counts replaced here, so all of it goes, owned
+  // climbs included, and the next nightly run builds the board again.
+  await tx.delete(boardClimbTrending).where(eq(boardClimbTrending.boardType, boardName));
+  await tx.delete(boardClimbAscentDays).where(eq(boardClimbAscentDays.boardType, boardName));
+  await tx.delete(boardClimbTrendingRuns).where(eq(boardClimbTrendingRuns.boardType, boardName));
 
   // Upstream climbs only — Boardsesh-provenance climbs (user_id set OR synced =
   // false, incl. an account-deleted user's preserved published climb) survive.

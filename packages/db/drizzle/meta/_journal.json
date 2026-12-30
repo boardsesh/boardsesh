@@ -2899,6 +2899,20 @@
       "when": 1798421283596,
       "tag": "0413_climb_video_for_friend",
       "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1798616705878,
+      "tag": "0414_board_climb_trending",
+      "breakpoints": true
+    },
+    {
+      "idx": 415,
+      "version": "7",
+      "when": 1798628113966,
+      "tag": "0415_gym_notices",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   settingsAttentionRow,
   settingsRow,
   taskListItems,
+  tasksBesideCard,
   warningCount,
 } from '../surfaces';
 import type { TaskRecord } from '../types';
@@ -82,6 +83,41 @@ describe('the Running now row', () => {
   it('stays for finished tasks and hides with none', () => {
     expect(homeRow(summary({ worst: 'done' }))).toEqual({ kind: 'finished' });
     expect(homeRow(EMPTY_SUMMARY)).toEqual({ kind: 'hidden' });
+  });
+});
+
+describe('a task with a card of its own on Home', () => {
+  const answer = { is: 'waiting', reason: 'climber-answer' } as const;
+  const videos = task('import', { kind: 'video-import', progress: fraction(0.2) });
+  const post = task('post', { progress: fraction(0.6) });
+  const auto = task('auto', { origin: 'automatic' });
+  const rowBeside = (records: readonly TaskRecord[]) => homeRow(tasksBesideCard(records, 'import').summary);
+
+  it.each([
+    ['at work', videos],
+    ['waiting for an answer', { ...videos, state: answer }],
+    ['done', { ...videos, state: { is: 'done' } as const }],
+    ['stopped', { ...videos, state: { is: 'stopped' } as const }],
+  ])('gives the row nothing to say on its own: %s', (_, card) => {
+    expect(homeRow(summarizeTasks([card])).kind).not.toBe('hidden');
+    expect(rowBeside([card])).toEqual({ kind: 'hidden' });
+  });
+
+  it('leaves the row to the others, with their own lead, count and percent', () => {
+    const { summary: beside, leadId } = tasksBesideCard([videos, auto, post], 'import');
+    expect(homeRow(beside)).toEqual({ kind: 'active', others: 0, needsLook: 0, isRunning: true });
+    expect(beside.percent).toBe(60);
+    expect(leadId).toBe('post');
+    expect(tasksBesideCard([videos, auto], 'import').leadId).toBeUndefined();
+  });
+
+  it('stays in the ring of the tab', () => {
+    expect(homeTabIndicator(summarizeTasks([videos]))).toEqual({ kind: 'ring', step: 0 });
+    expect(homeTabIndicator(summarizeTasks([{ ...videos, state: answer }]))).toEqual({ kind: 'attention' });
+  });
+
+  it('changes nothing for tasks it is not one of', () => {
+    expect(tasksBesideCard([post], 'import').summary).toEqual(summarizeTasks([post]));
   });
 });
 

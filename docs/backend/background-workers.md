@@ -401,6 +401,7 @@ module. The module declares:
 | `refresh-hold-features` | `batch` | 1,200 s | 2, 300 s backoff to 900 s | 20 h | board |
 | `refresh-climb-grades` | `batch` | 1,800 s | 1, after 900 s | 20 h | `nightly` |
 | `refresh-climb-neighbors` | `batch` | 21,600 s | 2, 300 s backoff to 900 s | 22 h | board |
+| `refresh-climb-trending` | `batch` | 3,600 s | 2, 300 s backoff to 900 s | 20 h | `nightly` |
 | `export-board-snapshots` | `batch` | 21,600 s (heartbeat 120 s) | 1, after 300 s | 20 h (live scan: skips itself after 840 s) | mode (`nightly`, `live-scan`) |
 | `refresh-moonboard-angle-estimates` | `batch` | 1,800 s | 1, after 900 s | 6 days | `weekly` |
 | `refresh-moonboard-wide-angle-estimates` | `batch` | 7,200 s | 1, after 900 s | 6 days | `weekly` |
@@ -450,7 +451,10 @@ never throws out of the caller's transaction for a dedup.
 
 Only the backend registers schedules; the worker's queue client is built with
 `schedule: false`. Every family runs by default, so shipping a new family needs
-no env change. On boot the backend reads `BATCH_FAMILIES_DISABLED`, a comma
+no env change. The exception is a family whose module names a `scheduleSwitch`:
+its schedules are registered only while that backend variable is `on` (unset,
+`off` or anything else: not registered). Today that is `refresh-climb-trending`
+with `CLIMB_TRENDING_SCHEDULE`. Operator runs do not need the switch. On boot the backend reads `BATCH_FAMILIES_DISABLED`, a comma
 list of family names to switch off (unset or empty: none; `all`: every family,
 which is what `packages/backend/.env.development` sets). An unknown name, or
 a running multi-role family whose schedule names no role, removes every family
@@ -498,6 +502,7 @@ fence (`context.transaction`). The worker never imports
 | `refresh-hold-features` | `15 6 * * *` | `{ board = 'kilter', dryRun?, shadow? }` | 30 s | `board_hold_features`, the shadow `user_hold_classifications` | `refresh-hold-features.yml` |
 | `refresh-climb-grades` | `30 6 * * *` | `{ refit?, dryRun?, validateOnly? }` | 900 s | `board_grade_coefficients`, `board_climb_grades` | `refresh-climb-grades.yml` |
 | `refresh-climb-neighbors` | `45 6 * * *`, one job per board | `{ board, full?, dryRun?, refillGaps? }` | 60 s | `board_climb_neighbors`, `board_climb_neighbor_runs`, `board_climb_neighbor_group_runs` | `refresh-climb-neighbors.yml` |
+| `refresh-climb-trending` | `50 6 * * *`, only with `CLIMB_TRENDING_SCHEDULE=on` on the backend | `{}` | 300 s | `board_climb_trending`, `board_climb_ascent_days`, `board_climb_trending_runs` ([trending.md](../data/trending.md)) | none, new with #8254 |
 | `export-board-snapshots` | `15 7 * * *` (`nightly`), `7,22,37,52 * * * *` (`live-scan`) | `{ mode, board?, layout?, refreshThreshold?, gzipOnly?, skipPrune? }` | 120 s | nothing in Postgres; SQLite artifacts and manifests to the snapshot bucket | `export-board-snapshots.yml` |
 | `refresh-moonboard-angle-estimates` | `0 8 * * 1` | `{ publish = true, validateOnly?, dryRun? }` | 600 s | `board_grade_coefficients`, `board_climb_grades` | `refresh-moonboard-angle-estimates.yml` |
 | `refresh-moonboard-wide-angle-estimates` | `30 8 * * 1` | `{ publish = true, dryRun? }` | 300 s | `board_climb_grades` (no coefficients: the angle surface is refit from `board_climb_stats` every run) | `refresh-moonboard-wide-angle-estimates.yml` |
@@ -628,9 +633,10 @@ above: `board_setter_stats`, `board_climb_send_stats`, `playlists`,
 `playlist_climbs` delete trigger), `board_climb_stats_history`,
 `board_shared_syncs` (the weekly snapshot watermark), `board_hold_features`,
 `user_hold_classifications`, `board_climb_grades`, `board_grade_coefficients`,
-`board_climb_neighbors` (SELECT, INSERT, DELETE), `board_climb_neighbor_runs`
-and `board_climb_neighbor_group_runs`. The neighbours job reads only
-`board_climbs` besides its own tables. On `users` it may insert `(id, name, email)` only, for the two
+`board_climb_neighbors` (SELECT, INSERT, DELETE), `board_climb_neighbor_runs`,
+`board_climb_neighbor_group_runs`, `board_climb_trending`,
+`board_climb_ascent_days` and `board_climb_trending_runs`. The neighbours job
+reads only `board_climbs` besides its own tables. On `users` it may insert `(id, name, email)` only, for the two
 reserved system users, and read `id`, plus `created_at` for the community
 recap below; never `name`, `email` or `image`. For `export-board-snapshots` it also reads the catalogue
 tables (`board_products`, `board_layouts`, `board_product_sizes`,
@@ -715,6 +721,7 @@ node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-climb
 node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-climb-grades '{"validateOnly":true}'
 node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-climb-neighbors '{"board":"kilter","full":true}'
 node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-climb-neighbors '{"board":"moonboard","refillGaps":true}'
+node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-climb-trending
 node --import tsx packages/backend/src/workers/operator.ts enqueue export-board-snapshots '{"mode":"nightly"}'
 node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-moonboard-angle-estimates '{"validateOnly":true}'
 node --import tsx packages/backend/src/workers/operator.ts enqueue refresh-moonboard-wide-angle-estimates '{"dryRun":true}'

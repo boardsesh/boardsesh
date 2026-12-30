@@ -16,6 +16,9 @@ vi.mock('../HomeClimbLaterSection', () => ({
 }));
 vi.mock('../HomeNewBenchmarksSection', () => ({ HomeNewBenchmarksSection: () => null }));
 vi.mock('../HomePlaylistsSection', () => ({ HomePlaylistsSection: () => null }));
+vi.mock('../HomeProjectBetaSection', () => ({
+  HomeProjectBetaSection: () => createElement('p', { 'data-testid': 'project-beta' }),
+}));
 vi.mock('../HomeProjectsSection', () => ({ HomeProjectsSection: () => null }));
 vi.mock('../HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
@@ -29,11 +32,11 @@ import { HomeSections } from '../HomeSections';
 
 afterEach(cleanup);
 
-function renderSections(sectionIds: HomeTopSectionId[]) {
+function renderSections(sectionIds: HomeTopSectionId[], cardsReady = true) {
   return render(
     createElement(HomeSections, {
       sectionIds,
-      cardsReady: true,
+      cardsReady,
       liveBoardUuid: null,
       liveEnabled: false,
       betaBoard: null,
@@ -60,7 +63,16 @@ it('keeps the board card in its place with Session on, and the crew row offers n
   ]);
 });
 
+it('mounts new beta for your projects only where it is on, and not before Home was visited', () => {
+  renderSections(['projectBeta']);
+  expect(screen.getAllByTestId('project-beta')).toHaveLength(1);
+  cleanup();
+  renderSections(['week']);
+  renderSections(['projectBeta'], false);
+  expect(screen.queryByTestId('project-beta')).toBeNull();
+});
+
 it('draws nothing for the sections that are not built yet', () => {
-  const { container } = renderSections(['projectBeta', 'boardWeek', 'gym']);
+  const { container } = renderSections(['boardWeek', 'gym']);
   expect(container.innerHTML).toBe('');
 });

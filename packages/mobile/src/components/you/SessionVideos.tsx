@@ -50,6 +50,7 @@ export const SessionVideos = memo(function SessionVideos({
       openVideo({
         video,
         list: video.climber ? { videos, from: { kind: 'climber', userId: video.climber.id } } : undefined,
+        source: 'feed_card',
       }),
     [videos],
   );

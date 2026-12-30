@@ -66,6 +66,14 @@
           "seeAll": "查看全部",
           "unknownClimb": "未知线路"
         },
+        "projectBeta": {
+          "title": "磕线目标的新 Beta",
+          "triesOver": "{{sessions}}，{{tries}}",
+          "newVideos_one": "{{count}} 个新视频",
+          "newVideos_other": "{{count}} 个新视频",
+          "watch": "观看",
+          "watchClimb": "观看 {{climb}} 的新 Beta"
+        },
         "climbLater": {
           "seeAll": "查看全部",
           "seeAllCount_one": "查看全部 {{count}} 条",
@@ -102,7 +110,11 @@
         },
         "beta": {
           "title": "最新 Beta",
-          "titleBoard": "这块训练板的最新 Beta",
+          "titleNamed": "你的 {{board}} 最新 Beta",
+          "likes_one": "{{count}} 个赞",
+          "likes_other": "{{count}} 个赞",
+          "replies_one": "{{count}} 条回复",
+          "replies_other": "{{count}} 条回复",
           "empty": "还没有 Beta 视频",
           "error": "无法加载 Beta 视频。",
           "offline": "没有信号。恢复联网后，最新 Beta 会再次显示。",
