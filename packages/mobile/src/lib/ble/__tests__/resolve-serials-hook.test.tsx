@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { GET_BOARDS_BY_SERIAL_NUMBERS, GET_OBSERVED_BOARD_SERIAL_MATCHES } from '@boardsesh/graphql/operations';
@@ -162,5 +162,93 @@ describe('useResolvedBleDeviceBoards', () => {
 
     expect(harness.request).not.toHaveBeenCalled();
     expect(result.current.size).toBe(0);
+  });
+
+  describe('while the reply for one more box is out (#9475)', () => {
+    type Match = { boardType: string; observedSerialNumber: string; candidates: UserBoard[] };
+    let replies: Array<(matches: Match[]) => void>;
+    const match = (serial: string): Match => ({
+      boardType: 'kilter',
+      observedSerialNumber: serial,
+      candidates: [makeBoard(serial)],
+    });
+
+    /** Hears SN-A, answers it, and hands back the hook for what is heard next. */
+    async function hearFirstBox() {
+      const hook = renderHook(({ devices }) => useResolvedBleDeviceBoards(devices), {
+        wrapper: QueryWrapper,
+        initialProps: { devices: makeDevices(['SN-A']) },
+      });
+      await waitFor(() => expect(replies).toHaveLength(1));
+      act(() => replies[0]?.([match('SN-A')]));
+      await waitFor(() => expect(hook.result.current.has('SN-A')).toBe(true));
+      return hook;
+    }
+
+    beforeEach(() => {
+      replies = [];
+      vi.mocked(useAuthToken).mockReturnValue({ data: null } as ReturnType<typeof useAuthToken>);
+      harness.request.mockImplementation((operation: unknown) =>
+        operation === GET_OBSERVED_BOARD_SERIAL_MATCHES
+          ? new Promise((resolve) => {
+              replies.push((matches) => resolve({ observedBoardSerialMatches: matches }));
+            })
+          : Promise.resolve({ boardsBySerialNumbers: [] }),
+      );
+    });
+
+    it('keeps the boards already named, then takes the new reply', async () => {
+      const { result, rerender } = await hearFirstBox();
+      rerender({ devices: makeDevices(['SN-A', 'SN-B']) });
+      expect([...result.current.keys()]).toEqual(['SN-A']);
+
+      await waitFor(() => expect(replies).toHaveLength(2));
+      act(() => replies[1]?.([match('SN-A'), match('SN-B')]));
+      await waitFor(() => expect([...result.current.keys()]).toEqual(['SN-A', 'SN-B']));
+    });
+
+    it('drops them for a later scan that hears the same box and one more', async () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        const { result, rerender } = await hearFirstBox();
+        rerender({ devices: [] });
+        now.mockReturnValue(new Date().getTime() + 10 * 60_000);
+        rerender({ devices: makeDevices(['SN-A', 'SN-B']) });
+        expect(result.current.size).toBe(0);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('keeps them however long one scan runs', async () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        const { result, rerender } = await hearFirstBox();
+        now.mockReturnValue(new Date().getTime() + 10 * 60_000);
+        rerender({ devices: makeDevices(['SN-A', 'SN-B']) });
+        expect([...result.current.keys()]).toEqual(['SN-A']);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('drops them for another account', async () => {
+      const { result, rerender } = await hearFirstBox();
+      vi.mocked(useAuthToken).mockReturnValue({ data: 'other-climber' } as ReturnType<typeof useAuthToken>);
+      rerender({ devices: makeDevices(['SN-A']) });
+      expect(result.current.size).toBe(0);
+    });
+
+    it('drops them for a scan that has not heard those boxes', async () => {
+      const { result, rerender } = await hearFirstBox();
+      rerender({ devices: makeDevices(['SN-B']) });
+      expect(result.current.size).toBe(0);
+    });
+
+    it('drops them when a box turns out to be another type', async () => {
+      const { result, rerender } = await hearFirstBox();
+      rerender({ devices: [{ deviceId: 'device-0', name: 'Tension Board#SN-A@3', rssi: -50 }] });
+      expect(result.current.size).toBe(0);
+    });
   });
 });

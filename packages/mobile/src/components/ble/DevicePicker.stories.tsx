@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { StoryModule } from '../../dev/stories/types';
 import type { BleBoardConfig } from '../../lib/ble/board-config-match';
@@ -86,6 +86,50 @@ function GymBoardPicker({
   );
 }
 
+// A busy gym: five controllers whose signals cross as the climber stands still.
+// Each column is one board's reading, stepped every CROSSING_STEP_MS.
+const CROSSING_STEP_MS = 1_500;
+const CROSSING_BOARDS = [
+  { deviceId: 'qa-crossing-1', name: 'Tension Board#99000011@3', readings: [-45, -68, -84] },
+  { deviceId: 'qa-crossing-2', name: 'Tension Board#99000012@3', readings: [-66, -48, -70] },
+  { deviceId: 'qa-crossing-3', name: 'Kilter Board#99000013@3', readings: [-72, -86, -50] },
+  { deviceId: 'qa-crossing-4', name: 'Kilter Board#99000014@3', readings: [-86, -72, -46] },
+  { deviceId: 'qa-crossing-5', name: 'Tension Board#99000015@3', readings: [-90, -52, -78] },
+];
+const NO_RESOLVED_BOARDS: ReadonlyMap<string, ResolvedBoardEntry> = new Map();
+
+/** Signals that keep crossing while the list is open (#9475): the rows hold their places, only the bars move. */
+function CrossingSignalsPicker({ onReady }: { onReady: () => void }) {
+  const [open, setOpen] = useState(true);
+  const [step, setStep] = useState(0);
+  const handleDismiss = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    const interval = setInterval(() => setStep((current) => current + 1), CROSSING_STEP_MS);
+    return () => clearInterval(interval);
+  }, []);
+  const devices = useMemo<DiscoveredDevice[]>(
+    () =>
+      CROSSING_BOARDS.map(({ deviceId, name, readings }) => ({
+        deviceId,
+        name,
+        rssi: readings[step % readings.length] ?? -100,
+      })),
+    [step],
+  );
+
+  return (
+    <DevicePickerSheet
+      devices={devices}
+      resolvedBoards={NO_RESOLVED_BOARDS}
+      isScanning
+      open={open}
+      onPresented={onReady}
+      onDismiss={handleDismiss}
+      onSelect={handleDismiss}
+    />
+  );
+}
+
 const stories: StoryModule = {
   title: 'Bluetooth / Gym board picker',
   stories: {
@@ -118,6 +162,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: ({ onReady }) => <GymBoardPicker onReady={onReady} targetMissing withBareKilter />,
+    },
+    crossingSignals: {
+      name: 'Rows hold their places while signals cross',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <CrossingSignalsPicker onReady={onReady} />,
     },
   },
 };
