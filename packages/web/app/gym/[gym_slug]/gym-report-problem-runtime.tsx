@@ -100,9 +100,8 @@ function GymReportProblemFlow({
     }
     return {
       kind: 'board',
-      // The public listing carries no creator name (the anonymous leaderboard
-      // embed shares its fields), so the routing line says "the climber who
-      // added this board".
+      // The public listing omits creator names, so the routing line says
+      // "the climber who added this board".
       board: {
         uuid: board.uuid,
         name: board.name,

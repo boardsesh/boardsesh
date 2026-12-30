@@ -38,7 +38,7 @@ let hasReportedIdentityFailure = false;
  * anonymous id, which is the SDK's own on both. The two routines follow the
  * same rules. They stay separate because web re-sends `identify()` on every
  * hard load to guarantee the `email` person property (see the effect below)
- * and has the admin / embed exclusions, neither of which mobile wants.
+ * and has route exclusions specific to the website.
  *
  *  - **No `alias()`, on either platform.** `identify()` already merges the
  *    anonymous person into the authenticated one by sending
@@ -71,11 +71,8 @@ export default function AnalyticsIdentity() {
     if (status === 'loading' || !granted) {
       return;
     }
-    // Admin pages are excluded from analytics wholesale, and /embed/** must
-    // capture nothing at all — those are iframe widgets on gym websites whose
-    // visitors never saw a consent surface (see analytics-paths.ts). Identity
-    // events are as much of a capture as a pageview. `pathname` is in the deps,
-    // so navigating off either surface reconciles then.
+    // Identity events follow the same exclusions as pageviews. Reconcile
+    // when the viewer navigates away from an excluded page.
     if (pathname && (isAdminAnalyticsUrl(pathname) || isProductAnalyticsFreeUrl(pathname))) {
       return;
     }

@@ -12,7 +12,7 @@ import type {
 // ============================================
 
 // The resolved slot boards a kiosk renders. `boardId` is the presence-channel id
-// that feeds boardNowPlaying(boardId) on the kiosk/embed surfaces.
+// that feeds boardNowPlaying(boardId) on the kiosk.
 const GYM_KIOSK_BOARD_FIELDS = `
   boardId
   boardUuid

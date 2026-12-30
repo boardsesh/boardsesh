@@ -6,7 +6,7 @@
 // card in the rail column, and the session rail, which leaves the comp's lit
 // climbs out.
 //
-// No provider (the embed widgets, the editor preview) reads as "no comp". A
+// No provider (the editor preview) reads as "no comp". A
 // kiosk whose layout hides comps still subscribes: it never shows a comp
 // screen, but its session rail must still leave the comp's lit climbs out.
 

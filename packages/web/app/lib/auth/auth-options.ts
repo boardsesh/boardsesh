@@ -296,7 +296,7 @@ const useSecureCookies = isSecureCookieContext();
 // ever differs from the prod default.
 //
 // SECURITY: with a `.boardsesh.com` Domain the session cookie is sent to *every*
-// subdomain (kiosk, embed previews, `{N}.app.boardsesh.com`, any future
+// subdomain (kiosk, `{N}.app.boardsesh.com`, any future
 // subdomain), not just www + app. Any subdomain we serve can therefore read the
 // logged-in user's HttpOnly session — keep untrusted/third-party content off
 // *.boardsesh.com hosts.

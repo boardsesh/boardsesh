@@ -211,12 +211,6 @@ describe('SiteFooter', () => {
     const { container } = render(<SiteFooter />);
     expect(container.firstChild).toBeNull();
   });
-
-  it('renders nothing on an embed route', () => {
-    mockPathname = '/embed/gym/some-uuid/leaderboard';
-    const { container } = render(<SiteFooter />);
-    expect(container.firstChild).toBeNull();
-  });
 });
 
 vi.mock('@/app/components/consent/consent-state-provider', () => ({

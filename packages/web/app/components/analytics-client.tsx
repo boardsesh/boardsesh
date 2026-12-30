@@ -39,9 +39,6 @@ function flushVitalsBuffer(buffer: VitalsBuffer): void {
   buffer.metrics = new Map();
   buffer.pageUrl = null;
 
-  // No web-vitals off /admin, and none off /embed/** — embeds run inside
-  // third-party sites with no consent surface (see isEmbedAnalyticsUrl) — or
-  // off the kiosk and partner OAuth pages (isProductAnalyticsFreeUrl).
   if (!hasAnalyticsConsent() || !pageUrl || isAdminAnalyticsUrl(pageUrl) || isProductAnalyticsFreeUrl(pageUrl)) {
     return;
   }
@@ -89,10 +86,6 @@ export default function AnalyticsClient() {
     if (vitalsRegistered.current) {
       return;
     }
-    // /embed/** widgets are full-document loads with no in-app navigation
-    // away, so skipping registration at mount disables web-vitals capture
-    // there entirely (GDPR: no consent surface inside a third-party iframe —
-    // see isEmbedAnalyticsUrl). The flush-time check above is the backstop.
     if (isProductAnalyticsFreeUrl(window.location.href)) {
       return;
     }
@@ -136,9 +129,7 @@ export default function AnalyticsClient() {
     if (isAdminAnalyticsUrl(pathname)) {
       return;
     }
-    // No PostHog pageviews off /embed/** (third-party iframe, no consent
-    // surface — see isEmbedAnalyticsUrl) or the partner OAuth pages. Kiosk
-    // keeps first-party telemetry on its own transport.
+    // Kiosks send operational telemetry through their own transport.
     if (isProductAnalyticsFreeUrl(pathname)) {
       return;
     }

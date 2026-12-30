@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "Con la tecnología de"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} — vista del plafón en directo",
-      "boardDescription": "Mira qué está encendido en {{boardName}} ahora mismo. Con la tecnología de Boardsesh.",
-      "boardFallbackTitle": "Vista del plafón en directo",
-      "boardFallbackDescription": "Widget del plafón en directo. Con la tecnología de Boardsesh.",
-      "leaderboardTitle": "{{gymName}} — clasificación",
-      "leaderboardDescription": "Quién está encadenando en {{gymName}}. Con la tecnología de Boardsesh.",
-      "leaderboardFallbackTitle": "Clasificación del rocódromo",
-      "leaderboardFallbackDescription": "Widget de clasificación del rocódromo. Con la tecnología de Boardsesh."
-    },
-    "leaderboard": {
-      "errorTitle": "Clasificación no disponible",
-      "errorBody": "No se han podido cargar los últimos encadenes. Se reintentará automáticamente."
-    },
-    "boardButton": "Insertar este plafón",
-    "railButton": "Insertar la clasificación",
-    "boardDialogTitle": "Insertar {{name}}",
-    "railDialogTitle": "Insertar la clasificación de {{name}}",
-    "copy": "Copiar",
-    "copied": "Copiado al portapapeles.",
-    "copyFailed": "No se pudo copiar: selecciona el código y cópialo a mano.",
-    "periodNote": "El parámetro period acepta day, week o month.",
-    "docsHint": "Pégalo en cualquier página HTML: se mantiene en directo.",
-    "close": "Cerrar",
-    "publicOnlyBoard": "Solo los plafones públicos se pueden insertar.",
-    "publicOnlyGym": "Solo los rocódromos públicos pueden insertar la clasificación."
-  },
   "gymPage": {
     "metaTitle": "Rocódromo {{gymName}}",
     "metaDescription": "Mira los plafones y el muro en directo de {{gymName}} en Boardsesh.",
@@ -427,7 +399,6 @@
     "overview": {
       "quickLinksHeading": "Gestiona tu rocódromo",
       "viewPublicPage": "Ver la página pública",
-      "embedAction": "Insertar en tu sitio web",
       "printPoster": "Imprime tu póster",
       "stats": {
         "boards": "plafones",
@@ -502,7 +473,7 @@
   "branding": {
     "logo": {
       "heading": "Logo del rocódromo",
-      "description": "Aparece en la cabecera del kiosco y en las inserciones. Los PNG transparentes quedan mejor en la pantalla oscura del televisor.",
+      "description": "Aparece en la cabecera del kiosco. Los PNG transparentes quedan mejor en la pantalla oscura del televisor.",
       "upload": "Subir logo",
       "replace": "Cambiar logo",
       "remove": "Quitar",
@@ -532,12 +503,12 @@
     "preview": {
       "heading": "Vista previa del kiosco",
       "sampleChip": "Muestra del acento",
-      "poweredByNote": "La insignia «Con la tecnología de Boardsesh» aparece en todos los kioscos e inserciones y no se puede quitar."
+      "poweredByNote": "La insignia «Con la tecnología de Boardsesh» aparece en todos los kioscos y no se puede quitar."
     },
     "reset": {
       "button": "Restablecer la marca por defecto",
       "title": "¿Restablecer la marca?",
-      "body": "Borra tu logo y los tres colores. Los kioscos y las inserciones vuelven al aspecto de Boardsesh.",
+      "body": "Borra tu logo y los tres colores. Los kioscos vuelven al aspecto de Boardsesh.",
       "confirm": "Restablecer",
       "cancel": "Cancelar",
       "done": "Marca restablecida."

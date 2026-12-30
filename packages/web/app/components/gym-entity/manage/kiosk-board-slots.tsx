@@ -2,8 +2,8 @@
 
 // Board slot rows for the kiosk editor: up to MAX_KIOSK_BOARDS rows, each an
 // Autocomplete over the gym's boards (boards already used in another slot are
-// excluded), with up/down reorder (slot order = on-screen order), remove, and
-// a per-board Embed action. A trailing Autocomplete adds the next slot.
+// excluded), with reorder and remove controls. A trailing Autocomplete adds
+// the next slot.
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,6 @@ import Typography from '@mui/material/Typography';
 import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined';
 import ArrowDownwardOutlined from '@mui/icons-material/ArrowDownwardOutlined';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
-import CodeOutlined from '@mui/icons-material/CodeOutlined';
 import { MAX_KIOSK_BOARDS } from '@boardsesh/kiosk';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardTypeLabel } from '@boardsesh/board-constants';
@@ -57,8 +56,6 @@ type KioskBoardSlotsProps = {
   onMoveSlot: (index: number, direction: -1 | 1) => void;
   onRemoveSlot: (index: number) => void;
   onAddBoard: (boardUuid: string) => void;
-  /** Open the embed-code dialog for one assigned board. */
-  onEmbedBoard: (board: UserBoard) => void;
 };
 
 export default function KioskBoardSlots({
@@ -69,7 +66,6 @@ export default function KioskBoardSlots({
   onMoveSlot,
   onRemoveSlot,
   onAddBoard,
-  onEmbedBoard,
 }: KioskBoardSlotsProps) {
   const { t } = useTranslation('kiosk');
 
@@ -137,22 +133,6 @@ export default function KioskBoardSlots({
                   onClick={() => onMoveSlot(index, 1)}
                 >
                   <ArrowDownwardOutlined fontSize="small" />
-                </IconButton>
-              </span>
-            </Tooltip>
-            <Tooltip title={board && !board.isPublic ? t('embed.publicOnlyBoard') : t('embed.boardButton')}>
-              <span>
-                <IconButton
-                  size="small"
-                  aria-label={t('embed.boardButton')}
-                  disabled={board === null || !board.isPublic}
-                  onClick={() => {
-                    if (board) {
-                      onEmbedBoard(board);
-                    }
-                  }}
-                >
-                  <CodeOutlined fontSize="small" />
                 </IconButton>
               </span>
             </Tooltip>

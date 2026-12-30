@@ -45,7 +45,7 @@ export function createWebBoardPresenceClient(getClient: () => Client): WebBoardP
 }
 
 /**
- * Thrown when kiosk/embed code calls a write or board-binding method on the
+ * Thrown when kiosk code calls a write or board-binding method on the
  * read-only presence client the display routes use. Those routes run with no
  * session at all, so the call could only ever fail server-side on an
  * unattended screen — failing here names the caller instead.
@@ -66,7 +66,7 @@ function rejectAsReadOnly(method: string): () => Promise<never> {
 
 /**
  * A `WebBoardPresenceClient` with every write / board-binding method replaced
- * by a rejecting stub. The kiosk and embed routes only ever read (subscribe,
+ * by a rejecting stub. The kiosk routes only ever read (subscribe,
  * backfill, stats), and since #4408 they connect anonymously — so a stray
  * `reportClimb` from a future widget would silently bounce off the backend's
  * auth gate on a TV nobody is watching. This makes that a named failure.

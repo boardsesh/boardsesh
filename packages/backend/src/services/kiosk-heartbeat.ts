@@ -17,7 +17,7 @@ import { logger } from '../utils/logger';
  * TV is definitely down". Treat null as an absence of information.
  *
  * ACCEPTED RISK — forged heartbeats. Kiosk and gym UUIDs are public by design:
- * they're serialized into the kiosk page HTML and embed URLs, so anyone can
+ * they're serialized into the kiosk page HTML, so anyone can
  * replay a valid pair and mark a kiosk "live" without a TV actually running.
  * This is deliberately tolerated (low severity): the only impact is griefing a
  * liveness indicator — a dead screen could read as live — with no data exposure

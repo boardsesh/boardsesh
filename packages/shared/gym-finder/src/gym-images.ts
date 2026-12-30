@@ -32,7 +32,7 @@ function resolveGymAssetDisplayUrl(storedUrl: string | null, backendHttpBaseUrl:
   return `${backendHttpBaseUrl.replace(/\/+$/, '')}${storedUrl}`;
 }
 
-/** Resolve `gyms.logo_url` (kiosk/embed brand mark) for rendering. */
+/** Resolve `gyms.logo_url` (kiosk brand mark) for rendering. */
 export function resolveGymLogoDisplayUrl(logoUrl: string | null, backendHttpBaseUrl: string | null): string | null {
   return resolveGymAssetDisplayUrl(logoUrl, backendHttpBaseUrl);
 }

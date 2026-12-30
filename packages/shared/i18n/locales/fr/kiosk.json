@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "Propulsé par"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} — vue de la board en direct",
-      "boardDescription": "Ce qui est allumé sur {{boardName}} en ce moment. Propulsé par Boardsesh.",
-      "boardFallbackTitle": "Vue de la board en direct",
-      "boardFallbackDescription": "Widget de board en direct. Propulsé par Boardsesh.",
-      "leaderboardTitle": "{{gymName}} — classement",
-      "leaderboardDescription": "Qui enchaîne à {{gymName}}. Propulsé par Boardsesh.",
-      "leaderboardFallbackTitle": "Classement de la salle",
-      "leaderboardFallbackDescription": "Widget de classement de salle. Propulsé par Boardsesh."
-    },
-    "leaderboard": {
-      "errorTitle": "Classement indisponible",
-      "errorBody": "Impossible de charger les dernières croix. Le widget réessaie tout seul."
-    },
-    "boardButton": "Intégrer cette board",
-    "railButton": "Intégrer le classement",
-    "boardDialogTitle": "Intégrer {{name}}",
-    "railDialogTitle": "Intégrer le classement de {{name}}",
-    "copy": "Copier",
-    "copied": "Copié dans le presse-papiers.",
-    "copyFailed": "Impossible de copier : sélectionne le code et copie-le à la main.",
-    "periodNote": "Le paramètre period accepte day, week ou month.",
-    "docsHint": "Colle-le dans n'importe quelle page HTML : ça reste en direct.",
-    "close": "Fermer",
-    "publicOnlyBoard": "Seules les boards publiques peuvent être intégrées.",
-    "publicOnlyGym": "Seules les salles publiques peuvent intégrer le classement."
-  },
   "gymPage": {
     "metaTitle": "Salle d'escalade {{gymName}}",
     "metaDescription": "Découvre les boards et le mur en direct de {{gymName}} sur Boardsesh.",
@@ -427,7 +399,6 @@
     "overview": {
       "quickLinksHeading": "Gère ta salle",
       "viewPublicPage": "Voir la page publique",
-      "embedAction": "Intégrer à ton site web",
       "printPoster": "Imprime ton affiche",
       "stats": {
         "boards": "boards",
@@ -502,7 +473,7 @@
   "branding": {
     "logo": {
       "heading": "Logo de la salle",
-      "description": "S'affiche dans l'en-tête de la borne et dans les intégrations. Les PNG transparents rendent mieux sur l'écran sombre du téléviseur.",
+      "description": "S'affiche dans l'en-tête de la borne. Les PNG transparents rendent mieux sur l'écran sombre du téléviseur.",
       "upload": "Importer un logo",
       "replace": "Changer le logo",
       "remove": "Retirer",
@@ -532,12 +503,12 @@
     "preview": {
       "heading": "Aperçu de la borne",
       "sampleChip": "Exemple d'accent",
-      "poweredByNote": "Le badge « Propulsé par Boardsesh » apparaît sur chaque borne et chaque intégration et ne peut pas être retiré."
+      "poweredByNote": "Le badge « Propulsé par Boardsesh » apparaît sur chaque borne et ne peut pas être retiré."
     },
     "reset": {
       "button": "Rétablir l'identité par défaut",
       "title": "Rétablir l'identité ?",
-      "body": "Efface ton logo et les trois couleurs. Les bornes et intégrations reviennent au style Boardsesh.",
+      "body": "Efface ton logo et les trois couleurs. Les bornes reviennent au style Boardsesh.",
       "confirm": "Rétablir",
       "cancel": "Annuler",
       "done": "Identité rétablie."

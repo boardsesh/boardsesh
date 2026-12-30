@@ -71,7 +71,7 @@ describe('ProfileTab', () => {
     render(<ProfileTab gym={makeGym()} onGymChange={vi.fn()} />);
 
     // image_url is public-profile content — the hero on /gym/<slug> and its
-    // share card — while Branding is strictly the kiosk/embed surface.
+    // share card — while Branding is strictly the kiosk surface.
     expect(screen.getByText('Gym photo')).toBeTruthy();
     expect(screen.getByRole('button', { name: /upload photo/i })).toBeTruthy();
   });

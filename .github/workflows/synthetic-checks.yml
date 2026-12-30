@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # DISCORD_DEPLOY_WEBHOOK is a Production **environment** secret, not a
-    # repository secret, and SMOKE_KIOSK_GYM_SLUG / SMOKE_EMBED_BOARD_UUID are
-    # Production environment vars. Without `environment: Production` the alert
+    # repository secret, and SMOKE_KIOSK_GYM_SLUG is a Production environment
+    # variable. Without `environment: Production` the alert
     # silently no-ops and the monitor becomes the thing it was built to replace.
     #
     # The Production environment's branch policy admits `main`
@@ -92,17 +92,14 @@ jobs:
           # every 30 minutes. Passed explicitly rather than leaning on the script's
           # own default so the run log states which origin was tested.
           BASE: ${{ inputs.base || 'https://www.boardsesh.com' }}
-          # Unset today, in which case the kiosk and embed checks report as skipped
-          # rather than failing — the script is deliberately not fail-closed on
-          # missing fixtures (#3977). Wired up so they light up the moment the
-          # variables are set, exactly as they do in the deploy smoke.
+          # The kiosk check skips until a fixture slug is configured (#3977),
+          # just as it does in the deploy smoke.
           #
           # SMOKE_EXPECTED_DEPLOYMENT_ID / SMOKE_EXPECTED_RELEASE are NOT set here.
           # They assert "this origin is serving the release we just deployed",
           # which is meaningless on a schedule: whatever is live is what we want to
           # measure. That check skips.
           SMOKE_KIOSK_GYM_SLUG: ${{ vars.SMOKE_KIOSK_GYM_SLUG }}
-          SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
           SMOKE_LOG: ${{ runner.temp }}/smoke-1.log
         run: |
           set -o pipefail
@@ -127,7 +124,6 @@ jobs:
         env:
           BASE: ${{ inputs.base || 'https://www.boardsesh.com' }}
           SMOKE_KIOSK_GYM_SLUG: ${{ vars.SMOKE_KIOSK_GYM_SLUG }}
-          SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
           SMOKE_LOG: ${{ runner.temp }}/smoke-2.log
         run: |
           set -o pipefail

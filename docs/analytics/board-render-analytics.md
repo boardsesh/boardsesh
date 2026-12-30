@@ -423,7 +423,7 @@ names and property shape rather than minting a second funnel.
 ## www and the share cards
 
 Board rendering is not mobile-only any more. www's card and feed thumbnails, the
-kiosk and embed slots, and the `GET /og/climb` share cards all draw Aura too, and
+kiosk slots, and the `GET /og/climb` share cards all draw Aura too, and
 they build their config through the same `buildRenderConfig` +
 `@boardsesh/board-look` path the app does.
 

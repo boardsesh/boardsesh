@@ -17,7 +17,6 @@ vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: ()
 vi.mock('../kiosk-preview', () => ({ default: () => null }));
 vi.mock('../kiosk-board-slots', () => ({ default: () => null }));
 vi.mock('../kiosk-leaderboard-settings', () => ({ default: () => null }));
-vi.mock('../embed-code-dialog', () => ({ default: () => null }));
 
 const gym = { uuid: 'test-gym', name: 'Test Gym', slug: 'test-gym', isPublic: true } as Gym;
 

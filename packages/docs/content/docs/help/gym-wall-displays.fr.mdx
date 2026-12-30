@@ -1,6 +1,6 @@
 ---
 title: "Mets ton mur sur une TV"
-description: "Transforme une TV ou une tablette près de tes boards en écran mural en direct : ce qui est allumé, qui enchaîne et un code à scanner pour participer. Plus des intégrations pour le site de ta salle."
+description: "Transforme une TV ou une tablette près de tes boards en écran mural en direct : ce qui est allumé, qui enchaîne et un code à scanner pour participer."
 ---
 
 Un écran mural est une page web qui tourne sur n'importe quel écran avec un navigateur. Accroche une TV près du Kilter et les grimpeurs qui attendent leur tour voient le bloc en cours, qui l'a mis et qui enchaîne. Personne ne se connecte sur la TV, et elle se met à jour toute seule.
@@ -62,7 +62,7 @@ Une board ne peut occuper qu'un emplacement sur un écran. Tu veux la même boar
 
 Si une board manque dans la liste, elle n'est pas encore dans ta salle. [Gère les boards de ta salle](/fr/help/gym-boards#add) montre comment l'ajouter.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards sur cet écran avec deux emplacements de board, chacun avec des boutons pour déplacer, intégrer et retirer"} caption={"L'ordre des emplacements est l'ordre à l'écran."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards sur cet écran avec deux emplacements de board, chacun avec des boutons pour déplacer et retirer"} caption={"L'ordre des emplacements est l'ordre à l'écran."} />
 
 <Callout title={"Quatre boards et un classement"}>
 C'est un peu juste. Sur une TV 1080p, chaque board dispose d'environ 740 par 420 pixels. Vérifie que l'aperçu reste lisible depuis l'autre bout de la salle.
@@ -81,7 +81,7 @@ Un classement donne aux grimpeurs une raison d'enregistrer leurs croix et un nom
 
 Séance classe les croix des 3 dernières heures : elle suit ceux qui grimpent ce soir et se met à jour à chaque croix. Dernières 24 heures, Semaine et Mois conviennent mieux à un mur plus calme. Tant que deux grimpeurs n'ont pas de croix, le panneau affiche Personne sur la board pour l'instant.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Réglages du panneau de classement avec l'interrupteur activé, Classe les croix sur réglé sur Toutes les boards de la borne et Semaine sélectionnée"} caption={"Choisis quelles boards comptent et sur quelle durée."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"Réglages du panneau de classement avec l'interrupteur activé, Classe les croix sur réglé sur Toutes les boards de la borne et Semaine sélectionnée"} caption={"Choisis quelles boards comptent et sur quelle durée."} />
 
 ## Clair ou sombre [#appearance]
 
@@ -156,24 +156,6 @@ Touche <UiLabel>Modifier</UiLabel> sur la carte d'un écran pour le changer, pui
 Pour en supprimer un, touche <UiLabel>Supprimer</UiLabel>, puis encore <UiLabel>Supprimer</UiLabel>. Une TV qui l'affiche tombe sur une page introuvable. Impossible d'annuler.
 
 Les cartes de l'onglet Bornes résument chaque écran : la disposition, le nombre de boards, et Avec classement ou Sans classement.
-
-## Mets-le sur ton site web [#embed]
-
-Ton site web peut afficher la même board en direct ou le même classement, pour que les grimpeurs regardent le mur avant de venir. Chaque intégration est un court morceau de code à coller dans ton site. Elle reste en direct, et continue de marcher si tu renommes la salle ou une board.
-
-Pour une board :
-
-<Steps>
-<Step>Ouvre dans l'éditeur un écran qui contient la board.</Step>
-<Step>Touche le bouton de code sur l'emplacement de la board. Son infobulle affiche Intégrer cette board.</Step>
-<Step>Touche <UiLabel>Copier</UiLabel> et colle le code dans ta page web.</Step>
-</Steps>
-
-Pour le classement, touche <UiLabel>Intégrer le classement</UiLabel> dans la section Panneau de classement de l'éditeur, ou <UiLabel>Intégrer à ton site web</UiLabel> dans l'onglet Aperçu. Le code montre le classement de la semaine. Pour le changer, modifie la fin de l'adresse dans le code : `period=day`, `period=week` ou `period=month`.
-
-Seules les boards publiques peuvent être intégrées, et seule une salle publique peut intégrer son classement. Les intégrations portent le badge Propulsé par Boardsesh.
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"La boîte de dialogue d'intégration avec un code iframe d'une ligne et un bouton Copier"} caption={"Colle-le dans n'importe quelle page HTML."} />
 
 ## Dépannage [#troubleshooting]
 

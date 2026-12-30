@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   analyticsPathname,
   isAdminAnalyticsUrl,
-  isEmbedAnalyticsUrl,
   isPartnerOAuthAnalyticsUrl,
   isProductAnalyticsFreeUrl,
   stripAnalyticsLocalePrefix,
@@ -44,28 +43,6 @@ describe('isAdminAnalyticsUrl', () => {
   });
 });
 
-describe('isEmbedAnalyticsUrl', () => {
-  it('matches embed widget paths — no analytics inside third-party iframes', () => {
-    expect(isEmbedAnalyticsUrl('/embed')).toBe(true);
-    expect(isEmbedAnalyticsUrl('/embed/board/abc?x=1')).toBe(true);
-    expect(isEmbedAnalyticsUrl('https://boardsesh.com/embed/gym/abc/leaderboard?period=day')).toBe(true);
-  });
-
-  it('is case-insensitive, mirroring the case-insensitive header matchers', () => {
-    // Next's header source patterns compile case-insensitively, so
-    // /EMBED/board/x receives the frameable embed headers — the analytics
-    // suppression must cover the same set of paths.
-    expect(isEmbedAnalyticsUrl('/EMBED/board/abc')).toBe(true);
-    expect(isEmbedAnalyticsUrl('/Embed/gym/abc/leaderboard')).toBe(true);
-  });
-
-  it('does not match lookalikes or the kiosk (kiosk keeps first-party telemetry)', () => {
-    expect(isEmbedAnalyticsUrl('/embedded')).toBe(false);
-    expect(isEmbedAnalyticsUrl('/kiosk/some-gym')).toBe(false);
-    expect(isEmbedAnalyticsUrl('/?next=/embed/board/abc')).toBe(false);
-  });
-});
-
 describe('isPartnerOAuthAnalyticsUrl', () => {
   it('matches the partner sign-in and consent pages in every locale and case', () => {
     expect(isPartnerOAuthAnalyticsUrl('/oauth/consent?client_id=bsk_app&sig=signed')).toBe(true);
@@ -87,8 +64,7 @@ describe('isProductAnalyticsFreeUrl', () => {
     expect(isProductAnalyticsFreeUrl(`/api/links/auth/${name}-other`)).toBe(false);
   });
 
-  it('covers embeds, the kiosk and the partner OAuth pages, and nothing else', () => {
-    expect(isProductAnalyticsFreeUrl('/embed/board/abc')).toBe(true);
+  it('excludes kiosks, partner OAuth and account confirmation pages', () => {
     expect(isProductAnalyticsFreeUrl('/kiosk/some-gym')).toBe(true);
     expect(isProductAnalyticsFreeUrl('/es/oauth/consent')).toBe(true);
     // The first-password email's landing page (#7596 B5e2): its fragment carries a token.

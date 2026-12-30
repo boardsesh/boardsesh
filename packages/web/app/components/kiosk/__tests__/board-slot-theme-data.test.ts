@@ -47,7 +47,7 @@ describe('server-seeded kiosk board appearance', () => {
     expect(bare.searchParams.get('frames')).toBe('');
   });
 
-  it('preserves the dark field for embed callers without a kiosk theme', async () => {
+  it('preserves the dark field for callers without a kiosk theme', async () => {
     const slot = await buildBoardSlotData(board);
     const current = new URL(slot!.initialClimbImageUrl!, 'https://www.boardsesh.com');
     expect(current.searchParams.get('field_color')).toBe('#181225');

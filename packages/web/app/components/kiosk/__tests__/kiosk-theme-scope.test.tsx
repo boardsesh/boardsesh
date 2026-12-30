@@ -28,7 +28,7 @@ describe('KioskThemeScope server rendering', () => {
     expect(logo.getAttribute('style')).toBeNull();
   });
 
-  it('keeps existing embeds and unavailable-config retry screens dark by default', () => {
+  it('keeps unavailable-config retry screens dark by default', () => {
     const html = renderToStaticMarkup(<KioskThemeScope gym={{}}>Display</KioskThemeScope>);
     expect(html).toContain('data-kiosk-theme="dark"');
   });

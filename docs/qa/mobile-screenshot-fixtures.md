@@ -1331,8 +1331,8 @@ It asserts:
   The recorded text of `GetBoard`, `GetMyBoards`, `SearchClimbs`, `GetClimb` and
   `GetSessionSummary` lives in `@boardsesh/graphql`, so a field added to one of
   them there changes what the app sends and misses its fixture. A client that
-  needs an extra field on a recorded operation gets its own named operation
-  (`GetEmbedBoard`). `QueueUpdates` and `SessionUpdates` are the two names still
+  needs an extra field on a recorded operation gets its own named operation.
+  `QueueUpdates` and `SessionUpdates` are the two names still
   defined on both sides; that test's `KNOWN_DUPLICATES` says why;
 - every query the app can send is placed (see "A new query has to be placed"
   below);

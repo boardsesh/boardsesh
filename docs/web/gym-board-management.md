@@ -45,8 +45,8 @@ dialog's approved state link there ("Check your boards").
   (owned by the SYSTEM account, `SYSTEM_BOARD_OWNER_ID` in
   `@boardsesh/shared-schema`). The rule is `boardOriginFor`, shared with the
   app's confirms. The rows come from `GET_GYM_BOARDS_FOR_MANAGE`, which adds
-  `ownerDisplayName` to `GYM_BOARD_FIELDS`. That fragment stays without it
-  because the anonymous leaderboard embed selects it.
+  `ownerDisplayName` to `GYM_BOARD_FIELDS`. The public gym finder uses the
+  shared fragment without the owner’s name.
 - **Remove from gym** shows when `canRemoveFromGym`. Not red. The confirm reads
   "Remove {board} from {gym}?" and says who keeps it: "It stays in your boards"
   for the creator, "{name} keeps it in their boards" for staff. The creator's

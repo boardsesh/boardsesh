@@ -419,7 +419,7 @@
       "productAnalyticsLabel": "产品分析。",
       "productAnalyticsBody": "我们使用 PostHog 分析功能使用、页面访问、性能及可选的应用会话回放。在欧盟、欧洲经济区、英国、瑞士、直布罗陀、泽西、根西、马恩岛、中国、韩国、安道尔、摩纳哥、圣马力诺、梵蒂冈、法罗群岛和魁北克，以及无法确定你所在地时，我们会先征求同意，只有允许分析后才运行 PostHog。其他地区基于改善 Boardsesh 的合法利益，默认开启分析，你可随时在设置或隐私选择中关闭；如果浏览器发送 Global Privacy Control 信号，我们视为拒绝。我们根据 Cloudflare 报告的连接国家和加拿大省份作此判断，但不保存这些位置信息。已登录用户的分析可与你的 Boardsesh 账号关联。安装归因在所有地区都需要你主动选择允许，默认开启分析不会启用安装归因。经你允许，Android 安装归因可能包含 Play Store 安装来源和活动信息；iOS 则通过我们后端使用 Apple AdServices，衡量哪些 Apple Ads 活动带来注册和攀爬活动。我们向 PostHog 分享已验证的广告活动标识和下载状态，绝不分享归因令牌。我们不会使用这些数据向你展示广告。",
       "adMeasurementLabel": "网站广告效果衡量。",
-      "adMeasurementBody": "我们在 Reddit 和 Instagram 宣传 Boardsesh。网站分析开启时，会加载 Meta Pixel 和 Reddit Pixel，让 Meta 和 Reddit 告诉我们哪些广告带来访客和应用商店按钮点击。它们会收到你在 boardsesh.com 访问的页面、应用商店按钮点击（哪个商店及按钮位置），以及像素从浏览器读取的 IP 地址、浏览器信息和其自身 Cookie。我们绝不向它们发送邮箱、账号或其他联系信息。在需事先征求同意的地区，只有在横幅开始明确列出 Meta 和 Reddit 后作出的允许才有效。其他地区遵循分析默认设置，在隐私选择中拒绝或浏览器发送 Global Privacy Control 信号时停止。广告衡量绝不会在应用、公共屏幕、嵌入组件或登录页面运行。",
+      "adMeasurementBody": "我们在 Reddit 和 Instagram 宣传 Boardsesh。网站分析开启时，会加载 Meta Pixel 和 Reddit Pixel，让 Meta 和 Reddit 告诉我们哪些广告带来访客和应用商店按钮点击。它们会收到你在 boardsesh.com 访问的页面、应用商店按钮点击（哪个商店及按钮位置），以及像素从浏览器读取的 IP 地址、浏览器信息和其自身 Cookie。我们绝不向它们发送邮箱、账号或其他联系信息。在需事先征求同意的地区，只有在横幅开始明确列出 Meta 和 Reddit 后作出的允许才有效。其他地区遵循分析默认设置，在隐私选择中拒绝或浏览器发送 Global Privacy Control 信号时停止。广告衡量绝不会在应用、公共屏幕或登录页面运行。",
       "serviceStatsLabel": "第一方服务统计。",
       "serviceStatsBody": "基于了解服务使用情况的合法利益，无论是否同意分析，我们都会在自己的数据库记录已登录账号的活跃日期和平台。这些记录保留 13 个月。仅汇总后的每日、每周和每月计数发送到 PostHog。未登录访客不计入这些基于账号的活跃用户统计。"
     },

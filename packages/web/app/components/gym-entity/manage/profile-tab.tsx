@@ -8,7 +8,7 @@
 // routes tab switches through the discard confirmation (parity with
 // Kiosks/Branding).
 //
-// The photo lives here and NOT in Branding: Branding is the kiosk/embed
+// The photo lives here and NOT in Branding: Branding is the kiosk
 // surface (logo + TV brand colours), while gyms.image_url is public-profile
 // content — it's the hero on /gym/<slug> and the page's share card.
 

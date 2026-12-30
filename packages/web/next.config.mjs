@@ -505,37 +505,9 @@ const nextConfig = {
       // noindex/XFO/nosniff/HSTS there, pinned against Metro's canonical
       // constants by expo-web-header-parity.test.ts.
       {
-        // Every route EXCEPT /embed/** keeps the frame-denying default.
-        // If this exclusion ever regresses, the fail-safe is SAMEORIGIN
-        // (embeds break visibly rather than the whole site becoming frameable).
-        source: '/((?!embed/).*)',
+        source: '/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        ],
-      },
-      {
-        // /embed/** — iframe widgets for gym websites (live board view, gym
-        // leaderboard). Display-only, cookieless, no authenticated action;
-        // review rule: no auth-dependent UI under app/embed/**. They must be
-        // frameable by ANY origin, hence `frame-ancestors *` and NO
-        // X-Frame-Options (frame-ancestors takes precedence over XFO in
-        // modern browsers; omitting XFO keeps legacy browsers from denying).
-        // The middleware 308s every locale-prefixed /embed/** (es, fr, de —
-        // the pattern derives from SUPPORTED_LOCALES, so a new locale can't
-        // silently drift out of it) to the un-prefixed path, because this
-        // matcher sees the ORIGINAL request path — a prefixed variant would
-        // fall into the SAMEORIGIN rule above.
-        // `:path+` (one or more segments), NOT `:path*`: the exclusion regex
-        // above only skips paths starting `embed/` (with slash), so a bare
-        // `/embed` matches the SAMEORIGIN rule — with `:path*` it would match
-        // BOTH rules and ship contradictory XFO + frame-ancestors on one
-        // response. `/embed` exact is not a route; it stays frame-denying.
-        source: '/embed/:path+',
-        headers: [
-          { key: 'Content-Security-Policy', value: 'frame-ancestors *' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

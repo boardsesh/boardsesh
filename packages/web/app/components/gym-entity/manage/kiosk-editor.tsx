@@ -43,7 +43,6 @@ import {
   setSlotBoard,
   type KioskEditorState,
 } from './kiosk-editor-state';
-import { buildBoardEmbedSnippet, buildLeaderboardEmbedSnippet } from './embed-snippets';
 import ConfirmDialog from './confirm-dialog';
 import KioskBoardSlots, { type KioskEditorSlot } from './kiosk-board-slots';
 import KioskLayoutBadge from './kiosk-layout-badge';
@@ -52,7 +51,6 @@ import KioskInstallQrSettings from './kiosk-install-qr-settings';
 import KioskCompSettings from './kiosk-comp-settings';
 import KioskAppearanceSettings from './kiosk-appearance-settings';
 import KioskPreview from './kiosk-preview';
-import EmbedCodeDialog, { type EmbedCodeDialogState } from './embed-code-dialog';
 
 type KioskEditorProps = {
   gym: Gym;
@@ -96,7 +94,6 @@ export default function KioskEditor({
   const [scopeError, setScopeError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
-  const [embedDialog, setEmbedDialog] = useState<EmbedCodeDialogState | null>(null);
 
   const isDirty = !editorStatesEqual(editorState, baselineState);
   // The comps switch is for gyms with comps, and for a saved layout that
@@ -236,18 +233,6 @@ export default function KioskEditor({
         onMoveSlot={(index, direction) => applyStateChange(moveBoardSlot(editorState, index, direction))}
         onRemoveSlot={(index) => applyStateChange(removeBoardSlot(editorState, index))}
         onAddBoard={(boardUuid) => applyStateChange(addBoardSlot(editorState, boardUuid))}
-        onEmbedBoard={(board) =>
-          setEmbedDialog({
-            title: t('embed.boardDialogTitle', {
-              name: board.name,
-            }),
-            snippet: buildBoardEmbedSnippet({
-              boardUuid: board.uuid,
-              boardName: board.name,
-            }),
-            showPeriodNote: false,
-          })
-        }
       />
     );
   };
@@ -337,14 +322,6 @@ export default function KioskEditor({
               onToggle={(enabled) => applyStateChange(setLeaderboardEnabled(editorState, enabled))}
               onScopeChange={(boardUuid) => applyStateChange(setLeaderboardScope(editorState, boardUuid))}
               onPeriodChange={(period) => applyStateChange(setLeaderboardPeriod(editorState, period))}
-              onEmbedLeaderboard={() =>
-                setEmbedDialog({
-                  title: t('embed.railDialogTitle', { name: gym.name }),
-                  snippet: buildLeaderboardEmbedSnippet({ gymUuid: gym.uuid, gymName: gym.name }),
-                  showPeriodNote: true,
-                })
-              }
-              isGymPublic={gym.isPublic}
             />
           </Box>
 
@@ -400,8 +377,6 @@ export default function KioskEditor({
         }}
         onClose={() => setDiscardDialogOpen(false)}
       />
-
-      <EmbedCodeDialog state={embedDialog} onClose={() => setEmbedDialog(null)} />
     </Box>
   );
 }

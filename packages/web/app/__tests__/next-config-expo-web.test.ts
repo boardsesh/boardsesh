@@ -270,10 +270,10 @@ describe('Expo web Next proxy', () => {
     const headers = (await nextConfig.headers?.()) ?? [];
 
     expect(headers.filter(({ source }) => source === '/app' || source.startsWith('/app/'))).toEqual([]);
-    // The global (non-embed) catch-all is `/((?!embed/).*)`, which does match
+    // The global catch-all is `/:path*`, which does match
     // /app requests at runtime — it must survive, so assert it is still there
     // rather than letting a blunt "no rule mentions app" check pass by
     // deleting it.
-    expect(headers.some(({ source }) => source === '/((?!embed/).*)')).toBe(true);
+    expect(headers.some(({ source }) => source === '/:path*')).toBe(true);
   });
 });

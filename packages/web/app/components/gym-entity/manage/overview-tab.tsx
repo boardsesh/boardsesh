@@ -3,11 +3,10 @@
 // Overview tab: the manage-console landing surface. It reuses data the page
 // already holds (the enriched gym's counts) plus one lightweight kiosk-count
 // query (shared cache key with the welcome card, so no extra round-trip) to show
-// an at-a-glance summary, deep links into every other tab, a link to the public
-// page, and a first-class "embed the leaderboard" action reusing the kiosk
-// editor's dialog. The welcome checklist lives at the top of this surface.
+// an at-a-glance summary and links to the other tabs, public page and poster.
+// The welcome checklist lives at the top of this surface.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
@@ -26,7 +25,6 @@ import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import LaunchOutlined from '@mui/icons-material/LaunchOutlined';
-import CodeOutlined from '@mui/icons-material/CodeOutlined';
 import PrintOutlined from '@mui/icons-material/PrintOutlined';
 import type { Gym } from '@boardsesh/shared-schema';
 import {
@@ -42,8 +40,6 @@ import LocaleLink from '@/app/components/i18n/locale-link';
 import GymStatChip from '@/app/components/gym-entity/gym-stat-chip';
 import { themeTokens } from '@/app/theme/theme-config';
 import GymWelcomeCard from './gym-welcome-card';
-import EmbedCodeDialog, { type EmbedCodeDialogState } from './embed-code-dialog';
-import { buildLeaderboardEmbedSnippet } from './embed-snippets';
 import GymAiAssistantsCard from './gym-ai-assistants-card';
 
 type QuickLinkTab = 'kiosks' | 'branding' | 'boards' | 'members' | 'insights' | 'profile';
@@ -61,7 +57,6 @@ export default function OverviewTab({
   const { token } = useWsAuthToken();
   const { data: session } = useSession();
   const viewerUserId = session?.user?.id ?? 'anonymous';
-  const [embedDialog, setEmbedDialog] = useState<EmbedCodeDialogState | null>(null);
 
   // Kiosk count: the one summary number not already on the gym. Same query key
   // the welcome card uses, so the two share a single fetch.
@@ -224,8 +219,9 @@ export default function OverviewTab({
         </Box>
       </Box>
 
-      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-        {gym.slug && (
+      {/* Both public links require a slug. Legacy gyms can reach this tab by UUID. */}
+      {gym.slug && (
+        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
           <Button
             component={LocaleLink}
             href={`/gym/${gym.slug}`}
@@ -236,12 +232,6 @@ export default function OverviewTab({
           >
             {t('manage.overview.viewPublicPage')}
           </Button>
-        )}
-        {/* Slug-gated, like the public-page link above it: the poster route is
-            addressed by slug only (a slug-less legacy gym reaches this console
-            by UUID), and the printed code has to encode the canonical slug —
-            there is no poster to print until the gym has one. */}
-        {gym.slug && (
           <Button
             component={LocaleLink}
             href={`/gym/${gym.slug}/poster`}
@@ -252,25 +242,8 @@ export default function OverviewTab({
           >
             {t('manage.overview.printPoster')}
           </Button>
-        )}
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<CodeOutlined />}
-          onClick={() =>
-            setEmbedDialog({
-              title: t('embed.railDialogTitle', { name: gym.name }),
-              snippet: buildLeaderboardEmbedSnippet({ gymUuid: gym.uuid, gymName: gym.name }),
-              showPeriodNote: true,
-            })
-          }
-          sx={{ textTransform: 'none' }}
-        >
-          {t('manage.overview.embedAction')}
-        </Button>
-      </Box>
-
-      <EmbedCodeDialog state={embedDialog} onClose={() => setEmbedDialog(null)} />
+        </Box>
+      )}
     </Box>
   );
 }

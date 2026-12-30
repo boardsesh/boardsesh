@@ -1,6 +1,6 @@
 ---
 title: "把你的岩墙放到电视上"
-description: "把训练板旁的电视或平板变成实时岩墙展示屏：当前点亮的线路、谁在完攀，以及攀岩者扫码加入的二维码。还有可放进岩馆网站的嵌入内容。"
+description: "把训练板旁的电视或平板变成实时岩墙展示屏：当前点亮的线路、谁在完攀，以及攀岩者扫码加入的二维码。"
 ---
 
 岩墙展示屏是一个网页，能在任何带浏览器的屏幕上运行。在 Kilter 旁挂一台电视，排队等待的攀岩者就能看到当前线路、是谁选的，以及谁在完攀。电视上不用登录，内容会自动更新。
@@ -62,7 +62,7 @@ description: "把训练板旁的电视或平板变成实时岩墙展示屏：当
 
 如果列表里没有某块训练板，说明它还不在你的岩馆里。[管理岩馆的训练板](/zh-CN/help/gym-boards#add)介绍了如何添加。
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"此屏幕上的训练板，有两个训练板位置，每个都有移动、嵌入和移除按钮"} caption={"位置顺序就是屏幕顺序。"} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"此屏幕上的训练板，有两个训练板位置，每个都有移动和移除按钮"} caption={"位置顺序就是屏幕顺序。"} />
 
 <Callout title={"四块训练板加排行榜"}>
 这会很挤。在 1080p 电视上，每块训练板大约只有 740 × 420 像素。请检查预览，确认站在岩馆另一头还能看清。
@@ -81,7 +81,7 @@ description: "把训练板旁的电视或平板变成实时岩墙展示屏：当
 
 本次活动统计最近 3 小时的完攀，所以会跟着今晚在爬的人，并随着他们完攀实时更新。过去 24 小时、一周和一个月更适合人少的岩墙。在有两位攀岩者有完攀记录之前，侧栏会显示榜上还没有人。
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"排行榜侧栏设置，开关已打开，完攀排名范围为终端上的所有训练板，时间范围选了一周"} caption={"选择计入哪些训练板、统计多长时间。"} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"排行榜侧栏设置，开关已打开，完攀排名范围为终端上的所有训练板，时间范围选了一周"} caption={"选择计入哪些训练板、统计多长时间。"} />
 
 ## 浅色或深色 [#appearance]
 
@@ -156,24 +156,6 @@ description: "把训练板旁的电视或平板变成实时岩墙展示屏：当
 要删除，点击<UiLabel>删除</UiLabel>，再点击一次<UiLabel>删除</UiLabel>。正在显示它的电视会进入找不到页面。此操作无法撤销。
 
 公共屏幕标签页上的卡片会概括每块展示屏：布局、训练板数量，以及排行榜已开启或没有排行榜。
-
-## 放到你的网站上 [#embed]
-
-你的网站也可以显示同样的实时训练板或排行榜，让攀岩者去之前先看看岩墙。每个嵌入内容就是一小段代码，粘贴到你的网站即可。它保持实时更新，你给岩馆或训练板改名后也能继续使用。
-
-嵌入训练板：
-
-<Steps>
-<Step>在编辑器里打开一块有这块训练板的展示屏。</Step>
-<Step>点击该训练板位置上的代码按钮。它的提示文字是嵌入此训练板。</Step>
-<Step>点击<UiLabel>复制</UiLabel>，把代码粘贴到你的网页里。</Step>
-</Steps>
-
-嵌入排行榜，点击编辑器排行榜侧栏部分的<UiLabel>嵌入排行榜</UiLabel>，或概览标签页上的<UiLabel>嵌入你的网站</UiLabel>。代码显示的是本周排名。要更改，请修改代码里地址的结尾：`period=day`、`period=week` 或 `period=month`。
-
-只有公开的训练板才能嵌入，也只有公开的岩馆才能嵌入它的排行榜。嵌入内容带有技术支持 Boardsesh 角标。
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"嵌入对话框，有一行 iframe 代码和复制按钮"} caption={"粘贴到任何 HTML 页面。"} />
 
 ## 故障排除 [#troubleshooting]
 

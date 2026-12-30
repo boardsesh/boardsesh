@@ -576,27 +576,6 @@ describe('middleware session redirect', () => {
   });
 });
 
-describe('middleware localized /embed 308', () => {
-  it.each(['es', 'fr', 'de'])('308s /%s/embed/board/... to the un-prefixed path', (locale) => {
-    const response = middleware(makeRequest(`/${locale}/embed/board/abc-123`));
-    expect(response.status).toBe(308);
-    expect(response.headers.get('location')).toBe('http://localhost:3000/embed/board/abc-123');
-  });
-
-  it.each(['es', 'fr', 'de'])('308s the case-drifted /%s/embed form too', (locale) => {
-    const response = middleware(makeRequest(`/${locale.toUpperCase()}/EMBED/board/abc-123`));
-    expect(response.status).toBe(308);
-  });
-
-  it('serves un-prefixed /embed/** without redirect, cookie or locale rewrite', () => {
-    const response = middleware(makeRequest('/embed/board/abc-123?session=party-123'));
-    expect(response.status).toBe(200);
-    expect(response.headers.has('location')).toBe(false);
-    expect(response.headers.has('set-cookie')).toBe(false);
-    expect(response.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe(DEFAULT_LOCALE);
-  });
-});
-
 describe('middleware Expo web carve-out', () => {
   const originalNextAuthUrl = process.env.NEXTAUTH_URL;
 

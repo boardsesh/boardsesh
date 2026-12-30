@@ -49,7 +49,16 @@ describe('verification credential URL header precedence', () => {
   // The actual server's uppercase-path privacy was checked separately over HTTP;
   // this suite makes no case-insensitive matching claim for that test helper.
 
-  it.each(['/', '/about', '/es/settings', '/api/auth/session', '/api/auth/verify-email-extra', '/embed/board/example'])(
+  it.each(['/embed/board/example', '/embed/gym/example/leaderboard', '/fr/embed/board/example'])(
+    'blocks third-party framing on retired gym widget URLs such as %s',
+    async (pathname) => {
+      const { headers } = await configuredHeaders(pathname);
+      expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+      expect(headers.get('Content-Security-Policy') ?? '').not.toContain('frame-ancestors *');
+    },
+  );
+
+  it.each(['/', '/about', '/es/settings', '/api/auth/session', '/api/auth/verify-email-extra'])(
     'retains the existing site policy at %s',
     async (pathname) => {
       expect((await configuredHeaders(pathname)).headers.get('Referrer-Policy')).toBe(

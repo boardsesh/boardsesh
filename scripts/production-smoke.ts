@@ -29,12 +29,8 @@
  *   vp run smoke:production                    # www.boardsesh.com
  *   vp run smoke:production -- --base <url>    # a preview or Railway origin
  *
- * Fixture-dependent checks (kiosk, embed) need a real gym slug / board uuid.
- * They are configured through SMOKE_KIOSK_GYM_SLUG / SMOKE_EMBED_BOARD_UUID and
- * report as skipped when unset. They are NOT fail-closed on missing config:
- * a deploy gate that fails because someone forgot a repo variable stops
- * production deploys for days (see #3977), and that cure is worse than the
- * disease this script treats.
+ * The kiosk check skips when SMOKE_KIOSK_GYM_SLUG is unset. A missing
+ * fixture once held up production deploys for days (#3977).
  */
 
 import { pathToFileURL } from 'node:url';
@@ -635,11 +631,8 @@ export const WWW_CHECKS: SmokeCheck[] = [
     },
   },
   {
-    name: 'ws-auth answers anonymously (kiosk + embed depend on it)',
+    name: 'ws-auth answers anonymously',
     path: '/api/internal/ws-auth',
-    // Kiosks and embeds open a presence socket with no session. If this starts
-    // 401ing or 500ing, every unattended gym screen goes dark — and nobody is
-    // watching a kiosk to report it.
     assert: (response) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
       if (failure) {
@@ -658,18 +651,11 @@ export const WWW_CHECKS: SmokeCheck[] = [
     fixtureEnvVar: 'SMOKE_KIOSK_GYM_SLUG',
     assert: renderedHtmlPage,
   },
-  {
-    name: 'board embed renders for a real board',
-    path: '',
-    fixtureEnvVar: 'SMOKE_EMBED_BOARD_UUID',
-    assert: renderedHtmlPage,
-  },
 ];
 
 /** Fixture-backed paths, kept next to the checks that consume them. */
 export const FIXTURE_PATHS: Record<string, (value: string) => string> = {
   SMOKE_KIOSK_GYM_SLUG: (slug) => `/kiosk/${slug}`,
-  SMOKE_EMBED_BOARD_UUID: (uuid) => `/embed/board/${uuid}`,
   SMOKE_EXPECTED_DEPLOYMENT_ID: () => '/api/health',
 };
 

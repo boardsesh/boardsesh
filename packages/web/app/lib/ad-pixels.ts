@@ -43,7 +43,7 @@ const AD_MEASUREMENT_COPY_SINCE_MS = Date.parse(AD_MEASUREMENT_COPY_SINCE);
  * the app's signed authorization request. `/developers/apps` is the developer
  * console, which puts a new client secret on screen once.
  */
-const EXCLUDED_PATH_PREFIXES = ['/kiosk', '/embed', '/auth', '/admin', '/oauth', '/developers/apps'] as const;
+const EXCLUDED_PATH_PREFIXES = ['/kiosk', '/auth', '/admin', '/oauth', '/developers/apps'] as const;
 
 /** A Meta Pixel id is a plain number. Anything else is a misconfiguration and stays off. */
 export function parseMetaPixelId(raw: string | undefined | null): string | null {
@@ -81,7 +81,7 @@ export function isAdMeasurementPermitted(record: ConsentRecord | null, globalPri
 }
 
 /**
- * False for kiosk, embed, auth, admin and partner OAuth pages, in every locale
+ * False for kiosk, auth, admin and partner OAuth pages, in every locale
  * and letter case, and for a climber's shared month (`/profile/{id}/recap/{month}`):
  * a pixel reads `location.href` itself, and on a private climber's link that
  * URL holds the owner's signature, which no Referrer-Policy keeps from it.

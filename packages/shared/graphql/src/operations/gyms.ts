@@ -229,7 +229,7 @@ export const GET_GYM_MEMBERS = gql`
   }
 `;
 
-// Board fields the manage-gym board pickers and the leaderboard embed read from
+// Boards for the gym finder and manage-gym board pickers.
 export const GET_GYM_BOARDS = gql`
   query GetGymBoards($gymUuid: ID!) {
     gymBoards(gymUuid: $gymUuid) {
@@ -248,8 +248,8 @@ export const GET_GYM_BOARDS = gql`
  * which is exactly the state #5272 was reported from. Without it those two rows
  * stay identical and the fix is only half a fix.
  *
- * Deliberately not folded into `GYM_BOARD_FIELDS`: the anonymous leaderboard
- * embed selects that fragment too, and a serial is the BLE pairing identity.
+ * Keep the BLE pairing identity out of `GYM_BOARD_FIELDS`, which the public
+ * gym finder also reads.
  * Only the last four are ever rendered, and only from a server component.
  */
 export const GET_GYM_BOARDS_FOR_LISTING = gql`
@@ -266,10 +266,8 @@ export const GET_GYM_BOARDS_FOR_LISTING = gql`
  * ("Added by Sam", "Added by you", "From public board data") and which ones
  * climbers reported.
  *
- * A separate document because `ownerDisplayName` must stay out of
- * `GYM_BOARD_FIELDS`: the anonymous leaderboard embed selects that fragment,
- * and a climber's name has no business in an unauthenticated payload. The
- * server still applies the owner's privacy, so `ownerId` and the name come back
+ * Keep `ownerDisplayName` out of the public gym finder's `GYM_BOARD_FIELDS`.
+ * The server still applies the owner's privacy, so `ownerId` and the name come back
  * null for a climber whose activity the viewer can't see.
  *
  * `openReportCount` is the waiting reports this viewer can act on (null for
@@ -299,9 +297,8 @@ export const GET_GYM_BOARDS_FOR_MANAGE = gql`
  * treats every board as new and re-follows it on each switch, and an omitted
  * `timerName` unpairs the board's Rogue timer the moment it's stored.
  *
- * It's a second document instead of a wider fragment because the anonymous
- * leaderboard embed selects `GYM_BOARD_FIELDS` too — owner counts, follow state
- * and a controller serial have no business in an unauthenticated payload.
+ * A separate document keeps owner counts, follow state and the controller
+ * serial out of the public gym finder's `GYM_BOARD_FIELDS`.
  *
  * `layoutName` / `sizeName` / `sizeDescription` / `setNames` stay out on purpose:
  * `enrichBoards` hard-codes all four to null for every board it returns, so

@@ -27,8 +27,8 @@ export const GymWebsiteSchema = z
   .refine((value) => /^https?:\/\//i.test(value), 'Website must start with http:// or https://');
 
 /**
- * Brand colour: exactly #RRGGBB (six hex digits). The kiosk and embed surfaces
- * read these straight into CSS custom properties, so anything looser is rejected.
+ * Brand colour: exactly #RRGGBB (six hex digits). The kiosk
+ * reads these straight into CSS custom properties, so anything looser is rejected.
  */
 export const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colour must be #RRGGBB');
 
@@ -38,7 +38,7 @@ export const HexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colour must
  * POST /api/gym-logos — full-pattern matched so no traversal or other-path
  * strings slip through) or a well-formed https URL, capped at 500 chars.
  * Rejecting other schemes (javascript:, data:, http:) matters because the logo
- * renders as an `<img src>` on the kiosk/embed surfaces.
+ * renders as an `<img src>` on the kiosk surfaces.
  */
 const STATIC_GYM_LOGO_PATH_REGEX =
   /^\/static\/gym-logos\/[0-9a-f-]{36}(?:\.[0-9a-f-]{36})?\.(jpg|jpeg|png|gif|webp)(\?v=[\w-]+)?$/i;

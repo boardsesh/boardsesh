@@ -5,7 +5,7 @@
  * routes and the session provider preflight. The frame path had its own
  * frameable header rule in next.config.mjs and a middleware carve-out. This file
  * pins that both are gone, so the old path is treated like any other page, and
- * that the site-wide frame-denying default skips embeds only again.
+ * that the site-wide frame-denying default covers every path.
  */
 import type { NextConfig } from 'next';
 import { existsSync } from 'node:fs';
@@ -60,12 +60,12 @@ describe('deleted www browser coordinator', () => {
     expect(surviving).toEqual([]);
   });
 
-  it('keeps one frame-denying default that skips only embeds', async () => {
+  it('keeps one frame-denying default for all paths', async () => {
     const rules = (await nextConfig.headers?.()) ?? [];
     const sameOrigin = rules.filter((rule) =>
       rule.headers.some((header) => header.key === 'X-Frame-Options' && header.value === 'SAMEORIGIN'),
     );
-    expect(sameOrigin.map((rule) => rule.source)).toEqual(['/((?!embed/).*)']);
+    expect(sameOrigin.map((rule) => rule.source)).toEqual(['/:path*']);
     expect(rules.filter((rule) => rule.source.includes('browser-coordinator'))).toEqual([]);
   });
 

@@ -405,7 +405,7 @@ export default function MarketingHeader() {
     </Button>
   );
 
-  // Chrome-less surfaces (kiosk TVs, embeds) render zero app chrome — the
+  // Chrome-less surfaces (kiosk TVs, posters) render zero app chrome — the
   // kiosk brings its own 64px brand header and a strict 100dvh no-scroll frame.
   if (isChromeLessPath(pathname)) {
     return null;

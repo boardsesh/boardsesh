@@ -4,8 +4,7 @@
 // board is public or the viewer can edit it) — it feeds boardNowPlaying(boardId).
 // `canDelete` and `canRemoveFromGym` are the server's word on the staff actions,
 // so no client rebuilds the permission rule. Both read false for an anonymous
-// viewer, so they are safe in the leaderboard embed. `ownerDisplayName` is not:
-// see GET_GYM_BOARDS_FOR_MANAGE.
+// viewer. Only GET_GYM_BOARDS_FOR_MANAGE needs `ownerDisplayName`.
 export const GYM_BOARD_FIELDS = `
   uuid
   slug

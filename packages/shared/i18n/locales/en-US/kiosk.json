@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "Powered by"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} — live board view",
-      "boardDescription": "See what's lit on {{boardName}} right now. Powered by Boardsesh.",
-      "boardFallbackTitle": "Live board view",
-      "boardFallbackDescription": "Live climbing board widget. Powered by Boardsesh.",
-      "leaderboardTitle": "{{gymName}} — leaderboard",
-      "leaderboardDescription": "Who's sending at {{gymName}}. Powered by Boardsesh.",
-      "leaderboardFallbackTitle": "Gym leaderboard",
-      "leaderboardFallbackDescription": "Gym leaderboard widget. Powered by Boardsesh."
-    },
-    "leaderboard": {
-      "errorTitle": "Leaderboard unavailable",
-      "errorBody": "Couldn't load the latest sends. It'll retry on its own."
-    },
-    "boardButton": "Embed this board",
-    "railButton": "Embed leaderboard",
-    "boardDialogTitle": "Embed {{name}}",
-    "railDialogTitle": "Embed the {{name}} leaderboard",
-    "copy": "Copy",
-    "copied": "Copied to clipboard.",
-    "copyFailed": "Couldn't copy — select the code and copy it manually.",
-    "periodNote": "The period parameter accepts day, week, or month.",
-    "docsHint": "Paste into any HTML page — it stays live.",
-    "close": "Close",
-    "publicOnlyBoard": "Only public boards can be embedded.",
-    "publicOnlyGym": "Only public gyms can embed the leaderboard."
-  },
   "gymPage": {
     "metaTitle": "{{gymName}} climbing gym",
     "metaDescription": "See the boards and live wall at {{gymName}} on Boardsesh.",
@@ -427,7 +399,6 @@
     "overview": {
       "quickLinksHeading": "Run your gym",
       "viewPublicPage": "View public page",
-      "embedAction": "Embed on your website",
       "printPoster": "Print your poster",
       "stats": {
         "boards": "boards",
@@ -502,7 +473,7 @@
   "branding": {
     "logo": {
       "heading": "Gym logo",
-      "description": "Shows on your kiosk header and embeds. Transparent PNGs look best on the dark TV screen.",
+      "description": "Shows on your kiosk header. Transparent PNGs look best on the dark TV screen.",
       "upload": "Upload logo",
       "replace": "Replace logo",
       "remove": "Remove",
@@ -532,12 +503,12 @@
     "preview": {
       "heading": "Kiosk preview",
       "sampleChip": "Accent sample",
-      "poweredByNote": "The “Powered by Boardsesh” badge shows on every kiosk and embed and can't be removed."
+      "poweredByNote": "The “Powered by Boardsesh” badge shows on every kiosk and can't be removed."
     },
     "reset": {
       "button": "Reset branding to defaults",
       "title": "Reset branding?",
-      "body": "Clears your logo and all three colours. Kiosks and embeds go back to the Boardsesh look.",
+      "body": "Clears your logo and all three colours. Kiosks go back to the Boardsesh look.",
       "confirm": "Reset",
       "cancel": "Cancel",
       "done": "Branding reset."

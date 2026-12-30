@@ -43,7 +43,7 @@ export type BoardSlotProps = {
   slug: string;
   /** Whether this kiosk shows the per-board install QR (kiosk layout toggle). */
   showInstallQr: boolean;
-  /** Matches the surrounding kiosk palette; embeds retain the dark default. */
+  /** Matches the surrounding kiosk palette. */
   theme?: KioskTheme;
 };
 

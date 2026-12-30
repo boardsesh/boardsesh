@@ -526,18 +526,13 @@ describe('www production smoke checks', () => {
     expect(check.assert(response({ status: 401, contentType: 'application/json', body: '{}' }))).toMatch(/401/);
   });
 
-  it('rejects an error shell on the kiosk and embed pages', () => {
+  it('rejects an error shell on the kiosk page', () => {
     // A Next error page is a well-formed 200 text/html document, so status and
     // content-type alone accept it. The kiosk is an unattended gym screen that
     // reloads daily — a regression there sits broken for up to 24h unwatched.
-    for (const name of ['kiosk page', 'board embed']) {
-      const check = checkNamed(name);
-      expect(
-        check.assert(response({ body: '<html><body>x</body></html>' })),
-        `${name} accepted an error shell`,
-      ).toMatch(/error shell/);
-      expect(check.assert(response({ body: `<html>${'x'.repeat(5000)}</html>` }))).toBeNull();
-    }
+    const check = checkNamed('kiosk page');
+    expect(check.assert(response({ body: '<html><body>x</body></html>' }))).toMatch(/error shell/);
+    expect(check.assert(response({ body: `<html>${'x'.repeat(5000)}</html>` }))).toBeNull();
   });
 
   describe('a missing climb view 404s without a CDN cache TTL', () => {
@@ -611,7 +606,6 @@ describe('www production smoke checks', () => {
 
   it('builds fixture paths from the configured value', () => {
     expect(FIXTURE_PATHS.SMOKE_KIOSK_GYM_SLUG('movement-lu')).toBe('/kiosk/movement-lu');
-    expect(FIXTURE_PATHS.SMOKE_EMBED_BOARD_UUID('abc-123')).toBe('/embed/board/abc-123');
     expect(FIXTURE_PATHS.SMOKE_EXPECTED_DEPLOYMENT_ID('deployment')).toBe('/api/health');
   });
 });

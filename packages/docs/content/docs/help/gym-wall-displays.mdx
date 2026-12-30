@@ -1,6 +1,6 @@
 ---
 title: "Put your wall on a TV"
-description: "Turn a TV or tablet by your boards into a live wall display: what's lit right now, who's sending, and a code climbers scan to join in. Plus embeds for your gym's website."
+description: "Turn a TV or tablet by your boards into a live wall display: what's lit right now, who's sending, and a code climbers scan to join in."
 ---
 
 A wall display is a web page that runs on any screen with a browser. Hang a TV by the Kilter and climbers waiting their turn see the climb that's up, who put it there, and who's sending. Nobody signs in on the TV, and it keeps itself up to date.
@@ -62,7 +62,7 @@ A board can only sit in one slot on a display. Want the same board on two TVs? A
 
 If a board is missing from the list, it isn't on your gym yet. [Manage your gym's boards](/en/help/gym-boards#add) shows how to add it.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards on this screen with two board slots, each with move, embed and remove buttons"} caption={"Slot order is screen order."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards on this screen with two board slots, each with move and remove buttons"} caption={"Slot order is screen order."} />
 
 <Callout title={"Four boards and a leaderboard"}>
 That's a tight fit. On a 1080p TV each board gets about 740 by 420 pixels. Check the preview still reads from across the gym.
@@ -81,7 +81,7 @@ A leaderboard gives climbers a reason to log their sends and a name to chase.
 
 Session ranks sends from the last 3 hours, so it follows whoever's climbing tonight and updates as they send. Last 24 hours, Week and Month suit a quieter wall. Until two climbers have sends, the rail reads No one's on the board yet.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Leaderboard rail settings with the switch on, Ranks sends on set to All kiosk boards and Week selected"} caption={"Pick which boards count and over what time."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"Leaderboard rail settings with the switch on, Ranks sends on set to All kiosk boards and Week selected"} caption={"Pick which boards count and over what time."} />
 
 ## Light or dark [#appearance]
 
@@ -156,24 +156,6 @@ Tap <UiLabel>Edit</UiLabel> on a display's card to change it, then <UiLabel>Save
 To remove one, tap <UiLabel>Delete</UiLabel>, then <UiLabel>Delete</UiLabel> again. A TV showing it lands on a not-found page. This can't be undone.
 
 The cards on the Kiosks tab sum each display up: the layout, how many boards, and Leaderboard on or No leaderboard.
-
-## Put it on your website [#embed]
-
-Your website can show the same live board or leaderboard, so climbers check the wall before they head in. Each embed is a short piece of code you paste into your site. It stays live, and it keeps working if you rename the gym or a board.
-
-For a board:
-
-<Steps>
-<Step>Open a display in the editor that has the board on it.</Step>
-<Step>Tap the code button on the board's slot. Its tooltip reads Embed this board.</Step>
-<Step>Tap <UiLabel>Copy</UiLabel> and paste the code into your web page.</Step>
-</Steps>
-
-For the leaderboard, tap <UiLabel>Embed leaderboard</UiLabel> in the editor's Leaderboard rail section, or <UiLabel>Embed on your website</UiLabel> on the Overview tab. The code shows this week's rankings. To change that, edit the end of the address in the code: `period=day`, `period=week` or `period=month`.
-
-Only public boards can be embedded, and only a public gym can embed its leaderboard. Embeds carry the Powered by Boardsesh badge.
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"The embed dialog with a one-line iframe code and a Copy button"} caption={"Paste into any HTML page."} />
 
 ## Troubleshooting [#troubleshooting]
 

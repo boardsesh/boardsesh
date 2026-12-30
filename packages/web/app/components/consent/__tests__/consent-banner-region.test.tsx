@@ -304,7 +304,7 @@ describe('consent banner by region', () => {
   });
 
   it('never looks up the region or writes a cookie on a chrome-less page', async () => {
-    transport.pathname = '/embed/board/kilter';
+    transport.pathname = '/kiosk/gym/kilter';
     transport.region = false;
     await renderBanner();
     await act(async () => {

@@ -33,28 +33,6 @@ export function isAdminAnalyticsUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BAS
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
-/**
- * /embed/** — iframe widgets running INSIDE third-party gym websites. Those
- * visitors never saw Boardsesh, its privacy policy, or any consent surface,
- * so no analytics may capture there — GDPR/ePrivacy consent can't be assumed
- * from an embedded widget. That applies to every product we might ever point
- * at these pages, not just the ones wired up today. First-party surfaces
- * (including /kiosk/**) keep their telemetry.
- *
- * The product analytics wrapper centrally checks this exclusion before capture,
- * identify and person-property calls. The SDK is not constructed on embed or
- * kiosk routes. AnalyticsClient also skips pageviews and vitals explicitly.
- * Kiosk operational telemetry uses its own minimal, memory-free transport.
- *
- * Case-insensitive and locale-stripped to cover every path variant the
- * middleware carve-out and the case-insensitive header matchers accept
- * (e.g. /EMBED/board/x).
- */
-export function isEmbedAnalyticsUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
-  const pathname = stripAnalyticsLocalePrefix(analyticsPathname(url, baseUrl)).toLowerCase();
-  return pathname === '/embed' || pathname.startsWith('/embed/');
-}
-
 export function isKioskAnalyticsUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
   const pathname = stripAnalyticsLocalePrefix(analyticsPathname(url, baseUrl)).toLowerCase();
   return pathname === '/kiosk' || pathname.startsWith('/kiosk/');
@@ -90,7 +68,7 @@ export function isFirstPasswordConfirmationUrl(url: string, baseUrl = DEFAULT_AN
 
 /**
  * Pages where the PostHog SDK is never constructed and nothing is captured:
- * embeds, kiosk (which has its own transport), the partner OAuth pages and
+ * kiosk (which has its own transport), the partner OAuth pages and
  * the email verification and first-password confirmation pages.
  */
 export function isProductAnalyticsFreeUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
@@ -100,7 +78,6 @@ export function isProductAnalyticsFreeUrl(url: string, baseUrl = DEFAULT_ANALYTI
     pathname.startsWith('/auth/verify-email/') ||
     pathname === '/auth/confirm-email' ||
     pathname.startsWith('/auth/confirm-email/') ||
-    isEmbedAnalyticsUrl(url, baseUrl) ||
     isKioskAnalyticsUrl(url, baseUrl) ||
     isPartnerOAuthAnalyticsUrl(url, baseUrl) ||
     isFirstPasswordConfirmationUrl(url, baseUrl)

@@ -25,7 +25,7 @@ import { useConsent } from './consent-state-provider';
  * region default is written (an existing one is dropped), and no banner shows.
  * Privacy choices still lets the visitor allow analytics explicitly.
  *
- * `enabled` is false on chrome-less pages (kiosks, embeds), which never ask and
+ * `enabled` is false on chrome-less pages (kiosks, posters), which never ask and
  * must not write cookies.
  */
 export type ConsentRegionPromptState = { prompt: boolean; settled: boolean };

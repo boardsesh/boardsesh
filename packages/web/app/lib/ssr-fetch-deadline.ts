@@ -7,9 +7,8 @@ import { BOARD_LOOKUP_TIMEOUT_MS } from '@boardsesh/shared-schema/board-lookup';
  * Without one, an SSR `await fetch(...)` inherits undici's default: no timeout
  * at all. A backend that accepts the socket and then never answers holds the
  * render open until the client, the proxy, or the platform gives up — which on
- * an unattended surface (an iframe on a gym's website, a TV in a gym) means a
- * blank frame for minutes instead of the retry screen the page already knows
- * how to render.
+ * an unattended gym TV means a blank screen for minutes instead of the
+ * retry screen the page already knows how to render.
  *
  * 3000 ms matches the deadline #4461 put on the home page's `popularBoardConfigs`
  * / `recentBetaLinks` reads and on the front-door `createCachedGraphQLQuery`

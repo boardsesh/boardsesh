@@ -146,7 +146,7 @@ before grouping.
 | Marketing    | `/`, `/about`, `/gym/*`, `/gyms`, `/help/*`, `/docs/*`, `/legal`, `/privacy`, `/support`        |
 | Climb pages  | `/b/*` and `/<board>/<layout>/<size>/<sets>/<angle>/…` (`list`, `view`, `play`), plus `/setter/*`, `/playlists/*`, `/profile/*` |
 | Auth         | `/auth/*`, `/join/*`                                                                           |
-| Other        | anything else (`/settings`, `/session/*`, `/kiosk/*`, …); `/admin` and `/embed/*` send nothing |
+| Other        | anything else (`/settings`, `/session/*`, `/kiosk/*`, …); `/admin` sends nothing |
 
 ## Bot and crawler traffic
 
@@ -1442,8 +1442,7 @@ Www pages carry an `apple-itunes-app` meta tag (root layout, #6027;
 shows its own banner: "View" for someone without the app, "Open" for someone
 with it, handing the app the page's URL without its query string.
 
-Two groups of pages differ. `/kiosk/*` and `/embed/*` have no tag: a kiosk is a
-gym's wall display and an embed sits inside someone else's site. `/auth/*` has
+Kiosk displays and printable posters omit the banner. `/auth/*` has
 the tag without a URL to hand over, because a reset link is nothing without its
 query string and the app's reset screen reads one without it as invalid.
 
