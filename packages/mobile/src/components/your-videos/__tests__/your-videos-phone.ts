@@ -6,6 +6,7 @@ export const phone = {
   extent: null as null | { count: number; angles: number[] },
   focused: true,
   toSort: 0,
+  filed: [] as unknown[],
   canPost: true,
   player: vi.fn(),
   /** Of one session, while the page is about one. */
@@ -28,8 +29,6 @@ export const phone = {
   reviewClips: vi.fn(async () => [] as unknown[]),
   byIds: vi.fn(async (_ids: readonly string[]) => [] as unknown[]),
   /** The dialogs a run's question is asked in. */
-  askLink: vi.fn(async (_question: unknown) => 'leave' as string),
-  askData: vi.fn(async (_count: unknown) => false),
   choose: vi.fn(async (_options: unknown) => 'leave' as string),
   query: vi.fn(),
   /** Pages that are still to come, when the library has more than `clips`. */

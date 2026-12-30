@@ -1,7 +1,7 @@
 import type { AttemptEdit, AttemptProject } from './types';
 
 /**
- * Who decided something about a video.
+ * Who decided something about a video, or to leave it out of an import.
  * - `auto`: its filming time next to the logs, and nothing else.
  * - `log`: a log says so itself.
  * - `user`: the climber.

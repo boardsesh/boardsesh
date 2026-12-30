@@ -185,6 +185,13 @@ describe('BottomActionBar, a sheet footer', () => {
     expect(buttonCalls.props[1].loading).toBe(true);
   });
 
+  it('fills no answer to a question about a fact', () => {
+    renderBar({ layout: 'row', emphasis: 'none', actions: [attempt, save] });
+    expect(buttonCalls.props.map((props) => props.variant)).toEqual(['tonal', 'tonal']);
+    const [first, second] = buttonCalls.props.map(({ style }) => flattenStyle(style));
+    expect(first).toEqual(second);
+  });
+
   it('gives an emphasised first action the filled look and twice the width', () => {
     renderBar({ placement: 'sheet', layout: 'row', emphasis: 'first', actions: [save, attempt] });
     expect(buttonCalls.props.map((props) => props.variant)).toEqual(['filled', 'tonal']);

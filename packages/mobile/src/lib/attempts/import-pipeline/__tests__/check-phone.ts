@@ -7,16 +7,20 @@ import { phoneStorage } from '../../__tests__/linked-archive';
 import { createEndingScan } from '../../ending-scan-engine';
 import { stopImport } from '../../import-job';
 import type { CheckPorts } from '../send-check';
+import type { TurnPorts } from '../turn-check';
 import { appState } from './app-state';
 import { aPhone, copies, filmed, minute, picks, settle } from './pipeline-phone';
 
 /** The videos that were opened for reading, each with a way to answer it. */
 export const reads: { id: string; answer: (reading: EndingReading) => Promise<void> }[] = [];
 export const heat = { isHot: false };
+/** What looks for several tries in one video. Nothing does unless a test says so. */
+export const tries: { phone?: TurnPorts } = {};
 export const openCheckPhone = () => {
   vi.useFakeTimers({ now: filmed + 60 * minute });
   reads.length = 0;
   heat.isHot = false;
+  tries.phone = undefined;
   appState.currentState = 'active';
   phoneStorage.now = {
     reserveEnding: () => 'token',
@@ -55,6 +59,7 @@ export async function anIPhone() {
     scans.push(scan);
     return {
       scan,
+      turns: tries.phone,
       isLowPower: async () => power.isLow,
       subscribeLowPower: listenTo(power.listeners),
       subscribeAway: listenTo(power.away),

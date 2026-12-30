@@ -70,9 +70,18 @@ export function createImportPipeline(ports: PipelinePorts) {
     live = record;
     tell();
   };
+  /** Why the check stands still, also of a run that was done before the app started (`behind`). */
+  const checkHold = () => {
+    const record = live ?? behind;
+    return record?.archive.current() ? (record.now.check?.hold ?? null) : null;
+  };
+  let heldBehind: ReturnType<typeof checkHold> = null;
   const onChangeOf = (id: string) => () => {
     if (live?.now.id === id) {
       tell();
+    } else if (!live && heldBehind !== checkHold()) {
+      heldBehind = checkHold();
+      tellListeners(listeners);
     }
   };
   const carryOn = (record: RunRecord, from: 'cloud' | 'matching' = 'cloud') => finishRun(record, ports, from);
@@ -426,6 +435,8 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   return {
     ...undoing,
+    /** What they answered, skipped or left out so far. The questions go on from there, also after a restart. */
+    pass: () => (live?.archive.current() ? live.pass : null),
     /** The pass of the questions, after every answer: a video they skipped or left out is not filed. */
     setPass: (pass: CheckPass) => {
       if (live) {
@@ -442,6 +453,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     /** The climber looks at this video now, so the check reads it after the others. */
     opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
+    checkHold,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {

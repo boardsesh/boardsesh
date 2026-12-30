@@ -1,4 +1,5 @@
 import type { VideoTrim } from '@boardsesh/video-edit';
+import type { ReviewClip } from './review';
 
 /** All times belong to the original movie. A cue is never a saved trim. */
 export type TurnBreak = { at: number; before?: number; after?: number };
@@ -6,6 +7,19 @@ export type TurnBreak = { at: number; before?: number; after?: number };
 export type TurnSuggestions = { breaks: readonly TurnBreak[]; openedMs?: number };
 export type TurnReading = Record<string, number> | 'cooling' | undefined;
 export type TurnResult = readonly TurnBreak[] | 'cooling' | 'failed';
+
+/** What was found in `source` is still about this video. */
+export function sameTurnSource(clip: ReviewClip, source: ReviewClip) {
+  return (
+    !clip.missing &&
+    clip.id === source.id &&
+    clip.addedAt === source.addedAt &&
+    clip.version === source.version &&
+    clip.sourceRevision === source.sourceRevision &&
+    clip.durationMs === source.durationMs &&
+    clip.link === source.link
+  );
+}
 
 export function turnBreaks(raw: TurnReading, duration: number): TurnResult {
   if (raw === 'cooling' || raw?.cooling === 1) {

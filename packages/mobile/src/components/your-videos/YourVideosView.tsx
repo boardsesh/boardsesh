@@ -23,6 +23,7 @@ import {
   type LibraryFilter,
 } from './library-filter';
 import type { RowOfVideo } from './CloudVideoRow';
+import { FiledForYouRow } from './FiledForYouRow';
 import { PostedElsewhereRow, type PostedElsewhere } from './PostedElsewhereRow';
 import { ToSortRow } from './ToSortRow';
 import type { SortedVideo, VideoDay } from './your-video';
@@ -46,6 +47,9 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     /** Videos without a climb or a result yet. */
     toSort: number;
     onSort: () => void;
+    /** What the last import filed by itself, while Undo still works. */
+    filed?: number;
+    onFiled?: () => void;
     /** How the ones they are posting are doing. It keeps itself up to date and draws nothing while there are none. */
     posting?: ReactElement;
     /** What there is to say about all of these videos that are only in iCloud. */
@@ -159,6 +163,9 @@ export function YourVideosView(props: YourVideosViewProps) {
         </View>
       ) : null}
       {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
+      {props.filed && props.onFiled ? (
+        <FiledForYouRow count={props.filed} onOpen={selected || props.isBusy ? null : props.onFiled} />
+      ) : null}
       {props.posting}
       {cloudLine}
       {choices.length > 0 ? (

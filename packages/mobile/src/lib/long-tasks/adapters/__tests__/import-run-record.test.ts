@@ -94,6 +94,12 @@ describe('the check for sends', () => {
     expect(facts(run, { scan, isAway }).state).toEqual(state);
   });
 
+  it('says when the climber paused it, whatever else is in the way', () => {
+    const check = { hold: 'paused', videos: new Map(), hints: new Map(), withdrawn: new Set<string>() } as const;
+    const paused = { ...run, check };
+    expect(facts(paused, { scan: 'set-aside', isAway: true }).state).toEqual({ is: 'paused', by: 'user' });
+  });
+
   it('is still at it while the run waits for the check', () => {
     const waiting = { ...run, phase: 'waiting', waitingFor: 'send-check' } as unknown as ImportRun;
     expect(facts(waiting, { scan: 'cooling' }).state).toEqual({ is: 'paused', by: 'heat' });
@@ -175,6 +181,7 @@ describe('an import that is over', () => {
     expect(facts(run)).toMatchObject({
       state: { is: 'done' },
       title: words('run.onClimbs', { count: 12 }),
+      notifyOnDone: 'when-away',
       canStop: false,
     });
     const again = runOf({ phase: 'ready', videos: videos(3, 'repeat'), match: matched(0) });
@@ -190,6 +197,11 @@ describe('an import that is over', () => {
       reason: words('arriving.offline', { count: 12 }),
       isRetryable: true,
     });
+    expect(failed.title).toEqual(words('run.stoppedNone'));
+    const some = [...videos(5, 'landed'), ...videos(7, 'failed', { problem: 'offline' })];
+    expect(facts(runOf({ phase: 'failed', videos: some })).title).toEqual(
+      words('run.stoppedAt', { done: 5, count: 12 }),
+    );
     expect(failed.progress).toBe(progressBefore);
     expect(facts(run).progress).toEqual({ type: 'unknown' });
     const left = runOf({ phase: 'failed', videos: [video('left-out'), video('left-out')] });

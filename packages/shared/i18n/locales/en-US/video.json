@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} videos imported"
     },
     "run": {
+      "stoppedNone": "Import stopped. No videos came in.",
+      "stoppedAt_one": "Import stopped. {{done}} of {{count}} video is in.",
+      "stoppedAt_other": "Import stopped. {{done}} of {{count}} videos are in.",
       "getting": "Getting videos",
       "bringing": "Bringing videos in",
       "bringingCount": "Bringing in {{done}} of {{total}}",
@@ -1393,5 +1396,117 @@
     "unavailable": "This video isn’t available",
     "findClimb": "Find a climb",
     "openClimb": "Open climb"
+  },
+  "check": {
+    "whichClimb": {
+      "previous": "Same climb as the video before",
+      "question_one": "Which climb is this?",
+      "question_other": "Which climb is in these {{count}} videos?",
+      "other": "Choose another climb"
+    },
+    "splitVideo": {
+      "question_one": "This video has {{count}} attempt. Split it?",
+      "question_other": "This video has {{count}} attempts. Split it?",
+      "split": "Split",
+      "keep": "Keep as one video"
+    },
+    "sendOrAttempt": {
+      "question": "Did you send it?"
+    },
+    "source": {
+      "log": "From your logbook",
+      "scan": "Looks like a send",
+      "model": "Our best guess",
+      "wall": "Lit on the wall"
+    },
+    "position": "{{index}} of {{total}}",
+    "filed_one": "{{count}} filed for you",
+    "filed_other": "{{count}} filed for you",
+    "needLook_one": "{{count}} needs a look",
+    "needLook_other": "{{count}} need a look",
+    "gone": {
+      "question": "This video is no longer on this phone.",
+      "remove": "Remove it from this list"
+    },
+    "showVideo": "Show video {{index}} of {{total}}",
+    "reading": "Reading your logbook…"
+  },
+  "wizard": {
+    "pick": {
+      "lead": "Pick the videos from your session. We put each one on the climb you logged.",
+      "private": "Your videos stay in Photos. Only you can see them until you post one.",
+      "accessOff": "Boardsesh can’t open Photos, so the videos you pick take space on this phone too. Only you can see them until you post one.",
+      "start": "Pick videos",
+      "tooMany": "Android only lets Boardsesh keep a limited number of videos. Remove some from Your videos first.",
+      "again": "Try again"
+    },
+    "working": {
+      "running": "One import is already running.",
+      "closeHint": "The import keeps going",
+      "options": "Import options",
+      "grid_one": "{{done}} of {{count}} video is in",
+      "grid_other": "{{done}} of {{count}} videos are in"
+    },
+    "stop": {
+      "action": "Stop import",
+      "title": "Stop this import?",
+      "body": "Videos that are in already are kept. The rest isn’t imported.",
+      "keep": "Keep going"
+    },
+    "ask": {
+      "dataTitle_one": "Get {{count}} video over mobile data?",
+      "dataTitle_other": "Get {{count}} videos over mobile data?",
+      "dataBody": "They are in iCloud. If you wait, they come in once you have Wi-Fi.",
+      "useData": "Use mobile data",
+      "wait": "Wait for Wi-Fi",
+      "accessBody": "Give access to them in Photos, or leave them out of this import.",
+      "roomTitle_one": "{{count}} video takes space on this phone",
+      "roomTitle_other": "{{count}} videos take space on this phone",
+      "room": "Boardsesh can’t open them in Photos, so they are kept in Boardsesh too.",
+      "roomSize": "Boardsesh can’t open them in Photos, so they are kept in Boardsesh too. That takes {{size}}.",
+      "importAnyway": "Import them"
+    },
+    "done": {
+      "saved_one": "{{count}} video saved",
+      "saved_other": "{{count}} videos saved",
+      "none": "No videos saved",
+      "private": "Only you can see them.",
+      "reading": "Getting your videos…",
+      "lowPower": "Low Power Mode is on. We look at how your videos end once it’s off.",
+      "post_one": "Post {{count}} send",
+      "post_other": "Post {{count}} sends",
+      "postNote": "One video per climb",
+      "log_one": "Log {{count}} send",
+      "log_other": "Log {{count}} sends",
+      "logNote_one": "It isn’t in your logbook yet",
+      "logNote_other": "They aren’t in your logbook yet",
+      "more_one": "Check {{count}} more video",
+      "more_other": "Check {{count}} more videos",
+      "saveReady_one": "Save {{count}} video that matches your logbook",
+      "saveReady_other": "Save {{count}} videos that match your logbook",
+      "see": "See Your videos",
+      "space_one": "{{count}} video takes space on this phone",
+      "space_other": "{{count}} videos take space on this phone",
+      "filed_one": "Filed for you ({{count}})",
+      "filed_other": "Filed for you ({{count}})",
+      "undoAll": "Undo all",
+      "undoAsk_one": "Put {{count}} video back in Needs a look?",
+      "undoAsk_other": "Put {{count}} videos back in Needs a look?",
+      "undoKeep": "Keep them filed",
+      "undoOne": "Undo {{name}}, {{time}}",
+      "undone_one": "{{count}} video taken back. It needs a look.",
+      "undone_other": "{{count}} videos taken back. They need a look."
+    },
+    "refused": {
+      "title_one": "{{count}} video stays where it is",
+      "title_other": "{{count}} videos stay where they are",
+      "posted": "You already posted it. Delete the post first.",
+      "posting": "It is being posted, or waits its turn to be.",
+      "edited": "You changed it after it was filed.",
+      "deleted": "It was deleted from Your videos.",
+      "stored": "It is in your cloud storage and couldn’t be taken out.",
+      "notFiled": "It was filed too long ago, or it was taken back already.",
+      "failed": "Something went wrong. Try again."
+    }
   }
 }

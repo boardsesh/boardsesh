@@ -151,6 +151,8 @@ export type ImportRun = {
   match: RunMatch | null;
   /** Null before it is known what there is to check, with a `preset`, and on a phone without the check. */
   check: ImportCheck | null;
+  /** The videos over a minute in which several tries were found. Left out before anything was looked for. */
+  turns?: CheckContext['turns'];
   /** `match` was made without what the app's providers know, such as logs that are being deleted. Nothing is `sure`. */
   isReduced: boolean;
   /**

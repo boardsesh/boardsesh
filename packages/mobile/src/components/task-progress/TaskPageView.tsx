@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  hasEnded,
   taskLook,
   taskPercent,
   taskPhaseLine,
@@ -106,9 +107,11 @@ export const TaskPageView = memo(function TaskPageView({ hero, record, footer }:
             accessibilityLabel={headline}
           />
         </View>
-        <Text variant="footnote" color={systemColors.secondaryLabel}>
-          {words.capability(record)}
-        </Text>
+        {hasEnded(record.state) ? null : (
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {words.capability(record)}
+          </Text>
+        )}
       </View>
       {footer}
     </ScrollView>

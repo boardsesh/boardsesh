@@ -136,7 +136,7 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 ### Import pipeline
 
-`lib/attempts/import-pipeline/` runs one import from the picker to the matched and checked list, outside React, whatever screen is open. Only [one climb's button](#one-climb-through-the-pipeline) starts it. The review still runs its own steps, and `video-import-wizard` is off. With the flag off nothing runs and no row is written, but Undo of what was filed before still works. It is read once per launch, like `long-tasks` ([mobile flags](../operations/feature-flags.md)).
+`lib/attempts/import-pipeline/` runs one import from the picker to the matched and checked list, outside React, whatever screen is open. With `video-import-wizard` on, [the wizard](#the-import-wizard) and [one climb's button](#one-climb-through-the-pipeline) start it. The flag is off, and the review still runs its own steps then. With the flag off nothing runs and no row is written, but Undo of what was filed before still works. It is read once per launch, like `long-tasks` ([mobile flags](../operations/feature-flags.md)).
 
 A run goes `picking` → `linking` → `copying` → `fetching-cloud` → `matching`, on iPhone then `checking`, and ends in one of these (`importPipeline.phases` lists the ones this phone has):
 
@@ -189,17 +189,42 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 
 **Answers in the review** reach a run that needs a look too. `catchUp` leaves out what was filed at once, by the logbook as it was. 0.3 seconds after a change to a video that needs a look, `need-look-watch.ts` has it read the logbook again, for a log that settles the others. The run doesn't go back to `matching`. Only a full match counts: offline, or when the read fails, the match from before stays and `catchUp` tries again at the next change. After the last one it is `ready`.
 
-**What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens the review with the step to show (`working`, `check` or `done`), which today's review doesn't read yet.
+**What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens [the wizard](#the-import-wizard) on the step it names (`working`, `check` or `done`).
 
 Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
+
+### The import wizard
+
+With `video-import-wizard` on, `/review-videos` shows the wizard (`components/import-wizard/`) and not today's review. The route loads it lazily, so with the flag off none of these two folders is loaded (`loads-behind-flag.test.ts`). What it shares with the rest of the app, like the questions of a run (`components/attempts/use-run-questions.ts`), is outside them. The screens only show what the pipeline knows and pass taps on. What they decide themselves is in `lib/attempts/import-wizard/`, without React.
+
+| Step    | When it shows                                            | What it has                                                                                                      |
+| ------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Pick    | from Import until the picker closes                      | the first time one page about what happens, then the phone's own picker                                          |
+| Working | while the run is at work, or waits for something         | a ring on the picture of each video, the phase, one line on whether the app has to stay open                     |
+| Check   | the run ended, or they asked for it, and there are cards | one [question](#check-questions) at a time, with the video above it, or beside it from 700 points wide           |
+| Done    | there is nothing to ask, or they asked everything        | how many are saved, what was filed and why, Undo, and what to do next: post, log, check more, or see Your videos |
+
+- **`wizardStep` picks the step** from the run, the number of cards and what the climber asked for. A run that goes on in the background never takes a question away, and Undo on Done never throws them back to Check.
+- **Closing stops nothing**, so the button is ✕ and not Cancel. Stop is in the page's menu, asks first, and keeps what is in. A second Import opens the run that is at work and says so. One that only waits for an answer makes room for the new one.
+- **Whether it keeps going** comes from the tier in the task record, never from the platform.
+- **Mobile data, copies and Photos access** are asked in a dialog, one at a time (`use-run-questions.ts`), only while the wizard is the screen in front.
+- **An answer** is on screen at once and written behind it: first the video, then `importPipeline.setPass`, so the run looks at both. The writes go one after the other (`answer-queue.ts`). One that fails brings back its own card, and drops the later answers about the same videos, because they were built on it. Nothing of those is written. Opened again, the wizard goes on from the pass that the pipeline has. A second tap within 400 ms does nothing. The run files its own videos. The screen files the answered ones that no run does: those that waited since an earlier import, and those of a run that was stopped.
+- **Which videos it is about.** After Import, and from the message or the row of a run, only the videos of that run. From "need a look" in Your videos, everything that waits.
+- **Done is honest about the rest.** Videos that never came in are counted there, with Try again when that can help. Videos of an earlier import that the logbook settles are saved only on a tap.
+- **The answers are never filled.** The one that we suggest has a dashed outline in the accent colour with its source above it, and the other is a plain button. Without a suggestion both are plain, because a filled one would answer for the climber.
+- **Post** opens the [page of saved sends](#posting-saved-sends-together), so a send that was filed without a tap still gets "Check this is your send" there. **Log** adds one send to the logbook for each tap.
+- **After a restart** an import that was done has no run. Done then shows what it filed, from `import_filings`, and counts those. It offers no send for the logbook, because only the run knew which ones were logged. With nothing written down it says "No videos saved". Undo there brings the run back to match again, and the page stays. A message about it opens Done for as long as `filedForYou()` has something (7 days, or until the next import), and Your videos after that. Until then Your videos has a **Filed for you (N)** row under the one for videos that need a look.
+- **A doubt that comes later** marks the video in the list of Done, also when that is open after a restart: the doubt is written down and then told as a change of the archive. The run stays `ready`, so nothing sends them back to Check.
+- **Check N more videos** also calls `endingScan.start('import')`, the only thing that lifts a Stop of the check. In Low Power Mode, Done says that the check waits for it to be off. `importPipeline.checkHold()` knows that without a run too. A check that the climber paused says "Paused" on Working and in the list of tasks, with **Resume** in both.
+- **Undo all** asks first. **Undo** answers on the page, and refusals in a dialog. A toast would be behind the cover on an iPhone.
 
 ### One climb through the pipeline
 
 With `video-import-wizard` on, a climb's page in Your videos says **Add videos to this climb** and starts a run with `preset: { climb }` and no result (`use-climb-add.ts`). There is no limit of 10: the picker's own limits apply. Videos without a log don't take the board session.
 
-- The videos wait in review with the climb on them, and each is filed once it has a result. While there are any, the climb page has the **Sort videos (N)** row: N counts this climb's, and it opens a review of those only (`ReviewIntent.hidden` names the others, so videos imported or split inside that review still show). On a climb page opened from a session, that row takes the place of the session's while this climb has videos waiting. The wizard's screens will replace this.
+- The videos wait in review with the climb on them, and each is filed once it has a result. While there are any, the climb page has the **Sort videos (N)** row: N counts this climb's, and it opens a review of those only (`ReviewIntent.hidden` names the others, so videos imported or split inside that review still show). On a climb page opened from a session, that row takes the place of the session's while this climb has videos waiting. With the wizard on, the row says how many need a look and opens the Check step.
 - The page stays usable and the climber can leave; that doesn't stop the run. What the run says is **under** the list (`ImportStatusLines.tsx`), so nothing moves a row from under a finger.
-- A question of a run (copies, Photos access, mobile data) shows there only as "N videos are waiting for your answer". **Answer** asks it in a dialog, the one the rest of the app uses, so nothing is copied and no mobile data is used by a stray tap. No screen of the pipeline asks yet, so an open question is only visible on the page of the climb that started the run.
+- A question of a run (copies, Photos access, mobile data) shows there only as "N videos are waiting for your answer". **Answer** asks it in a dialog, the one the rest of the app uses, so nothing is copied and no mobile data is used by a stray tap. The wizard asks the same questions in the same dialogs.
 - While another import runs, the button says so. Without the pipeline (no library, or the flag read as off) it does the old import.
 - When a run that the page saw at work is over, it says how many videos were added and still ask Send or Attempt, how many did not come in, what was here already and what is on another climb. Videos the climber chose to leave out don't count as missed: the run keeps that as `provenance: 'user'` on them. Coming back after it ended says nothing.
 
@@ -573,7 +598,7 @@ It refuses with a reason, and changes nothing, when the video was `posted`, `edi
 
 ### Check questions
 
-The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. No screen uses it yet. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
+The Check step of the import wizard ([#9565](https://github.com/boardsesh/boardsesh/issues/9565)) asks about the videos that the machine work could not settle, one question at a time. The logic is in `packages/mobile/src/lib/attempts/check-questions/`, without React and without reading or writing anything.
 
 **Sure.** `sureVideos` is the only definition of a video that needs no card. There are two ways to it.
 
@@ -595,11 +620,12 @@ So several videos of one send log are all asked about until the climber points o
 
 An answer can be suggested by the log, the wall, the finish check or a model. A suggestion is never a label by itself. Only a log or a tap is.
 
+Several tries are found by the import itself, on iPhone only (`import-pipeline/turn-check.ts`). After the check of how videos end, the run reads each waiting video over a minute with the same reader as **Find tries**, one at a time, and stays in `checking`. What it finds goes into `run.turns` and the context of the questions. A video that still has to be read isn't filed by its log meanwhile, and one that can't be read is asked about as a single try. It waits while the app is away or something else needs the phone, tries again a minute after the phone was too hot, and doesn't look in Low Power Mode or after the climber stopped the check. Nothing of it is stored, so after a restart the run looks at the videos that still wait again. Videos of an earlier import whose run is gone are not looked at: Your videos has **Find tries** for those.
+
 To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. One that takes the video out of the import, such as "Someone else", returns `leave-out`, and it is never filed. An answer that needs a new kind of write gets one in `CheckWrite` and one case in `effectOf` (`queue.ts`), which doesn't compile without it. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
 
-For the PR with the screens: hold `pass` in a ref and not in render state. A second tap can come before the next render, and with the pass of the last render it writes twice.
+The Check step keeps `pass` in a ref and not in render state. A second tap can come before the next render, and with the pass of the last render it writes twice.
 
-The strings are not there yet. The same PR adds them in every locale: `check.whichClimb.question`, `check.whichClimb.climb`, `check.whichClimb.other`, `check.sendOrAttempt.question`, `check.splitVideo.question`, `check.splitVideo.split` and `check.splitVideo.keep`. The other labels are `bulk.*` keys that exist.
 
 ### Timing finish checks on a tester iPhone
 

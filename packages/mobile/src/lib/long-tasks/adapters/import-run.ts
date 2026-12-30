@@ -9,7 +9,7 @@ import { cloudDownloads } from '../../attempts/cloud-downloads';
 import { endingScan, type ScanRunStatus } from '../../attempts/ending-scan-engine';
 import { canRetry, importJob, subscribeImport } from '../../attempts/import-job-state';
 import { importPipeline } from '../../attempts/import-pipeline/pipeline';
-import { idsOf, workPhases, type ImportRun } from '../../attempts/import-pipeline/state';
+import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { currentArchive } from '../../attempts/use-archive';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
@@ -45,7 +45,12 @@ export type ImportRunIO = {
   isAway: () => boolean;
   /** Something of this run can still be tried again. */
   canRetry: (run: ImportRun) => boolean;
-  actions: { stop: () => void; retry: () => void; open: (row: ReturnType<typeof importRunFacts>) => void };
+  actions: {
+    stop: () => void;
+    retry: () => void;
+    resumeCheck: () => void;
+    open: (row: ReturnType<typeof importRunFacts>) => void;
+  };
   now: () => number;
 };
 
@@ -99,8 +104,7 @@ const theApp = (): ImportRunIO => ({
   run: importPipeline.snapshot,
   subscribe: importPipeline.subscribe,
   owner: () => currentArchive()?.owner ?? null,
-  // Android has no check of how videos end.
-  phases: (workPhases as readonly string[]).filter((phase) => Platform.OS === 'ios' || phase !== 'checking'),
+  phases: importPipeline.phases,
   files: filesOf,
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,
@@ -118,6 +122,7 @@ const theApp = (): ImportRunIO => ({
   actions: {
     stop: importPipeline.stop,
     retry: () => void importPipeline.resume(),
+    resumeCheck: () => void endingScan.start('import'),
     open: ({ state }) => void openImported(importStep(state)),
   },
   now: Date.now,
@@ -153,6 +158,9 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
     }
     if (!facts.canStop) {
       return { clear, open };
+    }
+    if (state.is === 'paused' && state.by === 'user') {
+      return { resume: actions.resumeCheck, stop: actions.stop, open };
     }
     // Copies that wait for the app come again by themselves.
     return state.is === 'waiting' && state.reason !== 'app-open'

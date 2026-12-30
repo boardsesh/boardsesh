@@ -125,7 +125,7 @@ const waitFor60 = () => {
 
 it('only says that a run waits, and copies nothing before the dialog is answered', async () => {
   let decide: (answer: string) => void = () => {};
-  phone.askLink.mockImplementationOnce(
+  phone.choose.mockImplementationOnce(
     () =>
       new Promise<string>((resolve) => {
         decide = resolve;
@@ -135,7 +135,7 @@ it('only says that a run waits, and copies nothing before the dialog is answered
   expect(screen.getByText('bulk.arriving.asks 60')).toBeTruthy();
   expect(has('linking.copy')).toBe(false);
   press('bulk.arriving.answer');
-  expect(phone.askLink).toHaveBeenCalledWith({ about: 'many', count: 60, bytes: null });
+  expect(phone.choose).toHaveBeenCalledWith(expect.objectContaining({ title: 'wizard.ask.roomTitle 60' }));
   await act(async () => {});
   expect(phone.answer).not.toHaveBeenCalled();
   await act(async () => decide('copy'));
@@ -151,8 +151,8 @@ it('leaves them out when the dialog is cancelled', async () => {
 it.each([
   [true, 'use-data'],
   [false, 'wait'],
-])('uses mobile data only after a yes in the dialog: %s', async (isYes, answer) => {
-  phone.askData.mockResolvedValueOnce(isYes);
+])('uses mobile data only after a yes in the dialog: %s', async (_isYes, answer) => {
+  phone.choose.mockResolvedValueOnce(answer);
   mount();
   show(asking({ about: 'mobile-data', count: 2 }));
   expect(phone.answer).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ it('asks for Photos access without offering a copy', async () => {
 
 it('drops an answer to a run that another one replaced', async () => {
   let decide: (answer: string) => void = () => {};
-  phone.askLink.mockImplementationOnce(
+  phone.choose.mockImplementationOnce(
     () =>
       new Promise<string>((resolve) => {
         decide = resolve;
