@@ -5,7 +5,7 @@ import { notifyArchive } from './changes';
 import type { LinkedSource } from './link-version';
 import { isUnseenSend } from './filed-by';
 import { playableAttempts } from './playable-attempts';
-import { matchesPost, postLinks, type PostLink, type PublishedOn } from './post-links';
+import { matchesPost, postedAttempt, postLinks, type PostLink, type PublishedOn } from './post-links';
 import type { Attempt, AttemptEdit, AttemptProject, ProjectKey } from './types';
 import { currentArchive } from './use-archive';
 
@@ -56,13 +56,9 @@ export async function markPublished(
   postId: string,
   log: PublishedOn | null,
 ): Promise<void> {
-  if (attempt.link && !attempt.libraryItem) {
-    return;
-  }
-  const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version);
-  // One that needed a check only goes up from the page that asks for it. A post that moves is no answer.
-  const isSendSeen = attempt.checkFinishBeforePost && !attempt.postId;
-  const link: PostLink = { owner: archive.owner, postId, log, source, ...(isSendSeen && { isSendSeen }) };
+  // Without the address of a linked video there is no source, and the link goes by its id: it is on the climb.
+  const { id: _id, ...known } = postedAttempt(attempt);
+  const link: PostLink = { owner: archive.owner, postId, log, ...known };
   postLinks.keep(attempt.id, link);
   try {
     await write(archive, attempt, link);

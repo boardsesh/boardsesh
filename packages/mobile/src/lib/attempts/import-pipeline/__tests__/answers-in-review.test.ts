@@ -36,37 +36,6 @@ async function threeToLookAt() {
   return world;
 }
 
-it('counts down with every video that is filed, and is ready after the last', async () => {
-  const world = await threeToLookAt();
-  const phases = new Set<string | undefined>();
-  world.pipeline.subscribe(() => phases.add(world.run()?.phase));
-  const [first, ...others] = landedOf(world);
-  await file(world, [first]);
-  await changed(world);
-  expect([...world.run()!.match!.needLook]).toEqual(others);
-  expect(world.run()?.phase).toBe('needs-look');
-  await file(world, others);
-  await changed(world);
-  expect(world.run()?.match?.needLook.size).toBe(0);
-  // Never at work in between: its row would start over.
-  expect([...phases]).toEqual(['needs-look', 'ready']);
-  expect(world.storedRuns()).toMatchObject([{ phase: 'ready' }]);
-});
-
-it('counts down a run for one climb too', async () => {
-  const world = await aPhone();
-  await world.pipeline.start(linking(['one', 'two']), { preset: { climb: project } });
-  await settle();
-  expect(world.run()?.phase).toBe('needs-look');
-  const [first, second] = landedOf(world);
-  await file(world, [first]);
-  await changed(world);
-  expect([...world.run()!.match!.needLook]).toEqual([second]);
-  await file(world, [second]);
-  await changed(world);
-  expect(world.run()?.phase).toBe('ready');
-});
-
 it('counts down while it waits for an answer about the import itself, and goes on waiting', async () => {
   const world = await aPhone();
   // So many copies are only made after a yes.
@@ -82,26 +51,6 @@ it('counts down while it waits for an answer about the import itself, and goes o
   await changed(world);
   expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'answer' });
   expect(world.run()?.match?.needLook.size).toBe(0);
-});
-
-it('sees what was filed while a picker was open that they backed out of', async () => {
-  const world = await threeToLookAt();
-  await changed(world);
-  const waiting = landedOf(world);
-  let close = () => {};
-  const closed = new Promise<void>((resolve) => {
-    close = resolve;
-  });
-  const starting = world.pipeline.start(async () => {
-    await closed;
-    return null;
-  });
-  await file(world, waiting);
-  await changed(world);
-  close();
-  await starting;
-  await settle();
-  expect(world.run()?.phase).toBe('ready');
 });
 
 it('has the answers so far, also after a restart', async () => {

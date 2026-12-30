@@ -118,7 +118,9 @@ function Working({ archive, run, task, notice, question }: WorkingProps) {
     <WorkingView
       notice={notice ? t('wizard.working.running') : holdUp}
       onStop={hasFailed ? null : noop}
-      onRetry={hasFailed && task?.canRetry ? noop : null}
+      next={
+        hasFailed && task?.canRetry ? { label: t('wizard.pick.again'), onPress: noop, testID: 'import-retry' } : null
+      }
       onClose={noop}
     >
       <TaskPageView

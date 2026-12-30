@@ -13,6 +13,7 @@ import { copyCauses, runPhases, videoStates, type ClimbPreset, type ImportRun, t
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
 export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'> & {
   pass: CheckPass;
+  hasStoppedCheck: boolean;
 };
 type RunRow = {
   id: string;
@@ -22,6 +23,7 @@ type RunRow = {
   sessionId: string | null;
   preset: string | null;
   pass: string | null;
+  hasStoppedCheck: number;
 };
 type VideoRow = {
   clip: string | null;
@@ -42,10 +44,10 @@ function readPreset(words: string | null): ClimbPreset | null {
     return null;
   }
   const { climb, outcome } = JSON.parse(words) as Partial<ClimbPreset>;
-  if (outcome && outcome !== 'send' && outcome !== 'try') {
+  if (outcome !== undefined && outcome !== 'send' && outcome !== 'try') {
     throw new Error('Invalid preset');
   }
-  return { climb: readProject(climb), outcome: outcome ?? null };
+  return { climb: readProject(climb), ...(outcome && { outcome }) };
 }
 
 const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: RunVideo) => [
@@ -133,10 +135,22 @@ export class RunJournal {
     });
   }
 
-  doubt(runId: string, ids: readonly string[]) {
+  checkStopped(runId: string, hasStopped: boolean) {
     return this.write(async (db) => {
       await db.runAsync(
-        'UPDATE import_filings SET isDoubted=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))',
+        hasStopped
+          ? 'INSERT OR IGNORE INTO import_run_stopped_checks(run) SELECT id FROM import_runs WHERE id=?'
+          : 'DELETE FROM import_run_stopped_checks WHERE run=?',
+        [runId],
+      );
+    });
+  }
+
+  /** What a check said about videos that were filed before it read them. `isChecked`: it is done with them. */
+  mark(runId: string, column: 'isDoubted' | 'isChecked', ids: readonly string[]) {
+    return this.write(async (db) => {
+      await db.runAsync(
+        `UPDATE import_filings SET ${column}=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))`,
         [runId, JSON.stringify(ids)],
       );
     });
@@ -164,7 +178,8 @@ export class RunJournal {
       return await archive.run(async () => {
         const row = await db.getFirstAsync<RunRow>(
           `SELECT id,startedAt,phase,picked,sessionId,preset,
-             (SELECT pass FROM import_run_pass WHERE run=import_runs.id) AS pass
+             (SELECT pass FROM import_run_pass WHERE run=import_runs.id) AS pass,
+             EXISTS(SELECT 1 FROM import_run_stopped_checks WHERE run=import_runs.id) AS hasStoppedCheck
            FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1`,
           [login],
         );
@@ -185,6 +200,7 @@ export class RunJournal {
           sessionId,
           preset: readPreset(row.preset),
           pass: row.pass === null ? newPass : readPass(row.pass),
+          hasStoppedCheck: row.hasStoppedCheck === 1,
           videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({
             clipId: clip,
             assetId: asset,

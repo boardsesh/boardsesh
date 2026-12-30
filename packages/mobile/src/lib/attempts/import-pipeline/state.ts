@@ -54,7 +54,7 @@ export type RunVideo = {
   problem: ImportProblem | null;
   /** Why it gets a copy instead of a link. Null for a link, and when they chose copies. */
   cause: CopyCause | null;
-  /** Who decided on its climb and label. Null until somebody did, and after Undo. */
+  /** Who decided on its climb and label, or to leave it out. Null until somebody did, and after Undo. */
   provenance: Provenance | null;
 };
 
@@ -74,7 +74,7 @@ export type PipelineAnswer =
  * Every video goes on this climb, so nothing is matched. Without `outcome` only the climb is written, and each video
  * still asks Attempt or Send: a result counts as the climber's own word, and nobody said one.
  */
-export type ClimbPreset = { climb: AttemptProject; outcome?: 'send' | 'try' | null };
+export type ClimbPreset = { climb: AttemptProject; outcome?: 'send' | 'try' };
 
 export type RunMatch = MatchResult & {
   /** All of the logbook was read, the server's part too. Without it nothing is `sure`, and the matches are only good to show. */
@@ -105,10 +105,10 @@ export type ImportCheck = {
    * - `cooling`: the phone is too hot. It tries again by itself.
    * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
    * - `paused`: the climber paused it in the list of tasks, and goes on there.
-   * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
+   * - `low-power`: Low Power Mode is on. The run ends without the check, and its videos are read once that is off.
    */
   hold: 'away' | 'cooling' | 'busy' | 'paused' | 'low-power' | null;
-  /** By their ids in the library. Without those that the climber answered. */
+  /** By their ids in the library. Also those that were filed without a tap. Without those that the climber answered. */
   videos: ReadonlyMap<string, VideoCheck>;
   /** What it found, next to what the logbook says. */
   hints: ReadonlyMap<string, Ending>;
@@ -189,14 +189,6 @@ export const noProgress: ImportRun['progress'] = {
 
 export const idsOf = (videos: readonly RunVideo[], state: RunVideoState): string[] =>
   videos.flatMap((video) => (video.state === state && video.clipId !== null ? [video.clipId] : []));
-/**
- * What a run finds a climb for. They picked a repeat for a preset's climb too. One that is filed already is not in
- * review, and stays as it is.
- */
-export const idsToSort = ({ videos, preset }: Pick<ImportRun, 'videos' | 'preset'>) => [
-  ...idsOf(videos, 'landed'),
-  ...(preset ? idsOf(videos, 'repeat') : []),
-];
 export const countOf = (videos: readonly RunVideo[], ...states: RunVideoState[]) =>
   videos.filter(({ state }) => states.includes(state)).length;
 
@@ -213,7 +205,7 @@ export function copiesIn(videos: readonly RunVideo[]): ForcedCopies {
 export const needsAccess = ({ state, cause }: RunVideo) => state === 'left-out' && cause === 'access';
 
 /** Where a run stands once nothing works on it. */
-export function endOf({ videos, questions, match, filing }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
+export function endOf({ phase, videos, questions, match, filing }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
   if (match && !match.isLogbookKnown) {
     return { phase: 'waiting', waitingFor: 'logbook' };
   }
@@ -227,5 +219,7 @@ export function endOf({ videos, questions, match, filing }: ImportRun): Pick<Imp
     return { phase: 'failed', waitingFor: null };
   }
   const isShort = countOf(videos, 'landed', 'repeat') < videos.length;
-  return { phase: isShort || filing.needsLook ? 'needs-look' : 'ready', waitingFor: null };
+  // A run that was done stays done when a video that it filed is doubted later: `filing` and the video say so.
+  const needsLook = phase === 'ready' ? match?.needLook.size : filing.needsLook;
+  return { phase: isShort || needsLook ? 'needs-look' : 'ready', waitingFor: null };
 }

@@ -3,7 +3,9 @@ import type { ClipRow } from '../catalog';
 import type { CheckText } from '../check-questions/types';
 import { isClimbers, readFiledBy, weakest, type FiledBy } from '../filed-by';
 import { putBack, putBackRefusal, readReviewRecord, type PutBackRefusal, type ReviewRecord } from '../put-back';
-import { fileReview, lookAtTrimmed, type ReviewClip, type ReviewSave } from '../review';
+import { linkOf } from '../catalog';
+import { matchesTrimSource } from '../review-sources';
+import { clipsThatLeft, fileReview, lookAtTrimmed, type ReviewClip, type ReviewRow, type ReviewSave } from '../review';
 import { readClip, readProject, type Attempt, type AttemptProject } from '../types';
 import { loginOf } from './login-mark';
 
@@ -11,7 +13,7 @@ import { loginOf } from './login-mark';
 export const undoableMs = 7 * 24 * 60 * 60_000;
 
 /** What a run did with one of its videos. `isDoubted`: a reading of how it ends came in later, and speaks against the label. */
-export type Filing = { by: FiledBy; isUndone: boolean; isDoubted: boolean };
+export type Filing = { by: FiledBy; isUndone: boolean; isDoubted: boolean; isChecked: boolean };
 export type Filings = ReadonlyMap<string, Filing>;
 
 export type FiledVideo = {
@@ -97,7 +99,9 @@ export async function fileVideo(
         run,
         loginOf(archive),
       ]);
-      if (!before || !stored || !isAsJudged(before, clip)) {
+      // An edit in Photos can keep the length, and then only the source tells. Without a revision nothing was read of it.
+      const isSameVideo = clip.sourceRevision === undefined || (await matchesTrimSource(db, id, clip.sourceRevision));
+      if (!before || !stored || !isAsJudged(before, clip) || !isSameVideo) {
         throw new Error('Changed since');
       }
       await fileReview(archive, id, { ...save, filedBy: by });
@@ -120,15 +124,44 @@ export async function fileVideo(
 export async function readFilings(archive: Archive, run: string): Promise<Filings> {
   const rows = await archive.run(() =>
     archive.catalog.db.getAllAsync<
-      Pick<FiledRow, 'id' | 'climb' | 'label' | 'isDoubted'> & { undoneAt: number | null }
-    >('SELECT id,climb,label,undoneAt,isDoubted FROM import_filings WHERE run=?', [run]),
+      Pick<FiledRow, 'id' | 'climb' | 'label' | 'isDoubted'> & { undoneAt: number | null; isChecked: number }
+    >('SELECT id,climb,label,undoneAt,isDoubted,isChecked FROM import_filings WHERE run=?', [run]),
   );
   return new Map(
-    rows.flatMap(({ id, climb, label, undoneAt, isDoubted }) => {
+    rows.flatMap(({ id, climb, label, undoneAt, ...filed }) => {
       const by = readFiledBy({ climb, label });
-      return by ? [[id, { by, isUndone: undoneAt !== null, isDoubted: !!isDoubted }] as const] : [];
+      const [isDoubted, isChecked] = [!!filed.isDoubted, !!filed.isChecked];
+      return by ? [[id, { by, isUndone: undoneAt !== null, isDoubted, isChecked }] as const] : [];
     }),
   );
+}
+
+/** A video that was filed without the climber's word, with the label it got. */
+export type LabelledClip = { clip: ReviewClip; outcome: Attempt['outcome'] };
+
+/**
+ * What the run filed by itself and nobody changed since, as it was in review and with the link of now: the check of how
+ * videos end can still read these. A video that is not on this phone any more is not one of them.
+ */
+export async function filedClips(archive: Archive, run: string): Promise<LabelledClip[]> {
+  const { db } = archive.catalog;
+  return archive.run(async () => {
+    const rows = await db.getAllAsync<Pick<FiledRow, 'review' | 'payload'> & ReviewRow>(
+      `SELECT filed.review,filed.payload,${linkOf('clips')},(SELECT link FROM sources WHERE id=clips.id) AS libraryLink
+       FROM import_filings AS filed JOIN clips ON clips.id=filed.id AND clips.payload=filed.payload
+       WHERE filed.run=? AND filed.undoneAt IS NULL AND filed.label<>'user' AND clips.state='ready'
+       ORDER BY filed.rowid`,
+      [run],
+    );
+    const clips = clipsThatLeft(
+      db,
+      rows.map(({ review, payload: _payload, ...link }) => {
+        const { copy: _copy, ending: _ending, ...before } = JSON.parse(review) as ReviewRecord;
+        return { ...before, ...link, outcome: null };
+      }),
+    );
+    return clips.map((clip, index) => ({ clip, outcome: readClip(JSON.parse(rows[index].payload)).outcome }));
+  });
 }
 
 /** What was filed without a tap, in the order it was filmed. Not what the climber answered, or deleted since. */

@@ -299,11 +299,12 @@ know is shown as work, with no count.
 `open` gives that step to the review as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
 `step` when the review is open already. The review of today doesn't read it.
 
-The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos ready". It says
-"12 videos are on your climbs" only for a run with `filing`, which is there once the pipeline files sure videos itself.
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your climbs".
+A run that is done stays done. Videos that it filed in Low Power Mode are read later without a row, a card or a message,
+also after a restart, and a row that was cleared doesn't come back.
 
 A row that needs a look counts down as they file those videos in the review, and is done after the last one
-(`need-look-watch.ts`). Ready never counts a repeat, which was here before.
+(`catchUp` in `auto-file.ts`, with `need-look-watch.ts`). Ready never counts a repeat, which was here before.
 
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
 number only, so one video ready has keys of its own (`oneReady…`).
@@ -616,6 +617,52 @@ the camera, the rest timer and Bluetooth have tags of their own, and the policy 
 A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
 Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
 only where they have to press Resume.
+
+## Analytics
+
+One event, `Long Task Ended`, says how a task ended: whether tasks finish, and whether going on in the background
+works. The builder is in `@boardsesh/analytics` (`long-task-events.ts`), the rule in `ended-task-event.ts` and the
+subscription in `count-ended-tasks.ts`, mounted by `LongTasksRuntime`. It goes through `track`, so it follows
+[analytics consent](../analytics/analytics-consent.md). With `long-tasks` off nothing listens and nothing is sent.
+`Offline Board Download Completed` is still the measure for board downloads: a `board-download` task sends this event
+too, but only for a row that was seen at work.
+
+**Once per run.** An event is sent when a task that was seen at work becomes done, failed or stopped. Nothing is sent
+for a row restored from disk, a row told again after the account changed, a failed row whose reason changes, or a row
+that is cleared. A retry keeps its id and sends one more event when it ends again. A task that is removed while at work
+sends nothing, so the events don't count runs that were abandoned that way. That includes
+[work that ends with its screen](#work-that-ends-with-its-screen) when they leave the screen first, so for those kinds
+the share that ends `done` reads high. A failure counts whatever `ownsFailure` and `notifyOnDone` say: those are about
+warnings and notices.
+
+| Prop               | Values                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `kind`             | the task's `TaskKind`, such as `video-post` or `data-export`                                        |
+| `outcome`          | `done`, `failed`, `stopped`                                                                         |
+| `duration_s`       | start of the run to its end, as the lower bound of a bucket: 0, 5, 15, 30, 60, 120, 300, 600, 1800, 3600, 10800 |
+| `tier`             | `keeps-going` when anything kept it going at any time while it ran, else `needs-app-open`           |
+| `via`              | only with `keeps-going`, the latest one: `system-card`, `foreground-service`, `system-transfer`, `server` |
+| `was_away`         | `true` when the app was in the background at any time while it ran                                  |
+| `ended_away`       | `true` when the app was in the background as the end was heard of                                   |
+| `paused_by_system` | `true` when the system ever paused it, or it broke off away and waited for the app (`app-open`). Heat and the climber's own pause don't count |
+| `waited`           | `true` when it ever waited for Wi-Fi or signal                                                      |
+| `origin`           | `user`, `automatic`                                                                                 |
+
+Read it with these limits:
+
+- **`ended_away` is what JavaScript heard.** A suspended app learns of an end when it is back in front, and that counts
+  as `false`. So it undercounts work that finished while away.
+- **A run is what this launch saw.** For a task that goes on over a restart, `duration_s` starts where the new launch
+  first knew of it. A server job starts when the app first heard of it, not when the server did.
+- **`via` says what was asked for.** `system-card` includes a card that was asked for and not yet shown. No record says
+  whether a card was held, so there is no prop for that, and none for why something failed.
+
+Questions it answers, each split by `kind` and the `$os` PostHog adds:
+
+- The share of `origin = user` tasks with `ended_away = true` that have `outcome = done`.
+- The share of `was_away = true` tasks that ended `done`, by `tier` and `via`.
+- How often `paused_by_system = true`, and whether those still end `done`.
+- How long tasks take (`duration_s`), and how much longer with `waited = true`.
 
 ## Writing an adapter
 

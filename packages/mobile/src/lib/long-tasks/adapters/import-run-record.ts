@@ -4,7 +4,7 @@ import type { Progress, TaskState, Tier, Words } from '@boardsesh/long-tasks';
 import type { ImportStep } from '../../../components/attempts/open-review';
 import type { ScanRunStatus } from '../../attempts/ending-scan-engine';
 import { importFailure } from '../../attempts/import-failure';
-import { countOf, type ImportRun } from '../../attempts/import-pipeline/state';
+import { countOf, idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { isChecking, runProgress } from './import-run-phases';
 import { leftOverWords, runWords } from './import-run-words';
 import { importFailedWords, importWords } from './video-import-words';
@@ -27,7 +27,10 @@ export type RunSurroundings = {
   progressBefore?: Progress;
 };
 
-function checkingState({ scan, isAway }: RunSurroundings): TaskState {
+function checkingState({ check }: ImportRun, { scan, isAway }: RunSurroundings): TaskState {
+  if (check?.hold === 'paused') {
+    return { is: 'paused', by: 'user' };
+  }
   switch (scan) {
     case 'cooling':
       return { is: 'paused', by: 'heat' };
@@ -61,7 +64,7 @@ function failedReason({ videos }: ImportRun): Words {
 
 function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
   if (isChecking(run)) {
-    return checkingState(around);
+    return checkingState(run, around);
   }
   if (around.goesOnLater) {
     return { is: 'waiting', reason: 'app-open' };
@@ -83,15 +86,12 @@ function stateOf(run: ImportRun, around: RunSurroundings): TaskState {
 }
 
 function titleOf(run: ImportRun, state: TaskState): Words {
-  const { videos, match, questions, picked } = run;
+  const { videos, match, filing, questions, picked } = run;
   // A repeat was here before, so it is never one of those that are ready.
   const landed = countOf(videos, 'landed');
   const isAsking = state.is === 'waiting' && state.reason === 'climber-answer';
   if (state.is === 'done') {
-    if (landed === 0) {
-      return importWords('repeats', countOf(videos, 'repeat'));
-    }
-    return runWords('onClimbs', { count: landed });
+    return landed === 0 ? importWords('repeats', countOf(videos, 'repeat')) : runWords('onClimbs', { count: landed });
   }
   if (state.is === 'failed') {
     const done = landed + countOf(videos, 'repeat');
@@ -100,8 +100,11 @@ function titleOf(run: ImportRun, state: TaskState): Words {
   if (!isAsking) {
     return importWords('title', picked);
   }
-  const needLook = match?.needLook.size ?? 0;
-  const ready = landed - needLook;
+  // Also those that were filed and that the check doubts since.
+  const needLook = filing.needsLook;
+  // One that was here before can wait for the climb that it was picked for. It is not one of those that came in.
+  const waitingRepeats = idsOf(videos, 'repeat').filter((id) => match?.needLook.has(id)).length;
+  const ready = Math.max(0, landed - (needLook - waitingRepeats));
   if (needLook > 0) {
     return leftOverWords(ready, 'needLook', needLook);
   }

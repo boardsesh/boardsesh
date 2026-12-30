@@ -1,5 +1,5 @@
 import type { TaskLook } from '@boardsesh/long-tasks';
-import type { ImportRun, RunVideo } from '../import-pipeline/state';
+import { idsOf, type ImportRun, type RunVideo } from '../import-pipeline/state';
 import { isGoing } from './wizard-step';
 
 export type RunItem = {
@@ -57,3 +57,12 @@ export function gridColumns(count: number, width: number): number {
   const fits = Math.max(3, Math.floor(width / 150));
   return Math.max(1, Math.min(fits, count <= 4 ? 2 : fits, count));
 }
+
+/**
+ * What a run finds a climb for. They picked a repeat for the climb of a preset too. One that is filed already is not in
+ * review, and stays as it is.
+ */
+export const idsToSort = ({ videos, preset }: Pick<ImportRun, 'videos' | 'preset'>) => [
+  ...idsOf(videos, 'landed'),
+  ...(preset ? idsOf(videos, 'repeat') : []),
+];

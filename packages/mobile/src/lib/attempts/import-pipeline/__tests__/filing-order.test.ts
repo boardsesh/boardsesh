@@ -76,6 +76,7 @@ it.each(Array.from({ length: 15 }, (_, part) => 1 + part * 10))(
       all.sends += saved.filter(({ outcome }) => outcome === 'send').length;
     }
   },
+  30_000,
 );
 
 it('had something to file and something to ask about', () => {

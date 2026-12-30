@@ -45,7 +45,12 @@ export type ImportRunIO = {
   isAway: () => boolean;
   /** Something of this run can still be tried again. */
   canRetry: (run: ImportRun) => boolean;
-  actions: { stop: () => void; retry: () => void; open: (row: ReturnType<typeof importRunFacts>) => void };
+  actions: {
+    stop: () => void;
+    retry: () => void;
+    resumeCheck: () => void;
+    open: (row: ReturnType<typeof importRunFacts>) => void;
+  };
   now: () => number;
 };
 
@@ -117,6 +122,7 @@ const theApp = (): ImportRunIO => ({
   actions: {
     stop: importPipeline.stop,
     retry: () => void importPipeline.resume(),
+    resumeCheck: () => void endingScan.start('import'),
     open: ({ state }) => void openImported(importStep(state)),
   },
   now: Date.now,
@@ -140,7 +146,8 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
   const actionsOf = (facts: ReturnType<typeof importRunFacts>, runId: string, isRetryable: boolean): RowActions => {
     const { state } = facts;
     const open = () => actions.open(facts);
-    // The pipeline has nothing to forget: a run that is over does not come back after a restart.
+    // The pipeline has nothing to forget: a run that is over has no row after a restart, and what it still reads of its
+    // videos moves it nowhere (`readOwed`). Only new work brings the row back.
     const clear = () => {
       clearedId = runId;
       row.drop();
@@ -151,6 +158,9 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
     }
     if (!facts.canStop) {
       return { clear, open };
+    }
+    if (state.is === 'paused' && state.by === 'user') {
+      return { resume: actions.resumeCheck, stop: actions.stop, open };
     }
     // Copies that wait for the app come again by themselves.
     return state.is === 'waiting' && state.reason !== 'app-open'

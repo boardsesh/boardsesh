@@ -13,6 +13,7 @@ const app = vi.hoisted(() => ({
   confirm: vi.fn(async (_question: { title: string }) => true),
   post: vi.fn(),
   canPost: true,
+  undated: null as ReadonlySet<string> | null,
   library: new Map<string, object>(),
 }));
 vi.mock('react-i18next', () => {
@@ -39,7 +40,10 @@ vi.mock('../../../providers/dialog-provider', () => ({
 }));
 vi.mock('../../attempts/open-attempts', () => ({ openAllVideos: vi.fn() }));
 vi.mock('../../attempts/use-log-saved', () => ({
-  useLogSaved: () => ({ piles: [], logged: new Set(), waiting: new Set(), log: vi.fn(), sheet: null }),
+  useLogSaved: ({ undated }: { undated: ReadonlySet<string> }) => {
+    app.undated = undated;
+    return { piles: [], logged: new Set(), waiting: new Set(), log: vi.fn(), sheet: null };
+  },
 }));
 vi.mock('../../attempts/use-saved-clips', () => ({
   useSavedClips: (_archive: unknown, ids: string[]) => ids.flatMap((id) => app.library.get(id) ?? []),
@@ -55,13 +59,14 @@ const run = {
   preset: null,
   copies: { room: 2 },
   match: null,
+  filing: { needsLook: 0 },
   videos: ['a', 'b', 'c'].map((clipId) => ({ state: 'landed', clipId })).concat({ state: 'failed', clipId: '' }),
 } as unknown as ImportRun;
 const context = { since: 0 };
 const waiting = [{ id: 'c' }] as never[];
 const settled: string[] = [];
-async function open(from: ImportRun | null = run) {
-  const hook = renderHook(() => useDone({ archive, run: from, waiting, settled, context, isShown: true }));
+async function open(from: ImportRun | null = run, isAboutRun = from !== null) {
+  const hook = renderHook(() => useDone({ archive, run: from, isAboutRun, waiting, settled, context, isShown: true }));
   await act(async () => {});
   return () => hook.result.current;
 }
@@ -93,6 +98,35 @@ it('has nothing filed without an import', async () => {
   const done = await open(null);
   expect(app.read).not.toHaveBeenCalled();
   expect(done()).toMatchObject({ saved: 0, filed: [], missed: 0, takingSpace: 0 });
+});
+
+it('shows an import from before a restart from what is written down', async () => {
+  app.read.mockResolvedValue([{ id: 'a' }, { id: 'b', isDoubted: true }]);
+  const done = await open(null, true);
+  expect(done()).toMatchObject({ isReading: false, saved: 2, toPost: 1, missed: 0, retry: null });
+  expect(done().filed).toHaveLength(2);
+  // Nobody knows which sends the logbook had, so none is offered twice.
+  expect(app.undated).toEqual(new Set(['a', 'b']));
+});
+
+it.each([
+  ['nothing is written down', async () => []],
+  ['it can not be read', () => Promise.reject(new Error('locked'))],
+])('ends on an empty page when %s', async (_, read) => {
+  app.read.mockImplementation(read);
+  expect((await open(null, true))()).toMatchObject({ isReading: false, saved: 0, filed: [] });
+});
+
+it('reads again when the check doubts one that was filed', async () => {
+  const withDoubts = (needsLook: number) => ({ ...run, filing: { needsLook } }) as unknown as ImportRun;
+  const hook = renderHook(
+    ({ now }) => useDone({ archive, run: now, isAboutRun: true, waiting, settled, context, isShown: true }),
+    { initialProps: { now: withDoubts(0) } },
+  );
+  await act(async () => {});
+  app.read.mockResolvedValue([{ id: 'a', isDoubted: true }]);
+  await act(async () => hook.rerender({ now: withDoubts(1) }));
+  expect(hook.result.current.filed).toEqual([{ id: 'a', isDoubted: true }]);
 });
 
 it('says what Undo did in the page, and why a video stays in a dialog', async () => {

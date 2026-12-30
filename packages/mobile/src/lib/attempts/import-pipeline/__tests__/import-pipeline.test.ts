@@ -256,6 +256,12 @@ describe('a climb that is known before', () => {
       { id: first, project: climb, outcome: null },
       { id: second, project: other, outcome: null },
     ]);
+    // Only the first was picked for this climb and waits for a result. It is filed once it has one.
+    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
+    await world.archive.updateReview([first], { outcome: 'send' });
+    await settle();
+    expect(world.saved()).toMatchObject([{ id: first, climbUuid: 'mine', outcome: 'send' }]);
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { needsLook: 0 } });
   });
 
   it('is not for videos that were chosen before the app was ended', async () => {

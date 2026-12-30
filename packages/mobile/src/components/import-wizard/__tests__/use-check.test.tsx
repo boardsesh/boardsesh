@@ -75,11 +75,16 @@ beforeEach(() => {
   });
 });
 
-async function open(videos: ReviewClip[], context: Partial<CheckContext>, run: ImportRun | null = null) {
+async function open(
+  videos: ReviewClip[],
+  context: Partial<CheckContext>,
+  run: ImportRun | null = null,
+  isAboutRun = run !== null,
+) {
   library = videos;
   app.context = { ...contextOf(videos), ...context };
   app.runId = run?.id ?? null;
-  const hook = renderHook(() => useCheck({ archive, run, isAboutRun: run !== null }));
+  const hook = renderHook(() => useCheck({ archive, run, isAboutRun }));
   await waitFor(() => expect(hook.result.current.isLoaded).toBe(true));
   const act1 = async (work: (check: ReturnType<typeof useCheck>) => void, wait = 1000) => {
     clock += wait;
@@ -100,6 +105,11 @@ it('writes the answer, tells the run, and goes on to the next video', async () =
   // The run files it, not this screen.
   expect(finishReview).not.toHaveBeenCalled();
   expect(check()).toMatchObject({ cardCount: 1, position: { index: 2, total: 2 }, settled: [first] });
+});
+
+it('asks about everything that waits when the run of the import is not known any more', async () => {
+  const { check } = await open([onClimb('a', 0), onClimb('b', 5)], {}, null, true);
+  expect(check()).toMatchObject({ cardCount: 2, leftToCheck: 2 });
 });
 
 it('takes the second tap of a double tap for the same answer', async () => {

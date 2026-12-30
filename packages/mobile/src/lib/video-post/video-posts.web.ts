@@ -28,6 +28,7 @@ export const videoPosts: VideoPosts = {
   tryAgain: (id) => id,
   discard() {},
   chooseData() {},
+  linked() {},
   getState: () => state,
   subscribe: () => () => {},
 };

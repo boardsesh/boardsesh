@@ -35,6 +35,12 @@ describe('the screen of an import', () => {
     expect(at({ run: run('copying'), wanted: 'done' })).toBe('working');
   });
 
+  it('stays on the last page of an import from before a restart when Undo brings its run back', () => {
+    expect(at({ wanted: 'done', cards: null, isFromBefore: true })).toBe('done');
+    expect(at({ run: run('matching'), wanted: 'done', isFromBefore: true })).toBe('done');
+    expect(at({ run: run('needs-look'), wanted: 'check', cards: 1, isFromBefore: true })).toBe('check');
+  });
+
   it('asks about videos of earlier imports without a run', () => {
     expect(at({ wanted: 'check', cards: null })).toBe('check');
     expect(at({ wanted: 'check', cards: 4 })).toBe('check');

@@ -12,6 +12,8 @@ const app = vi.hoisted(() => ({
   isTaken: false,
   cards: null as number | null,
   again: vi.fn(),
+  startCheck: vi.fn(),
+  isReading: false,
   detour: null as object | null,
   isAboutRun: vi.fn(),
   awake: vi.fn(),
@@ -49,7 +51,12 @@ vi.mock('../WorkingStep', () => ({
   WorkingStep: ({ notice }: { notice: string | null }) => <p>{['working', notice].filter(Boolean).join(' ')}</p>,
 }));
 vi.mock('../DoneView', () => ({
-  DoneView: ({ onCheck }: { onCheck: () => void }) => <button onClick={onCheck}>done</button>,
+  DoneView: ({ onCheck, notice }: { onCheck: () => void; notice: string | null }) => (
+    <>
+      <button onClick={onCheck}>done</button>
+      <p>{notice}</p>
+    </>
+  ),
 }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
 vi.mock('../../attempts/use-run-questions', () => ({ useRunQuestions: app.questions }));
@@ -57,7 +64,7 @@ vi.mock('../use-import-run', () => ({ useImportRun: () => app.run }));
 vi.mock('../use-wizard-pick', () => ({
   useWizardPick: () => ({ gate: { step: null }, isPicking: app.isPicking, isTaken: app.isTaken, problem: null }),
 }));
-vi.mock('../use-done', () => ({ useDone: () => ({ saved: 0, sheet: null }) }));
+vi.mock('../use-done', () => ({ useDone: () => ({ saved: 0, notice: null, sheet: null, isReading: app.isReading }) }));
 vi.mock('../use-check', () => ({
   useCheck: ({ isAboutRun }: { isAboutRun: boolean }) => {
     app.isAboutRun(isAboutRun);
@@ -71,6 +78,7 @@ vi.mock('../use-check', () => ({
     };
   },
 }));
+vi.mock('../../../lib/attempts/ending-scan-engine', () => ({ endingScan: { start: app.startCheck } }));
 vi.mock('../../../lib/attempts/check-questions/read-videos', () => ({ readVideos: () => [] }));
 
 import { ImportWizard, type ImportWizardProps } from '../ImportWizard';
@@ -84,7 +92,7 @@ const shows = (text: string) => expect(screen.getByText(text)).toBeTruthy();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(app, { run: null, isPicking: false, isTaken: false, cards: null, detour: null });
+  Object.assign(app, { run: null, isPicking: false, isTaken: false, cards: null, detour: null, isReading: false });
 });
 afterEach(cleanup);
 
@@ -104,6 +112,8 @@ it('goes from the videos coming in to the questions to the end', () => {
   shows('done');
   fireEvent.click(screen.getByText('done'));
   expect(app.again).toHaveBeenCalledOnce();
+  // Only a tap like this one lifts a Stop of the check, also one from before a restart.
+  expect(app.startCheck).toHaveBeenCalledWith('import');
   shows('check');
 });
 
@@ -123,6 +133,25 @@ it('opens on the step of a message, also when it is open already', () => {
   Object.assign(app, { run: runOf('needs-look'), cards: 1 });
   act(() => wizard.rerender(ui({ mode: 'resume', step: 'done', asked: 'check' })));
   shows('check');
+});
+
+it('opens the last page of an import from before a restart, and stays there when Undo brings its run back', () => {
+  Object.assign(app, { isReading: true });
+  const last = ui({ mode: 'resume', step: 'done' });
+  const wizard = render(last);
+  shows('check.reading');
+  Object.assign(app, { isReading: false, cards: 0 });
+  wizard.rerender(ui({ mode: 'resume', step: 'done' }));
+  shows('done');
+  Object.assign(app, { run: runOf('matching'), cards: null });
+  wizard.rerender(ui({ mode: 'resume', step: 'done' }));
+  shows('done');
+});
+
+it('says why the check waits in Low Power Mode', () => {
+  Object.assign(app, { run: { ...runOf('ready'), check: { hold: 'low-power' } }, cards: 0 });
+  render(ui({ mode: 'resume', step: 'done' }));
+  shows('wizard.done.lowPower');
 });
 
 it('says that an import was at work already', () => {

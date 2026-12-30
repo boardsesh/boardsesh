@@ -30,7 +30,10 @@ export function withJobs(
     posts: {
       ...queue,
       add: jobs.add,
-      isPosting: jobs.isPosting,
+      // Until its attempt is known to be posted, the queue is who knows.
+      isPosting: (attemptId) =>
+        jobs.isPosting(attemptId) ||
+        queue.getState().posts.some(({ attempt, stage }) => attempt?.id === attemptId && stage.kind !== 'stopping'),
       leftovers: jobs.leftovers,
       resume: jobs.resume,
       giveUp: jobs.giveUp,

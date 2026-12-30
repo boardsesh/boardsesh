@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { endingScan } from '../../lib/attempts/ending-scan-engine';
 import { readVideos } from '../../lib/attempts/check-questions/read-videos';
 import { isGoneCard } from '../../lib/attempts/import-wizard/check-pass';
 import { isGoing, wizardStep } from '../../lib/attempts/import-wizard/wizard-step';
@@ -55,12 +56,14 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   const [isAboutRun, setAboutRun] = useState(
     () => mode === 'add' || intent.step !== undefined || (!hidden && run !== null && isGoing(run)),
   );
+  /** The import was over before the app started, so its run is not known any more. What it filed is. */
+  const [isFromBefore] = useState(() => mode !== 'add' && run === null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(holdWizard, []);
   const check = useCheck({ archive, run, isAboutRun, hidden, session });
   // What they opened over a question stays, also when the run answers that question meanwhile.
   const cards = check.detour ? Math.max(1, check.cardCount ?? 0) : check.cardCount;
-  const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards });
+  const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards, isFromBefore });
   useEffect(() => {
     // Stay on these two, whatever the run does next: a question must not go away under a thumb.
     if ((step === 'check' && check.cardCount) || (step === 'done' && check.cardCount !== null)) {
@@ -77,6 +80,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   const done = useDone({
     archive,
     run: isAboutRun ? run : null,
+    isAboutRun,
     waiting: check.waiting,
     settled: check.settled,
     context: check.context,
@@ -95,15 +99,17 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   );
   const { card } = check;
   const question = card && (isGoneCard(card) ? t('check.gone.question') : textOf(card.question));
+  const savedWords = done.saved ? t('wizard.done.saved', { count: done.saved }) : t('wizard.done.none');
   const spoken = {
     pick: null,
     working: t('attempts.import'),
     check: question ? `${t('check.position', check.position)}, ${question}` : null,
-    done: done.saved ? t('wizard.done.saved', { count: done.saved }) : t('wizard.done.none'),
+    done: done.isReading ? null : savedWords,
   };
   useSpokenPlace(check.detour ? null : spoken[step], focused);
 
   const notice = problem ?? (pick.isTaken ? t('wizard.working.running') : null);
+  const isSavingPower = isAboutRun && run?.check?.hold === 'low-power';
   const autoFiled = isAboutRun ? (run?.filing.autoFiled ?? 0) : 0;
 
   const content = () => {
@@ -133,7 +139,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     if (step === 'working' && run) {
       return <WorkingStep archive={archive} run={run} waiting={check.waiting} notice={notice} onClose={onClose} />;
     }
-    if (step === 'done') {
+    if (step === 'done' && !done.isReading) {
       return (
         <DoneView
           archive={archive}
@@ -148,7 +154,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           takingSpace={done.takingSpace}
           missed={done.missed}
           onRetry={done.retry}
-          notice={check.error ?? done.notice}
+          notice={check.error ?? done.notice ?? (isSavingPower ? t('wizard.done.lowPower') : null)}
           isUndoing={done.isUndoing}
           renderGrade={gradeOf}
           onUndo={done.undo}
@@ -157,6 +163,8 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           onLog={done.log}
           onCheck={() => {
             check.again();
+            // A tap is what lifts a Stop of the check of how they end, also one from before a restart.
+            void endingScan.start('import');
             setWanted('check');
           }}
           onSaveReady={check.saveReady}
@@ -165,7 +173,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
         />
       );
     }
-    return card ? (
+    return card && step === 'check' ? (
       <CheckStep
         archive={archive}
         check={check}

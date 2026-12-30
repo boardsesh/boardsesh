@@ -1,19 +1,28 @@
 import type { CheckContext } from '../check-questions/types';
 import type { FiledLog, ReviewClip } from '../review';
 import { bridgeFor } from './bridge';
+import { filedClips } from './filings';
 import type { Judged } from './judge';
+import { isOnClimb } from './preset-write';
 import type { RunRecord } from './run-record';
-import { idsToSort } from './state';
+import { idsOf } from './state';
 
 /** What was read of the archive last, for whatever has to be worked out again between two reads. */
 export type Basis = { clips: readonly ReviewClip[]; filed: ReadonlyMap<string, FiledLog> };
 
 const nothingDeleted: ReadonlySet<string> = new Set();
 
-/** The videos of the run that wait in review. */
+/**
+ * The videos of the run that wait in review. With a preset also those that were here before and wait for that climb,
+ * because they were picked for it.
+ */
 export function inReview(record: RunRecord, clips: readonly ReviewClip[]) {
-  const landed = new Set(idsToSort(record.now));
-  return clips.filter(({ id }) => landed.has(id) && !record.isFiled(id));
+  const { videos, preset } = record.now;
+  const landed = new Set(idsOf(videos, 'landed'));
+  const repeats = new Set(preset ? idsOf(videos, 'repeat') : []);
+  const isMine = ({ id, project }: ReviewClip) =>
+    landed.has(id) || (preset !== null && repeats.has(id) && isOnClimb(project, preset));
+  return clips.filter((clip) => isMine(clip) && !record.isFiled(clip.id));
 }
 
 /** Null without a judge, or without anything read yet. `found`: what the check of the endings says beside the logbook. */
@@ -43,7 +52,10 @@ export function rejudge(record: RunRecord) {
       progress: { ...record.now.progress, checking: check.count() },
       ...(judged && record.judged(judged, mine)),
     });
-    record.doubtFiled((clip, outcome) => check.speaksAgainst(clip, outcome));
+    record.heardOfFiled({
+      speaksAgainst: (clip, outcome) => check.speaksAgainst(clip, outcome),
+      isDoneWith: (clip) => check.isDoneWith(clip),
+    });
   } else if (judged) {
     record.show(record.judged(judged, mine));
   }
@@ -54,14 +66,16 @@ export async function relook(record: RunRecord, isOurs: () => boolean): Promise<
   const { archive } = record;
   const clips = await archive.reviewClips();
   const filed = await archive.filedOutcomes();
+  const saved = record.check ? await filedClips(archive, record.now.id) : [];
   const settled = await archive.run(() => archive.catalog.byIds(record.filings.doubted()));
   if (!isOurs() || record.isRetired) {
     return false;
   }
   record.basis = { clips, filed };
+  record.filings.lookedUp(saved);
   record.filings.settle(new Set(settled.flatMap(({ id, filedBy }) => (filedBy?.label === 'user' ? [] : [id]))));
   const { match } = judgeNow(record) ?? record.now;
-  record.check?.bring(inReview(record, clips), match?.outcomes, record.filings.inMemory());
+  record.check?.bring(inReview(record, clips), match?.outcomes, record.filings.toCheck());
   rejudge(record);
   return true;
 }

@@ -17,7 +17,6 @@ import {
 import { retryImport, startImport, stopImport } from '../../../attempts/import-job';
 import { canRetry, importJob, onImportComplete, subscribeImport } from '../../../attempts/import-job-state';
 import type { ImportRun } from '../../../attempts/import-pipeline/state';
-import type { ScanRunStatus } from '../../../attempts/ending-scan-engine';
 import { fakePhone, launch } from '../../__tests__/task-fixture';
 
 const phone = vi.hoisted(() => ({
@@ -49,7 +48,7 @@ import { connectImportRun, type ImportRunIO } from '../import-run';
 import { importStep } from '../import-run-record';
 import { jobOfReview, publishRun } from '../run-owned-work';
 import { connectVideoImport, partsInTheAir, progressMark } from '../video-import';
-import { scanOfImport, checkingRun, PHASES, runOf } from './import-run-fixture';
+import { checkingRun, fakeScan, PHASES, runOf } from './import-run-fixture';
 
 type World = Awaited<ReturnType<typeof aPhone>>;
 const OWNER = 'alex';
@@ -59,29 +58,11 @@ const leave = () => {
   leaves = [];
 };
 
-/** The check of how videos end, which a test moves. */
-function fakeScan() {
-  const listeners = new Set<() => void>();
-  let run: { id: string; status: ScanRunStatus } | null = null;
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  return {
-    isOnCard: false,
-    run: () => run && { ...scanOfImport, owner: OWNER, ...run },
-    subscribe,
-    say: (id: string, status: ScanRunStatus) => {
-      run = { id, status };
-      listeners.forEach((listener) => listener());
-    },
-  };
-}
-
 /** Every adapter that could have a row for the same videos, in the order the app connects them. */
 function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
-  const scan = fakeScan();
+  const scan = fakeScan(OWNER);
   const open = vi.fn();
+  const resumeCheck = vi.fn();
   let faked: ImportRun | null = null;
   const fakes = new Set<() => void>();
   const theirs = { owner: OWNER as string | null };
@@ -121,6 +102,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
     actions: {
       stop: world.pipeline.stop,
       retry: () => void world.pipeline.resume(),
+      resumeCheck,
       open: ({ state }) => open(importStep(state)),
     },
     now: Date.now,
@@ -177,6 +159,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
     tasks,
     scan,
     open,
+    resumeCheck,
     queue,
     only,
     names: () => tasks.actionNames(only().id),
@@ -394,6 +377,7 @@ describe('what the row can do', () => {
     await world.archive.updateReview(waiting, { project: tall, outcome: 'try' });
     await world.archive.finishReview(waiting);
     await world.tell('library');
+    await vi.advanceTimersByTimeAsync(300);
     await settle();
     expect(only()).toMatchObject({
       id,
@@ -401,6 +385,16 @@ describe('what the row can do', () => {
       title: { key: 'bulk.run.onClimbs', params: { count: 2 } },
     });
     expect(names()).toBe('clear,open');
+  });
+
+  it('goes on with a check that the climber paused', async () => {
+    const { only, names, act, fake, resumeCheck } = connect(await aPhone());
+    const run = checkingRun(1, 3);
+    fake({ ...run, check: { hold: 'paused', videos: new Map(), hints: new Map(), withdrawn: new Set() } });
+    expect(only().state).toEqual({ is: 'paused', by: 'user' });
+    expect(names()).toBe('stop,resume,open');
+    act().resume?.();
+    expect(resumeCheck).toHaveBeenCalledOnce();
   });
 
   it('waits while its copies need the app to come back', async () => {

@@ -3,7 +3,9 @@ import type { EndingReading } from '../../../../../modules/attempt-storage/src';
 // First, because it mocks what the others load.
 import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
 import { scanRun } from '../../scan-run';
-import { lookAtFile, settle, tick } from './pipeline-phone';
+import type { ReviewClip } from '../../review';
+import { fileVideo } from '../filings';
+import { filmed, linking, lookAtFile, settle, tall, tick } from './pipeline-phone';
 
 // Filing without a tap on an iPhone, where a check of how the videos end can speak against the logbook.
 
@@ -139,17 +141,25 @@ describe('a reading that comes in after it was filed', () => {
     expect(await world.pipeline.filedForYou()).toMatchObject([
       { id, doubt: true, doubtReason: { key: 'bulk.possibleSend' }, refusal: null },
     ]);
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { autoFiled: 1, needsLook: 1 } });
-    // Also after a restart.
-    world.relaunch();
-    await world.pipeline.resume();
-    await settle();
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
-    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: true }]);
+    // The import was done, and stays so.
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1, needsLook: 1 } });
     // Their word settles it.
     await world.archive.update(id, { outcome: 'try' });
     await settle();
     expect(world.run()).toMatchObject({ phase: 'ready', filing: { needsLook: 0 } });
+    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: false, doubtReason: null }]);
+  });
+
+  it('is still doubted after a restart, until they say what it shows', async () => {
+    const { world, id } = await filedThenRead();
+    await reads[0].answer(LIKE_A_SEND);
+    world.relaunch();
+    expect(await world.pipeline.resume()).toBe('nothing');
+    await settle();
+    expect(world.run()).toBeNull();
+    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: true }]);
+    await world.archive.update(id, { outcome: 'try' });
+    await settle();
     expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: false, doubtReason: null }]);
   });
 
@@ -180,4 +190,26 @@ it('brings what was read back with Undo, so nothing is read twice', async () => 
   await settle();
   expect(world.checks()[0]).toBe('checked');
   expect(reads).toEqual([]);
+});
+
+it('is not filed by what was found before it was edited in Photos', async () => {
+  const world = await anIPhone();
+  await world.pipeline.start(linking(['one']));
+  await settle();
+  const file = async (clip: ReviewClip) => {
+    const save = { project: { ...tall, tickUuid: 'tick' }, outcome: 'try' as const };
+    const video = { clip, save, by: { climb: 'log', label: 'log' } as const, loggedAt: filmed };
+    return fileVideo(world.archive, world.run()?.id ?? '', video, () => true);
+  };
+  const [before] = await world.archive.reviewClips();
+  // The same length, so only its source tells.
+  await world.catalog.db.runAsync(
+    "UPDATE sources SET version=json_set(version,'$.edited',json('true'),'$.editedAtMs',1)",
+    [],
+  );
+  await expect(file(before)).rejects.toThrow();
+  expect(world.saved()).toEqual([]);
+  const [now] = await world.archive.reviewClips();
+  expect(now).toEqual({ ...before, sourceRevision: now.sourceRevision, version: now.version });
+  expect(await file(now)).toBe(true);
 });

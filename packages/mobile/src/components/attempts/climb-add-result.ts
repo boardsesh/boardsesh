@@ -11,7 +11,7 @@ export const isSameClimb = (one: AttemptProject, other: AttemptProject) =>
 export type ClimbAddResult = {
   /** Picked videos that did not come in, without the ones they chose to leave out. */
   missed: number;
-  /** This run's new videos that wait on this climb for Attempt or Send. None of them is filed. */
+  /** This run's new videos that wait on this climb for Attempt or Send. */
   added: readonly string[];
   /** Here already, on this climb or waiting for it. */
   repeats: number;

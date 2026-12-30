@@ -12,7 +12,7 @@ import type { Judge, Judged } from './judge';
 import { RunFilings } from './run-filings';
 import type { SendCheck } from './send-check';
 import { RunJournal, type StoredRun } from './journal';
-import { RunPreset, withPresetOn } from './run-preset';
+import { PresetOnLanding } from './preset-write';
 import {
   copiesIn,
   countOf,
@@ -79,7 +79,9 @@ export class RunRecord {
   private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
-  private readonly preset: RunPreset;
+  private readonly presets: PresetOnLanding;
+  /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
+  isPassOwed = false;
   /** Null for as long as nothing may be filed: without a logbook that was read in full. */
   judge: Judge | null = null;
   basis: Basis | null = null;
@@ -90,9 +92,11 @@ export class RunRecord {
   /** While it looks for something to file, which it only does once at a time (`auto-file.ts`). */
   filing: Promise<void> | null = null;
   isFilingOwed = false;
+  /** There can be new logs about the videos that need a look, so `catchUp` reads the logbook again when it can. */
+  isLogbookOld = false;
   filings = new RunFilings();
-  /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
-  isPassOwed = false;
+  /** The climber stopped the check of this run. It is written down, so a restart doesn't start it again. */
+  hasStoppedCheck = false;
 
   constructor(
     readonly archive: Archive,
@@ -102,7 +106,7 @@ export class RunRecord {
   ) {
     this.openedFrom = opened;
     this.journal = new RunJournal(archive);
-    this.preset = new RunPreset(archive, (written) => this.markPreset(written));
+    this.presets = new PresetOnLanding(archive, (written) => this.markPreset(written));
     this.run = {
       id,
       startedAt,
@@ -130,20 +134,21 @@ export class RunRecord {
     { videos, canGiveAccess, filings }: { videos: readonly RunVideo[]; canGiveAccess: boolean; filings: Filings },
     onChange: () => void,
   ) {
-    const { pass, ...run } = stored;
+    const { pass, hasStoppedCheck, ...run } = stored;
     const { sessionId, preset } = run;
     const session = sessionId === null ? undefined : { id: sessionId, startedAt: null, endedAt: null };
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
     record.isBegun = true;
     record.run = { ...record.run, ...run, videos, copies: copiesIn(videos) };
     record.pass = pass;
+    record.hasStoppedCheck = hasStoppedCheck;
     record.filings = new RunFilings(filings);
     record.run = { ...record.run, filing: record.countFilings() };
     if (canGiveAccess) {
       record.askForAccess();
     }
     record.write();
-    record.preset.apply(record.run);
+    record.presets.apply(record.run);
     return record;
   }
 
@@ -268,7 +273,7 @@ export class RunRecord {
       this.askForAccess();
     }
     this.write();
-    this.preset.apply(this.run);
+    this.presets.apply(this.run);
     return landed.length + repeats.length;
   }
 
@@ -329,17 +334,19 @@ export class RunRecord {
     const videos = this.run.videos.map((one, at) => (at === place ? { ...one, ...patch } : one));
     this.show({ videos });
     void this.journal.video(this.run.id, place, videos[place]);
-    this.preset.apply(this.run);
+    this.presets.apply(this.run);
   }
 
-  /** Written video by video: a run that was replaced writes nothing. */
+  /** Their climb is the climber's own choice. Written video by video: a run that was replaced writes nothing. */
   markPreset(written: ReadonlySet<string>) {
-    const marked = withPresetOn(this.run.videos, written);
-    if (marked) {
-      const { videos, places } = marked;
-      this.show({ videos });
-      places.forEach((place) => void this.journal.video(this.run.id, place, videos[place]));
+    const isMine = ({ clipId, provenance }: RunVideo) => clipId !== null && written.has(clipId) && !provenance;
+    const places = this.run.videos.flatMap((one, place) => (isMine(one) ? [place] : []));
+    if (!places.length) {
+      return;
     }
+    const videos = this.run.videos.map((one) => (isMine(one) ? { ...one, provenance: 'user' as const } : one));
+    this.show({ videos });
+    places.forEach((place) => void this.journal.video(this.run.id, place, videos[place]));
   }
 
   fail(place: number, problem: ImportProblem) {
@@ -359,13 +366,18 @@ export class RunRecord {
     this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
     this.askForAccess();
-    this.preset.apply(this.run);
+    this.presets.apply(this.run);
   }
 
   /** They answered, skipped or left out something. It is written down, because one that they left out is never filed. */
   setPass(pass: CheckPass) {
     this.pass = pass;
     void this.journal.pass(this.run.id, pass);
+  }
+
+  stoppedCheck(hasStopped: boolean) {
+    this.hasStoppedCheck = hasStopped;
+    void this.journal.checkStopped(this.run.id, hasStopped);
   }
 
   private countFilings(beingRead = this.run.filing.beingRead) {
@@ -391,11 +403,15 @@ export class RunRecord {
     this.setProvenance(video.clip.id);
   }
   /** A later reading speaks against it. It stays filed, with the label it has, and they have to look at it. */
-  doubtFiled(speaksAgainst: Parameters<RunFilings['doubt']>[0]) {
+  heardOfFiled({ speaksAgainst, isDoneWith }: Pick<SendCheck, 'speaksAgainst' | 'isDoneWith'>) {
     const doubted = this.filings.doubt(speaksAgainst);
     if (doubted.length) {
-      void this.journal.doubt(this.run.id, doubted);
+      void this.journal.mark(this.run.id, 'isDoubted', doubted);
       this.show({ filing: this.countFilings() });
+    }
+    const checked = this.filings.checked(isDoneWith);
+    if (checked.length) {
+      void this.journal.mark(this.run.id, 'isChecked', checked);
     }
   }
 

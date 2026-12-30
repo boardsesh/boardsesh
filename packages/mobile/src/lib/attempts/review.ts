@@ -6,7 +6,7 @@ import type { FiledBy } from './filed-by';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
 import { bringAlong, isUndated, sessionItCameFrom } from './review-session';
-import { matchesTrimSource, reviewSources } from './review-sources';
+import { filedSources, matchesTrimSource, reviewSources } from './review-sources';
 import {
   linkedBytes,
   readClip,
@@ -57,7 +57,7 @@ export type ReviewSave = ReviewPatch & {
   /** Left out when the climber saves it. */
   filedBy?: FiledBy;
 };
-type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation' | 'isPutBack'> & {
+export type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation' | 'isPutBack'> & {
   isTurn?: number;
   isPutBack?: number;
   project: string | null;
@@ -198,13 +198,18 @@ export async function reviewClips(db: CatalogDb) {
      FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );
-  const revision = reviewSources(db, rows);
-  return rows.map((row) => {
+  return withRevisions(rows, reviewSources(db, rows));
+}
+
+const withRevisions = (rows: readonly ReviewRow[], revision: (id: string) => number | undefined) =>
+  rows.map((row) => {
     const clip = decode(row);
     const sourceRevision = revision(row.id);
     return sourceRevision ? { ...clip, sourceRevision } : clip;
   });
-}
+
+/** Videos that left review, from what they were there and the link they have now. All that still matter, at once. */
+export const clipsThatLeft = (db: CatalogDb, rows: readonly ReviewRow[]) => withRevisions(rows, filedSources(db, rows));
 
 export async function reviewSummary(db: CatalogDb) {
   return (

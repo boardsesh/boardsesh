@@ -57,6 +57,7 @@ describe('posting approved edits', () => {
       clipMs: 7000,
       isCut: true,
       expectedOwner: 'alice',
+      attempt: { id: 'a' },
       waitForWifi: false,
       edit: expect.objectContaining({ muted: true, trim: { startMs: 0, endMs: 7000 } }),
     });

@@ -79,7 +79,7 @@ describe('a preset after a restart', () => {
     const world = await ended({ preset: { climb: preset.climb } });
     await world.pipeline.resume();
     await settle();
-    expect(world.run()?.preset).toEqual({ climb: preset.climb, outcome: null });
+    expect(world.run()?.preset).toEqual({ climb: preset.climb });
     expect(await world.archive.reviewClips()).toMatchObject([{ project: preset.climb, outcome: null }]);
   });
 

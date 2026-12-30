@@ -66,6 +66,24 @@ describe('filing without a tap', () => {
     expect([world.saved(), world.storedFilings()]).toEqual(before);
   });
 
+  it('files nothing once it was switched off during the import, until it is on again', async () => {
+    const isOn = vi.fn(() => true);
+    const world = await aPhone({ isOn });
+    world.app.ticks = [tick()];
+    world.readTicks.mockImplementationOnce(async () => {
+      isOn.mockReturnValue(false);
+      return [tick()];
+    });
+    await world.pipeline.start(linking(['one']));
+    await settle();
+    expect(world.saved()).toEqual([]);
+    expect(await inReview(world)).toHaveLength(1);
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 0, needsLook: 0 } });
+    isOn.mockReturnValue(true);
+    await world.tell('library');
+    expect(world.saved()).toHaveLength(1);
+  });
+
   it('files the rest after a restart in the middle, without doing one twice', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];

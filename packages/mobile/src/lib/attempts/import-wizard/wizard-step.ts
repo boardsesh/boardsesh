@@ -15,13 +15,18 @@ type Where = {
   wanted: ImportStep | null;
   /** The cards there are to answer. Null while the videos or the logbook are being read. */
   cards: number | null;
+  /**
+   * The last page was opened for an import that was over before the app started, so there was no run. Undo there brings
+   * the run back to match again, and they stay where they tapped.
+   */
+  isFromBefore?: boolean;
 };
 
 /**
  * The one place that says which screen of the import shows. It follows the run by itself, so a run that ends while
  * they look at it goes on to the questions, or straight to Done when there are none.
  */
-export function wizardStep({ run, isPicking, wanted, cards }: Where): WizardStep {
+export function wizardStep({ run, isPicking, wanted, cards, isFromBefore = false }: Where): WizardStep {
   if (isPicking) {
     return 'pick';
   }
@@ -30,7 +35,7 @@ export function wizardStep({ run, isPicking, wanted, cards }: Where): WizardStep
     return 'working';
   }
   // They are done with it. Undo can put videos in line again for a check, and that is no reason to leave this page.
-  if (wanted === 'done' && !(run && isAtWork(run))) {
+  if (wanted === 'done' && (isFromBefore || !(run && isAtWork(run)))) {
     return 'done';
   }
   const isOnItsWay = run !== null && isGoing(run);

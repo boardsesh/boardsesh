@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
-import { countOf, idsToSort, type ImportRun } from '../../lib/attempts/import-pipeline/state';
+import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { copiesMade, savedIds } from '../../lib/attempts/import-wizard/done-rows';
 import {
   readFiled,
@@ -11,6 +11,7 @@ import {
   type RefusalKey,
   type Undone,
 } from '../../lib/attempts/import-wizard/filed-videos';
+import { idsToSort } from '../../lib/attempts/import-wizard/run-items';
 import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
 import { useTaskActions } from '../../lib/long-tasks/hooks';
 import type { CheckContext } from '../../lib/attempts/check-questions/types';
@@ -29,7 +30,10 @@ import { useCanPostSaved } from '../video-post/use-can-post-saved';
 
 type Options = {
   archive: Archive;
+  /** Null for videos of earlier imports, and once the app was closed after everything of an import was done. */
   run: ImportRun | null;
+  /** This is about the last import, whether its run is still known or not. */
+  isAboutRun: boolean;
   waiting: readonly ReviewClip[];
   /** Answered in this visit, also of an earlier import. */
   settled: readonly string[];
@@ -40,6 +44,7 @@ type Options = {
 
 const NO_IDS: readonly string[] = [];
 const NO_CLIPS: readonly Attempt[] = [];
+const NO_FILED: readonly FiledItem[] = [];
 /** On the video of an attempt a missing filming time is a flag. */
 const undatedIn = (clips: readonly Attempt[]) => new Set(clips.filter(({ undated }) => undated).map(({ id }) => id));
 
@@ -77,39 +82,46 @@ export function useAskUndoAll() {
 }
 
 /** What came of an import, and what there is to do with it next. */
-export function useDone({ archive, run, waiting, settled, context, session, isShown }: Options) {
+export function useDone({ archive, run, isAboutRun, waiting, settled, context, session, isShown }: Options) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
   const askUndoAll = useAskUndoAll();
   const refusalWords = useRefusalWords();
   const revision = useArchiveRevision();
-  const [filed, setFiled] = useState<readonly FiledItem[]>([]);
+  const [read, setRead] = useState<readonly FiledItem[] | null>(null);
+  const filed = read ?? NO_FILED;
   const [isUndoing, setUndoing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const isBusy = useRef(false);
-  const hasRun = run !== null;
   const load = useCallback(async () => {
-    const found = hasRun ? await readFiled().catch(() => []) : [];
+    const found = isAboutRun ? await readFiled().catch(() => []) : [];
     if (archive.current()) {
-      setFiled(found);
+      setRead(found);
     }
-  }, [archive, hasRun]);
+  }, [archive, isAboutRun]);
   useEffect(() => {
     if (isShown) {
       void load();
     }
-  }, [isShown, load, revision]);
+    // A doubt that comes later changes what was filed, and nothing else.
+  }, [isShown, load, revision, run?.filing.needsLook]);
 
   // As text, so that a run that only got further doesn't read the library again.
-  const idsText = JSON.stringify(savedIds([...(run ? idsToSort(run) : NO_IDS), ...settled], waiting));
+  // Without its run, what it filed is written down all the same.
+  const ofImport = run ? idsToSort(run) : filed.map(({ id }) => id);
+  const idsText = JSON.stringify(savedIds([...ofImport, ...settled], waiting));
   const ids = useMemo(() => JSON.parse(idsText) as string[], [idsText]);
   const clips = useSavedClips(archive, isShown ? ids : NO_IDS) ?? NO_CLIPS;
   const canPost = useCanPostSaved(archive);
   const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
   const covers = useMemo(() => [...new Map(sends.map((clip) => [sendSlot(clip), clip])).values()], [sends]);
   const book = useMemo(() => ({ sends: run?.match?.sends ?? [], since: context.since }), [run, context.since]);
-  const undated = useMemo(() => undatedIn(clips), [clips]);
+  // Without its run nobody knows which sends the logbook had, so none of those it filed is offered for the logbook.
+  const undated = useMemo(
+    () => new Set([...undatedIn(clips), ...(run ? NO_IDS : filed.map(({ id }) => id))]),
+    [clips, run, filed],
+  );
   const { piles, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
   const unlogged = piles.filter(({ unloggedAt, key }) => unloggedAt !== null && !beingLogged.has(key));
 
@@ -146,6 +158,8 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
   const pictures = useMemo(() => new Map(filedClips.map((clip) => [clip.id, clip])), [filedClips]);
 
   return {
+    /** Only until what the import filed is read. */
+    isReading: isAboutRun && run === null && read === null,
     saved: ids.length,
     filed,
     /** The videos of `filed`, for their picture and time. */

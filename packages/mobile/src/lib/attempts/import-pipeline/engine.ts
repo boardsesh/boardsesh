@@ -4,12 +4,13 @@ import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
-import { catchUp } from './auto-file';
+import { catchUp, readOwed } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
 import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
-import { canKnowMore, finishRun } from './finish-run';
+import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
+import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
 import { writePreset } from './preset-write';
 import { canResume, planResume } from './resume-plan';
@@ -37,7 +38,13 @@ const nothingOpen = () => {};
 /** One import at a time, outside React. It goes on whatever screen the climber is on, as long as the app runs. */
 export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
+  const needLook = createNeedLookWatch(ports);
   let live: RunRecord | null = null;
+  /**
+   * A run that was done when the app ended, while a check reads what it had filed unread. Nobody sees it: its row was
+   * over before the restart.
+   */
+  let behind: RunRecord | null = null;
   let isListening = false;
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
@@ -55,6 +62,7 @@ export function createImportPipeline(ports: PipelinePorts) {
       claimImports(null);
       isClaiming = false;
     }
+    needLook.follow(live);
     tellListeners(listeners);
   };
   const snapshot = (): ImportRun | null => (live?.archive.current() ? live.now : null);
@@ -89,8 +97,16 @@ export function createImportPipeline(ports: PipelinePorts) {
     record.enter('stopped', { questions: [], waitingFor: null, check: null });
   }
 
+  const dropBehind = () => {
+    behind?.retire();
+    behind = null;
+  };
+
   /** Whatever it waited for can be here now. */
   const lookAgain = () => {
+    if (behind && !behind.archive.current()) {
+      dropBehind();
+    }
     if (!live) {
       return;
     }
@@ -139,9 +155,17 @@ export function createImportPipeline(ports: PipelinePorts) {
       live?.forgetTap();
     });
     ports.check?.subscribeLowPower(() => {
-      const { check, phase } = live?.now ?? {};
-      if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
-        void carryOn(live, 'matching');
+      const record = live ?? behind;
+      if (!record?.check || record.now.check?.hold !== 'low-power') {
+        return;
+      }
+      const { phase } = record.now;
+      const isElsewhere = isWorking(phase) || phase === 'stopped';
+      if (!isElsewhere && phase !== 'ready' && record.check.hasLeft()) {
+        void carryOn(record, 'matching');
+      } else if (!isElsewhere) {
+        record.check.powerIsBack();
+        void readOwed(record, ports);
       }
     });
   }
@@ -170,8 +194,6 @@ export function createImportPipeline(ports: PipelinePorts) {
       record.retire();
       if (live === record) {
         put(before?.archive.current() ? before : null);
-        // What was filed or answered while the picker was open.
-        lookAgain();
       }
       if (isResumeOwed && !live) {
         void resume();
@@ -184,6 +206,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         ...endsOf(record),
         onTaken: () => {
           isResumeOwed = false;
+          dropBehind();
           before?.retire();
         },
       });
@@ -209,6 +232,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         putBack();
         throw failure;
       }
+      dropBehind();
       before?.retire();
       record.enter('failed');
       return 'started';
@@ -247,6 +271,13 @@ export function createImportPipeline(ports: PipelinePorts) {
       }
       return 'nothing';
     }
+    const isDone = stored.phase === 'ready';
+    if (
+      isDone &&
+      (behind || !ports.check || stored.preset || stored.hasStoppedCheck || !(await hasUnchecked(archive, stored.id)))
+    ) {
+      return 'nothing';
+    }
     const access = await ports.access().catch(() => null);
     const filings = await readFilings(archive, stored.id);
     if (!archive.current()) {
@@ -257,12 +288,19 @@ export function createImportPipeline(ports: PipelinePorts) {
       isResumeOwed = !live?.now.picked;
       return 'busy';
     }
+    // Only one of them has the check.
+    dropBehind();
     const { reopen } = ports;
     const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
     const from = { videos, canGiveAccess: access !== 'all', filings };
     const record = RunRecord.from(archive, stored, from, onChangeOf(stored.id));
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
+    }
+    if (isDone) {
+      behind = record;
+      void checkFiled(record, ports);
+      return 'nothing';
     }
     put(record);
     const reopened = (places: readonly number[]) => async () => {
@@ -351,6 +389,15 @@ export function createImportPipeline(ports: PipelinePorts) {
         added.forEach(({ id, isRepeat }) => !isRepeat && bringInto(sessionId, id));
       }
       if (live !== record || record.isRetired) {
+        // The run is over, but these came in for its climb all the same.
+        const { preset } = record.now;
+        if (preset) {
+          await writePreset(
+            record.archive,
+            added.map(({ id }) => id),
+            preset,
+          );
+        }
         return;
       }
       record.addLinked(added);

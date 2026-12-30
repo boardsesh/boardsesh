@@ -83,6 +83,11 @@ it('has nothing to note for one that left the library meanwhile, and does not tr
   expect([phone.edits, postLinks.ids()]).toEqual([[], []]);
 });
 
+it('notes the post of a linked video too when its address is not known', async () => {
+  await markPublished(archive, attempt('1', { link: 'here' }), 'post', null);
+  expect(phone.edits).toEqual([['1', { postId: 'post' }]]);
+});
+
 describe('a send that was filed on timing alone', () => {
   const auto = { outcome: 'send', filedBy: { climb: 'log', label: 'auto' } };
 

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 're
 import { useTranslation } from 'react-i18next';
 import { buildQueue, nextQueue, sureVideos } from '../../lib/attempts/check-questions/queue';
 import type { AnswerEvent, CheckCard } from '../../lib/attempts/check-questions/types';
-import { idsToSort, type ImportRun } from '../../lib/attempts/import-pipeline/state';
+import type { ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { additionOf, type AnswerStep } from '../../lib/attempts/import-wizard/answer-queue';
 import {
   askAgain,
@@ -15,6 +15,7 @@ import {
   videosIn,
 } from '../../lib/attempts/import-wizard/check-pass';
 import { answersFor } from '../../lib/attempts/import-wizard/run-answers';
+import { idsToSort } from '../../lib/attempts/import-wizard/run-items';
 import { acceptedReadings } from '../../lib/attempts/review-groups';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { AttemptProject } from '../../lib/attempts/types';
@@ -26,7 +27,7 @@ import { useWaitingClips } from './use-waiting-clips';
 type Options = {
   archive: Archive;
   run: ImportRun | null;
-  /** Only the videos of the run. Otherwise everything that waits. */
+  /** Only the videos of the run. Otherwise, and once the run is no longer known, everything that waits. */
   isAboutRun: boolean;
   hidden?: ReadonlySet<string>;
   session?: ReviewSession;
@@ -61,13 +62,14 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
   // One that was stopped files nothing any more, so what came in is up to this screen.
   const isStopped = run?.phase === 'stopped';
   const filedByRun = useMemo(() => (isStopped ? new Set<string>() : ofRun), [isStopped, ofRun]);
+  const isRunKnown = runId !== null;
   const scope = useMemo(() => {
-    if (isAboutRun) {
+    if (isAboutRun && isRunKnown) {
       return new Set([...ofRun, ...parts]);
     }
     return hidden ? new Set(latest.current.map(({ id }) => id).filter((id) => !hidden.has(id))) : null;
     // `waiting` changes with `latest`.
-  }, [isAboutRun, ofRun, parts, hidden, latest, waiting]);
+  }, [isAboutRun, isRunKnown, ofRun, parts, hidden, latest, waiting]);
   const queue = useMemo(() => buildQueue(waiting ?? [], context, pass), [waiting, context, pass]);
   const cards = useMemo(() => cardsFor(queue, waiting ?? [], scope), [queue, waiting, scope]);
   const card = isLoaded ? cards[0] : undefined;

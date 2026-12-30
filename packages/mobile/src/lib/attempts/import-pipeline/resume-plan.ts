@@ -5,8 +5,9 @@ import type { RunVideo } from './state';
 /** After this long nobody waits for the rest of an import. What came in stays where it is. */
 export const resumableMs = 7 * 24 * 60 * 60_000;
 
+/** One that is `ready` only comes back for the check of what it filed (`hasUnchecked`). */
 export const canResume = ({ phase, startedAt }: StoredRun, now: number) =>
-  phase !== 'ready' && phase !== 'failed' && phase !== 'stopped' && now - startedAt < resumableMs;
+  phase !== 'failed' && phase !== 'stopped' && now - startedAt < resumableMs;
 
 /**
  * What a restart does with each video. The picker's own files went with the app, so one that did not land comes back

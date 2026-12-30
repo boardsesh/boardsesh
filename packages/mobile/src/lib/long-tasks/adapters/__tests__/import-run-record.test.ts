@@ -94,6 +94,12 @@ describe('the check for sends', () => {
     expect(facts(run, { scan, isAway }).state).toEqual(state);
   });
 
+  it('says when the climber paused it, whatever else is in the way', () => {
+    const check = { hold: 'paused', videos: new Map(), hints: new Map(), withdrawn: new Set<string>() } as const;
+    const paused = { ...run, check };
+    expect(facts(paused, { scan: 'set-aside', isAway: true }).state).toEqual({ is: 'paused', by: 'user' });
+  });
+
   it('is still at it while the run waits for the check', () => {
     const waiting = { ...run, phase: 'waiting', waitingFor: 'send-check' } as unknown as ImportRun;
     expect(facts(waiting, { scan: 'cooling' }).state).toEqual({ is: 'paused', by: 'heat' });
@@ -136,6 +142,13 @@ describe('an import that waits', () => {
     const all = facts(runOf({ phase: 'needs-look', videos: landed, match: matched(12) }));
     expect(all.title).toEqual(words('run.needLookAlone', { count: 12 }));
     const short = [...videos(10, 'landed'), ...videos(2, 'failed', { problem: 'offline' })];
+    // One that was here before waits for the climb of this import. It takes nothing from what came in.
+    const before = [
+      ...videos(4, 'landed').map((one) => ({ ...one, clipId: 'new' })),
+      ...videos(1, 'repeat', { clipId: 'clip-0' }),
+    ];
+    const again = facts(runOf({ phase: 'needs-look', videos: before, match: matched(1) }));
+    expect(again.title).toEqual(words('run.readyNeedLook', { ready: 4, count: 1 }));
     const left = facts(runOf({ phase: 'needs-look', videos: short, match: matched(0) }));
     expect(left.title).toEqual(words('run.readyLeftOut', { ready: 10, count: 2 }));
   });
@@ -157,7 +170,13 @@ describe('an import that waits', () => {
 });
 
 describe('an import that is over', () => {
-  it('says that they are on their climbs', () => {
+  it('needs a look for one that it filed and that the check doubts since', () => {
+    const filing = { autoFiled: 12, undone: 0, needsLook: 1, beingRead: 0 };
+    const run = facts(runOf({ phase: 'needs-look', videos: videos(12, 'landed'), match: matched(0), filing }));
+    expect(run.title).toEqual(words('run.readyNeedLook', { ready: 11, count: 1 }));
+  });
+
+  it('says that they are on their climbs, or that they were here before', () => {
     const run = runOf({ phase: 'ready', videos: videos(12, 'landed'), match: matched(0) });
     expect(facts(run)).toMatchObject({
       state: { is: 'done' },
