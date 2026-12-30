@@ -50,6 +50,7 @@ function fakeEngine(first: readonly PostView[] = [], firstOwner: string | null =
     cutWaits: false,
     cutDone: 0,
     isIos: true,
+    goesOnAlone: false,
     isMakingCopy: false,
     ...going,
   };
@@ -198,6 +199,27 @@ describe('what they are posting as a task', () => {
     phone.isMakingCopy = false;
     await say([post('a', { kind: 'paused' })]);
     expect(only()?.state).toEqual({ is: 'paused', by: 'user' });
+  });
+
+  it('keeps going without the card and the app once the phone or the server has all of it', async () => {
+    const alone = { isKeptRunning: false, goesOnAlone: true };
+    const transfer: Tier = { is: 'keeps-going', via: 'system-transfer' };
+    const waits = [post('a', UPLOADING, 5), post('b', { kind: 'waiting-for-wifi' })];
+    expect((await connected(waits, alone)).only()?.tier).toEqual(transfer);
+    expect((await connected(waits, { ...alone, isKeptRunning: true })).only()?.tier).toEqual(transfer);
+    // One that still has to be made ready does need them.
+    expect((await connected([...waits, post('c', { kind: 'preparing' })], alone)).only()?.tier).toEqual(OPEN);
+  });
+
+  it('says it needs the app again after Stop in the task manager', async () => {
+    const { only, phone, say } = await connected([post('a', UPLOADING, 5)], {
+      isKeptRunning: false,
+      goesOnAlone: true,
+    });
+    expect(only()?.tier).toEqual({ is: 'keeps-going', via: 'system-transfer' });
+    phone.goesOnAlone = false;
+    await say([post('a', UPLOADING, 5)]);
+    expect(only()?.tier).toEqual(OPEN);
   });
 
   it('counts videos with a part of the one that goes up, and a part alone for one video', async () => {

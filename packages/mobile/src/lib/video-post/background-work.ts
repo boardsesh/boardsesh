@@ -34,6 +34,11 @@ export type KeepRunningIO = {
     now: () => PostingNow | null;
     subscribe: (listener: () => void) => () => void;
     onDone: (listener: (up: readonly PostView[]) => void) => () => void;
+  };
+  /** The videos that need the app (`card-run.ts`): the card is only about those. */
+  card: {
+    now: () => PostingNow | null;
+    subscribe: (listener: () => void) => () => void;
     /** The upload queue's own posts, for the bytes. */
     uploads: () => readonly Upload[];
   };
@@ -103,7 +108,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   const cardOf = (now: PostingNow) => {
     const fraction = cardFraction(now, io.cut.done());
     const words = io.words(now);
-    const transfer = tally.look(posting.uploads(), now.preparing > 0);
+    const transfer = tally.look(io.card.uploads(), now.preparing > 0);
     const key = `${Math.floor(fraction * 100)}|${words.title}|${words.subtitle}|${transfer.total}|${transfer.sent}`;
     return { card: { fraction, ...words, transfer }, key };
   };
@@ -125,7 +130,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       return;
     }
     saying = null;
-    const now = posting.now();
+    const now = io.card.now();
     if (now !== null && !isStillNow(now)) {
       // More to post came in meanwhile. The same task carries on: from the background no new one could begin.
       phase = 'running';
@@ -197,7 +202,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     if (isStopped) {
       return;
     }
-    const now = posting.now();
+    const now = io.card.now();
     const front = app.isFront();
     wasAway ||= app.isAway();
     if (front && wasAway) {
@@ -205,7 +210,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       isHeldBack = false;
       isAsked = true;
     }
-    followRun(now);
+    followRun(posting.now());
     if (phase === 'starting' || phase === 'ending') {
       return;
     }
@@ -226,6 +231,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
 
   const stops = [
     posting.subscribe(look),
+    io.card.subscribe(look),
     // After the line about the run: it says first whether something failed.
     posting.onDone((up) => {
       if (!endedWithFailure && up.length > 0 && isAway()) {

@@ -21,6 +21,7 @@ const saved: VideoPost = {
   landed: 8_388_608,
   asked: true,
   handedOver: true,
+  isSentNatively: true,
   startedOver: true,
   earlierIds: ['3f2504e0-4f89-41d3-9a0c-0305e82c3300'],
   mobileData: 'allowed',
@@ -119,7 +120,16 @@ describe('parseVideoPosts', () => {
 
   it('reads the rest of a post that lost its progress and choices', () => {
     const lost = { percent: undefined, landed: undefined, asked: undefined, handedOver: undefined, isCut: undefined };
-    expect(parse({ ...saved, ...lost, startedOver: undefined, earlierIds: undefined, mobileData: undefined })).toEqual([
+    expect(
+      parse({
+        ...saved,
+        ...lost,
+        isSentNatively: undefined,
+        startedOver: undefined,
+        earlierIds: undefined,
+        mobileData: undefined,
+      }),
+    ).toEqual([
       {
         ...saved,
         percent: 0,
@@ -127,6 +137,7 @@ describe('parseVideoPosts', () => {
         // Not knowing whether the server was asked means asking it.
         asked: true,
         handedOver: false,
+        isSentNatively: false,
         startedOver: false,
         earlierIds: [],
         mobileData: 'unasked',

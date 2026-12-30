@@ -24,8 +24,10 @@ dependencies {
   // ReactContext and the headless JS task (JsTimers.kt). The version comes from the React Native Gradle plugin.
   implementation 'com.facebook.react:react-android'
 
-  // JVM unit tests for the job's state machine (WorkLedger is plain Kotlin, so no
+  // JVM unit tests for the job's state machine and the uploader (plain Kotlin, so no
   // Robolectric). Run via :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml;
   // `vp` has no Kotlin test runner.
   testImplementation 'junit:junit:4.13.2'
+  // The unit-test android.jar has org.json only as stubs that throw.
+  testImplementation 'org.json:json:20240303'
 }

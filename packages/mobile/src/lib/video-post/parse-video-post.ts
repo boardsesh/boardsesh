@@ -80,6 +80,8 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     // Not sure means yes: then the server is asked, which is always safe.
     asked: saved.asked !== false,
     handedOver: saved.handedOver === true,
+    // One from before the native uploader finishes the way it started.
+    isSentNatively: saved.isSentNatively === true,
     startedOver: saved.startedOver === true,
     earlierIds: Array.isArray(saved.earlierIds) ? saved.earlierIds.filter(isId) : [],
     mobileData: mobileData === 'allowed' || mobileData === 'wait' ? mobileData : 'unasked',

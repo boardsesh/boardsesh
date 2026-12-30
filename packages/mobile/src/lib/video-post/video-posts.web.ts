@@ -10,6 +10,7 @@ const state: ReturnType<PostEngine['getState']> = {
   phone: { online: true, metered: false, front: true, keptRunning: false },
   systemCarriesOn: false,
   sending: { id: null, allHandedOver: false },
+  withNative: new Map(),
   waitingToRetry: new Set(),
   pausedWhileAway: new Set(),
 };

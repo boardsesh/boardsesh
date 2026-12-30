@@ -12,6 +12,10 @@ const posting = vi.hoisted(() => ({
 }));
 vi.mock('../../../background-work/shared-work', () => ({ postingWork: {} }));
 vi.mock('../../../video-post/video-posts', () => ({ videoPosts: { getState: () => ({ posts: [] }) } }));
+vi.mock('../../adapters/video-post', () => ({ postingPhone: () => ({}) }));
+vi.mock('../../../video-post/card-run', () => ({
+  cardRun: { now: () => posting.now, subscribe: () => () => {}, uploads: () => [], views: () => [] },
+}));
 vi.mock('../../../video-post/use-posting-now', () => ({
   postingRun: {
     now: () => posting.now,

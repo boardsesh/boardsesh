@@ -15,6 +15,7 @@ type BackgroundWorkPlugin = {
   INFERENCE_INFO_KEY: string;
   setInferenceEntitlement: (entitlements: Record<string, unknown>, inference: boolean) => Record<string, unknown>;
   JOB_SERVICE: string;
+  UPLOAD_JOB_SERVICE: string;
   ACTION_RECEIVER: string;
   JOB_PERMISSION: string;
   addWorkJob: (manifest: Manifest) => Manifest;
@@ -115,7 +116,7 @@ describe('background work native config', () => {
     ]);
   });
 
-  it('declares the Android job service and its permission once', () => {
+  it('declares the Android job services and their permission once', () => {
     expect(plugin.JOB_SERVICE).toBe('com.boardsesh.backgroundwork.WorkJobService');
     const manifest: Manifest = {
       manifest: {
@@ -138,6 +139,13 @@ describe('background work native config', () => {
           'android:exported': 'false',
         },
       },
+      {
+        $: {
+          'android:name': 'com.boardsesh.backgroundwork.upload.UploadJobService',
+          'android:permission': 'android.permission.BIND_JOB_SERVICE',
+          'android:exported': 'false',
+        },
+      },
     ]);
     expect(twice.manifest.application?.[0]?.receiver).toEqual([
       {
@@ -149,7 +157,7 @@ describe('background work native config', () => {
   // The names above are only words to the plugin. A renamed class would leave a job that never starts.
   it('names classes and identifiers that the native side has', () => {
     const module = new URL('../../../modules/background-work/', import.meta.url);
-    for (const name of [plugin.JOB_SERVICE, plugin.ACTION_RECEIVER]) {
+    for (const name of [plugin.JOB_SERVICE, plugin.UPLOAD_JOB_SERVICE, plugin.ACTION_RECEIVER]) {
       const source = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
       expect(source).toContain(`class ${name.split('.').at(-1)} : `);
     }
