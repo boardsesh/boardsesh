@@ -79,5 +79,5 @@ export const HomeCrewRingsSection = memo(function HomeCrewRingsSection() {
     [viewerId, openLiveSession, noteOpened],
   );
 
-  return <CrewRingsRow rings={rings} isHoldingPlace={hasRoom && isHoldingPlace} onPress={handlePress} />;
+  return <CrewRingsRow rings={rings} isHoldingPlace={hasRoom && found.length === 0} onPress={handlePress} />;
 });

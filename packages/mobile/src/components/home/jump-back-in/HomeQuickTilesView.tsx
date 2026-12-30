@@ -137,12 +137,7 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
   for (const key of QUICK_TILE_KEYS) {
     const slot = slots[key];
     if (slot) {
-      const element =
-        slot === 'tile' ? (
-          build[key]()
-        ) : (
-          <QuickTilePlaceholder isBlank={slot === 'gap'} testID={`home-tile-${slot}-${key}`} />
-        );
+      const element = slot === 'tile' ? build[key]() : <QuickTilePlaceholder testID={`home-tile-placeholder-${key}`} />;
       tiles.push({ key, element });
     }
   }
@@ -152,6 +147,7 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
       tiles={tiles}
       style={styles.bleed}
       testID="home-quick-tiles"
+      fillsLastRow
       rowTestID="home-quick-tiles-row"
       fontScale={fontScale}
     />

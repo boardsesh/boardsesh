@@ -241,6 +241,13 @@ describe('HomeProjectsSection', () => {
     );
   });
 
+  it("shows the climb's own grade when the climber gave none", () => {
+    state.ticks = [tick('a', '2026-11-01T18:00:00Z', 'attempt', { difficulty: null })];
+    state.attempts = [{ climbUuid: 'a', boardType: 'kilter', climbName: 'A', layoutId: 1, consensusDifficulty: 21 }];
+    render(createElement(HomeProjectsSection));
+    expect(screen.getByTestId('home-project-a-subtitle').textContent).toBe('V5 · 1 tries');
+  });
+
   it('does not ask the server when the phone knows every row', () => {
     state.ticks = [tick('a', '2026-11-01T18:00:00Z', 'attempt')];
     state.art = [{ boardType: 'kilter', climbUuid: 'a', frames: 'p1r12', layoutId: 8, compatibleSizeIds: [10] }];

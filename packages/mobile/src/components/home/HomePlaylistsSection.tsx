@@ -19,6 +19,7 @@ import { smartPlaylistByType, smartPlaylistHref, type SmartPlaylistPresentation 
 import { useAuth } from '../../providers/auth-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { HomeSectionFrame } from './HomeSectionFrame';
+import { useHomeListBoard } from './use-home-list-board';
 
 // Climbs to try next, at the climber's level and not sent yet (#7689). Projects
 // get their own shelf (#7691); Climb later has a tile on Discover.
@@ -44,8 +45,14 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
   const { systemColors } = useTheme();
   const { isAuthenticated } = useAuth();
   const { data: token = null, isLoading: tokenLoading } = useAuthToken();
-  // Discover's own query key, so a visit to either warms the other.
-  const countsQuery = useSmartPlaylistCounts({ token, tokenLoading, isAuthenticated });
+  // The lists open on this board too, so each holds what its row says.
+  const { isResolved, board, boardFor } = useHomeListBoard();
+  const countsQuery = useSmartPlaylistCounts({
+    token,
+    tokenLoading,
+    isAuthenticated: isAuthenticated && isResolved,
+    board,
+  });
   const countByType = useMemo(
     () => new Map((countsQuery.data ?? []).map((smartCount) => [smartCount.type, smartCount.count])),
     [countsQuery.data],
@@ -58,9 +65,9 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
       // With its anchor: a Discover tab that has not been opened yet would
       // otherwise hold only this list, and back would leave Discover's main page
       // unreachable (the JS tab bars mount tabs lazily).
-      router.push(smartPlaylistHref(smartType, 'home'), { withAnchor: true });
+      router.push(smartPlaylistHref(smartType, 'home', boardFor(smartType)), { withAnchor: true });
     },
-    [router],
+    [router, boardFor],
   );
   const openAllPlaylists = useCallback(() => {
     hapticLight();
@@ -73,7 +80,8 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
     <HomeSectionFrame title={tFeed('mobile.home.sections.playlists.title')} testID="home-section-playlists">
       <InsetGroupedList>
         {HOME_SMART_PLAYLISTS.map((preset) => {
-          const count = countByType.get(preset.type);
+          // Counted for the board, so it says nothing about a list that opens on another one.
+          const count = board && !boardFor(preset.type) ? undefined : countByType.get(preset.type);
           return (
             <SmartPlaylistRow
               key={preset.type}

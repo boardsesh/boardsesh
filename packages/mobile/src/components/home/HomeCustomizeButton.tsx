@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../Button';
+import { sizeConfig } from '../Button.types';
 import { spacing } from '../../theme/tokens';
 
 /** The small text button under Home's sections, above the feed, that opens the Customize Home sheet. */
@@ -24,10 +25,13 @@ export const HomeCustomizeButton = memo(function HomeCustomizeButton({ onPress }
   );
 });
 
+/** The icon starts at Home's content inset. SwiftUI's text button has no padding of its own; the others have. */
+const BUTTON_INSET = Platform.OS === 'ios' ? 0 : sizeConfig.small.paddingHorizontal;
+
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-start',
-    paddingHorizontal: spacing[2],
+    paddingHorizontal: spacing[4] - BUTTON_INSET,
     paddingBottom: spacing[3],
   },
 });

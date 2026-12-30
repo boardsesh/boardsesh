@@ -2,6 +2,7 @@
 import { createElement, useSyncExternalStore, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GestureResponderEvent } from 'react-native';
 import type { HomeQuickTilesViewProps } from '../HomeQuickTilesView';
 
 const BOARD_CONFIG = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 20] };
@@ -22,6 +23,7 @@ const phone = vi.hoisted(() => ({
   isFocused: true,
   fontScale: 1,
   projectRefs: 0,
+  listBoard: undefined as object | undefined,
 }));
 const taps = vi.hoisted(() => ({ push: vi.fn(), track: vi.fn(), openClimb: vi.fn(), openVideos: vi.fn() }));
 
@@ -69,7 +71,7 @@ vi.mock('../../../../hooks/use-climb-later-saves', () => ({
   useClimbLaterStatus: () => phone.savedStatus,
 }));
 vi.mock('../../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ formatGradeByDifficultyId: () => 'V5' }),
+  useGradeFormat: () => ({ formatGradeByDifficultyId: (difficulty: number) => (difficulty === 24 ? 'V8' : 'V5') }),
 }));
 vi.mock('../../../../lib/attempts/use-archive', () => ({ useArchive: () => phone.archive }));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
@@ -85,12 +87,14 @@ vi.mock('../../use-shown-projects', () => ({
   NO_PROJECTS: [],
   useShownProjects: () => (phone.isProjectsLoading ? undefined : phone.projects),
 }));
+vi.mock('react-native-mmkv', () => ({ createMMKV: () => new Map() }));
+vi.mock('../../use-home-list-board', () => ({ useHomeListBoard: () => ({ boardFor: () => phone.listBoard }) }));
 vi.mock('../../use-project-climbs', () => ({
   projectKey: (boardType: string, climbUuid: string) => `${boardType}:${climbUuid}`,
   useProjectClimbs: (projects: readonly object[]) => {
     phone.projectRefs = projects.length;
     const boardConfig = phone.hasBoard && !phone.isBoardResolving ? BOARD_CONFIG : null;
-    const view = { name: 'Jawbreaker', frames: 'p1', boardConfig, isResolving: phone.isBoardResolving };
+    const view = { name: 'Jawbreaker', difficulty: 24, frames: 'p1', boardConfig, isResolving: phone.isBoardResolving };
     return new Map([['kilter:climb-1', view]]);
   },
 }));
@@ -121,7 +125,8 @@ vi.mock('../../../PressableSurface', () => ({
 
 const { HomeQuickTiles } = await import('../HomeQuickTiles');
 const { HomeQuickTilesView } = await import('../HomeQuickTilesView');
-const { forgetTileDecisions } = await import('../home-quick-tile-slots');
+const { forgetQuickTiles } = await import('../../../../lib/home-quick-tiles-memory');
+const { homeTouchHandlers } = await import('../../home-touch');
 
 const tiles = () => screen.getAllByRole('button').map((tile) => tile.getAttribute('data-testid'));
 const label = (testId: string) => screen.getByTestId(testId).getAttribute('aria-label');
@@ -149,7 +154,8 @@ beforeEach(() => {
   phone.isBoardResolving = false;
   phone.isFocused = true;
   phone.fontScale = 1;
-  forgetTileDecisions();
+  forgetQuickTiles();
+  phone.listBoard = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -170,6 +176,20 @@ describe('Home quick tiles', () => {
     );
     expect(label('home-tile-climb-later')).toBe('climbLater.title, detail.climbCount:7');
     expect(screen.queryByTestId('home-tile-new-beta')).toBeNull();
+  });
+
+  it("has the climb's own grade when the climber gave none", () => {
+    phone.projects = [{ ...PROJECT, latest: { ...PROJECT.latest, difficulty: null } }];
+    render(home());
+    expect(screen.getByText('V8')).toBeTruthy();
+  });
+
+  it('opens At your level on the board of the card', () => {
+    phone.listBoard = { boardUuid: 'board-1', sizeId: 10, angle: 40 };
+    render(home());
+    tap('home-tile-at-level');
+    const params = { type: 'RECOMMENDED_AT_LEVEL', source: 'home', boardUuid: 'board-1', sizeId: 10, angle: 40 };
+    expect(taps.push.mock.calls[0]?.[0]).toMatchObject({ params });
   });
 
   it('opens the top project on its own board', () => {
@@ -280,26 +300,51 @@ describe('where the tiles sit', () => {
     expect(places()).toEqual(ALL);
   });
 
-  it('keeps a blank place for a project that never came, until Home is focused again', () => {
+  it('closes up at once when the project never comes: no hole', () => {
     phone.isProjectsLoading = true;
     render(home());
     phone.isProjectsLoading = false;
     phone.projects = [];
     update();
-    expect(places()).toEqual(['home-tile-gap-topProject', ...ALL.slice(1)]);
-    refocus();
     expect(places()).toEqual(ALL.slice(1));
   });
 
-  it('decides a tile once a launch: a project that turns up later does not push in', () => {
+  it('closes up only once the finger is off Home', () => {
+    render(home());
+    homeTouchHandlers.onTouchStart();
     phone.projects = [];
-    const view = render(home());
-    phone.projects = [PROJECT];
-    refocus();
+    update();
+    expect(places()).toEqual(['home-tile-placeholder-topProject', ...ALL.slice(1)]);
+    act(() => homeTouchHandlers.onTouchEnd({ nativeEvent: { touches: [] } } as unknown as GestureResponderEvent));
     expect(places()).toEqual(ALL.slice(1));
-    view.unmount();
+  });
+
+  it('has no hole and no box from the first frame of a launch when there was no project last time', () => {
+    phone.projects = [];
+    render(home()).unmount();
+    phone.isProjectsLoading = true;
     render(home());
     expect(places()).toEqual(ALL.slice(1));
+    phone.isProjectsLoading = false;
+    update();
+    expect(places()).toEqual(ALL.slice(1));
+  });
+
+  it('lets a project that turns up later wait for the next time Home comes to the front', () => {
+    phone.projects = [];
+    render(home());
+    phone.projects = [PROJECT];
+    update();
+    expect(places()).toEqual(ALL.slice(1));
+    refocus();
+    expect(places()).toEqual(ALL);
+  });
+
+  it('gives a tile alone in the last row the whole row', () => {
+    phone.projects = [];
+    render(home());
+    const rows = screen.getAllByTestId('home-quick-tiles-row');
+    expect(rows.map((row) => row.children.length)).toEqual([2, 1]);
   });
 });
 

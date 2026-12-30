@@ -105,7 +105,14 @@ const stories: StoryModule = {
           fixture="kilter-original-12x12"
           state={{
             kind: 'board',
-            summary: homeBoardSummary({ name: '', boardType: 'kilter', gymName: null, sizeName: '12 x 12', angle: 40 }),
+            summary: homeBoardSummary({
+              name: '',
+              boardType: 'kilter',
+              gymName: null,
+              sizeId: 10,
+              sizeName: null,
+              angle: 40,
+            }),
             session: null,
             climbingHere: 0,
           }}

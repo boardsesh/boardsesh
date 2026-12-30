@@ -64,19 +64,22 @@ export const SessionFeedHeroView = memo(function SessionFeedHeroView({
         {/* Status stays shape-coded (flash glyph vs check) but greyscale, so the
             grade is the only colour on the card. */}
         <View style={styles.statusRow}>
-          <Icon name={statusIcon} size={13} color={systemColors.secondaryLabel} />
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.statusText}>
-            {statusLabel}
-          </Text>
+          {/* Each part stays whole, and the tries go under the status when the two don't fit. */}
+          <View style={styles.statusPart}>
+            <Icon name={statusIcon} size={13} color={systemColors.secondaryLabel} />
+            <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.statusText}>
+              {statusLabel}
+            </Text>
+          </View>
           {attemptLabel ? (
-            <>
+            <View style={styles.statusPart}>
               <Text variant="footnote" color={systemColors.tertiaryLabel}>
                 ·
               </Text>
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
+              <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.attempts}>
                 {attemptLabel}
               </Text>
-            </>
+            </View>
           ) : null}
         </View>
       </View>
@@ -136,7 +139,9 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
   gradeText: { fontWeight: '700' },
   betaEyebrow: { fontWeight: '700', letterSpacing: 0.6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[1] },
+  statusPart: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], maxWidth: '100%' },
+  attempts: { flexShrink: 1 },
   statusText: { fontWeight: '600' },
   divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[2] },
   footer: { marginTop: spacing[2] },

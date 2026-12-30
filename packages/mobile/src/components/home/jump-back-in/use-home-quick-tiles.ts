@@ -7,20 +7,25 @@ import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { track } from '../../../lib/analytics';
 import { useArchive } from '../../../lib/attempts/use-archive';
+import { rememberedQuickTiles, rememberQuickTiles } from '../../../lib/home-quick-tiles-memory';
 import { useScopedRouter as useRouter } from '../../../lib/routing/scoped-navigation';
 import { smartPlaylistHref } from '../../../lib/smart-playlists';
 import { canCompareVideos } from '../../../lib/video-compare/can-compare';
 import { useAuth } from '../../../providers/auth-provider';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { openAllVideos } from '../../attempts/open-attempts';
+import { useHeldByTouch } from '../home-touch';
 import { openProjectClimb } from '../open-project-climb';
+import { useHomeListBoard } from '../use-home-list-board';
 import { useBetaWatched, useProjectNewBeta } from '../use-project-beta';
 import { projectKey, useProjectClimbs } from '../use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from '../use-shown-projects';
 import {
   EMPTY_GRID_MEMORY,
+  knownQuickTiles,
   nextQuickTileGrid,
-  rememberTileDecisions,
+  QUICK_TILE_KEYS,
+  type QuickTileKey,
   type QuickTileState,
 } from './home-quick-tile-slots';
 import type { HomeQuickTilesViewProps } from './HomeQuickTilesView';
@@ -62,6 +67,7 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const view = top ? (climbViews.get(projectKey(top.latest.boardType, top.latest.climbUuid)) ?? null) : null;
   const boardConfig = view?.boardConfig ?? null;
 
+  const atLevelBoard = useHomeListBoard().boardFor('RECOMMENDED_AT_LEVEL');
   const savedCount = useClimbLaterCount();
   const climbLaterStatus = useClimbLaterStatus();
   const archive = useArchive();
@@ -71,13 +77,14 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
     if (!top || !boardConfig) {
       return null;
     }
-    const { difficulty, boardType } = top.latest;
+    const { boardType } = top.latest;
+    const difficulty = top.latest.difficulty ?? view?.difficulty ?? null;
     return {
       name: view?.name ?? t('mobile.home.sections.projects.unknownClimb'),
       grade: difficulty === null ? null : (formatGradeByDifficultyId(difficulty, boardType) ?? null),
       tries: top.tries,
     };
-  }, [top, boardConfig, view?.name, t, formatGradeByDifficultyId]);
+  }, [top, boardConfig, view?.name, view?.difficulty, t, formatGradeByDifficultyId]);
 
   let account: string | null = null;
   if (!authLoading && !userLoading) {
@@ -92,21 +99,29 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
     videosState = 'pending';
   }
   const [memory, setMemory] = useState(EMPTY_GRID_MEMORY);
-  const grid = nextQuickTileGrid(memory, {
-    account,
-    focused: isFocused,
-    states: {
-      topProject: projectState,
-      // Kept while the saves are still being read.
-      climbLater: isAuthenticated && climbLaterStatus !== 'unsupported' ? 'tile' : 'none',
-      atLevel: isAuthenticated ? 'tile' : 'none',
-      yourVideos: videosState,
-    },
-  });
-  if (grid.memory !== memory) {
-    setMemory(grid.memory);
+  const states: Record<QuickTileKey, QuickTileState> = {
+    topProject: projectState,
+    // Kept while the saves are still being read.
+    climbLater: isAuthenticated && climbLaterStatus !== 'unsupported' ? 'tile' : 'none',
+    atLevel: isAuthenticated ? 'tile' : 'none',
+    yourVideos: videosState,
+  };
+  if (account === null) {
+    // Whose tiles they are isn't known, so neither is which there are.
+    QUICK_TILE_KEYS.forEach((key) => (states[key] = 'pending'));
   }
-  useEffect(() => rememberTileDecisions(memory), [memory]);
+  const isClosingUp = QUICK_TILE_KEYS.some((key) => states[key] === 'none' && memory.slots[key]);
+  const isTouched = useHeldByTouch(isClosingUp);
+  const remembered = rememberedQuickTiles(account);
+  const grid = nextQuickTileGrid(memory, { account, focused: isFocused, states, remembered, isTouched });
+  if (grid !== memory) {
+    setMemory(grid);
+  }
+  useEffect(() => {
+    if (account !== null) {
+      rememberQuickTiles(account, knownQuickTiles(states));
+    }
+  });
 
   const newBeta = useProjectNewBeta(grid.slots.topProject === 'tile' ? top : null);
   const rememberBeta = useBetaWatched();
@@ -129,8 +144,8 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   }, [router]);
   const onOpenAtLevel = useCallback(() => {
     tapped('atLevel');
-    router.push(smartPlaylistHref('RECOMMENDED_AT_LEVEL', 'home'), { withAnchor: true });
-  }, [router]);
+    router.push(smartPlaylistHref('RECOMMENDED_AT_LEVEL', 'home', atLevelBoard), { withAnchor: true });
+  }, [router, atLevelBoard]);
   const onOpenVideos = useCallback(() => {
     if (archive?.current()) {
       tapped('yourVideos');

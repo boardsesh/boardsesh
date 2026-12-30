@@ -204,6 +204,20 @@ describe('SessionFeedCard React.memo', () => {
   });
 });
 
+it('writes the board as its maker does', () => {
+  const hardestSend = { boardType: 'kilter', climbName: 'Jolly Roger', status: 'send', attemptCount: 3 };
+  const { container } = render(
+    <SessionFeedCard
+      session={makeSession({ boardTypes: ['kilter'], hardestSend: hardestSend as SessionFeedItem['hardestSend'] })}
+      onOpenComments={onOpenComments}
+      onPress={onPress}
+      onOpenClimb={onOpenClimb}
+    />,
+  );
+  expect(container.textContent).toContain('Kilter');
+  expect(container.textContent).not.toContain('kilter');
+});
+
 it('opens the comments with whose day it is', () => {
   const session = makeSession({ socialEntityType: 'tick', ownerUserId: 'u1' });
   const { container } = render(

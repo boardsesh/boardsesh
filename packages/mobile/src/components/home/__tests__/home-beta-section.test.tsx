@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   },
   offline: { isBlocked: false, reason: null as string | null },
 }));
+const linkGrades = vi.hoisted(() => ({ known: new Map<string, string>() }));
 const openClimb = vi.hoisted(() => vi.fn());
 const posted = vi.hoisted(() => ({
   asked: [] as unknown[][],
@@ -130,6 +131,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     return state.query;
   },
 }));
+vi.mock('../use-link-grades', () => ({ useLinkGrades: () => linkGrades.known }));
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer: openClimb }));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => state.offline }));
@@ -156,6 +158,7 @@ beforeEach(() => {
   state.query = { data: undefined, isPending: false, isError: false, refetch: vi.fn() };
   state.offline = { isBlocked: false, reason: null };
   openClimb.mockClear();
+  linkGrades.known = new Map();
   Object.assign(posted, { asked: [], feed: null, isWaiting: false });
   posted.openVideo.mockClear();
   list.getItemLayout = null;
@@ -202,6 +205,14 @@ describe('HomeBetaSection', () => {
       { kind: 'ref', climbUuid: 'climb-1', boardType: 'kilter', layoutId: 1, angle: 40 },
       expect.anything(),
     );
+  });
+
+  it('has the grade of a linked climb once it is known, on the card and in its label', () => {
+    state.query.data = [VIDEO];
+    linkGrades.known = new Map([['kilter climb-1 40', '6c/V5']]);
+    render(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, enabled: true }));
+    expect(screen.getByText('6c/V5')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /openClimb .*, 6c\/V5/ })).toBeTruthy();
   });
 
   it('loses a link that was reported on its climb, and says there is nothing once that was the only one', () => {

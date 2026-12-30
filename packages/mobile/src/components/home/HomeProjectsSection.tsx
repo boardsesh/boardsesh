@@ -155,8 +155,9 @@ const ProjectRow = memo(function ProjectRow({
 
   const name = view?.name ?? t('mobile.home.sections.projects.unknownClimb');
   // The grade leads, so a long line cuts the tries, never the grade.
+  const difficulty = latest.difficulty ?? view?.difficulty ?? null;
   const subtitle = [
-    latest.difficulty === null ? null : formatGradeByDifficultyId(latest.difficulty, latest.boardType),
+    difficulty === null ? null : formatGradeByDifficultyId(difficulty, latest.boardType),
     t('mobile.home.sections.projects.tries', { count: tries }),
   ]
     .filter((part): part is string => !!part)

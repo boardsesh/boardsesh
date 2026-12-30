@@ -92,21 +92,12 @@ export const QuickTile = memo(function QuickTile({
   );
 });
 
-/**
- * A tile's place with no tile in it, so the ones around it stay where they are:
- * a grey box while the tile is on its way, nothing once it is not coming.
- */
-export const QuickTilePlaceholder = memo(function QuickTilePlaceholder({
-  isBlank,
-  testID,
-}: {
-  isBlank: boolean;
-  testID?: string;
-}) {
+/** A grey box in the place of a tile that is on its way, so the ones around it stay where they are. */
+export const QuickTilePlaceholder = memo(function QuickTilePlaceholder({ testID }: { testID?: string }) {
   const { systemColors } = useTheme();
   const boxStyle = useMemo(
-    () => [styles.tile, isBlank ? null : { backgroundColor: systemColors.secondaryBackground }],
-    [isBlank, systemColors.secondaryBackground],
+    () => [styles.tile, { backgroundColor: systemColors.secondaryBackground }],
+    [systemColors.secondaryBackground],
   );
   return (
     <View
@@ -125,6 +116,8 @@ export type QuickTileGridProps = {
   tiles: readonly QuickTileGridTile[];
   /** Drawn under the grid, inside its own box. */
   footer?: ReactNode;
+  /** One tile alone in the last row is as wide as the grid, so the grid has no hole. */
+  fillsLastRow?: boolean;
   style?: StyleProp<ViewStyle>;
   testID: string;
   rowTestID: string;
@@ -133,7 +126,15 @@ export type QuickTileGridProps = {
 };
 
 /** Rows of quick tiles. It insets itself, so give it the full width of its column. */
-export function QuickTileGrid({ tiles, footer, style, testID, rowTestID, fontScale }: QuickTileGridProps) {
+export function QuickTileGrid({
+  tiles,
+  footer,
+  fillsLastRow = false,
+  style,
+  testID,
+  rowTestID,
+  fontScale,
+}: QuickTileGridProps) {
   const window = useWindowDimensions();
   // The window until the grid has laid out: the same on a phone, and a pane on
   // iPad is only narrower for the one frame before this measures it.
@@ -159,7 +160,7 @@ export function QuickTileGrid({ tiles, footer, style, testID, rowTestID, fontSca
                   {tile.element}
                 </View>
               ))}
-              {row.length < columns ? <View style={styles.cell} /> : null}
+              {row.length < columns && !fillsLastRow ? <View style={styles.cell} /> : null}
             </View>
           ))}
         </View>

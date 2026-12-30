@@ -1,3 +1,4 @@
+import { boardTypeLabel } from '@boardsesh/board-constants';
 import type { BetaLink, BoardName, SessionFeedItem, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import { isBetaVideoUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { Image } from 'expo-image';
@@ -99,7 +100,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   const metaLine = compactJoin([
     formatRelativeTime(session.lastTickAt),
     session.durationMinutes != null && session.durationMinutes > 0 ? formatDuration(session.durationMinutes) : null,
-    primaryBoard,
+    primaryBoard ? boardTypeLabel(primaryBoard) : null,
   ]);
 
   const hardestSend = session.hardestSend ?? null;

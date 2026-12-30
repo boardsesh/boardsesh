@@ -12,7 +12,9 @@ const { board, climbs } = STORY_BOARDS['kilter-homewall-7x10'];
 type Row = BoardWeek['trending']['climbs'][number];
 
 function row(index: number, reason: Partial<Row['reason']>): Row {
-  const climb = climbs[index];
+  const recorded = climbs[index % climbs.length];
+  // The recording has three climbs, so New draws the same ones under uuids of its own.
+  const climb = index < climbs.length ? recorded : { ...recorded, uuid: `${recorded.uuid}-${index}` };
   return {
     climb: { ...climb, boardType: board.boardName, layoutId: board.layoutId } as unknown as Row['climb'],
     reason: {

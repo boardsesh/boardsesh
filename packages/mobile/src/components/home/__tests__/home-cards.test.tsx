@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ButtonProps } from '../../Button.types';
+import type { HomeListBoard } from '../use-home-list-board';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn() }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -14,6 +15,7 @@ const state = vi.hoisted(() => ({
   smartCounts: undefined as Array<{ type: string; count: number }> | undefined,
   countsInput: [] as Array<{ token: string | null; isAuthenticated: boolean }>,
   userId: 'user-1' as string | undefined,
+  listBoard: { isResolved: true, board: undefined, boardFor: () => undefined } as HomeListBoard,
   now: new Date(2026, 9, 28, 12).getTime(),
 }));
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,6 +68,7 @@ vi.mock('@boardsesh/playlists-react', () => ({
     return { data: state.smartCounts };
   },
 }));
+vi.mock('../use-home-list-board', () => ({ useHomeListBoard: () => state.listBoard }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: state.sessionId, undoScope: '' }),
@@ -128,6 +131,7 @@ beforeEach(() => {
   state.backgrounded = false;
   state.smartCounts = undefined;
   state.countsInput = [];
+  state.listBoard = { isResolved: true, board: undefined, boardFor: () => undefined };
   state.userId = 'user-1';
   state.now = new Date(2026, 9, 28, 12).getTime();
   resetEndedWorkoutStoreForTests();
@@ -253,6 +257,36 @@ describe('HomePlaylistsSection', () => {
     expect(screen.queryByTestId('home-playlists-projects')).toBeNull();
     expect(screen.getByText('mobile.home.sections.playlists.title')).toBeTruthy();
     expect(state.countsInput.at(-1)).toEqual({ token: 'token-1', tokenLoading: false, isAuthenticated: true });
+  });
+
+  it('waits for the board on the card, then counts and opens the lists on it', () => {
+    const board = { boardUuid: 'board-1', sizeId: 10, angle: 40 };
+    state.listBoard = { isResolved: false, board: undefined, boardFor: () => undefined };
+    const { unmount } = render(createElement(HomePlaylistsSection));
+    expect(state.countsInput.at(-1)).toMatchObject({ isAuthenticated: false });
+    unmount();
+    state.listBoard = { isResolved: true, board, boardFor: () => board };
+    render(createElement(HomePlaylistsSection));
+    expect(state.countsInput.at(-1)).toMatchObject({ isAuthenticated: true, board });
+    fireEvent.click(screen.getByTestId('home-playlists-fresh'));
+    expect(router.push.mock.calls[0]?.[0]).toMatchObject({ params: { type: 'RECOMMENDED_FRESH', ...board } });
+  });
+
+  it('gives no count for a list that opens on another board', () => {
+    const board = { boardUuid: 'board-1', sizeId: 1, angle: 40 };
+    state.listBoard = {
+      isResolved: true,
+      board,
+      boardFor: (type) => (type === 'RECOMMENDED_FRESH' ? board : undefined),
+    };
+    state.smartCounts = [
+      { type: 'RECOMMENDED_AT_LEVEL', count: 0 },
+      { type: 'RECOMMENDED_FRESH', count: 3 },
+    ];
+    render(createElement(HomePlaylistsSection));
+    const label = (testId: string) => screen.getByTestId(testId).getAttribute('aria-label');
+    expect(label('home-playlists-at-your-level')).toBe('library.smart.atYourLevel.title');
+    expect(label('home-playlists-fresh')).toBe('library.smart.fresh.title, detail.climbCount {"count":3}');
   });
 
   it('adds the counts once they load', () => {

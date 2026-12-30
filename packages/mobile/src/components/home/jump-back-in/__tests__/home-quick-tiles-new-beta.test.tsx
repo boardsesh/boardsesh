@@ -86,6 +86,7 @@ vi.mock('../../../../lib/video-watches/video-watches', () => ({
 }));
 vi.mock('../../../attempts/open-attempts', () => ({ openAllVideos: vi.fn() }));
 vi.mock('../../open-project-climb', () => ({ openProjectClimb: phone.openClimb }));
+vi.mock('../../use-home-list-board', () => ({ useHomeListBoard: () => ({ boardFor: () => undefined }) }));
 vi.mock('../../use-shown-projects', () => ({
   NO_PROJECTS: [],
   useShownProjects: () => phone.projects,
@@ -138,7 +139,7 @@ vi.mock('../../../profile/ProfileGradePill', () => ({ ProfileGradePill: () => nu
 
 const { HomeProjectBetaSection } = await import('../../HomeProjectBetaSection');
 const { HomeQuickTiles } = await import('../HomeQuickTiles');
-const { forgetTileDecisions } = await import('../home-quick-tile-slots');
+const { forgetQuickTiles } = await import('../../../../lib/home-quick-tiles-memory');
 const { forgetProjectBetaSeen } = await import('../../../../lib/project-beta-seen');
 const { answer, project, video } = await import('../../__tests__/project-beta-fixture');
 
@@ -166,7 +167,7 @@ const serverTookLook = (id = 'a') => act(() => phone.sent.forEach((listener) => 
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  forgetTileDecisions();
+  forgetQuickTiles();
   forgetProjectBetaSeen();
   // Also what the server said last time about this climber's videos.
   disk.clear();
