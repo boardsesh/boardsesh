@@ -14,6 +14,7 @@ import { useAuth } from '../../../providers/auth-provider';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { openAllVideos } from '../../attempts/open-attempts';
 import { openProjectClimb } from '../open-project-climb';
+import { useBetaWatched, useProjectNewBeta } from '../use-project-beta';
 import { projectKey, useProjectClimbs } from '../use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from '../use-shown-projects';
 import {
@@ -37,6 +38,9 @@ const tapped = (target: TileTarget) => track(SHARED_EVENTS.HomeSectionTapped, { 
  * (`homeProjectAttempts`) can go to the server: the same entry Back to your
  * projects uses. With that section hidden only the top project is looked up, so
  * the other two never cause the call.
+ *
+ * The project tile's "New beta" mark shares the request of New beta for your
+ * projects, and nothing is asked while there is no project tile.
  */
 export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const router = useRouter();
@@ -104,12 +108,19 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   }
   useEffect(() => rememberTileDecisions(memory), [memory]);
 
+  const newBeta = useProjectNewBeta(grid.slots.topProject === 'tile' ? top : null);
+  const rememberBeta = useBetaWatched();
+
   const onOpenProject = useCallback(() => {
     if (top && boardConfig) {
       tapped('topProject');
+      // So the mark goes when they watch one of its videos. Without a watch history, opening it is all there is.
+      if (newBeta) {
+        rememberBeta(newBeta);
+      }
       openProjectClimb(top, boardConfig, { openPlayDrawer, router });
     }
-  }, [top, boardConfig, openPlayDrawer, router]);
+  }, [top, boardConfig, newBeta, rememberBeta, openPlayDrawer, router]);
   // With its anchor, as every other way Home opens a smart playlist.
   const onOpenClimbLater = useCallback(() => {
     tapped('climbLater');
@@ -131,6 +142,7 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
     frames: view?.frames ?? null,
     boardConfig,
     project,
+    hasNewBeta: newBeta !== null,
     slots: grid.slots,
     climbLaterCount: climbLaterStatus === 'ready' ? savedCount : null,
     onOpenProject,
