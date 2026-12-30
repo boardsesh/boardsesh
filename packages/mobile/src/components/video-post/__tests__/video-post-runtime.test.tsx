@@ -98,6 +98,7 @@ describe('VideoPostRuntime', () => {
       ['userVideos'],
       ['climbVideoFeed'],
       ['climbVideoCounts'],
+      ['crewFeed'],
       ['logExtras'],
     ]);
     view?.unmount();

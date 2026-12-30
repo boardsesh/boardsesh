@@ -1,8 +1,14 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
 import { GET_CREW_FEED } from '@boardsesh/graphql/operations';
 import type { CrewFeedResult } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
+import { renewOldPosters, retryPosters, type CrewFeedPage } from '../../climb-videos/crew-posters';
+import { rowsOfSession } from '../../climb-videos/session-videos';
+import { listening } from '../../video-post/climb-video-requests';
 import { getHttpClient } from '../client';
+import { CREW_FEED_QUERY_KEY } from '../query-keys';
 import { getDeviceTimezone } from '../../device-timezone';
 
 /**
@@ -20,20 +26,37 @@ import { getDeviceTimezone } from '../../device-timezone';
  */
 const TIME_ZONE = getDeviceTimezone();
 
+async function crewFeedPage(cursor: string | null): Promise<CrewFeedPage> {
+  // As for every list with videos: what is on screen hears their likes, their comments and the logs they are on.
+  const hear = listening();
+  const page = await getHttpClient().request<{ crewFeed: CrewFeedResult }>(GET_CREW_FEED, {
+    // groupClimbs opts this build into CrewClimbGroupItem. The server
+    // withholds the member otherwise, because a client without a fragment
+    // for it crashes rather than ignoring it.
+    input: { limit: 20, cursor, timeZone: TIME_ZONE, groupClimbs: true },
+  });
+  hear(
+    page.crewFeed.items.flatMap((item) => (item.__typename === 'CrewSessionItem' ? rowsOfSession(item.session) : [])),
+  );
+  return cursor === null ? { ...page, receivedAt: Date.now() } : page;
+}
+
 export function useCrewFeed(enabled: boolean) {
   const { userId } = useStoredUserId(enabled);
+  const client = useQueryClient();
+  // Home stays mounted behind the other tabs, and the links to its stills run out meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      renewOldPosters(client);
+      retryPosters();
+    }, [client]),
+  );
   return useInfiniteQuery({
     // The zone keys the cache: a climber who crosses one must not keep reading
     // yesterday's grouping.
-    queryKey: ['crewFeed', userId, TIME_ZONE],
+    queryKey: [CREW_FEED_QUERY_KEY, userId, TIME_ZONE],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      getHttpClient().request<{ crewFeed: CrewFeedResult }>(GET_CREW_FEED, {
-        // groupClimbs opts this build into CrewClimbGroupItem. The server
-        // withholds the member otherwise, because a client without a fragment
-        // for it crashes rather than ignoring it.
-        input: { limit: 20, cursor: pageParam, timeZone: TIME_ZONE, groupClimbs: true },
-      }),
+    queryFn: ({ pageParam }) => crewFeedPage(pageParam),
     getNextPageParam: (lastPage) => (lastPage.crewFeed.hasMore ? (lastPage.crewFeed.cursor ?? undefined) : undefined),
     enabled: enabled && !!userId,
   });

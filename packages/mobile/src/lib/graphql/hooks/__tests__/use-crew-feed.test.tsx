@@ -12,6 +12,8 @@ vi.hoisted(() => {
   const resolved = Intl.DateTimeFormat().resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...resolved, timeZone: 'GMT' });
 });
+vi.mock('expo-router', () => ({ useFocusEffect: () => {} }));
+vi.mock('../../../video-post/climb-video-requests', () => ({ listening: () => () => {} }));
 vi.mock('../../client', () => ({ getHttpClient: () => ({ request }) }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => identity }));
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
