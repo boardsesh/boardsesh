@@ -51,6 +51,8 @@ export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, '
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
+  /** `posterUrl` in full size. Only the crew feed asks for it. */
+  largePosterUrl?: string | null;
   /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;
   /** Links to the same send. Only the lists of videos have them, and not those of an older server. */
