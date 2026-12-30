@@ -140,9 +140,6 @@ async function lookOnce(record: RunRecord, ports: PipelinePorts) {
   if (record.isRetired || isWorking(record.now.phase) || !(await relook(record, isOurs))) {
     return;
   }
-  if (!ports.isOn()) {
-    return;
-  }
   const isExtra = !record.toFile().length;
   if (isExtra && !(record.isLogbookOld && !record.now.preset && canReadLogbook(record, ports))) {
     return;
@@ -178,7 +175,7 @@ export async function readOwed(record: RunRecord, ports: PipelinePorts) {
   const { check } = record;
   const { phase } = record.now;
   const isOver = !isWorking(phase) && phase !== 'checking' && phase !== 'stopped' && !record.isRetired;
-  if (!check || !isOver || !ports.isOn() || !check.owes(new Set(record.filings.filedIds()))) {
+  if (!check || !isOver || !check.owes(new Set(record.filings.filedIds()))) {
     return;
   }
   const isOurs = record.shareTurn();

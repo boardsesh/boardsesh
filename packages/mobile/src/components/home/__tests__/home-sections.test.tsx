@@ -17,8 +17,10 @@ vi.mock('../HomeNewBenchmarksSection', () => ({ HomeNewBenchmarksSection: () => 
 vi.mock('../HomePlaylistsSection', () => ({ HomePlaylistsSection: () => null }));
 vi.mock('../HomeProjectsSection', () => ({ HomeProjectsSection: () => null }));
 vi.mock('../HomeSessionSection', () => ({
-  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
-    createElement('p', { 'data-testid': 'session' }, isJumpBackIn ? 'Jump back in' : 'Session'),
+  HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
+}));
+vi.mock('../jump-back-in/JumpBackInSection', () => ({
+  JumpBackInSection: () => createElement('p', { 'data-testid': 'jump-back-in' }),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
 
@@ -46,12 +48,14 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it.each<[string, HomeTopSectionId[], string[]]>([
-  ['hidden', ['rings', 'jumpBackIn', 'week'], ['Jump back in']],
-  ['on', ['rings', 'jumpBackIn', 'week', 'session'], ['Jump back in', 'Session']],
-])('draws Start in Jump back in with Session %s', (_name, sectionIds, titles) => {
-  renderSections(sectionIds);
-  expect(screen.getAllByTestId('session').map((card) => card.textContent)).toEqual(titles);
+it('keeps the board card in its place under the crew rings, with Session on', () => {
+  const { container } = renderSections(['rings', 'jumpBackIn', 'session']);
+  const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
+  expect(drawn).toEqual([
+    ['crew', 'rings'],
+    ['jump-back-in', ''],
+    ['session', ''],
+  ]);
 });
 
 it('keeps the crew rings, and so their requests, away while they are hidden or Home was never opened', () => {

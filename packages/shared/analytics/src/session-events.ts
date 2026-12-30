@@ -36,10 +36,10 @@ export const SESSION_EVENTS = {
   // Tapped { surface, reason, viewerIsMember, participantCount } → Live Session
   // Joined { source } (fired by the join screen, so it only counts joins that
   // started on a live-session card). Start Session Prompt Tapped { surface,
-  // variant } is the empty-state invitation; Home's Session card (#6289) sends
-  // it with surface and variant 'home_session_card'. Since the crew rings
-  // (#9611), 'home_rail' counts followed climbers on a wall, not session cards,
-  // and never sends Start Session Prompt Tapped.
+  // variant } is the empty-state invitation; Home's board card (#9611) sends
+  // it with surface and variant 'home_board_card'. Until then Home's Session
+  // card (#6289) sent 'home_session_card'. Since the crew rings, 'home_rail'
+  // counts followed climbers on a wall, not session cards, and sends no prompt.
   LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
   LiveSessionCardTapped: 'Live Session Card Tapped',
   LiveSessionJoined: 'Live Session Joined',

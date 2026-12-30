@@ -255,7 +255,7 @@ export function createEndingScan() {
   });
 
   /**
-   * For the review only from a tap: Find the sends, Suggest trims, Scan video or Try again, here or in the list of
+   * For the climber only from a tap: Try again or Check more videos, here or in the list of
    * tasks. Or to go on after making room. An import starts its own. `isByItself`: no tap came just before, so the
    * system is not asked for its card. `isOwn`: the import did, so what it filed already can be read quietly.
    */

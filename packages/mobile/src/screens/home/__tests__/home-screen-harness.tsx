@@ -19,6 +19,7 @@ const recorded = vi.hoisted(() => ({
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
+const account = vi.hoisted(() => ({ isAuthenticated: true }));
 const homeBoardState = vi.hoisted(() => ({
   board: null as object | null,
   isResolving: false,
@@ -159,8 +160,10 @@ vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
 }));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
-  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
-    createElement('div', { 'data-testid': isJumpBackIn ? 'section-jumpBackIn' : 'section-session' }),
+  HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
+}));
+vi.mock('../../../components/home/jump-back-in/JumpBackInSection', () => ({
+  JumpBackInSection: () => createElement('div', { 'data-testid': 'section-jumpBackIn' }),
 }));
 vi.mock('../../../components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
@@ -222,7 +225,7 @@ vi.mock('@boardsesh/playlists-react', () => ({ SMART_PLAYLIST_COUNTS_QUERY_KEY: 
 vi.mock('../../../lib/graphql/hooks/use-home-board', () => ({
   useHomeBoard: () => homeBoardState,
 }));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => account }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: 'brand' } }),
 }));
@@ -271,6 +274,7 @@ beforeEach(() => {
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
   focus.hasBeenFocused = true;
+  account.isAuthenticated = true;
   homeBoardState.board = null;
   homeBoardState.isResolving = false;
   recorded.crewFeedEnabled = [];
@@ -291,4 +295,4 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-export { focus, homeBoardState, lastChrome, recorded, refresh, sectionOrder, showWithoutRequests };
+export { account, focus, homeBoardState, lastChrome, recorded, refresh, sectionOrder, showWithoutRequests };

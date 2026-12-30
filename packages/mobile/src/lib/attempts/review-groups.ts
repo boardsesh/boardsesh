@@ -467,32 +467,3 @@ export function reconcileEndings(
   }
   return { hints, defaults };
 }
-
-/** What one tap on the label gives. Usually an attempt, and a send where that is more likely. */
-export function tappedOutcome({ clip, outcome, hint }: ReadClip, { project, clips }: ReviewGroup): Attempt['outcome'] {
-  if (outcome) {
-    return outcome === 'try' ? 'send' : 'try';
-  }
-  // The last video of a climb is where a send would be, unless the pile has one.
-  const isLast = clips.at(-1)?.clip.id === clip.id;
-  const mayBeSend = !!project && isLast && !clips.some((other) => other.outcome === 'send');
-  return hint === 'send' || mayBeSend ? 'send' : 'try';
-}
-
-/** Try likely sends first, wrapping around once without bringing back skipped videos. */
-export function nextReviewClip(
-  ordered: readonly ReadClip[],
-  id: string,
-  skipped: ReadonlySet<string>,
-  hints?: ReadonlyMap<string, { priority: EndingPriority }>,
-) {
-  const here = ordered.findIndex(({ clip }) => clip.id === id);
-  const rest = [...ordered.slice(here + 1), ...ordered.slice(0, here)].filter(
-    ({ clip }) => !clip.missing && !skipped.has(clip.id),
-  );
-  return (
-    rest.find(({ clip, outcome }) => !outcome && hints?.get(clip.id)?.priority === 'possible') ??
-    rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.priority === 'check') ??
-    rest.find(({ isReady }) => !isReady)
-  );
-}

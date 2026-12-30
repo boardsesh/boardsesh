@@ -2,7 +2,8 @@ appId: com.boardsesh.app.dev
 name: Tutorial - authenticated native home readiness
 ---
 - extendedWaitUntil:
-    visible: Jump back in
+    visible:
+      id: home-section-jump-back-in
     timeout: 30000
 - assertVisible: Home
 - assertVisible: Profile

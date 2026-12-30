@@ -6835,11 +6835,11 @@ export type GymPick = {
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
   /**
-   * Whether this viewer is new enough to the gym to get its picks, the same for
-   * every pick of the gym: true signed out, and for a climber with ticks on the
-   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-   * is true; staff get every pick with their own value, to mark "Only climbers new
-   * to this gym see this".
+   * Whether this viewer gets the picks on the surface asked for, the same for
+   * every pick of the gym. On CLIMBS: true signed out, and for a climber with
+   * ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+   * only ever receive picks where this is true; staff get every pick with their
+   * own value, to mark "Only climbers new to this gym see this".
    */
   shownToViewer: Scalars['Boolean']['output'];
 };
@@ -6874,6 +6874,13 @@ export type GymPickOptionsInput = {
   /** Matches the list name, case ignored. */
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Where the picks are drawn, which decides who gets them. */
+export type GymPicksSurface =
+  /** The gym page and Climbs: only climbers new to the gym. */
+  | 'CLIMBS'
+  /** The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers. */
+  | 'HOME';
 
 export type GymReachCount = {
   __typename?: 'GymReachCount';
@@ -7045,6 +7052,23 @@ export type GymStatsWindow = {
   tickCount: Scalars['Int']['output'];
   /** Distinct identified accounts from qualifying displays and ticks. */
   uniqueClimbers: Scalars['Int']['output'];
+};
+
+/** Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking. */
+export type GymToday = {
+  __typename?: 'GymToday';
+  /**
+   * Climbers with at least one public log placed at the gym, attempts included.
+   * The same number for every viewer. Climbers who stay anonymous on boards they
+   * don't own are counted here and never named.
+   */
+  climberCount: Scalars['Int']['output'];
+  /** The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty. */
+  climbers: Array<ClimbVideoClimber>;
+  /** Flashes and sends among those logs. */
+  sendCount: Scalars['Int']['output'];
+  /** How many hours back the counts go, ending now. */
+  windowHours: Scalars['Int']['output'];
 };
 
 /**
@@ -13130,8 +13154,8 @@ export type Query = {
   /**
    * A gym's picks in order. Open to everyone, signed out included. Climbers get
    * only picks whose board they can see at the gym, whose list is public and
-   * visible to them, and that are meant for them (shownToViewer). Staff also get
-   * the others. Empty for a missing gym or one the viewer cannot see.
+   * visible to them, and that are meant for them on that surface (shownToViewer).
+   * Staff also get the others. Empty for a missing gym or one the viewer cannot see.
    */
   gymPicks: Array<GymPick>;
   /**
@@ -13151,6 +13175,12 @@ export type Query = {
    * bounded to the gym's linked boards and the time window.
    */
   gymStats: GymStats;
+  /**
+   * Who climbed at a gym in the last 24 hours, on the boards a climber can see
+   * listed there. Open to everyone who can see the gym, signed out included.
+   * NOT_FOUND for a missing gym or one the viewer cannot see.
+   */
+  gymToday: GymToday;
   /**
    * Per-hold usage over the climbs a search matches (the hold heatmap). Admin
    * only: every other climber gets the same aggregate on device from the
@@ -14484,6 +14514,7 @@ export type QueryGymPickOptionsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymPicksArgs = {
   gymUuid: Scalars['ID']['input'];
+  surface?: InputMaybe<GymPicksSurface>;
 };
 
 /** Root query type for all read operations. */
@@ -14494,6 +14525,11 @@ export type QueryGymSprayWallsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymStatsArgs = {
   input: GymStatsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymTodayArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -20328,6 +20364,7 @@ export type ResolversTypes = ResolversObject<{
   GymPickOption: ResolverTypeWrapper<GymPickOption>;
   GymPickOptionPage: ResolverTypeWrapper<GymPickOptionPage>;
   GymPickOptionsInput: GymPickOptionsInput;
+  GymPicksSurface: GymPicksSurface;
   GymReachCount: ResolverTypeWrapper<GymReachCount>;
   GymReachCoverage: GymReachCoverage;
   GymReachOverview: ResolverTypeWrapper<GymReachOverview>;
@@ -20343,6 +20380,7 @@ export type ResolversTypes = ResolversObject<{
   GymStatsInput: GymStatsInput;
   GymStatsPeriod: GymStatsPeriod;
   GymStatsWindow: ResolverTypeWrapper<GymStatsWindow>;
+  GymToday: ResolverTypeWrapper<GymToday>;
   GymTopClimb: ResolverTypeWrapper<GymTopClimb>;
   HoldIntegrityFilter: HoldIntegrityFilter;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
@@ -21212,6 +21250,7 @@ export type ResolversParentTypes = ResolversObject<{
   GymStats: GymStats;
   GymStatsInput: GymStatsInput;
   GymStatsWindow: GymStatsWindow;
+  GymToday: GymToday;
   GymTopClimb: GymTopClimb;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
   HoldOutlineOverride: HoldOutlineOverride;
@@ -25442,6 +25481,17 @@ export type GymStatsWindowResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymTodayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymToday'] = ResolversParentTypes['GymToday'],
+> = ResolversObject<{
+  climberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climbers?: Resolver<Array<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  windowHours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymTopClimbResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymTopClimb'] = ResolversParentTypes['GymTopClimb'],
@@ -29438,7 +29488,7 @@ export type QueryResolvers<
     Array<ResolversTypes['GymPick']>,
     ParentType,
     ContextType,
-    RequireFields<QueryGymPicksArgs, 'gymUuid'>
+    RequireFields<QueryGymPicksArgs, 'gymUuid' | 'surface'>
   >;
   gymSprayWalls?: Resolver<
     Array<ResolversTypes['SprayWall']>,
@@ -29447,6 +29497,7 @@ export type QueryResolvers<
     RequireFields<QueryGymSprayWallsArgs, 'gymUuid'>
   >;
   gymStats?: Resolver<ResolversTypes['GymStats'], ParentType, ContextType, RequireFields<QueryGymStatsArgs, 'input'>>;
+  gymToday?: Resolver<ResolversTypes['GymToday'], ParentType, ContextType, RequireFields<QueryGymTodayArgs, 'gymUuid'>>;
   holdHeatmap?: Resolver<
     Array<ResolversTypes['HoldStat']>,
     ParentType,
@@ -32529,6 +32580,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymSitemapEntry?: GymSitemapEntryResolvers<ContextType>;
   GymStats?: GymStatsResolvers<ContextType>;
   GymStatsWindow?: GymStatsWindowResolvers<ContextType>;
+  GymToday?: GymTodayResolvers<ContextType>;
   GymTopClimb?: GymTopClimbResolvers<ContextType>;
   HoldOutlineOverride?: HoldOutlineOverrideResolvers<ContextType>;
   HoldStat?: HoldStatResolvers<ContextType>;

@@ -7,6 +7,7 @@ import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { PLAYLIST_SETTERS_LIMIT, PlaylistSettersInputSchema } from '../../../../validation/schemas';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
 import { isClimbLaterPlaylistType } from '../helpers/smart-list-view';
+import { refuseUnverifiedCredential } from '../../shared/unverified-personal-filters';
 import { fetchPlaylistSetters, type PlaylistViewSource } from '../helpers/playlist-view';
 import { allBoardsScope, specificBoardScope } from './playlist-climbs';
 import { logbookViewSource } from './smart-playlists';
@@ -69,7 +70,8 @@ export const playlistSetters = async (
     }
     if (isClimbLaterPlaylistType(smartType)) {
       // Private to its climber, as in `smartPlaylist`: anyone else gets nothing,
-      // not an error that says there is a list.
+      // not an error that says there is a list. An expired sign-in is refused.
+      refuseUnverifiedCredential(ctx);
       if (viewerUserId !== userId) {
         return [];
       }

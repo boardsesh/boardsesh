@@ -115,6 +115,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Session detail, summary, workouts, live list, nearby, subscriptions | Yes, except a session both already joined, where each is unnamed to the other | `privacy/resources.ts` and `isShutOutByBlock` in `services/block-checks.ts` |
 | Live roster, queue "added by", the Bluetooth holder | Yes: the entry stays, unnamed | Shared rule (`sessionCoMemberCondition`, `redactBoard*`) |
 | Board leaderboard, recent senders, hardest send, board history | Yes: unnamed | Shared rule |
+| Climbed here today at a gym (`gymToday`) | Yes: not named. They stay in the counts, which are the same for everyone | Shared rule in `social/gym-today.ts` |
 | Board by link or in a list | Yes: open, its owner unnamed | Shared rule in `social/boards.ts` |
 | Board members and waiting asks | Yes | `resourceAccessRequests`, `approveResourceAccess` and `inviteResourceMember` in `privacy/index.ts`, the invite under the same lock as `blockUser` |
 | Asking to climb | Yes: accepted as always, and the owner never hears | `events/board-access-notifications.ts` |

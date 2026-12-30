@@ -214,7 +214,6 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     return cloud;
   };
   const ports: PipelinePorts = {
-    isOn: () => true,
     library: () => (app.archive?.current() ? app.archive : null),
     subscribeLibrary: (listener) => {
       const stops = [listenTo(listeners.library)(listener), subscribeArchive(listener)];
