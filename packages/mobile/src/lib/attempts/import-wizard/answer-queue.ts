@@ -1,16 +1,33 @@
 import type { CheckPass } from '../check-questions/types';
 
+/** `dropped`: nothing of it was written, because an answer that it was built on had failed. */
+export type AnswerOutcome = 'landed' | 'failed' | 'dropped';
+
 export type AnswerStep = {
+  /** The videos it is about. A later step about one of them was built on this one, and goes with it. */
+  about?: readonly string[];
   /** What it does to the pass. It is worked out again when an earlier step failed, so it never replaces the pass. */
   change?: (pass: CheckPass) => CheckPass;
   /** Gets the pass with only what landed, and this step. */
   write?: (pass: CheckPass) => Promise<void>;
 };
 
+/** The steps after this one about the same videos, and those about the videos of these. */
+function builtOn(failed: AnswerStep, steps: readonly AnswerStep[]): AnswerStep[] {
+  const lost = new Set(failed.about);
+  return steps.filter((step) => {
+    const isLost = step !== failed && !!step.about?.some((id) => lost.has(id));
+    if (isLost) {
+      step.about?.forEach((id) => lost.add(id));
+    }
+    return isLost;
+  });
+}
+
 /**
  * The answers of one run, written one after the other. `pass` is ahead of the library: it has every answer at once,
- * so the next question is there without a wait. A step that fails takes only itself back, and `send` never gets an
- * answer before its write landed.
+ * so the next question is there without a wait. A step that fails takes back itself and those that were built on it, and
+ * nothing else. `send` never gets an answer before its write landed.
  */
 export function createAnswerQueue(from: CheckPass, send: (landed: CheckPass) => void) {
   const listeners = new Set<() => void>();
@@ -18,7 +35,11 @@ export function createAnswerQueue(from: CheckPass, send: (landed: CheckPass) => 
   let newest = from;
   let steps: readonly AnswerStep[] = [];
   let isAtWork = false;
-  const settled = new Map<AnswerStep, (isIn: boolean) => void>();
+  const settled = new Map<AnswerStep, (outcome: AnswerOutcome) => void>();
+  const settle = (step: AnswerStep, outcome: AnswerOutcome) => {
+    settled.get(step)?.(outcome);
+    settled.delete(step);
+  };
   const after = (pass: CheckPass, { change }: AnswerStep) => change?.(pass) ?? pass;
   const put = (next: readonly AnswerStep[]) => {
     steps = next;
@@ -43,20 +64,21 @@ export function createAnswerQueue(from: CheckPass, send: (landed: CheckPass) => 
       if (isIn) {
         landed = next;
       }
-      put(steps.filter((one) => one !== done));
+      const dropped = isIn ? [] : builtOn(done, steps);
+      put(steps.filter((one) => one !== done && !dropped.includes(one)));
       if (isIn && done.change) {
         send(landed);
       }
-      settled.get(done)?.(isIn);
-      settled.delete(done);
+      settle(done, isIn ? 'landed' : 'failed');
+      dropped.forEach((one) => settle(one, 'dropped'));
     }
     isAtWork = false;
   }
 
   return {
-    /** Answers whether it landed. It never rejects. */
-    give: (step: AnswerStep): Promise<boolean> => {
-      const outcome = new Promise<boolean>((resolve) => {
+    /** Answers what became of it. It never rejects. */
+    give: (step: AnswerStep): Promise<AnswerOutcome> => {
+      const outcome = new Promise<AnswerOutcome>((resolve) => {
         settled.set(step, resolve);
       });
       put([...steps, step]);

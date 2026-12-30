@@ -1368,6 +1368,7 @@
       "saved_other": "{{count}} vidéos enregistrées",
       "none": "Aucune vidéo enregistrée",
       "private": "Visibles seulement par toi.",
+      "reading": "Chargement de tes vidéos…",
       "lowPower": "Le mode économie d’énergie est activé. On regardera la fin de tes vidéos quand il sera désactivé.",
       "post_one": "Publier {{count}} croix",
       "post_other": "Publier {{count}} croix",

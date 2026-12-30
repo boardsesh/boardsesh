@@ -14,6 +14,7 @@ const app = vi.hoisted(() => ({
   again: vi.fn(),
   startCheck: vi.fn(),
   isReading: false,
+  hold: null as string | null,
   detour: null as object | null,
   isAboutRun: vi.fn(),
   awake: vi.fn(),
@@ -60,7 +61,7 @@ vi.mock('../DoneView', () => ({
 }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
 vi.mock('../../attempts/use-run-questions', () => ({ useRunQuestions: app.questions }));
-vi.mock('../use-import-run', () => ({ useImportRun: () => app.run }));
+vi.mock('../use-import-run', () => ({ useImportRun: () => app.run, useCheckHold: () => app.hold }));
 vi.mock('../use-wizard-pick', () => ({
   useWizardPick: () => ({ gate: { step: null }, isPicking: app.isPicking, isTaken: app.isTaken, problem: null }),
 }));
@@ -92,7 +93,15 @@ const shows = (text: string) => expect(screen.getByText(text)).toBeTruthy();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(app, { run: null, isPicking: false, isTaken: false, cards: null, detour: null, isReading: false });
+  Object.assign(app, {
+    run: null,
+    isPicking: false,
+    isTaken: false,
+    cards: null,
+    detour: null,
+    isReading: false,
+    hold: null,
+  });
 });
 afterEach(cleanup);
 
@@ -139,7 +148,7 @@ it('opens the last page of an import from before a restart, and stays there when
   Object.assign(app, { isReading: true });
   const last = ui({ mode: 'resume', step: 'done' });
   const wizard = render(last);
-  shows('check.reading');
+  shows('wizard.done.reading');
   Object.assign(app, { isReading: false, cards: 0 });
   wizard.rerender(ui({ mode: 'resume', step: 'done' }));
   shows('done');
@@ -148,8 +157,8 @@ it('opens the last page of an import from before a restart, and stays there when
   shows('done');
 });
 
-it('says why the check waits in Low Power Mode', () => {
-  Object.assign(app, { run: { ...runOf('ready'), check: { hold: 'low-power' } }, cards: 0 });
+it.each([runOf('ready'), null])('says why the check waits in Low Power Mode, with and without a run', (run) => {
+  Object.assign(app, { run, hold: 'low-power', cards: 0 });
   render(ui({ mode: 'resume', step: 'done' }));
   shows('wizard.done.lowPower');
 });

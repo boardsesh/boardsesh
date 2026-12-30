@@ -4,13 +4,16 @@ const app = vi.hoisted(() => ({
   archive: null as object | null,
   job: null as { phase: string; slots: object[] } | null,
   run: null as object | null,
+  filed: [] as object[],
 }));
 const showReview = vi.hoisted(() => vi.fn());
 const openAllVideos = vi.hoisted(() => vi.fn());
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview }));
 vi.mock('../../../../components/attempts/open-attempts', () => ({ openAllVideos }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: { hasReview: () => false } }));
-vi.mock('../../../attempts/import-pipeline/pipeline', () => ({ importPipeline: { snapshot: () => app.run } }));
+vi.mock('../../../attempts/import-pipeline/pipeline', () => ({
+  importPipeline: { snapshot: () => app.run, filedForYou: async () => app.filed },
+}));
 vi.mock('../../../attempts/use-archive', () => ({ currentArchive: () => app.archive }));
 vi.mock('../../../attempts/import-job-state', async (load) => ({
   ...(await load<typeof import('../../../attempts/import-job-state')>()),
@@ -30,6 +33,7 @@ beforeEach(() => {
   app.archive = library(0);
   app.job = null;
   app.run = null;
+  app.filed = [];
 });
 
 it('opens the review while videos come in, wait there or did not come', async () => {
@@ -67,6 +71,22 @@ it('opens the last page of an import that has one, also with nothing left to loo
   app.run = null;
   await openImported('done');
   expect(showReview).toHaveBeenCalledOnce();
+});
+
+it.each(['done', 'check'] as const)(
+  'has the last page after a restart while Undo has something, from %s',
+  async (step) => {
+    app.filed = [{ id: 'a' }];
+    await openImported(step);
+    expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done');
+    expect(openAllVideos).not.toHaveBeenCalled();
+  },
+);
+
+it('opens Your videos once nothing can be taken back', async () => {
+  await openImported('done');
+  expect(openAllVideos).toHaveBeenCalledOnce();
+  expect(showReview).not.toHaveBeenCalled();
 });
 
 it('opens nothing for somebody who signed out', async () => {

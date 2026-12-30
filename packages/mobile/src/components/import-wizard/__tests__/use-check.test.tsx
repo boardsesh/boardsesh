@@ -239,6 +239,35 @@ it('takes back only the answer that failed, whatever was answered after it', asy
   expect(cards).not.toContain(failing);
 });
 
+it('asks both again when the climb could not be written, also when they went on to the next question', async () => {
+  const { ends, end } = slowly();
+  const { check, tap } = await open([film('a', 0)], {}, runOf(['a']));
+  const other = check().card as unknown as { id: string; answers: { id: string; climb?: unknown }[] };
+  await tap((now) => now.answer(other.answers.find((answer) => !answer.climb)!.id));
+  await tap((now) => now.pickClimb(climb('two')));
+  await tap((now) => now.answer('send'));
+  expect(check()).toMatchObject({ cardCount: 0, position: { index: 3 } });
+  await end(0, 'fail');
+  // The second one would have written the climb too.
+  expect(ends).toHaveLength(1);
+  await waitFor(() => expect(check().card?.id).toBe(other.id));
+  expect(check()).toMatchObject({ cardCount: 1, error: 'attempts.changeFailed', settled: [] });
+  expect(check().position).toEqual({ index: 1, total: 1 });
+  expect(app.setPass).not.toHaveBeenCalled();
+});
+
+it('has the first question back at once, before the library is read again', async () => {
+  const { end } = slowly();
+  const { check, tap } = await open([film('a', 0)], {}, runOf(['a']));
+  const other = check().card as unknown as { id: string; answers: { id: string; climb?: unknown }[] };
+  await tap((now) => now.answer(other.answers.find((answer) => !answer.climb)!.id));
+  await tap((now) => now.pickClimb(climb('two')));
+  expect(check().card?.type).toBe('send-or-attempt');
+  vi.spyOn(archive, 'reviewClips').mockReturnValue(new Promise(() => {}));
+  await end(0, 'fail');
+  expect(check()).toMatchObject({ card: { id: other.id }, position: { index: 1, total: 1 } });
+});
+
 it('saves no video whose answer failed', async () => {
   updateReview.mockRejectedValue(new Error('full'));
   const { check, tap } = await open([onClimb('old', 0)], {});

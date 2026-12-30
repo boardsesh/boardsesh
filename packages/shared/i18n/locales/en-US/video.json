@@ -1368,6 +1368,7 @@
       "saved_other": "{{count}} videos saved",
       "none": "No videos saved",
       "private": "Only you can see them.",
+      "reading": "Getting your videos…",
       "lowPower": "Low Power Mode is on. We look at how your videos end once it’s off.",
       "post_one": "Post {{count}} send",
       "post_other": "Post {{count}} sends",

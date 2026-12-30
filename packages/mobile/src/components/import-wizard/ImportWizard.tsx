@@ -30,7 +30,7 @@ import { useCheck } from './use-check';
 import { useCheckText } from './use-check-text';
 import { useCountSteps } from './use-count-steps';
 import { useDone } from './use-done';
-import { useImportRun } from './use-import-run';
+import { useCheckHold, useImportRun } from './use-import-run';
 import { useRunQuestions } from '../attempts/use-run-questions';
 import { useWizardPick } from './use-wizard-pick';
 import { WorkingStep } from './WorkingStep';
@@ -52,6 +52,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   const textOf = useCheckText();
   const { top } = useSafeAreaInsets();
   const run = useImportRun();
+  const hold = useCheckHold();
   const pick = useWizardPick({ intent, run, isInFront: focused, onClose });
   const [wanted, setWanted] = useState<ImportStep | null>(intent.step ?? (mode === 'resume' ? 'check' : null));
   const [isAboutRun, setAboutRun] = useState(
@@ -111,7 +112,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   useSpokenPlace(check.detour ? null : spoken[step], focused);
 
   const notice = problem ?? (pick.isTaken ? t('wizard.working.running') : null);
-  const isSavingPower = isAboutRun && run?.check?.hold === 'low-power';
+  const isSavingPower = isAboutRun && hold === 'low-power';
   const autoFiled = isAboutRun ? (run?.filing.autoFiled ?? 0) : 0;
 
   const content = () => {
@@ -191,7 +192,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
         <View style={styles.reading}>
           <ActivityIndicator color={colors.accent} />
           <Text color={colors.label} accessibilityLiveRegion="polite">
-            {t('check.reading')}
+            {step === 'done' ? t('wizard.done.reading') : t('check.reading')}
           </Text>
         </View>
       </>

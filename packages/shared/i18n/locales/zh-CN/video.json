@@ -1368,6 +1368,7 @@
       "saved_other": "已保存 {{count}} 个视频",
       "none": "没有保存视频",
       "private": "只有你能看到。",
+      "reading": "正在加载你的视频…",
       "lowPower": "低电量模式已开启。关闭后，我们会查看视频的结尾。",
       "post_one": "发布 {{count}} 次完攀",
       "post_other": "发布 {{count}} 次完攀",

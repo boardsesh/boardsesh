@@ -92,6 +92,7 @@ vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
     start: phone.start,
     stop: phone.stop,
     answer: phone.answer,
+    filedForYou: async () => phone.filed,
     snapshot: () => phone.run,
     subscribe: (listener: () => void) => {
       phone.listeners.add(listener);
@@ -143,6 +144,8 @@ vi.mock('../use-posted-elsewhere', () => {
 vi.mock('../PostedElsewhereRow', () => ({ PostedElsewhereRow: () => null }));
 vi.mock('../AttemptGrade', () => ({ AttemptGrade: () => null }));
 vi.mock('../ToSortRow', () => import('./stand-ins'));
+vi.mock('../../ArtRow', () => import('./stand-ins'));
+vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../attempts/CloudLine', () => import('./stand-ins'));
 vi.mock('../CloudVideoRow', () => import('./stand-ins'));
 vi.mock('../use-library', () => ({
@@ -184,7 +187,7 @@ export function open(...ids: string[]) {
 export function startPhone() {
   vi.clearAllMocks();
   Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null, pages: [] });
-  phone.run = null;
+  Object.assign(phone, { run: null, filed: [] });
   phone.listeners.clear();
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 }

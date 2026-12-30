@@ -46,15 +46,33 @@ it('takes back the step that failed, and none of those after it', async () => {
   const first = answers.give({ change: skip('a'), write: one.write });
   const second = answers.give({ change: skip('b'), write: two.write });
   one.fail();
-  expect(await first).toBe(false);
+  expect(await first).toBe('failed');
   expect(answers.pass().skipped).toEqual(new Set(['b']));
   await tick();
   // Never with what failed in it.
   expect(two.write.mock.calls[0][0].skipped).toEqual(new Set(['b']));
   two.ok();
-  expect(await second).toBe(true);
+  expect(await second).toBe('landed');
   expect(send).toHaveBeenCalledOnce();
   expect(send.mock.calls[0][0].skipped).toEqual(new Set(['b']));
+});
+
+it('drops what was built on the step that failed, and writes nothing of it', async () => {
+  const send = vi.fn();
+  const answers = createAnswerQueue(newPass, send);
+  const climb = slowWrite();
+  const [label, next, other] = [vi.fn(), vi.fn(), vi.fn(async () => {})];
+  const first = answers.give({ about: ['a'], change: skip('a'), write: climb.write });
+  const built = answers.give({ about: ['a', 'b'], change: skip('b'), write: label });
+  const further = answers.give({ about: ['b'], change: skip('c'), write: next });
+  const apart = answers.give({ about: ['d'], change: skip('d'), write: other });
+  climb.fail();
+  expect(await Promise.all([first, built, further, apart])).toEqual(['failed', 'dropped', 'dropped', 'landed']);
+  expect(label).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  expect(answers.pass().skipped).toEqual(new Set(['d']));
+  // It is over with the failure: an answer to the same question lands.
+  expect(await answers.give({ about: ['a'], change: skip('a') })).toBe('landed');
 });
 
 it('goes on after all of it was written, and tells who listens', async () => {
