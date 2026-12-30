@@ -15,12 +15,11 @@ type HomeHeaderOptions = {
   nativeRootHeader: boolean;
   layout: ReturnType<typeof useHomeLayout>;
   scope: ReturnType<typeof useHomeFeedScope>;
-  onInvite: (sessionId: string) => void;
   scrollEdgeBackdrop: Parameters<typeof HomeTopChrome>[0]['scrollEdge'];
 };
 
 /** Home's title bar and list header: the scope menu, search, notices and sections. */
-export function useHomeHeader({ nativeRootHeader, layout, scope, onInvite, scrollEdgeBackdrop }: HomeHeaderOptions) {
+export function useHomeHeader({ nativeRootHeader, layout, scope, scrollEdgeBackdrop }: HomeHeaderOptions) {
   const { t } = useTranslation('feed');
   const { t: tCommon } = useTranslation('common');
   const router = useRouter();
@@ -112,7 +111,6 @@ export function useHomeHeader({ nativeRootHeader, layout, scope, onInvite, scrol
             liveBoardUuid={liveBoardUuid}
             liveEnabled={scopeReady}
             betaBoard={betaBoard}
-            onInvite={onInvite}
           />
         }
         showCustomize={!homeEmpty}
@@ -130,7 +128,6 @@ export function useHomeHeader({ nativeRootHeader, layout, scope, onInvite, scrol
       liveBoardUuid,
       scopeReady,
       betaBoard,
-      onInvite,
       homeEmpty,
       handleOpenCustomize,
       feedVisible,

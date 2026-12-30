@@ -11,6 +11,8 @@
         "keepClimbing": "Weiterklettern",
         "startWithCrew": "Starte eine Session mit deiner Crew",
         "withClimber": "mit {{name}}",
+        "climbingHere_one": "{{count}} klettert gerade hier",
+        "climbingHere_other": "{{count}} klettern gerade hier",
         "switchHint": "Öffnet deine Boards zum Wechseln",
         "findTitle": "Finde dein Board",
         "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
@@ -156,6 +158,13 @@
           "watchAll": "Alle ansehen"
         }
       },
+      "rings": {
+        "live": "{{name}}, klettert gerade, beitreten",
+        "liveOwn": "{{name}}, klettert gerade mit dir, Session öffnen",
+        "newVideos_one": "{{name}}, {{count}} neues Video, abspielen",
+        "newVideos_other": "{{name}}, {{count}} neue Videos, abspielen",
+        "seen": "{{name}}, nichts Neues, Videos noch mal ansehen"
+      },
       "tiles": {
         "topProject": "Top-Projekt",
         "newBeta": "Neue Beta",
@@ -163,11 +172,7 @@
       }
     },
     "liveSessions": {
-      "title": "Deine Crew jetzt",
-      "liveCount_one": "{{count}} live",
-      "liveCount_other": "{{count}} live",
       "live": "Live",
-      "quiet": "Ruhig",
       "names": {
         "two": "{{first}} und {{second}}",
         "you": "Du",
@@ -175,10 +180,6 @@
         "justYou": "Bisher nur du",
         "someone": "Jemand"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Board, dem du folgst",
-      "onClimb": "An {{climb}}",
-      "onClimbGrade": "An {{climb}} · {{grade}}",
       "sends_one": "{{count}} Begehung",
       "sends_other": "{{count}} Begehungen",
       "elapsed": {
@@ -189,24 +190,8 @@
       },
       "actions": {
         "join": "Beitreten",
-        "open": "Öffnen",
-        "invite": "Einladen"
+        "open": "Öffnen"
       },
-      "start": {
-        "title": "Starte eine Session",
-        "body": "Wer dir folgt, sieht sie hier und kann beitreten.",
-        "cta": "Session starten",
-        "bleTitle": "Du bist an {{board}}",
-        "bleBody": "Starte eine Session, damit deine Crew beitreten kann."
-      },
-      "find": {
-        "title": "Hol deine Crew dazu",
-        "body": "Folg Kletterer*innen und ihre Live-Sessions landen hier.",
-        "cta": "Kletterer*innen finden"
-      },
-      "error": "Konnte nicht laden, wer gerade klettert.",
-      "offline": "Kein Netz. Sessions tauchen wieder auf, sobald du online bist.",
-      "offlineMode": "Offline-Modus ist an. Sessions tauchen wieder auf, sobald du ihn ausschaltest.",
       "board": {
         "header": "Gerade hier am Klettern",
         "more_one": "{{count}} weitere",
@@ -221,11 +206,8 @@
         "namesOthers_other": "{{name}} und {{count}} weitere Personen",
         "youOthers_one": "Du und {{count}} weitere Person",
         "youOthers_other": "Du und {{count}} weitere Personen",
-        "liveOn": "live an {{board}}",
         "liveNow": "gerade live",
-        "quietOn": "ruhig an {{board}}",
         "quietNow": "gerade ruhig",
-        "boardAngle": "{{board}} bei {{angle}} Grad",
         "started": "vor {{elapsed}} gestartet",
         "minutes_one": "{{count}} Minute",
         "minutes_other": "{{count}} Minuten",
@@ -233,7 +215,6 @@
         "hours_other": "{{count}} Stunden",
         "hardest": "schwerste Begehung {{grade}}",
         "hint": "Öffnet die Session",
-        "invite": "Kletterer*innen zu deiner Session einladen",
         "justStarted": "gerade gestartet"
       }
     }

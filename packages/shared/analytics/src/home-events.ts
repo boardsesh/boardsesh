@@ -13,6 +13,7 @@ export const HOME_EVENTS = {
   // 'importHide' (the ✕, until the next import).
   // projectBeta (New beta for your projects, #8250) sends 'watch' and 'climb'.
   // boardWeek (This week on your board, #8257) sends 'trendingClimb', 'newClimb', 'trendingAll' and 'newAll'.
+  // rings sends 'video' for a crew ring that opened the player, with the ring counts; one of somebody on a wall is a Live Session Card Tapped.
   HomeSectionTapped: 'Home Section Tapped',
   // Climb or Keep climbing on Home's board card (#9611): one tap from Home to the
   // climb list. { board_name: the board's type, has_session: boolean }. Divide by

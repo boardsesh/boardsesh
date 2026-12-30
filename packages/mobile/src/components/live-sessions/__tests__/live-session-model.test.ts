@@ -5,11 +5,7 @@ import {
   describeLiveNames,
   isQuietSession,
   elapsedParts,
-  isListedForFollowedBoardOnly,
-  liveCardAction,
-  liveTileLayout,
   orderLiveCards,
-  planLiveRail,
   shortPersonName,
   toLiveCardModel,
   type LiveCardModel,
@@ -29,6 +25,7 @@ function card(overrides: Partial<LiveCardModel> = {}): LiveCardModel {
     participantCount: 1,
     followedParticipantIds: [],
     viewerIsMember: false,
+    boardUuid: null,
     boardName: 'Kilter Original',
     boardType: 'kilter',
     gymName: 'Crux Collective',
@@ -255,32 +252,6 @@ describe('quiet sessions', () => {
       countLiveNow([card({ participantCount: 0 }), card({ participantCount: 2 }), card({ participantCount: 1 })]),
     ).toBe(2);
   });
-
-  it('keeps the Join/Open rules for a quiet session', () => {
-    expect(liveCardAction(card({ participantCount: 0, reasons: ['FOLLOWED_BOARD'] }))).toBe('join');
-    expect(liveCardAction(card({ participantCount: 0, reasons: ['FOLLOWING_USER'] }))).toBe('open');
-  });
-});
-
-describe('liveCardAction', () => {
-  it('offers Join only on a followed or selected board', () => {
-    expect(liveCardAction(card({ reasons: ['FOLLOWED_BOARD'] }))).toBe('join');
-    expect(liveCardAction(card({ reasons: ['FOLLOWING_USER', 'SELECTED_BOARD'] }))).toBe('join');
-    expect(liveCardAction(card({ reasons: ['FOLLOWING_USER'] }))).toBe('open');
-  });
-
-  it('offers Invite on the viewer solo session and Open once others joined', () => {
-    expect(liveCardAction(card({ viewerIsMember: true, participantCount: 1 }))).toBe('invite');
-    expect(liveCardAction(card({ viewerIsMember: true, participantCount: 3 }))).toBe('open');
-  });
-});
-
-describe('isListedForFollowedBoardOnly', () => {
-  it('is true only without a followed climber', () => {
-    expect(isListedForFollowedBoardOnly(card({ reasons: ['FOLLOWED_BOARD'] }))).toBe(true);
-    expect(isListedForFollowedBoardOnly(card({ reasons: ['FOLLOWED_BOARD', 'FOLLOWING_USER'] }))).toBe(false);
-    expect(isListedForFollowedBoardOnly(card({ reasons: ['SELECTED_BOARD'] }))).toBe(false);
-  });
 });
 
 describe('elapsedParts', () => {
@@ -291,128 +262,5 @@ describe('elapsedParts', () => {
 
   it('never goes negative on a clock skewed ahead of now', () => {
     expect(elapsedParts(10 * 60_000, 0)).toEqual({ hours: 0, minutes: 0 });
-  });
-});
-
-describe('planLiveRail', () => {
-  const base = { cards: [], viewerInSession: false, followsNobody: false, startCollapsed: false };
-  const kinds = (input: Parameters<typeof planLiveRail>[0]) => planLiveRail(input).entries.map((entry) => entry.kind);
-
-  it('shows Start then Find climbers when nobody is live', () => {
-    expect(kinds(base)).toEqual(['start', 'find']);
-  });
-
-  it('puts sessions first, Start last, and drops Find when the rail has sessions', () => {
-    expect(kinds({ ...base, cards: [card({ sessionId: 'a' }), card({ sessionId: 'b' })] })).toEqual([
-      'session',
-      'session',
-      'start',
-    ]);
-  });
-
-  it('leads with Find climbers when the viewer follows nobody', () => {
-    expect(kinds({ ...base, followsNobody: true })).toEqual(['find', 'start']);
-    expect(kinds({ ...base, followsNobody: true, cards: [card({ reasons: ['FOLLOWED_BOARD'] })] })).toEqual([
-      'find',
-      'session',
-      'start',
-    ]);
-  });
-
-  it('hides Start when a session is already live on the selected board', () => {
-    expect(kinds({ ...base, cards: [card({ reasons: ['SELECTED_BOARD'] })] })).toEqual(['session']);
-  });
-
-  it('hides both prompts when the viewer is in a session', () => {
-    expect(kinds({ ...base, viewerInSession: true })).toEqual([]);
-    expect(kinds({ ...base, followsNobody: true, cards: [card({ sessionId: 'mine', viewerIsMember: true })] })).toEqual(
-      ['session'],
-    );
-  });
-
-  it('never offers Start when Home already shows the Session card', () => {
-    const empty = planLiveRail({ ...base, showStartPrompt: false });
-    expect(empty.entries.map((entry) => entry.kind)).toEqual(['find']);
-    expect(empty.showsStartTile).toBe(false);
-    expect(empty.compactStart).toBe(false);
-    // Quiet days can't matter with no Start to shrink, so nothing waits on them.
-    expect(planLiveRail({ ...base, showStartPrompt: false, startCollapsed: null }).pending).toBe(false);
-    expect(kinds({ ...base, showStartPrompt: false, cards: [card()] })).toEqual(['session']);
-  });
-
-  it('collapses Start to the compact row after quiet days, only while nobody is live', () => {
-    const quiet = planLiveRail({ ...base, startCollapsed: true });
-    expect(quiet.compactStart).toBe(true);
-    expect(quiet.showsStartTile).toBe(false);
-    expect(quiet.entries).toEqual([]);
-
-    const busy = planLiveRail({ ...base, startCollapsed: true, cards: [card()] });
-    expect(busy.compactStart).toBe(false);
-    expect(busy.entries.map((entry) => entry.kind)).toEqual(['session', 'start']);
-  });
-
-  it('keeps Find climbers leading beside the compact row for someone who follows nobody', () => {
-    const plan = planLiveRail({ ...base, startCollapsed: true, followsNobody: true });
-    expect(plan.compactStart).toBe(true);
-    expect(plan.entries.map((entry) => entry.kind)).toEqual(['find']);
-  });
-
-  it('waits for the follow count while Find climbers could still lead, so Start and Find never swap', () => {
-    const empty = planLiveRail({ ...base, followsNobody: null });
-    expect(empty.pending).toBe(true);
-    expect(empty.entries).toEqual([]);
-
-    // Sessions from a followed board only: Find might still lead.
-    expect(planLiveRail({ ...base, followsNobody: null, cards: [card({ reasons: ['FOLLOWED_BOARD'] })] }).pending).toBe(
-      true,
-    );
-  });
-
-  it('does not wait on the follow count when no prompt can show', () => {
-    const inSession = planLiveRail({ ...base, followsNobody: null, viewerInSession: true });
-    expect(inSession.pending).toBe(false);
-  });
-
-  it('waits for quiet days only while the Start tile could still shrink', () => {
-    expect(planLiveRail({ ...base, startCollapsed: null }).pending).toBe(true);
-
-    // With sessions live the row never replaces the tile, so there is nothing to wait for.
-    const busy = planLiveRail({ ...base, startCollapsed: null, cards: [card()] });
-    expect(busy.pending).toBe(false);
-    expect(busy.entries.map((entry) => entry.kind)).toEqual(['session', 'start']);
-  });
-});
-
-describe('liveTileLayout', () => {
-  it('is 192pt at default text and never smaller', () => {
-    expect(liveTileLayout(1, 'ios')).toEqual({ height: 192, stacked: false });
-    expect(liveTileLayout(0.823, 'ios')).toEqual({ height: 192, stacked: false });
-    expect(liveTileLayout(0.82, 'android')).toEqual({ height: 192, stacked: false });
-  });
-
-  it('grows with Dynamic Type and stacks the action above 1.2×', () => {
-    const large = liveTileLayout(1.2, 'android');
-    expect(large.stacked).toBe(false);
-    expect(large.height).toBeGreaterThan(192);
-
-    const huge = liveTileLayout(1.5, 'android');
-    expect(huge.stacked).toBe(true);
-    expect(huge.height).toBeGreaterThan(large.height);
-    // The tile stops growing at 1.5×.
-    expect(liveTileLayout(3, 'android')).toEqual(huge);
-  });
-
-  it('grows each line on its own ramp on iOS', () => {
-    // xxxLarge (fontScale 1.353): 114pt of chrome; headline 22 at 23/17, subheadline
-    // 20 at 21/15, two footnote lines 18 at 19/13; stacked, so the footnote stats
-    // line and an 8pt gap too.
-    expect(liveTileLayout(1.353, 'ios')).toEqual({
-      height: Math.ceil(114 + 22 * (23 / 17) + 20 * (21 / 15) + 3 * 18 * (19 / 13) + 8),
-      stacked: true,
-    });
-    // The same tile scaled by fontScale alone came up 7pt short.
-    expect(liveTileLayout(1.353, 'android').height).toBe(Math.ceil(114 + 96 * 1.353 + 8));
-    // AX3 (2.643): every line held at 1.5×.
-    expect(liveTileLayout(2.643, 'ios')).toEqual({ height: Math.ceil(114 + 96 * 1.5 + 8), stacked: true });
   });
 });

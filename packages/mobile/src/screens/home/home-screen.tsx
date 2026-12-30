@@ -16,7 +16,6 @@ import { useHomeFeed } from './use-home-feed';
 import { useHomeFeedCards } from './use-home-feed-cards';
 import { useHomeFeedScope } from './use-home-feed-scope';
 import { useHomeHeader } from './use-home-header';
-import { useHomeInvite } from './use-home-invite';
 import { useHomeLayout } from './use-home-layout';
 import { useHomeRefresh } from './use-home-refresh';
 
@@ -34,7 +33,7 @@ export function HomeScreen() {
 
   const layout = useHomeLayout();
   const { sectionLayout, feedVisible, homeEmpty } = layout;
-  const scope = useHomeFeedScope();
+  const scope = useHomeFeedScope(layout.scopeVisible);
   const { mode, selectedBoard, scopeReady } = scope;
   const { feed, feedItems, sessionIdPages, feedOffline, requiresManualPage, loadNextPage, handleEndReached } =
     useHomeFeed({
@@ -58,12 +57,10 @@ export function HomeScreen() {
     sessionVoteSummaries,
     tickVoteSummaries,
   });
-  const { handleOpenInvite, inviteSheet } = useHomeInvite();
   const { header, chrome, chromeHeight } = useHomeHeader({
     nativeRootHeader,
     layout,
     scope,
-    onInvite: handleOpenInvite,
     scrollEdgeBackdrop: scrollEdge.backdrop,
   });
 
@@ -98,6 +95,7 @@ export function HomeScreen() {
       handleRefresh={onRefresh}
       handleOpenCustomize={layout.handleOpenCustomize}
       handleBrowseEveryone={scope.handleBrowseEveryone}
+      handleFindClimbers={() => router.push('/users/search')}
       loadNextPage={loadNextPage}
       onSignIn={() => router.push('/auth/login')}
       header={header}
@@ -105,7 +103,6 @@ export function HomeScreen() {
       overlays={
         <>
           {threadSheet}
-          {inviteSheet}
           {layout.mountCustomizeSheet ? (
             <HomeCustomizeSheet visible={layout.customizeOpen} onClose={layout.handleCloseCustomize} />
           ) : null}
