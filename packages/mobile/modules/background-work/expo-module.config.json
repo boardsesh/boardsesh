@@ -1,9 +1,13 @@
 {
   "platforms": ["ios", "android"],
   "ios": {
-    "modules": ["BackgroundWorkModule"]
+    "modules": ["BackgroundWorkModule", "PartUploadModule"],
+    "appDelegateSubscribers": ["PartUploadAppDelegate"]
   },
   "android": {
-    "modules": ["com.boardsesh.backgroundwork.BackgroundWorkModule"]
+    "modules": [
+      "com.boardsesh.backgroundwork.BackgroundWorkModule",
+      "com.boardsesh.backgroundwork.upload.PartUploadModule"
+    ]
   }
 }

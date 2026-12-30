@@ -2,6 +2,7 @@ package com.boardsesh.backgroundwork
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,8 @@ import androidx.annotation.RequiresApi
 internal object WorkNotification {
     /** Apart from the board session's 4711 and expo-notifications' own. */
     private const val NOTIFICATION_ID = 9453
+    /** A video on its way while the app is closed has one of its own: both jobs can run at the same time. */
+    private const val UPLOAD_NOTIFICATION_ID = 9455
     private const val OPEN_REQUEST = 9453
     private const val ACTION_REQUEST = 9454
 
@@ -26,6 +29,11 @@ internal object WorkNotification {
         val notification = build(job.service, job.params.jobId, card, units)
         val policy = JobService.JOB_END_NOTIFICATION_POLICY_REMOVE
         job.service.setNotification(job.params, NOTIFICATION_ID, notification, policy)
+    }
+
+    fun showUpload(service: JobService, params: JobParameters, card: WorkCard, units: Int) {
+        val notification = build(service, params.jobId, card, units)
+        service.setNotification(params, UPLOAD_NOTIFICATION_ID, notification, JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
     }
 
     private fun build(context: Context, id: Int, card: WorkCard, units: Int): Notification {

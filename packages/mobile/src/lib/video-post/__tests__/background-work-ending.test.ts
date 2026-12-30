@@ -146,4 +146,21 @@ describe('letting the app go after the message', () => {
       vi.useRealTimers();
     }
   });
+
+  it('ends the card when the native side has them all, and says that they are up later, once', async () => {
+    const it_ = phone();
+    keepPostsRunning(it_.io);
+    await it_.tap();
+    await it_.posts(run({ preparing: 1 }));
+    await it_.front(false);
+    await it_.posts(run(), [], run({ onTheirWay: 0, total: 0 }));
+    expect(it_.heard.at(-1)).toBe('end done');
+    await it_.front(true);
+    await it_.posts(run({ percent: 50 }), [], run({ onTheirWay: 0, total: 0 }));
+    expect(it_.heard.at(-1)).toBe('end done');
+    await it_.front(false);
+    await it_.posts(null, [upOn('Floats Your Boat')]);
+    expect(it_.heard.filter((each) => each.startsWith('notify'))).toHaveLength(1);
+    expect(it_.heard.filter((each) => each.startsWith('begin'))).toHaveLength(1);
+  });
 });

@@ -4,11 +4,11 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { postingWork } from '../../lib/background-work/shared-work';
 import { keepPostsRunning } from '../../lib/video-post/background-work';
+import { cardRun } from '../../lib/video-post/card-run';
 import { onClimberAsked } from '../../lib/video-post/climber-asked';
 import { cutDone, cutWaitsForApp, subscribeCutDone, subscribeCutting } from '../../lib/video-post/cutting';
 import type { PostingNow } from '../../lib/video-post/posting-now';
 import { postingRun } from '../../lib/video-post/use-posting-now';
-import { videoPosts } from '../../lib/video-post/video-posts';
 import { isLongTasksOn } from '../../lib/long-tasks/long-tasks-flag';
 import { showPostedNotice } from '../../notifications/posted-video-notice';
 import { postedNoticeWords } from './posted-notice-words';
@@ -54,7 +54,8 @@ export function KeepPostsRunning() {
     return keepPostsRunning({
       // The card is shared with the check of how videos end: one task covers both.
       work: postingWork,
-      posting: { ...postingRun, uploads: () => videoPosts.getState().posts },
+      posting: postingRun,
+      card: cardRun,
       cut: {
         done: cutDone,
         subscribe: subscribeCutDone,

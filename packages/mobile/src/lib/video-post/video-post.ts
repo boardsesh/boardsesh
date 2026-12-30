@@ -47,8 +47,8 @@ export type PostStage =
 export type MobileData = 'unasked' | 'allowed' | 'wait';
 
 /**
- * One video on its way to a climb, exactly as it is saved on the phone. The links it is sent to are
- * never saved: they are keys, they run out, and the server gives new ones for the same id.
+ * One video on its way to a climb, exactly as it is saved on the phone. The links it is sent to are never in here: they
+ * are keys, they run out, and the server gives new ones for the same id. Only the native uploader's ledger has them.
  */
 export type VideoPost = {
   version: 1;
@@ -85,6 +85,8 @@ export type VideoPost = {
   asked: boolean;
   /** Parts were given to iOS, which may still be sending them after the app was closed. */
   handedOver: boolean;
+  /** The native uploader sends it (`native-upload.ts`). Decided when it is posted, and it stays that way. */
+  isSentNatively: boolean;
   /** Went up again by itself under this id, because the server had given up on the one before. */
   startedOver: boolean;
   /** The ids it went up under before this one, oldest first. A saved attempt can still go by one of them. */

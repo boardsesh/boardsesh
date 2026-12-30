@@ -163,6 +163,19 @@ jobs:
             -o "$RUNNER_TEMP/background-work-tests"
           vp exec "$RUNNER_TEMP/background-work-tests"
 
+      - name: Test the native uploader
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/background-work-module-cache" \
+            packages/mobile/modules/background-work/ios/UploadLedger.swift \
+            packages/mobile/modules/background-work/ios/UploadFiles.swift \
+            packages/mobile/modules/background-work/ios/PartUploads.swift \
+            packages/mobile/modules/background-work/ios/UploadSession.swift \
+            packages/mobile/modules/background-work/ios/tests/UploadPhone.swift \
+            packages/mobile/modules/background-work/ios/tests/PartUploadsTests.swift \
+            -o "$RUNNER_TEMP/part-upload-tests"
+          vp exec "$RUNNER_TEMP/part-upload-tests"
+
       - name: Test links to the phone's library
         run: |
           vp exec swiftc -swift-version 5 \

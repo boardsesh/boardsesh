@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../../providers/auth-provider';
 import { subscribeAuthCredentialGenerationChanges } from '../auth-store';
+import { nativeUploadFlag } from '../video-post/native-upload-flag';
 import { longTasksFlag } from './long-tasks-flag';
 import { readTaskOwner } from './read-task-owner';
 import { longTasks } from './registry';
@@ -60,6 +61,7 @@ function useTaskOwner(): void {
  */
 export function LongTasksRuntime() {
   useKeepLaunchFlag('long-tasks', longTasksFlag);
+  useKeepLaunchFlag('native-video-upload', nativeUploadFlag);
   // Before the owner is named, so no task is there before the count is.
   useEffect(() => countEndedTasks(), []);
   useTaskOwner();
