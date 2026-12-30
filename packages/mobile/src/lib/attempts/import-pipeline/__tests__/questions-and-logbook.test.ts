@@ -110,6 +110,8 @@ describe('questions', () => {
       await world.pipeline.answer({ about: 'copies', answer: 'leave' });
       expect(world.run()).toMatchObject({ phase: 'needs-look', questions: [], copies: {} });
       expect(world.states()?.filter((state) => state === 'left-out')).toHaveLength(51);
+      // Remembered as their own call, which is not a video that failed to come in.
+      expect(world.storedVideos().filter(({ provenance }) => provenance === 'user')).toHaveLength(51);
       expect(intake.release).toHaveBeenCalledOnce();
     });
 
@@ -121,6 +123,7 @@ describe('questions', () => {
       expect(world.run()?.questions).toEqual([{ about: 'photos-access', count: 60 }]);
       await world.pipeline.answer({ about: 'photos-access', answer: 'leave' });
       expect(world.run()).toMatchObject({ phase: 'failed', questions: [] });
+      expect(world.run()?.videos.every(({ provenance }) => provenance === 'user')).toBe(true);
     });
 
     it('gives the pick back when the run is stopped before an answer', async () => {
@@ -158,6 +161,8 @@ describe('questions', () => {
     await settle();
     expect(world.run()).toMatchObject({ phase: 'failed', questions: [], copies: {} });
     expect(world.states()).toEqual(['left-out', 'left-out']);
+    // Nobody chose that: there was no room.
+    expect(world.run()?.videos.map(({ provenance }) => provenance)).toEqual([null, null]);
   });
 
   it('asks for access instead when there is no room, and takes in what it is given', async () => {

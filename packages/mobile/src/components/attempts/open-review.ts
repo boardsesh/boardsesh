@@ -22,6 +22,11 @@ export type ReviewIntent = {
   session?: ReviewSession;
   /** For the import's own screens. The review of today has no steps and doesn't read it. */
   step?: ImportStep;
+  /**
+   * Waiting videos that this visit is not about, for a review of one climb. It names what to leave out, so that
+   * videos that are imported or split inside the review still show, and so does one whose climb they change.
+   */
+  hidden?: ReadonlySet<string>;
 };
 let pending: ReviewIntent | null = null;
 export function openReview(
@@ -29,10 +34,11 @@ export function openReview(
   mode: ReviewIntent['mode'],
   surface: VideoImportSurface,
   session?: ReviewSession,
+  hidden?: ReadonlySet<string>,
   step?: ImportStep,
 ) {
   if (archive.current() && pending?.archive !== archive) {
-    pending = { archive, mode, surface, session, step };
+    pending = { archive, mode, surface, session, step, ...(hidden && { hidden }) };
     router.push('/review-videos');
   }
 }
@@ -44,7 +50,7 @@ export function showReview(archive: Archive, isOpen: boolean, step?: ImportStep)
   if (isOpen) {
     router.dismissTo(step ? { pathname: '/review-videos', params: { step } } : '/review-videos');
   } else {
-    openReview(archive, 'resume', 'library', undefined, step);
+    openReview(archive, 'resume', 'library', undefined, undefined, step);
   }
 }
 export const reviewIntent = () => pending;
