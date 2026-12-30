@@ -11,18 +11,20 @@ export type IntakeItem = {
   bytes?: number;
   takenMs?: number;
   durationMs?: number;
-  /** The phone's own id of it, for bringing it in again after a restart. Missing while its picker doesn't tell. */
+  /** The phone's own id of it, for bringing it in again after a restart. Missing when its picker doesn't tell. */
   assetId?: string;
   /** Why there is no link to it. Missing when nobody tried to link it. */
   cause?: NoLinkReason;
   /** Known before it is asked for, so nobody asks. */
-  problem?: 'damaged';
+  problem?: 'damaged' | 'lost';
 };
 /** `damaged`: the file arrived, and it is empty or could not be opened twice. */
 export type ImportProblem = IntakeProblem | 'damaged';
 export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
 /** Videos chosen in the phone's picker, handed over one file at a time. */
 export type Intake = {
+  /** The phone's name for the folder with its files, for whoever has to delete them after a restart. */
+  job?: string;
   items: readonly IntakeItem[];
   /** How many files the phone can prepare side by side once the first one is in. */
   parallel: number;

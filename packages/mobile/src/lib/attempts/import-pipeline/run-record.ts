@@ -14,6 +14,7 @@ import { RunFilings } from './run-filings';
 import type { SendCheck } from './send-check';
 import type { TurnCheck } from './turn-check';
 import { RunJournal, type StoredRun } from './journal';
+import { several, video, videosOf } from './picked-videos-of';
 import { PresetOnLanding } from './preset-write';
 import {
   copiesIn,
@@ -24,6 +25,7 @@ import {
   noProgress,
   nothingFiled,
   type CountedPhase,
+  type HeldCopies,
   type ImportRun,
   type PhaseCount,
   type PipelineQuestion,
@@ -36,27 +38,6 @@ import type { Basis } from './verdict';
 /** How long after a pick or an answer the check still starts because of it. */
 export const tapCountsMs = 5_000;
 
-const video = (state: RunVideo['state'], over: Partial<RunVideo> = {}): RunVideo => ({
-  state,
-  clipId: null,
-  assetId: null,
-  problem: null,
-  cause: null,
-  provenance: null,
-  ...over,
-});
-const several = (count: number, state: RunVideo['state'], over?: Partial<RunVideo>) =>
-  Array.from({ length: Math.max(0, count) }, () => video(state, over));
-
-/** Copies that wait for a yes. */
-export type HeldCopies = {
-  /** Where they are in `videos`. */
-  places: readonly number[];
-  bytes: number | null;
-  open: () => Promise<Intake | null>;
-  release: () => void;
-};
-
 /**
  * One run: what is shown of it, and what is written down. Nothing is written before the picker closed with videos,
  * and after that only a new phase or a video that settled.
@@ -65,6 +46,8 @@ export class RunRecord {
   private readonly openedFrom: ReviewSession | undefined;
   private run: ImportRun;
   private readonly journal: RunJournal;
+  /** The phone's jobs of its copies. Only for after a restart. */
+  private readonly jobs: string[] = [];
   private isBegun = false;
   private isOver = false;
   /** Of the work that is going on. Work that is overtaken finds another one here and leaves. */
@@ -137,7 +120,7 @@ export class RunRecord {
     { videos, canGiveAccess, filings }: { videos: readonly RunVideo[]; canGiveAccess: boolean; filings: Filings },
     onChange: () => void,
   ) {
-    const { pass, hasStoppedCheck, ...run } = stored;
+    const { pass, hasStoppedCheck, jobs: _, ...run } = stored;
     const { sessionId, preset } = run;
     const session = sessionId === null ? undefined : { id: sessionId, startedAt: null, endedAt: null };
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
@@ -178,7 +161,7 @@ export class RunRecord {
   }
 
   private write() {
-    void this.journal.save(this.run);
+    void this.journal.save(this.run, this.jobs);
   }
 
   /** In memory only. */
@@ -240,11 +223,17 @@ export class RunRecord {
     this.write();
   }
 
+  /** Its files are in this job of the phone. */
+  copiesFrom(job: string | undefined) {
+    if (job && this.isBegun && !this.jobs.includes(job)) {
+      this.jobs.push(job);
+      void this.journal.job(this.run.id, job);
+    }
+  }
+
   /** What became of the pick. Answers at which place in `videos` its copies start. */
-  opened(
-    { linked, items, isRecovered, copyReason }: Intake,
-    { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean },
-  ) {
+  opened(intake: Intake, { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean }) {
+    const { job, linked, items, isRecovered } = intake;
     const { landed = [], repeats = [] } = linked ?? {};
     const known = landed.length + repeats.length + items.length;
     // An older picker doesn't say before it is through.
@@ -252,17 +241,11 @@ export class RunRecord {
     if (!this.isBegun) {
       return 0;
     }
+    this.copiesFrom(job);
     const total = Math.max(this.run.picked, known);
     const toAccess = Math.min(withoutAccess, total - known);
-    const copy = isHeld ? 'held' : 'unlanded';
     this.show({
-      videos: [
-        ...landed.map((clipId) => video('landed', { clipId })),
-        ...repeats.map((clipId) => video('repeat', { clipId })),
-        ...items.map(({ assetId = null, cause = copyReason ?? null }) => video(copy, { assetId, cause })),
-        ...several(toAccess, 'left-out', { cause: 'access' }),
-        ...several(total - known - toAccess, 'left-out'),
-      ],
+      videos: videosOf(intake, { total, toAccess, isHeld }),
       picked: total,
       progress: {
         ...this.run.progress,

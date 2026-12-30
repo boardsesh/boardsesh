@@ -173,7 +173,7 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 - **Not checked:** a run with a `preset`, because the climber already said what the videos show.
 - **The review** has a say while it is open: the check waits while a video plays there or while it saves.
 
-**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, who decided on its climb and result). `import_filings` has what Undo needs, and `import_run_pass` what they answered, skipped and left out of the questions. A pass that can't be read ends the run there, because without it a video that they left out could be filed. All four are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
+**Journal.** `import_runs` holds the last run (login, phase, number picked, session id, preset), and `import_run_videos` one row per video (its id in the archive, the phone's asset id, state, problem, why it is a copy, who decided on its climb and result). `import_filings` has what Undo needs, and `import_run_pass` what they answered, skipped and left out of the questions. `import_run_jobs` names the phone's folders its copies came in through. A pass that can't be read ends the run there, because without it a video that they left out could be filed. All five are in `attempts.db`, not in the offline-sync database, and additive to version 1. A run and its videos are written in one transaction, then again when the phase changes or a video settles, never on progress. A new pick replaces the run.
 
 **Signing out.** A run belongs to one sign-in, by a random mark on the phone (`login-mark.ts`). The mark is removed the moment the credentials change, and from then on no version of the app takes up that run. Its rows are deleted before the archive closes, and with them Undo. When that fails, or the app ends first, they stay in that account's own archive, unread, until it is opened again, which deletes every run with another mark. [What the check found](#what-a-check-leaves-on-the-phone) goes the same way, just before them. If the phone can neither remove the mark nor delete the rows, and the app ends right then, the run can come back for the same account, never for another one.
 
@@ -181,7 +181,13 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 
 - Only a video that the journal names belongs to the run. One that landed just before the app ended, with no word of it in the journal, is `lost`: it is in the review all the same, and a new pick recognises it.
 - Linking: before the picker's answer is written, everything is `lost`.
-- Copying: what landed stays. The rest is copied again by asset id, with full access to Photos. Otherwise it is `lost`.
+- Copying: what landed stays. On an iPhone the rest is copied again by asset id, in the same order and under the same rules as the first time (`reopen` in `modules/video-intake`, `picked-copies.ts`). No picker opens and nobody is asked for access.
+  - The id is there when Boardsesh could already read that video in Photos as it was picked. Without access, or for a video outside the allowed selection, there is none, and the video is `lost`: pick it again.
+  - Access is looked at again. A video that was deleted or left the selection is `lost`, and the others go on. With access turned off all of them are.
+  - What the last app left of its copies is deleted first, or half a video of 3 GB could take the room of the next copy. `import_run_jobs` has the names of the jobs that this run copied in, and only their folders in `VideoIntake` go.
+  - The file is the one that the picker gives. For an edited video that is the file Photos made of the edit. Slow motion has no such file, so Photos renders it, slowed down at 30 frames per second, for the picker and for us. Compared on iOS 26.5 and 27.0 simulators: plain and edited videos were the same bytes, and slow motion had the same length, size of picture, frame rate, bit rate and date. Two renders are never the same bytes.
+  - Progress is the part of the bytes that Photos handed over, for videos on the phone and in iCloud. For slow motion it is how far the render is, after the download when there is one.
+  - One that is only in iCloud is fetched. Without network it is `failed`, not `lost`, and can be tried again.
 - Questions: more than 50 copies are asked about again when they can still be copied. Access is asked for again unless they said no or gave access to everything meanwhile. "Not on mobile data" is asked again too.
 - iCloud: whatever is still not on the phone is asked for again.
 - Matching: worked out again from the logbook. The session's times are not kept, so its own logs decide.
@@ -191,7 +197,7 @@ With `preset: { climb, outcome? }` matching is skipped. Each new video of the ru
 
 **What the climber sees of it** outside the review is one [long-running task](../mobile/long-running-tasks.md#a-whole-import-as-one-row) per run, with the id and start time from the journal. The copies, the iCloud downloads and the check of a run have no rows of their own. When the run ends or needs them while the app is away, one message says so. A tap on either opens [the wizard](#the-import-wizard) on the step it names (`working`, `check` or `done`).
 
-Copying again by asset id needs native work. The iPhone picker doesn't hand over the ids, and nothing opens a video for copying by its id. Until then `reopen` is null in `pipeline.ts`, and copies that had not landed are `lost`. Nothing is copied while the app is closed.
+`reopen` is null on Android, in a browser and in iPhone binaries from before it, so there copies that had not landed are `lost`. With access, most videos are linked and never copied, so this is for the few that the phone gives no link for. Nothing is copied while the app is closed.
 
 ### The import wizard
 

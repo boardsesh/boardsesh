@@ -1,21 +1,19 @@
-import { Platform } from 'react-native';
 import { videoImportPicked, type VideoImportAccess } from '@boardsesh/analytics';
 import { videoIntake, type VideoIntake } from '../../../modules/video-intake/src';
 import { videoLibrary } from '../../../modules/video-intake/src/library';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { linkPicked, mostCopies, type LinkAnswer, type LinkQuestion } from '../../lib/attempts/link-picked';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { discardCachedVideo } from '../../lib/attempts/discard-cached-video';
+import { copiesOf } from '../../lib/attempts/picked-copies';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { pickVideos } from '../video-compare/pick-videos';
-import { discardCachedVideo } from './attempt-import';
 import type { ImportWay } from './import-way';
 import { pickJob } from './pick-job';
 
 /** A link takes no room, so a whole trip can come in at once. */
 const mostLinks = 300;
-/** An iPhone reports about this much before anything has moved. */
-const notMoving = 0.02;
 
 /** The picker closed with something in hand. */
 function countPicked(count: number, access: VideoImportAccess) {
@@ -106,27 +104,18 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
     isRecovered,
     ...(linking ? { linked: { landed: linking.landed, repeats: linking.repeats } } : {}),
     ...(reason ? { copyReason: reason } : {}),
-    items: items.map(({ index, bytes, takenMs, durationMs }) => ({
+    items: items.map(({ index, bytes, takenMs, durationMs, assetId }) => ({
       bytes,
       takenMs,
       durationMs,
+      assetId,
       cause: causes.get(index),
     })),
-    // Android copies through one provider, where a second copy only slows the first one down.
-    parallel: Platform.OS === 'ios' ? 2 : 1,
-    load: (index) => native.load(job, items[index].index),
-    onProgress: (listener) => {
-      const places = new Map(items.map(({ index }, place) => [index, place]));
-      const listening = native.addProgressListener(({ job: from, index, fraction, bytes }) => {
-        const place = places.get(index);
-        if (from === job && place !== undefined) {
-          listener({ index: place, fraction: fraction !== null && fraction < notMoving ? null : fraction, bytes });
-        }
-      });
-      return () => listening.remove();
-    },
-    discard: discardCachedVideo,
-    release,
+    ...copiesOf(
+      native,
+      job,
+      items.map(({ index }) => index),
+    ),
   };
 }
 
