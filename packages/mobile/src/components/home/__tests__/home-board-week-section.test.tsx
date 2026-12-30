@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { weekList, weekRow } from './board-week-fixture';
 
 const mocks = vi.hoisted(() => ({
   isAuthenticated: true,
+  viewerId: 'viewer',
+  // The hooks subscribe, so a test can change what they answer under a mounted section.
+  listeners: new Set<() => void>(),
+  version: 0,
   home: { board: null as Record<string, unknown> | null, isResolving: false },
   activeBoard: { data: null as unknown, isError: false },
   request: vi.fn(),
@@ -25,16 +29,31 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { board?: string }) => (options?.board ? `${key}(${options.board})` : key),
+    t: (key: string, options?: { board?: string; angle?: number }) => {
+      const value = options?.board ?? options?.angle;
+      return value === undefined ? key : `${key}(${value})`;
+    },
   }),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: mocks.isAuthenticated }),
 }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
-  useStoredUserId: (enabled: boolean) => ({ userId: enabled ? 'viewer' : undefined, isLoading: false }),
+  useStoredUserId: (enabled: boolean) => ({ userId: enabled ? mocks.viewerId : undefined, isLoading: false }),
 }));
-vi.mock('../../../lib/graphql/hooks/use-home-board', () => ({ useHomeBoard: () => mocks.home }));
+vi.mock('../../../lib/graphql/hooks/use-home-board', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    mocks.listeners.add(listener);
+    return () => mocks.listeners.delete(listener);
+  };
+  return {
+    useHomeBoard: () => {
+      useSyncExternalStore(subscribe, () => mocks.version);
+      return mocks.home;
+    },
+  };
+});
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => mocks.activeBoard }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../../hooks/use-display-grade', () => ({
@@ -78,10 +97,18 @@ function answer(trending = [weekRow('t1')], fresh = [weekRow('n1', { isNew: true
 let client: QueryClient;
 const section = () => createElement(QueryClientProvider, { client }, createElement(HomeBoardWeekSection));
 const shown = () => screen.queryByTestId('home-section-board-week');
+/** Change what the hooks answer and tell the mounted section, as a board or account change does. */
+const change = (next: () => void) =>
+  act(() => {
+    next();
+    mocks.version += 1;
+    mocks.listeners.forEach((listener) => listener());
+  });
 
 beforeEach(() => {
   client = new QueryClient();
   mocks.isAuthenticated = true;
+  mocks.viewerId = 'viewer';
   mocks.home = { board: KILTER, isResolving: false };
   mocks.activeBoard = { data: KILTER, isError: false };
   answer();
@@ -154,12 +181,10 @@ describe('This week on your board', () => {
   });
 
   it('follows a board switch with a new title and another request', async () => {
-    const view = render(section());
+    render(section());
     await screen.findByTestId('home-section-board-week');
-    mocks.home = { board: TENSION, isResolving: false };
     answer([weekRow('t2')], []);
-    // A new element, so the memoised section reads the hooks again.
-    view.rerender(createElement(QueryClientProvider, { client }, createElement(HomeBoardWeekSection, { key: 'next' })));
+    change(() => (mocks.home = { board: TENSION, isResolving: false }));
     await screen.findByTestId('home-board-week-climb-t2');
     expect(shown()?.getAttribute('aria-label')).toBe('mobile.home.sections.boardWeek.title(Tension)');
     expect(mocks.request.mock.calls[1][1].input.boardUuid).toBe('board-2');
@@ -172,6 +197,50 @@ describe('This week on your board', () => {
       ['weekOnBoard', 'viewer', 'board-1', 10, 40],
       ['weekOnBoard', 'viewer', 'board-2', 6, 30],
     ]);
+  });
+
+  it('keeps the rows up while another angle of the same board loads', async () => {
+    render(section());
+    await screen.findByTestId('home-section-board-week');
+    mocks.request.mockReturnValue(new Promise(() => {}));
+    change(() => (mocks.home = { board: { ...KILTER, angle: 45 }, isResolving: false }));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('home-board-week-climb-t1')).toBeTruthy();
+    // What it opens is already at the new angle.
+    fireEvent.click(screen.getByTestId('home-board-week-climb-t1'));
+    expect(mocks.openClimb.mock.calls[0][0].boardConfig.angle).toBe(45);
+  });
+
+  it.each([
+    ['board', () => (mocks.home = { board: TENSION, isResolving: false })],
+    ['board of the same type', () => (mocks.home = { board: { ...KILTER, uuid: 'board-3' }, isResolving: false })],
+    ['size', () => (mocks.home = { board: { ...KILTER, sizeId: 14 }, isResolving: false })],
+    ['account', () => (mocks.viewerId = 'someone-else')],
+  ])('never carries rows over to another %s', async (_name, arrange) => {
+    render(section());
+    await screen.findByTestId('home-section-board-week');
+    mocks.request.mockReturnValue(new Promise(() => {}));
+    change(() => {
+      arrange();
+      // The account is read by the hook the same render as the board.
+      mocks.home = { ...mocks.home };
+    });
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+    expect(shown()).toBeNull();
+  });
+
+  it.each([
+    ['the stats are from another angle than the board', 20, 30, 'V5 mobile.climbRow.setAngleMarker(20)'],
+    ['the stats are at the angle of the board', 40, 30, 'V5'],
+  ])('marks the grade with its own angle when %s', async (_name, statsAngle, topAngle, grade) => {
+    const row = weekRow('t1', { topAngle });
+    answer([{ ...row, climb: { ...row.climb, statsAngle } }], []);
+    render(section());
+    const text = (await screen.findByTestId('home-board-week-climb-t1')).textContent;
+    expect(text).toContain(`${grade} · mobile.home.sections.boardWeek.`);
+    if (grade === 'V5') {
+      expect(text).not.toContain('setAngleMarker');
+    }
   });
 
   it('opens a climb on the home board, at its angle, with the grade angle kept', async () => {

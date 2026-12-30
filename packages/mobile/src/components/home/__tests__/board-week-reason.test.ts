@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createInstance, type TFunction } from 'i18next';
+import de from '../../../../../shared/i18n/locales/de/feed.json';
 import feed from '../../../../../shared/i18n/locales/en-US/feed.json';
+import es from '../../../../../shared/i18n/locales/es/feed.json';
+import fr from '../../../../../shared/i18n/locales/fr/feed.json';
+import it_ from '../../../../../shared/i18n/locales/it/feed.json';
+import zhCN from '../../../../../shared/i18n/locales/zh-CN/feed.json';
 import { boardWeekReasonLines, boardWeekTagLabel } from '../board-week/board-week-reason';
 import { weekRow } from './board-week-fixture';
 
@@ -52,6 +57,22 @@ describe('why a climb is on the list', () => {
     expect(
       lines({ followedClimberCount: 2, followedClimbers: [{ id: 'x', displayName: null, avatarUrl: null }] })[1],
     ).toBe('2 climbers you follow tried it');
+  });
+
+  it.each([
+    ['es', es, '1 escalador esta semana', '9 escaladores esta semana'],
+    ['fr', fr, '1 grimpeur cette semaine', '9 grimpeurs cette semaine'],
+    ['de', de, '1 Kletterer*in diese Woche', '9 Kletterer*innen diese Woche'],
+    ['it', it_, '1 climber questa settimana', '9 climber questa settimana'],
+    ['zh-CN', zhCN, '本周 1 位攀爬者', '本周 9 位攀爬者'],
+  ])('counts one and several in %s', async (locale, catalogue, one, several) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: locale, ns: 'feed', defaultNS: 'feed', resources: { [locale]: { feed: catalogue } } });
+    const localised = i18n.getFixedT(locale, 'feed');
+    const said = [1, 9].map((count) =>
+      boardWeekReasonLines('V5', weekRow('a', { count, usualCount: null }).reason, 'WEEK_AT_LEVEL', localised),
+    );
+    expect(said).toEqual([[`V5 · ${one}`], [`V5 · ${several}`]]);
   });
 
   it('leaves out a grade nobody gave', () => {

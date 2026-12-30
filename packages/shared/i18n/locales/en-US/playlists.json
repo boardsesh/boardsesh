@@ -248,9 +248,12 @@
         "title": "Trending",
         "description": "Climbs getting more climbers than usual on your board."
       },
+      "freshMix": {
+        "title": "Fresh"
+      },
       "fresh": {
-        "title": "Fresh",
-        "description": "New climbs for your board that you haven't logged yet."
+        "title": "New",
+        "description": "New climbs for your board that you haven't sent yet."
       },
       "notFound": {
         "title": "Smart playlist not found",

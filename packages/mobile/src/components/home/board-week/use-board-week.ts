@@ -39,8 +39,15 @@ export function useBoardWeek(): BoardWeek | null {
   // A spray wall has no lists.
   const askedFor = canAsk && board && board.boardType !== 'spray' ? board : null;
 
+  const queryKey = weekOnBoardQueryKey(viewerId ?? '', askedFor?.uuid, askedFor?.sizeId, askedFor?.angle);
   const { data } = useQuery({
-    queryKey: weekOnBoardQueryKey(viewerId ?? '', askedFor?.uuid, askedFor?.sizeId, askedFor?.angle),
+    queryKey,
+    // An angle change keeps the rows up while the new ones load. Another account, board or size
+    // never shows them: everything in the key but the angle has to be the same.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && queryKey.slice(0, -1).every((part, index) => previousQuery.queryKey[index] === part)
+        ? previous
+        : undefined,
     enabled: askedFor !== null,
     staleTime: STALE_MS,
     retry: false,

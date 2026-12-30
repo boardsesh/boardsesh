@@ -370,7 +370,7 @@ describe('PlaylistSearchScreen', () => {
       'V9+',
       'library.smart.crowdFavorites.title',
       'library.smart.hiddenGems.title',
-      'library.smart.fresh.title',
+      'library.smart.freshMix.title',
       'library.search.shortSessions',
     ]);
     expect(search.calls.every((call) => call.enabled === false)).toBe(true);

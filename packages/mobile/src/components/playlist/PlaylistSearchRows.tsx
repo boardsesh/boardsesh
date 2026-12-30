@@ -41,7 +41,7 @@ export function mixKindTitle(kind: GeneratedMixKind, t: Translate): string {
     case 'hidden-gems':
       return t('library.smart.hiddenGems.title');
     case 'fresh':
-      return t('library.smart.fresh.title');
+      return t('library.smart.freshMix.title');
   }
 }
 

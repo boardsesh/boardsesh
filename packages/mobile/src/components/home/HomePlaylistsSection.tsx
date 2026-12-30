@@ -31,7 +31,7 @@ const HOME_SMART_PLAYLISTS = HOME_SMART_PLAYLIST_TYPES.flatMap((type) => smartPl
 const PREVIEW_SIZE = 44;
 
 /**
- * "At your level, unsent": the At your level, Hidden gems and Fresh smart
+ * "At your level, unsent": the At your level, Hidden gems and New smart
  * playlists, then All playlists on Discover.
  *
  * The counts come from the network. Without them (no signal, still loading)

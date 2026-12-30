@@ -196,10 +196,12 @@ const BoardWeekRow = memo(function BoardWeekRow({
   );
 
   const label = resolveGrade(climb, boardType).label;
-  // The grade can come from another angle than the one the climb opens at.
+  // The grade can come from another angle than the one the climb opens at: `statsAngle` says
+  // which, and it is not `topAngle` when the climb has stats at another angle only.
+  const gradeAngle = climb.statsAngle ?? reason.topAngle;
   const grade =
-    label && reason.topAngle !== angle
-      ? `${label} ${tClimbs('mobile.climbRow.setAngleMarker', { angle: reason.topAngle })}`
+    label && gradeAngle !== angle
+      ? `${label} ${tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle })}`
       : label;
   const lines = boardWeekReasonLines(grade || null, reason, step, t);
   const tag = boardWeekTagLabel(reason.tag, t);
