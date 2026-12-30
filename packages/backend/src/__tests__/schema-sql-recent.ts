@@ -79,8 +79,6 @@ export const recentMigrationsSQL = `
   ${migration('0401_contribution_points_triggers')};
   DROP TABLE IF EXISTS contribution_override_events;
   ${migration('0402_contribution_referral_guards')};
-  DROP TABLE IF EXISTS user_board_levels;
-  ${migration('0416_user_board_levels')};
   ${migration('0404_climb_video_watches')};
   DROP TABLE IF EXISTS comment_reports;
   ${migration('0406_comment_reports')};
@@ -99,4 +97,6 @@ export const recentMigrationsSQL = `
   ALTER TABLE gyms DROP CONSTRAINT IF EXISTS gyms_owner_id_fkey;
   ALTER TABLE gyms ADD CONSTRAINT gyms_owner_id_fkey
     FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE NOT VALID;
+  DROP TABLE IF EXISTS user_board_levels;
+  ${migration('0416_user_board_levels')};
 `;
