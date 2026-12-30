@@ -142,35 +142,11 @@ Changing it is one more tap: **Trim and crop**.
   it as in Your videos.
 - **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
 
-## Sorting an import
+## Videos of an import
 
-The videos of an import play on the same page before they are saved (`components/your-videos/SortingPlayer.tsx`). What
-they are sorted into is in [Attempt archive](attempt-archive.md). They are no attempts yet, so they have a small pager
-of their own around `PagerList`:
-
-- **The review says which video is next**: after an answer, Undo or Skip. `VideoPager` counts its own pages and only
-  draws posted videos and attempts.
-- **The pages keep their order while one is open** (`use-steady-order.ts`), and videos that land meanwhile come after
-  them. The list regroups when the logbook has been read. An open page that moved along by several places would lose its
-  player.
-- **Only the page in front has a player.** The files are on this phone, so there is nothing to load ahead, and no links,
-  likes or watch history. `SortingPage` owns that player and the file it plays, and `use-sorting-source.ts` is where a
-  video comes out of iCloud after **Get it now**. It comes through the same queue, so it goes on when they swipe away.
-- **Under everything else** are the two answers. A filled one is what they said. A dashed one is what the logbook
-  says while they haven't. What the finish scan saw is never shown as an answer. Only the page in front takes an
-  answer or something from its ⋯, so a tap halfway through a swipe never goes to the wrong video.
-- **How the import goes** is a row above the answers, with **Stop** and **Try again** (`ImportNews.tsx`). It stands still
-  while the pages move, and they go up by its height, so it is never over the footage. Stop is beside the
-  words. **Try again** and **Dismiss** go under them, because German needs the width. The row takes at most 26% of the
-  screen, and longer words scroll in it. It leaves out that they can close the review, which the row over the list says.
-- **A screen reader hears that once** (`useSpokenImport`), and not again each time that the row moves between the list
-  and the player.
-- **"4 of 16"** is in a pill between the buttons, like "Not posted" on a private attempt.
-- **The sound and the slow speed** they picked last as long as the review, also over the climb choice.
-- **A trim plays as if it were all there is.** A finish that was found goes over and over, until they drag. **Loop this
-  part** goes back to it (`use-part-loop.ts`).
-- **Find tries** is this page with its buttons where the answers are (`components/attempts/ReviewTurns.tsx`, the buttons
-  in `TurnTools.tsx`).
+[The import wizard](attempt-archive.md#the-import-wizard) asks about one video at a time, so there is no pager. Its
+card (`components/import-wizard/CheckPlayer.tsx`) has one player, and `use-sorting-source.ts` is where a video comes
+out of iCloud after **Get it now**, through the same queue as everywhere else.
 
 ## Which video plays
 
@@ -509,7 +485,7 @@ In `packages/mobile/src/components/video-player/`:
 | Its trim and crop | `AttemptEditor.tsx`, around `components/video-post/TrimAndCrop.tsx`, and `lib/attempts/clip-edit.ts` for what is saved |
 | What its ⋯ does | `use-attempt-menu.ts`, `use-attempt-actions.tsx`, `use-mark-attempt.ts`, `components/video-post/use-share-clip.ts` |
 | What it shares with Your videos | `components/your-videos/`: `selection-actions.ts`, `selection-menu.ts`, `use-selection-menu.ts`, `use-compare-selected.tsx`, and `components/attempts/`: `use-attempt-log.tsx`, `use-copies.ts`, `use-removal.ts`. `use-move-attempts.tsx` is the player's own |
-| A video of an import, and its file | `components/your-videos/`: `SortingPlayer.tsx`, `SortingPage.tsx`, `ClipPage.tsx`, `ImportNews.tsx`, `use-sorting-source.ts` |
+| A video of an import, and its file | `components/import-wizard/CheckPlayer.tsx`, `components/your-videos/use-sorting-source.ts` |
 | Where everything on a page goes | `page-layout.ts` |
 | The line, and the time over and under it | `PageScrubber.tsx` |
 | The speeds and the study row, and when they are there | `StudyControls.tsx`, `SpeedBar.tsx`, `use-study-row.ts` |
@@ -531,4 +507,4 @@ Stories: `video-pager--*`, `videos-settings--*`, `video-storage--*`, `rail-setti
 `--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`. For the controls `video-screen--playing`, `--paused`,
 `--slow`, `--fast`, `--dragging`, `--holding`, `--all-speeds`, `--first-pause`, `--playing-on-white` and
 `--paused-on-white`. For private attempts `video-screen--attempt`, `--attempt-send`, `--attempt-in-cloud` and
-`--attempt-gone`. For sorting `sorting-player--*`. All of them are in the story index of a development build.
+`--attempt-gone`. All of them are in the story index of a development build.

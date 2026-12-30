@@ -178,6 +178,19 @@ describe('CardActionRow', () => {
     expect(styleOf(getByTestId('bring'))).toEqual({ alignSelf: 'stretch' });
   });
 
+  it('fills the card with the primary on top and the quieter action under it, however short the labels', () => {
+    const { getByTestId } = render(<CardActionRow align="fill" primary={bring} secondary={notNow} testID="row" />);
+    const layout = layOut(getByTestId('row'));
+    const primary = layout.boxOf(getByTestId('bring').parentElement as Element);
+    const secondary = layout.boxOf(getByTestId('not-now').parentElement as Element);
+    expect([primary.left, primary.right]).toEqual([0, CARD_WIDTH]);
+    expect([secondary.left, secondary.right]).toEqual([0, CARD_WIDTH]);
+    expect(secondary.top).toBeGreaterThan(primary.top);
+    layout.free();
+    expect(styleOf(getByTestId('bring'))).toEqual({ alignSelf: 'stretch' });
+    expect(styleOf(getByTestId('not-now'))).toEqual({ alignSelf: 'stretch' });
+  });
+
   it('puts the primary last and the quieter action just before it, left to right', () => {
     const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
     const row = getByTestId('row');

@@ -95,6 +95,29 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - `since` needs a time zone. Without one the question is refused.
 - The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
 
+## Crew rings
+
+`crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. No app asks for it yet.
+
+- **Who is in it:** at most 20 climbers. Those with something unwatched come first, then whoever posted last. Somebody whose videos are all watched stays in, with `unwatchedCount: 0`. Somebody without a video that this viewer may watch isn't in it.
+- **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. So a video on a log goes by who that log is for, blocks work both ways, and a number never gives away a video that they can't open.
+- **Names** are those of the feed: whoever posted a video is named on it. A climber who goes unnamed on somebody else's Spraywall is named on their video there, as in every list, and `logUuid` stays empty so that nobody can tell which log is theirs.
+- **`videos`** has at most five, newest first. When there are more, unwatched ones get the places: with the newest five alone, an older one could keep the ring on and never be there to open. `unwatchedCount` counts all of them, so it can be more than five.
+- **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so the app takes the ids it just played off this list and off the count itself.
+- **With the watch history off** nothing counts as watched, as in the feed. Everything in the 14 days is unwatched then, `unwatchedVideoIds` has every id in `videos`, and by the server alone the rings would stay on. `videoWatchHistory` tells an app that it is off. The app then keeps a mark on the phone only: per climber the `latestPostedAt` they last opened, the way `packages/mobile/src/lib/new-benchmarks-seen.ts` does it for benchmarks.
+- **Signed out**, or with `climb-video-watching` off, it is empty.
+
+One query groups the videos and `listVideos` fills them in. It first finds the recent videos of the climbers they follow, and only then checks who may watch: that check is the dear part, and without the `OFFSET 0` between the two Postgres can run it on the recent videos of everybody. It runs in `withSerialPlan`.
+
+Measured with the settings of [What it costs](#what-it-costs): 100,000 videos, 150,000 climbs, 20 videos per climber.
+
+| They follow | One step | Followed first |
+| --- | --- | --- |
+| 100 climbers | 5 to 7 ms, 5,617 buffers | 5 ms, 6,345 buffers |
+| 500 climbers | 59 to 73 ms, 72,580 buffers | 24 to 42 ms, 26,881 buffers |
+
+`hosted_beta_videos_owner_idx` finds a climber's videos and reads the old ones too. Should that get slow, a partial index on `(user_id, posted_at DESC)` for posted, ready videos would read only the 14 days.
+
 ## Adding a ranker
 
 A ranker is one file in `packages/backend/src/services/climb-video-feed/` that exports a `Ranker`: a name, and a function from the board and the viewer to at most 200 ids with a reason, best first. `five-groups.ts` is the first one.
@@ -130,4 +153,5 @@ On a real database, in `packages/backend/src/__tests__/`:
 - `climb-video-climb-counts.test.ts`: the counts per climb.
 - `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
 - `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
+- `climb-video-crew-rings.test.ts`: whose videos, who may watch them, the counts, the order and the limits.
 - `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

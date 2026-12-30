@@ -155,7 +155,7 @@ describe('Settings › Videos', () => {
       'buttons rail logbookCompareOfferShown',
       'watching watchHistoryLoading',
     ]);
-    expect(row('nav', 'library')).toMatchObject({ label: 'Your videos', value: '4', subtitle: '3 videos to sort' });
+    expect(row('nav', 'library')).toMatchObject({ label: 'Your videos', value: '4', subtitle: '3 videos need a look' });
     // Two climbs, what waits to be sorted and the copies of a comparison.
     expect(row('nav', 'storage')).toMatchObject({ label: 'Storage', value: '1.2 GB' });
     row('nav', 'library').onPress();

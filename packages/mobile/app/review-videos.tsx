@@ -5,13 +5,8 @@ import { SystemBars } from 'react-native-edge-to-edge';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { clearIntent, importSteps, reviewIntent } from '../src/components/attempts/open-review';
 import { VideoCoverFrame } from '../src/components/VideoCoverFrame';
-import { isImportWizardOn } from '../src/lib/attempts/import-pipeline/flag';
 import { useArchive } from '../src/lib/attempts/use-archive';
 
-const ReviewVideos = lazy(async () => ({
-  default: (await import('../src/components/attempts/ReviewVideos')).ReviewVideos,
-}));
-// Behind `video-import-wizard`. With the flag off none of it is loaded.
 const ImportWizard = lazy(async () => ({
   default: (await import('../src/components/import-wizard/ImportWizard')).ImportWizard,
 }));
@@ -52,19 +47,13 @@ function ReviewRoute() {
   }, [available, close, focused, intent]);
 
   // Also on its way out, so the cover never slides away black.
-  // An import has a title of its own.
-  const title = intent?.mode === 'add' ? t('attempts.import') : t('bulk.title');
-  const frame = <VideoCoverFrame title={title} onClose={close} />;
+  const frame = <VideoCoverFrame title={t('attempts.import')} onClose={close} />;
   return (
     <>
       <SystemBars style="light" />
       {available ? (
         <Suspense fallback={frame}>
-          {isImportWizardOn() ? (
-            <ImportWizard {...intent} asked={asked} focused={focused} onClose={close} />
-          ) : (
-            <ReviewVideos {...intent} focused={focused} onClose={close} />
-          )}
+          <ImportWizard {...intent} asked={asked} focused={focused} onClose={close} />
         </Suspense>
       ) : (
         frame

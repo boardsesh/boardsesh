@@ -4,14 +4,14 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { closeCloudDownloads } from '../../../lib/attempts/cloud-downloads';
-import { canBeInCloud, type CloudVideo } from '../../../lib/attempts/cloud-video';
+import type { CloudVideo } from '../../../lib/attempts/cloud-video';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { CloudLineView } from '../CloudLine';
 import { useCloudLine, useCloudMarkWords, useSameIds } from '../use-cloud-line';
 
 /** The line of a list that has all of its videos. */
 function CloudLine({ archive: from, videos }: { archive: Archive; videos: readonly CloudVideo[] }) {
-  const ids = useSameIds(videos.filter(canBeInCloud).map(({ id }) => id));
+  const ids = useSameIds(videos.filter(({ link, isKept }) => link === 'here' && !isKept).map(({ id }) => id));
   const { stage, ...acts } = useCloudLine(from, 'review', ids, ids);
   return stage && <CloudLineView stage={stage} {...acts} />;
 }

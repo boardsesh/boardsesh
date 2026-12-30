@@ -1,234 +1,211 @@
-#!/usr/bin/env node
-// The public repo dispatches only reviewed main commits. The private receiver
-// independently validates the declaration, deploys, probes, then uploads a receipt.
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// The public workflow has no deployment credentials. Its artifact name commits
+// to the exact request. The verifier reconstructs it using GitHub's read API.
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { readOtaHosting } from './lib/ota-hosting.mjs';
 
-const TARGET_REPOSITORY = 'marcodejongh/blackheathdc-ansible';
-const RECEIVER_WORKFLOW = 'boardsesh-ota-deploy.yml';
-const APPEAR_BUDGET_MS = 10 * 60_000;
-const WAIT_BUDGET_MS = 95 * 60_000;
-const POLL_INTERVAL_MS = 20_000;
-const SHA = /^[0-9a-f]{40}$/;
-const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const REPO = 'boardsesh/boardsesh';
+const APPEAR_MS = 10 * 60_000;
+const WAIT_MS = 95 * 60_000;
+const ID = /^[1-9]\d*$/;
 
 function requireMain(env) {
-  if (env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_REPOSITORY !== 'boardsesh/boardsesh') {
-    throw new Error('OTA deployment requires boardsesh/boardsesh refs/heads/main');
+  if (env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_REPOSITORY !== REPO) {
+    throw new Error('Expected the Boardsesh main branch');
   }
+}
+
+function verificationKey(env) {
+  if (!ID.test(env.OTA_RELAY_APP_ID ?? '')) {
+    throw new Error('Missing relay App ID');
+  }
+  const key = createPublicKey(env.OTA_RECEIPT_PUBLIC_KEY ?? '');
+  if (key.asymmetricKeyType !== 'ed25519') {
+    throw new Error('Expected an Ed25519 receipt verification key');
+  }
+  return key;
 }
 
 export function deploymentRequest(release, env) {
   requireMain(env);
   if (env.HOMELAB_DEPLOY_ENABLED !== 'true') {
-    throw new Error('HOMELAB_DEPLOY_ENABLED must be true; deployment is required');
+    throw new Error('Homelab deployment is disabled');
   }
-  if (!env.HOMELAB_DISPATCH_TOKEN) {
-    throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
-  }
-  if (!SHA.test(env.GITHUB_SHA ?? '')) {
-    throw new Error('GITHUB_SHA must be a full commit SHA');
-  }
-  if (!/^\d+$/.test(env.GITHUB_RUN_ID ?? '') || !/^[1-9]\d*$/.test(env.GITHUB_RUN_ATTEMPT ?? '')) {
-    throw new Error('GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be numeric');
-  }
+  verificationKey(env);
   if (
-    release?.repository !== 'ghcr.io/mercuretechnologies/expo-open-ota' ||
-    !VERSION.test(release.version ?? '') ||
-    !DIGEST.test(release.digest ?? '')
+    !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '') ||
+    !ID.test(env.GITHUB_RUN_ID ?? '') ||
+    !ID.test(env.GITHUB_RUN_ATTEMPT ?? '') ||
+    release.repository !== 'ghcr.io/mercuretechnologies/expo-open-ota' ||
+    !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(release.version) ||
+    release.version.length > 80 ||
+    !/^sha256:[a-f0-9]{64}$/.test(release.digest)
   ) {
-    throw new Error('Invalid immutable OTA server declaration');
+    throw new Error('Invalid OTA source run or server declaration');
   }
   return {
-    source_sha: env.GITHUB_SHA,
-    version: release.version,
     digest: release.digest,
     request_id: `${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}`,
-    source_run_url: `https://github.com/boardsesh/boardsesh/actions/runs/${env.GITHUB_RUN_ID}`,
+    source_run_url: `https://github.com/${REPO}/actions/runs/${env.GITHUB_RUN_ID}`,
+    source_sha: env.GITHUB_SHA,
+    version: release.version,
   };
 }
 
-export function matchingReceiverRun(runs, request) {
-  const matches = runs.filter(
-    (run) =>
-      run.display_title === `Boardsesh OTA ${request.request_id}` &&
-      run.event === 'repository_dispatch' &&
-      run.head_branch === 'main',
-  );
-  if (matches.length > 1) {
-    throw new Error('Multiple receiver runs match the OTA request; refusing ambiguous acknowledgment');
-  }
-  return matches[0] ?? null;
+export function artifactName(request) {
+  const hash = createHash('sha256')
+    .update(JSON.stringify(request, Object.keys(request).sort()))
+    .digest('hex');
+  return `ota-request-${request.request_id}-${hash}`;
 }
 
-export function validateReceipt(receipt, request, receiverRunId) {
-  for (const field of ['request_id', 'source_sha', 'version', 'digest']) {
-    if (receipt?.[field] !== request[field]) {
-      throw new Error(`OTA receipt ${field} does not match the request`);
+export function validateReceipt(text, request, key, now = Date.now()) {
+  if (typeof text !== 'string' || text.length > 4096) {
+    throw new Error('Missing or oversized receipt');
+  }
+  const { payload, signature } = JSON.parse(text);
+  if (typeof payload !== 'string' || !verify(null, Buffer.from(payload), key, Buffer.from(signature, 'base64'))) {
+    throw new Error('Untrusted OTA receipt');
+  }
+  const result = JSON.parse(payload);
+  const expected = { ...request, status: 'verified', protocol: 'ota-receipt-v1' };
+  for (const [field, value] of Object.entries(expected)) {
+    if (result[field] !== value) {
+      throw new Error(`Receipt mismatch for ${field}`);
     }
   }
-  if (String(receipt.receiver_run_id) !== String(receiverRunId) || receipt.status !== 'verified') {
-    throw new Error('OTA receipt does not prove this receiver run verified the deployment');
+  if (
+    Object.keys(result).length !== Object.keys(expected).length + 2 ||
+    typeof result.receiver_run_id !== 'string' ||
+    !ID.test(result.receiver_run_id) ||
+    !Number.isSafeInteger(result.issued_at) ||
+    result.issued_at > now / 1000 + 30 ||
+    now / 1000 - result.issued_at > 300
+  ) {
+    throw new Error('Invalid or stale OTA receipt');
   }
-  return receipt;
+  return result;
 }
 
-async function api(path, token, options = {}) {
-  const response = await fetch(`https://api.github.com/repos/${TARGET_REPOSITORY}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...options.headers,
-    },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub API HTTP ${response.status} for ${path.split('?')[0]}`);
-  }
-  return response;
-}
+class TemporaryReadError extends Error {}
 
-/** Prove the receiver's read permissions before the outage, without dispatching anything. */
-export async function preflightRailwayHosting(env, { callApi = api, log = console.log } = {}) {
-  log('OTA hosting remains Railway; Railway Config owns this release.');
-  if (env.HOMELAB_DEPLOY_ENABLED !== 'true') {
-    log('Homelab credential preflight not run: HOMELAB_DEPLOY_ENABLED is not true.');
-    return false;
+async function readChecks(request, env) {
+  if (!env.GITHUB_TOKEN) {
+    throw new Error('Missing checks read permission');
   }
-  requireMain(env);
-  if (!env.HOMELAB_DISPATCH_TOKEN) {
-    throw new Error('HOMELAB_DISPATCH_TOKEN is missing');
-  }
-  for (const [path, field, label] of [
-    [`/actions/workflows/${RECEIVER_WORKFLOW}/runs?branch=main&per_page=1`, 'workflow_runs', 'receiver workflow runs'],
-    ['/actions/artifacts?per_page=1', 'artifacts', 'receiver artifacts'],
-  ]) {
-    let body;
-    try {
-      body = await (await callApi(path, env.HOMELAB_DISPATCH_TOKEN, { method: 'GET' })).json();
-    } catch (error) {
-      // The API wrapper's HTTP status is safe. Never echo response bodies,
-      // transport errors, token values, private run names or artifact metadata.
-      const status = /^GitHub API HTTP (\d{3}) for /.exec(error?.message ?? '')?.[1];
-      throw new Error(
-        `Homelab credential preflight could not read ${label}${status ? ` (HTTP ${status})` : ''}; ` +
-          `HOMELAB_DISPATCH_TOKEN needs Actions: read on ${TARGET_REPOSITORY}, with the receiver registered on main.`,
-      );
-    }
-    if (!Array.isArray(body?.[field])) {
-      throw new Error(`Homelab credential preflight received invalid ${label}`);
-    }
-  }
-  log(
-    'Homelab credential preflight passed: receiver workflow runs and artifacts are readable. No deployment dispatched.',
-  );
-  return true;
-}
-
-async function receiptFor(run, request, token) {
-  const body = await (await api(`/actions/runs/${run.id}/artifacts?per_page=100`, token)).json();
-  const artifacts =
-    body.artifacts?.filter(
-      (artifact) => artifact.name === `boardsesh-ota-receipt-${request.request_id}` && !artifact.expired,
-    ) ?? [];
-  if (artifacts.length !== 1) {
-    throw new Error('Successful OTA receiver run has no unique deployment receipt');
-  }
-  const response = await api(`/actions/artifacts/${artifacts[0].id}/zip`, token);
-  const archive = Buffer.from(await response.arrayBuffer());
-  if (archive.length > 1024 * 1024) {
-    throw new Error('OTA deployment receipt archive exceeds 1 MiB');
-  }
-  const directory = mkdtempSync(join(tmpdir(), 'ota-deploy-receipt-'));
+  const url = new URL(`https://api.github.com/repos/${REPO}/commits/${request.source_sha}/check-runs`);
+  url.searchParams.set('check_name', `OTA receipt ${request.request_id}`);
+  url.searchParams.set('filter', 'all');
+  let response;
   try {
-    const archivePath = join(directory, 'receipt.zip');
-    writeFileSync(archivePath, archive, { mode: 0o600 });
-    // Never extract paths from the archive. Read only the agreed member to stdout.
-    const raw = execFileSync('unzip', ['-p', archivePath, 'receipt.json'], { encoding: 'utf8', maxBuffer: 65536 });
-    return validateReceipt(JSON.parse(raw), request, run.id);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+    response = await fetch(url, {
+      headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new TemporaryReadError('Cannot reach the checks API');
   }
+  if (response.status === 429 || response.status >= 500) {
+    throw new TemporaryReadError('Retryable checks API failure');
+  }
+  if (!response.ok) {
+    throw new Error(`Cannot read OTA receipt checks (HTTP ${response.status})`);
+  }
+  return response.json();
 }
 
-export async function dispatchAndWait(
-  request,
-  token,
-  {
-    now = Date.now,
-    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    callApi = api,
-    readReceipt = receiptFor,
-  } = {},
-) {
-  await callApi('/dispatches', token, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event_type: 'boardsesh-ota-release', client_payload: request }),
-  });
+export async function waitForReceipt(request, env, { now = Date.now, pause = sleep, poll = readChecks } = {}) {
+  const key = verificationKey(env);
   const started = now();
-  let readFailures = 0;
-  for (;;) {
-    if (now() - started > WAIT_BUDGET_MS) {
-      throw new Error('OTA receiver did not verify deployment within 95 minutes');
-    }
-    let body;
+  let id;
+  let failures = 0;
+  while (now() - started < (id ? WAIT_MS : APPEAR_MS)) {
+    let response;
     try {
-      body = await (
-        await callApi(
-          `/actions/workflows/${RECEIVER_WORKFLOW}/runs?event=repository_dispatch&branch=main&per_page=100`,
-          token,
-        )
-      ).json();
-      if (!Array.isArray(body.workflow_runs)) {
-        throw new Error('GitHub returned no receiver workflow_runs');
-      }
-      readFailures = 0;
+      response = await poll(request, env);
+      failures = 0;
     } catch (error) {
-      if (++readFailures >= 5) {
+      if (!(error instanceof TemporaryReadError) || ++failures >= 5) {
         throw error;
       }
-      await sleep(POLL_INTERVAL_MS);
+      await pause(20_000);
       continue;
     }
-    const run = matchingReceiverRun(body.workflow_runs, request);
-    if (!run && now() - started > APPEAR_BUDGET_MS) {
-      throw new Error('OTA receiver run never appeared for this request');
+    const { check_runs: checks, total_count: count } = response;
+    if (!Array.isArray(checks) || checks.length !== count || count > 1) {
+      throw new Error('Ambiguous check runs');
     }
-    if (run?.status === 'completed') {
-      if (run.conclusion !== 'success') {
-        throw new Error(`OTA receiver ${run.id} ended with ${run.conclusion}`);
+    const elapsed = now() - started;
+    if (elapsed >= WAIT_MS || (!id && elapsed >= APPEAR_MS)) {
+      throw new Error('OTA deployment timed out');
+    }
+    const check = checks[0];
+    if (!check) {
+      if (id) {
+        throw new Error('Matching receipt check did not appear');
       }
-      const receipt = await readReceipt(run, request, token);
-      validateReceipt(receipt, request, run.id);
-      console.log(`OTA verified: ${request.digest}, source ${request.source_sha}, receiver ${run.id}`);
-      return receipt;
+    } else {
+      if (
+        check.name !== `OTA receipt ${request.request_id}` ||
+        check.head_sha !== request.source_sha ||
+        check.external_id !== request.request_id ||
+        String(check.app?.id) !== env.OTA_RELAY_APP_ID ||
+        !Number.isSafeInteger(check.id) ||
+        check.id < 1 ||
+        (id && id !== check.id)
+      ) {
+        throw new Error('Unexpected OTA check identity');
+      }
+      id = check.id;
+      if (check.status === 'completed') {
+        if (check.conclusion !== 'success') {
+          throw new Error('OTA verification failed');
+        }
+        return validateReceipt(check.output?.summary, request, key, now());
+      }
+      if (check.status !== 'in_progress') {
+        throw new Error('Unexpected OTA check state');
+      }
     }
-    console.log(`Waiting for verified OTA deployment ${request.request_id}`);
-    await sleep(POLL_INTERVAL_MS);
+    await pause(20_000);
   }
+  throw new Error('OTA deployment timed out');
 }
 
-async function main() {
+export async function main(mode, env = process.env) {
+  requireMain(env);
   if (readOtaHosting() === 'railway') {
-    await preflightRailwayHosting(process.env);
+    if (mode === 'wait') {
+      return;
+    }
+    if (mode !== 'prepare') {
+      throw new Error('Railway owns OTA hosting');
+    }
+    if (env.HOMELAB_DEPLOY_ENABLED === 'true') {
+      verificationKey(env);
+    }
+    console.log('Railway owns OTA. No homelab request issued.');
     return;
   }
   const release = JSON.parse(readFileSync(new URL('../infra/ota/server.json', import.meta.url), 'utf8'));
-  const request = deploymentRequest(release, process.env);
-  await dispatchAndWait(request, process.env.HOMELAB_DISPATCH_TOKEN);
+  const request = deploymentRequest(release, env);
+  if (mode === 'prepare') {
+    writeFileSync('ota-request.json', JSON.stringify(request), { flag: 'wx' });
+    appendFileSync(env.GITHUB_OUTPUT, `name=${artifactName(request)}\n`);
+  } else if (mode === 'wait') {
+    const result = await waitForReceipt(request, env);
+    console.log(`Verified OTA request ${result.request_id}, receiver ${result.receiver_run_id}.`);
+  } else {
+    throw new Error('Expected prepare or wait');
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => {
-    console.error(`::error::${error.message}`);
+  main(process.argv[2]).catch(() => {
+    console.error('OTA deployment check failed. Review the approved source, relay and receipt.');
     process.exitCode = 1;
   });
 }

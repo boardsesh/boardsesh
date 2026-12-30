@@ -14,6 +14,7 @@ import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
 import { useTranslation } from 'react-i18next';
 import { SCAN_TIMEOUT_MS } from '@boardsesh/ble-protocol/scan-constants';
 import type { DiscoveredDevice } from '../../lib/ble/types';
+import { sortBySignal } from '../../lib/ble/drawn-picker-order';
 import { classifyRssiStrength } from '../../lib/ble/rssi-strength';
 import { RogueTimerController } from '../../lib/ble/rogue-timer-ble';
 import { waitForBlePoweredOn } from '../../lib/ble/availability';
@@ -32,6 +33,7 @@ import { hapticLight } from '../../lib/haptics';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { useSteadyScanOrder } from './use-steady-scan-order';
 
 const SNAP_POINTS = MEDIUM_LARGE_SNAP_POINTS;
 
@@ -221,7 +223,8 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
     void openAppSettings();
   }, []);
 
-  const sortedDevices = useMemo(() => [...devices].sort((deviceA, deviceB) => deviceB.rssi - deviceA.rssi), [devices]);
+  const devicesByRssi = useMemo(() => sortBySignal(devices), [devices]);
+  const listedDevices = useSteadyScanOrder(devicesByRssi, true);
 
   const renderItem = useCallback(
     ({ item }: { item: DiscoveredDevice }) => <TimerRow device={item} onSelect={onSelect} />,
@@ -296,7 +299,7 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
 
       {devices.length > 0 && (
         <BottomSheetFlatList
-          data={sortedDevices}
+          data={listedDevices}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}

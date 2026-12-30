@@ -20,6 +20,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   deploy:
@@ -34,9 +35,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.x'
-      - name: Preflight or verify the OTA deployment
+      - name: Prepare an OTA request only when the homelab owns hosting
+        id: request
         env:
           HOMELAB_DEPLOY_ENABLED: ${{ vars.HOMELAB_DEPLOY_ENABLED }}
-          # Fine-grained PAT: Contents write + Actions read on the private receiver repository.
-          HOMELAB_DISPATCH_TOKEN: ${{ secrets.HOMELAB_DISPATCH_TOKEN }}
-        run: node scripts/ota-server-deploy.mjs
+          OTA_RECEIPT_PUBLIC_KEY: ${{ vars.OTA_RECEIPT_PUBLIC_KEY }}
+          OTA_RELAY_APP_ID: ${{ vars.OTA_RELAY_APP_ID }}
+        run: node scripts/ota-server-deploy.mjs prepare
+      - name: Publish the immutable request for outbound collection
+        if: steps.request.outputs.name != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.request.outputs.name }}
+          path: ota-request.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Require a matching signed receipt
+        env:
+          HOMELAB_DEPLOY_ENABLED: ${{ vars.HOMELAB_DEPLOY_ENABLED }}
+          OTA_RECEIPT_PUBLIC_KEY: ${{ vars.OTA_RECEIPT_PUBLIC_KEY }}
+          OTA_RELAY_APP_ID: ${{ vars.OTA_RELAY_APP_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ota-server-deploy.mjs wait

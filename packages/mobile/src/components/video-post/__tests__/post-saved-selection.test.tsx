@@ -20,9 +20,8 @@ import { router } from 'expo-router';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import { LibraryItem } from '../../../lib/attempts/link-version';
 import { NAMED_BOARD } from '../../../dev/fixtures/videos';
-import { PostSaved } from '../PostSaved';
 import PostSeveral from '../PostSeveral';
-import { videoDraft } from '../open-post-video';
+import { openPostSends, videoDraft } from '../open-post-video';
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'batch-draft' }));
 vi.mock('../../../lib/see-through-screen', () => ({ postScreenOpens: vi.fn() }));
@@ -37,17 +36,16 @@ beforeEach(() => {
   Object.assign(router, { push: vi.fn() });
 });
 
-/** Archive changes between tapping Post on the receipt and loading the draft. */
+/** Archive changes between tapping Post after an import and loading the draft. */
 async function fromReceipt(saved: Attempt[], loaded: Attempt[]) {
-  const receipt = render(<PostSaved archive={archive} clips={saved} />);
-  await tap(/^Post .* to Boardsesh$/);
+  openPostSends(archive, saved, 'saved');
   expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/post-video', params: { id: 'batch-draft' } });
   const draft = videoDraft('batch-draft');
   if (!draft || !('several' in draft)) {
     throw new Error('Missing saved selection');
   }
   phone.clips = loaded;
-  receipt.rerender(<PostSeveral id="batch-draft" several={draft.several} onClose={onClose} />);
+  render(<PostSeveral id="batch-draft" several={draft.several} onClose={onClose} />);
   await act(async () => {});
 }
 

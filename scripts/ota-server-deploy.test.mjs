@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import {
-  deploymentRequest,
-  dispatchAndWait,
-  matchingReceiverRun,
-  preflightRailwayHosting,
-  validateReceipt,
-} from './ota-server-deploy.mjs';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { artifactName, deploymentRequest, main, validateReceipt, waitForReceipt } from './ota-server-deploy.mjs';
 import { HOMELAB_APPLY_PATHS, otaDeployment, parseOtaHosting } from './lib/ota-hosting.mjs';
 import { expectsOtaDeployment } from './mobile-ota-server-ready.mjs';
 
@@ -16,6 +11,8 @@ const release = {
   repository: 'ghcr.io/mercuretechnologies/expo-open-ota',
   digest: `sha256:${'a'.repeat(64)}`,
 };
+// One-time test identity. No job token, published artifact or production check.
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const env = {
   GITHUB_REF: 'refs/heads/main',
   GITHUB_REPOSITORY: 'boardsesh/boardsesh',
@@ -23,137 +20,76 @@ const env = {
   GITHUB_RUN_ID: '1234',
   GITHUB_RUN_ATTEMPT: '2',
   HOMELAB_DEPLOY_ENABLED: 'true',
-  HOMELAB_DISPATCH_TOKEN: 'fixture-token',
+  OTA_RECEIPT_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
+  OTA_RELAY_APP_ID: '71',
 };
 const request = deploymentRequest(release, env);
-const run = {
-  id: 42,
-  display_title: 'Boardsesh OTA 1234-2',
-  event: 'repository_dispatch',
-  head_branch: 'main',
+const issued = 1_900_000_000;
+const receipt = {
+  ...request,
+  receiver_run_id: '42',
+  protocol: 'ota-receipt-v1',
+  status: 'verified',
+  issued_at: issued,
+};
+
+function signed(value = receipt, key = privateKey) {
+  const payload = JSON.stringify(value, Object.keys(value).sort());
+  return JSON.stringify({ payload, signature: sign(null, Buffer.from(payload), key).toString('base64') });
+}
+
+const check = {
+  id: 456,
+  name: 'OTA receipt 1234-2',
+  app: { id: 71 },
+  external_id: '1234-2',
+  head_sha: env.GITHUB_SHA,
   status: 'completed',
   conclusion: 'success',
+  output: { summary: signed() },
 };
-const receipt = { ...request, receiver_run_id: 42, status: 'verified' };
+const waiting = { ...check, status: 'in_progress', conclusion: null, output: null };
 
-await test('Railway preflight reads both private Actions endpoints and never dispatches', async () => {
-  const calls = [];
-  const logs = [];
-  assert.equal(
-    await preflightRailwayHosting(env, {
-      callApi: async (path, token, options) => {
-        calls.push({ path, token, options });
-        return { json: async () => (path.includes('/workflows/') ? { workflow_runs: [] } : { artifacts: [] }) };
-      },
-      log: (message) => logs.push(message),
-    }),
-    true,
-  );
-  assert.deepEqual(calls, [
-    {
-      path: '/actions/workflows/boardsesh-ota-deploy.yml/runs?branch=main&per_page=1',
-      token: env.HOMELAB_DISPATCH_TOKEN,
-      options: { method: 'GET' },
+function simulate(at, lag = 0) {
+  let elapsed = 0;
+  return waitForReceipt(request, env, {
+    now: () => issued * 1000 + elapsed,
+    pause: async (ms) => {
+      elapsed += ms;
     },
-    { path: '/actions/artifacts?per_page=1', token: env.HOMELAB_DISPATCH_TOKEN, options: { method: 'GET' } },
-  ]);
-  assert.match(logs.at(-1), /preflight passed.*No deployment dispatched/);
-  assert.ok(logs.every((message) => !message.includes(env.HOMELAB_DISPATCH_TOKEN)));
-});
-
-await test('disabled Railway preflight makes no API call and does not claim credential verification', async () => {
-  const logs = [];
-  const checked = await preflightRailwayHosting(
-    { ...env, HOMELAB_DEPLOY_ENABLED: 'false', HOMELAB_DISPATCH_TOKEN: '' },
-    {
-      callApi: async () => {
-        throw new Error('unexpected request');
-      },
-      log: (message) => logs.push(message),
+    poll: async () => {
+      elapsed += lag;
+      const checks = at(elapsed);
+      return { check_runs: checks, total_count: checks.length };
     },
-  );
-  assert.equal(checked, false);
-  assert.match(logs.at(-1), /preflight not run/);
-  assert.ok(logs.every((message) => !message.includes('preflight passed')));
+  });
+}
+
+await test('Railway preflight works without the old receiver or a private repository token', async () => {
+  // No GITHUB_OUTPUT path exists, so an attempted publication fails this test.
+  await main('prepare', env);
+  await main('wait', env);
+  await main('prepare', { ...env, HOMELAB_DEPLOY_ENABLED: 'false', OTA_RECEIPT_PUBLIC_KEY: '' });
+  await assert.rejects(main('prepare', { ...env, OTA_RECEIPT_PUBLIC_KEY: '' }));
+  await assert.rejects(main('prepare', { ...env, GITHUB_REF: 'refs/heads/other' }));
 });
 
-await test('Railway preflight rejects missing credentials and foreign contexts before any API call', async () => {
-  let calls = 0;
-  for (const patch of [
-    { HOMELAB_DISPATCH_TOKEN: '' },
-    { GITHUB_REF: 'refs/heads/feature' },
-    { GITHUB_REPOSITORY: 'fork/boardsesh' },
-  ]) {
-    await assert.rejects(
-      preflightRailwayHosting(
-        { ...env, ...patch },
-        {
-          callApi: async () => {
-            calls++;
-          },
-          log: () => {},
-        },
-      ),
-    );
-  }
-  assert.equal(calls, 0);
-});
-
-await test('both preflight reads must succeed; permission errors expose only a safe status', async () => {
-  for (const refused of ['/workflows/', '/artifacts']) {
-    const logs = [];
-    await assert.rejects(
-      preflightRailwayHosting(env, {
-        callApi: async (path) => {
-          if (path.includes(refused)) {
-            throw new Error(`GitHub API HTTP 403 for ${path}: private body ${env.HOMELAB_DISPATCH_TOKEN}`);
-          }
-          return { json: async () => ({ workflow_runs: [] }) };
-        },
-        log: (message) => logs.push(message),
-      }),
-      (error) =>
-        /HTTP 403/.test(error.message) &&
-        /Actions: read/.test(error.message) &&
-        !error.message.includes(env.HOMELAB_DISPATCH_TOKEN) &&
-        !error.message.includes('private body'),
-    );
-    assert.ok(logs.every((message) => !message.includes('preflight passed')));
-  }
-});
-
-await test('malformed list and transport responses cannot pass the credential preflight', async () => {
-  for (const field of ['workflow_runs', 'artifacts']) {
-    await assert.rejects(
-      preflightRailwayHosting(env, {
-        callApi: async () => ({ json: async () => ({ workflow_runs: [], artifacts: [], [field]: null }) }),
-        log: () => {},
-      }),
-      /invalid/,
-    );
-  }
-  await assert.rejects(
-    preflightRailwayHosting(env, {
-      callApi: async () => {
-        throw new Error(env.HOMELAB_DISPATCH_TOKEN);
-      },
-      log: () => {},
-    }),
-    (error) => /preflight could not read/.test(error.message) && !error.message.includes(env.HOMELAB_DISPATCH_TOKEN),
-  );
-});
-
-await test('request binds main source, version and digest to a unique sender attempt', () => {
+await test('marker commits to the exact main release and sender attempt', () => {
   assert.equal(request.request_id, '1234-2');
-  assert.equal(request.source_sha, env.GITHUB_SHA);
-  assert.equal(request.digest, release.digest);
   assert.equal(request.source_run_url, 'https://github.com/boardsesh/boardsesh/actions/runs/1234');
+  assert.equal(
+    artifactName(request),
+    'ota-request-1234-2-1b9543b0c3fa1d8cf6d36c6042539fa0a0b9a32a1851c6b4f766e013bcae2743',
+  );
+  for (const field of Object.keys(request)) {
+    assert.notEqual(artifactName({ ...request, [field]: 'other' }), artifactName(request));
+  }
 });
-
 await test('disabled deployment, missing credential, foreign repo and non-main refs fail closed', () => {
   for (const patch of [
     { HOMELAB_DEPLOY_ENABLED: 'false' },
-    { HOMELAB_DISPATCH_TOKEN: '' },
+    { OTA_RECEIPT_PUBLIC_KEY: '' },
+    { OTA_RELAY_APP_ID: '' },
     { GITHUB_REF: 'refs/heads/feature' },
     { GITHUB_REPOSITORY: 'fork/boardsesh' },
     { GITHUB_SHA: 'short' },
@@ -164,80 +100,106 @@ await test('disabled deployment, missing credential, foreign repo and non-main r
   assert.throws(() => deploymentRequest({ ...release, digest: 'latest' }, env));
 });
 
-await test('an unrelated latest success or manual run is never the acknowledgment', () => {
-  assert.equal(matchingReceiverRun([{ ...run, display_title: 'Boardsesh OTA 1234-1' }], request), null);
-  assert.equal(matchingReceiverRun([{ ...run, event: 'workflow_dispatch' }], request), null);
-  assert.equal(matchingReceiverRun([{ ...run, head_branch: 'feature' }], request), null);
-  assert.throws(() => matchingReceiverRun([run, { ...run, id: 43 }], request), /Multiple/);
-  assert.equal(matchingReceiverRun([run], request), run);
-});
-
-await test('receipt must match every identity field and the successful receiver', () => {
-  assert.equal(validateReceipt(receipt, request, 42), receipt);
-  for (const field of ['request_id', 'source_sha', 'version', 'digest', 'receiver_run_id', 'status']) {
-    assert.throws(() => validateReceipt({ ...receipt, [field]: 'wrong' }, request, 42));
+await test('forged, stale, future and mismatched receipts block publication', () => {
+  const validate = (text) => validateReceipt(text, request, publicKey, issued * 1000);
+  assert.deepEqual(validate(signed()), receipt);
+  assert.throws(() => validate(undefined));
+  assert.throws(() => validate(signed(receipt, generateKeyPairSync('ed25519').privateKey)));
+  assert.throws(() => validate(signed().replace('verified', 'rejected')));
+  for (const field of Object.keys(receipt)) {
+    assert.throws(() => validate(signed({ ...receipt, [field]: 'other' })));
+  }
+  for (const patch of [
+    { issued_at: issued - 301 },
+    { issued_at: issued + 31 },
+    { receiver_run_id: '0' },
+    { extra: 1 },
+  ]) {
+    assert.throws(() => validate(signed({ ...receipt, ...patch })));
   }
 });
 
-function harness(runs, readReceipt = async () => receipt) {
-  let clock = 0;
-  const calls = [];
-  const dependencies = {
-    now: () => clock,
-    sleep: async (ms) => {
-      clock += ms;
-    },
-    callApi: async (path, _token, options) => {
-      calls.push({ path, options });
-      return { json: async () => ({ workflow_runs: runs() }) };
-    },
-    readReceipt,
-  };
-  return { dependencies, calls };
-}
-
-await test('dispatch acceptance alone never succeeds; missing receiver times out', async () => {
-  const { dependencies } = harness(() => []);
-  await assert.rejects(dispatchAndWait(request, 'token', dependencies), /never appeared/);
-});
-
-await test('successful receiver still needs a matching verified receipt', async () => {
-  const { dependencies, calls } = harness(() => [run]);
-  assert.deepEqual(await dispatchAndWait(request, 'token', dependencies), receipt);
-  assert.deepEqual(JSON.parse(calls[0].options.body), { event_type: 'boardsesh-ota-release', client_payload: request });
-  const missing = harness(
-    () => [run],
-    async () => {
-      throw new Error('no receipt');
-    },
+await test('missing, duplicate, failed, foreign and replaced GitHub checks block publication', async () => {
+  await assert.rejects(
+    simulate(() => [check, check]),
+    /Ambiguous/,
   );
-  await assert.rejects(dispatchAndWait(request, 'token', missing.dependencies), /no receipt/);
-  const mismatched = harness(
-    () => [run],
-    async () => ({ ...receipt, digest: `sha256:${'c'.repeat(64)}` }),
+  await assert.rejects(
+    simulate((ms) => (ms ? [] : [waiting])),
+    /did not appear/,
   );
-  await assert.rejects(dispatchAndWait(request, 'token', mismatched.dependencies), /digest/);
-});
-
-await test('failed, cancelled, timed-out and skipped receiver runs block publishing', async () => {
+  await assert.rejects(
+    simulate((ms) => (ms ? [{ ...check, id: 888 }] : [waiting])),
+    /identity/,
+  );
+  for (const patch of [
+    { id: 0 },
+    { name: 'other' },
+    { app: { id: 72 } },
+    { external_id: '1234-1' },
+    { head_sha: 'c'.repeat(40) },
+    { status: 'queued' },
+    { output: null },
+    { output: { summary: signed({ ...receipt, request_id: '1234-1' }) } },
+  ]) {
+    await assert.rejects(simulate(() => [{ ...check, ...patch }]));
+  }
   for (const conclusion of ['failure', 'cancelled', 'timed_out', 'skipped', null]) {
-    const { dependencies } = harness(() => [{ ...run, conclusion }]);
-    await assert.rejects(dispatchAndWait(request, 'token', dependencies), /ended with/);
+    await assert.rejects(
+      simulate(() => [{ ...check, conclusion }]),
+      /verification failed/,
+    );
   }
 });
 
-await test('running receiver is waited for, without accepting an old unrelated success', async () => {
-  let polls = 0;
-  const { dependencies } = harness(() =>
-    ++polls === 1
-      ? [
-          { ...run, status: 'in_progress', conclusion: null },
-          { ...run, id: 41, display_title: 'Boardsesh OTA 1233-1' },
-        ]
-      : [run],
+await test('queue delay must fit both the ten-minute appearance and 95-minute absolute budgets', async () => {
+  const minute = 60_000;
+  await assert.rejects(
+    simulate(() => []),
+    /timed out/,
   );
-  assert.deepEqual(await dispatchAndWait(request, 'token', dependencies), receipt);
-  assert.equal(polls, 2);
+  await assert.rejects(
+    simulate(() => [waiting]),
+    /timed out/,
+  );
+  await assert.rejects(
+    simulate(() => [check], 10 * minute),
+    /timed out/,
+  );
+  const late = (ms) => {
+    if (ms < 9 * minute) {
+      return [];
+    }
+    if (ms < 94 * minute) {
+      return [waiting];
+    }
+    return [{ ...check, output: { summary: signed({ ...receipt, issued_at: issued + ms / 1000 }) } }];
+  };
+  assert.equal((await simulate(late)).receiver_run_id, '42');
+});
+
+await test('a temporary Checks outage can recover within budget, repeated failures cannot', async (t) => {
+  let attempts = 0;
+  const options = { now: () => issued * 1000, pause: async () => {} };
+  const token = { ...env, GITHUB_TOKEN: 'test-only' };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    attempts++;
+    if (attempts === 1) {
+      throw new Error('network');
+    }
+    if (attempts < 4) {
+      return new Response(null, { status: 503 });
+    }
+    return Response.json({ check_runs: [check], total_count: 1 });
+  });
+  assert.deepEqual(await waitForReceipt(request, token, options), receipt);
+  assert.equal(attempts, 4);
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 502 }));
+  await assert.rejects(waitForReceipt(request, token, options), /Retryable/);
+  assert.equal(fetch.mock.callCount(), 9);
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 403 }));
+  await assert.rejects(waitForReceipt(request, token, options), /403/);
+  assert.equal(fetch.mock.callCount(), 10);
 });
 
 await test('hosting selects the exact deployment gate and unknown providers are rejected', () => {
@@ -268,5 +230,5 @@ await test('sender push triggers exactly match the publishing gate paths', () =>
   assert.deepEqual(paths, HOMELAB_APPLY_PATHS);
   assert.match(workflow, /runs-on: ubuntu-latest/);
   assert.match(workflow, /environment: Homelab/);
-  assert.doesNotMatch(workflow, /pull_request:|cancel-in-progress: true/);
+  assert.doesNotMatch(workflow, /pull_request:|cancel-in-progress: true|HOMELAB_DISPATCH_TOKEN|repository_dispatch/);
 });

@@ -29,13 +29,21 @@ export const gymPicksTypeDefs = /* GraphQL */ `
     """
     isVisibleToClimbers: Boolean!
     """
-    Whether this viewer is new enough to the gym to get its picks, the same for
-    every pick of the gym: true signed out, and for a climber with ticks on the
-    gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-    is true; staff get every pick with their own value, to mark "Only climbers new
-    to this gym see this".
+    Whether this viewer gets the picks on the surface asked for, the same for
+    every pick of the gym. On CLIMBS: true signed out, and for a climber with
+    ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+    only ever receive picks where this is true; staff get every pick with their
+    own value, to mark "Only climbers new to this gym see this".
     """
     shownToViewer: Boolean!
+  }
+
+  "Where the picks are drawn, which decides who gets them."
+  enum GymPicksSurface {
+    "The gym page and Climbs: only climbers new to the gym."
+    CLIMBS
+    "The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers."
+    HOME
   }
 
   "A public list staff could pick for one board, with how much of it fits."
@@ -77,10 +85,10 @@ export const gymPicksTypeDefs = /* GraphQL */ `
     """
     A gym's picks in order. Open to everyone, signed out included. Climbers get
     only picks whose board they can see at the gym, whose list is public and
-    visible to them, and that are meant for them (shownToViewer). Staff also get
-    the others. Empty for a missing gym or one the viewer cannot see.
+    visible to them, and that are meant for them on that surface (shownToViewer).
+    Staff also get the others. Empty for a missing gym or one the viewer cannot see.
     """
-    gymPicks(gymUuid: ID!): [GymPick!]!
+    gymPicks(gymUuid: ID!, surface: GymPicksSurface = CLIMBS): [GymPick!]!
     """
     Public lists for one gym board with at least one climb that lights on it,
     newest first, each with its fit count. Each request reads a bounded number

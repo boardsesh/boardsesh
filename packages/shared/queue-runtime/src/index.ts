@@ -40,6 +40,7 @@ export {
   countDistinctSessionUsers,
   countConnectedSessionPeers,
   countSessionPeers,
+  findOnlyConnectedPeer,
 } from './session-roster';
 export type { SessionSelfIdentity, SessionPeerCounts } from './session-roster';
 
