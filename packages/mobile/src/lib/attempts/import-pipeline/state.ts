@@ -49,7 +49,7 @@ export type RunVideo = {
   state: RunVideoState;
   /** Its id in the library, once it is in. */
   clipId: string | null;
-  /** The phone's own id of it. Null while the picker doesn't tell. */
+  /** The phone's own id of it. Null when the picker doesn't tell. */
   assetId: string | null;
   problem: ImportProblem | null;
   /** Why it gets a copy instead of a link. Null for a link, and when they chose copies. */
@@ -176,7 +176,17 @@ export type PipelineOpening = {
 export type OpenPicked = (opening: PipelineOpening) => Promise<Intake | null>;
 export type StartOptions = { session?: ReviewSession; preset?: ClimbPreset };
 
-/** Videos by the ids of the phone, without its picker. One item for each, in that order, and nothing linked. */
+/** Copies that wait for a yes. */
+export type HeldCopies = {
+  /** Where they are in `videos`. */
+  places: readonly number[];
+  bytes: number | null;
+  open: () => Promise<Intake | null>;
+  release: () => void;
+};
+
+/** Videos by the ids of the phone, without its picker. One item for each, in that order, and nothing
+ * linked. `lost` is the problem of one that the phone doesn't give any more, and null means all of them. */
 export type ReopenAssets = (archive: Archive, assetIds: readonly string[]) => Promise<Intake | null>;
 export type GiveAccess = () => Promise<readonly LinkedVideo[]>;
 

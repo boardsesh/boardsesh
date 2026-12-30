@@ -9,12 +9,17 @@ const app = vi.hoisted(() => ({
   read: vi.fn(),
   undoOne: vi.fn(),
   undoAll: vi.fn(),
+  undoTrim: vi.fn(),
+  track: vi.fn(),
+  instagram: vi.fn(),
+  canDraw: true,
   choose: vi.fn(async (_question: { message: string }) => 'ok'),
   confirm: vi.fn(async (_question: { title: string }) => true),
   post: vi.fn(),
   canPost: true,
   undated: null as ReadonlySet<string> | null,
   library: new Map<string, object>(),
+  takeBack: vi.fn(),
 }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string, args?: object) => [key, ...Object.values(args ?? {})].join(' ') };
@@ -25,7 +30,10 @@ vi.mock('../../../lib/attempts/import-wizard/filed-videos', () => ({
   readFiled: app.read,
   undoOne: app.undoOne,
   undoEverything: app.undoAll,
+  undoTrimOf: app.undoTrim,
 }));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: app.track }));
+vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => app.canDraw }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
 vi.mock('../../../lib/long-tasks/hooks', () => ({ useTaskActions: () => ({}) }));
 vi.mock('../../../lib/video-post/send-batch', () => ({
@@ -48,7 +56,10 @@ vi.mock('../../attempts/use-log-saved', () => ({
 vi.mock('../../attempts/use-saved-clips', () => ({
   useSavedClips: (_archive: unknown, ids: string[]) => ids.flatMap((id) => app.library.get(id) ?? []),
 }));
-vi.mock('../../video-post/open-post-video', () => ({ openPostSends: app.post }));
+vi.mock('../../video-post/open-post-video', () => ({
+  openPostSends: app.post,
+  openSendsForInstagram: app.instagram,
+}));
 vi.mock('../../video-post/use-can-post-saved', () => ({ useCanPostSaved: () => app.canPost }));
 
 import { useDone } from '../use-done';
@@ -66,14 +77,26 @@ const context = { since: 0 };
 const waiting = [{ id: 'c' }] as never[];
 const settled: string[] = [];
 async function open(from: ImportRun | null = run, isAboutRun = from !== null) {
-  const hook = renderHook(() => useDone({ archive, run: from, isAboutRun, waiting, settled, context, isShown: true }));
+  const hook = renderHook(() =>
+    useDone({ archive, run: from, isAboutRun, waiting, settled, context, isShown: true, onTakeBack: app.takeBack }),
+  );
   await act(async () => {});
   return () => hook.result.current;
 }
-const video = (id: string, outcome: string, name = 'one') => ({ id, outcome, project: climb(name) });
+const video = (id: string, outcome: string, name = 'one') => ({
+  id,
+  outcome,
+  project: climb(name),
+  local: true,
+  recordedAt: 1,
+  startMs: 0,
+  endMs: 9000,
+  durationMs: 9000,
+});
 beforeEach(() => {
   vi.clearAllMocks();
   app.canPost = true;
+  app.canDraw = true;
   app.read.mockResolvedValue([{ id: 'a' }]);
   app.library = new Map([
     ['a', video('a', 'send')],
@@ -120,7 +143,17 @@ it.each([
 it('reads again when the check doubts one that was filed', async () => {
   const withDoubts = (needsLook: number) => ({ ...run, filing: { needsLook } }) as unknown as ImportRun;
   const hook = renderHook(
-    ({ now }) => useDone({ archive, run: now, isAboutRun: true, waiting, settled, context, isShown: true }),
+    ({ now }) =>
+      useDone({
+        archive,
+        run: now,
+        isAboutRun: true,
+        waiting,
+        settled,
+        context,
+        isShown: true,
+        onTakeBack: app.takeBack,
+      }),
     { initialProps: { now: withDoubts(0) } },
   );
   await act(async () => {});
@@ -134,6 +167,7 @@ it('says what Undo did in the page, and why a video stays in a dialog', async ()
   app.undoOne.mockResolvedValue({ count: 1, refused: [] });
   app.read.mockResolvedValue([]);
   await act(async () => done().undo('a'));
+  expect(app.takeBack).toHaveBeenCalledOnce();
   expect(done()).toMatchObject({ filed: [], notice: 'wizard.done.undone 1', isUndoing: false });
   expect(app.choose).not.toHaveBeenCalled();
   app.undoAll.mockResolvedValue({ count: 0, refused: ['posted', 'posted', 'stored'] });
@@ -143,6 +177,10 @@ it('says what Undo did in the page, and why a video stays in a dialog', async ()
     title: 'wizard.refused.title 3',
     message: 'wizard.refused.posted\nwizard.refused.stored',
   });
+  expect(app.track.mock.calls.map(([{ properties }]) => properties)).toEqual([
+    { step: 'undo', scope: 'one', count_bucket: '1', refused: 'none' },
+    { step: 'undo', scope: 'all', count_bucket: '0', refused: 'posted,stored' },
+  ]);
 });
 
 it('asks before all of them go back', async () => {
@@ -151,9 +189,11 @@ it('asks before all of them go back', async () => {
   await act(async () => done().undoAll());
   expect(app.confirm.mock.calls[0][0]).toMatchObject({ title: 'wizard.done.undoAsk 1' });
   expect(app.undoAll).not.toHaveBeenCalled();
+  expect(app.takeBack).not.toHaveBeenCalled();
   app.undoAll.mockResolvedValue({ count: 1, refused: [] });
   await act(async () => done().undoAll());
   expect(app.undoAll).toHaveBeenCalledOnce();
+  expect(app.takeBack).toHaveBeenCalledOnce();
 });
 
 it('takes one Undo at a time', async () => {
@@ -168,4 +208,38 @@ it('takes one Undo at a time', async () => {
   expect(done().isUndoing).toBe(true);
   await act(async () => finish({ count: 1, refused: [] }));
   expect(done().isUndoing).toBe(false);
+});
+
+it('gives all of a video back, which stays filed', async () => {
+  app.library.set('a', { ...video('a', 'send'), startMs: 2000 });
+  const done = await open();
+  expect(done().trimmed).toBe(1);
+  app.undoTrim.mockResolvedValue({ count: 1, refused: [] });
+  await act(async () => done().undoTrim('a'));
+  expect(app.undoTrim).toHaveBeenCalledExactlyOnceWith('a');
+  expect(done()).toMatchObject({ notice: 'wizard.done.untrimmed', saved: 2 });
+  expect(app.track.mock.lastCall?.[0].properties).toMatchObject({ step: 'undo', scope: 'trim' });
+});
+
+it('takes the sends of this import to Instagram, the first one first, also of somebody who may not post here', async () => {
+  app.canPost = false;
+  app.library = new Map([
+    ['a', { ...video('a', 'send'), recordedAt: 5 }],
+    ['b', { ...video('b', 'send'), recordedAt: 2 }],
+  ]);
+  const done = await open();
+  expect(done()).toMatchObject({ toPost: 0, toShare: 2 });
+  done().share();
+  expect(app.instagram.mock.calls[0][1].map(({ id }: { id: string }) => id)).toEqual(['b', 'a']);
+});
+
+it('has nothing for Instagram without a send that is here, or on a phone that can not make one', async () => {
+  app.library = new Map([
+    ['a', video('a', 'try')],
+    ['b', { ...video('b', 'send'), local: false }],
+  ]);
+  expect((await open())().toShare).toBe(0);
+  app.canDraw = false;
+  app.library = new Map([['a', video('a', 'send')]]);
+  expect((await open())().toShare).toBe(0);
 });

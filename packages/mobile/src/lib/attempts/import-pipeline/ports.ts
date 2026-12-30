@@ -21,6 +21,8 @@ export type PipelinePorts = {
   giveAccess: GiveAccess | null;
   /** Null in a binary that can't. */
   reopen: ReopenAssets | null;
+  /** Deletes the files of these jobs of the phone. It never rejects. */
+  releaseJobs: (jobs: readonly string[]) => Promise<void>;
   cloud: (
     archive: Archive,
   ) => Pick<CloudDownloads, 'gather' | 'isGathering' | 'subscribe' | 'allowData' | 'cancelAll' | 'queue'>;

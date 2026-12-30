@@ -12,6 +12,8 @@ import { copyCauses, runPhases, videoStates, type ClimbPreset, type ImportRun, t
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
 export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'> & {
+  /** The phone's jobs of its copies. After a restart nothing is copied in them any more. */
+  jobs: readonly string[];
   pass: CheckPass;
   hasStoppedCheck: boolean;
 };
@@ -100,11 +102,12 @@ export class RunJournal {
   }
 
   /** The run and its videos, all or nothing, instead of any other run. What this one filed stays written down. */
-  save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun) {
+  save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun, jobs: readonly string[]) {
     const login = `${loginMark.make()}/${this.archive.key}`;
     return this.write(async (db) => {
       await db.runAsync('DELETE FROM import_runs WHERE id<>?', [id]);
       await db.runAsync('DELETE FROM import_run_videos WHERE run=?', [id]);
+      await db.runAsync('DELETE FROM import_run_jobs WHERE run=?', [id]);
       await db.runAsync(
         `INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET login=excluded.login,startedAt=excluded.startedAt,phase=excluded.phase,
@@ -116,6 +119,9 @@ export class RunJournal {
           'INSERT INTO import_run_videos(run,place,clip,asset,state,problem,cause,provenance) VALUES (?,?,?,?,?,?,?,?)',
           [id, place, ...videoColumns(video)],
         );
+      }
+      for (const job of jobs) {
+        await db.runAsync('INSERT INTO import_run_jobs(run,job) VALUES (?,?)', [id, job]);
       }
     });
   }
@@ -166,6 +172,12 @@ export class RunJournal {
     });
   }
 
+  job(runId: string, job: string) {
+    return this.write(async (db) => {
+      await db.runAsync('INSERT OR IGNORE INTO import_run_jobs(run,job) VALUES (?,?)', [runId, job]);
+    });
+  }
+
   /** Null when there is none of this login, or none that this version can read. */
   async read(): Promise<StoredRun | null> {
     const { archive } = this;
@@ -191,6 +203,7 @@ export class RunJournal {
           'SELECT clip,asset,state,problem,cause,provenance FROM import_run_videos WHERE run=? ORDER BY place',
           [row.id],
         );
+        const jobs = await db.getAllAsync<{ job: string }>('SELECT job FROM import_run_jobs WHERE run=?', [row.id]);
         const { id, startedAt, picked, sessionId } = row;
         return {
           id,
@@ -199,6 +212,7 @@ export class RunJournal {
           picked,
           sessionId,
           preset: readPreset(row.preset),
+          jobs: jobs.map(({ job }) => job),
           pass: row.pass === null ? newPass : readPass(row.pass),
           hasStoppedCheck: row.hasStoppedCheck === 1,
           videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({

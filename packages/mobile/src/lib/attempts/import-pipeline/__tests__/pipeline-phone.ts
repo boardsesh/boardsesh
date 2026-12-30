@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
 import type { VideoTick } from '../../../../db/queries/video-ticks-local';
+import type { VideoIntake } from '../../../../../modules/video-intake/src/contract';
 import type { OpenVideo, VideoOpening } from '../../../../../modules/video-intake/src/library-contract';
 import { subscribeArchive } from '../../changes';
 import { files, here, library, phone } from '../../__tests__/linked-archive';
@@ -98,6 +99,24 @@ export function copies(count: number, over: Partial<Intake> = {}) {
       await settle();
     },
   };
+}
+
+/** The phone's module when it is asked for videos by their ids. It still has the ones in `here`. */
+export function reopening(here: readonly string[]) {
+  const { intake, land, fail } = copies(0);
+  const native = {
+    reopen: vi.fn(async (assetIds: readonly string[]) => ({
+      job: 'again',
+      items: assetIds.map((id, index) => (here.includes(id) ? { index } : { index, reason: 'gone' as const })),
+    })),
+    load: vi.fn(async (_job: string, index: number) => ({ ...(await intake.load(index)), bytes: 100 })),
+    release: vi.fn(async (_job: string) => {}),
+    cancel: async () => {},
+    pick: async () => null,
+    pending: async () => null,
+    addProgressListener: () => ({ remove: () => {} }),
+  } satisfies VideoIntake;
+  return { native, land, fail };
 }
 
 /** The picker, answered with these. */
@@ -208,6 +227,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     access: async () => 'all',
     giveAccess: null,
     reopen: null,
+    releaseJobs: async () => {},
     check: null,
     cloud: (archive) => cloudOf(archive).downloads,
     match: {

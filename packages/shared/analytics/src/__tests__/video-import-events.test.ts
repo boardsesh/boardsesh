@@ -4,10 +4,12 @@ import {
   VIDEO_IMPORT_EVENTS,
   videoHoldSearchUsed,
   videoImportAbandoned,
+  videoImportChecked,
   videoImportEnded,
   videoImportPicked,
   videoImportStarted,
   videoImportStepReached,
+  videoImportTrims,
   videoImportUndone,
   videoPostConfirmed,
   videoSharedOut,
@@ -38,14 +40,6 @@ describe('video import events', () => {
       filed_bucket: '6-20',
       needs_look_bucket: '2-5',
     });
-    expect(videoImportUndone({ scope: 'one', undone: 0, refused: 'posted' }).properties).toEqual({
-      step: 'undo',
-      scope: 'one',
-      count_bucket: '0',
-      refused: 'posted',
-    });
-    expect(videoImportUndone({ scope: 'all', undone: 7, refused: null }).properties).toMatchObject({ refused: 'none' });
-    expect(videoImportAbandoned(2).properties).toEqual({ step: 'abandoned', left_bucket: '2-5' });
     expect(videoPostConfirmed({ count: 1, surface: 'climb' }).properties).toEqual({
       count_bucket: '1',
       surface: 'climb',
@@ -56,6 +50,35 @@ describe('video import events', () => {
       result_bucket: '0',
       climb_picked: false,
     });
+  });
+
+  it('counts what happens on the screens of the import under one name', () => {
+    const steps = [
+      videoImportStepReached('check'),
+      videoImportAbandoned(3),
+      videoImportChecked({ from: 'leftover', answered: 7, skipped: 1, removed: 0, takenBack: 2 }),
+      videoImportTrims({ applied: 4, undone: 1 }),
+    ];
+    expect(new Set(steps.map(({ name }) => name))).toEqual(new Set(['Video Import Step']));
+    expect(steps.map(({ properties }) => properties)).toEqual([
+      { step: 'check' },
+      { step: 'abandoned', left_bucket: '2-5' },
+      {
+        step: 'checked',
+        from: 'leftover',
+        answered_bucket: '6-20',
+        skipped_bucket: '1',
+        removed_bucket: '0',
+        taken_back_bucket: '2-5',
+      },
+      { step: 'trims', applied_bucket: '2-5', undone_bucket: '1' },
+    ]);
+  });
+
+  it('says every reason why Undo refused, once and in one order', () => {
+    const undone = videoImportUndone({ scope: 'all', undone: 6, refused: ['posted', 'edited', 'posted'] });
+    expect(undone.properties).toEqual({ step: 'undo', scope: 'all', count_bucket: '6-20', refused: 'edited,posted' });
+    expect(videoImportUndone({ scope: 'answer', undone: 1, refused: [] }).properties.refused).toBe('none');
   });
 
   it('buckets at the edges', () => {

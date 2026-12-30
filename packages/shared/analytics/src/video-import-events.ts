@@ -10,7 +10,7 @@ export const VIDEO_IMPORT_EVENTS = {
   Started: 'Video Import Started',
   // The picker came back with at least one.
   Picked: 'Video Import Picked',
-  // The import's own screens: a step was reached, the run ended, Undo, or they left questions open.
+  // The import's own screens: a step was reached, Undo, what they did with the questions, or they left some open.
   Step: 'Video Import Step',
   // A yes to "Post N videos?", or the Post button on the page of one video.
   PostConfirmed: 'Video Post Confirmed',
@@ -53,12 +53,15 @@ export const videoImportPicked = ({ count, access }: { count: number; access: Vi
   videoImportEvent(VIDEO_IMPORT_EVENTS.Picked, { count_bucket: countBucket(count), access });
 
 export type VideoImportStep = 'pick' | 'working' | 'check' | 'done';
-export type VideoImportResult = 'ready' | 'needs-look' | 'failed' | 'stopped';
 /** Why Undo left a video where it is. */
 export type VideoUndoRefusal = 'posted' | 'posting' | 'edited' | 'deleted' | 'stored' | 'notFiled' | 'failed';
+/** `one` and `all`: what was filed without a tap. `answer`: their last answer. `trim`: only the cut. */
+export type VideoUndoScope = 'one' | 'all' | 'answer' | 'trim';
 
 /** A screen of the import showed. Once each per visit. */
 export const videoImportStepReached = (step: VideoImportStep) => videoImportEvent(VIDEO_IMPORT_EVENTS.Step, { step });
+
+export type VideoImportResult = 'ready' | 'needs-look' | 'failed' | 'stopped';
 
 /** The run is over. `filed`: put on a climb without a tap. */
 export const videoImportEnded = ({
@@ -77,26 +80,57 @@ export const videoImportEnded = ({
     needs_look_bucket: countBucket(needsLook),
   });
 
-/** Undo, or Undo all. `refused`: the first reason why one stayed. */
+/** `refused`: why each one stayed. Every reason is said once, in one order, so equal ones are equal text. */
 export const videoImportUndone = ({
   scope,
   undone,
   refused,
 }: {
-  scope: 'one' | 'all';
+  scope: VideoUndoScope;
   undone: number;
-  refused: VideoUndoRefusal | null;
+  refused: readonly VideoUndoRefusal[];
 }) =>
   videoImportEvent(VIDEO_IMPORT_EVENTS.Step, {
     step: 'undo' as const,
     scope,
     count_bucket: countBucket(undone),
-    refused: refused ?? ('none' as const),
+    refused: [...new Set(refused)].sort().join(',') || 'none',
   });
 
 /** They left the questions with some still to answer. */
 export const videoImportAbandoned = (left: number) =>
   videoImportEvent(VIDEO_IMPORT_EVENTS.Step, { step: 'abandoned' as const, left_bucket: countBucket(left) });
+
+/** What they did with the questions of one visit. `from`: about an import, or about videos that waited since before. */
+export const videoImportChecked = ({
+  from,
+  answered,
+  skipped,
+  removed,
+  takenBack,
+}: {
+  from: 'import' | 'leftover';
+  answered: number;
+  skipped: number;
+  removed: number;
+  takenBack: number;
+}) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.Step, {
+    step: 'checked' as const,
+    from,
+    answered_bucket: countBucket(answered),
+    skipped_bucket: countBucket(skipped),
+    removed_bucket: countBucket(removed),
+    taken_back_bucket: countBucket(takenBack),
+  });
+
+/** The cuts that saved videos got, and how many the climber took off again. */
+export const videoImportTrims = ({ applied, undone }: { applied: number; undone: number }) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.Step, {
+    step: 'trims' as const,
+    applied_bucket: countBucket(applied),
+    undone_bucket: countBucket(undone),
+  });
 
 export const videoPostConfirmed = ({ count, surface }: { count: number; surface: VideoPostSurface }) =>
   videoImportEvent(VIDEO_IMPORT_EVENTS.PostConfirmed, { count_bucket: countBucket(count), surface });
@@ -122,10 +156,12 @@ export const videoHoldSearchUsed = ({
 export type VideoImportEvent = ReturnType<
   | typeof videoImportStarted
   | typeof videoImportPicked
-  | typeof videoImportStepReached
   | typeof videoImportEnded
+  | typeof videoImportStepReached
   | typeof videoImportUndone
   | typeof videoImportAbandoned
+  | typeof videoImportChecked
+  | typeof videoImportTrims
   | typeof videoPostConfirmed
   | typeof videoSharedOut
   | typeof videoHoldSearchUsed

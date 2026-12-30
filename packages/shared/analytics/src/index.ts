@@ -435,10 +435,12 @@ export {
   VIDEO_IMPORT_EVENTS,
   videoHoldSearchUsed,
   videoImportAbandoned,
+  videoImportChecked,
   videoImportEnded,
   videoImportPicked,
   videoImportStarted,
   videoImportStepReached,
+  videoImportTrims,
   videoImportUndone,
   videoPostConfirmed,
   videoSharedOut,
@@ -450,6 +452,7 @@ export {
   type VideoPostSurface,
   type VideoShareTarget,
   type VideoUndoRefusal,
+  type VideoUndoScope,
 } from './video-import-events';
 
 // A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.

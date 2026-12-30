@@ -1,5 +1,4 @@
 import Foundation
-import UniformTypeIdentifiers
 
 /// The picked videos of every open job, and the loads that are under way. Safe from any thread.
 final class IntakeLoads: @unchecked Sendable {
@@ -30,7 +29,7 @@ final class IntakeLoads: @unchecked Sendable {
     private let report: (_ job: String, _ index: Int, _ fraction: Double) -> Void
     private let timer = DispatchQueue(label: "com.boardsesh.video-intake", qos: .utility)
     private let lock = NSLock()
-    private var jobs: [String: [NSItemProvider]] = [:]
+    private var jobs: [String: [any IntakeSource]] = [:]
     private var running: [Key: Load] = [:]
 
     init(
@@ -43,35 +42,39 @@ final class IntakeLoads: @unchecked Sendable {
         self.report = report
     }
 
-    func open(_ providers: [NSItemProvider]) -> String {
+    func open(_ sources: [any IntakeSource]) -> String {
         let job = UUID().uuidString.lowercased()
-        lock.withLock { jobs[job] = providers }
+        lock.withLock { jobs[job] = sources }
         return job
     }
 
     func load(job: String, index: Int, settle: @escaping Settle) {
         let key = Key(job: job, index: index)
-        let start: (NSItemProvider, Load)?? = lock.withLock {
-            guard let providers = jobs[job], providers.indices.contains(index) else { return .some(nil) }
+        let start: (any IntakeSource, Load)?? = lock.withLock {
+            guard let sources = jobs[job], sources.indices.contains(index) else { return .some(nil) }
             if let load = running[key] {
                 load.callers.append(settle)
                 return nil
             }
             let load = Load(key: key, caller: settle)
             running[key] = load
-            return (providers[index], load)
+            return (sources[index], load)
         }
         guard let start else { return }
-        guard let (provider, load) = start else { return settle(.failure(.lost)) }
+        guard let (source, load) = start else { return settle(.failure(.lost)) }
+        let folder: URL
         do {
             try files.checkRoom()
+            // Under the lock, so that a release which deletes the folder always comes after this, or finds no job here.
+            folder = try lock.withLock {
+                guard jobs[job] != nil else { throw IntakeFailure.cancelled }
+                return try files.makeFolder(of: job)
+            }
         } catch {
             finish(load, .failure(reason(for: error)))
             return
         }
-        let progress = provider.loadFileRepresentation(forTypeIdentifier: Self.movieType(of: provider)) { url, error in
-            self.arrived(load, url: url, error: error)
-        }
+        let progress = source.load(into: folder) { url, error in self.arrived(load, url: url, error: error) }
         follow(load, progress)
     }
 
@@ -175,11 +178,5 @@ final class IntakeLoads: @unchecked Sendable {
             load.isOver ? nil : load.throttle.due(at: ProcessInfo.processInfo.systemUptime)
         }
         if let step { report(load.key.job, load.key.index, step) }
-    }
-
-    /// The first type is the closest one to the file as it was filmed.
-    private static func movieType(of provider: NSItemProvider) -> String {
-        provider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .movie) == true }
-            ?? UTType.movie.identifier
     }
 }

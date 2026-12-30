@@ -1326,7 +1326,17 @@
       "remove": "从列表中移除"
     },
     "showVideo": "显示第 {{index}} 个视频，共 {{total}} 个",
-    "reading": "正在读取你的攀爬记录…"
+    "reading": "正在读取你的攀爬记录…",
+    "options": "视频选项",
+    "remove": "移除视频",
+    "adjustSplit": "调整拆分",
+    "last": {
+      "line": "上一个回答：{{answer}}",
+      "skipped": "已跳过",
+      "undo": "撤销上一个回答"
+    },
+    "trimmed": "已剪辑 · {{time}}",
+    "undoTrim": "撤销剪辑"
   },
   "wizard": {
     "pick": {
@@ -1392,7 +1402,11 @@
       "undoKeep": "保持归档",
       "undoOne": "撤销 {{name}}，{{time}}",
       "undone_one": "已撤销 {{count}} 个视频，需要查看。",
-      "undone_other": "已撤销 {{count}} 个视频，需要查看。"
+      "undone_other": "已撤销 {{count}} 个视频，需要查看。",
+      "undoTrimOne": "撤销 {{name}}，{{time}} 的剪辑",
+      "untrimmed": "视频已恢复完整。",
+      "instagram_one": "为 Instagram 预览 {{count}} 段完攀视频",
+      "instagram_other": "为 Instagram 预览 {{count}} 段完攀视频"
     },
     "refused": {
       "title_one": "{{count}} 个视频保持不变",

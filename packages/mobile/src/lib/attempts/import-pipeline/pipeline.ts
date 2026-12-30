@@ -3,6 +3,7 @@ import { addLowPowerModeListener, isLowPowerModeEnabledAsync } from 'expo-batter
 import { randomUUID } from 'expo-crypto';
 import { Paths } from 'expo-file-system';
 import { AppState, Platform } from 'react-native';
+import { videoIntake } from '../../../../modules/video-intake/src';
 import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
@@ -12,6 +13,7 @@ import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { canCheckEndings, endingScan } from '../ending-scan-engine';
 import { reserve } from '../import-job';
+import { releaseJobsWith, reopenAssetsWith } from '../picked-copies';
 import { readTurns } from '../read-ending';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
@@ -42,9 +44,8 @@ export const importPipeline = createImportPipeline({
   roomLeft: () => Paths.availableDiskSpace - reserve,
   access: async () => (library ? library.access() : 'denied'),
   giveAccess: library ? async () => (await library.extend()).chosen : null,
-  // The phone's picker doesn't hand over ids yet, and nothing opens a video for copying by one. Until the native half
-  // is there, whatever had not landed when the app ended has to be picked again.
-  reopen: null,
+  reopen: reopenAssetsWith(videoIntake),
+  releaseJobs: releaseJobsWith(videoIntake),
   cloud: cloudDownloads,
   match: {
     isOffline: () => !onlineManager.isOnline(),

@@ -20,6 +20,8 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { FiledClimbRow, FiledVideoRow, type RenderGrade } from './FiledRow';
+import { InlineUndo } from './InlineUndo';
+import type { LastAnswerLine } from './use-last-answer';
 
 /** So many stills say "these sends" without a row of tiny ones. */
 const MOST_COVERS = 5;
@@ -34,6 +36,8 @@ type Props = {
   covers: readonly Attempt[];
   toPost: number;
   toLog: number;
+  /** Sends to look through for Instagram. */
+  toShare: number;
   leftToCheck: number;
   /** Of earlier imports, and settled by the logbook. */
   readyCount: number;
@@ -44,13 +48,17 @@ type Props = {
   onRetry: (() => void) | null;
   /** What came of the last tap. A toast would be behind this cover. */
   notice: string | null;
+  /** The answer that led here. */
+  last: LastAnswerLine | null;
   isUndoing: boolean;
   renderGrade: RenderGrade;
   /** Each stable. */
   onUndo: (id: string) => void;
+  onUndoTrim: (id: string) => void;
   onUndoAll: () => void;
   onPost: () => void;
   onLog: () => void;
+  onShare: () => void;
   onCheck: () => void;
   onSaveReady: () => void;
   onSeeAll: () => void;
@@ -108,9 +116,9 @@ function PostCard({ archive, covers, toPost, onPost }: Pick<Props, 'archive' | '
 
 /** What came of an import, and what there is to do with it next. Nothing here happens by itself. */
 export function DoneView(props: Props) {
-  const { archive, saved, filed, pictures, toPost, toLog, leftToCheck, readyCount, takingSpace, missed } = props;
-  const { notice, isUndoing, renderGrade, onUndo, onUndoAll, onLog, onCheck, onSaveReady, onSeeAll, onRetry, onClose } =
-    props;
+  const { archive, saved, filed, pictures, toPost, toLog, toShare, leftToCheck, readyCount, missed } = props;
+  const { takingSpace, notice, last, isUndoing, renderGrade, onUndo, onUndoTrim, onUndoAll } = props;
+  const { onLog, onShare, onCheck, onSaveReady, onSeeAll, onRetry, onClose } = props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
@@ -120,9 +128,15 @@ export function DoneView(props: Props) {
       item.type === 'climb' ? (
         <FiledClimbRow row={item} renderGrade={renderGrade} />
       ) : (
-        <FiledVideoRow archive={archive} row={item} clip={pictures.get(item.key)} onUndo={onUndo} />
+        <FiledVideoRow
+          archive={archive}
+          row={item}
+          clip={pictures.get(item.key)}
+          onUndo={onUndo}
+          onUndoTrim={onUndoTrim}
+        />
       ),
-    [archive, pictures, renderGrade, onUndo],
+    [archive, pictures, renderGrade, onUndo, onUndoTrim],
   );
   return (
     <>
@@ -163,6 +177,16 @@ export function DoneView(props: Props) {
                 </Text>
               ) : null}
             </View>
+            {last ? (
+              <InlineUndo
+                line={last.line}
+                action={t('bulk.undo')}
+                accessibilityLabel={t('check.last.undo')}
+                onPress={last.onUndo}
+                isCentred
+                testID="done-last"
+              />
+            ) : null}
             {notice ? (
               <Text variant="subheadline" color={colors.label} style={styles.centred} testID="done-notice">
                 {notice}
@@ -202,6 +226,14 @@ export function DoneView(props: Props) {
                   title={t('wizard.done.saveReady', { count: readyCount })}
                   onPress={onSaveReady}
                   testID="done-save-ready"
+                />
+              ) : null}
+              {toShare ? (
+                <NextRow
+                  icon="instagram"
+                  title={t('wizard.done.instagram', { count: toShare })}
+                  onPress={onShare}
+                  testID="done-instagram"
                 />
               ) : null}
               <NextRow icon="video" title={t('wizard.done.see')} onPress={onSeeAll} testID="done-see" />

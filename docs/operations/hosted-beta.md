@@ -1019,6 +1019,11 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
 **Share to Instagram** opens `InstagramScreen` (#9080) from a posted video or a private send or attempt.
 Each clip opens with **Cancel**, **Share**, a preview, **Add** and **Trim and crop**.
 
+After an import, **Review sends for Instagram** on the wizard's last page opens the reachable sends of that import in filming
+order. This action works independently of Boardsesh posting access. A private **Check the finish**
+reminder appears beside the preview while the climber can still skip a video. The reminder stays on the
+phone and never enters the edit or caption.
+
 In **Your videos**, selecting multiple accessible sends also offers **Share to Instagram**. The draft keeps
 the IDs in memory in selection order. `InstagramClip` checks the current account and looks up each send as
 it opens, so returning from Instagram picks up changes to the next video. **Skip** uses the same discard
