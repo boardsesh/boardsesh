@@ -180,3 +180,13 @@ export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;
 
 /** Home's crew feed. The lists of videos refresh it too: its session cards show videos. */
 export const CREW_FEED_QUERY_KEY = 'crewFeed';
+
+/** Trending and New on the home board (`weekOnBoard`). A logged send takes its climb off them. */
+export const WEEK_ON_BOARD_QUERY_KEY = 'weekOnBoard';
+
+export const weekOnBoardQueryKey = (
+  viewerId: string,
+  boardUuid: string | undefined,
+  sizeId: number | undefined,
+  angle: number | undefined,
+) => [WEEK_ON_BOARD_QUERY_KEY, viewerId, boardUuid ?? null, sizeId ?? null, angle ?? null] as const;

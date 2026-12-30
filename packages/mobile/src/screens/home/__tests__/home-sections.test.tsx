@@ -10,7 +10,9 @@ import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../li
 describe('Home sections', () => {
   it('draws the crew rings, Jump back in, New beta for your projects, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings jumpBackIn projectBeta week projects climbLater newBenchmarks playlists');
+    expect(sectionOrder()).toEqual(
+      'rings jumpBackIn projectBeta week boardWeek projects climbLater newBenchmarks playlists',
+    );
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
@@ -47,14 +49,14 @@ describe('Home sections', () => {
       visible: { ...HOME_SECTIONS.defaults.visible, projects: false },
     });
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('jumpBackIn projectBeta playlists rings week climbLater newBenchmarks');
+    expect(sectionOrder()).toEqual('jumpBackIn projectBeta playlists rings week boardWeek climbLater newBenchmarks');
   });
 
   it('keeps Jump back in where it is when the climber switches Session on', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual(
-      'rings jumpBackIn projectBeta week projects climbLater newBenchmarks playlists session',
+      'rings jumpBackIn projectBeta week boardWeek projects climbLater newBenchmarks playlists session',
     );
   });
 
@@ -88,7 +90,7 @@ describe('Home sections', () => {
       homeSectionsStore.setVisible('beta', true);
     });
     expect(sectionOrder()).toEqual(
-      'rings jumpBackIn projectBeta beta week projects climbLater newBenchmarks playlists',
+      'rings jumpBackIn projectBeta beta week boardWeek projects climbLater newBenchmarks playlists',
     );
   });
 

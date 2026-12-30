@@ -304,6 +304,7 @@ export const SmartPlaylistTypeSchema = z.enum([
   'RECOMMENDED_CROWD_FAVORITES',
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_AT_LEVEL',
+  'RECOMMENDED_TRENDING',
   'RECOMMENDED_FRESH',
 ]);
 
@@ -330,6 +331,14 @@ export const MySmartPlaylistCountsInputSchema = z.object({
   boardUuid: z.string().min(1).max(64).nullish(),
   sizeId: z.number().int().positive().nullish(),
   angle: z.number().int().min(-90).max(90).nullish(),
+});
+
+/** `weekOnBoard`: one of the caller's boards, and how many climbs each of its two lists carries. */
+export const WeekOnBoardInputSchema = z.object({
+  boardUuid: z.string().min(1).max(64),
+  sizeId: z.number().int().positive().nullish(),
+  angle: z.number().int().min(-90).max(90).nullish(),
+  limit: z.number().int().min(1).max(20).nullish(),
 });
 
 /** The most setters `playlistSetters` returns. */

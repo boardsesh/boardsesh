@@ -61,6 +61,38 @@
           "lastWorkoutSends_one": "{{count}} ripetizione",
           "lastWorkoutSends_other": "{{count}} ripetizioni"
         },
+        "boardWeek": {
+          "title": "Questa settimana sul tuo {{board}}",
+          "trending": "Di tendenza",
+          "new": "Nuovi",
+          "seeAll": "Vedi tutti",
+          "seeAllList": "Vedi tutti i blocchi: {{list}}",
+          "newFromFollowed": "Nuovo, di un tracciatore che segui",
+          "ascents_one": "{{count}} ripetizione",
+          "ascents_other": "{{count}} ripetizioni",
+          "climbers_one": "{{count}} climber",
+          "climbers_other": "{{count}} climber",
+          "ascentsWeek_one": "{{count}} ripetizione questa settimana",
+          "ascentsWeek_other": "{{count}} ripetizioni questa settimana",
+          "climbersWeek_one": "{{count}} climber questa settimana",
+          "climbersWeek_other": "{{count}} climber questa settimana",
+          "ascentsMonth_one": "{{count}} ripetizione questo mese",
+          "ascentsMonth_other": "{{count}} ripetizioni questo mese",
+          "climbersMonth_one": "{{count}} climber questo mese",
+          "climbersMonth_other": "{{count}} climber questo mese",
+          "usual": "di solito {{usual}}",
+          "setterFollowed": "di un tracciatore che segui",
+          "followedUnnamed_one": "{{count}} climber che segui l'ha provato",
+          "followedUnnamed_other": "{{count}} climber che segui l'hanno provato",
+          "followedTried_one": "{{names}} l'ha provato",
+          "followedTried_other": "{{names}} l'hanno provato",
+          "tags": {
+            "yourProject": "Il tuo progetto",
+            "inRange": "Al tuo livello",
+            "stepUp": "Un passo in più",
+            "atBest": "Al tuo massimo"
+          }
+        },
         "projects": {
           "title": "Torna ai tuoi progetti",
           "tries_one": "{{count}} tentativo",

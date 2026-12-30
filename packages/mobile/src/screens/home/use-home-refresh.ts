@@ -9,6 +9,7 @@ import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
   SESSION_SUMMARY_QUERY_KEY,
+  WEEK_ON_BOARD_QUERY_KEY,
 } from '../../lib/graphql/query-keys';
 import type { HomeSectionLayout } from './use-home-layout';
 
@@ -41,6 +42,7 @@ export function useHomeRefresh({
   const videoCountsVisible = sectionLayout.visible.projectBeta || sectionLayout.visible.jumpBackIn;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
+  const boardWeekVisible = sectionLayout.visible.boardWeek;
   const refresh = useCallback(() => {
     // Only what is on screen. Each section subscribes to its own query, so the
     // screen refreshes it by key.
@@ -65,6 +67,9 @@ export function useHomeRefresh({
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
     }
+    if (boardWeekVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [WEEK_ON_BOARD_QUERY_KEY] }));
+    }
     // Without a connection a query waits for one, and the spinner should not wait with it.
     const isOnline = onlineManager.isOnline();
     if (!feedVisible) {
@@ -85,6 +90,7 @@ export function useHomeRefresh({
     videoCountsVisible,
     betaVisible,
     newBenchmarksVisible,
+    boardWeekVisible,
     feedVisible,
     feed,
     isAuthenticated,

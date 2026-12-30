@@ -39,6 +39,7 @@ import * as sharedClimberReports from '@boardsesh/graphql/operations/climber-rep
 import * as sharedCommentReports from '@boardsesh/graphql/operations/comment-reports';
 import * as sharedBetaLinkReports from '@boardsesh/graphql/operations/beta-link-reports';
 import * as sharedUserBlocks from '@boardsesh/graphql/operations/user-blocks';
+import * as sharedWeekOnBoard from '@boardsesh/graphql/operations/week-on-board';
 
 export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
   '@boardsesh/graphql/operations/offline-write-delivery': sharedOfflineWriteDelivery,
@@ -81,4 +82,5 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/comment-reports': sharedCommentReports,
   '@boardsesh/graphql/operations/beta-link-reports': sharedBetaLinkReports,
   '@boardsesh/graphql/operations/user-blocks': sharedUserBlocks,
+  '@boardsesh/graphql/operations/week-on-board': sharedWeekOnBoard,
 };

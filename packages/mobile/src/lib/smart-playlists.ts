@@ -15,6 +15,7 @@ export type SmartPlaylistSlug =
   | 'crowd-favorites'
   | 'hidden-gems'
   | 'at-your-level'
+  | 'trending'
   | 'fresh';
 
 export type SmartPlaylistPresentation = {
@@ -62,6 +63,14 @@ export const SMART_PLAYLISTS: SmartPlaylistPresentation[] = [
     color: '#5fb27a',
     titleI18nKey: 'library.smart.atYourLevel.title',
     descriptionI18nKey: 'library.smart.atYourLevel.description',
+  },
+  {
+    type: 'RECOMMENDED_TRENDING',
+    slug: 'trending',
+    icon: '🚀',
+    color: '#d65a4f',
+    titleI18nKey: 'library.smart.trending.title',
+    descriptionI18nKey: 'library.smart.trending.description',
   },
   {
     type: 'RECOMMENDED_FRESH',
@@ -142,9 +151,16 @@ export function parseSmartPlaylistOpenSource(raw: unknown): SmartPlaylistOpenSou
   return OPEN_SOURCES.find((source) => source === raw) ?? 'other';
 }
 
+/** The board a recommendation is for, where the caller has one in mind. */
+export type SmartPlaylistBoard = { boardUuid: string; sizeId: number; angle: number };
+
 /** The smart-playlist detail route, tagged with the surface that opened it. */
-export function smartPlaylistHref(type: SmartPlaylistType, source: SmartPlaylistOpenSource) {
-  return { pathname: '/(tabs)/discover/smart/[type]', params: { type, source } } as const;
+export function smartPlaylistHref(
+  type: SmartPlaylistType,
+  source: SmartPlaylistOpenSource,
+  board?: SmartPlaylistBoard,
+) {
+  return { pathname: '/(tabs)/discover/smart/[type]', params: { type, source, ...board } } as const;
 }
 
 /**

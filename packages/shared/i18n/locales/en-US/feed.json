@@ -61,6 +61,38 @@
           "lastWorkoutSends_one": "{{count}} send",
           "lastWorkoutSends_other": "{{count}} sends"
         },
+        "boardWeek": {
+          "title": "This week on your {{board}}",
+          "trending": "Trending",
+          "new": "New",
+          "seeAll": "See all",
+          "seeAllList": "See all {{list}} climbs",
+          "newFromFollowed": "New from a setter you follow",
+          "ascents_one": "{{count}} ascent",
+          "ascents_other": "{{count}} ascents",
+          "climbers_one": "{{count}} climber",
+          "climbers_other": "{{count}} climbers",
+          "ascentsWeek_one": "{{count}} ascent this week",
+          "ascentsWeek_other": "{{count}} ascents this week",
+          "climbersWeek_one": "{{count}} climber this week",
+          "climbersWeek_other": "{{count}} climbers this week",
+          "ascentsMonth_one": "{{count}} ascent this month",
+          "ascentsMonth_other": "{{count}} ascents this month",
+          "climbersMonth_one": "{{count}} climber this month",
+          "climbersMonth_other": "{{count}} climbers this month",
+          "usual": "usually {{usual}}",
+          "setterFollowed": "by a setter you follow",
+          "followedUnnamed_one": "{{count}} climber you follow tried it",
+          "followedUnnamed_other": "{{count}} climbers you follow tried it",
+          "followedTried_one": "{{names}} tried it",
+          "followedTried_other": "{{names}} tried it",
+          "tags": {
+            "yourProject": "Your project",
+            "inRange": "In your range",
+            "stepUp": "A step up",
+            "atBest": "At your best"
+          }
+        },
         "projects": {
           "title": "Back to your projects",
           "tries_one": "{{count}} try",

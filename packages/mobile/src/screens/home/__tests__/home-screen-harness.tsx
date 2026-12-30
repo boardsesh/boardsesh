@@ -176,6 +176,9 @@ vi.mock('../../../components/home/HomeProjectBetaSection', () => ({
 vi.mock('../../../components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
 }));
+vi.mock('../../../components/home/board-week/HomeBoardWeekSection', () => ({
+  HomeBoardWeekSection: () => createElement('div', { 'data-testid': 'section-boardWeek' }),
+}));
 vi.mock('../../../components/home/HomeClimbLaterSection', () => ({
   HomeClimbLaterSection: () => createElement('div', { 'data-testid': 'section-climbLater' }),
 }));
@@ -228,6 +231,7 @@ vi.mock('../../../lib/graphql/query-keys', () => ({
   SESSION_SUMMARY_QUERY_KEY: 'sessionSummary',
   RECENT_BETA_LINKS_QUERY_KEY: 'recentBetaLinks',
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY: 'newBenchmarksForMe',
+  WEEK_ON_BOARD_QUERY_KEY: 'weekOnBoard',
 }));
 vi.mock('@boardsesh/playlists-react', () => ({ SMART_PLAYLIST_COUNTS_QUERY_KEY: 'mySmartPlaylistCounts' }));
 vi.mock('../../../lib/graphql/hooks/use-home-board', () => ({
@@ -267,7 +271,14 @@ function sectionOrder(): string {
 
 /** Only what never refetches with a pull (Jump back in aside, which can't be hidden), and `shown`. */
 function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
-  const quiet = { projectBeta: false, playlists: false, newBenchmarks: false, rings: false, feed: false };
+  const quiet = {
+    projectBeta: false,
+    playlists: false,
+    newBenchmarks: false,
+    boardWeek: false,
+    rings: false,
+    feed: false,
+  };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },

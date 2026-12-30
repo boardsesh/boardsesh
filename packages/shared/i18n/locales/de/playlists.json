@@ -244,9 +244,16 @@
         "title": "Auf deinem Level",
         "description": "Boulder rund um deinen Grad, die du noch nicht geloggt hast."
       },
+      "trending": {
+        "title": "Im Trend",
+        "description": "Boulder, die auf deinem Board mehr geklettert werden als sonst."
+      },
+      "freshMix": {
+        "title": "Frisch"
+      },
       "fresh": {
-        "title": "Frisch",
-        "description": "Neue Boulder für dein Board, die du noch nicht geloggt hast."
+        "title": "Neu",
+        "description": "Neue Boulder für dein Board, die du noch nicht getoppt hast."
       },
       "notFound": {
         "title": "Smart-Playlist nicht gefunden",

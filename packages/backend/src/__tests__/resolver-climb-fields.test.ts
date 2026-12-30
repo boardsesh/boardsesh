@@ -305,8 +305,7 @@ const ENTRY_POINTS: EntryPoint[] = [
     },
   },
   {
-    // Covers the all-boards playlist path and smartPlaylist, which both hydrate
-    // through here.
+    // The all-boards playlist path, smartPlaylist and weekOnBoard hydrate through here.
     name: 'hydrateClimbsByRefs',
     dataSelectCallIndex: 0,
     run: async () => {
@@ -482,6 +481,7 @@ const CLIMB_ROOT_COVERAGE: Record<string, ClimbRootCoverage> = {
   'Query.userFavoriteClimbs': { entryPoints: ['userFavoriteClimbs'] },
   'Query.playlistClimbs': { entryPoints: ['playlistClimbs (specific board)', 'hydrateClimbsByRefs'] },
   'Query.smartPlaylist': { entryPoints: ['hydrateClimbsByRefs'] },
+  'Query.weekOnBoard': { entryPoints: ['hydrateClimbsByRefs'] },
   'Query.newBenchmarksForMe': { entryPoints: ['hydrateClimbsByRefs'] },
   'Query.setterClimbsFull': { entryPoints: ['setterClimbsFull (specific board)', 'setterClimbsFull (all boards)'] },
   'Query.userClimbs': { entryPoints: ['userClimbs'] },

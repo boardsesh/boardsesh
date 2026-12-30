@@ -105,6 +105,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
   'Query.smartPlaylist':
     'the seeded tick is a send with no quality rating, so no smart list selects it; the visibility of its refs is pinned by spray-wall-api.test.ts',
+  'Query.weekOnBoard':
+    'spray walls have no trending or new list: the board resolver refuses a spray board, and week-on-board-trending.test.ts pins the empty answer on one with rising climbs',
   'Query.profileBenchmarks':
     "spray walls are left out by board type (`ne(board_type, 'spray')` on the sends, and the spray list is always empty) and a spray wall never has an official mark, so the owner gets no setup and no example climb; profile-benchmarks.test.ts pins the spray scope and setup",
   'Query.mySmartPlaylistCounts':

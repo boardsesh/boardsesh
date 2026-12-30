@@ -10,12 +10,7 @@ import {
   type SmartPlaylistActiveBoardInput,
 } from '@boardsesh/playlists-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import {
-  GET_SMART_PLAYLIST,
-  type SmartPlaylistType,
-  type GetSmartPlaylistInput,
-  type GetSmartPlaylistQueryResponse,
-} from '@boardsesh/graphql/operations/playlists';
+import type { SmartPlaylistType, GetSmartPlaylistInput } from '@boardsesh/graphql/operations/playlists';
 import { useClimbLaterList } from '../../../../src/components/climb-later/use-climb-later-list';
 import { MyClimbsSegmentBar } from '../../../../src/components/my-climbs/MyClimbsSegmentBar';
 import { useMyClimbsDrafts, type DraftOpenSource } from '../../../../src/components/my-climbs/use-my-climbs-drafts';
@@ -37,11 +32,15 @@ import {
   SmartListSignInState,
 } from '../../../../src/components/smart-list/SmartListStates';
 import { useSmartListEmptyState } from '../../../../src/components/smart-list/use-smart-list-empty-state';
+import { useSmartListPageFetcher } from '../../../../src/components/smart-list/use-smart-list-page-fetcher';
 import { useSmartListReader } from '../../../../src/components/smart-list/use-smart-list-reader';
+import {
+  parseSmartRecommendationBoard,
+  type SmartRecommendationBoard,
+} from '../../../../src/lib/playlists/smart-recommendation-board';
 import { ClimbFilterSheet, type ClimbFilterSheetPickers } from '../../../../src/components/ClimbFilterSheet';
 import { useClimbFilterSession } from '../../../../src/hooks/use-climb-filter-session';
 import { usePersonalGradesActive } from '../../../../src/hooks/use-personal-grades';
-import { offlineAwareRequest } from '../../../../src/lib/graphql/offline-request';
 import type { LocalClimbLaterListResponse } from '../../../../src/db/queries/get-climb-later-list-local';
 import { useSearchGradeSourceActive } from '../../../../src/lib/graphql/hooks/search-grade-source';
 import { boardConfigKey } from '../../../../src/lib/last-search-store';
@@ -72,7 +71,6 @@ import {
 import { usePlaylistActivation } from '../../../../src/lib/playlists/use-playlist-activation';
 import { resolvePlaylistClimbRenderBoard } from '../../../../src/lib/playlists/playlist-climb-render-board';
 import { usePlaylistRenderBoard } from '../../../../src/lib/playlists/use-playlist-render-board';
-import { toQueueClimbs } from '../../../../src/lib/climb-types';
 import {
   isLogbookSmartType,
   parseSmartPlaylistOpenSource,
@@ -94,6 +92,10 @@ type SmartParams = {
   segment?: string;
   /** My climbs only: a climb uuid whose row is drawn as selected (`myClimbsHref`). */
   highlight?: string;
+  /** Recommendations only: the board to recommend for (`smartPlaylistHref`). */
+  boardUuid?: string;
+  sizeId?: string;
+  angle?: string;
 };
 
 /**
@@ -111,7 +113,8 @@ type SettledSmartView = {
 const PLAIN_SMART_VIEW: SettledSmartView = { view: undefined, key: null, selection: null, activeBoardInput: undefined };
 
 export default function SmartPlaylistDetail() {
-  const { type, source, segment, highlight } = useLocalSearchParams<SmartParams>();
+  const { type, source, segment, highlight, boardUuid, sizeId, angle } = useLocalSearchParams<SmartParams>();
+  const recommendationBoard = parseSmartRecommendationBoard({ boardUuid, sizeId, angle });
   const preset = smartPlaylistByType(type);
   const smartType = (preset?.type ?? type) as SmartPlaylistType;
 
@@ -132,9 +135,10 @@ export default function SmartPlaylistDetail() {
   // to that list, so a param change to another list starts them fresh.
   return (
     <SmartPlaylistBody
-      key={smartType}
+      key={`${smartType}:${recommendationBoard.boardUuid ?? ''}`}
       smartType={smartType}
       preset={preset}
+      recommendationBoard={recommendationBoard}
       requestedSegment={parseMyClimbsSegment(segment)}
       highlightClimbUuid={typeof highlight === 'string' && highlight.length > 0 ? highlight : null}
       draftOpenSource={parseSmartPlaylistOpenSource(source) === 'climbs_menu' ? 'climbs_menu' : 'my_climbs'}
@@ -145,12 +149,14 @@ export default function SmartPlaylistDetail() {
 function SmartPlaylistBody({
   smartType,
   preset,
+  recommendationBoard,
   requestedSegment,
   highlightClimbUuid,
   draftOpenSource,
 }: {
   smartType: SmartPlaylistType;
   preset: SmartPlaylistPresentation | null;
+  recommendationBoard: SmartRecommendationBoard;
   requestedSegment: MyClimbsSegment | null;
   highlightClimbUuid: string | null;
   draftOpenSource: DraftOpenSource;
@@ -285,6 +291,7 @@ function SmartPlaylistBody({
     tokenLoading: tokenLoading || !userId || (isOwnOnly && !isAuthenticated),
     view: viewInput,
     activeBoardInput,
+    ...recommendationBoard,
   });
   const { renderBoard } = usePlaylistRenderBoard(null);
   const listedPage: LocalClimbLaterListResponse['smartPlaylist'] | undefined = query.data?.pages[0];
@@ -326,67 +333,16 @@ function SmartPlaylistBody({
     setListBoardType(firstClimbBoardType);
   }
 
-  // Suggestion-refresh fetcher pages the smart playlist scoped to the active
-  // board name so the play-drawer swipe walks the full computed list, under the
-  // view on screen.
-  const fetchPage = useCallback(
-    async ({
-      page,
-      pageSize,
-      board,
-      signal,
-    }: {
-      page: number;
-      pageSize: number;
-      board: { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
-      signal: AbortSignal;
-    }) => {
-      // Under a view, the board the rows on screen were asked for: after a
-      // board switch the old rows stay up until the new board's land, and the
-      // player must walk the rows the climber is looking at, not the next
-      // board's order. With no view the list has no board of its own, so the
-      // activated board scopes it.
-      const settledBoardInput = settledView.view ? settledView.activeBoardInput : undefined;
-      // A climb off the climber's board plays on its own: walk the climbs of that one.
-      const playsOnOwnBoard = isClimbLater && board.boardName !== activeBoard?.boardType;
-      const input: GetSmartPlaylistInput = {
-        type: smartType,
-        userId,
-        boardName: (playsOnOwnBoard ? undefined : settledBoardInput?.activeBoardName) ?? board.boardName,
-        page,
-        pageSize,
-        ...(isOwnOnly
-          ? {
-              activeBoardName: board.boardName,
-              activeLayoutId: board.layoutId,
-              activeSizeId: board.sizeId,
-              activeSetIds: board.setIds,
-              activeAngle: board.angle,
-            }
-          : {}),
-        // The view on screen, so the drawer swipes and Play next / Play last walk the
-        // same sorted, filtered rows the climber sees.
-        ...(settledView.view ? { ...settledBoardInput, view: settledView.view } : {}),
-      };
-      // `signal` is what makes backing out of a playlist actually cancel the
-      // load. Without it the drain only skipped the NEXT page; the in-flight
-      // request ran to completion and could still replace the queue late.
-      const response = await offlineAwareRequest<GetSmartPlaylistQueryResponse>(
-        GET_SMART_PLAYLIST,
-        { input },
-        { signal },
-      );
-      const pageClimbs = toQueueClimbs(response.smartPlaylist.climbs);
-      return {
-        climbs: asSaved ? asSaved(pageClimbs) : pageClimbs,
-        hasMore: response.smartPlaylist.hasMore,
-        // Counted by the same board-scoped query, so the player's "4 of 23"
-        // counts the climbs it walks.
-        totalCount: response.smartPlaylist.totalCount,
-      };
-    },
-    [smartType, userId, settledView.view, settledView.activeBoardInput, isOwnOnly, isClimbLater, activeBoard, asSaved],
-  );
+  const fetchPage = useSmartListPageFetcher({
+    smartType,
+    userId,
+    settledView,
+    isOwnOnly,
+    isClimbLater,
+    activeBoardName: activeBoard?.boardType,
+    recommendationBoard,
+    asSaved,
+  });
 
   // Authored and saved climbs span boards. A row that cannot fit the selected board
   // previews on its own render board, including when no board is selected.
@@ -412,7 +368,11 @@ function SmartPlaylistBody({
   const playlistActivation = usePlaylistActivation({
     sourceId: showingDrafts
       ? `smart:${smartType}:${userId}:drafts`
-      : listSourceId(`smart:${smartType}:${userId}`, settledView.key),
+      : listSourceId(
+          // The list for one board is its own source, so the player never walks another board's.
+          ['smart', smartType, userId, recommendationBoard.boardUuid].filter(Boolean).join(':'),
+          settledView.key,
+        ),
     viewOnlyBoard: isOwnOnly ? ownPreviewBoard : undefined,
     allClimbs: showingDrafts ? drafts.climbs : allClimbs,
     fetchPage: showingDrafts ? drafts.fetchPage : fetchPage,

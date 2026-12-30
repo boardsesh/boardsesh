@@ -178,6 +178,7 @@ describe('HomeCustomizeSheet', () => {
       `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
+      `${SECTION_KEY}.boardWeek`,
       `${SECTION_KEY}.projects`,
       'climbLater.title',
       `${SECTION_KEY}.newBenchmarks`,
@@ -241,8 +242,8 @@ describe('HomeCustomizeSheet', () => {
     act(() => {
       fireEvent.click(screen.getByTestId('section-layout-move-up-projects'));
     });
-    // Past the week on your board and your gym, which have no row yet.
-    expect(switchLabels().slice(3, 5)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.week`]);
+    // Past your gym, which has no row yet.
+    expect(switchLabels().slice(4, 6)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.boardWeek`]);
     expect(analytics.trackSettingChanged.mock.calls).toEqual([['homeScreen', 'moveUp', 'projects']]);
   });
 

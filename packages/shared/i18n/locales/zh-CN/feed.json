@@ -61,6 +61,38 @@
           "lastWorkoutSends_one": "{{count}} 次完攀",
           "lastWorkoutSends_other": "{{count}} 次完攀"
         },
+        "boardWeek": {
+          "title": "你的 {{board}} 本周动态",
+          "trending": "热门",
+          "new": "最新",
+          "seeAll": "查看全部",
+          "seeAllList": "查看全部{{list}}线路",
+          "newFromFollowed": "你关注的定线员的新线路",
+          "ascents_one": "{{count}} 次完攀",
+          "ascents_other": "{{count}} 次完攀",
+          "climbers_one": "{{count}} 位攀爬者",
+          "climbers_other": "{{count}} 位攀爬者",
+          "ascentsWeek_one": "本周 {{count}} 次完攀",
+          "ascentsWeek_other": "本周 {{count}} 次完攀",
+          "climbersWeek_one": "本周 {{count}} 位攀爬者",
+          "climbersWeek_other": "本周 {{count}} 位攀爬者",
+          "ascentsMonth_one": "本月 {{count}} 次完攀",
+          "ascentsMonth_other": "本月 {{count}} 次完攀",
+          "climbersMonth_one": "本月 {{count}} 位攀爬者",
+          "climbersMonth_other": "本月 {{count}} 位攀爬者",
+          "usual": "通常 {{usual}}",
+          "setterFollowed": "来自你关注的定线员",
+          "followedUnnamed_one": "你关注的 {{count}} 位攀爬者试过",
+          "followedUnnamed_other": "你关注的 {{count}} 位攀爬者试过",
+          "followedTried_one": "{{names}} 试过",
+          "followedTried_other": "{{names}} 试过",
+          "tags": {
+            "yourProject": "你的项目",
+            "inRange": "在你的水平",
+            "stepUp": "进阶一级",
+            "atBest": "你的极限"
+          }
+        },
         "projects": {
           "title": "继续磕线",
           "tries_one": "{{count}} 次尝试",

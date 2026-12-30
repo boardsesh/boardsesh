@@ -244,9 +244,16 @@
         "title": "Al tuo livello",
         "description": "Blocchi intorno al tuo grado che non hai ancora registrato."
       },
+      "trending": {
+        "title": "Di tendenza",
+        "description": "Blocchi scalati più del solito sul tuo pannello."
+      },
+      "freshMix": {
+        "title": "Novità"
+      },
       "fresh": {
-        "title": "Novità",
-        "description": "Nuovi blocchi per il tuo pannello che non hai ancora registrato."
+        "title": "Nuovi",
+        "description": "Nuovi blocchi per il tuo pannello che non hai ancora chiuso."
       },
       "notFound": {
         "title": "Playlist smart non trovata",

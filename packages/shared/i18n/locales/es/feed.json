@@ -61,6 +61,38 @@
           "lastWorkoutSends_one": "{{count}} encadene",
           "lastWorkoutSends_other": "{{count}} encadenes"
         },
+        "boardWeek": {
+          "title": "Esta semana en tu {{board}}",
+          "trending": "En alza",
+          "new": "Nuevos",
+          "seeAll": "Ver todo",
+          "seeAllList": "Ver todos los bloques: {{list}}",
+          "newFromFollowed": "Nuevo, de un equipador al que sigues",
+          "ascents_one": "{{count}} ascenso",
+          "ascents_other": "{{count}} ascensos",
+          "climbers_one": "{{count}} escalador",
+          "climbers_other": "{{count}} escaladores",
+          "ascentsWeek_one": "{{count}} ascenso esta semana",
+          "ascentsWeek_other": "{{count}} ascensos esta semana",
+          "climbersWeek_one": "{{count}} escalador esta semana",
+          "climbersWeek_other": "{{count}} escaladores esta semana",
+          "ascentsMonth_one": "{{count}} ascenso este mes",
+          "ascentsMonth_other": "{{count}} ascensos este mes",
+          "climbersMonth_one": "{{count}} escalador este mes",
+          "climbersMonth_other": "{{count}} escaladores este mes",
+          "usual": "lo normal: {{usual}}",
+          "setterFollowed": "de un equipador al que sigues",
+          "followedUnnamed_one": "Lo ha probado {{count}} escalador al que sigues",
+          "followedUnnamed_other": "Lo han probado {{count}} escaladores a los que sigues",
+          "followedTried_one": "{{names}} lo ha probado",
+          "followedTried_other": "{{names}} lo han probado",
+          "tags": {
+            "yourProject": "Tu proyecto",
+            "inRange": "De tu nivel",
+            "stepUp": "Un paso más",
+            "atBest": "A tu máximo"
+          }
+        },
         "projects": {
           "title": "Vuelve a tus proyectos",
           "tries_one": "{{count}} intento",

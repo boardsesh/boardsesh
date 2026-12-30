@@ -47,8 +47,9 @@ vi.mock('../services/privacy', async (importOriginal) => ({
   canViewUserActivity: activityAccessMock,
 }));
 
-// Mocked so these tests stub no catalog queries: the helpers have DB-backed tests.
+// Stubs no catalog queries: the helpers have DB-backed tests.
 vi.mock('../graphql/resolvers/playlists/helpers/recommendation-board-target', () => ({
+  hasEveryRecommendation: () => true,
   resolveRecommendationBoardTarget: resolveTargetMock,
 }));
 vi.mock('../graphql/resolvers/playlists/helpers/recommendation-refs', () => ({
@@ -57,6 +58,7 @@ vi.mock('../graphql/resolvers/playlists/helpers/recommendation-refs', () => ({
   countRecommendationCardClimbs: cardCountMock,
   resolveGradeBand: vi.fn(),
 }));
+vi.mock('../services/week-on-board/lists', () => ({ weekReader: vi.fn(), readNewList: () => ({ totalCount: 7 }) }));
 
 vi.mock('drizzle-orm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('drizzle-orm')>();
@@ -675,9 +677,7 @@ describe('mySmartPlaylistCounts resolver', () => {
     expect(recCounts).toHaveLength(4);
     expect(recCounts.every((entry) => entry.count === 7)).toBe(true);
     expect(result).toContainEqual({ type: 'FIVE_STARS', count: 1 });
-    // Cards take the cached catalog-minus-sends count; the exact per-user count
-    // is reserved for the playlist page's hero.
-    expect(cardCountMock).toHaveBeenCalledTimes(4);
+    expect(cardCountMock).toHaveBeenCalledTimes(3);
     expect(countRefsMock).not.toHaveBeenCalled();
   });
 
