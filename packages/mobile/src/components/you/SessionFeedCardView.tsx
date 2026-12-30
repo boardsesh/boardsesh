@@ -16,6 +16,8 @@ export type SessionFeedCardViewProps = {
   session: SessionFeedItem;
   metaLine: string;
   displayHardestGrade: string | null;
+  /** For a card that shows videos and not its hardest send, which says the grade itself. */
+  isHardestInLine?: boolean;
   onPress: () => void;
   workoutHeadline?: WorkoutHeadlineView;
   avatars: ReactNode;
@@ -30,6 +32,7 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
   session,
   metaLine,
   displayHardestGrade,
+  isHardestInLine = false,
   onPress,
   workoutHeadline,
   avatars,
@@ -51,6 +54,8 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
   ]
     .filter(Boolean)
     .join(' · ');
+  const hardest =
+    isHardestInLine && displayHardestGrade ? t('sessionFeedCard.hardestInLine', { grade: displayHardestGrade }) : null;
   const cardAccessibilityLabel = [
     title,
     metaLine,
@@ -83,15 +88,28 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
               {/* One line, sends first: counts in a bolder secondary colour, the
                   time·duration·board tail quieter. Weight+colour carry the tiers
                   at one 12pt size, so there's no orphaned second line. */}
-              <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.metaLine}>
-                {statLine ? (
-                  <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.statEmphasis}>
-                    {statLine}
+              <View style={styles.metaLine}>
+                {/* First and on its own: the line is cut at its end, and a grade never is. */}
+                {hardest ? (
+                  <Text
+                    variant="caption1"
+                    color={systemColors.secondaryLabel}
+                    style={[styles.statEmphasis, styles.hardest]}
+                  >
+                    {hardest}
                   </Text>
                 ) : null}
-                {statLine ? ' · ' : ''}
-                {metaLine}
-              </Text>
+                <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.line}>
+                  {hardest ? '· ' : null}
+                  {statLine ? (
+                    <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.statEmphasis}>
+                      {statLine}
+                    </Text>
+                  ) : null}
+                  {statLine ? ' · ' : ''}
+                  {metaLine}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -135,7 +153,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   headerText: { flex: 1 },
   title: { fontWeight: '600' },
-  metaLine: { marginTop: 2 },
+  metaLine: { flexDirection: 'row', gap: spacing[1], marginTop: 2 },
+  hardest: { flexShrink: 0, maxWidth: '100%' },
+  line: { flexShrink: 1 },
   statEmphasis: { fontWeight: '600' },
   workoutChip: { marginTop: spacing[2] },
   goal: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },

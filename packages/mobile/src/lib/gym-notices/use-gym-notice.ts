@@ -22,7 +22,6 @@ export function useGymNotice(gymUuid: string, { enabled, viewerId }: NoticeOptio
     queryFn: async (): Promise<GymNoticeAnswer> => ({ notice: await gymNotice(gymUuid) }),
     enabled,
     staleTime: GYM_NOTICE_STALE_MS,
-    retry: 1,
   });
   return { notice: data?.notice ?? null, settled: !isLoading };
 }

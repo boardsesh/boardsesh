@@ -143,6 +143,7 @@ describe('Home sections', () => {
     expect(Object.keys(stored.visible)).not.toContain('boardWeek');
     // The release that draws them: the same record, over a spec where nothing is unbuilt.
     expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.boardWeek).toBe(false);
+    expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.gym).toBe(false);
     expect(await shownAtLaunch()).toEqual(['jumpBackIn']);
   });
 });

@@ -3,11 +3,13 @@ import { createElement, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { UserBoard } from '@boardsesh/shared-schema';
 
 const world = vi.hoisted(() => ({
   board: null as unknown,
   boards: [] as unknown[],
+  isResolving: false,
+  /** The stored board could not be read. */
+  hasFailed: false,
   switchTo: (_board: unknown) => {},
   isAuthenticated: true,
   offline: false,
@@ -50,8 +52,11 @@ vi.mock('../../../../lib/graphql/hooks/use-home-board', () => ({
   useHomeBoard: () => {
     const [board, setBoard] = useState(world.board);
     world.switchTo = setBoard;
-    return { board, boards: world.boards, isResolving: false };
+    return { board, boards: world.boards, isResolving: world.isResolving };
   },
+}));
+vi.mock('../../../../lib/graphql/use-active-board', () => ({
+  useActiveBoard: () => ({ data: undefined, isError: world.hasFailed }),
 }));
 vi.mock('../../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
@@ -178,64 +183,9 @@ vi.mock('../../../gym-notice/ReportGymNoticeSheet', () => ({
 }));
 
 import { HomeGymSection } from '../HomeGymSection';
+import { EMPTY, FULL, GYM_IDS, NOTICE, PICK, TODAY, gymAnswer, wall } from './home-gym-answers';
 
 const TITLE = 'mobile.home.sections.gym.title';
-const wall = (id: string, gym: string | null) =>
-  ({
-    uuid: id,
-    name: id,
-    boardType: 'kilter',
-    gymUuid: gym && `gym-${gym}`,
-    gymName: gym,
-    angle: 40,
-  }) as unknown as UserBoard;
-const NOTICE = {
-  uuid: 'notice-1',
-  gymUuid: 'gym-Blochaus',
-  body: 'New set on the 12x12, V2 to V8.',
-  createdAt: '2026-12-30T09:00:00.000Z',
-  expiresAt: '2027-01-13T09:00:00.000Z',
-  postedByStaff: true,
-  viewerCanRemove: false,
-};
-const TODAY = {
-  climberCount: 8,
-  sendCount: 30,
-  windowHours: 24,
-  climbers: [
-    { id: 'c1', displayName: 'Jun K', avatarUrl: null },
-    { id: 'c2', displayName: 'Hana W', avatarUrl: null },
-    { id: 'c3', displayName: null, avatarUrl: 'https://example.com/face.jpg' },
-  ],
-};
-const PICK = {
-  position: 0,
-  isVisibleToClimbers: true,
-  shownToViewer: true,
-  board: { uuid: 'wall-1' },
-  playlist: { uuid: 'list-1', name: 'House classics' },
-};
-const COMP = {
-  uuid: 'comp-1',
-  gymUuid: 'gym-Blochaus',
-  boardUuid: 'wall-1',
-  name: 'Winter knockout',
-  startsAt: '2027-01-02T18:00:00.000Z',
-  status: 'scheduled',
-};
-const EMPTY = {
-  GymNotice: { gymNotice: null },
-  GetGymToday: { gymToday: { climberCount: 0, sendCount: 0, windowHours: 24, climbers: [] } },
-  GetGymPicksForHome: { gymPicks: [] },
-  GetBoardUpcomingComp: { boardUpcomingComp: null },
-};
-const FULL = {
-  GymNotice: { gymNotice: NOTICE },
-  GetGymToday: { gymToday: TODAY },
-  GetGymPicksForHome: { gymPicks: [PICK] },
-  GetBoardUpcomingComp: { boardUpcomingComp: COMP },
-};
-
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   render(createElement(QueryClientProvider, { client }, createElement(HomeGymSection)));
@@ -247,6 +197,8 @@ beforeEach(() => {
   Object.assign(world, {
     board: wall('wall-1', 'Blochaus'),
     boards: [],
+    isResolving: false,
+    hasFailed: false,
     isAuthenticated: true,
     offline: false,
     compsOn: true,
@@ -267,7 +219,13 @@ describe('At {gym} on Home', () => {
     expect(screen.getByText('House classics')).toBeTruthy();
     expect(screen.getByText('Winter knockout')).toBeTruthy();
     expect(screen.getByText('mobile.home.sections.gym.today.twoAndOthers Jun K Hana W 6')).toBeTruthy();
-    expect(operations().toSorted()).toEqual(['GetBoardUpcomingComp', 'GetGymPicksForHome', 'GetGymToday', 'GymNotice']);
+    expect(operations().toSorted()).toEqual([
+      'GetBoardUpcomingComp',
+      'GetGym',
+      'GetGymPicksForHome',
+      'GetGymToday',
+      'GymNotice',
+    ]);
   });
 
   it.each<[string, Partial<typeof EMPTY>, string]>([
@@ -332,7 +290,8 @@ describe('At {gym} on Home', () => {
 
   it.each<[string, () => void]>([
     ['on a home wall', () => (world.board = wall('garage', null))],
-    ['at a gym that is off the map', () => (world.board = { ...wall('wall-1', 'Blochaus'), gymIsListed: false })],
+    ['while the board is loading', () => (world.isResolving = true)],
+    ['when the stored board cannot be read', () => (world.hasFailed = true)],
     ['signed out', () => (world.isAuthenticated = false)],
     ['without a signal', () => (world.offline = true)],
   ])('asks for nothing and draws nothing %s', async (_when, set) => {
@@ -343,12 +302,42 @@ describe('At {gym} on Home', () => {
     expect(document.body.textContent).toBe('');
   });
 
+  it.each<[string, unknown]>([
+    ['on a home wall with a typed location', gymAnswer({ ownerId: 'me', isPublic: false })],
+    ['at a gym that is off the map', gymAnswer({ isListed: false })],
+    ['when the gym does not say if it is listed', gymAnswer({ isListed: undefined })],
+    ['at a gym this climber cannot see', { gym: null }],
+    ['when the gym cannot be read', new Error('down')],
+  ])('asks for the gym alone and draws nothing %s', async (_when, answer) => {
+    world.board = wall('garage', 'My garage');
+    world.answers = { ...FULL, GetGym: answer };
+    show();
+    await settle();
+    expect(new Set(operations())).toEqual(new Set(['GetGym']));
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('asks for nothing about the gym before it is known to be one', async () => {
+    let answerGym: (answer: unknown) => void = () => {};
+    world.answers = {
+      ...FULL,
+      GetGym: new Promise((resolve) => {
+        answerGym = resolve;
+      }),
+    };
+    show();
+    await settle();
+    expect(operations()).toEqual(['GetGym']);
+    await act(async () => answerGym(gymAnswer()));
+    expect(await screen.findByText(`${TITLE} Blochaus`)).toBeTruthy();
+  });
+
   it('asks for no comp and no picks with their switches off', async () => {
     world.compsOn = false;
     world.picksOn = false;
     show();
     await screen.findByText(NOTICE.body);
-    expect(operations().toSorted()).toEqual(['GetGymToday', 'GymNotice']);
+    expect(operations().toSorted()).toEqual(['GetGym', 'GetGymToday', 'GymNotice']);
   });
 
   it("takes the gym from the climber's own copy of the board when the stored one lacks it", async () => {
@@ -366,9 +355,10 @@ describe('At {gym} on Home', () => {
     expect(await screen.findByText(`${TITLE} Rock Cellar`)).toBeTruthy();
     expect(screen.queryByText(`${TITLE} Blochaus`)).toBeNull();
     expect(world.asked.map(({ variables }) => variables.gymUuid ?? variables.boardUuid).toSorted()).toEqual([
-      'gym-Rock Cellar',
-      'gym-Rock Cellar',
-      'gym-Rock Cellar',
+      GYM_IDS['Rock Cellar'],
+      GYM_IDS['Rock Cellar'],
+      GYM_IDS['Rock Cellar'],
+      GYM_IDS['Rock Cellar'],
       'wall-2',
     ]);
   });
@@ -379,7 +369,7 @@ describe('At {gym} on Home', () => {
     fireEvent.click(screen.getByText('mobile.home.sections.gym.today.title'));
     fireEvent.click(screen.getByText('mobile.home.sections.gym.seeComp'));
     fireEvent.click(screen.getByText('House classics'));
-    const gymPage = { pathname: '/gyms/[gym]', params: { gym: 'gym-Blochaus', returnTo: '/(tabs)/home' } };
+    const gymPage = { pathname: '/gyms/[gym]', params: { gym: GYM_IDS.Blochaus, returnTo: '/(tabs)/home' } };
     expect(world.push.mock.calls.map(([href]) => href)).toEqual([
       gymPage,
       gymPage,
@@ -440,7 +430,7 @@ describe("the notice's menu", () => {
     world.answers.GymNotice = EMPTY.GymNotice;
     await settle();
     expect(world.asked.find(({ operation }) => operation === 'RemoveGymNotice')?.variables).toEqual({
-      gymUuid: 'gym-Blochaus',
+      gymUuid: GYM_IDS.Blochaus,
     });
     expect(screen.queryByText(NOTICE.body)).toBeNull();
   });

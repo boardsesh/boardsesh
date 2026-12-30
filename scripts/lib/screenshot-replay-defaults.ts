@@ -104,6 +104,11 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { gymPicks: [] } },
     reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
   },
+  GetGym: {
+    response: { data: { gym: null } },
+    reason:
+      'Home asks which kind of gym the board is at; the recorded set predates its gym section, hidden without one',
+  },
   GetGymPicksForHome: {
     response: { data: { gymPicks: [] } },
     reason: 'the recorded gyms predate staff picks and the gym section on Home hides the shelf when empty',

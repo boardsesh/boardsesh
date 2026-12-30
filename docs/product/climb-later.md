@@ -208,7 +208,7 @@ A quiet bookmark, one tap to save. It is an outline until the climb is on the li
 
 | Where | What it saves | `source` |
 | --- | --- | --- |
-| Session card on Home and in a profile's Sessions tab (`SessionFeedCard`) | The climb the card shows: the one in its video, else the hardest send | `feed` |
+| Session card on Home and in a profile's Sessions tab (`SessionFeedCard`) | The climb the card shows: the one in its (large) video, else the hardest send | `feed` |
 | New-climb card (`NewClimbFeedCard`), on every page of it | That climb | `feed` |
 | A session's rows (`SessionTickRow`) | That climber's climb | `session` |
 | Someone else's logbook, by day or by session (`LogbookRow`, `LogbookSessionTickRow`) | That climber's climb | `logbook` |

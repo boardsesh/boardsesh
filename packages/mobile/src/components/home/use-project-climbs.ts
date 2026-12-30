@@ -21,6 +21,8 @@ export type ProjectClimbView = {
   frames: string | null;
   /** Null when neither the phone nor the server knows the climb's board: the row cannot open it. */
   boardConfig: PlaylistBoardConfig | null;
+  /** No board yet, and the phone or the server may still give one. */
+  isResolving?: boolean;
 };
 
 /** The server's largest page of the ascents feed. */
@@ -51,12 +53,12 @@ function feedBoardConfig(item: AscentFeedItem): PlaylistBoardConfig | null {
  * the row keeps its grade and tries and reads as an unknown climb.
  */
 export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<string, ProjectClimbView> {
-  const { userId: viewerId } = useStoredUserId(projects.length > 0);
+  const { userId: viewerId, isLoading: viewerLoading } = useStoredUserId(projects.length > 0);
   const refs = useMemo(
     () => projects.map(({ latest }) => ({ boardType: latest.boardType, climbUuid: latest.climbUuid })),
     [projects],
   );
-  const { data: localArt } = useLocalClimbArt(refs, viewerId);
+  const { data: localArt, isError: localFailed } = useLocalClimbArt(refs, viewerId);
   const localByKey = useMemo(
     () => new Map((localArt ?? []).map((art) => [projectKey(art.boardType, art.climbUuid), art])),
     [localArt],
@@ -65,7 +67,11 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
     localArt !== undefined &&
     projects.some(({ latest }) => !localByKey.has(projectKey(latest.boardType, latest.climbUuid)) || !latest.climbName);
 
-  const { data: recentAttempts } = useQuery({
+  const {
+    data: recentAttempts,
+    isError: serverFailed,
+    fetchStatus: serverFetch,
+  } = useQuery({
     queryKey: ['homeProjectAttempts', viewerId ?? ''],
     enabled: needsServer && !!viewerId,
     staleTime: RECENT_ATTEMPTS_STALE_MS,
@@ -78,6 +84,11 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
       return response.userAscentsFeed.items;
     },
   });
+
+  const isReadingPhone = viewerLoading || (!!viewerId && localArt === undefined && !localFailed);
+  // With no signal the server read pauses: nothing is coming until the signal is.
+  const isAskingServer =
+    needsServer && !!viewerId && recentAttempts === undefined && !serverFailed && serverFetch !== 'paused';
 
   return useMemo(() => {
     const serverByKey = new Map<string, AscentFeedItem>();
@@ -103,9 +114,10 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
       } else if (server) {
         views.set(key, { name, frames: server.frames ?? null, boardConfig: feedBoardConfig(server) });
       } else {
-        views.set(key, { name, frames: null, boardConfig: null });
+        const isResolving = isReadingPhone || isAskingServer;
+        views.set(key, { name, frames: null, boardConfig: null, ...(isResolving ? { isResolving } : {}) });
       }
     }
     return views;
-  }, [projects, localByKey, recentAttempts]);
+  }, [projects, localByKey, recentAttempts, isReadingPhone, isAskingServer]);
 }

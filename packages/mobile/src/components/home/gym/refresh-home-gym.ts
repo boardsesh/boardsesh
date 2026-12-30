@@ -10,6 +10,8 @@ import {
 /** Every part of "At {gym}" asks again. */
 export async function refreshHomeGym(client: Pick<QueryClient, 'invalidateQueries'>): Promise<void> {
   await Promise.allSettled([
+    // Whether the gym is one to show at all.
+    client.invalidateQueries({ queryKey: ['gym'] }),
     client.invalidateQueries({ queryKey: GYM_NOTICE_QUERY_KEY }),
     client.invalidateQueries({ queryKey: GYM_TODAY_QUERY_KEY }),
     // The picks that Climbs has are another read.

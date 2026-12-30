@@ -1,28 +1,15 @@
-import { createContext, memo, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { PressableSurface } from '../PressableSurface';
-import { Text } from '../Text';
+import { StyleSheet, View } from 'react-native';
 import { TextAction } from '../TextAction';
-import { hapticLight } from '../../lib/haptics';
-import { useTheme } from '../../providers/theme-provider';
-import { cardCorners, spacing } from '../../theme/tokens';
-import { textStyles as fallbackTextStyles } from '../../theme/typography';
+import { QUICK_TILE_HEIGHT, QuickTile, QuickTileGrid, type QuickTileGridTile } from '../QuickTile';
+import { spacing } from '../../theme/tokens';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
 import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { gradeCoverAccessibilityLabel, PlaylistCoverArt } from './PlaylistCoverArt';
-import {
-  QUICK_TILE_HEIGHT,
-  quickGridColumns,
-  quickTileTitleMaxScale,
-  quickTileTitleWidth,
-} from './discover-quick-grid-layout';
 
 export { QUICK_TILE_HEIGHT };
-
-/** How wide a tile's title can draw, from the grid it sits in; 0 outside one. */
-const QuickTileTitleWidth = createContext(0);
 
 export type PlaylistQuickTileProps = PlaylistCoverRenderProps &
   PlaylistCoverGradeProps & {
@@ -51,38 +38,21 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   ...cover
 }: PlaylistQuickTileProps) {
   const { t } = useTranslation('playlists');
-  const { systemColors, textStyles } = useTheme();
   const grade = usePlaylistCoverGrade(cover);
   const accessibilityLabel = grade ? `${title}, ${gradeCoverAccessibilityLabel(grade, t)}` : title;
-  const titleWidth = useContext(QuickTileTitleWidth);
-  const baseFontSize = textStyles.footnote.fontSize ?? fallbackTextStyles.footnote.fontSize ?? 0;
-  const titleMaxScale = useMemo(
-    () => quickTileTitleMaxScale(title, titleWidth, baseFontSize),
-    [title, titleWidth, baseFontSize],
-  );
-  const handlePress = useCallback(() => {
-    hapticLight();
-    onPress();
-  }, [onPress]);
   return (
-    <PressableSurface
-      onPress={handlePress}
-      feedback="opacity"
-      accessibilityRole="button"
+    <QuickTile
+      art={
+        <PlaylistCoverArt coverId={coverId} color={color} icon={icon} surface="tile56" cornerRadius={0} {...cover} />
+      }
+      title={title}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.tile, { backgroundColor: systemColors.secondaryBackground }]}
-    >
-      <PlaylistCoverArt coverId={coverId} color={color} icon={icon} surface="tile56" cornerRadius={0} {...cover} />
-      <View style={styles.text}>
-        <Text variant="footnote" emphasized numberOfLines={2} maxFontSizeMultiplier={titleMaxScale}>
-          {title}
-        </Text>
-      </View>
-    </PressableSurface>
+      onPress={onPress}
+    />
   );
 });
 
-export type DiscoverQuickGridTile = { key: string; element: ReactNode };
+export type DiscoverQuickGridTile = QuickTileGridTile;
 
 export type DiscoverQuickGridProps = {
   /** The tiles, already built: at most six, two to a row (one from AX1 up). */
@@ -97,38 +67,14 @@ export type DiscoverQuickGridProps = {
  * up it is one column, so a title keeps whole words on a line.
  */
 export function DiscoverQuickGrid({ tiles, footer }: DiscoverQuickGridProps) {
-  const { fontScale, width: windowWidth } = useWindowDimensions();
-  // The window until the grid has laid out: the same on a phone, and a pane on
-  // iPad is only narrower for the one frame before this measures it.
-  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    const width = Math.round(event.nativeEvent.layout.width);
-    setMeasuredWidth((current) => (current === width ? current : width));
-  }, []);
-  const columns = quickGridColumns(fontScale);
-  const titleWidth = quickTileTitleWidth(measuredWidth ?? windowWidth, columns);
-  const rows: DiscoverQuickGridTile[][] = [];
-  for (let start = 0; start < tiles.length; start += columns) {
-    rows.push(tiles.slice(start, start + columns));
-  }
   return (
-    <View style={styles.section} testID="discover-quick-grid" onLayout={handleLayout}>
-      <QuickTileTitleWidth.Provider value={titleWidth}>
-        <View style={styles.grid}>
-          {rows.map((row) => (
-            <View key={row[0].key} style={styles.row} testID="discover-quick-grid-row">
-              {row.map((tile) => (
-                <View key={tile.key} style={styles.cell}>
-                  {tile.element}
-                </View>
-              ))}
-              {row.length < columns ? <View style={styles.cell} /> : null}
-            </View>
-          ))}
-        </View>
-      </QuickTileTitleWidth.Provider>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
-    </View>
+    <QuickTileGrid
+      tiles={tiles}
+      style={styles.section}
+      testID="discover-quick-grid"
+      rowTestID="discover-quick-grid-row"
+      footer={footer ? <View style={styles.footer}>{footer}</View> : null}
+    />
   );
 }
 
@@ -140,17 +86,6 @@ export function DiscoverQuickGridLink({ label, onPress }: { label: string; onPre
 const styles = StyleSheet.create({
   // The capsule row above sits 16pt off; the next block starts one shelf gap below.
   section: { paddingTop: spacing[4], paddingBottom: SHELF_SECTION_GAP },
-  grid: { paddingHorizontal: spacing[4], gap: spacing[2] },
-  row: { flexDirection: 'row', gap: spacing[2] },
-  cell: { flex: 1, minWidth: 0 },
-  tile: {
-    minHeight: QUICK_TILE_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-    ...cardCorners,
-  },
-  text: { flex: 1, minWidth: 0, paddingHorizontal: spacing[2] },
   footer: {
     flexDirection: 'row',
     paddingHorizontal: spacing[4],

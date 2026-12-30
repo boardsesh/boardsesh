@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { CREW_FEED_QUERY_KEY } from '../graphql/query-keys';
 import type { ClimbToCount, ClimbVideoCount, VideoFeedBoard } from '../video-post/climb-video-requests';
 
 const ON_A_CLIMB = 'climbVideos';
@@ -51,8 +52,12 @@ export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'
   void refreshVideoCounts(client);
 }
 
-/** The same with the logs that are on screen, for when a video came, went or moved. */
+/**
+ * The same with the logs that are on screen and the session cards on Home, for when a video came, went or moved.
+ * Home asks for every page of its feed again, so not for a like or a link.
+ */
 export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
   refreshHostedLists(client);
+  void client.invalidateQueries({ queryKey: [CREW_FEED_QUERY_KEY] });
   refreshLogExtras(client);
 }
