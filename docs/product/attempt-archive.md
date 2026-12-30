@@ -205,7 +205,7 @@ Copying again by asset id needs native work. The iPhone picker doesn't hand over
 - **The answers are never filled.** The one that we suggest has a dashed outline in the accent colour with its source above it, and the other is a plain button. Without a suggestion both are plain, because a filled one would answer for the climber.
 - **Post** opens the [page of saved sends](#posting-saved-sends-together), so a send that was filed without a tap still gets "Check this is your send" there. **Log** adds one send to the logbook for each tap.
 - **After a restart** an import that was done has no run. Done then shows what it filed, from `import_filings`, and counts those. It offers no send for the logbook, because only the run knew which ones were logged. With nothing written down it says "No videos saved". Undo there brings the run back to match again, and the page stays. A message about it opens Done for as long as `filedForYou()` has something (7 days, or until the next import), and Your videos after that. Until then Your videos has a **Filed for you (N)** row under the one for videos that need a look.
-- **A doubt that comes later** marks the video in the list of Done. The run stays `ready`, so nothing sends them back to Check.
+- **A doubt that comes later** marks the video in the list of Done, also when that is open after a restart: the doubt is written down and then told as a change of the archive. The run stays `ready`, so nothing sends them back to Check.
 - **Check N more videos** also calls `endingScan.start('import')`, the only thing that lifts a Stop of the check. In Low Power Mode, Done says that the check waits for it to be off. `importPipeline.checkHold()` knows that without a run too. A check that the climber paused says "Paused" on Working and in the list of tasks, with **Resume** in both.
 - **Undo all** asks first. **Undo** answers on the page, and refusals in a dialog. A toast would be behind the cover on an iPhone.
 
@@ -325,7 +325,7 @@ On iOS 26 and later the check goes on when the climber locks the phone or goes t
 
 ### Splitting a shared recording on iPhone
 
-The phone can look through one recording for pauses between climbs and offer the parts. The page for that is `ReviewTurns`, which the wizard opens from a `split-video` [card](#check-questions). That card needs the breaks in `CheckContext.turns`, and nothing fills it yet, so no screen offers a split today.
+The phone can look through one recording for pauses between climbs and offer the parts. The [import itself does this](#check-questions) on iPhone, and the wizard opens the parts (`ReviewTurns`) from a `split-video` card. That card is the one way in.
 
 The search uses the original timeline. For a Photos link the original must be available locally with a verifiable edit. You can stop at any point.
 
@@ -596,6 +596,8 @@ So several videos of one send log are all asked about until the climber points o
 | `send-or-attempt` | per video with a climb, when no log settles the result | attempt or send |
 
 An answer can be suggested by the log, the wall, the finish check or a model. A suggestion is never a label by itself. Only a log or a tap is.
+
+Several tries are found by the import itself, on iPhone only (`import-pipeline/turn-check.ts`). After the check of how videos end, the run reads each waiting video over a minute with the same reader as [the split page](#splitting-a-shared-recording-on-iphone), one at a time, and stays in `checking`. What it finds goes into `run.turns` and the context of the questions. A video that still has to be read isn't filed by its log meanwhile, and one that can't be read is asked about as a single try. It waits while the app is away or something else needs the phone, tries again a minute after the phone was too hot, and doesn't look in Low Power Mode or after the climber stopped the check. Nothing of it is stored, so after a restart the run looks at the videos that still wait again. Videos of an earlier import whose run is gone are not looked at, and have no way to be split.
 
 To add a question, write one file with a `QuestionType` (`types.ts`) and add it to `registry.ts` in the place where it should be asked. It says when it applies, the question and the answers as keys in the `video` namespace, and what an answer writes. The queue and what is sure follow from that. `appliesTo` has to turn false once the answer is written. An answer that leaves nothing on the video returns `remember`, and the pass keeps that it was given. One that takes the video out of the import, such as "Someone else", returns `leave-out`, and it is never filed. An answer that needs a new kind of write gets one in `CheckWrite` and one case in `effectOf` (`queue.ts`), which doesn't compile without it. `queue.test.ts` has an example, a fourth question that asks whether the climber is in the video.
 

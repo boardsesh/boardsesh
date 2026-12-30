@@ -6,6 +6,7 @@ import {
   reads,
 } from '../../../attempts/import-pipeline/__tests__/check-phone';
 import { copies, lookAtFile, picks, settle, tick } from '../../../attempts/import-pipeline/__tests__/pipeline-phone';
+import { subscribeArchive } from '../../../attempts/changes';
 import { fakePhone, launch } from '../../__tests__/task-fixture';
 import { connectEndNotices } from '../../end-notices';
 import { connectEndingScan } from '../ending-scan';
@@ -138,8 +139,16 @@ it('shows no row for it after a restart', async () => {
   await world.pipeline.resume();
   await settle();
   expect(reads).toHaveLength(1);
+  // What an open Done reads each time that the library changed.
+  const seenByDone: boolean[][] = [];
+  leaves.push(
+    subscribeArchive(() => {
+      void world.pipeline.filedForYou().then((filed) => seenByDone.push(filed.map(({ doubt }) => doubt)));
+    }),
+  );
   await readBoth();
   expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: false }, { doubt: true }]);
+  expect(seenByDone).toEqual([[false, true]]);
   expect([...seen, ...tasks.ids()]).toEqual([]);
   expect(show).not.toHaveBeenCalled();
 });

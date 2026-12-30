@@ -7,10 +7,12 @@ import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { videoPosts } from '../../video-post/video-posts';
+import { canSplit } from '../can-split';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { canCheckEndings, endingScan } from '../ending-scan-engine';
 import { reserve } from '../import-job';
+import { readTurns } from '../read-ending';
 import { readSessionLogNames } from '../session-log-names';
 import { currentArchive } from '../use-archive';
 import { createImportPipeline } from './engine';
@@ -58,6 +60,7 @@ export const importPipeline = createImportPipeline({
     Platform.OS === 'ios' && canCheckEndings()
       ? {
           scan: endingScan,
+          turns: { canRead: canSplit, read: readTurns },
           isLowPower: isLowPowerModeEnabledAsync,
           subscribeLowPower: (listener) => {
             const subscription = addLowPowerModeListener(listener);

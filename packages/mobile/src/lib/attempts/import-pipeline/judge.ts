@@ -6,7 +6,7 @@ import type { FiledLog, ReviewClip } from '../review';
 import type { ReadClip } from '../review-groups';
 
 /** What can change after the logbook was read. */
-export type JudgedBy = Pick<CheckContext, 'readScan' | 'playbackLengths'> & {
+export type JudgedBy = Pick<CheckContext, 'readScan' | 'playbackLengths' | 'turns'> & {
   pass: CheckPass;
   filed: ReadonlyMap<string, FiledLog>;
   /** Logs whose deletion can still be undone. */
@@ -39,8 +39,8 @@ export const noContext: CheckContext = {
 /** For an import whose climb was known before it started. A result that nobody gave is asked for. */
 export const climbersWord: Judge = {
   usesLogbook: false,
-  look: (clips, { pass, playbackLengths }) => {
-    const context = { ...noContext, playbackLengths };
+  look: (clips, { pass, playbackLengths, turns }) => {
+    const context = { ...noContext, playbackLengths, turns };
     return { match: noMatches(), context, sure: sureVideos(clips, context, pass) };
   },
 };
@@ -52,14 +52,14 @@ export function judgeWith(inputs: MatchInputs): Judge {
   let matcher = buildMatcher(inputs);
   return {
     usesLogbook: true,
-    look: (clips, { pass, filed, deletedTicks, readScan, playbackLengths }) => {
+    look: (clips, { pass, filed, deletedTicks, readScan, playbackLengths, turns }) => {
       if (deleted !== deletedTicks) {
         deleted = deletedTicks;
         matcher = buildMatcher({ ...inputs, ticks: inputs.ticks.filter(({ uuid }) => !deletedTicks.has(uuid)) });
       }
       const match = applyMatcher(matcher, { filed, since }, clips);
       const { matches, logs, recent } = match;
-      const context = { matches, logs, recent, filed, since, readScan, playbackLengths };
+      const context = { matches, logs, recent, filed, since, readScan, playbackLengths, turns };
       return { match, context, sure: sureVideos(clips, context, pass) };
     },
   };
