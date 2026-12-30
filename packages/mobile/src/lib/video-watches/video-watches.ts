@@ -24,13 +24,27 @@ function quietly<Answer>(use: () => Answer): Answer | null {
   }
 }
 
+type SentListener = (videoIds: readonly string[]) => void;
+const sentListeners = new Set<SentListener>();
+/** Calls with the videos of each batch of looks that the server took. Returns the way to stop. */
+export function onWatchesSent(listener: SentListener): () => void {
+  sentListeners.add(listener);
+  return () => {
+    sentListeners.delete(listener);
+  };
+}
+
 export const videoWatches = new WatchQueue({
   storage: {
     read: () => quietly(() => storage().getString(KEY) ?? null),
     write: (looks) => quietly(() => storage().set(KEY, looks)),
     remove: () => quietly(() => storage().remove(KEY)),
   },
-  send: sendLooks,
+  send: async (looks, sentAt, signal) => {
+    await sendLooks(looks, sentAt, signal);
+    const videoIds = looks.map(({ id }) => id);
+    sentListeners.forEach((listener) => listener(videoIds));
+  },
   now: nowMs,
   generation: captureAuthCredentialGeneration,
   isSignedInAs,

@@ -43,7 +43,9 @@ it('includes non-JS public appearance changes and the gate itself, while mobile-
 });
 
 it('runs the browser gate after the artifact-producing typecheck and includes its failure in CI status', () => {
-  const build = steps.findIndex((step) => step.run === 'vp run typecheck');
+  const build = steps.findIndex(
+    (step) => step.run === 'bash scripts/ci/with-memory-log.sh vp run typecheck:without-backend',
+  );
   const browser = steps.findIndex((step) => step.run === 'bash scripts/ci/public-page-overflow.sh');
   expect(build).toBeGreaterThanOrEqual(0);
   expect(browser).toBeGreaterThan(build);
@@ -52,6 +54,15 @@ it('runs the browser gate after the artifact-producing typecheck and includes it
   );
   expect(steps[browser]).not.toHaveProperty('continue-on-error');
   expect(workflow.jobs['ci-status'].needs).toContain('typecheck');
+});
+
+it('builds the backend before the typecheck graph, so its tsc never overlaps next build', () => {
+  const backend = steps.findIndex((step) => step.run === 'bash scripts/ci/with-memory-log.sh vp run build:backend');
+  const typecheckGraph = steps.findIndex(
+    (step) => step.run === 'bash scripts/ci/with-memory-log.sh vp run typecheck:without-backend',
+  );
+  expect(backend).toBeGreaterThanOrEqual(0);
+  expect(typecheckGraph).toBeGreaterThan(backend);
 });
 
 it('keeps baseline comparison opt-in and passes its SHA as environment data', () => {

@@ -119,6 +119,25 @@ afterEach(async () => {
 });
 
 describe('aurora import — #3540 clear preserves Boardsesh-owned data', () => {
+  it('clears everything trending derived from the replaced counts, so the next run builds it again', async () => {
+    await insertClimb('o1', OWNER_ID, false, 40, false);
+    await db.execute(sql`INSERT INTO board_climb_trending_runs (board_type, computed_at) VALUES (${BOARD}, now())`);
+    await db.execute(sql`
+      INSERT INTO board_climb_ascent_days (board_type, climb_uuid, angle, day, ascensionist_count, gained)
+      VALUES (${BOARD}, 'o1', 40, '2026-06-01', 5, 1)`);
+    await db.execute(sql`
+      INSERT INTO board_climb_trending
+        (board_type, layout_id, window_days, climb_uuid, climbers, expected, source, sends, days, top_angle, computed_at)
+      VALUES (${BOARD}, 1, 7, 'o1', 5, 1, 'app', 5, 0, 40, now())`);
+
+    await runClear();
+
+    for (const table of ['board_climb_trending', 'board_climb_ascent_days', 'board_climb_trending_runs']) {
+      const left = sql`SELECT count(*)::int AS n FROM ${sql.identifier(table)} WHERE board_type = ${BOARD}`;
+      expect(await scalar(left), table).toBe(0);
+    }
+  });
+
   it('deletes upstream climbs but preserves user-created climbs, their holds, stats and history', async () => {
     // Upstream catalog climb (dump-owned) + one Boardsesh-owned draft climb.
     await insertClimb('u1', null, false, 40);

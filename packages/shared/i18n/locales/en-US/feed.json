@@ -66,6 +66,14 @@
           "seeAll": "See all",
           "unknownClimb": "Unknown climb"
         },
+        "projectBeta": {
+          "title": "New beta for your projects",
+          "triesOver": "{{tries}} over {{sessions}}",
+          "newVideos_one": "{{count}} new video",
+          "newVideos_other": "{{count}} new videos",
+          "watch": "Watch",
+          "watchClimb": "Watch the new beta for {{climb}}"
+        },
         "climbLater": {
           "seeAll": "See all",
           "seeAllCount_one": "See all {{count}}",
@@ -102,7 +110,11 @@
         },
         "beta": {
           "title": "Fresh beta",
-          "titleBoard": "Fresh beta on this board",
+          "titleNamed": "Fresh beta on your {{board}}",
+          "likes_one": "{{count}} like",
+          "likes_other": "{{count}} likes",
+          "replies_one": "{{count}} reply",
+          "replies_other": "{{count}} replies",
           "empty": "No beta videos yet",
           "error": "Couldn't load beta videos.",
           "offline": "No signal. Fresh beta shows up again when you're back online.",

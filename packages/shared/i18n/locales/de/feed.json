@@ -66,6 +66,14 @@
           "seeAll": "Alle ansehen",
           "unknownClimb": "Unbekannter Boulder"
         },
+        "projectBeta": {
+          "title": "Neue Beta für deine Projekte",
+          "triesOver": "{{tries}} in {{sessions}}",
+          "newVideos_one": "{{count}} neues Video",
+          "newVideos_other": "{{count}} neue Videos",
+          "watch": "Ansehen",
+          "watchClimb": "Neue Beta für {{climb}} ansehen"
+        },
         "climbLater": {
           "seeAll": "Alle ansehen",
           "seeAllCount_one": "{{count}} ansehen",
@@ -102,7 +110,11 @@
         },
         "beta": {
           "title": "Frische Beta",
-          "titleBoard": "Frische Beta auf diesem Board",
+          "titleNamed": "Frische Beta auf deinem {{board}}",
+          "likes_one": "{{count}} Like",
+          "likes_other": "{{count}} Likes",
+          "replies_one": "{{count}} Antwort",
+          "replies_other": "{{count}} Antworten",
           "empty": "Noch keine Beta-Videos",
           "error": "Beta-Videos ließen sich nicht laden.",
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",

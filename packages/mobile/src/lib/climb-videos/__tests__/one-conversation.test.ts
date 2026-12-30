@@ -35,7 +35,7 @@ const LIST = climbLogsQueryKey('me', 'kilter', 'c1', { angle: undefined, withNot
 const SESSION_CARD = ['bulkVoteSummaries', 'tick', ['log', 'other']];
 const LISTED: VideoLike = { liked: false, count: 2 };
 /** The lists of videos. */
-const HOSTED = ['climbVideos', 'userVideos', 'climbVideoFeed'];
+const HOSTED = ['climbVideos', 'userVideos', 'climbVideoFeed', 'climbVideoCounts'];
 
 let client: QueryClient;
 const extrasOf = (tickUuid: string) =>
