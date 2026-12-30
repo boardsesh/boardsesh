@@ -42,7 +42,7 @@ export const gymPicksTypeDefs = /* GraphQL */ `
   enum GymPicksSurface {
     "The gym page and Climbs: only climbers new to the gym."
     CLIMBS
-    "The gym's section on Home: everyone who can see the gym."
+    "The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers."
     HOME
   }
 

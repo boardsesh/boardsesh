@@ -71,7 +71,7 @@ Surfaces fold the predicate into the identity lookup they already make, one quer
 - `boardHistory`, `boardHistoryPage`, `boardRecentHistory`, `boardRecentClimbs` and the `boardNowPlaying` stream (`redactBoardClimbs`, `redactBoardEvent`): the row stays with no sender id, name or avatar.
 - `boardPresenceStats` hardest send (`redactBoardStats`) and `boardClimbRecentSenders`.
 - `boardLeaderboard` (also the kiosk leaderboard rail): the entry keeps its rank and totals with no identity.
-- `gymToday` (Climbed here today): the climber counts and is never in `climbers`, unless they also logged on a board of their own at that gym.
+- `gymToday` (Climbed here today): the climber counts and is never in `climbers`, except to themself. Owning a board at that gym does not name them there.
 - The Bluetooth holder (`boardConnection`, `BoardConnectionChanged`) and the holder name in other participants' Live Activity pushes. The Live Activity is the session's: it names a holder who is a fellow member of it, while the app's own `boardConnection` read, which is the board's, keeps them anonymous.
 - A board's own feeds: `sessionGroupedFeed({ boardUuid })` (Home's gym mode) unnames the card's owner, participants, hardest send and featured beta, except to a fellow member of the card's session; `trendingFeed({ boardUuid })` keeps the send without actor or note.
 - A spray wall's climb logs (`climbLogs` for a spray climb): the wall is a board, so a log there keeps its place under a per-log opaque id, with no name, avatar or note. Catalogue climbs (Kilter and the rest) belong to no one board and are unchanged.

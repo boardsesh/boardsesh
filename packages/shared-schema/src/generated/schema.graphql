@@ -17998,7 +17998,7 @@ type GymPick {
 enum GymPicksSurface {
   "The gym page and Climbs: only climbers new to the gym."
   CLIMBS
-  "The gym's section on Home: everyone who can see the gym."
+  "The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers."
   HOME
 }
 
@@ -18068,9 +18068,9 @@ extend type Mutation {
 "Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking."
 type GymToday {
   """
-  Climbers with at least one log the viewer may read, attempts included.
-  Climbers who stay anonymous on boards they don't own are counted here and
-  never named.
+  Climbers with at least one public log placed at the gym, attempts included.
+  The same number for every viewer. Climbers who stay anonymous on boards they
+  don't own are counted here and never named.
   """
   climberCount: Int!
   "Flashes and sends among those logs."

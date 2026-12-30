@@ -69,7 +69,7 @@ Errors that point at one row carry `boardUuid` and, where it applies, `playlistU
 Every pick needs a live board still on this gym (`user_boards.gym_id` equal to the pick's gym, not deleted, not merged away) that the viewer may see in the gym's board list, and a list the viewer may see (`playlistVisibilityCondition` with the real viewer, which also applies the owner's content rules).
 
 - **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the gym, below, or the read is for Home).
-- **Staff** (anyone who can edit the gym) get every pick: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it, unless climbers still see it (rule 7).
+- **Staff** (anyone who can edit the gym) get every pick, except on Home: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", with the staffer's own `shownToViewer`, so the editor can mark "Only climbers new to this gym see this" when the staffer is a regular. A list its owner hides even from the staffer drops out of the staff read too; the next save removes it, unless climbers still see it (rule 7).
 
 `position` in the answer is counted over the picks that viewer receives, so it always runs 0, 1, 2 without gaps.
 
@@ -92,9 +92,9 @@ Staff get their own answer too, from their own ticks: staff with 3 days at their
 
 ## Home shows them to everyone
 
-Home has a section for the climber's gym, and there the picks are for regulars too: a coach's list is worth seeing on any visit, and Home has room for it. `gymPicks(gymUuid, surface: HOME)` (`GET_GYM_PICKS_FOR_HOME`) returns `shownToViewer: true` on every pick for every viewer who can see the gym, and skips the read of their ticks.
+Home has a section for the climber's gym, and there the picks are for regulars too: a coach's list is worth seeing on any visit, and Home has room for it. `gymPicks(gymUuid, surface: HOME)` (`GET_GYM_PICKS_FOR_HOME`) returns `shownToViewer: true` on every pick for every viewer who can see the gym, and skips the read of their ticks. Staff get what climbers get: "Private now" rows stay in the editor and on the gym page.
 
-Everything else is the same as for `CLIMBS`: the board and list rules, "Private now" rows for staff only, the fit for staff only, the order, the rate limit, and the flag (below), which stops changes and never hides picks. `CLIMBS` covers the gym page, Climbs and www, which all keep the newcomer rule. The two answers can differ for one climber, so a client caches them under different keys.
+Everything else is the same as for `CLIMBS`: the board and list rules, the fit for staff only, the order, the rate limit, and the flag (below), which stops changes and never hides picks. `CLIMBS` covers the gym page, Climbs and www, which all keep the newcomer rule. The two answers can differ for one climber, so a client caches them under different keys.
 
 The Home section itself is not built yet ([#9611](https://github.com/boardsesh/boardsesh/issues/9611)).
 

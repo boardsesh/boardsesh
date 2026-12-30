@@ -228,7 +228,7 @@ async function readFitsAndRegular(
  * Every row needs a live board still on this gym that the viewer may see there,
  * and a list the viewer may see. Staff (`canEdit`) also get rows hidden from
  * climbers, and every row even when they are regulars here (`shownToViewer` false).
- * On HOME there is no newcomer rule: everybody who may see a pick gets it.
+ * On HOME there is no newcomer rule, and staff get only what climbers get.
  *
  * Only staff get `fitCount` and `angle`: this runs on every gym page view, and
  * the fit check can read GYM_INVENTORY_MAX_REFS rows per pick. Climbers get
@@ -257,7 +257,7 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
         isNull(dbSchema.userBoards.mergedIntoBoardUuid),
         ...gymBoardListingConditions(viewerId ?? undefined, canEdit),
         playlistVisibilityCondition(viewerId),
-        canEdit ? undefined : visibleToClimbersSql(),
+        canEdit && surface !== 'HOME' ? undefined : visibleToClimbersSql(),
       ),
     )
     .orderBy(asc(picks.position));

@@ -3,9 +3,9 @@ export const gymTodayTypeDefs = /* GraphQL */ `
   "Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking."
   type GymToday {
     """
-    Climbers with at least one log the viewer may read, attempts included.
-    Climbers who stay anonymous on boards they don't own are counted here and
-    never named.
+    Climbers with at least one public log placed at the gym, attempts included.
+    The same number for every viewer. Climbers who stay anonymous on boards they
+    don't own are counted here and never named.
     """
     climberCount: Int!
     "Flashes and sends among those logs."

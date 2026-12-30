@@ -164,6 +164,9 @@ describe('gym picks on Home', () => {
     expect(await read(home.uuid, viewer, 'HOME')).toMatchObject([{ shownToViewer: true }]);
     await db.execute(sql`UPDATE playlists SET is_public = false WHERE uuid = ${list.uuid}`);
     expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);
+    // Staff keep the "Private now" row in the editor, not on Home.
+    expect(await read(home.uuid, OWNER, 'HOME')).toEqual([]);
+    expect(await read(home.uuid, OWNER)).toMatchObject([{ isVisibleToClimbers: false }]);
     await db.execute(sql`UPDATE playlists SET is_public = true WHERE uuid = ${list.uuid}`);
     await db.execute(sql`UPDATE gyms SET is_public = false WHERE uuid = ${home.uuid}`);
     expect(await read(home.uuid, viewer, 'HOME')).toEqual([]);

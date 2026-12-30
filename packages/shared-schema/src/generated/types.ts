@@ -6832,7 +6832,7 @@ export type GymPickOptionsInput = {
 export type GymPicksSurface =
   /** The gym page and Climbs: only climbers new to the gym. */
   | 'CLIMBS'
-  /** The gym's section on Home: everyone who can see the gym. */
+  /** The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers. */
   | 'HOME';
 
 export type GymReachCount = {
@@ -7011,9 +7011,9 @@ export type GymStatsWindow = {
 export type GymToday = {
   __typename?: 'GymToday';
   /**
-   * Climbers with at least one log the viewer may read, attempts included.
-   * Climbers who stay anonymous on boards they don't own are counted here and
-   * never named.
+   * Climbers with at least one public log placed at the gym, attempts included.
+   * The same number for every viewer. Climbers who stay anonymous on boards they
+   * don't own are counted here and never named.
    */
   climberCount: Scalars['Int']['output'];
   /** The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty. */

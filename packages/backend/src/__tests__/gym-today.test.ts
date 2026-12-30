@@ -15,13 +15,35 @@ async function gymWithBoard() {
   return { home, wall: await board(home.id), climbUuid: await climb() };
 }
 
-/** A Kilter log on a published climb, `minutesAgo` minutes back. */
-async function log(userId: string, boardId: number | null, climbUuid: string, minutesAgo: number, status = 'send') {
+type Placed = {
+  status?: string;
+  origin?: string;
+  attribution?: string | null;
+  /** Defaults to the board; the gym defaults to the one the board is on. */
+  reportingBoardId?: number | null;
+  reportingGymId?: number | null;
+};
+
+/** A Kilter log on a published climb, `minutesAgo` minutes back, placed at the board's gym unless told otherwise. */
+async function log(
+  userId: string,
+  boardId: number | null,
+  climbUuid: string,
+  minutesAgo: number,
+  { status = 'send', origin = 'native', attribution = 'uuid', ...placed }: Placed = {},
+) {
   const uuid = randomUUID();
+  const reportingBoardId = placed.reportingBoardId === undefined ? boardId : placed.reportingBoardId;
+  const gymId =
+    placed.reportingGymId === undefined
+      ? sql`(SELECT gym_id FROM user_boards WHERE id = ${boardId})`
+      : sql`${placed.reportingGymId}::bigint`;
   await db.execute(sql`
-    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id)
+    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id, origin,
+      reporting_attribution, reporting_board_id, reporting_gym_id)
     VALUES (${uuid}, ${userId}, 'kilter', ${climbUuid}, 40, ${status},
-      (now() AT TIME ZONE 'UTC') - make_interval(mins => ${minutesAgo}::int), ${boardId})`);
+      (now() AT TIME ZONE 'UTC') - make_interval(mins => ${minutesAgo}::int), ${boardId}, ${origin}::tick_origin,
+      ${attribution}, ${reportingBoardId}, ${gymId})`);
   return uuid;
 }
 
@@ -38,9 +60,9 @@ describe('gymToday', () => {
     const [early, late, trying] = [await climber(), await climber(), await climber()];
     await profile(early, { displayName: 'Jun K' });
     await log(early, wall.id, climbUuid, 300);
-    await log(early, second.id, climbUuid, 200, 'flash');
+    await log(early, second.id, climbUuid, 200, { status: 'flash' });
     await log(late, wall.id, climbUuid, 10);
-    await log(trying, wall.id, climbUuid, 60, 'attempt');
+    await log(trying, wall.id, climbUuid, 60, { status: 'attempt' });
     const answer = await today(home.uuid);
     expect(answer).toMatchObject({ climberCount: 3, sendCount: 3, windowHours: 24 });
     expect(names(answer)).toEqual([late, trying, early]);
@@ -65,26 +87,45 @@ describe('gymToday', () => {
     expect(names(answer)).toEqual([inside]);
   });
 
-  it('counts an anonymous climber without naming them, except to themselves and on their own board', async () => {
+  it('counts only logs placed at the gym, by the Insights rule', async () => {
+    const { home, wall, climbUuid } = await gymWithBoard();
+    const elsewhere = await gym();
+    const other = await board(elsewhere.id);
+    const misplaced: Placed[] = [
+      { attribution: null },
+      // What saveTick writes when it only guessed the board from the setup.
+      { attribution: null, reportingBoardId: null, reportingGymId: null },
+      { reportingBoardId: other.id },
+      { reportingGymId: elsewhere.id },
+      { reportingGymId: null },
+      { origin: 'kilter_pull' },
+      { origin: 'json_import' },
+    ];
+    for (const placed of misplaced) {
+      await log(await climber(), wall.id, climbUuid, 5, placed);
+    }
+    expect(await today(home.uuid)).toMatchObject({ climberCount: 0, sendCount: 0, climbers: [] });
+    for (const attribution of ['uuid', 'presence', 'session', 'edit']) {
+      await log(await climber(), wall.id, climbUuid, 5, { attribution });
+    }
+    expect(await today(home.uuid)).toMatchObject({ climberCount: 4, sendCount: 4 });
+  });
+
+  it('counts an anonymous climber and names them to nobody but themselves, their own board at the gym included', async () => {
     const { home, wall, climbUuid } = await gymWithBoard();
     const [hidden, open] = [await climber(), await climber()];
     await profile(hidden, { anonymous: true });
+    const theirs = await board(home.id);
+    await db.execute(sql`UPDATE user_boards SET owner_id = ${hidden} WHERE id = ${theirs.id}`);
     await log(hidden, wall.id, climbUuid, 5);
+    await log(hidden, theirs.id, climbUuid, 4);
     await log(open, wall.id, climbUuid, 10);
     for (const viewer of [null, open, OWNER]) {
       const answer = await today(home.uuid, viewer);
-      expect(answer).toMatchObject({ climberCount: 2, sendCount: 2 });
+      expect(answer).toMatchObject({ climberCount: 2, sendCount: 3 });
       expect(names(answer)).toEqual([open]);
     }
     expect(names(await today(home.uuid, hidden))).toEqual([hidden, open]);
-
-    const theirs = await board(home.id);
-    await db.execute(sql`UPDATE user_boards SET owner_id = ${hidden} WHERE id = ${theirs.id}`);
-    await log(hidden, theirs.id, climbUuid, 20);
-    const answer = await today(home.uuid);
-    expect(answer.climberCount).toBe(2);
-    // Named through their own board, so placed by the log there.
-    expect(names(answer)).toEqual([open, hidden]);
   });
 
   it('leaves a private account out like the board leaderboard does, unless a log was made public', async () => {
@@ -100,15 +141,26 @@ describe('gymToday', () => {
     expect(await today(home.uuid)).toMatchObject({ climberCount: 1, sendCount: 1, climbers: [] });
   });
 
-  it('names nobody across a block, whichever side made it', async () => {
+  it('gives every viewer the same counts, before and after a block, and names nobody across it', async () => {
     const { home, wall, climbUuid } = await gymWithBoard();
-    const [viewer, blocked, blocker] = [await climber(), await climber(), await climber()];
+    const [viewer, blocked, blocker, hidden, closed] = await Promise.all(Array.from({ length: 5 }, climber));
+    await profile(hidden, { anonymous: true });
+    await profile(closed, { isPrivate: true });
+    await db.execute(sql`INSERT INTO user_follows (follower_id, following_id) VALUES (${viewer}, ${closed})`);
     await log(blocked, wall.id, climbUuid, 5);
     await log(blocker, wall.id, climbUuid, 6);
-    expect(names(await today(home.uuid, viewer))).toEqual([blocked, blocker]);
+    await log(hidden, wall.id, climbUuid, 7);
+    await log(closed, wall.id, climbUuid, 8);
+    const counts = { climberCount: 3, sendCount: 3 };
+    // The private account's follower and the private climber themself see the public numbers too.
+    for (const reader of [null, viewer, closed, OWNER]) {
+      const answer = await today(home.uuid, reader);
+      expect(answer).toMatchObject(counts);
+      expect(names(answer)).toEqual([blocked, blocker]);
+    }
     await db.execute(sql`INSERT INTO user_blocks (blocker_id, blocked_id)
-      VALUES (${viewer}, ${blocked}), (${blocker}, ${viewer})`);
-    expect(names(await today(home.uuid, viewer))).toEqual([]);
+      VALUES (${viewer}, ${blocked}), (${blocker}, ${viewer}), (${viewer}, ${hidden})`);
+    expect(await today(home.uuid, viewer)).toEqual({ ...counts, climbers: [], windowHours: 24 });
     expect(names(await today(home.uuid))).toEqual([blocked, blocker]);
   });
 
@@ -167,23 +219,40 @@ describe('gymToday', () => {
     const { home, wall, climbUuid } = await gymWithBoard();
     const twin = await gym();
     await log(await climber(), wall.id, climbUuid, 5);
+    // Logged on the same board while it was still at the merged-away gym.
+    await log(await climber(), wall.id, climbUuid, 6, { reportingGymId: twin.id });
+    expect(await today(home.uuid)).toMatchObject({ climberCount: 1 });
     await db.execute(sql`UPDATE gyms SET deleted_at = now(), merged_into_gym_id = ${home.id} WHERE id = ${twin.id}`);
-    expect(await today(twin.uuid)).toMatchObject({ climberCount: 1, sendCount: 1 });
+    expect(await today(twin.uuid)).toMatchObject({ climberCount: 2, sendCount: 2 });
   });
 
-  it('reads each board through one range of (board_id, climbed_at)', async () => {
+  it('reads each of the gym’s boards through one range of (board_id, climbed_at)', async () => {
     const { home, wall, climbUuid } = await gymWithBoard();
+    const walls = [wall, await board(home.id), await board(home.id)];
+    for (const { id } of walls) {
+      await db.execute(sql`
+        INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id,
+          reporting_attribution, reporting_board_id, reporting_gym_id)
+        SELECT gen_random_uuid()::text, ${OWNER}, 'kilter', ${climbUuid}, 40, 'send',
+          (now() AT TIME ZONE 'UTC') - make_interval(hours => hour), ${id}, 'uuid', ${id}, ${home.id}
+        FROM generate_series(1, 2000) hour`);
+    }
+    // A busy board elsewhere, so reading everybody's last day would cost far more.
+    const elsewhere = await board((await gym()).id);
     await db.execute(sql`
       INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id)
       SELECT gen_random_uuid()::text, ${OWNER}, 'kilter', ${climbUuid}, 40, 'send',
-        (now() AT TIME ZONE 'UTC') - make_interval(hours => hour), ${wall.id}
-      FROM generate_series(1, 3000) hour`);
+        (now() AT TIME ZONE 'UTC') - make_interval(secs => second), ${elsewhere.id}
+      FROM generate_series(1, 8000) second`);
     await db.execute(sql`ANALYZE boardsesh_ticks`);
+    await db.execute(sql`ANALYZE user_boards`);
     const plan = await db.execute<{ 'QUERY PLAN': string }>(
-      sql`EXPLAIN (COSTS OFF) ${gymTodayRows(home.id, OWNER).getSQL()}`,
+      sql`EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) ${gymTodayRows(db, home.id, [home.id]).getSQL()}`,
     );
-    const lines = plan.map((row) => row['QUERY PLAN']).join('\n');
-    expect(lines).toContain('boardsesh_ticks_board_climbed_at_idx');
-    expect(lines).toMatch(/Index Cond:.*board_id.*climbed_at >=.*climbed_at <=/);
+    const lines = plan.map((row) => row['QUERY PLAN']);
+    const scan = lines.findIndex((line) => line.includes('boardsesh_ticks_board_climbed_at_idx'));
+    // One descent per board, bounded at both ends of the window.
+    expect(lines[scan]).toContain('loops=3');
+    expect(lines[scan + 1]).toMatch(/Index Cond:.*board_id.*climbed_at >=.*climbed_at <=/);
   });
 });
