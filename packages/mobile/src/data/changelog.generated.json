@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-29T22:01:07.369Z",
+  "generatedAt": "2026-12-30T00:31:12.551Z",
   "entries": [
+    {
+      "prNumber": 9595,
+      "category": "new",
+      "title": "Save your videos while the check for sends is still running",
+      "mergedAt": "2026-12-29T23:19:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9595"
+    },
     {
       "prNumber": 9599,
       "category": "fixed",
