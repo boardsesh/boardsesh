@@ -149,6 +149,7 @@ jobs:
             packages/mobile/modules/video-intake/ios/ProgressThrottle.swift \
             packages/mobile/modules/video-intake/ios/IntakeSource.swift \
             packages/mobile/modules/video-intake/ios/IntakeLoads.swift \
+            packages/mobile/modules/video-intake/ios/tests/IntakeFailureTests.swift \
             packages/mobile/modules/video-intake/ios/tests/VideoIntakeTests.swift \
             -o "$RUNNER_TEMP/video-intake-tests"
           vp exec "$RUNNER_TEMP/video-intake-tests"

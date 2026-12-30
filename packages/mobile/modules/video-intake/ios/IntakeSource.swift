@@ -27,8 +27,9 @@ struct WrittenSource: IntakeSource {
 
     func load(into folder: URL, _ arrived: @escaping @Sendable (URL?, Error?) -> Void) -> Progress {
         let progress = Progress(totalUnitCount: 1000)
-        let file = IncomingFile(folder: folder, arrived: arrived) {
-            progress.completedUnitCount = Int64((min(max($0, 0), 1) * 1000).rounded())
+        // Weak, because the progress holds the file for as long as it can be cancelled.
+        let file = IncomingFile(folder: folder, arrived: arrived) { [weak progress] in
+            progress?.completedUnitCount = Int64((min(max($0, 0), 1) * 1000).rounded())
         }
         progress.cancellationHandler = { file.stop(IntakeFailure.cancelled) }
         Self.work.async { file.attempt { try write(file) } }
