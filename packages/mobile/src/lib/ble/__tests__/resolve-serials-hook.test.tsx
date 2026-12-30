@@ -207,6 +207,31 @@ describe('useResolvedBleDeviceBoards', () => {
       await waitFor(() => expect([...result.current.keys()]).toEqual(['SN-A', 'SN-B']));
     });
 
+    it('drops them for a later scan that hears the same box and one more', async () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        const { result, rerender } = await hearFirstBox();
+        rerender({ devices: [] });
+        now.mockReturnValue(new Date().getTime() + 10 * 60_000);
+        rerender({ devices: makeDevices(['SN-A', 'SN-B']) });
+        expect(result.current.size).toBe(0);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('keeps them however long one scan runs', async () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        const { result, rerender } = await hearFirstBox();
+        now.mockReturnValue(new Date().getTime() + 10 * 60_000);
+        rerender({ devices: makeDevices(['SN-A', 'SN-B']) });
+        expect([...result.current.keys()]).toEqual(['SN-A']);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
     it('drops them for another account', async () => {
       const { result, rerender } = await hearFirstBox();
       vi.mocked(useAuthToken).mockReturnValue({ data: 'other-climber' } as ReturnType<typeof useAuthToken>);

@@ -24,6 +24,7 @@ export { advertisedBoardTypesBySerial } from './advertised-board-type';
 export type ResolvedBoardEntry = { kind: 'saved'; board: UserBoard } | { kind: 'recorded'; config: BoardSerialConfig };
 
 const MAX_SERIALS_PER_REQUEST = 20;
+const ANSWER_FRESH_MS = 30_000;
 const EMPTY_RESOLVED_BOARDS = new Map<string, ResolvedBoardEntry>();
 
 export function serialsFromDiscoveredDevices(devices: ReadonlyArray<DiscoveredDevice>): string[] {
@@ -113,11 +114,15 @@ export function useResolvedBleDeviceBoards(devices: ReadonlyArray<DiscoveredDevi
   );
   const authTokenQuery = useAuthToken();
   const authToken = authTokenQuery.data;
+  // This hook outlives a picker, so an answer from an earlier scan has to be told
+  // apart. Taken in the render that first hears a box, before the query reads it.
+  const nothingHeard = serialNumbers.length === 0;
+  const scanStartedAt = useMemo(() => (nothingHeard ? Infinity : Date.now()), [nothingHeard]);
   const { data } = useQuery({
     queryKey: ['bleDeviceSerials', authToken ?? null, serialNumbers, advertisedTypeEntries] as const,
     queryFn: () => resolveBleSerialNumbers(serialNumbers, authToken ?? null, advertisedTypes),
     enabled: serialNumbers.length > 0 && authToken !== undefined,
-    staleTime: 30_000,
+    staleTime: ANSWER_FRESH_MS,
     // Every serial heard starts a new query. Without this, one more box in range
     // took every name off the picker and regrouped its rows until the reply (#9475).
     placeholderData: (previous, previousQuery) => {
@@ -126,9 +131,12 @@ export function useResolvedBleDeviceBoards(devices: ReadonlyArray<DiscoveredDevi
       }
       const [, previousToken, previousSerials, previousTypeEntries] = previousQuery.queryKey;
       const previousTypes = new Map(previousTypeEntries);
-      // Only within one scan and one account, and only while each box still says
-      // it is the type it was looked up as: serials repeat across board types.
+      // A tap trusts a named board without asking again, so an answer older than
+      // this scan counts only while it is fresh enough to be served as it is.
+      // Same account only, and only while each box still says it is the type it
+      // was looked up as: serials repeat across board types.
       const stillHolds =
+        previousQuery.state.dataUpdatedAt >= scanStartedAt - ANSWER_FRESH_MS &&
         previousToken === (authToken ?? null) &&
         previousSerials.every(
           (serial) => serialNumbers.includes(serial) && previousTypes.get(serial) === advertisedTypes.get(serial),

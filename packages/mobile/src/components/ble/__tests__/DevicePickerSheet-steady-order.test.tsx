@@ -29,7 +29,9 @@ vi.mock('../../ModalSheet', () => ({
     return createElement('div', {}, children);
   }),
 }));
-vi.mock('../../../providers/sheet-presentation-provider', () => ({ dismissManagedSheetAndWait: vi.fn() }));
+vi.mock('../../../providers/sheet-presentation-provider', () => ({
+  dismissManagedSheetAndWait: () => new Promise(() => {}),
+}));
 vi.mock('../../SheetTopBar', () => ({ SheetTopBar: () => null }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../lib/onboarding/device-picker-no-lights', () => ({ recordDevicePickerNoLights: vi.fn() }));
@@ -69,8 +71,10 @@ function openPicker(targetBoard?: typeof TARGET) {
   const heard = new Map<string, DiscoveredDevice>();
   let resolvedBoards = NOTHING_NAMED;
   let devices: DiscoveredDevice[] = [];
+  let closing = false;
   const sheet = () => (
     <DevicePickerSheet
+      closing={closing}
       devices={devices}
       onSelect={vi.fn()}
       onDismiss={vi.fn()}
@@ -91,6 +95,10 @@ function openPicker(targetBoard?: typeof TARGET) {
     },
     nameBoards: (named: ReadonlyMap<string, ResolvedBoardEntry>) => {
       resolvedBoards = named;
+      rerender(sheet());
+    },
+    close: () => {
+      closing = true;
       rerender(sheet());
     },
     settle: () =>
@@ -117,7 +125,8 @@ describe('DevicePickerSheet rows under a finger (#9475)', () => {
     picker.hear('near', -90);
     picker.hear('far', -50);
     expect(picker.rows()).toBe('near far');
-    picker.hear('near', -40);
+    // Nor while the sheet slides away after a pick.
+    picker.close();
     expect(picker.rows()).toBe('near far');
   });
 

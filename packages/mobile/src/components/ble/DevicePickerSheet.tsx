@@ -151,7 +151,7 @@ export function DevicePickerSheet({
     (device: DiscoveredDevice) => isPickerTarget(device, resolvedBoards, targetBoard),
     [resolvedBoards, targetBoard],
   );
-  const listedDevices = useSteadyScanOrder(sortedDevices, visible, isTargetBoard);
+  const listedDevices = useSteadyScanOrder(sortedDevices, open, isTargetBoard);
 
   // Pre-compute once per devices update; name is stable for a given device
   // throughout a scan session so parsing per renderItem invocation is wasteful.
