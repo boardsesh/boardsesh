@@ -10,6 +10,7 @@ import { AttemptStill } from '../attempts/AttemptStill';
 import { ClimbHeading } from '../attempts/ClimbHeading';
 import { useReviewText } from '../attempts/review-text';
 import { reviewStill } from '../attempts/review-still';
+import type { ListedAnswer } from './AnswerList';
 import { CheckPlayer } from './CheckPlayer';
 import { CheckView, type CheckChoice } from './CheckView';
 import { ClimbAnswerRow } from './ClimbAnswerRow';
@@ -67,6 +68,27 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
       ) : null,
     [videoIds, shown, renderStill],
   );
+  const listed = useMemo(() => {
+    const lineOf = ({ climb, label, detail }: CheckAnswer) => {
+      if (!climb) {
+        return textOf(label);
+      }
+      const reason = label.key === 'bulk.same' ? t('check.whichClimb.previous') : textOf(label);
+      // The previous climb says that it is that one. The others are only their name.
+      return join(label.key === 'check.whichClimb.climb' ? null : reason, detail ? textOf(detail) : null);
+    };
+    const answers = isGoneCard(card) ? [] : card.answers;
+    return answers.map((one): ListedAnswer => ({ id: one.id, climb: one.climb ?? null, line: lineOf(one) }));
+  }, [card, t, textOf, join]);
+  const renderAnswer = useCallback(
+    ({ id, climb, line }: ListedAnswer) =>
+      climb ? (
+        <ClimbAnswerRow id={id} project={climb} reason={line} onAnswer={answer} />
+      ) : (
+        <InsetGroupedActionRow icon="search" label={line} onPress={() => answer(id)} testID="check-other-climb" />
+      ),
+    [answer],
+  );
   const frame = {
     position: check.position,
     filed,
@@ -82,7 +104,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
         {...frame}
         player={clip ? <AttemptStill archive={archive} attempt={reviewStill(clip)} style={stillStyle} /> : null}
         question={t('check.gone.question')}
-        rows={
+        row={
           <InsetGroupedList separatorInset="gutter">
             <InsetGroupedActionRow label={t('check.gone.remove')} onPress={check.remove} destructive />
           </InsetGroupedList>
@@ -101,10 +123,6 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
       label={t('bulk.position', { index: videoIds.indexOf(shown) + 1, total: videoIds.length })}
     />
   ) : null;
-  const reasonOf = ({ label }: CheckAnswer) =>
-    label.key === 'bulk.same' ? t('check.whichClimb.previous') : textOf(label);
-  const lineOf = (one: CheckAnswer, isNamed: boolean) =>
-    join(isNamed ? null : reasonOf(one), one.detail ? textOf(one.detail) : null);
   if (card.answers.some(({ climb }) => climb) || card.type === 'which-climb') {
     return (
       <CheckView
@@ -112,30 +130,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
         player={player}
         strip={strip}
         question={question}
-        rows={
-          <InsetGroupedList>
-            {card.answers.map((one) =>
-              one.climb ? (
-                <ClimbAnswerRow
-                  key={one.id}
-                  id={one.id}
-                  project={one.climb}
-                  // The previous climb says that it is that one. The others are only their name.
-                  reason={lineOf(one, one.label.key === 'check.whichClimb.climb')}
-                  onAnswer={answer}
-                />
-              ) : (
-                <InsetGroupedActionRow
-                  key={one.id}
-                  icon="search"
-                  label={textOf(one.label)}
-                  onPress={() => answer(one.id)}
-                  testID="check-other-climb"
-                />
-              ),
-            )}
-          </InsetGroupedList>
-        }
+        climbs={{ answers: listed, renderAnswer }}
       />
     );
   }

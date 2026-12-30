@@ -9,6 +9,7 @@ import { Icon } from '../Icon';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { AnswerList, type AnswerListProps } from './AnswerList';
 
 /** From here the video goes beside its question. */
 const WIDE = 700;
@@ -26,8 +27,10 @@ type ViewProps = {
   question: string;
   /** What the question is about: the climb. */
   about?: ReactNode;
-  /** The answers as rows. */
-  rows?: ReactNode;
+  /** The one row there is to tap. */
+  row?: ReactNode;
+  /** Climbs to choose from. */
+  climbs?: Pick<AnswerListProps, 'answers' | 'renderAnswer'>;
   /** Two answers of equal standing go to the bottom, under a thumb. */
   choices?: readonly CheckChoice[];
   onAnswer: (id: string) => void;
@@ -37,7 +40,7 @@ type ViewProps = {
 
 /** One question at a time: the video, what is asked, and the answers. */
 export function CheckView(props: ViewProps) {
-  const { position, filed, needLook, notice, player, strip, question, about, rows, choices } = props;
+  const { position, filed, needLook, notice, player, strip, question, about, row, climbs, choices } = props;
   const { onAnswer, onSkip, onClose } = props;
   const { t } = useTranslation('video');
   const { width, height } = useWindowDimensions();
@@ -53,6 +56,15 @@ export function CheckView(props: ViewProps) {
   const summary = [filed ? t('check.filed', { count: filed }) : null, t('check.needLook', { count: needLook })]
     .filter(Boolean)
     .join(' · ');
+  const paddingBottom = choices ? spacing[2] : bottom + spacing[4];
+  const head = (
+    <>
+      <Text variant="title2" emphasized accessibilityRole="header" color={colors.label}>
+        {question}
+      </Text>
+      {about}
+    </>
+  );
   return (
     <>
       <SheetTopBar
@@ -77,21 +89,18 @@ export function CheckView(props: ViewProps) {
           {strip}
         </View>
         <View style={isWide ? styles.panel : styles.below}>
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[
-              styles.answers,
-              isWide && styles.middle,
-              { paddingBottom: choices ? spacing[2] : bottom + spacing[4] },
-            ]}
-            alwaysBounceVertical={false}
-          >
-            <Text variant="title2" emphasized accessibilityRole="header" color={colors.label}>
-              {question}
-            </Text>
-            {about}
-            {rows}
-          </ScrollView>
+          {climbs ? (
+            <AnswerList {...climbs} head={head} paddingBottom={paddingBottom} />
+          ) : (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.answers, isWide && styles.middle, { paddingBottom }]}
+              alwaysBounceVertical={false}
+            >
+              {head}
+              {row}
+            </ScrollView>
+          )}
           {choices ? (
             <BottomActionBar
               placement="screen"

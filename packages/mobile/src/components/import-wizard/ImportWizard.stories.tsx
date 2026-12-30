@@ -33,6 +33,7 @@ import { ReadableColumn } from '../ReadableColumn';
 import { storyColors as colors } from '../story-player/story-palette';
 import { TaskPageView } from '../task-progress/TaskPageView';
 import { Text } from '../Text';
+import type { ListedAnswer } from './AnswerList';
 import { CheckView, type CheckChoice } from './CheckView';
 import { ClimbAnswerRowView } from './ClimbAnswerRow';
 import { DoneView } from './DoneView';
@@ -177,29 +178,31 @@ function Check({ photos, is, notice }: CheckProps) {
       picture={picture(2)}
     />
   );
-  const climbs = (
-    <InsetGroupedList>
-      {[t('bulk.wall', { time }), t('bulk.logged', { time: '18:52' }), t('check.whichClimb.previous')].map(
-        (reason, index) => (
-          <ClimbAnswerRowView
-            key={reason}
-            id={String(index)}
-            name={IMPORT_CLIMBS[index].name}
-            line={[reason, 'Kilter Board Original', '40°'].join(' · ')}
-            grade={gradeOf(index)}
-            picture={picture(index)}
-            onAnswer={noop}
-          />
-        ),
-      )}
-      <InsetGroupedActionRow icon="search" label={t('check.whichClimb.other')} onPress={noop} />
-    </InsetGroupedList>
-  );
+  const reasons = [t('bulk.wall', { time }), t('bulk.logged', { time: '18:52' }), t('check.whichClimb.previous')];
+  const climbs = {
+    answers: [
+      ...reasons.map((line, index) => ({ id: String(index), climb: importedClimb(index), line })),
+      { id: 'other', climb: null, line: t('check.whichClimb.other') },
+    ],
+    renderAnswer: ({ id, climb, line }: ListedAnswer) =>
+      climb ? (
+        <ClimbAnswerRowView
+          id={id}
+          name={climb.climbName}
+          line={[line, 'Kilter Board Original', '40°'].join(' · ')}
+          grade={gradeOf(Number(id))}
+          picture={picture(Number(id))}
+          onAnswer={noop}
+        />
+      ) : (
+        <InsetGroupedActionRow icon="search" label={line} onPress={noop} />
+      ),
+  };
   const cards = {
-    climb: { question: t('check.whichClimb.question', { count: 1 }), rows: climbs },
+    climb: { question: t('check.whichClimb.question', { count: 1 }), climbs },
     climbs: {
       question: t('check.whichClimb.question', { count: ids.length }),
-      rows: climbs,
+      climbs,
       strip: <VideoStrip ids={ids} shown={ids[1]} onShow={noop} renderStill={(id) => footage(numberOf(id))} />,
     },
     send: { question: t('check.sendOrAttempt.question'), about, choices: outcomes('send') },
@@ -214,7 +217,7 @@ function Check({ photos, is, notice }: CheckProps) {
     },
     gone: {
       question: t('check.gone.question'),
-      rows: (
+      row: (
         <InsetGroupedList separatorInset="gutter">
           <InsetGroupedActionRow label={t('check.gone.remove')} onPress={noop} destructive />
         </InsetGroupedList>
