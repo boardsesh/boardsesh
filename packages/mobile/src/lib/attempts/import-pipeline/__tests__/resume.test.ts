@@ -199,6 +199,27 @@ describe('after a restart', () => {
     expect(world.run()?.match?.sure.size).toBe(3);
   });
 
+  it('puts a copy that is made again on the climb of its import as it lands', async () => {
+    const climb = { boardName: 'kilter', climbUuid: 'mine', climbName: 'Mine', layoutId: 8, angle: 35 };
+    const project = { ...climb, isMirror: false, sessionId: null, tickUuid: null };
+    const world = await aPhone();
+    const { intake, land } = copies(3, { items: withAssets });
+    await world.pipeline.start(picks(intake), { preset: { climb: project } });
+    await land(0);
+    const again = reopening(['asset-1', 'asset-2']);
+    world.restart({ reopen: again.reopen });
+    stopImport();
+    await world.pipeline.resume();
+    await settle();
+    await again.land(0, { filmedMs: filmed + 1000 });
+    // One is still on its way.
+    expect(world.run()?.phase).toBe('copying');
+    const onClimb = { project, outcome: null };
+    expect(await world.archive.reviewClips()).toMatchObject([onClimb, onClimb]);
+    await again.land(1, { filmedMs: filmed + 2000 });
+    expect(await world.archive.reviewClips()).toMatchObject([onClimb, onClimb, onClimb]);
+  });
+
   it('opens held copies by their ids only after a yes, and leaves out one that is gone', async () => {
     const ids = Array.from({ length: 51 }, (_, index) => `asset-${index}`);
     const world = await aPhone();
