@@ -901,7 +901,7 @@
         },
         "descriptions": {
           "week": "Sesiones, encadenes y semanas seguidas",
-          "session": "Tu último entrenamiento, o empieza una sesión",
+          "session": "Tu último entrenamiento, o la sesión en la que estás",
           "projects": "Bloques con intentos registrados que aún no has encadenado",
           "climbLater": "Bloques que guardaste y aún no has encadenado",
           "newBenchmarks": "Aparece cuando tus plafones reciben nuevos bloques benchmark.",

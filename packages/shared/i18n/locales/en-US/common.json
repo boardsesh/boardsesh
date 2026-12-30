@@ -576,7 +576,7 @@
         },
         "descriptions": {
           "week": "Sessions, sends and weeks running",
-          "session": "Your last workout, or start a session",
+          "session": "Your last workout, or the session you're in",
           "projects": "Climbs you've logged attempts on but haven't sent",
           "climbLater": "Climbs you saved and haven't sent yet",
           "newBenchmarks": "Shows when your boards get new benchmarks.",

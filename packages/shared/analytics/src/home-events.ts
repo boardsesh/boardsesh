@@ -6,10 +6,12 @@ export const HOME_EVENTS = {
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
   // screen views for the share of Home visits that act on a section. yearRecap is the
   // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
-  // jumpBackIn sends 'start' (Start a session with crew, #9611).
+  // jumpBackIn sends 'start' (Start a session with crew, #9611)
+  // and 'open' (Open session).
   HomeSectionTapped: 'Home Section Tapped',
   // Climb or Keep climbing on Home's board card (#9611): one tap from Home to the
   // climb list. { board_name: the board's type, has_session: boolean }. Divide by
-  // Home screen views for the share of Home visits that go climbing.
+  // Home screen views for the share of Home visits that go climbing. Sent once Climbs opens,
+  // so never for a board that could not be saved.
   HomeClimbTapped: 'Home Climb Tapped',
 } as const;

@@ -64,11 +64,11 @@ The climber shows or hides each section and orders all but the feed, which stays
 `components/home/jump-back-in/` leads Home with where the climber is. A session is an extra under it, never a step before climbing. `JumpBackInSection` has no shelf title: the card's caption says what it is. `HomeBoardCardView` draws every state from props, `useHomeBoardCard` fills them, and the stories are `dev/stories/home-board-card--*`.
 
 - **On a board:** "You're on", the board's name, then "{gym} · {angle}°", or the size when it has no gym. **Climb** opens the Climbs tab on that board. **Start a session with crew** opens the Session tab.
-- **Session running:** the caption reads "Session running · 14 sends · with Alex" beside an amber dot, and the button is **Keep climbing**. The count is the live one, or `sessionSummary` until that arrives. A name shows only when exactly one other climber is in. Start goes away. Ending a session stays on the Session tab.
+- **Session running:** the caption reads "Session running · 14 sends · with Alex" beside an amber dot, and the button is **Keep climbing**. The count is the live one, or `sessionSummary` until that arrives. A name shows only when exactly one other climber is in. **Open session** takes the place of Start. Ending a session stays on the Session tab.
 - **No board:** a dashed outline and **Find your board**, which opens the board picker and goes on to Climbs after the pick.
-- **Reading the board:** a skeleton while it is worked out, and Retry when the stored board could not be read. Neither ever says Find your board.
+- **Reading the board:** a skeleton while it is worked out, and Retry when the stored board could not be read. Neither ever says Find your board, and a failed read never falls back to a board Home worked out: Climb would save that one over the climber's pick.
 - **Changing board:** the whole top of the card is one button and one screen reader stop. It opens the board picker, which comes back to Home.
-- The board is `useHomeBoard()`, which Fresh beta reads too, so a switch moves both. It can be a board Home worked out from the climber's own before they picked one; Climb then picks it first (`useActivateBoard`), so Climbs opens on it.
+- The board is `useHomeBoard()`, which Fresh beta reads too, so a switch moves both. It can be a board Home worked out from the climber's own before they picked one; Climb and Start then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
 
 ### Climb later
 
@@ -135,7 +135,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 
 | Section      | Data                                             | Offline                                                                                  |
 | ------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Jump back in | active board and queue session id (local); `sessionSummary` | The card and Climb work; the send count waits for the server               |
+| Jump back in | active board and queue session id (local); `sessionSummary` | Climb works. The stored board has no name or gym, so they come from the climber's boards when those are cached; without them the card says the board type and size. The send count waits for the server |
 | Session      | queue session id, last workout (local); `sessionSummary` | The card shows; the timer stays hidden until the start time loads             |
 | Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
@@ -145,9 +145,9 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 
 ### Navigation
 
-- Climb and Keep climbing → Climbs tab. Reports `Home Climb Tapped { board_name, has_session }`
+- Climb and Keep climbing → Climbs tab. Reports `Home Climb Tapped { board_name, has_session }` once the board is picked
 - Board name and Find your board → the board picker (`/boards`)
 - Start a session with crew → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
-- Session → Session tab
+- Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - Your crew now and feed cards → as before (join preview, session detail, play drawer)

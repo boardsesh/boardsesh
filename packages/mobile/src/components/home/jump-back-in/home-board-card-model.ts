@@ -1,5 +1,5 @@
 import { formatBoardDisplayName } from '@boardsesh/board-config';
-import type { SessionUser, UserBoard } from '@boardsesh/shared-schema';
+import type { UserBoard } from '@boardsesh/shared-schema';
 
 /** What the card says about the board. */
 export type HomeBoardSummary = {
@@ -25,6 +25,18 @@ export type HomeBoardCardState =
 
 type SummaryBoard = Pick<UserBoard, 'name' | 'boardType' | 'gymName' | 'sizeName' | 'angle'>;
 
+/**
+ * The stored board can lack its name and gym (a cold start reads a trimmed
+ * copy), so they come from the climber's own boards when those are known.
+ */
+export function withKnownPlace(board: UserBoard, boards: readonly UserBoard[]): UserBoard {
+  if (board.name.trim() && board.gymName) {
+    return board;
+  }
+  const known = boards.find(({ uuid }) => uuid === board.uuid);
+  return known ? { ...board, name: board.name.trim() || known.name, gymName: board.gymName ?? known.gymName } : board;
+}
+
 export function homeBoardSummary(board: SummaryBoard): HomeBoardSummary {
   const name = board.name.trim() || formatBoardDisplayName(board.boardType);
   const gymName = board.gymName?.trim();
@@ -32,19 +44,4 @@ export function homeBoardSummary(board: SummaryBoard): HomeBoardSummary {
   const place = gymName && gymName !== name ? gymName : board.sizeName;
   const angle = board.angle == null ? null : `${board.angle}°`;
   return { name, detail: [place, angle].filter((part): part is string => !!part).join(' · ') };
-}
-
-/** The other climber in a session of two. One climber on two devices counts once. */
-export function sessionPartnerName(
-  users: readonly Pick<SessionUser, 'id' | 'userId' | 'username'>[],
-  viewerUserId: string | null | undefined,
-): string | null {
-  if (!viewerUserId) {
-    return null;
-  }
-  const others = new Map(
-    users.filter((user) => user.userId !== viewerUserId).map((user) => [user.userId ?? user.id, user.username]),
-  );
-  const [name] = others.values();
-  return others.size === 1 && name ? name : null;
 }

@@ -907,7 +907,6 @@ export const SHARED_EVENTS = {
   // platforms land in one PostHog funnel.
   OnboardingTourStarted: 'Onboarding Tour Started',
   OnboardingTourStepViewed: 'Onboarding Tour Step Viewed',
-  OnboardingTourStepAdvanced: 'Onboarding Tour Step Advanced',
   OnboardingTourCompleted: 'Onboarding Tour Completed',
   OnboardingTourSkipped: 'Onboarding Tour Skipped',
   // Mobile-only: the first-run prompt was dismissed without choosing a button

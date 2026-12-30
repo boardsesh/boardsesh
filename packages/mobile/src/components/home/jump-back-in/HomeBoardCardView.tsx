@@ -19,6 +19,7 @@ export type HomeBoardCardViewProps = {
   onSwitchBoard: () => void;
   onFindBoard: () => void;
   onStartSession: () => void;
+  onOpenSession: () => void;
   onRetry: () => void;
 };
 
@@ -36,6 +37,7 @@ export function HomeBoardCardView({
   onSwitchBoard,
   onFindBoard,
   onStartSession,
+  onOpenSession,
   onRetry,
 }: HomeBoardCardViewProps) {
   const { t } = useTranslation('feed');
@@ -65,7 +67,12 @@ export function HomeBoardCardView({
       : { title: t('mobile.home.boardCard.findTitle'), onPress: onFindBoard, testID: 'home-board-find' };
     return (
       <Card>
-        <View style={styles.row} accessible>
+        {/* The button under it says "Find your board", so a screen reader hears it once. */}
+        <View
+          style={styles.row}
+          accessible
+          accessibilityLabel={hasFailed ? undefined : t('mobile.home.boardCard.findBody')}
+        >
           <View style={[styles.slot, styles.emptySlot, { borderColor: systemColors.tertiaryLabel }]} />
           <View style={styles.text}>
             <Text variant="title3" emphasized color={systemColors.label}>
@@ -140,7 +147,13 @@ export function HomeBoardCardView({
         }}
         secondary={
           session
-            ? undefined
+            ? {
+                title: t('mobile.home.sections.session.open'),
+                variant: 'text',
+                onPress: onOpenSession,
+                testID: 'home-board-open-session',
+                ...IN_HEADER,
+              }
             : {
                 title: t('mobile.home.boardCard.startWithCrew'),
                 variant: 'text',
@@ -149,7 +162,7 @@ export function HomeBoardCardView({
                 ...IN_HEADER,
               }
         }
-        style={session ? styles.actions : styles.actionsOverText}
+        style={styles.actionsOverText}
       />
     </Card>
   );

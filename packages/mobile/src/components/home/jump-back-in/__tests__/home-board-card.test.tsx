@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CardActionRowProps } from '../../../CardActionRow';
 
@@ -16,12 +16,14 @@ const HOME_WALL = { ...KILTER, uuid: 'board-2', name: "Marco's wall", gymName: n
 
 const phone = vi.hoisted(() => ({
   homeBoard: null as object | null,
+  myBoards: [] as object[],
+  bind: 'saves' as 'saves' | 'is refused' | 'throws',
   isResolving: false,
   activeBoard: null as object | null,
   isBoardError: false,
   sessionId: null as string | null,
   liveStats: null as { sessionId: string; totalSends: number } | null,
-  sessionUsers: [] as { id: string; userId: string; username: string }[],
+  sessionUsers: [] as { id: string; userId: string | null; username: string; connectionState?: string }[],
   summarySends: undefined as number | undefined,
 }));
 const taps = vi.hoisted(() => ({
@@ -30,6 +32,8 @@ const taps = vi.hoisted(() => ({
   activate: vi.fn(),
   track: vi.fn(),
   refetch: vi.fn(),
+  haptic: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock('expo-router', () => ({ useRouter: () => ({ navigate: taps.navigate, push: taps.push }) }));
@@ -41,24 +45,26 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: () => undefined },
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  View: (props: { children?: ReactNode; testID?: string; accessibilityLabel?: string }) =>
+    createElement('div', { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel }, props.children),
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('../../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { live: 'amber' } }),
 }));
 vi.mock('../../../../providers/queue-provider', () => ({
-  useQueueSessionId: () => ({ sessionId: phone.sessionId }),
+  useQueueSessionControls: () => ({ sessionId: phone.sessionId, participantId: 'my-seat' }),
   useQueueLiveStats: () => ({ liveStats: phone.liveStats, sessionUsers: phone.sessionUsers }),
 }));
+vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: taps.toast }) }));
+vi.mock('../../../../lib/error-reporting', () => ({ reportError: vi.fn() }));
 vi.mock('../../../../lib/graphql/hooks', () => ({
   useSessionSummary: (sessionId: string | null) => ({
     data: sessionId && phone.summarySends !== undefined ? { totalSends: phone.summarySends } : undefined,
   }),
 }));
 vi.mock('../../../../lib/graphql/hooks/use-home-board', () => ({
-  useHomeBoard: () => ({ board: phone.homeBoard, boards: [], isResolving: phone.isResolving }),
+  useHomeBoard: () => ({ board: phone.homeBoard, boards: phone.myBoards, isResolving: phone.isResolving }),
 }));
 // The real shortcut hook runs on these, so the routes below are the ones the app opens.
 vi.mock('../../../../lib/graphql/use-active-board', () => ({
@@ -72,13 +78,20 @@ vi.mock('../../../../lib/graphql/use-active-board', () => ({
 vi.mock('../../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
 vi.mock('../../../../lib/boards/use-activate-board', () => ({
-  useActivateBoard: (options: { navigate: () => void }) => (board: unknown) => {
+  // As the real one: `onBound` only for a board that was saved, and a failed write re-raised.
+  useActivateBoard: (options: { navigate: () => void; onBound: () => Promise<void> }) => async (board: unknown) => {
     taps.activate(board);
-    options.navigate();
+    if (phone.bind === 'throws') {
+      throw new Error('disk full');
+    }
+    if (phone.bind === 'saves') {
+      await options.onBound();
+      options.navigate();
+    }
   },
 }));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
-vi.mock('../../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
+vi.mock('../../../../lib/haptics', () => ({ hapticLight: taps.haptic }));
 vi.mock('../../../boards/BoardThumbnail', () => ({
   BoardThumbnail: ({ board }: { board: { uuid: string } }) =>
     createElement('img', { alt: '', 'data-testid': 'thumbnail', 'data-board': board.uuid }),
@@ -126,7 +139,7 @@ const { HomeBoardCard } = await import('../HomeBoardCard');
 
 const buttons = () => screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'));
 const summary = () => screen.getByTestId('home-board-switch').getAttribute('aria-label');
-const tap = (testId: string) => fireEvent.click(screen.getByTestId(testId));
+const tap = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
 
 function on(board: object | null) {
   phone.homeBoard = board;
@@ -135,6 +148,8 @@ function on(board: object | null) {
 
 beforeEach(() => {
   on(KILTER);
+  phone.myBoards = [];
+  phone.bind = 'saves';
   phone.isResolving = false;
   phone.isBoardError = false;
   phone.sessionId = null;
@@ -160,25 +175,66 @@ describe('on a board', () => {
     expect(summary()).toContain("Marco's wall, 12 x 10 · 35°");
   });
 
-  it('Climb opens the climb list of the board on the card, without picking it again', () => {
+  it('Climb opens the climb list of the board on the card, without picking it again', async () => {
     render(createElement(HomeBoardCard));
-    tap('home-board-climb');
+    await tap('home-board-climb');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
     expect(taps.activate).not.toHaveBeenCalled();
     expect(taps.track.mock.calls).toEqual([['Home Climb Tapped', { board_name: 'kilter', has_session: false }]]);
   });
 
-  it('Climb picks a board Home worked out by itself first, so Climbs opens on it', () => {
+  it.each([
+    ['home-board-climb', '/(tabs)/climbs'],
+    ['home-board-start-session', '/(tabs)/record'],
+  ])('%s picks a board Home worked out by itself first, once, so the next screen has it', async (button, route) => {
     phone.activeBoard = null;
     render(createElement(HomeBoardCard));
-    tap('home-board-climb');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(button));
+      fireEvent.click(screen.getByTestId(button));
+    });
     expect(taps.activate.mock.calls).toEqual([[KILTER]]);
-    expect(taps.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
+    expect(taps.navigate.mock.calls).toEqual([[route]]);
+    expect(taps.toast).not.toHaveBeenCalled();
   });
 
-  it('the board name opens the picker, and a new pick comes back to Home and changes the card', () => {
+  it.each(['is refused', 'throws'] as const)('stays, says so and counts nothing when the pick %s', async (bind) => {
+    phone.activeBoard = null;
+    phone.bind = bind;
+    render(createElement(HomeBoardCard));
+    await tap('home-board-climb');
+    expect(taps.toast.mock.calls).toEqual([['mobile.boardSwitchError', 'error']]);
+    expect(taps.navigate).not.toHaveBeenCalled();
+    expect(taps.track).not.toHaveBeenCalled();
+    // The next tap can try again.
+    phone.bind = 'saves';
+    await tap('home-board-climb');
+    expect(taps.navigate).toHaveBeenCalledOnce();
+  });
+
+  it('buzzes for the board name alone, as buttons buzz by themselves', async () => {
+    render(createElement(HomeBoardCard));
+    await tap('home-board-climb');
+    await tap('home-board-start-session');
+    expect(taps.haptic).not.toHaveBeenCalled();
+    await tap('home-board-switch');
+    expect(taps.haptic).toHaveBeenCalledOnce();
+  });
+
+  it('takes the name and gym from the climber’s boards when the stored board has neither', () => {
+    on({ ...KILTER, name: '', gymName: undefined, angle: 25 });
+    phone.myBoards = [HOME_WALL, KILTER];
+    render(createElement(HomeBoardCard));
+    expect(summary()).toContain('Kilter 12×12, Blochaus · 25°');
+    cleanup();
+    phone.myBoards = [];
+    render(createElement(HomeBoardCard));
+    expect(summary()).toMatch(/youreOn, Kilter[^,]*, 12 x 12 · 25°$/);
+  });
+
+  it('the board name opens the picker, and a new pick comes back to Home and changes the card', async () => {
     const { rerender } = render(createElement(HomeBoardCard, { key: 'card' }));
-    tap('home-board-switch');
+    await tap('home-board-switch');
     expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/home' } }]]);
     on(HOME_WALL);
     rerender(createElement(HomeBoardCard, { key: 'picked' }));
@@ -186,9 +242,9 @@ describe('on a board', () => {
     expect(summary()).toContain("Marco's wall");
   });
 
-  it('starts a session on the Session tab', () => {
+  it('starts a session on the Session tab', async () => {
     render(createElement(HomeBoardCard));
-    tap('home-board-start-session');
+    await tap('home-board-start-session');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/record']]);
     expect(taps.track.mock.calls).toEqual([
       ['Start Session Prompt Tapped', { surface: 'home_board_card', variant: 'home_board_card' }],
@@ -206,7 +262,8 @@ describe('with a session running', () => {
     phone.summarySends = 3;
     phone.liveStats = { sessionId: 'session-1', totalSends: 14 };
     phone.sessionUsers = [
-      { id: 'a', userId: 'me', username: 'Marco' },
+      { id: 'my-seat', userId: null, username: 'Marco' },
+      { id: 'old-seat', userId: null, username: 'Marco', connectionState: 'RECONNECTING' },
       { id: 'b', userId: 'alex', username: 'Alex R' },
       { id: 'c', userId: 'alex', username: 'Alex R' },
     ];
@@ -225,11 +282,25 @@ describe('with a session running', () => {
     expect(summary()).toContain('lastWorkoutSends:3, Kilter');
   });
 
-  it('Keep climbing goes back to the climbs, and Start is gone', () => {
+  it('never names the climber themselves', () => {
+    phone.sessionUsers = [{ id: 'my-seat', userId: null, username: 'Marco' }];
+    render(createElement(HomeBoardCard));
+    expect(summary()).not.toContain('withClimber');
+  });
+
+  it('Open session goes to the running session', async () => {
+    render(createElement(HomeBoardCard));
+    expect(screen.getByTestId('home-board-open-session').textContent).toBe('mobile.home.sections.session.open');
+    await tap('home-board-open-session');
+    expect(taps.navigate.mock.calls).toEqual([['/(tabs)/record']]);
+    expect(taps.track.mock.calls).toEqual([['Home Section Tapped', { section: 'jumpBackIn', target: 'open' }]]);
+  });
+
+  it('Keep climbing goes back to the climbs, and Start is gone', async () => {
     render(createElement(HomeBoardCard));
     expect(screen.getByTestId('home-board-climb').textContent).toBe('mobile.home.boardCard.keepClimbing');
-    expect(buttons()).toEqual(['home-board-switch', 'home-board-climb']);
-    tap('home-board-climb');
+    expect(buttons()).toEqual(['home-board-switch', 'home-board-climb', 'home-board-open-session']);
+    await tap('home-board-climb');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
     expect(taps.track.mock.calls).toEqual([['Home Climb Tapped', { board_name: 'kilter', has_session: true }]]);
   });
@@ -238,10 +309,10 @@ describe('with a session running', () => {
 describe('without a board', () => {
   beforeEach(() => on(null));
 
-  it('offers Find your board, and the first pick goes on to Climbs', () => {
+  it('offers Find your board, and the first pick goes on to Climbs', async () => {
     render(createElement(HomeBoardCard));
     expect(buttons()).toEqual(['home-board-find']);
-    tap('home-board-find');
+    await tap('home-board-find');
     expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/climbs' } }]]);
   });
 
@@ -252,11 +323,25 @@ describe('without a board', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('offers Retry when the stored board could not be read', () => {
+  it('says Find your board once to a screen reader', () => {
+    const { container } = render(createElement(HomeBoardCard));
+    const words = container.querySelector('[aria-label]');
+    expect(words?.getAttribute('aria-label')).toBe('mobile.home.boardCard.findBody');
+    expect(screen.getByTestId('home-board-find').textContent).toBe('mobile.home.boardCard.findTitle');
+  });
+
+  it('offers Retry, not a board Home worked out, when the stored board could not be read', () => {
+    phone.isBoardError = true;
+    phone.homeBoard = HOME_WALL;
+    render(createElement(HomeBoardCard));
+    expect(buttons()).toEqual(['home-board-retry']);
+  });
+
+  it('offers Retry when the stored board could not be read', async () => {
     phone.isBoardError = true;
     render(createElement(HomeBoardCard));
     expect(buttons()).toEqual(['home-board-retry']);
-    tap('home-board-retry');
+    await tap('home-board-retry');
     expect(taps.refetch).toHaveBeenCalledOnce();
   });
 });

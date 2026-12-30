@@ -5,7 +5,7 @@ import type { BoardArtReadiness } from '../../../lib/board-render/ready-board-ar
 import { BoardThumbnail } from '../../boards/BoardThumbnail';
 import { HomeStory } from '../Home.stories';
 import { HomeBoardCardView } from './HomeBoardCardView';
-import type { HomeBoardCardState } from './home-board-card-model';
+import { homeBoardSummary, type HomeBoardCardState } from './home-board-card-model';
 import { JumpBackInColumn } from './JumpBackInSection';
 
 const noop = () => {};
@@ -43,6 +43,7 @@ function BoardCardStory({ onReady, onError, state, fixture }: StoryProps) {
         onSwitchBoard={noop}
         onFindBoard={noop}
         onStartSession={noop}
+        onOpenSession={noop}
         onRetry={noop}
       />
     </JumpBackInColumn>
@@ -82,6 +83,21 @@ const stories: StoryModule = {
       name: 'No board yet',
       readiness: 'layout',
       render: () => <BoardCardStory state={{ kind: 'noBoard' }} />,
+    },
+    'unnamed-board': {
+      ...page,
+      name: 'Cold start with no signal: no name or gym yet',
+      render: (controls) => (
+        <BoardCardStory
+          {...controls}
+          fixture="kilter-original-12x12"
+          state={{
+            kind: 'board',
+            summary: homeBoardSummary({ name: '', boardType: 'kilter', gymName: null, sizeName: '12 x 12', angle: 40 }),
+            session: null,
+          }}
+        />
+      ),
     },
     'home-wall': {
       ...page,
