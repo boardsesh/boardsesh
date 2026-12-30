@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
-import { useEndingScan } from './use-ending-scan';
+import { renderScan, reviewOf } from './scan-driver';
 import { readTurns } from '../read-ending';
 import { clip, opened, phone } from './ending-phone';
 import { versionText } from './linked-phone';
@@ -189,7 +189,7 @@ it('keeps a hand match visible without a log when the retry returns a borderline
   native.reviewOpenEnding
     .mockResolvedValueOnce({ rank: 0.28, matchReview: 0, anchorMs: 9000, unavailable: 1 })
     .mockResolvedValueOnce({ rank: 0.4, anchorMs: 7000 });
-  const { result } = renderHook(() => useEndingScan(archive, clips, true));
+  const { result } = renderScan(() => reviewOf(archive, clips, true));
   await act(async () => result.current?.start());
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, loop: [3.5, 8.5] });

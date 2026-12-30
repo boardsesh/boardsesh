@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import { scanRun, type ScanEnd, type ScanNow } from '../scan-run';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from './use-ending-scan';
+import { renderScan, reviewOf } from './scan-driver';
 import { clip as linked, phone as photos } from './ending-phone';
 
 // The check of how videos end with the phone locked: it goes on while the system keeps the app running.
@@ -109,7 +109,7 @@ describe('checking how videos end with the app away', () => {
         .mockReturnValueOnce(current.promise)
         .mockResolvedValueOnce(verified)
         .mockResolvedValueOnce(verified);
-      const { result, rerender } = renderHook((enabled: boolean) => useEndingScan(archive, videos, enabled, logs), {
+      const { result, rerender } = renderScan((enabled: boolean) => reviewOf(archive, videos, enabled, logs), {
         initialProps: true,
       });
       const saved = () => {
@@ -165,7 +165,7 @@ describe('checking how videos end with the app away', () => {
     native.reviewEnding.mockReturnValueOnce(pending.promise);
     const items = [{ ...clip('overlap'), project: linked.project }];
     const logs = new Map([['overlap', { source: 'log', outcome: 'send' } as const]]);
-    const { result, rerender } = renderHook(({ owner, enabled }) => useEndingScan(owner, items, enabled, logs), {
+    const { result, rerender } = renderScan(({ owner, enabled }) => reviewOf(owner, items, enabled, logs), {
       initialProps: { owner: archive, enabled: true },
     });
     let job: Promise<void> | undefined;
@@ -244,7 +244,7 @@ describe('checking how videos end with the app away', () => {
       // Which processor read it rides beside the reading and is taken off before anything counts its fields.
       .mockResolvedValueOnce({ anchorMs: 15_000, rank: 0.95, device: 1 } as EndingReading)
       .mockResolvedValueOnce({ device: 1 } as EndingReading);
-    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result } = renderScan(() => reviewOf(archive, clips, true));
     let job: Promise<void> | undefined;
     await act(async () => {
       job = result.current?.start();
@@ -266,7 +266,7 @@ describe('checking how videos end with the app away', () => {
   it('stops as it always did when the app leaves without the system keeping it running', async () => {
     const reading = Promise.withResolvers<EndingReading>();
     native.reviewEnding.mockReturnValueOnce(reading.promise);
-    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result } = renderScan(() => reviewOf(archive, clips, true));
     let job: Promise<void> | undefined;
     await act(async () => {
       job = result.current?.start();
@@ -287,7 +287,7 @@ describe('checking how videos end with the app away', () => {
     native.reviewEnding.mockReturnValueOnce(cutOff.promise).mockReturnValueOnce(again.promise);
     work.running = true;
     phone.currentState = 'background';
-    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result } = renderScan(() => reviewOf(archive, clips, true));
     // A check only starts from a tap in front.
     await act(async () => result.current?.start());
     expect(native.reviewEnding).not.toHaveBeenCalled();
@@ -312,7 +312,7 @@ describe('checking how videos end with the app away', () => {
   it('goes on while the system has not answered yet, and stops if it says no', async () => {
     const reading = Promise.withResolvers<EndingReading>();
     native.reviewEnding.mockReturnValueOnce(reading.promise);
-    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result } = renderScan(() => reviewOf(archive, clips, true));
     let job: Promise<void> | undefined;
     await act(async () => {
       job = result.current?.start();
@@ -332,7 +332,7 @@ describe('checking how videos end with the app away', () => {
   it('never counts a check that paused for heat as gone through, also on its last video', async () => {
     native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1, cooling: 1 });
     work.running = true;
-    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result } = renderScan(() => reviewOf(archive, clips, true));
     await act(async () => result.current?.start());
     expect(result.current).toMatchObject({ running: false, cooling: true, checked: 1, total: 2 });
     expect(seen.ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
@@ -340,7 +340,7 @@ describe('checking how videos end with the app away', () => {
 
   it('says that nothing runs when the review closes mid-check', async () => {
     native.reviewEnding.mockReturnValueOnce(new Promise(() => {}));
-    const { result, unmount } = renderHook(() => useEndingScan(archive, clips, true));
+    const { result, unmount } = renderScan(() => reviewOf(archive, clips, true));
     await act(async () => {
       void result.current?.start();
     });

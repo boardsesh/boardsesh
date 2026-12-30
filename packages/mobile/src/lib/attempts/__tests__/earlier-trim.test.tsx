@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import type { Archive } from '../use-archive';
-import { reviewEnding, useEndingScan } from './use-ending-scan';
+import { reviewEnding } from '../review-groups';
+import { renderScan, reviewOf } from './scan-driver';
 
 const scan = vi.hoisted(() => vi.fn<() => Promise<EndingReading>>());
 vi.mock('react-native', () => ({
@@ -50,7 +51,7 @@ const kept = { startMs: opening.setupStartMs, endMs: clip.durationMs };
 
 it('offers a still opening without inventing an ending or applying the cut', async () => {
   scan.mockResolvedValueOnce(opening);
-  const { result } = renderHook(() => useEndingScan(archive, [clip], true));
+  const { result } = renderScan(() => reviewOf(archive, [clip], true));
   await act(async () => result.current?.start());
   expect(result.current?.hints.size).toBe(0);
   expect(result.current?.defaults.size).toBe(0);
@@ -66,7 +67,7 @@ it('offers a still opening without inventing an ending or applying the cut', asy
 it.each(['try', 'send'] as const)('leaves the weak replay and logged %s decision unchanged', async (outcome) => {
   const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
   scan.mockResolvedValueOnce({ ...opening, anchorMs: 410_000, rank: 0.2 });
-  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  const { result } = renderScan(() => reviewOf(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([406.5, 411.5]);
   expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome);
@@ -97,7 +98,7 @@ it('withholds invalid, interrupted or conflicting opening cuts', async () => {
     scan.mockResolvedValueOnce(reading);
     return { ...clip, id: String(index) };
   });
-  const { result } = renderHook(() => useEndingScan(archive, batch, true));
+  const { result } = renderScan(() => reviewOf(archive, batch, true));
   await act(async () => result.current?.start());
   expect(scan).toHaveBeenCalledTimes(invalid.length);
   expect(result.current?.trims).toBeUndefined();
@@ -106,7 +107,7 @@ it('withholds invalid, interrupted or conflicting opening cuts', async () => {
 it('keeps the opening and a finish reminder when the scanner found only an empty tail', async () => {
   const logs = new Map([[clip.id, { source: 'log', outcome: 'send' } as const]]);
   scan.mockResolvedValueOnce({ trimStartMs: 0, trimReleaseMs: 25_000, trimEndMs: 27_000 });
-  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  const { result } = renderScan(() => reviewOf(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   const cut = { startMs: 0, endMs: 27_000 };
   expect(result.current?.hints.get(clip.id)).toEqual({ ...manual, loop: [21.5, 26.5], trim: cut });
@@ -125,7 +126,7 @@ it.each(['send', 'try'] as const)(
   async (outcome) => {
     const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
     scan.mockResolvedValueOnce(earlier);
-    const { result, rerender } = renderHook((clips: ReviewClip[]) => useEndingScan(archive, clips, true, logs), {
+    const { result, rerender } = renderScan((clips: ReviewClip[]) => reviewOf(archive, clips, true, logs), {
       initialProps: [clip],
     });
     expect(result.current?.defaults).toEqual(logs);
@@ -151,7 +152,7 @@ it.each(['send', 'try', 'absent'] as const)(
   async (outcome) => {
     const logs = outcome === 'absent' ? undefined : new Map([[clip.id, { source: 'log', outcome } as const]]);
     scan.mockResolvedValueOnce(supported);
-    const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+    const { result } = renderScan(() => reviewOf(archive, [clip], true, logs));
     await act(async () => result.current?.start());
     const conflict = outcome === 'try';
     expect(result.current?.hints.get(clip.id)).toMatchObject({
@@ -236,7 +237,7 @@ it('rejects missing, mixed or malformed earlier boundaries without accepting a l
   }
   const logs = new Map([[clip.id, { outcome: 'try', source: 'log' } as const]]);
   scan.mockResolvedValueOnce({ ...earlier, rank: 0.99 });
-  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  const { result } = renderScan(() => reviewOf(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   expect(result.current?.defaults.size).toBe(0);
   expect(result.current?.trims).toBeUndefined();
@@ -245,7 +246,7 @@ it('rejects missing, mixed or malformed earlier boundaries without accepting a l
 it('retains a previous bystander warning beside a logged send on retry even if an earlier trim was found', async () => {
   const logs = new Map([[clip.id, { outcome: 'send', source: 'log' } as const]]);
   scan.mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 }).mockResolvedValueOnce(supported);
-  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  const { result } = renderScan(() => reviewOf(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   expect(result.current?.interrupted).toBe(true);
   await act(async () => result.current?.start());
@@ -261,7 +262,7 @@ it('keeps one original through a later batch, even with identical times on every
     { ...clip, id: 'a' },
     { ...clip, id: 'b' },
   ];
-  const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+  const { result, rerender } = renderScan((list: ReviewClip[]) => reviewOf(archive, list, true), {
     initialProps: clips,
   });
   await act(async () => result.current?.start());
@@ -290,7 +291,7 @@ it('keeps one original through a later batch, even with identical times on every
 
 it('keeps the sole video uncut when applying new suggestions after another import', async () => {
   scan.mockResolvedValue(earlier);
-  const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+  const { result, rerender } = renderScan((list: ReviewClip[]) => reviewOf(archive, list, true), {
     initialProps: [{ ...clip, id: 'a' }],
   });
   await act(async () => result.current?.start());

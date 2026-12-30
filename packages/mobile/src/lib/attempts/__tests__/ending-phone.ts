@@ -1,10 +1,9 @@
-import { renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { CatalogDb } from '../catalog';
 import type { ReviewClip } from '../review';
 import { reviewSources } from '../review-sources';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from './use-ending-scan';
+import { renderScan, reviewOf } from './scan-driver';
 import { versionText } from './linked-phone';
 
 export const clip: ReviewClip = {
@@ -56,7 +55,7 @@ export function phone() {
   } as unknown as Archive;
   function mount(clips: ReviewClip[] = [read()], outcome: 'try' | 'send' = 'send') {
     const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
-    return renderHook((items: ReviewClip[]) => useEndingScan(archive, items, true, logs), { initialProps: clips });
+    return renderScan((items: ReviewClip[]) => reviewOf(archive, items, true, logs), { initialProps: clips });
   }
   return { mount, read, row, release, openVideo, current, look, uri, archive };
 }

@@ -1,5 +1,5 @@
 // What a check of how videos end knows about them, as plain data: one reading per video, and what the readings say
-// together about the videos on screen. The run is in `ending-scan-engine.ts` and the screen in `use-ending-scan.ts`.
+// together about the videos on screen. The run is in `ending-scan-engine.ts` and a screen.
 
 import type { VideoTrim } from '@boardsesh/video-edit';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
