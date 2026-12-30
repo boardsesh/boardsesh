@@ -16,7 +16,7 @@ export type BoardLevelSource = 'USUAL_RANGE' | 'BEST_SEND' | 'PICKED';
 
 export type BoardLevel = DifficultyBand & {
   source: BoardLevelSource;
-  /** The hardest trusted send on this board, at any time. Null when the level was picked. */
+  /** The hardest trusted send on this board, at any time. Null when the level was picked: a pick reads no sends. */
   bestDifficultyId: number | null;
 };
 
@@ -97,6 +97,14 @@ export function levelFromSends(sendDays: readonly SendDay[], boardType: string, 
   const aroundBest =
     bestV === null ? null : wholeGrades(boardType, bestV - GRADES_BELOW_BEST, bestV + GRADES_ABOVE_BEST);
   return aroundBest ? { ...aroundBest, source: 'BEST_SEND', bestDifficultyId } : null;
+}
+
+/** The band with one more V grade on top, or as it is at the top of the grade table. */
+export function withGradeAbove(boardType: string, band: DifficultyBand): DifficultyBand {
+  const { minDifficultyId, maxDifficultyId } = band;
+  const highestV = vNumberOf(boardType, maxDifficultyId);
+  const gradeAbove = highestV === null ? null : wholeGrades(boardType, highestV + 1, highestV + 1);
+  return { minDifficultyId, maxDifficultyId: gradeAbove?.maxDifficultyId ?? maxDifficultyId };
 }
 
 /** A picked band widened to whole V grades, or null when it isn't one the board has. */

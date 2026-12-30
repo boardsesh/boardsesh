@@ -24,7 +24,8 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
   excluding ones they've already sent):
   - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
   - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
-  - RECOMMENDED_AT_LEVEL: climbs at the user's level on the board (myBoardLevel)
+  - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+    board (myBoardLevel) and one grade up; without, near their hardest send anywhere
   - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
   """
   enum SmartPlaylistType {

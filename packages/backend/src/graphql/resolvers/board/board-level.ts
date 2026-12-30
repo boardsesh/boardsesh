@@ -1,8 +1,13 @@
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import type { BoardLevel, PickBoardLevelInput, QueryMyBoardLevelArgs } from '@boardsesh/shared-schema/generated';
+import type {
+  BoardLevel,
+  MutationClearBoardLevelArgs,
+  PickBoardLevelInput,
+  QueryMyBoardLevelArgs,
+} from '@boardsesh/shared-schema/generated';
 import { withSerialPlan } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
-import { levelForBoard, savePickedLevel } from '../../../services/board-level/level-for-board';
+import { clearPickedLevel, levelForBoard, savePickedLevel } from '../../../services/board-level/level-for-board';
 import type { LevelBoard } from '../../../services/board-level/level-rules';
 import { MyBoardLevelInputSchema, PickBoardLevelInputSchema } from '../../../validation/schemas';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
@@ -40,6 +45,18 @@ export const boardLevelMutations = {
     const { boardType, layoutId, minGrade, maxGrade } = validateInput(PickBoardLevelInputSchema, input, 'input');
     const board = { boardType, layoutId };
     await savePickedLevel(ctx.userId!, board, { minDifficultyId: minGrade, maxDifficultyId: maxGrade }, db);
+    return readLevel(ctx.userId!, board);
+  },
+
+  clearBoardLevel: async (
+    _: unknown,
+    args: MutationClearBoardLevelArgs,
+    ctx: ConnectionContext,
+  ): Promise<BoardLevel | null> => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 60, 'clearBoardLevel');
+    const board = validateInput(MyBoardLevelInputSchema, args, 'args');
+    await clearPickedLevel(ctx.userId!, board, db);
     return readLevel(ctx.userId!, board);
   },
 };

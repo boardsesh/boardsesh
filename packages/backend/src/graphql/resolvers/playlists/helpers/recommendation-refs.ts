@@ -15,7 +15,7 @@ import {
 } from '@boardsesh/db/queries';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
-import { levelForBoard } from '../../../../services/board-level/level-for-board';
+import type { DifficultyBand } from '../../../../services/board-level/level-rules';
 import { readThroughRedis } from '../../../../utils/redis-read-through';
 import type { ClimbRef } from './hydrate-climbs';
 
@@ -39,8 +39,8 @@ export function atLevelGradeBand(maxV: number): { minDifficultyId: number; maxDi
 }
 
 /**
- * The user's [max-3, max+1] V-band as difficulty ids, or null. For the video feed and
- * new benchmarks; "At your level" reads `levelForBoard` instead.
+ * The user's [max-3, max+1] V-band as difficulty ids, or null. For the video feed, new
+ * benchmarks, and "At your level" when no board was selected (`resolveAtLevelBand`).
  */
 export async function resolveGradeBand(
   userId: string,
@@ -55,28 +55,22 @@ export async function resolveGradeBand(
 
 /**
  * Assemble the query params for a recommendation variant. Returns null only when
- * AT_LEVEL is requested but the user has no level on the target board (the card
- * is hidden).
+ * AT_LEVEL is requested without a band: the user has no level, so the card is hidden.
+ * `gradeBand` comes from `resolveAtLevelBand`; the other variants ignore it.
  * `excludeUserId` drops any personally logged climb, including attempts,
  * aliases and other angles. Pass null for public cohort playlists.
  */
-async function buildParams(
+function buildParams(
   type: RecommendationType,
   target: BoardTarget,
   excludeUserId: string | null,
-  executor: SerialPlanDb,
-): Promise<RecommendationQueryParams | null> {
+  gradeBand: DifficultyBand | null,
+): RecommendationQueryParams | null {
   const tiers = getSizeFullnessTiers(target.boardType as BoardName, target.sizeId);
 
-  let gradeBand: { minDifficultyId: number; maxDifficultyId: number } | null = null;
-  if (type === 'RECOMMENDED_AT_LEVEL') {
-    if (!excludeUserId) {
-      return null;
-    } // no user => no level to target
-    gradeBand = await levelForBoard(excludeUserId, target, executor);
-    if (!gradeBand) {
-      return null;
-    }
+  const isAtLevel = type === 'RECOMMENDED_AT_LEVEL';
+  if (isAtLevel && !gradeBand) {
+    return null;
   }
 
   return {
@@ -84,7 +78,7 @@ async function buildParams(
     target,
     shorterSizeIds: tiers.shorterSizeIds,
     narrowerSameHeightSizeIds: tiers.narrowerSameHeightSizeIds,
-    gradeBand,
+    gradeBand: isAtLevel ? gradeBand : null,
     excludeUserId,
     viewerUserId: excludeUserId,
     freshWindowDays: FRESH_WINDOW_DAYS,
@@ -109,12 +103,13 @@ export async function selectRecommendationClimbRefs(
   type: RecommendationType,
   target: BoardTarget,
   excludeUserId: string | null,
+  gradeBand: DifficultyBand | null,
   page: number,
   pageSize: number,
   executor?: SerialPlanDb,
 ): Promise<ClimbRef[]> {
   return onGuardedExecutor(executor, async (tx) => {
-    const params = await buildParams(type, target, excludeUserId, tx);
+    const params = buildParams(type, target, excludeUserId, gradeBand);
     if (!params) {
       return [];
     }
@@ -129,10 +124,11 @@ export async function countRecommendationClimbRefs(
   type: RecommendationType,
   target: BoardTarget,
   excludeUserId: string | null,
+  gradeBand: DifficultyBand | null,
   executor?: SerialPlanDb,
 ): Promise<number> {
   return onGuardedExecutor(executor, async (tx) => {
-    const params = await buildParams(type, target, excludeUserId, tx);
+    const params = buildParams(type, target, excludeUserId, gradeBand);
     if (!params) {
       return 0;
     }
@@ -191,13 +187,14 @@ export async function countRecommendationCardClimbs(
   type: RecommendationType,
   target: BoardTarget,
   userId: string,
+  gradeBand: DifficultyBand | null,
   executor?: SerialPlanDb,
 ): Promise<number> {
   if (target.boardType === 'spray') {
-    return countRecommendationClimbRefs(type, target, userId, executor);
+    return countRecommendationClimbRefs(type, target, userId, gradeBand, executor);
   }
   return onGuardedExecutor(executor, async (tx) => {
-    const params = await buildParams(type, target, userId, tx);
+    const params = buildParams(type, target, userId, gradeBand);
     if (!params) {
       return 0;
     }

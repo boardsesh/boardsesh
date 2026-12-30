@@ -18,8 +18,9 @@ const loggedClimb = sql<string>`COALESCE(${aliases.canonicalUuid}, ${ticks.climb
  * The crowd grade at the angle climbed, or NULL when nobody should rely on it.
  * `local_grade` and not `universal_grade`: a level is compared with
  * `display_difficulty`, which is on the board's own scale, and the universal grade
- * moves Kilter climbs by more than one id. MoonBoard has no crowd mean, so there an
- * official benchmark counts with its catalogue grade, at the angle it was set at.
+ * moves Kilter climbs by more than one id. MoonBoard has crowd grades too. A problem
+ * there without one to rely on still counts when it is an official benchmark, with its
+ * catalogue grade, at the angle it was set at.
  * BETWEEN also drops NaN and infinity.
  */
 function trustedGrade(boardType: string): SQL<number | null> {
@@ -92,10 +93,10 @@ async function readPickedLevel(
 }
 
 /**
- * The climber's level on one board (board type + layout), in this order: their usual
- * range there, two grades below their best trusted send there to one above, the level
- * they picked for it, else null. Never a grade from another board, and never the
- * grade they logged themselves.
+ * The climber's level on one board (board type + layout), in this order: the level they
+ * picked for it, until they clear it; their usual range there; two grades below their
+ * best trusted send there to one above; else null. Never a grade from another board,
+ * and never the grade they logged themselves.
  *
  * It reads `userId`'s whole logbook, "Only me" logs too, so `userId` has to be the
  * climber who is asking. Run it inside `withSerialPlan`.
@@ -106,8 +107,11 @@ export async function levelForBoard(
   executor: SerialPlanDb,
   now: Date = new Date(),
 ): Promise<BoardLevel | null> {
-  const sendDays = await sendDaysQuery(userId, board, executor, now);
-  return levelFromSends(sendDays, board.boardType, now) ?? readPickedLevel(userId, board, executor);
+  const picked = await readPickedLevel(userId, board, executor);
+  if (picked) {
+    return picked;
+  }
+  return levelFromSends(await sendDaysQuery(userId, board, executor, now), board.boardType, now);
 }
 
 /** Keeps the band a climber picked for a board. Theirs is the only row it can touch. */
@@ -125,4 +129,17 @@ export async function savePickedLevel(
       target: [pickedLevels.userId, pickedLevels.boardType, pickedLevels.layoutId],
       set: picked,
     });
+}
+
+/** Forgets the band a climber picked for a board, so their sends decide again. */
+export async function clearPickedLevel(
+  userId: string,
+  { boardType, layoutId }: LevelBoard,
+  executor: SerialPlanDb,
+): Promise<void> {
+  await executor
+    .delete(pickedLevels)
+    .where(
+      and(eq(pickedLevels.userId, userId), eq(pickedLevels.boardType, boardType), eq(pickedLevels.layoutId, layoutId)),
+    );
 }

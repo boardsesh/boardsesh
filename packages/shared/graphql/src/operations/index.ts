@@ -4,6 +4,7 @@ export * from './climb-later';
 export * from './ticks';
 export * from './logbook-session-feeds';
 export * from './playlists';
+export * from './smart-playlist-counts-for-board';
 export * from './social';
 export * from './climb-logs';
 export * from './public-profile';

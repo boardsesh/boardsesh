@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { levelFromSends, pickedBand, usualRange, type SendDay } from '../services/board-level/level-rules';
+import {
+  levelFromSends,
+  pickedBand,
+  usualRange,
+  withGradeAbove,
+  type SendDay,
+} from '../services/board-level/level-rules';
 
 const NOW = new Date('2026-12-09T12:00:00Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -97,5 +103,21 @@ describe('pickedBand', () => {
     expect(pickedBand('kilter', { minDifficultyId: 20, maxDifficultyId: 18 })).toBeNull();
     expect(pickedBand('kilter', { minDifficultyId: 0, maxDifficultyId: 18 })).toBeNull();
     expect(pickedBand('kilter', { minDifficultyId: 18, maxDifficultyId: 99 })).toBeNull();
+  });
+});
+
+describe('withGradeAbove', () => {
+  it('adds the next V grade, by the labels of the board', () => {
+    expect(withGradeAbove('kilter', { minDifficultyId: 20, maxDifficultyId: 21 })).toEqual({
+      minDifficultyId: 20,
+      maxDifficultyId: 22,
+    });
+    // V1 to V2: V2 ends on 16 on a MoonBoard and on 15 elsewhere, and V3 on 17 on both.
+    expect(withGradeAbove('moonboard', { minDifficultyId: 13, maxDifficultyId: 16 }).maxDifficultyId).toBe(17);
+    expect(withGradeAbove('kilter', { minDifficultyId: 13, maxDifficultyId: 15 }).maxDifficultyId).toBe(17);
+  });
+
+  it('stays at the top of the grade table', () => {
+    expect(withGradeAbove('kilter', { minDifficultyId: 32, maxDifficultyId: 33 }).maxDifficultyId).toBe(33);
   });
 });

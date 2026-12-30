@@ -414,7 +414,7 @@ export const queriesTypeDefs = /* GraphQL */ `
 
     """
     Get climb counts for the current user's smart playlists.
-    RECOMMENDED_* counts are for boardUuid, or left out when it can't be used.
+    RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
     Requires authentication.
     """
     mySmartPlaylistCounts(boardUuid: String, sizeId: Int, angle: Int): [SmartPlaylistCount!]!

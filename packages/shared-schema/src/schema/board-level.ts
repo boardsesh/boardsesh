@@ -4,14 +4,14 @@ export const boardLevelTypeDefs = /* GraphQL */ `
   # ============================================
 
   """
-  Where a board level comes from, best first.
+  Where a board level comes from. A picked one always goes first, then the usual range, then the best send.
   """
   enum BoardLevelSource {
     "The middle half of each recent climbing day's hardest send"
     USUAL_RANGE
     "Two grades below their best send on the board to one above"
     BEST_SEND
-    "The climber picked it: they have no send there with a trusted grade"
+    "The climber picked it. It stays until they pick again or clear it"
     PICKED
   }
 
@@ -54,10 +54,19 @@ export const boardLevelTypeDefs = /* GraphQL */ `
 
   extend type Mutation {
     """
-    Keep the grades the caller picked for a board. Returns the level in use, which
-    is still the one from their sends when they have any with a trusted grade there.
+    Keep the grades the caller picked for a board. They are their level there from
+    now on, whatever they send, until they pick again or call clearBoardLevel.
+    Returns that level, widened to whole V grades.
     Requires authentication.
     """
     pickBoardLevel(input: PickBoardLevelInput!): BoardLevel!
+
+    """
+    Forget the grades the caller picked for a board and go by their sends again.
+    Returns the level now in use, or null when they have no send there with a
+    trusted grade. Does nothing when they picked none.
+    Requires authentication.
+    """
+    clearBoardLevel(boardType: String!, layoutId: Int!): BoardLevel
   }
 `;

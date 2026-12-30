@@ -1400,11 +1400,11 @@ export type BoardLevel = {
   source: BoardLevelSource;
 };
 
-/** Where a board level comes from, best first. */
+/** Where a board level comes from. A picked one always goes first, then the usual range, then the best send. */
 export type BoardLevelSource =
   /** Two grades below their best send on the board to one above */
   | 'BEST_SEND'
-  /** The climber picked it: they have no send there with a trusted grade */
+  /** The climber picked it. It stays until they pick again or clear it */
   | 'PICKED'
   /** The middle half of each recent climbing day's hardest send */
   | 'USUAL_RANGE';
@@ -7938,6 +7938,13 @@ export type Mutation = {
   claimReferral: Scalars['Boolean']['output'];
   claimReferralUsername: Scalars['String']['output'];
   /**
+   * Forget the grades the caller picked for a board and go by their sends again.
+   * Returns the level now in use, or null when they have no send there with a
+   * trusted grade. Does nothing when they picked none.
+   * Requires authentication.
+   */
+  clearBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
    * climber about far fewer climbs than the list now holds.
    * @deprecated Use clearClimbLaterList.
@@ -8316,8 +8323,9 @@ export type Mutation = {
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
   /**
-   * Keep the grades the caller picked for a board. Returns the level in use, which
-   * is still the one from their sends when they have any with a trusted grade there.
+   * Keep the grades the caller picked for a board. They are their level there from
+   * now on, whatever they send, until they pick again or call clearBoardLevel.
+   * Returns that level, widened to whole V grades.
    * Requires authentication.
    */
   pickBoardLevel: BoardLevel;
@@ -9282,6 +9290,12 @@ export type MutationClaimReferralArgs = {
 /** Root mutation type for all write operations. */
 export type MutationClaimReferralUsernameArgs = {
   name: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClearBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -13378,7 +13392,7 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
-   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used.
+   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
    * Requires authentication.
    */
   mySmartPlaylistCounts: Array<SmartPlaylistCount>;
@@ -17622,7 +17636,8 @@ export type SmartPlaylistResult = {
  * excluding ones they've already sent):
  * - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
- * - RECOMMENDED_AT_LEVEL: climbs at the user's level on the board (myBoardLevel)
+ * - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+ *   board (myBoardLevel) and one grade up; without, near their hardest send anywhere
  * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
  */
 export type SmartPlaylistType =
@@ -25933,6 +25948,17 @@ export type GetSessionWorkoutHeadlinesQuery = {
     blockCount: number;
     extraMainBlocks: number;
   }>;
+};
+
+export type GetMySmartPlaylistCountsForBoardQueryVariables = Exact<{
+  boardUuid: Scalars['String']['input'];
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  angle?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type GetMySmartPlaylistCountsForBoardQuery = {
+  __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
 };
 
 export type FollowUserMutationVariables = Exact<{
@@ -42708,6 +42734,66 @@ export const GetSessionWorkoutHeadlinesDocument = {
     },
   ],
 } as unknown as DocumentNode<GetSessionWorkoutHeadlinesQuery, GetSessionWorkoutHeadlinesQueryVariables>;
+export const GetMySmartPlaylistCountsForBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMySmartPlaylistCountsForBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sizeId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMySmartPlaylistCountsForBoardQuery, GetMySmartPlaylistCountsForBoardQueryVariables>;
 export const FollowUserDocument = {
   kind: 'Document',
   definitions: [

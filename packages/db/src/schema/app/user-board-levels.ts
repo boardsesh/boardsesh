@@ -3,9 +3,8 @@ import { check, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-or
 import { users } from '../auth/users';
 
 /**
- * The level a climber picked for a board (#8255), in difficulty ids. Only read when
- * they have no trusted send on that board: see docs/data/board-level.md. A board is
- * board type + layout, so one pick covers every size, hold set and angle.
+ * The level a climber picked for a board (#8255), in difficulty ids. It goes before
+ * their sends until they clear it: see docs/data/board-level.md. A board is board type + layout, so one pick covers every size, hold set and angle.
  */
 export const userBoardLevels = pgTable(
   'user_board_levels',

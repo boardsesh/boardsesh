@@ -1,6 +1,11 @@
+import { GraphQLError } from 'graphql';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
-import { getDefaultSizeForLayout, getSetsForLayoutAndSize } from '@boardsesh/board-constants/product-sizes';
+import {
+  getDefaultSizeForLayout,
+  getSetsForLayoutAndSize,
+  getSizesForLayoutId,
+} from '@boardsesh/board-constants/product-sizes';
 import { getSizeRank } from '@boardsesh/board-constants/size-comparison';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { rowsOf, withSerialPlan, type BoardTarget, type SerialPlanDb } from '@boardsesh/db/queries';
@@ -151,10 +156,19 @@ async function resolveSelectedBoard(
   };
 }
 
+/** A selected board can be browsed at another size of its layout, and at no other. */
+function refuseUnknownSize({ boardType, layoutId, sizeId: ownSizeId }: BoardTarget, sizeId: number): void {
+  const isBoardSize =
+    sizeId === ownSizeId || getSizesForLayoutId(boardType as BoardName, layoutId).some((size) => size.id === sizeId);
+  if (!isBoardSize) {
+    throw new GraphQLError('This board does not come in that size', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
+}
+
 export type BoardTargetOverride = {
   /** The board the user selected. Nothing stands in for it when it can't be used. */
   boardUuid?: string | null;
-  /** Override the resolved board's size (e.g. browsing a specific size). */
+  /** Override the resolved board's size. For a selected board, only one its layout comes in. */
   sizeId?: number | null;
   /** Override the resolved board's angle. */
   angle?: number | null;
@@ -185,6 +199,9 @@ export async function resolveRecommendationBoardTarget(
       : ((await resolveRegisteredTarget(userId, tx)) ?? (await resolveInferredTarget(userId, tx)));
     if (!base) {
       return null;
+    }
+    if (override?.boardUuid && override.sizeId != null) {
+      refuseUnknownSize(base, override.sizeId);
     }
 
     return {

@@ -1,124 +1,39 @@
 /**
- * A climber's level on a board, on the test Postgres: which sends are evidence, that
- * nothing crosses from another board or another climber, and "At your level" on top.
+ * A climber's level on a board, on the test Postgres: which sends are evidence, that a
+ * pick goes first until it is cleared, and that nothing crosses from another board or
+ * another climber. The lists on top are in board-level-lists.test.ts.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { eq, like } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
-import { withSerialPlan, type BoardTarget } from '@boardsesh/db/queries';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { withSerialPlan } from '@boardsesh/db/queries';
 
 vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn().mockResolvedValue(undefined) }));
 
 import { db } from '../db/client';
 import { boardLevelMutations, boardLevelQueries } from '../graphql/resolvers/board/board-level';
-import { resolveRecommendationBoardTarget } from '../graphql/resolvers/playlists/helpers/recommendation-board-target';
-import { selectRecommendationClimbRefs } from '../graphql/resolvers/playlists/helpers/recommendation-refs';
 import { levelForBoard } from '../services/board-level/level-for-board';
+import {
+  CLIMBER,
+  KILTER,
+  MOONBOARD,
+  STRANGER,
+  clearBoardLevelWorld,
+  daysBefore,
+  logSend as logSendOn,
+  seedClimbers,
+  signedIn,
+  signedOut,
+  type Send,
+} from './helpers/board-level-world';
 
-const PREFIX = 'board-level-';
-const CLIMBER = `${PREFIX}climber`;
-const STRANGER = `${PREFIX}stranger`;
-const KILTER = { boardType: 'kilter', layoutId: 1 };
-const MOONBOARD = { boardType: 'moonboard', layoutId: 2 };
 const NOW = new Date('2026-12-09T12:00:00Z');
-const DAY_MS = 24 * 60 * 60 * 1000;
-const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY_MS).toISOString();
-
-type Send = {
-  name: string;
-  grade?: number | null;
-  universalGrade?: number;
-  confidence?: string;
-  gradedAngle?: number;
-  userId?: string;
-  boardType?: string;
-  layoutId?: number;
-  angle?: number;
-  setAngle?: number;
-  stats?: { displayDifficulty: number; benchmarkDifficulty?: number };
-  ownDifficulty?: number;
-  status?: 'flash' | 'send' | 'attempt';
-  climbedAt?: string;
-  origin?: 'native' | 'json_import';
-  throughAlias?: boolean;
-  onlyMe?: boolean;
-};
-
-async function logSend(send: Send): Promise<void> {
-  const { boardType = 'kilter', layoutId = 1, angle = 40, userId = CLIMBER } = send;
-  const climbUuid = `${PREFIX}climb-${send.name}`;
-  const aliasUuid = `${PREFIX}alias-${send.name}`;
-  const tickUuid = `${PREFIX}tick-${send.name}`;
-  await db.insert(schema.boardClimbs).values({
-    uuid: climbUuid,
-    boardType,
-    layoutId,
-    angle: send.setAngle ?? angle,
-    name: send.name,
-    frames: 'p1r1',
-    isListed: true,
-    isDraft: false,
-  });
-  if (send.grade !== undefined) {
-    await db.insert(schema.boardClimbGrades).values({
-      boardType,
-      climbUuid,
-      angle: send.gradedAngle ?? angle,
-      localGrade: send.grade,
-      universalGrade: send.universalGrade,
-      confidence: send.confidence ?? 'confirmed',
-      modelVersion: 'test',
-      coeffVersion: 'test',
-    });
-  }
-  if (send.stats) {
-    await db.insert(schema.boardClimbStats).values({ boardType, climbUuid, angle, ...send.stats });
-  }
-  if (send.throughAlias) {
-    await db
-      .insert(schema.boardClimbAliases)
-      .values({ boardType, aliasUuid, canonicalUuid: climbUuid, source: 'board-level-test' });
-  }
-  await db.insert(schema.boardseshTicks).values({
-    uuid: tickUuid,
-    userId,
-    boardType,
-    climbUuid: send.throughAlias ? aliasUuid : climbUuid,
-    angle,
-    status: send.status ?? 'send',
-    difficulty: send.ownDifficulty,
-    climbedAt: send.climbedAt ?? daysAgo(1),
-    createdAt: NOW.toISOString(),
-    origin: send.origin ?? 'native',
-  });
-  if (send.onlyMe) {
-    await db
-      .insert(schema.contentPrivacy)
-      .values({ entityType: 'tick', entityId: tickUuid, ownerId: userId, audience: 'only_me' });
-  }
-}
-
-async function clear(): Promise<void> {
-  await db.delete(schema.contentPrivacy).where(like(schema.contentPrivacy.entityId, `${PREFIX}%`));
-  await db.delete(schema.boardseshTicks).where(like(schema.boardseshTicks.uuid, `${PREFIX}%`));
-  await db.delete(schema.boardClimbGrades).where(like(schema.boardClimbGrades.climbUuid, `${PREFIX}%`));
-  await db.delete(schema.boardClimbStats).where(like(schema.boardClimbStats.climbUuid, `${PREFIX}%`));
-  await db.delete(schema.boardClimbs).where(like(schema.boardClimbs.uuid, `${PREFIX}%`));
-  await db.delete(schema.userBoards).where(like(schema.userBoards.uuid, `${PREFIX}%`));
-  await db.delete(schema.users).where(like(schema.users.id, `${PREFIX}%`));
-}
-
-const signedIn = (userId: string) =>
-  ({ connectionId: `conn-${userId}`, isAuthenticated: true, userId }) as unknown as ConnectionContext;
-const signedOut = { connectionId: 'conn-out', isAuthenticated: false } as unknown as ConnectionContext;
+const daysAgo = (days: number) => daysBefore(NOW, days);
+const logSend = (send: Send) => logSendOn({ climbedAt: daysAgo(1), ...send });
 const level = (board = KILTER) => withSerialPlan(db, (tx) => levelForBoard(CLIMBER, board, tx, NOW));
 
-beforeEach(async () => {
-  await clear();
-  await db.insert(schema.users).values([CLIMBER, STRANGER].map((id) => ({ id, email: `${id}@test.com`, name: id })));
-});
-afterAll(clear);
+beforeEach(seedClimbers);
+afterAll(clearBoardLevelWorld);
 
 describe('levelForBoard', () => {
   it('has none without a log, and none on a board type nobody has data for', async () => {
@@ -190,7 +105,7 @@ describe('levelForBoard', () => {
     expect(await level()).toMatchObject({ bestDifficultyId: 22 });
   });
 
-  it('takes a MoonBoard benchmark at the angle it was set at, and no other MoonBoard grade', async () => {
+  it('takes a MoonBoard benchmark at the angle it was set at, and no plain catalogue grade', async () => {
     const onMoon = { boardType: 'moonboard', layoutId: 2, angle: 40 };
     await logSend({ ...onMoon, name: 'plain', stats: { displayDifficulty: 28 } });
     await logSend({
@@ -210,13 +125,37 @@ describe('levelForBoard', () => {
   });
 });
 
+describe('levelForBoard on a MoonBoard with crowd grades', () => {
+  const onMoon = { boardType: 'moonboard', layoutId: 2, angle: 40 };
+
+  it('counts a confirmed or provisional crowd grade, benchmark or not', async () => {
+    await logSend({ ...onMoon, name: 'moon-provisional', grade: 18, confidence: 'provisional' });
+    expect(await level(MOONBOARD)).toMatchObject({ source: 'BEST_SEND', bestDifficultyId: 18 });
+    await logSend({ ...onMoon, name: 'moon-confirmed', grade: 20, stats: { displayDifficulty: 28 } });
+    expect(await level(MOONBOARD)).toMatchObject({ bestDifficultyId: 20 });
+  });
+
+  it('takes the crowd grade of a benchmark over its catalogue grade, and leaves out an estimate', async () => {
+    await logSend({
+      ...onMoon,
+      name: 'moon-both',
+      grade: 19,
+      stats: { displayDifficulty: 22, benchmarkDifficulty: 22 },
+    });
+    await logSend({ ...onMoon, name: 'moon-estimate', grade: 28, confidence: 'moonboard_angle_estimate' });
+    expect(await level(MOONBOARD)).toMatchObject({ bestDifficultyId: 19 });
+  });
+});
+
 describe('the level API', () => {
   const pick = (minGrade: number, maxGrade: number, board = KILTER, ctx = signedIn(CLIMBER)) =>
     boardLevelMutations.pickBoardLevel(null, { input: { ...board, minGrade, maxGrade } }, ctx);
+  const clearPick = (board = KILTER, ctx = signedIn(CLIMBER)) => boardLevelMutations.clearBoardLevel(null, board, ctx);
 
   it('refuses a signed-out caller', async () => {
     await expect(boardLevelQueries.myBoardLevel(null, KILTER, signedOut)).rejects.toThrow('Authentication required');
     await expect(pick(18, 20, KILTER, signedOut)).rejects.toThrow('Authentication required');
+    await expect(clearPick(KILTER, signedOut)).rejects.toThrow('Authentication required');
   });
 
   it('keeps one pick per climber and board, and shows it to nobody else', async () => {
@@ -230,10 +169,31 @@ describe('the level API', () => {
     ).toHaveLength(1);
   });
 
-  it('goes by their sends as soon as one has a trusted grade', async () => {
-    await pick(10, 12);
-    await logSend({ name: 'first', grade: 20 });
-    expect(await pick(10, 12)).toMatchObject({ source: 'BEST_SEND', minGrade: 16, maxGrade: 22 });
+  it('keeps a pick over any send until it is cleared', async () => {
+    // V8 = 24, 25. An old hard send does not move a climber who now picks V3 to V5.
+    await logSend({ name: 'old-v8', grade: 24, climbedAt: daysAgo(400) });
+    const fromSends = { source: 'BEST_SEND', bestGrade: 24 };
+    expect(await boardLevelQueries.myBoardLevel(null, KILTER, signedIn(CLIMBER))).toMatchObject(fromSends);
+
+    const picked = { ...KILTER, minGrade: 16, maxGrade: 21, source: 'PICKED', bestGrade: null };
+    expect(await pick(16, 21)).toEqual(picked);
+    await logSend({ name: 'new-v8', grade: 24 });
+    expect(await boardLevelQueries.myBoardLevel(null, KILTER, signedIn(CLIMBER))).toEqual(picked);
+
+    expect(await clearPick()).toMatchObject(fromSends);
+    expect(await boardLevelQueries.myBoardLevel(null, KILTER, signedIn(CLIMBER))).toMatchObject(fromSends);
+  });
+
+  it('clears one board of one climber, and gives null when no send is left to go by', async () => {
+    const homewall = { ...KILTER, layoutId: 8 };
+    await pick(16, 21);
+    await pick(16, 21, homewall);
+    await pick(16, 21, KILTER, signedIn(STRANGER));
+
+    expect(await clearPick()).toBeNull();
+    expect(await clearPick()).toBeNull();
+    expect(await boardLevelQueries.myBoardLevel(null, homewall, signedIn(CLIMBER))).toMatchObject({ source: 'PICKED' });
+    expect(await boardLevelQueries.myBoardLevel(null, KILTER, signedIn(STRANGER))).toMatchObject({ source: 'PICKED' });
   });
 
   it('refuses a layout that does not exist, a spray wall, and grades the board does not have', async () => {
@@ -241,100 +201,5 @@ describe('the level API', () => {
     await expect(pick(18, 20, { boardType: 'spray', layoutId: 1 })).rejects.toThrow('Unknown board layout');
     await expect(pick(20, 18)).rejects.toThrow('this board has');
     await expect(pick(18, 99)).rejects.toThrow('this board has');
-  });
-});
-
-describe('"At your level"', () => {
-  const MOON_TARGET: BoardTarget = {
-    ...MOONBOARD,
-    sizeId: 1,
-    angle: 40,
-    setIds: null,
-    setAngleOnly: true,
-  };
-  const moonList = () => selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', MOON_TARGET, CLIMBER, 0, 20);
-
-  it('has no MoonBoard list for a climber with only Kilter sends until they pick a level there', async () => {
-    await logSend({ name: 'kilter-send', grade: 20 });
-    const candidateUuid = `${PREFIX}climb-moon-candidate`;
-    await db.insert(schema.boardClimbs).values({
-      uuid: candidateUuid,
-      boardType: 'moonboard',
-      layoutId: 2,
-      angle: 40,
-      name: 'Moon candidate',
-      frames: 'p1r1',
-      isListed: true,
-      isDraft: false,
-    });
-    await db.insert(schema.boardClimbStats).values({
-      boardType: 'moonboard',
-      climbUuid: candidateUuid,
-      angle: 40,
-      displayDifficulty: 18,
-      ascensionistCount: 50,
-      qualityAverage: 4.5,
-    });
-    expect(await moonList()).toEqual([]);
-
-    await boardLevelMutations.pickBoardLevel(
-      null,
-      { input: { ...MOONBOARD, minGrade: 18, maxGrade: 20 } },
-      signedIn(CLIMBER),
-    );
-    expect(await moonList()).toContainEqual({ climbUuid: candidateUuid, boardType: 'moonboard' });
-  });
-});
-
-describe('the board the recommendations are for', () => {
-  const boardOf = async (name: string, ownerId: string, board: { boardType: string; layoutId: number }) => {
-    const uuid = `${PREFIX}${name}`;
-    await db.insert(schema.userBoards).values({
-      ...board,
-      uuid,
-      slug: uuid,
-      ownerId,
-      sizeId: board.boardType === 'moonboard' ? 1 : 10,
-      setIds: '1,20',
-      name,
-      angle: 40,
-      isPublic: true,
-    });
-    return uuid;
-  };
-  const targetFor = (boardUuid?: string) => resolveRecommendationBoardTarget(CLIMBER, { boardUuid }, db);
-
-  it('is the one they selected, owned or followed, and never another in its place', async () => {
-    await boardOf('home', CLIMBER, KILTER);
-    const moonBoard = await boardOf('moon', CLIMBER, MOONBOARD);
-    const gymBoard = await boardOf('gym', STRANGER, { boardType: 'tension', layoutId: 10 });
-    const sprayWall = await boardOf('spray', CLIMBER, { boardType: 'spray', layoutId: 990001 });
-
-    expect(await targetFor()).toMatchObject(KILTER);
-    expect(await targetFor(moonBoard)).toMatchObject({ ...MOONBOARD, setAngleOnly: true });
-    expect(await targetFor(gymBoard)).toBeNull();
-    expect(await targetFor(`${PREFIX}unknown`)).toBeNull();
-    expect(await targetFor(sprayWall)).toBeNull();
-
-    await db.insert(schema.boardFollows).values({ userId: CLIMBER, boardUuid: gymBoard });
-    expect(await targetFor(gymBoard)).toMatchObject({ boardType: 'tension', layoutId: 10 });
-
-    await db.update(schema.userBoards).set({ deletedAt: new Date() }).where(eq(schema.userBoards.uuid, gymBoard));
-    expect(await targetFor(gymBoard)).toBeNull();
-  });
-
-  it('drops a followed board once its owner makes it Only me', async () => {
-    await boardOf('home', CLIMBER, KILTER);
-    const gymBoard = await boardOf('gym', STRANGER, KILTER);
-    await db.insert(schema.boardFollows).values({ userId: CLIMBER, boardUuid: gymBoard });
-    expect(await targetFor(gymBoard)).not.toBeNull();
-    await db
-      .insert(schema.resourcePrivacy)
-      .values({ kind: 'board', resourceId: gymBoard, ownerId: STRANGER, audience: 'only_me' });
-    try {
-      expect(await targetFor(gymBoard)).toBeNull();
-    } finally {
-      await db.delete(schema.resourcePrivacy).where(eq(schema.resourcePrivacy.resourceId, gymBoard));
-    }
   });
 });
