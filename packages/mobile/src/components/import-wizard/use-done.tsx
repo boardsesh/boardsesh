@@ -20,7 +20,7 @@ import type { Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend } from '../../lib/video-post/send-batch';
-import { useChoose } from '../../providers/dialog-provider';
+import { useChoose, useConfirm } from '../../providers/dialog-provider';
 import { openAllVideos } from '../attempts/open-attempts';
 import { useLogSaved } from '../attempts/use-log-saved';
 import { useSavedClips } from '../attempts/use-saved-clips';
@@ -61,11 +61,27 @@ export function useRefusalWords() {
   );
 }
 
+/** Asks before every video goes back. One at a time needs no question: the row says what it does. */
+export function useAskUndoAll() {
+  const { t } = useTranslation('video');
+  const confirm = useConfirm();
+  return useCallback(
+    (count: number) =>
+      confirm({
+        title: t('wizard.done.undoAsk', { count }),
+        confirmLabel: t('wizard.done.undoAll'),
+        cancelLabel: t('wizard.done.undoKeep'),
+      }),
+    [confirm, t],
+  );
+}
+
 /** What came of an import, and what there is to do with it next. */
 export function useDone({ archive, run, waiting, settled, context, session, isShown }: Options) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
+  const askUndoAll = useAskUndoAll();
   const refusalWords = useRefusalWords();
   const revision = useArchiveRevision();
   const [filed, setFiled] = useState<readonly FiledItem[]>([]);
@@ -94,7 +110,7 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
   const covers = useMemo(() => [...new Map(sends.map((clip) => [sendSlot(clip), clip])).values()], [sends]);
   const book = useMemo(() => ({ sends: run?.match?.sends ?? [], since: context.since }), [run, context.since]);
   const undated = useMemo(() => undatedIn(clips), [clips]);
-  const { piles, logged, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
+  const { piles, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
   const unlogged = piles.filter(({ unloggedAt, key }) => unloggedAt !== null && !beingLogged.has(key));
 
   const undo = async (work: () => Promise<Undone>) => {
@@ -138,7 +154,6 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
     /** One video per climb. */
     toPost: covers.length,
     toLog: unlogged.length,
-    hasLogged: logged.size > 0,
     /** Were picked and never came in. */
     missed: run ? countOf(run.videos, 'failed', 'lost') : 0,
     /** Null when picking them again is all that helps. */
@@ -147,7 +162,11 @@ export function useDone({ archive, run, waiting, settled, context, session, isSh
     isUndoing,
     notice,
     undo: useStable((id: string) => void undo(() => undoOne(id))),
-    undoAll: () => void undo(undoEverything),
+    undoAll: async () => {
+      if (!isBusy.current && (await askUndoAll(filed.length))) {
+        await undo(undoEverything);
+      }
+    },
     post: () => {
       if (archive.current()) {
         openPostSends(archive, sends, 'saved');

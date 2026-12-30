@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} vidéos importées"
     },
     "run": {
+      "stoppedNone": "Import arrêté. Aucune vidéo n’est arrivée.",
+      "stoppedAt_one": "Import arrêté. {{done}} vidéo sur {{count}} importée.",
+      "stoppedAt_other": "Import arrêté. {{done}} vidéos sur {{count}} importées.",
       "getting": "Récupération des vidéos",
       "bringing": "Importation des vidéos",
       "bringingCount": "{{done}} sur {{total}} importées",
@@ -1485,6 +1488,9 @@
       "filed_one": "Classée pour toi ({{count}})",
       "filed_other": "Classées pour toi ({{count}})",
       "undoAll": "Tout annuler",
+      "undoAsk_one": "Remettre {{count}} vidéo dans « À regarder » ?",
+      "undoAsk_other": "Remettre {{count}} vidéos dans « À regarder » ?",
+      "undoKeep": "Les laisser classées",
       "undoOne": "Annuler {{name}}, {{time}}",
       "undone_one": "{{count}} vidéo retirée. Elle est à regarder.",
       "undone_other": "{{count}} vidéos retirées. Elles sont à regarder."

@@ -96,6 +96,7 @@ export function CheckView(props: ViewProps) {
             <BottomActionBar
               placement="screen"
               layout="row"
+              emphasis="none"
               note={
                 source ? (
                   <Text variant="footnote" color={colors.secondaryLabel} style={styles.source}>

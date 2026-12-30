@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} vídeos importados"
     },
     "run": {
+      "stoppedNone": "La importación se detuvo. No llegó ningún vídeo.",
+      "stoppedAt_one": "La importación se detuvo. {{done}} de {{count}} vídeo importado.",
+      "stoppedAt_other": "La importación se detuvo. {{done}} de {{count}} vídeos importados.",
       "getting": "Preparando los vídeos",
       "bringing": "Importando los vídeos",
       "bringingCount": "Importados {{done}} de {{total}}",
@@ -1417,8 +1420,8 @@
       "wall": "Iluminado en el plafón"
     },
     "position": "{{index}} de {{total}}",
-    "filed_one": "{{count}} colocado por ti",
-    "filed_other": "{{count}} colocados por ti",
+    "filed_one": "{{count}} colocado para ti",
+    "filed_other": "{{count}} colocados para ti",
     "needLook_one": "{{count}} necesita un vistazo",
     "needLook_other": "{{count}} necesitan un vistazo",
     "gone": {
@@ -1482,9 +1485,12 @@
       "see": "Ver «Tus vídeos»",
       "space_one": "{{count}} vídeo ocupa espacio en este teléfono",
       "space_other": "{{count}} vídeos ocupan espacio en este teléfono",
-      "filed_one": "Colocado por ti ({{count}})",
-      "filed_other": "Colocados por ti ({{count}})",
+      "filed_one": "Colocado para ti ({{count}})",
+      "filed_other": "Colocados para ti ({{count}})",
       "undoAll": "Deshacer todo",
+      "undoAsk_one": "¿Devolver {{count}} vídeo a «Necesita un vistazo»?",
+      "undoAsk_other": "¿Devolver {{count}} vídeos a «Necesita un vistazo»?",
+      "undoKeep": "Dejarlos como están",
       "undoOne": "Deshacer {{name}}, {{time}}",
       "undone_one": "{{count}} vídeo deshecho. Necesita un vistazo.",
       "undone_other": "{{count}} vídeos deshechos. Necesitan un vistazo."

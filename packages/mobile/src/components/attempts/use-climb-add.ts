@@ -14,7 +14,7 @@ import { openSorting } from '../your-videos/open-sorting';
 import { climbAddResult, isSameClimb, type ClimbAddResult } from './climb-add-result';
 import type { ImportWay } from './import-way';
 import { hadNoPicker, hadNoRoom, openIntake } from './open-intake';
-import { useAskRunQuestion } from '../import-wizard/use-run-questions';
+import { useAskRunQuestion } from './use-run-questions';
 import { useClimbAddStatus } from './use-climb-add-status';
 import type { ImportGateState } from './use-import-gate';
 import type { useOneAtATime } from './use-one-at-a-time';

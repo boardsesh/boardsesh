@@ -1062,6 +1062,9 @@
       "imported_other": "已导入 {{count}} 个视频"
     },
     "run": {
+      "stoppedNone": "导入已停止，没有视频导入。",
+      "stoppedAt_one": "导入已停止，已导入 {{done}}/{{count}} 个视频。",
+      "stoppedAt_other": "导入已停止，已导入 {{done}}/{{count}} 个视频。",
       "getting": "正在获取视频",
       "bringing": "正在导入视频",
       "bringingCount": "已导入 {{done}}/{{total}}",
@@ -1485,6 +1488,9 @@
       "filed_one": "已为你归档（{{count}}）",
       "filed_other": "已为你归档（{{count}}）",
       "undoAll": "全部撤销",
+      "undoAsk_one": "将 {{count}} 个视频放回“需要查看”？",
+      "undoAsk_other": "将 {{count}} 个视频放回“需要查看”？",
+      "undoKeep": "保持归档",
       "undoOne": "撤销 {{name}}，{{time}}",
       "undone_one": "已撤销 {{count}} 个视频，需要查看。",
       "undone_other": "已撤销 {{count}} 个视频，需要查看。"

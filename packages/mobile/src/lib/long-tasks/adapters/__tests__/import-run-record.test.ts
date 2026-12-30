@@ -178,6 +178,11 @@ describe('an import that is over', () => {
       reason: words('arriving.offline', { count: 12 }),
       isRetryable: true,
     });
+    expect(failed.title).toEqual(words('run.stoppedNone'));
+    const some = [...videos(5, 'landed'), ...videos(7, 'failed', { problem: 'offline' })];
+    expect(facts(runOf({ phase: 'failed', videos: some })).title).toEqual(
+      words('run.stoppedAt', { done: 5, count: 12 }),
+    );
     expect(failed.progress).toBe(progressBefore);
     expect(facts(run).progress).toEqual({ type: 'unknown' });
     const left = runOf({ phase: 'failed', videos: [video('left-out'), video('left-out')] });

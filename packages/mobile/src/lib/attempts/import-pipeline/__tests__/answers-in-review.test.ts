@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { aPhone, copies, filmed, linking, lookAtFile, minute, picks, settle, tall as project } from './pipeline-phone';
+import { aPhone, copies, filmed, linking, lookAtFile, minute, settle, tall as project } from './pipeline-phone';
+import { newPass } from '../../check-questions/queue';
 import { stopImport } from '../../import-job';
 
 vi.mock('react-native', () => ({
@@ -52,6 +53,37 @@ it('counts down with every video that is filed, and is ready after the last', as
   expect(world.storedRuns()).toMatchObject([{ phase: 'ready' }]);
 });
 
+it('counts down a run for one climb too', async () => {
+  const world = await aPhone();
+  await world.pipeline.start(linking(['one', 'two']), { preset: { climb: project } });
+  await settle();
+  expect(world.run()?.phase).toBe('needs-look');
+  const [first, second] = landedOf(world);
+  await file(world, [first]);
+  await changed(world);
+  expect([...world.run()!.match!.needLook]).toEqual([second]);
+  await file(world, [second]);
+  await changed(world);
+  expect(world.run()?.phase).toBe('ready');
+});
+
+it('counts down while it waits for an answer about the import itself, and goes on waiting', async () => {
+  const world = await aPhone();
+  // So many copies are only made after a yes.
+  const { intake } = copies(51, { items: Array.from({ length: 51 }, () => ({ cause: 'unsupported' as const })) });
+  await world.pipeline.start(linking(['one', 'two'], { rest: intake }));
+  await settle();
+  expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'answer' });
+  const [first, second] = landedOf(world);
+  await file(world, [first]);
+  await changed(world);
+  expect([...world.run()!.match!.needLook]).toEqual([second]);
+  await file(world, [second]);
+  await changed(world);
+  expect(world.run()).toMatchObject({ phase: 'waiting', waitingFor: 'answer' });
+  expect(world.run()?.match?.needLook.size).toBe(0);
+});
+
 it('sees what was filed while a picker was open that they backed out of', async () => {
   const world = await threeToLookAt();
   await changed(world);
@@ -70,4 +102,16 @@ it('sees what was filed while a picker was open that they backed out of', async 
   await starting;
   await settle();
   expect(world.run()?.phase).toBe('ready');
+});
+
+it('has the answers so far, also after a restart', async () => {
+  const world = await threeToLookAt();
+  const [skipped, leftOut] = landedOf(world);
+  world.pipeline.setPass({ ...newPass, skipped: new Set([skipped]), leftOut: new Set([leftOut]) });
+  await settle();
+  world.restart();
+  expect(world.pipeline.pass()).toBeNull();
+  await world.pipeline.resume();
+  await settle();
+  expect(world.pipeline.pass()).toMatchObject({ skipped: new Set([skipped]), leftOut: new Set([leftOut]) });
 });

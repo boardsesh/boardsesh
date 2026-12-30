@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} Videos sind importiert"
     },
     "run": {
+      "stoppedNone": "Import gestoppt. Es kam kein Video an.",
+      "stoppedAt_one": "Import gestoppt. {{done}} von {{count}} Video ist da.",
+      "stoppedAt_other": "Import gestoppt. {{done}} von {{count}} Videos sind da.",
       "getting": "Videos werden geholt",
       "bringing": "Videos werden importiert",
       "bringingCount": "{{done}} von {{total}} importiert",
@@ -1485,6 +1488,9 @@
       "filed_one": "Für dich zugeordnet ({{count}})",
       "filed_other": "Für dich zugeordnet ({{count}})",
       "undoAll": "Alle rückgängig",
+      "undoAsk_one": "{{count}} Video zurück zu „Noch ansehen“ legen?",
+      "undoAsk_other": "{{count}} Videos zurück zu „Noch ansehen“ legen?",
+      "undoKeep": "So lassen",
       "undoOne": "{{name}}, {{time}} rückgängig machen",
       "undone_one": "{{count}} Video zurückgenommen. Bitte noch ansehen.",
       "undone_other": "{{count}} Videos zurückgenommen. Bitte noch ansehen."

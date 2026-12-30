@@ -41,7 +41,7 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({
-    systemColors: { label: 'label', secondaryLabel: 'secondary' },
+    brandColors: { primary: 'accent' },
     radii: { button: 10 },
     m3: { onSurface: '#000000' },
   }),
@@ -63,10 +63,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('SuggestedActionButton', () => {
-  it('has a dashed outline and no fill', () => {
+  it('has a dashed outline in the accent colour and no fill', () => {
     render(createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn(), style: { height: 48 } }));
     const style = styleOf();
-    expect(style).toMatchObject({ borderStyle: 'dashed', borderWidth: 2, height: 48, borderColor: 'secondary' });
+    expect(style).toMatchObject({ borderStyle: 'dashed', borderWidth: 2, height: 48, borderColor: 'accent' });
     expect(style.backgroundColor).toBeUndefined();
   });
 

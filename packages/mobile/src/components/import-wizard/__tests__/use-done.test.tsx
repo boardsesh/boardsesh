@@ -10,6 +10,7 @@ const app = vi.hoisted(() => ({
   undoOne: vi.fn(),
   undoAll: vi.fn(),
   choose: vi.fn(async (_question: { message: string }) => 'ok'),
+  confirm: vi.fn(async (_question: { title: string }) => true),
   post: vi.fn(),
   canPost: true,
   library: new Map<string, object>(),
@@ -32,7 +33,10 @@ vi.mock('../../../lib/video-post/send-batch', () => ({
 vi.mock('../../../lib/video-post/posted-sends', () => ({
   sendSlot: ({ project }: { project: { climbUuid: string } }) => project.climbUuid,
 }));
-vi.mock('../../../providers/dialog-provider', () => ({ useChoose: () => app.choose }));
+vi.mock('../../../providers/dialog-provider', () => ({
+  useChoose: () => app.choose,
+  useConfirm: () => app.confirm,
+}));
 vi.mock('../../attempts/open-attempts', () => ({ openAllVideos: vi.fn() }));
 vi.mock('../../attempts/use-log-saved', () => ({
   useLogSaved: () => ({ piles: [], logged: new Set(), waiting: new Set(), log: vi.fn(), sheet: null }),
@@ -105,6 +109,17 @@ it('says what Undo did in the page, and why a video stays in a dialog', async ()
     title: 'wizard.refused.title 3',
     message: 'wizard.refused.posted\nwizard.refused.stored',
   });
+});
+
+it('asks before all of them go back', async () => {
+  const done = await open();
+  app.confirm.mockResolvedValueOnce(false);
+  await act(async () => done().undoAll());
+  expect(app.confirm.mock.calls[0][0]).toMatchObject({ title: 'wizard.done.undoAsk 1' });
+  expect(app.undoAll).not.toHaveBeenCalled();
+  app.undoAll.mockResolvedValue({ count: 1, refused: [] });
+  await act(async () => done().undoAll());
+  expect(app.undoAll).toHaveBeenCalledOnce();
 });
 
 it('takes one Undo at a time', async () => {

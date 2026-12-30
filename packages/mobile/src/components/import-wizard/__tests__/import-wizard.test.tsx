@@ -12,8 +12,10 @@ const app = vi.hoisted(() => ({
   isTaken: false,
   cards: null as number | null,
   again: vi.fn(),
+  detour: null as object | null,
   isAboutRun: vi.fn(),
   awake: vi.fn(),
+  questions: vi.fn(),
 }));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
@@ -40,7 +42,7 @@ vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}<
 vi.mock('../../attempts/open-review', () => ({ holdWizard: () => () => {} }));
 vi.mock('../../attempts/use-spoken-place', () => ({ useSpokenPlace: vi.fn() }));
 vi.mock('../../your-videos/AttemptGrade', () => ({ AttemptGrade: () => null }));
-vi.mock('../CheckDetours', () => ({ CheckDetour: () => null }));
+vi.mock('../CheckDetours', () => ({ CheckDetour: () => <p>detour</p> }));
 vi.mock('../CheckStep', () => ({ CheckStep: () => <p>check</p> }));
 vi.mock('../PickIntro', () => ({ PickIntro: () => <p>intro</p> }));
 vi.mock('../WorkingStep', () => ({
@@ -50,7 +52,7 @@ vi.mock('../DoneView', () => ({
   DoneView: ({ onCheck }: { onCheck: () => void }) => <button onClick={onCheck}>done</button>,
 }));
 vi.mock('../use-check-text', () => ({ useCheckText: () => () => '' }));
-vi.mock('../use-run-questions', () => ({ useRunQuestions: vi.fn() }));
+vi.mock('../../attempts/use-run-questions', () => ({ useRunQuestions: app.questions }));
 vi.mock('../use-import-run', () => ({ useImportRun: () => app.run }));
 vi.mock('../use-wizard-pick', () => ({
   useWizardPick: () => ({ gate: { step: null }, isPicking: app.isPicking, isTaken: app.isTaken, problem: null }),
@@ -64,7 +66,7 @@ vi.mock('../use-check', () => ({
       card: app.cards ? { id: 'card', type: 'which-climb', videoIds: [], question: { key: '' } } : undefined,
       waiting: [],
       context: { matches: new Map(), logs: new Map() },
-      detour: null,
+      detour: app.detour,
       again: app.again,
     };
   },
@@ -74,7 +76,7 @@ vi.mock('../../../lib/attempts/check-questions/read-videos', () => ({ readVideos
 import { ImportWizard, type ImportWizardProps } from '../ImportWizard';
 
 const archive = { current: () => true } as unknown as Archive;
-const runOf = (phase: ImportRun['phase']) => ({ id: 'run', phase, picked: 2, filing: { autoFiled: 1 } });
+const runOf = (phase: ImportRun['phase']) => ({ id: 'run', phase, picked: 2, questions: [], filing: { autoFiled: 1 } });
 const ui = (over: Partial<ImportWizardProps> = {}) => (
   <ImportWizard archive={archive} mode="add" surface="logbook" focused onClose={() => {}} {...over} />
 );
@@ -82,7 +84,7 @@ const shows = (text: string) => expect(screen.getByText(text)).toBeTruthy();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(app, { run: null, isPicking: false, isTaken: false, cards: null });
+  Object.assign(app, { run: null, isPicking: false, isTaken: false, cards: null, detour: null });
 });
 afterEach(cleanup);
 
@@ -146,4 +148,28 @@ it('keeps the screen on only while videos come in', () => {
   app.run = runOf('waiting');
   wizard.rerender(ui());
   expect(app.awake).toHaveBeenLastCalledWith(false, 'video-import');
+});
+
+it('keeps the climb picker open when the run answers its question meanwhile', () => {
+  Object.assign(app, { run: runOf('needs-look'), cards: 1, detour: { is: 'climbs' } });
+  const wizard = render(ui({ mode: 'resume', step: 'check' }));
+  shows('detour');
+  Object.assign(app, { run: runOf('ready'), cards: 0 });
+  wizard.rerender(ui({ mode: 'resume', step: 'check' }));
+  shows('detour');
+});
+
+it('no longer says what went wrong once the run moves on', () => {
+  app.run = runOf('waiting');
+  const wizard = render(ui());
+  act(() => {
+    app.questions.mock.lastCall![2]('did not work');
+  });
+  shows('working did not work');
+  app.run = runOf('waiting');
+  wizard.rerender(ui());
+  shows('working did not work');
+  app.run = runOf('copying');
+  wizard.rerender(ui());
+  shows('working');
 });

@@ -38,8 +38,8 @@ import { ClimbAnswerRowView } from './ClimbAnswerRow';
 import { DoneView } from './DoneView';
 import { PickIntroView } from './PickIntro';
 import { RunGrid } from './RunGrid';
-import { useRefusalWords } from './use-done';
-import { useAskRunQuestion } from './use-run-questions';
+import { useAskUndoAll, useRefusalWords } from './use-done';
+import { useAskRunQuestion } from '../attempts/use-run-questions';
 import { VideoStrip } from './VideoStrip';
 import { useHoldUp, WorkingView } from './WorkingStep';
 
@@ -183,7 +183,7 @@ function Check({ photos, is, notice }: CheckProps) {
             key={reason}
             id={String(index)}
             name={IMPORT_CLIMBS[index].name}
-            line={['Kilter Board Original', '40°', reason].join(' · ')}
+            line={[reason, 'Kilter Board Original', '40°'].join(' · ')}
             grade={gradeOf(index)}
             picture={picture(index)}
             onAnswer={noop}
@@ -251,13 +251,20 @@ type DoneProps = Scene & {
   missed?: number;
   undone?: number;
   refused?: readonly RefusalKey[];
+  asksUndoAll?: boolean;
 };
 
-function Done({ archive, saved, filed: count, toPost = 0, undone, refused, ...rest }: DoneProps) {
+function Done({ archive, saved, filed: count, toPost = 0, undone, refused, asksUndoAll, ...rest }: DoneProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
   const refusalWords = useRefusalWords();
+  const askUndoAll = useAskUndoAll();
+  useEffect(() => {
+    if (asksUndoAll) {
+      void askUndoAll(count);
+    }
+  }, [askUndoAll, asksUndoAll, count]);
   const { filed, pictures, sends } = useMemo(() => filedForStory(count), [count]);
   useEffect(() => {
     if (refused) {
@@ -346,6 +353,10 @@ const stories: StoryModule = {
       run: importRun('failed', { landed: 0, rest: 'failed' }),
       task: { canRetry: true },
     }),
+    workingFailedSome: working('Working: stopped with some in', {
+      run: importRun('failed', { landed: 7, rest: 'failed' }),
+      task: { canRetry: true },
+    }),
     askMobileData: working('Question: mobile data', {
       run: importRun('waiting', { landed: 8, questions: [mobileData], waitingFor: 'answer' }),
       question: mobileData,
@@ -376,6 +387,7 @@ const stories: StoryModule = {
     doneMissed: done('Done: some did not come in', { saved: 9, filed: 3, toPost: 1, missed: 3 }),
     doneUndone: done('Done: taken back', { saved: 10, filed: 5, toPost: 2, leftToCheck: 2, undone: 2 }),
     doneRefused: done('Done: Undo refused', { saved: 12, filed: 7, toPost: 3, refused }),
+    doneUndoAll: done('Done: asks before Undo all', { saved: 12, filed: 7, toPost: 3, asksUndoAll: true }),
     doneNothing: done('Done: nothing saved', { saved: 0, filed: 0, leftToCheck: 3 }),
   },
 };

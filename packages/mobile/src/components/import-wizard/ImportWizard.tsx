@@ -29,7 +29,7 @@ import { useCheck } from './use-check';
 import { useCheckText } from './use-check-text';
 import { useDone } from './use-done';
 import { useImportRun } from './use-import-run';
-import { useRunQuestions } from './use-run-questions';
+import { useRunQuestions } from '../attempts/use-run-questions';
 import { useWizardPick } from './use-wizard-pick';
 import { WorkingStep } from './WorkingStep';
 
@@ -58,7 +58,9 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(holdWizard, []);
   const check = useCheck({ archive, run, isAboutRun, hidden, session });
-  const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards: check.cardCount });
+  // What they opened over a question stays, also when the run answers that question meanwhile.
+  const cards = check.detour ? Math.max(1, check.cardCount ?? 0) : check.cardCount;
+  const step = wizardStep({ run, isPicking: pick.isPicking, wanted, cards });
   useEffect(() => {
     // Stay on these two, whatever the run does next: a question must not go away under a thumb.
     if ((step === 'check' && check.cardCount) || (step === 'done' && check.cardCount !== null)) {
@@ -81,6 +83,8 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     session,
     isShown: step === 'done',
   });
+  const place = run && `${run.id} ${run.phase} ${run.questions[0]?.about ?? ''}`;
+  useEffect(() => setProblem(null), [place]);
   useRunQuestions(run, focused && step !== 'pick' && !check.detour, setProblem);
   useKeepAwakeWhile(focused && step === 'working' && run !== null && isAtWork(run), 'video-import');
 
@@ -148,7 +152,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           isUndoing={done.isUndoing}
           renderGrade={gradeOf}
           onUndo={done.undo}
-          onUndoAll={done.undoAll}
+          onUndoAll={() => void done.undoAll()}
           onPost={done.post}
           onLog={done.log}
           onCheck={() => {

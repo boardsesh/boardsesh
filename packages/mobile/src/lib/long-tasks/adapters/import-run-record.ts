@@ -93,6 +93,10 @@ function titleOf(run: ImportRun, state: TaskState): Words {
     }
     return runWords('onClimbs', { count: landed });
   }
+  if (state.is === 'failed') {
+    const done = landed + countOf(videos, 'repeat');
+    return done ? runWords('stoppedAt', { done, count: Math.max(picked, videos.length) }) : runWords('stoppedNone');
+  }
   if (!isAsking) {
     return importWords('title', picked);
   }

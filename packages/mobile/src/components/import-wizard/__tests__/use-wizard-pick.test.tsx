@@ -30,7 +30,7 @@ vi.mock('../../attempts/open-intake', () => ({
   hadNoPicker: () => true,
 }));
 
-import { useRunQuestions } from '../use-run-questions';
+import { useRunQuestions } from '../../attempts/use-run-questions';
 import { useWizardPick } from '../use-wizard-pick';
 
 const archive = { current: () => true } as unknown as Archive;

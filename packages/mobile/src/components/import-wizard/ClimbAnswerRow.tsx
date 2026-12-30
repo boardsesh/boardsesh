@@ -44,6 +44,14 @@ export const ClimbAnswerRowView = memo(function ClimbAnswerRowView({
       ) : null,
     [grade],
   );
+  const subtitle = useMemo(
+    () => (
+      <Text variant="subheadline" tone="secondary" numberOfLines={1}>
+        {line}
+      </Text>
+    ),
+    [line],
+  );
   return (
     <ArtRow
       art={art}
@@ -51,7 +59,8 @@ export const ClimbAnswerRowView = memo(function ClimbAnswerRowView({
       title={name}
       status={status}
       keepsStatusOnLine
-      subtitle={line}
+      titleLines={2}
+      subtitle={subtitle}
       accessibilityLabel={[name, grade?.label, line].filter(Boolean).join(', ')}
       onPress={() => onAnswer(id)}
       testID={`climb-answer-${id}`}
@@ -83,7 +92,8 @@ export const ClimbAnswerRow = memo(function ClimbAnswerRow({ id, project, reason
     <ClimbAnswerRowView
       id={id}
       name={project.climbName || climb?.name || session('detail.unknownClimb')}
-      line={join(angleOf(project), reason)}
+      // The reason first: the line is cut at its end.
+      line={join(reason, angleOf(project))}
       grade={grade}
       picture={picture}
       onAnswer={onAnswer}

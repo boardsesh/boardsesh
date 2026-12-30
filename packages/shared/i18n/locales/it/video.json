@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} video importati"
     },
     "run": {
+      "stoppedNone": "Importazione interrotta. Non è arrivato nessun video.",
+      "stoppedAt_one": "Importazione interrotta. {{done}} di {{count}} video importato.",
+      "stoppedAt_other": "Importazione interrotta. {{done}} di {{count}} video importati.",
       "getting": "Recupero dei video",
       "bringing": "Importazione dei video",
       "bringingCount": "{{done}} di {{total}} importati",
@@ -1485,6 +1488,9 @@
       "filed_one": "Sistemato per te ({{count}})",
       "filed_other": "Sistemati per te ({{count}})",
       "undoAll": "Annulla tutto",
+      "undoAsk_one": "Rimettere {{count}} video in «Da guardare»?",
+      "undoAsk_other": "Rimettere {{count}} video in «Da guardare»?",
+      "undoKeep": "Lasciali dove sono",
       "undoOne": "Annulla {{name}}, {{time}}",
       "undone_one": "{{count}} video annullato. È da guardare.",
       "undone_other": "{{count}} video annullati. Sono da guardare."

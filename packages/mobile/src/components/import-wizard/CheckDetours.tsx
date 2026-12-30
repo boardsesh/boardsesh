@@ -19,7 +19,10 @@ type Props = {
 export function CheckDetour({ archive, check, detour, videos, focused }: Props) {
   const { t } = useTranslation('video');
   const { context, leaveDetour } = check;
-  const found = useMemo(() => detour.videoIds.flatMap((id) => videos.get(id) ?? []), [detour.videoIds, videos]);
+  const found = useMemo(
+    () => detour.card.videoIds.flatMap((id) => videos.get(id) ?? []),
+    [detour.card.videoIds, videos],
+  );
   const hasParts = useRef(false);
   const isGone = !found.length;
   useEffect(() => {

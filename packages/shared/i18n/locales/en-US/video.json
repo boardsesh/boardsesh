@@ -1062,6 +1062,9 @@
       "imported_other": "{{count}} videos imported"
     },
     "run": {
+      "stoppedNone": "Import stopped. No videos came in.",
+      "stoppedAt_one": "Import stopped. {{done}} of {{count}} video is in.",
+      "stoppedAt_other": "Import stopped. {{done}} of {{count}} videos are in.",
       "getting": "Getting videos",
       "bringing": "Bringing videos in",
       "bringingCount": "Bringing in {{done}} of {{total}}",
@@ -1485,6 +1488,9 @@
       "filed_one": "Filed for you ({{count}})",
       "filed_other": "Filed for you ({{count}})",
       "undoAll": "Undo all",
+      "undoAsk_one": "Put {{count}} video back in Needs a look?",
+      "undoAsk_other": "Put {{count}} videos back in Needs a look?",
+      "undoKeep": "Keep them filed",
       "undoOne": "Undo {{name}}, {{time}}",
       "undone_one": "{{count}} video taken back. It needs a look.",
       "undone_other": "{{count}} videos taken back. They need a look."

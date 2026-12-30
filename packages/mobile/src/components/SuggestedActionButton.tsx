@@ -1,7 +1,7 @@
 // The "our guess, tap to confirm" button of a BottomActionBar: a dashed outline
-// and no fill. Drawn by React Native on every platform, because neither the
-// SwiftUI nor the Compose button can dash its outline. React Native owns the
-// touch, so it is safe in a sheet footer as it is.
+// in the accent colour and no fill. Drawn by React Native on every platform,
+// because neither the SwiftUI nor the Compose button can dash its outline. React
+// Native owns the touch, so it is safe in a sheet footer as it is.
 import { memo, useMemo } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -39,14 +39,12 @@ export const SuggestedActionButton = memo(function SuggestedActionButton({
   style,
 }: SuggestedActionButtonProps) {
   const { t } = useTranslation('common');
-  const { systemColors, radii, m3 } = useTheme();
+  const { brandColors, radii, m3 } = useTheme();
+  const accent = brandColors.primary;
   const handlePress = makeButtonPressHandler({ onPress, disabled, loading, haptic: true });
   // The corner the platform's own button beside it has.
   const corner = Platform.OS === 'ios' ? radii.button : borderRadius.full;
-  const surfaceStyle = useMemo(
-    () => [styles.surface, { borderColor: systemColors.secondaryLabel, borderRadius: corner }],
-    [systemColors.secondaryLabel, corner],
-  );
+  const surfaceStyle = useMemo(() => [styles.surface, { borderColor: accent, borderRadius: corner }], [accent, corner]);
 
   const ripple = useMemo(() => neutralRipple(m3.onSurface), [m3.onSurface]);
 
@@ -66,19 +64,19 @@ export const SuggestedActionButton = memo(function SuggestedActionButton({
         disabled && !loading ? styles.disabled : null,
       ]}
     >
-      {loading ? <ActivityIndicator color={systemColors.label} /> : null}
+      {loading ? <ActivityIndicator color={accent} /> : null}
       {!loading && icon ? (
         <Icon
           name={icon}
           size={sizeConfig.large.iconSize}
-          color={systemColors.label}
+          color={accent}
           maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}
         />
       ) : null}
       <Text
         variant={Platform.OS === 'ios' ? 'body' : 'subheadline'}
         emphasized
-        color={systemColors.label}
+        color={accent}
         numberOfLines={1}
         adjustsFontSizeToFit
         maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}

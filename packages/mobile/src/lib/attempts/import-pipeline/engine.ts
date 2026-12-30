@@ -379,6 +379,8 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   return {
     ...undoing,
+    /** What they answered, skipped or left out so far. The questions go on from there, also after a restart. */
+    pass: () => (live?.archive.current() ? live.pass : null),
     /** The pass of the questions, after every answer: a video they skipped or left out is not filed. */
     setPass: (pass: CheckPass) => {
       if (live) {

@@ -195,7 +195,7 @@ Copying again by asset id needs native work. The iPhone picker doesn't hand over
 
 ### The import wizard
 
-With `video-import-wizard` on, `/review-videos` shows the wizard (`components/import-wizard/`) and not today's review. With the flag off none of it is loaded. The screens only show what the pipeline knows and pass taps on. What they decide themselves is in `lib/attempts/import-wizard/`, without React.
+With `video-import-wizard` on, `/review-videos` shows the wizard (`components/import-wizard/`) and not today's review. The route loads it lazily, so with the flag off none of these two folders is loaded (`loads-behind-flag.test.ts`). What it shares with the rest of the app, like the questions of a run (`components/attempts/use-run-questions.ts`), is outside them. The screens only show what the pipeline knows and pass taps on. What they decide themselves is in `lib/attempts/import-wizard/`, without React.
 
 | Step    | When it shows                                            | What it has                                                                                                      |
 | ------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -208,11 +208,12 @@ With `video-import-wizard` on, `/review-videos` shows the wizard (`components/im
 - **Closing stops nothing**, so the button is ✕ and not Cancel. Stop is in the page's menu, asks first, and keeps what is in. A second Import opens the run that is at work and says so. One that only waits for an answer makes room for the new one.
 - **Whether it keeps going** comes from the tier in the task record, never from the platform.
 - **Mobile data, copies and Photos access** are asked in a dialog, one at a time (`use-run-questions.ts`), only while the wizard is the screen in front.
-- **An answer** is on screen at once and written behind it: first the video, then `importPipeline.setPass`, so the run looks at both. A write that fails brings the card back. A second tap within 400 ms does nothing. The run files its own videos. The screen files the answered ones that no run does: those that waited since an earlier import, and those of a run that was stopped.
+- **An answer** is on screen at once and written behind it: first the video, then `importPipeline.setPass`, so the run looks at both. The writes go one after the other (`answer-queue.ts`). One that fails brings back its own card and no other. Opened again, the wizard goes on from the pass that the pipeline has. A second tap within 400 ms does nothing. The run files its own videos. The screen files the answered ones that no run does: those that waited since an earlier import, and those of a run that was stopped.
 - **Which videos it is about.** After Import, and from the message or the row of a run, only the videos of that run. From "need a look" in Your videos, everything that waits.
 - **Done is honest about the rest.** Videos that never came in are counted there, with Try again when that can help. Videos of an earlier import that the logbook settles are saved only on a tap.
+- **The answers are never filled.** The one that we suggest has a dashed outline in the accent colour with its source above it, and the other is a plain button. Without a suggestion both are plain, because a filled one would answer for the climber.
 - **Post** opens the [page of saved sends](#posting-saved-sends-together), so a send that was filed without a tap still gets "Check this is your send" there. **Log** adds one send to the logbook for each tap.
-- **Undo** answers on the page, and refusals in a dialog. A toast would be behind the cover on an iPhone.
+- **Undo all** asks first. **Undo** answers on the page, and refusals in a dialog. A toast would be behind the cover on an iPhone.
 
 ### One climb through the pipeline
 

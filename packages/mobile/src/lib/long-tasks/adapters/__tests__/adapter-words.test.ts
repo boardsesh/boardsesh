@@ -65,7 +65,7 @@ it('has the other words of an import and of iCloud', () => {
 
 it('has the words of a whole import, in one or two sentences', () => {
   const says = (words: Parameters<typeof importRunWords>[1]) => importRunWords(t, words);
-  for (const key of ['getting', 'bringing', 'matching', 'checking', 'working']) {
+  for (const key of ['getting', 'bringing', 'matching', 'checking', 'working', 'stoppedNone']) {
     expect(says(runWords(key))).toEqual(expect.any(String));
   }
   for (const key of [
@@ -79,6 +79,7 @@ it('has the words of a whole import, in one or two sentences', () => {
   ]) {
     expect(says(runWords(key, { count: 2 }))).toContain('{{count}}');
   }
+  expect(says(runWords('stoppedAt', { done: 5, count: 12 }))).toMatch(/\{\{done\}\}.*\{\{count\}\}/);
   // Keys that have no plural form, though they have numbers.
   const plain = ((key: string, params: object) => `${String(read(key))} ${JSON.stringify(params)}`) as never;
   for (const key of ['bringingCount', 'cloudCount', 'checkingCount']) {

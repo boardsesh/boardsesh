@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { buildQueue, newPass, nextQueue, sureVideos } from '../../lib/attempts/check-questions/queue';
-import type { AnswerEvent, CheckPass } from '../../lib/attempts/check-questions/types';
-import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
+import { buildQueue, nextQueue, sureVideos } from '../../lib/attempts/check-questions/queue';
+import type { AnswerEvent, CheckCard } from '../../lib/attempts/check-questions/types';
 import { idsToSort, type ImportRun } from '../../lib/attempts/import-pipeline/state';
+import { additionOf, type AnswerStep } from '../../lib/attempts/import-wizard/answer-queue';
 import {
   askAgain,
   cardsFor,
@@ -14,6 +14,7 @@ import {
   skipVideo,
   videosIn,
 } from '../../lib/attempts/import-wizard/check-pass';
+import { answersFor } from '../../lib/attempts/import-wizard/run-answers';
 import { acceptedReadings } from '../../lib/attempts/review-groups';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { AttemptProject } from '../../lib/attempts/types';
@@ -33,10 +34,9 @@ type Options = {
 /** Over the question: the climbs to choose from, or the video on its way into parts. */
 export type CheckDetour = {
   is: 'climbs' | 'split';
-  cardId: string;
   answerId: string;
-  /** Of the card, which can be gone by the time that they come back. */
-  videoIds: readonly string[];
+  /** What it was opened for. Another card can be in front by the time that they come back. */
+  card: CheckCard;
 };
 
 /** The questions of a visit, one after the other. `check-questions/` has all of the rules. */
@@ -44,9 +44,9 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
   const { t } = useTranslation('video');
   const { clips: waiting, latest, show, hold } = useWaitingClips(archive);
   const { context, isReading } = useCheckContext(archive, run, waiting ?? latest.current, session);
-  const [pass, setPass] = useState<CheckPass>(newPass);
-  /** The newest one. A quick second tap comes before the next render. */
-  const latestPass = useRef(pass);
+  const runId = run?.id ?? null;
+  const answers = useMemo(() => answersFor(archive, runId), [archive, runId]);
+  const pass = useSyncExternalStore(answers.subscribe, answers.pass);
   const [detour, setDetour] = useState<CheckDetour | null>(null);
   const [answered, setAnswered] = useState(0);
   /** Answered or saved in this visit. */
@@ -79,10 +79,6 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
 
   const skipped = useMemo(() => queue.skipped.filter((id) => scope === null || scope.has(id)), [queue, scope]);
 
-  const keep = useCallback((next: CheckPass) => {
-    latestPass.current = next;
-    setPass(next);
-  }, []);
   const moveOn = () => {
     movedOn.current = performance.now();
     setAnswered((count) => count + 1);
@@ -92,57 +88,71 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
   };
   const isDoubleTap = () => performance.now() - movedOn.current < doubleTapMs;
 
-  /** On screen at once, and written behind it. A write that fails brings the card back. */
-  const write = (work: () => Promise<void>, before: CheckPass) => {
+  /** On screen at once, and written behind it. One that fails takes back what `undo` says, and nothing of the others. */
+  const write = (step: AnswerStep, undo?: () => void) => {
     const release = hold();
-    void work()
-      .catch(() => {
-        if (archive.current()) {
-          keep(before);
-          setAnswered((count) => Math.max(0, count - 1));
-          setError(t('attempts.changeFailed'));
-        }
-      })
-      .finally(() => void release());
+    void answers.give(step).then((isIn) => {
+      if (!isIn && archive.current()) {
+        undo?.();
+        setError(t('attempts.changeFailed'));
+      }
+      return release();
+    });
+  };
+  const comesBack = (ids: readonly string[]) => () => {
+    setAnswered((count) => Math.max(0, count - 1));
+    setSettled((all) => all.filter((id) => !ids.includes(id)));
   };
 
-  const give = (event: AnswerEvent) => {
-    if (!card || isGoneCard(card) || isDoubleTap()) {
+  const give = (about: CheckCard, event: AnswerEvent) => {
+    if (isDoubleTap()) {
       return;
     }
-    const before = latestPass.current;
-    const { queue: after, videos, writes } = nextQueue(queue, event, latest.current, context, before);
+    const before = answers.pass();
+    const answeredCards = new Map(before.answeredCards);
+    if (detour || buildQueue(latest.current, context, before).cards.some(({ id }) => id === about.id)) {
+      // It is open, also when it was answered before: Undo put its video back in line.
+      answeredCards.delete(about.id);
+    }
+    const from = { ...before, answeredCards };
+    const { queue: after, videos, writes } = nextQueue({ cards: [about] }, event, latest.current, context, from);
     if (!writes.size) {
       return;
     }
     if ([...writes.values()].some(({ kind }) => kind === 'pick-climb')) {
-      const answerId = 'answerId' in event ? event.answerId : '';
-      setDetour({ is: 'climbs', cardId: event.cardId, answerId, videoIds: card.videoIds });
+      setDetour({ is: 'climbs', card: about, answerId: 'answerId' in event ? event.answerId : '' });
       return;
     }
     const known = sureVideos(latest.current, context, before).map(({ clip }) => clip.id);
     moveOn();
     if (!('skip' in event)) {
-      setSettled((ids) => [...ids, ...card.videoIds]);
+      setSettled((ids) => [...ids, ...about.videoIds]);
     }
-    keep(after.pass);
     const patches = [...writes].flatMap(([id, one]) => {
       const patch = patchFor(one);
       return patch ? [{ id, patch }] : [];
     });
     show(videos);
-    write(async () => {
+    const change = additionOf(before, after.pass);
+    const patchAll = async () => {
       for (const { id, patch } of patches) {
         await archive.updateReview([id], patch);
       }
-      // After the write, so that the run looks at the answer and not at what was there before.
-      importPipeline.setPass(latestPass.current);
-      const mine = new Set(leftToFile(known, after.sure, filedByRun));
-      if (mine.size) {
-        const sure = sureVideos(videos, context, after.pass).filter(({ clip }) => mine.has(clip.id));
-        await archive.finishReview([...mine], acceptedReadings(sure));
-      }
-    }, before);
+    };
+    write(patches.length ? { change, write: patchAll } : { change }, comesBack(about.videoIds));
+    const mine = new Set(leftToFile(known, after.sure, filedByRun));
+    if (mine.size) {
+      write({
+        write: async (landed) => {
+          // From the library: an answer that this one built on can have failed.
+          const sure = sureVideos(await archive.reviewClips(), context, landed).filter(({ clip }) => mine.has(clip.id));
+          if (sure.length) {
+            const ids = sure.map(({ clip }) => clip.id);
+            await archive.finishReview(ids, acceptedReadings(sure));
+          }
+        },
+      });
+    }
   };
 
   return {
@@ -162,18 +172,18 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
     /** Answered or saved in this visit. Those that wait no longer are in Your videos. */
     settled,
     answer: (answerId: string) => {
-      if (!card) {
+      if (!card || isGoneCard(card)) {
         return;
       }
       if (answerId === 'split' && !isDoubleTap()) {
-        setDetour({ is: 'split', cardId: card.id, answerId, videoIds: card.videoIds });
+        setDetour({ is: 'split', card, answerId });
         return;
       }
-      give({ cardId: card.id, answerId });
+      give(card, { cardId: card.id, answerId });
     },
     pickClimb: (picked: AttemptProject) => {
       if (detour) {
-        give({ cardId: detour.cardId, answerId: detour.answerId, picked });
+        give(detour.card, { cardId: detour.card.id, answerId: detour.answerId, picked });
         setDetour(null);
       }
     },
@@ -182,7 +192,7 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
     splitDone: () => {
       if (detour) {
         // The parts can have taken the question along with them. Then there is nothing left to answer.
-        give({ cardId: detour.cardId, answerId: detour.answerId });
+        give(detour.card, { cardId: detour.card.id, answerId: detour.answerId });
         setDetour(null);
       }
     },
@@ -192,11 +202,12 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
         return;
       }
       if (isGoneCard(card)) {
+        const [id] = card.videoIds;
         moveOn();
-        keep(skipVideo(latestPass.current, card.videoIds[0]));
+        write({ change: (now) => skipVideo(now, id) });
         return;
       }
-      give({ cardId: card.id, skip: true });
+      give(card, { cardId: card.id, skip: true });
     },
     /** Only for a video whose file is gone: there is nothing left of it but its row. */
     remove: () => {
@@ -204,10 +215,9 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
         return;
       }
       const [id] = card.videoIds;
-      const before = latestPass.current;
       moveOn();
       show(latest.current.filter((clip) => clip.id !== id));
-      write(() => archive.discardReview(id), before);
+      write({ write: () => archive.discardReview(id) }, comesBack([id]));
     },
     readyCount: isLoaded ? ready.length : 0,
     saveReady: () => {
@@ -216,17 +226,18 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
       }
       movedOn.current = performance.now();
       const mine = new Set(ready);
-      const sure = sureVideos(latest.current, context, latestPass.current).filter(({ clip }) => mine.has(clip.id));
+      const sure = sureVideos(latest.current, context, answers.pass()).filter(({ clip }) => mine.has(clip.id));
       setSettled((ids) => [...ids, ...ready]);
       show(latest.current.filter(({ id }) => !mine.has(id)));
-      write(async () => {
-        await archive.finishReview(ready, acceptedReadings(sure));
-      }, latestPass.current);
+      write({
+        write: async () => {
+          await archive.finishReview(ready, acceptedReadings(sure));
+        },
+      });
     },
     again: () => {
-      keep(askAgain(latestPass.current));
+      write({ change: askAgain });
       setAnswered(0);
-      importPipeline.setPass(latestPass.current);
     },
   };
 }
