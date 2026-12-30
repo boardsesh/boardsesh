@@ -17985,13 +17985,21 @@ type GymPick {
   """
   isVisibleToClimbers: Boolean!
   """
-  Whether this viewer is new enough to the gym to get its picks, the same for
-  every pick of the gym: true signed out, and for a climber with ticks on the
-  gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-  is true; staff get every pick with their own value, to mark "Only climbers new
-  to this gym see this".
+  Whether this viewer gets the picks on the surface asked for, the same for
+  every pick of the gym. On CLIMBS: true signed out, and for a climber with
+  ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+  only ever receive picks where this is true; staff get every pick with their
+  own value, to mark "Only climbers new to this gym see this".
   """
   shownToViewer: Boolean!
+}
+
+"Where the picks are drawn, which decides who gets them."
+enum GymPicksSurface {
+  "The gym page and Climbs: only climbers new to the gym."
+  CLIMBS
+  "The gym's section on Home: everyone who can see the gym."
+  HOME
 }
 
 "A public list staff could pick for one board, with how much of it fits."
@@ -18033,10 +18041,10 @@ extend type Query {
   """
   A gym's picks in order. Open to everyone, signed out included. Climbers get
   only picks whose board they can see at the gym, whose list is public and
-  visible to them, and that are meant for them (shownToViewer). Staff also get
-  the others. Empty for a missing gym or one the viewer cannot see.
+  visible to them, and that are meant for them on that surface (shownToViewer).
+  Staff also get the others. Empty for a missing gym or one the viewer cannot see.
   """
-  gymPicks(gymUuid: ID!): [GymPick!]!
+  gymPicks(gymUuid: ID!, surface: GymPicksSurface = CLIMBS): [GymPick!]!
   """
   Public lists for one gym board with at least one climb that lights on it,
   newest first, each with its fit count. Each request reads a bounded number
@@ -18055,6 +18063,31 @@ extend type Mutation {
   stays even if it is private now.
   """
   setGymPicks(input: SetGymPicksInput!): [GymPick!]!
+}
+
+"Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking."
+type GymToday {
+  """
+  Climbers with at least one log the viewer may read, attempts included.
+  Climbers who stay anonymous on boards they don't own are counted here and
+  never named.
+  """
+  climberCount: Int!
+  "Flashes and sends among those logs."
+  sendCount: Int!
+  "The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty."
+  climbers: [ClimbVideoClimber!]!
+  "How many hours back the counts go, ending now."
+  windowHours: Int!
+}
+
+extend type Query {
+  """
+  Who climbed at a gym in the last 24 hours, on the boards a climber can see
+  listed there. Open to everyone who can see the gym, signed out included.
+  NOT_FOUND for a missing gym or one the viewer cannot see.
+  """
+  gymToday(gymUuid: ID!): GymToday!
 }
 
 """

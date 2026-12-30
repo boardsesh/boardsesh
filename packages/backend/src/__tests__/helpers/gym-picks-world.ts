@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { expect } from 'vite-plus/test';
 import { rowsFromResult } from '@boardsesh/db/client';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import type { ConnectionContext, GymPicksSurface } from '@boardsesh/shared-schema';
 import { db } from '../../db/client';
 import { gymPicksMutations, gymPicksQueries } from '../../graphql/resolvers/social/gym-picks';
 
@@ -92,8 +92,8 @@ export async function world() {
 
 export const save = (gymUuid: string, picks: { boardUuid: string; playlistUuid: string }[], userId: string = OWNER) =>
   gymPicksMutations.setGymPicks(null, { input: { gymUuid, picks } }, ctx(userId)) as Promise<PickAnswer[]>;
-export const read = (gymUuid: string, userId: string | null = STRANGER) =>
-  gymPicksQueries.gymPicks(null, { gymUuid }, ctx(userId)) as Promise<PickAnswer[]>;
+export const read = (gymUuid: string, userId: string | null = STRANGER, surface?: GymPicksSurface | null) =>
+  gymPicksQueries.gymPicks(null, { gymUuid, surface }, ctx(userId)) as Promise<PickAnswer[]>;
 export type OptionsPage = {
   options: { playlist: { uuid: string }; fitCount: number; angle: number | null }[];
   nextCursor: string | null;

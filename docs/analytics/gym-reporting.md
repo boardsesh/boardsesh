@@ -147,3 +147,17 @@ The web database login reaches the source writers but has no direct access to
 the comparison mapping, exposure records or sequence. The auth fence verifies
 the complete exposure trigger, function and journal dependency set before it
 approves the new writer path.
+
+## Climbed here today
+
+`gymToday(gymUuid)` is the public counterpart of Insights: who logged a climb at a gym in the last 24 hours, for the gym's section on Home ("Climbed here today: Jun K, Hana W and 6 others"). It is a list of who was there, latest first, never a ranking by sends. Code: `packages/backend/src/graphql/resolvers/social/gym-today.ts`; client document `GET_GYM_TODAY`. No screen uses it yet ([#9611](https://github.com/boardsesh/boardsesh/issues/9611)).
+
+It does not share the Insights rules above. Insights counts attributed native activity for staff; this counts the logs a viewer may read, the way `boardLeaderboard` does.
+
+- **Who may ask:** anyone who can see the gym (`viewerCanSeeGym`), signed out included. A missing gym and a private one both answer `NOT_FOUND`, as `gymBoards` does. A merged gym's uuid reads the surviving gym. 30 reads a minute.
+- **Which boards:** the live boards linked to the gym that a climber finds listed there (`gymBoardListingConditions`). Private, unlisted and restricted walls stay out for staff too: a climber can link their own wall to a gym, and this must not say who climbs on it.
+- **Window:** a rolling 24 hours of `climbed_at` (`windowHours`), the same as the leaderboard's "day". The gym's time zone is not used, since many gyms have none. Logs dated in the future are left out.
+- **`climberCount` and `sendCount`:** climbers with any readable log, attempts included, and the flashes and sends among those logs. `tickPrivacyCondition` decides what is readable, so a private account counts only for its approved followers (or through a log it made public), and climbers in a block with the viewer do not count. Two viewers can get different numbers.
+- **`climbers`:** at most 8, by their latest log. Climbers who [stay anonymous on boards they don't own](../product/privacy.md) are counted and never named, so the list can be shorter than the count, even empty while the count is not. No minimum group size applies: no public gym or board number has one.
+
+The read is two statements after the gym lookup. The first takes the gym's boards, then one range of `boardsesh_ticks_board_climbed_at_idx` per board, and returns one row per climber and board. The second checks names for the 200 latest rows (`visibleActivityUserIdsByBoard`).

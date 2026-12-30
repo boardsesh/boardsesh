@@ -80,6 +80,7 @@ import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
 import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
+import { gymTodayTypeDefs } from './gym-today';
 import { contributionsTypeDefs } from './contributions';
 
 export const typeDefs = [
@@ -166,6 +167,7 @@ export const typeDefs = [
   compLiveTypeDefs,
   compEntriesTypeDefs,
   gymPicksTypeDefs,
+  gymTodayTypeDefs,
   boardSetupSourceTypeDefs,
   contributionsTypeDefs,
 ];
