@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Your top project, Climb later, climbs at your level and your videos, one tap from Home. ([#9642](https://github.com/boardsesh/boardsesh/pull/9642))
 - Home shows the videos you're importing. Carry on where you left off, then post your sends. ([#9635](https://github.com/boardsesh/boardsesh/pull/9635))
 - See new beta for your projects right on Home. ([#9628](https://github.com/boardsesh/boardsesh/pull/9628))
   When someone posts a video of a climb you haven't sent yet, watch it in one tap.

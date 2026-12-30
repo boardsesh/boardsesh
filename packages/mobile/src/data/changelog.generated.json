@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-30T11:27:49.101Z",
+  "generatedAt": "2026-12-30T12:10:49.512Z",
   "entries": [
+    {
+      "prNumber": 9642,
+      "category": "new",
+      "title": "Your top project, Climb later, climbs at your level and your videos, one tap from Home.",
+      "mergedAt": "2026-12-30T12:00:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9642"
+    },
     {
       "prNumber": 9635,
       "category": "new",
