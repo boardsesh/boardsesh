@@ -10,6 +10,7 @@ Consent, event contracts, growth measurements, error telemetry and feedback inta
 - [Growth metrics contract](growth-metrics.md)
 - [Gym funnel analytics](gym-funnel-analytics.md)
 - [Gym Insights reporting contract](gym-reporting.md)
+- [`Long Task Ended`: how long-running tasks end on mobile](../mobile/long-running-tasks.md#analytics)
 - [Mobile error telemetry (Sentry)](mobile-error-telemetry.md)
 
 ## Guides and supporting records

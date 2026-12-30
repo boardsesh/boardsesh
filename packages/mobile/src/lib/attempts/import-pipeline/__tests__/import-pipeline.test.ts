@@ -63,16 +63,17 @@ describe('one import', () => {
     expect(world.storedRuns()).toMatchObject([{ phase: 'needs-look' }]);
   });
 
-  it('is ready when the logbook answers for all of them, and files nothing', async () => {
+  it('is ready when the logbook answers for all of them, and files them', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];
     await world.pipeline.start(linking(['one', 'two']));
     await settle();
     expect(world.run()).toMatchObject({ phase: 'ready', questions: [], match: { isLogbookKnown: true } });
     expect(world.run()?.match?.sure.size).toBe(2);
-    expect(await world.archive.reviewClips()).toMatchObject([
-      { project: null, outcome: null },
-      { project: null, outcome: null },
+    expect(await world.archive.reviewClips()).toEqual([]);
+    expect(world.saved()).toMatchObject([
+      { climbUuid: 'tall', outcome: 'try' },
+      { climbUuid: 'tall', outcome: 'try' },
     ]);
   });
 
@@ -82,7 +83,7 @@ describe('one import', () => {
     await world.pipeline.start(linking(['one', 'two']));
     await settle();
     expect(world.run()?.phase).toBe('needs-look');
-    expect(world.run()?.match?.needLook.size).toBe(1);
+    expect(world.run()?.match?.needLook.size).toBe(2);
   });
 
   it('goes on when a video fails, and takes it in when it is tried again', async () => {
@@ -218,15 +219,49 @@ describe('a climb that is known before', () => {
   };
   const preset = { climb, outcome: 'try' } as const;
 
-  it('skips the match and puts them on it', async () => {
+  it('skips the match and files them on it', async () => {
     const world = await aPhone();
     await world.pipeline.start(linking(['one', 'two']), { preset });
     await settle();
     expect(world.run()?.phase).toBe('ready');
     expect(world.readTicks).not.toHaveBeenCalled();
-    const onClimb = { project: climb, outcome: 'try' };
+    const onClimb = { climbUuid: 'mine', angle: 35, outcome: 'try', filedBy: { climb: 'user', label: 'user' } };
+    expect(world.saved()).toMatchObject([onClimb, onClimb]);
+    expect(world.storedVideos()).toMatchObject([{ provenance: 'user' }, { provenance: 'user' }]);
+  });
+
+  it('writes no result when the climber gave none, so each video still asks', async () => {
+    const world = await aPhone();
+    await world.pipeline.start(linking(['one', 'two']), { preset: { climb } });
+    await settle();
+    expect(world.run()).toMatchObject({ phase: 'needs-look', questions: [] });
+    expect(world.run()?.match?.sure.size).toBe(0);
+    expect(world.run()?.match?.needLook.size).toBe(2);
+    const onClimb = { project: climb, outcome: null };
     expect(await world.archive.reviewClips()).toMatchObject([onClimb, onClimb]);
     expect(world.storedVideos()).toMatchObject([{ provenance: 'user' }, { provenance: 'user' }]);
+  });
+
+  it('puts one that still waits in review on the climb, and leaves one that has another', async () => {
+    const world = await aPhone();
+    await world.pipeline.start(linking(['one', 'two']));
+    await settle();
+    const [first, second] = (await world.archive.reviewClips()).map(({ id }) => id);
+    const other = { ...climb, climbUuid: 'other', climbName: 'Next door' };
+    await world.archive.updateReview([second], { project: other });
+    const again = { ...copies(0).intake, linked: { landed: [], repeats: [first, second] } };
+    await world.pipeline.start(picks(again), { preset: { climb } });
+    await settle();
+    expect(await world.archive.reviewClips()).toMatchObject([
+      { id: first, project: climb, outcome: null },
+      { id: second, project: other, outcome: null },
+    ]);
+    // Only the first was picked for this climb and waits for a result. It is filed once it has one.
+    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
+    await world.archive.updateReview([first], { outcome: 'send' });
+    await settle();
+    expect(world.saved()).toMatchObject([{ id: first, climbUuid: 'mine', outcome: 'send' }]);
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { needsLook: 0 } });
   });
 
   it('is not for videos that were chosen before the app was ended', async () => {
@@ -240,12 +275,4 @@ describe('a climb that is known before', () => {
     const [{ id, project }] = await world.archive.reviewClips();
     expect([project, sessionItCameFrom(id)]).toEqual([null, null]);
   });
-});
-
-it('runs nothing and writes nothing with the flag off', async () => {
-  const world = await aPhone({ isOn: () => false });
-  const open = vi.fn(picks(copies(1).intake));
-  expect([await world.pipeline.start(open), await world.pipeline.resume()]).toEqual(['off', 'off']);
-  expect(open).not.toHaveBeenCalled();
-  expect([world.run(), world.storedRuns(), world.storedVideos()]).toEqual([null, [], []]);
 });

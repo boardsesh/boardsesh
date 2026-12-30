@@ -120,6 +120,12 @@ export type BackgroundJobFamilyModule<Payload = unknown> = {
   /** Dedup key on the stately queue. Omit it and every run is its own key. */
   singletonKey?(payload: Payload): string;
   schedules?: ReadonlyArray<BackgroundJobSchedule<Payload>>;
+  /**
+   * An environment variable of the backend. The family's schedules are
+   * registered only while it is `on`; operator runs work either way. For a
+   * family that ships before its first run has been watched.
+   */
+  scheduleSwitch?: string;
   execute(context: BackgroundJobContext, payload: Payload): Promise<void>;
 };
 

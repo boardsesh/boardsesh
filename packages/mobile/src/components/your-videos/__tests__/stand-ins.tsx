@@ -92,6 +92,12 @@ export const ToSortRow = ({ count, onOpen }: Row & { count: number }) => (
   <button disabled={!onOpen} onClick={onOpen ?? undefined}>{`${count} to sort`}</button>
 );
 
+export const ArtRow = ({ title, onPress }: { title: string; onPress?: () => void }) => (
+  <button disabled={!onPress} onClick={onPress}>
+    {title}
+  </button>
+);
+
 export const LibraryCloudLine = ({ query, loaded }: { query: object; loaded: readonly { id: string }[] }) => (
   <p>{`cloud line ${JSON.stringify(query)} ${loaded.map(({ id }) => id).join(' ')}`}</p>
 );

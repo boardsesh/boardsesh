@@ -3,7 +3,7 @@ import type { PostJobs } from './post-jobs';
 import { NO_POSTS, type PostView, type PostViews } from './post-views';
 
 /** What is made ready and what is in the upload queue, as one list: to a climber both are being posted. */
-export type VideoPosts = PostEngine & Pick<PostJobs, 'add' | 'leftovers' | 'resume' | 'giveUp'>;
+export type VideoPosts = PostEngine & Pick<PostJobs, 'add' | 'isPosting' | 'leftovers' | 'resume' | 'giveUp'>;
 
 export function withJobs(
   queue: PostEngine,
@@ -30,6 +30,10 @@ export function withJobs(
     posts: {
       ...queue,
       add: jobs.add,
+      // Until its attempt is known to be posted, the queue is who knows.
+      isPosting: (attemptId) =>
+        jobs.isPosting(attemptId) ||
+        queue.getState().posts.some(({ attempt, stage }) => attempt?.id === attemptId && stage.kind !== 'stopping'),
       leftovers: jobs.leftovers,
       resume: jobs.resume,
       giveUp: jobs.giveUp,

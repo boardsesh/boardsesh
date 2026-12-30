@@ -34,6 +34,8 @@ vi.mock('react-native', () => ({
       },
       props.children,
     ),
+  View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
+    createElement('div', { 'data-testid': 'slot', 'data-style': JSON.stringify(style) }, children),
   StyleSheet: { create: <T,>(styles: T): T => styles },
   PlatformColor: (name: string) => name,
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
@@ -41,7 +43,7 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({
-    systemColors: { label: 'label', secondaryLabel: 'secondary' },
+    brandColors: { primary: 'accent' },
     radii: { button: 10 },
     m3: { onSurface: '#000000' },
   }),
@@ -63,11 +65,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('SuggestedActionButton', () => {
-  it('has a dashed outline and no fill', () => {
+  it('has a dashed outline in the accent colour and no fill', () => {
     render(createElement(SuggestedActionButton, { title: 'Send', onPress: vi.fn(), style: { height: 48 } }));
     const style = styleOf();
-    expect(style).toMatchObject({ borderStyle: 'dashed', borderWidth: 2, height: 48, borderColor: 'secondary' });
+    expect(style).toMatchObject({ borderStyle: 'dashed', borderWidth: 2, borderColor: 'accent' });
     expect(style.backgroundColor).toBeUndefined();
+    // On the box around it, so the outline and the padding take nothing from the button beside it.
+    expect(JSON.parse(screen.getByTestId('slot').getAttribute('data-style') ?? '')).toEqual({ height: 48 });
   });
 
   it.each([

@@ -116,6 +116,7 @@ disappears for the rest of the launch after a sign-out.
 | Create Climb Set Active | create-climb-form.tsx:747                                          | `boardLayout`                                                                                                         | User toggled active during create                                                                                                           |
 | Beta Video Added        | attach-beta-link-form.tsx:137                                      | `boardType`, `climbUuid`, `platform` (youtube/vimeo)                                                                  | User attached beta video link                                                                                                               |
 | Beta Video Link Clicked | boardsesh-beta-card.tsx:56                                         | `boardType`, `climbUuid`, `platform`                                                                                  | User clicked embedded video                                                                                                                 |
+| Beta Video Opened | open-video.ts (`betaVideoOpened`) | `source` (home_project_beta/home_fresh_beta/climb/logbook/profile/your_videos/notice/other; feed_card and crew_ring reserved), `board_name`, `is_own` | App only, with the climber's own Allow: a video posted here was opened, never which |
 
 ### 2.3 Logbook / Ticks / Ascents (6 events)
 
@@ -176,7 +177,6 @@ disappears for the rest of the launch after a sign-out.
 | App Install Click             | home-page-content.tsx:208,230                     | `platform` (ios/android), `source` (app-store/google-play) | User clicked app store link        |
 | Onboarding Tour Started       | onboarding-tour-provider.tsx:188                  | `durationSeconds`                                          | User started first-time experience |
 | Onboarding Tour Step Viewed   | onboarding-tour-provider.tsx:167                  | `stepName`, `stepIndex`                                    | User saw step in tour              |
-| Onboarding Tour Step Advanced | onboarding-tour-provider.tsx:153                  | `stepName`, `stepIndex`                                    | User progressed to next step       |
 | Onboarding Tour Completed     | onboarding-tour-provider.tsx:233                  | `durationSeconds`, `totalSteps`                            | User finished tour                 |
 | Onboarding Tour Skipped       | onboarding-tour-provider.tsx:260                  | `skippedAtStep`, `durationSeconds`                         | User closed tour early             |
 

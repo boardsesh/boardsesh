@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Du bist hier",
+        "climb": "Klettern",
+        "keepClimbing": "Weiterklettern",
+        "startWithCrew": "Starte eine Session mit deiner Crew",
+        "withClimber": "mit {{name}}",
+        "switchHint": "Öffnet deine Boards zum Wechseln",
+        "findTitle": "Finde dein Board",
+        "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
+      },
       "betaOpenError": "Dieses Beta-Video ließ sich nicht öffnen.",
       "betaCardLabel": "Beta-Video öffnen",
       "feedTitle": "Aus deiner Crew",
@@ -41,8 +51,6 @@
           "openRecord": "{{climb}} öffnen"
         },
         "session": {
-          "startTitle": "Starte eine Session",
-          "startBody": "Wähl ein Workout oder kletter einfach",
           "running": "Session läuft",
           "open": "Session öffnen",
           "lastWorkoutToday": "Letztes Workout · Heute",
@@ -57,6 +65,14 @@
           "tries_other": "{{count}} Versuche",
           "seeAll": "Alle ansehen",
           "unknownClimb": "Unbekannter Boulder"
+        },
+        "projectBeta": {
+          "title": "Neue Beta für deine Projekte",
+          "triesOver": "{{tries}} in {{sessions}}",
+          "newVideos_one": "{{count}} neues Video",
+          "newVideos_other": "{{count}} neue Videos",
+          "watch": "Ansehen",
+          "watchClimb": "Neue Beta für {{climb}} ansehen"
         },
         "climbLater": {
           "seeAll": "Alle ansehen",
@@ -94,7 +110,11 @@
         },
         "beta": {
           "title": "Frische Beta",
-          "titleBoard": "Frische Beta auf diesem Board",
+          "titleNamed": "Frische Beta auf deinem {{board}}",
+          "likes_one": "{{count}} Like",
+          "likes_other": "{{count}} Likes",
+          "replies_one": "{{count}} Antwort",
+          "replies_other": "{{count}} Antworten",
           "empty": "Noch keine Beta-Videos",
           "error": "Beta-Videos ließen sich nicht laden.",
           "offline": "Kein Netz. Frische Beta taucht wieder auf, sobald du online bist.",
@@ -106,7 +126,7 @@
       }
     },
     "liveSessions": {
-      "title": "Gerade am Klettern",
+      "title": "Deine Crew jetzt",
       "liveCount_one": "{{count}} live",
       "liveCount_other": "{{count}} live",
       "live": "Live",

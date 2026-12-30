@@ -76,6 +76,7 @@ export function sendJobs({
       clipMs: attempt.durationMs,
       bytes: attempt.bytes,
       uri: archive.uri(attempt.id) ?? '',
+      attemptId: attempt.id,
       saved: () => savedSend(send, before?.source, waitForWifi),
       // It only borrows the file, for as long as `run` takes.
       dispose() {},

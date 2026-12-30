@@ -23,6 +23,7 @@ import {
   type LibraryFilter,
 } from './library-filter';
 import type { RowOfVideo } from './CloudVideoRow';
+import { FiledForYouRow } from './FiledForYouRow';
 import { PostedElsewhereRow, type PostedElsewhere } from './PostedElsewhereRow';
 import { ToSortRow } from './ToSortRow';
 import type { SortedVideo, VideoDay } from './your-video';
@@ -46,6 +47,9 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     /** Videos without a climb or a result yet. */
     toSort: number;
     onSort: () => void;
+    /** What the last import filed by itself, while Undo still works. */
+    filed?: number;
+    onFiled?: () => void;
     /** How the ones they are posting are doing. It keeps itself up to date and draws nothing while there are none. */
     posting?: ReactElement;
     /** What there is to say about all of these videos that are only in iCloud. */
@@ -71,15 +75,19 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     onShowMore: () => void;
     onRetry: () => void;
     onImport: () => void;
+    /** What the button under an empty list says. */
+    importLabel: string;
     /** What went wrong, what came of something, or how far it is. Between the bar and the list. */
     messages?: ReactNode;
+    /** Under the list, for what comes and goes by itself: there it never moves a row from under a finger. */
+    footer?: ReactNode;
   };
 
 /** Every video a climber saved, by day. What to do with them is in the bar. */
 export function YourVideosView(props: YourVideosViewProps) {
   const { climb, session, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } =
     props;
-  const { isAnyOnClimb, cloudLine, rowOf } = props;
+  const { isAnyOnClimb, cloudLine, rowOf, importLabel } = props;
   const { selected, rest, onEndReached, onShowMore, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } =
     props;
   const { t } = useTranslation('video');
@@ -155,6 +163,9 @@ export function YourVideosView(props: YourVideosViewProps) {
         </View>
       ) : null}
       {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
+      {props.filed && props.onFiled ? (
+        <FiledForYouRow count={props.filed} onOpen={selected || props.isBusy ? null : props.onFiled} />
+      ) : null}
       {props.posting}
       {cloudLine}
       {choices.length > 0 ? (
@@ -233,7 +244,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         body={t('yours.emptyBody')}
         actions={
           <>
-            <Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />
+            <Button title={importLabel} onPress={onImport} disabled={props.isBusy} />
             {filter.isThisLog && isAnyOnClimb ? (
               <View style={styles.underButton}>
                 <TextAction label={t('yours.wholeClimb')} onPress={() => onFilter(EVERYTHING)} />
@@ -270,6 +281,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         ListEmptyComponent={empty()}
         ListFooterComponent={foot()}
       />
+      {props.footer}
     </LibraryGround>
   );
 }

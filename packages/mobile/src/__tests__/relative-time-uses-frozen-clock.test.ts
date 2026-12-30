@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 const mobileRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-const SCAN_DIRECTORIES = ['src/components', 'src/hooks', 'src/providers', 'src/lib', 'app'];
+const SCAN_DIRECTORIES = ['src/components', 'src/screens', 'src/hooks', 'src/providers', 'src/lib', 'app'];
 const CODE_EXTENSIONS = ['.ts', '.tsx'];
 // The two intended readers of the frozen clock: the wrapper that threads
 // nowMs() through, and the clock source itself. Excluded from the scan so

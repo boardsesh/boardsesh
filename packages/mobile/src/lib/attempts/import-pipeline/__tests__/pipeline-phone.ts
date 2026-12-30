@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
 import type { VideoTick } from '../../../../db/queries/video-ticks-local';
+import type { VideoIntake } from '../../../../../modules/video-intake/src/contract';
 import type { OpenVideo, VideoOpening } from '../../../../../modules/video-intake/src/library-contract';
+import { subscribeArchive } from '../../changes';
 import { files, here, library, phone } from '../../__tests__/linked-archive';
 import { linked } from '../../__tests__/linked-phone';
 import type { Archive } from '../../archive';
 import { CloudQueue, type CloudNetwork } from '../../cloud-queue';
 import type { Intake } from '../../import-job-state';
+import { readClip, type AttemptProject } from '../../types';
 import { pushBridge, type PipelineBridge } from '../bridge';
 import { createImportPipeline } from '../engine';
 import type { PipelinePorts } from '../ports';
@@ -16,12 +19,12 @@ export const minute = 60_000;
 export const filmed = Date.parse('2026-06-01T18:00:00Z');
 
 /** What is in a copied file. The tests answer `lookAtVideo` from it. */
-type FileContent = 'empty' | { filmedMs: number };
+type FileContent = 'empty' | { filmedMs: number; seconds?: number };
 const contents = new Map<string, FileContent>();
 export async function lookAtFile(uri: string) {
   const content = contents.get(uri);
   return typeof content === 'object'
-    ? { video: { width: 720, height: 1280, seconds: 11 }, filmedMs: content.filmedMs }
+    ? { video: { width: 720, height: 1280, seconds: content.seconds ?? 11 }, filmedMs: content.filmedMs }
     : 'empty';
 }
 
@@ -38,6 +41,18 @@ export const tick = (over: Partial<VideoTick> = {}): VideoTick => ({
   status: 'attempt',
   ...over,
 });
+
+/** The climb of that log, as it is on a video. */
+export const tall: AttemptProject = {
+  boardName: 'kilter',
+  climbUuid: 'tall',
+  climbName: 'Tall Order',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: null,
+  tickUuid: null,
+};
 
 /** What the providers of the app hand over: a server without logs. */
 export const bridge = (archive: PipelineBridge['archive'], over: Partial<PipelineBridge> = {}): PipelineBridge => ({
@@ -88,17 +103,43 @@ export function copies(count: number, over: Partial<Intake> = {}) {
   };
 }
 
+/** The phone's module when it is asked for videos by their ids. It still has the ones in `here`. */
+export function reopening(here: readonly string[]) {
+  const { intake, land, fail } = copies(0);
+  const native = {
+    reopen: vi.fn(async (assetIds: readonly string[]) => ({
+      job: 'again',
+      items: assetIds.map((id, index) => (here.includes(id) ? { index } : { index, reason: 'gone' as const })),
+    })),
+    load: vi.fn(async (_job: string, index: number) => ({ ...(await intake.load(index)), bytes: 100 })),
+    release: vi.fn(async (_job: string) => {}),
+    cancel: async () => {},
+    pick: async () => null,
+    pending: async () => null,
+    addProgressListener: () => ({ remove: () => {} }),
+  } satisfies VideoIntake;
+  return { native, land, fail };
+}
+
 /** The picker, answered with these. */
 export const picks = (intake: Intake) => async (opening: PipelineOpening) => {
   opening.onPicked(intake.items.length);
   return intake;
 };
 
+type Linking = {
+  rest?: Intake;
+  onLinked?: (ids: string[]) => void;
+  /** In minutes after the first moment. One second apart without it. */
+  filmedAt?: readonly number[];
+};
 /** The picker, with videos that are linked while it is open. `rest` has to be copied. */
 export const linking =
-  (names: readonly string[], { rest, onLinked }: { rest?: Intake; onLinked?: (ids: string[]) => void } = {}) =>
+  (names: readonly string[], { rest, onLinked, filmedAt }: Linking = {}) =>
   async ({ archive, onPicked }: PipelineOpening) => {
-    const videos = names.map((name, index) => linked(name, {}, filmed + index * 1000));
+    const videos = names.map((name, index) =>
+      linked(name, {}, filmed + (filmedAt ? filmedAt[index] * minute : index * 1000)),
+    );
     here(...videos);
     onPicked(names.length + (rest?.items.length ?? 0));
     library.picked = videos.map((video, index) => ({ index, video }));
@@ -153,9 +194,15 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     room: 1e9,
     onlyInCloud: new Set<string>(),
     network: 'free' as CloudNetwork,
+    /** Saved videos with a post that is made ready or on its way. */
+    posting: new Set<string>(),
   };
   const readTicks = vi.fn(async () => app.ticks);
-  const listeners = { library: new Set<() => void>(), front: new Set<() => void>(), network: new Set<() => void>() };
+  const listeners = {
+    library: new Set<() => void>(),
+    front: new Set<() => void>(),
+    network: new Set<() => void>(),
+  };
   const listenTo = (those: Set<() => void>) => (listener: () => void) => {
     those.add(listener);
     return () => {
@@ -169,9 +216,11 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     return cloud;
   };
   const ports: PipelinePorts = {
-    isOn: () => true,
     library: () => (app.archive?.current() ? app.archive : null),
-    subscribeLibrary: listenTo(listeners.library),
+    subscribeLibrary: (listener) => {
+      const stops = [listenTo(listeners.library)(listener), subscribeArchive(listener)];
+      return () => stops.forEach((stop) => stop());
+    },
     isInFront: () => app.isInFront,
     subscribeFront: listenTo(listeners.front),
     subscribeNetwork: listenTo(listeners.network),
@@ -180,12 +229,15 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     access: async () => 'all',
     giveAccess: null,
     reopen: null,
+    releaseJobs: async () => {},
+    check: null,
     cloud: (archive) => cloudOf(archive).downloads,
     match: {
       isOffline: () => app.isOffline,
       readLocalTicks: readTicks,
       readSessionLogNames: async () => [],
     },
+    isPosting: (id) => app.posting.has(id),
     ...over,
   };
   const rows = (sql: string) =>
@@ -198,6 +250,9 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     app,
     readTicks,
     pipeline: createImportPipeline(ports),
+    /** How many listen to changes of the library. */
+    listening: () => listeners.library.size,
+    cloud: () => cloudOf(world.archive).downloads,
     bring: (id: string) => cloudOf(world.archive).bring(id),
     tell: async (what: keyof typeof listeners) => {
       listeners[what].forEach((listener) => listener());
@@ -205,6 +260,12 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     },
     run: () => world.pipeline.snapshot(),
     states: () => world.pipeline.snapshot()?.videos.map(({ state }) => state),
+    /** Of "Your videos", as they are stored. */
+    saved: () =>
+      rows('SELECT payload FROM clips')
+        .map(({ payload }) => readClip(JSON.parse(String(payload))))
+        .sort((left, right) => left.recordedAt - right.recordedAt),
+    storedFilings: () => rows('SELECT * FROM import_filings ORDER BY rowid'),
     storedRuns: () => rows('SELECT * FROM import_runs'),
     storedVideos: () => rows('SELECT * FROM import_run_videos ORDER BY place'),
     /** Nothing in memory is left. The database is. */

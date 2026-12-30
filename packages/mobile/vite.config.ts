@@ -174,6 +174,11 @@ export default defineConfig({
         find: /^(.*\/)?modules\/background-work\/src\/index$/,
         replacement: fileURLToPath(new URL('./test/background-work-stub.ts', import.meta.url)),
       },
+      // The same for its native uploader. A test reaches the real file as `…/part-upload.ts`.
+      {
+        find: /^(.*\/)?modules\/background-work\/src\/part-upload$/,
+        replacement: fileURLToPath(new URL('./test/part-upload-stub.ts', import.meta.url)),
+      },
       // src/theme/animations.ts has `export type SpringPreset = keyof typeof springs`
       // and `export type TimingPreset = keyof typeof timing`. In CI's Rolldown worker
       // (Node.js 24), Rolldown's static analysis traverses into this file even when

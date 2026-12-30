@@ -9,6 +9,7 @@ import { cutGoesOnAway } from '../../video-post/cut-goes-on';
 import { cutDone, cutWaitsForApp, isCutting, subscribeCutDone, subscribeCutting } from '../../video-post/cutting';
 import { isOnItsWay, type PostingRun } from '../../video-post/posting-now';
 import type { PostView } from '../../video-post/post-views';
+import { allGoOnAlone } from '../../video-post/post-queue';
 import { postsOwner } from '../../video-post/posts-at-work';
 import { postingPause } from '../../video-post/posting-pause';
 import { postingRun } from '../../video-post/use-posting-now';
@@ -53,6 +54,7 @@ export const postingPhone = (): PostingPhone => ({
   canPause: Platform.OS === 'android' && isLongTasksOn(),
   isPaused: postingPause.isOn(),
   isMakingCopy: isCutting(),
+  goesOnAlone: allGoOnAlone(videoPosts.getState().posts, videoPosts.getState()),
 });
 
 const theApp = (): VideoPostIO => ({
@@ -120,8 +122,11 @@ export function connectVideoPosts(io: VideoPostIO = theApp()): () => void {
     const row = { id: rowId, owner: account, before, mark: told?.mark, at: io.now() };
     told = postingRecord(now, views, io.phone(), row);
     const { record } = told;
-    const { isPaused, canPause } = io.phone();
-    let does: RowActions = { stop, ...(isPaused ? { resume: io.pause.lift } : canPause && { pause: io.pause.start }) };
+    const { isPaused } = io.phone();
+    let does: RowActions = {
+      stop,
+      ...(isPaused ? { resume: io.pause.lift } : record.canPause && { pause: io.pause.start }),
+    };
     if (record.state.is === 'failed') {
       does = { clear: clearFailed, askBeforeClear, ...(record.state.isRetryable && { retry }) };
     }

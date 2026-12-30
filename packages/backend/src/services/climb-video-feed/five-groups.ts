@@ -5,15 +5,13 @@ import {
   boardClimbs,
   boardClimbStats,
   boardseshTicks as ticks,
-  climbVideoWatches as watches,
-  climbVideoWatchSettings as watchSettings,
   hostedBetaVideos as videos,
-  userFollows,
 } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
 import { resolveGradeBand } from '../../graphql/resolvers/playlists/helpers/recommendation-refs';
 import { consensusDifficultyExpr } from '../../graphql/resolvers/shared/sql-expressions';
-import { isByOthers, isPostedOn, MOST_RANKED, newestFirst, type FeedScope, type Ranker } from './ranker';
+import { isWatchedBy } from '../hosted-beta/watches';
+import { followedBy, isByOthers, isPostedOn, MOST_RANKED, newestFirst, type FeedScope, type Ranker } from './ranker';
 
 /** Only this many of the newest are looked at, so the work ends somewhere on a busy board. */
 const NEWEST = 1000;
@@ -38,20 +36,10 @@ function aboutViewer(viewerId: string | null, boardName: string, { id, climberId
     .groupBy(loggedClimb)
     // At any angle: a climb they sent once is no project any more.
     .having(sql`bool_and(${ticks.status} = 'attempt')`);
-  const followed = db
-    .select({ id: userFollows.followingId })
-    .from(userFollows)
-    .where(eq(userFollows.followerId, viewerId));
-  // Switching it off clears the rows too. This is for the ones that are left all the same.
-  const watched = db
-    .select({ id: watches.videoId })
-    .from(watches)
-    .leftJoin(watchSettings, eq(watchSettings.userId, watches.userId))
-    .where(and(eq(watches.userId, viewerId), sql`${watchSettings.keepsHistory} IS NOT FALSE`));
   return {
     isTried: inArray(climbUuid, triedNotSent),
-    isFollowed: inArray(climberId, followed),
-    isWatched: inArray(id, watched),
+    isFollowed: inArray(climberId, followedBy(viewerId)),
+    isWatched: isWatchedBy(viewerId, id),
   };
 }
 

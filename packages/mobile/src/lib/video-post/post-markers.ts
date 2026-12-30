@@ -40,7 +40,8 @@ function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
   const { id, boardName, climbUuid, climbName, layoutId, angle, isMirror, sessionId, tickUuid } = attempt;
   const { recordedAt, undated, attemptNumber, outcome, durationMs, width, height, bytes, startMs, endMs, coverMs } =
     attempt;
-  const { crop, isResetByEdit, local, link, isKept, isCopyOld, version, cloud, postId } = attempt;
+  const { crop, isResetByEdit, checkFinishBeforePost, local, link, isKept, isCopyOld, version, cloud, postId } =
+    attempt;
   return {
     id,
     boardName,
@@ -67,6 +68,7 @@ function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
     ...(undated && { undated }),
     ...(crop && { crop }),
     ...(isResetByEdit && { isResetByEdit }),
+    ...(checkFinishBeforePost && { checkFinishBeforePost }),
     ...(link && { link }),
     ...(isKept && { isKept }),
     ...(isCopyOld && { isCopyOld }),
@@ -142,7 +144,7 @@ function parseLog(stored: unknown): SavedSend['log'] | null {
 
 function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
   const { attempt, source, boardUuid, log: savedLog } = fields(stored) ?? {};
-  const { link, version, isKept, isCopyOld, local, cloud } = fields(attempt) ?? {};
+  const { link, version, isKept, isCopyOld, checkFinishBeforePost, local, cloud } = fields(attempt) ?? {};
   const log = parseLog(savedLog);
   const known = parsePostSource(source);
   if (!log) {
@@ -159,6 +161,7 @@ function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
         ...(text(version) && { version }),
         ...(isKept === true && { isKept }),
         ...(isCopyOld === true && { isCopyOld }),
+        ...(checkFinishBeforePost === true && { checkFinishBeforePost }),
       },
       ...(known && { source: known }),
       boardUuid: text(boardUuid) ? boardUuid : null,

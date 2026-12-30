@@ -4,6 +4,7 @@ import { formatStorageSize } from '../../../lib/format-storage-size';
 import { KEPT_WITH_VIDEOS } from '../../../lib/video-compare/comparison-store';
 import type { MoreFormModel, MoreNavRow, MoreRow, MoreSection } from '../../MoreForm.types';
 import type { SettingsTranslate } from '../root/settings-pages';
+import { toSortWords } from './to-sort-words';
 import type { ComparedVideos } from './use-compared-videos';
 
 export type StoredClimb = Pick<
@@ -113,7 +114,7 @@ export function buildVideoStorage(t: SettingsTranslate, state: VideoStorageState
   }
   if (known && known.toSort.bytes > 0) {
     const { count, bytes: size, onOpen } = known.toSort;
-    const label = t('video:yours.toSort', { count });
+    const label = toSortWords(t, count);
     total.push({ kind: 'nav', key: 'toSort', label, value: formatStorageSize(size), onPress: onOpen });
   }
   const climbs = known && climbsSection(t, isICloud, known);

@@ -16,15 +16,15 @@ import { AttemptStill } from '../attempts/AttemptStill';
 import { LibraryCloudLine } from '../attempts/CloudLine';
 import { FilmGate } from '../attempts/FilmGate';
 import type { CloudProgress } from '../attempts/FromCloud';
-import { ImportGate } from '../attempts/ImportGate';
 import type { SessionVisit } from '../attempts/open-attempts';
 import { useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
-import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
+import { useClimbAdd } from '../attempts/use-climb-add';
 import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
+import { useImportGate } from '../attempts/use-import-gate';
 import { useMoveAttempts } from '../attempts/use-move-attempts';
 import { useOneAtATime } from '../attempts/use-one-at-a-time';
 import { useSessionCounts } from '../attempts/use-session-counts';
@@ -34,12 +34,15 @@ import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { openOwnVideos, openVideo } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import { PickIntroScreen } from '../import-wizard/PickIntro';
 import { usePostingSheet } from '../video-post/use-posting-sheet';
 import { AttemptGrade } from './AttemptGrade';
 import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
+import { useFiledCount } from './FiledForYouRow';
+import { ImportStatusLines } from './ImportStatusLines';
 import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
-import { importToSort, openSorting } from './open-sorting';
+import { importToSort, openFiled, openSorting } from './open-sorting';
 import { postSelectedSends } from './post-selected-sends';
 import type { PostedElsewhere } from './PostedElsewhereRow';
 import { PostingRow } from './PostingRow';
@@ -90,6 +93,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
   const everyToSort = useReviewSummary(project || session ? null : archive).count;
   // Only its own: a session never sends them to what is left over from another one.
   const toSort = useSessionCounts(session ? archive : null, session)?.waiting ?? everyToSort;
+  const filed = useFiledCount(project || session ? null : archive);
   const lost = useFindVideos(archive);
 
   const postedIds = useStoreList(toPosts, () => library.clips.filter(isOnBoardsesh).map(({ id }) => id));
@@ -125,19 +129,15 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     [empty],
   );
 
-  const { gate, pick } = useAttemptImport({
-    archive,
-    project,
-    run,
-    setProblem,
-    setNotice,
-    // Whatever came in is on the screen: at any angle and with any result.
-    onSaved: ({ everyLog }) => {
-      stop();
-      setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
-    },
-  });
-  const bringIn = () => (project ? pick() : importToSort(archive, session));
+  // Whatever came in is on the screen: at any angle and with any result.
+  const onSaved = ({ everyLog }: { everyLog: boolean }) => {
+    stop();
+    setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
+  };
+  const gate = useImportGate();
+  const climbAdd = useClimbAdd({ archive, project, gate, run, setProblem, setNotice, onSaved });
+  const importLabel = project ? t('attempts.addToClimb') : t('attempts.import');
+  const bringIn = () => (project ? climbAdd.add() : importToSort(archive, session));
 
   /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
   const listed = useRef(clips);
@@ -148,7 +148,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
       // A second quick tap comes while the player is on its way.
       if (clip && !working.current && isBack.current && archive.current()) {
         const pages = attemptPages(playedFrom(clip, listed.current), null);
-        openOwnVideos({ own: fixedVideos(archive.owner, pages) });
+        openOwnVideos({ own: fixedVideos(archive.owner, pages), source: 'your_videos' });
       }
     },
     [archive, working, isBack],
@@ -159,7 +159,8 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         hapticSelection();
         const { boardName, climbUuid } = project;
         const videos = elsewhere.shown.map((posted) => posted.video);
-        openVideo({ video, list: { videos, from: { kind: 'climb', boardName, uuid: climbUuid, name: climbName } } });
+        const from = { kind: 'climb', boardName, uuid: climbUuid, name: climbName } as const;
+        openVideo({ video, list: { videos, from }, source: 'your_videos' });
       }
     },
     [project, climbName, elsewhere, isBack],
@@ -233,7 +234,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     ...(project && isBoardCodeScannerAvailable()
       ? [{ label: t('attempts.record'), systemIcon: 'video', onSelect: film }]
       : []),
-    { label: t('attempts.import'), systemIcon: 'photo.on.rectangle', onSelect: bringIn },
+    { label: importLabel, systemIcon: 'photo.on.rectangle', onSelect: bringIn },
     ...(lost.count > 0 && lost.action
       ? [{ label: lost.action, systemIcon: 'magnifyingglass', dividerBefore: true, onSelect: lost.find }]
       : []),
@@ -249,7 +250,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
   };
 
   if (gate.step) {
-    return <ImportGate gate={gate} step={gate.step} />;
+    return <PickIntroScreen gate={gate} step={gate.step} />;
   }
   if (films.isAsking) {
     return <FilmGate onAnswer={films.answer} />;
@@ -274,8 +275,12 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
           }
         }
         session={visit && (visit.title || t('bulk.session'))}
-        toSort={toSort}
-        onSort={() => openSorting(archive, session)}
+        // The ones of this climb while there are any, and then what the page showed before.
+        toSort={climbAdd.waiting || toSort}
+        onSort={climbAdd.waiting ? climbAdd.openWaiting : () => openSorting(archive, session)}
+        filed={filed}
+        onFiled={() => openFiled(archive)}
+        footer={<ImportStatusLines lines={climbAdd.status} />}
         posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}
@@ -298,6 +303,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         onShowMore={showMore}
         onRetry={library.reload}
         onImport={bringIn}
+        importLabel={importLabel}
         messages={
           <LibraryMessages
             problem={problem}

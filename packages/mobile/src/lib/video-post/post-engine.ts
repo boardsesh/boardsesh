@@ -1,9 +1,11 @@
-// Sends one account's videos, one at a time, whatever the phone does in the meantime. The rules are
-// in post-queue.ts and one go at an upload is in post-upload.ts. This part keeps the list on the
-// phone, picks what to do next, waits, and tries again.
+// Sends one account's videos, one at a time, whatever the phone does in the meantime. The rules are in post-queue.ts,
+// one go at an upload is in post-upload.ts, and what the native uploader has is followed in native-follow.ts. This part
+// keeps the list on the phone, picks what to do next, waits, and tries again.
 
 import { asOwner, NotSignedInYet } from './owner-server';
+import { followNative } from './native-follow';
 import { parseVideoPosts, type UnreadPost } from './parse-video-post';
+import { newVideoPost } from './new-post';
 import { checkPost } from './post-check';
 import { PostNotQueued, type PostEngine, type PostEngineIO, type PostsState, type Trouble } from './post-engine-io';
 import {
@@ -17,21 +19,21 @@ import {
   stepPosts,
   takeBackAll,
   wakePosts,
+  wayUp,
   type PostEvent,
   type Posts,
 } from './post-queue';
 import { uploadPost, type UploadOutcome } from './post-upload';
+import { FIRST_CHECK_AFTER, postWaits } from './post-waits';
 import { startWork, stopWork } from './posts-at-work';
+import { RETRY_AFTER } from './retry-policy';
 import { filesToKeep, toSave, uploadingIds } from './saved-posts';
+import { sleepWith } from './sleep';
 import { MAX_BYTES, type PhoneState, type PostStage, type VideoPost } from './video-post';
 
 const SECOND = 1_000;
-/** After this many goes in a row without a single part landing, the climber is told. */
-const RETRY_AFTER = [1, 3, 8, 20, 45, 60].map((seconds) => seconds * SECOND);
 /** A shorter pause than this is over before the climber has read about it. */
 const WORTH_SAYING = 3 * SECOND;
-const FIRST_CHECK_AFTER = 4 * SECOND;
-const SLOWEST_CHECK = 300 * SECOND;
 const NOT_OWNER_YET = 30 * SECOND;
 /** A live video stays this long, so its screen can say so and the file can still go to Instagram. */
 const LIVE_STAYS = 600 * SECOND;
@@ -44,8 +46,6 @@ const NOTHING_SENDING = { id: null, allHandedOver: false };
 
 /** How long a post rests in a stage before the engine looks at it. The other stages don't wait. */
 const restIn: Partial<Record<PostStage['kind'], number>> = { processing: FIRST_CHECK_AFTER, live: LIVE_STAYS };
-
-type Wait = { until: number; pause: number; count: number; misses: number };
 
 const lostSome = (before: ReadonlySet<string>, after: ReadonlySet<string>) =>
   [...before].some((each) => !after.has(each));
@@ -62,15 +62,17 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     phone: ASSUMED,
     systemCarriesOn,
     sending: NOTHING_SENDING,
+    withNative: new Map(),
     waitingToRetry: new Set(),
     pausedWhileAway: new Set(),
   };
   // Each stays taken until its promise settles, also after a stop. That is what makes it one at a time.
-  let upload: { id: string; alone: boolean; stop: AbortController } | null = null;
+  let upload: { id: string; way: ReturnType<typeof wayUp>; stop: AbortController } | null = null;
   let errand: string | null = null;
   /** Called as soon as nothing is on its way to the server. */
   const whenAllIsStill = new Set<() => void>();
-  const waits = new Map<string, Wait>();
+  const waits = postWaits(io.now);
+  const { isWaiting, waitFor, checkLater } = waits;
   /** How many parts had landed at the last look, by post. */
   const partsThere = new Map<string, number>();
   /** Posts whose parts the system got in an earlier start of the app. */
@@ -83,14 +85,13 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     listeners.forEach((listener) => listener());
   };
   const find = (id: string) => state.posts.find((post) => post.id === id);
+  const isWatched = () => phone?.online === true && isRunningNow(phone);
   const isWhole = (post: VideoPost) => io.files.keptSize(post.owner, post.file) === post.bytes;
-  const isWaiting = ({ id }: VideoPost) => (waits.get(id)?.until ?? 0) > io.now();
-  const waitFor = (id: string, pause: number, count = 0, misses = 0) =>
-    waits.set(id, { until: io.now() + pause, pause, count, misses });
 
   const sweepParts = (posts: Posts) => {
     const uploading = uploadingIds(posts);
     io.parts.sweep((postId) => uploading.has(postId));
+    natives.keepTo(posts);
   };
 
   const setPosts = (posts: Posts) => {
@@ -101,7 +102,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     for (const post of before) {
       const kind = posts.find(({ id }) => id === post.id)?.stage.kind;
       if (kind !== post.stage.kind) {
-        waits.delete(post.id);
+        waits.end(post.id);
         const rest = kind && restIn[kind];
         if (rest) {
           waitFor(post.id, rest);
@@ -125,7 +126,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   const showWaiting = () => {
     const waiting = state.posts.filter(
-      (post) => post.stage.kind === 'uploading' && isWaiting(post) && (waits.get(post.id)?.pause ?? 0) >= WORTH_SAYING,
+      (post) => post.stage.kind === 'uploading' && isWaiting(post) && waits.of(post.id).pause >= WORTH_SAYING,
     );
     if (waiting.length !== state.waitingToRetry.size || waiting.some(({ id }) => !state.waitingToRetry.has(id))) {
       show({ waitingToRetry: new Set(waiting.map(({ id }) => id)) });
@@ -144,6 +145,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   };
 
   const finishUpload = (id: string, outcome: UploadOutcome) => {
+    if (outcome.kind === 'with-native') {
+      return natives.follow(id, outcome);
+    }
     if (outcome.kind === 'held') {
       return;
     }
@@ -163,10 +167,10 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     // Counted on the server too: a part can land and only its answer get lost.
     const progressed = outcome.partsThere > (partsThere.get(id) ?? 0);
     partsThere.set(id, Math.max(outcome.partsThere, partsThere.get(id) ?? 0));
-    const tried = progressed ? 0 : (waits.get(id)?.count ?? 0);
+    const tried = progressed ? 0 : waits.of(id).count;
     // Without a signal or with the app away it says nothing about this video, so it does not count. Kept running, the
     // app tries for real, and an uncounted retry every second would go on all the while.
-    const counts = trouble.kind === 'dropped' && phone?.online === true && isRunningNow(phone);
+    const counts = trouble.kind === 'dropped' && isWatched();
     if (counts && tried >= RETRY_AFTER.length) {
       io.report(outcome.error);
       tell({ type: 'failed', id, reason: 'kept-dropping' });
@@ -176,30 +180,30 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     waitFor(id, pause, counts ? tried + 1 : tried);
   };
 
-  const sleep = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve) => {
-      const wake = () => {
-        io.clearTimer(alarm);
-        signal.removeEventListener('abort', wake);
-        resolve();
-      };
-      const alarm = io.setTimer(wake, ms);
-      signal.addEventListener('abort', wake);
-    });
+  const natives = followNative({
+    native: io.parts.native,
+    find,
+    tell,
+    show,
+    isWatched,
+    onSettled(id, outcome) {
+      finishUpload(id, outcome);
+      pump();
+    },
+  });
 
   const startUpload = (post: VideoPost) => {
     const { id } = post;
     const stop = new AbortController();
     const { signal } = stop;
-    const alone = goesOnAlone(post, systemCarriesOn);
-    upload = { id, alone, stop };
+    upload = { id, way: wayUp(post, systemCarriesOn), stop };
     show({ sending: { id, allHandedOver: false } });
     void uploadPost(
       post,
-      { ask: server.post, isWhole, parts: io.parts, sleep },
+      { ask: server.post, isWhole, parts: io.parts, sleep: sleepWith(io), now: io.now },
       {
         signal,
-        goesOnAlone: alone,
+        goesOnAlone: goesOnAlone(post, systemCarriesOn),
         mayStillBeSending: leftWithSystem.has(id),
         holdNow() {
           const now = find(id);
@@ -225,15 +229,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       });
   };
 
-  /** Looks again later, a little less often every time. */
-  const checkLater = (id: string, misses: number) => {
-    const count = (waits.get(id)?.count ?? 0) + 1;
-    waitFor(id, Math.min(FIRST_CHECK_AFTER * 1.5 ** count, SLOWEST_CHECK), count, misses);
-  };
-
   const startCheck = (post: VideoPost) => {
     const { id, stage } = post;
-    const misses = waits.get(id)?.misses ?? 0;
+    const misses = waits.of(id).misses;
     errand = id;
     // Taken back while the server answered, it is another question by now, and that one is due at once.
     const isStillAsked = () => find(id)?.stage.kind === stage.kind;
@@ -282,7 +280,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     if (owner === null || phone === null) {
       return;
     }
-    const next = nextUp(state.posts, phone, systemCarriesOn);
+    const next = nextUp(state.posts, phone, systemCarriesOn, state.withNative);
     if (upload === null && next && !isWaiting(next)) {
       startUpload(next);
     }
@@ -297,7 +295,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     if (errand === null && due && phone.online && isRunningNow(phone)) {
       startCheck(due);
     }
-    const alarms = state.posts.flatMap((post) => (isWaiting(post) ? [waits.get(post.id)?.until ?? 0] : []));
+    const alarms = state.posts.flatMap((post) => (isWaiting(post) ? [waits.of(post.id).until] : []));
     if (alarms.length > 0) {
       timer = io.setTimer(pump, Math.min(...alarms) - io.now());
     }
@@ -308,7 +306,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     const cameBack = (now.online && !phone?.online) || (now.front && !phone?.front);
     phone = now;
     if (cameBack) {
-      state.posts.filter(({ stage }) => stage.kind !== 'live').forEach(({ id }) => waits.delete(id));
+      state.posts.filter(({ stage }) => stage.kind !== 'live').forEach(({ id }) => waits.end(id));
     }
     const running = upload && !upload.stop.signal.aborted ? find(upload.id) : undefined;
     if (running && mustStop(running, now, systemCarriesOn)) {
@@ -318,6 +316,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       stopUpload();
     }
     show({ phone: now });
+    natives.check(now);
     pump();
   };
 
@@ -339,7 +338,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       return [];
     }
     const found = parseVideoPosts(saved, nextOwner);
-    const posts = wakePosts(found.posts, isWhole);
+    const posts = wakePosts(natives.ours(found.posts), isWhole);
     unread = found.unread;
     io.files.sweep(nextOwner, filesToKeep(posts, unread));
     sweepParts(posts);
@@ -381,6 +380,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     waits.clear();
     partsThere.clear();
     leftWithSystem.clear();
+    natives.clear();
     unread = [];
     owner = next;
     show({
@@ -395,19 +395,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   return {
     setOwner,
     async post(input) {
-      const {
-        id = io.makeId(),
-        uri,
-        climb,
-        boardUuid,
-        logUuid,
-        isBoundToLog,
-        edit,
-        clipMs,
-        isCut,
-        expectedOwner,
-        waitForWifi,
-      } = input;
+      const { id = io.makeId(), uri, expectedOwner } = input;
       const poster = owner;
       if (poster === null || (expectedOwner !== undefined && expectedOwner !== poster)) {
         throw new PostNotQueued('signed-out');
@@ -417,31 +405,8 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         throw new PostNotQueued(bytes ? 'too-large' : 'file-gone');
       }
       const file = io.files.nameFor(id, uri);
-      setPosts([
-        ...state.posts,
-        {
-          version: 1,
-          id,
-          owner: poster,
-          climb,
-          boardUuid,
-          logUuid,
-          isBoundToLog,
-          edit,
-          clipMs,
-          file,
-          bytes,
-          isCut,
-          stage: { kind: 'copying' },
-          percent: 0,
-          landed: 0,
-          asked: false,
-          handedOver: false,
-          startedOver: false,
-          earlierIds: [],
-          mobileData: waitForWifi ? 'wait' : 'unasked',
-        },
-      ]);
+      const isSentNatively = io.parts.native?.isOn() === true;
+      setPosts([...state.posts, newVideoPost(input, { id, owner: poster, file, bytes, isSentNatively })]);
       try {
         await io.files.keep(uri, poster, file);
       } catch {
@@ -481,11 +446,13 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       const post = find(id);
       // Told to wait for Wi-Fi, it may not stay with the system, which would finish it over mobile data.
       // Told not to, it can go there now.
-      if (post && upload?.id === id && upload.alone !== goesOnAlone(post, systemCarriesOn)) {
+      if (post && upload?.id === id && upload.way !== wayUp(post, systemCarriesOn)) {
         stopUpload();
       }
+      natives.check(state.phone);
       pump();
     },
+    linked: (id) => tell({ type: 'linked', id }),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

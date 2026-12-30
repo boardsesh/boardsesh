@@ -86,14 +86,33 @@ vi.mock('../../attempts/ClimbOfRecordings', () => ({
 }));
 vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../attempts/RecordAttempts', () => ({ RecordAttempts: () => <p>camera</p> }));
-vi.mock('../../attempts/use-attempt-import', () => ({
-  useAttemptImport: () => ({ gate: { step: null }, pick: phone.pick }),
+vi.mock('../../attempts/use-import-gate', () => ({ useImportGate: () => ({ step: null, pass: phone.gate }) }));
+vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
+  importPipeline: {
+    start: phone.start,
+    stop: phone.stop,
+    answer: phone.answer,
+    filedForYou: async () => phone.filed,
+    snapshot: () => phone.run,
+    subscribe: (listener: () => void) => {
+      phone.listeners.add(listener);
+      return () => phone.listeners.delete(listener);
+    },
+  },
 }));
+vi.mock('../../attempts/open-intake', () => ({
+  openIntake: phone.open,
+  hadNoRoom: async () => false,
+  hadNoPicker: () => false,
+}));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: phone.track }));
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: vi.fn() }));
+vi.mock('../../../providers/dialog-provider', () => ({ useChoose: () => phone.choose, useConfirm: () => vi.fn() }));
 vi.mock('../../attempts/use-film-save', () => ({
   useFilmSave: () => ({ isAsking: false, answer: async () => {} }),
 }));
 vi.mock('../../attempts/FilmGate', () => ({ FilmGate: () => null }));
-vi.mock('../../attempts/ImportGate', () => ({ ImportGate: () => null }));
+vi.mock('../../import-wizard/PickIntro', () => ({ PickIntroScreen: () => null }));
 vi.mock('../../attempts/use-attempt-log', () => ({ useAttemptLog: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../../attempts/use-copies', () => ({ useCopies: () => ({}) }));
 vi.mock('../../attempts/use-personal-copies', () => ({ usePersonalCopies: () => ({}) }));
@@ -125,6 +144,8 @@ vi.mock('../use-posted-elsewhere', () => {
 vi.mock('../PostedElsewhereRow', () => ({ PostedElsewhereRow: () => null }));
 vi.mock('../AttemptGrade', () => ({ AttemptGrade: () => null }));
 vi.mock('../ToSortRow', () => import('./stand-ins'));
+vi.mock('../../ArtRow', () => import('./stand-ins'));
+vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../attempts/CloudLine', () => import('./stand-ins'));
 vi.mock('../CloudVideoRow', () => import('./stand-ins'));
 vi.mock('../use-library', () => ({
@@ -149,6 +170,9 @@ export const fakeArchive = {
   change: async (ids: string[], work: (id: string) => Promise<void>) => void (await Promise.all(ids.map(work))),
   edit: vi.fn(async () => {}),
   sessionVideos: phone.sessionVideos,
+  reviewClips: phone.reviewClips,
+  run: (task: () => unknown) => Promise.resolve(task()),
+  catalog: { byIds: phone.byIds },
 };
 export const archive = fakeArchive as unknown as Archive;
 export const choice = () => chooser.mock.lastCall?.[0] as Choice;
@@ -163,6 +187,8 @@ export function open(...ids: string[]) {
 export function startPhone() {
   vi.clearAllMocks();
   Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null, pages: [] });
+  Object.assign(phone, { run: null, filed: [] });
+  phone.listeners.clear();
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 }
 /** After every test. */

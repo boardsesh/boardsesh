@@ -240,7 +240,7 @@ describe('BetaVideosSection', () => {
       const video = expect.objectContaining({ id: 'video-1' });
       const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Proud Mary', isMirrored: false };
       expect(here.opened).toEqual([
-        { video, list: { videos: [video], from }, climb, board, leaveClimb, whyFirst: false },
+        { video, list: { videos: [video], from }, climb, board, leaveClimb, whyFirst: false, source: 'climb' },
       ]);
     });
   });

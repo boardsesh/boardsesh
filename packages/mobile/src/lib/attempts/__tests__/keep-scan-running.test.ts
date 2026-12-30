@@ -116,6 +116,19 @@ describe('the card while the iPhone checks how videos end', () => {
     stop();
   });
 
+  it('is not asked for when an import goes on with its check by itself', async () => {
+    const { work, go, stop } = phone();
+    running = scanRun.begin({ checked: 3, total: 12, isByItself: true });
+    scanRun.progress(running, { checked: 4, total: 12 });
+    go('background');
+    go('active');
+    expect(work.begin).not.toHaveBeenCalled();
+    scanRun.end(running, { finished: false, checked: 4, likely: 0 });
+    tap(4);
+    expect(work.begin).toHaveBeenCalledOnce();
+    stop();
+  });
+
   it('lets the app go once the phone has the message, or after three seconds', async () => {
     let deliver = () => {};
     const answered = phone(() => new Promise<void>((resolve) => (deliver = resolve)));

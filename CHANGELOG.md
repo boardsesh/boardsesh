@@ -4,6 +4,25 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-30
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Home now starts with the board you're on and one Climb button. ([#9623](https://github.com/boardsesh/boardsesh/pull/9623))
+- Import a whole session: videos that match your logbook file themselves. ([#9607](https://github.com/boardsesh/boardsesh/pull/9607))
+  Answer one question at a time for the rest, with Undo.
+- Lost access to an unverified email? Change it on the website and keep your logbook. ([#9601](https://github.com/boardsesh/boardsesh/pull/9601))
+
+### Fixed
+
+- Boards stay put in Select Board while your phone scans, so you tap the one you meant ([#9600](https://github.com/boardsesh/boardsesh/pull/9600))
+- Unsent, Sent and your other personal filters no longer show every climb when your sign-in has expired ([#9549](https://github.com/boardsesh/boardsesh/pull/9549))
+  Climb later, Liked Climbs and your picks no longer look empty when your sign-in has expired
+
 ## 2026-12-29
 
 ### App update
@@ -12,6 +31,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Save your videos while the check for sends is still running ([#9595](https://github.com/boardsesh/boardsesh/pull/9595))
 - When the lights are hard to see in a MoonBoard video, check suggested climbs before picking holds by hand. ([#9544](https://github.com/boardsesh/boardsesh/pull/9544))
 - The video rules now say that climbers can share your video next to theirs ([#9481](https://github.com/boardsesh/boardsesh/pull/9481))
 - Find breaks between tries across long videos on iPhone, then choose which clips to keep. ([#9507](https://github.com/boardsesh/boardsesh/pull/9507))

@@ -25,6 +25,7 @@ vi.mock('../../../settings/hooks', async () => {
   };
   return {
     subscribeSettings,
+    hasSetting: (key: string) => settings.values.has(key),
     getSetting: (key: string) => settings.values.get(key) ?? null,
     setSetting,
     // Boolean switches only here; an unset one reads as on, like its default.
@@ -53,7 +54,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('react-native', () => ({
   FlatList: () => null,
   Platform: { OS: 'web' },
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
+    createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../../providers/theme-provider', () => ({
@@ -169,71 +171,82 @@ afterEach(() => {
 });
 
 describe('HomeCustomizeSheet', () => {
-  it("lists today's Home with the feed last and without arrows", () => {
+  it('lists the built sections in the default order, the feed last and without arrows', () => {
     renderSheet();
     expect(switchLabels()).toEqual([
+      `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.projectBeta`,
+      `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
-      `${SECTION_KEY}.session`,
-      `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
       'climbLater.title',
       `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.playlists`,
-      `${SECTION_KEY}.board`,
-      `${SECTION_KEY}.beta`,
+      `${SECTION_KEY}.session`,
       `${SECTION_KEY}.feed`,
     ]);
-    expect(screen.getAllByRole('switch').map((element) => (element as HTMLInputElement).checked)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
-      false,
-      true,
+    const off = screen.getAllByRole('switch').filter((element) => !(element as HTMLInputElement).checked);
+    expect(off.map((element) => element.getAttribute('aria-label'))).toEqual([
+      `${SECTION_KEY}.beta`,
+      `${SECTION_KEY}.session`,
     ]);
-    expect(screen.getByTestId('section-layout-move-up-climbingNow')).toBeTruthy();
+    expect(screen.getByTestId('section-layout-move-up-week')).toBeTruthy();
     expect(screen.queryByTestId('section-layout-move-up-feed')).toBeNull();
     expect(screen.queryByTestId('section-layout-move-down-feed')).toBeNull();
     expect((screen.getByTestId('home-customize-restore-defaults') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('Focused turns on Session, Back to your projects, At your level and Your board, and hides the feed and Climbing now', () => {
+  it('gives Jump back in no switch, and only the crew row to change places with', () => {
+    renderSheet();
+    const arrow = (testId: string) => screen.getByTestId(testId) as HTMLButtonElement;
+    expect(screen.getByTestId('section-layout-always-jumpBackIn').textContent).toContain(`${SECTION_KEY}.jumpBackIn`);
+    expect(arrow('section-layout-move-down-jumpBackIn').disabled).toBe(true);
+    expect(arrow('section-layout-move-up-projectBeta').disabled).toBe(true);
+    act(() => {
+      fireEvent.click(arrow('section-layout-move-up-jumpBackIn'));
+    });
+    expect(homeSectionsStore.getLayout().order.slice(0, 2)).toEqual(['jumpBackIn', 'rings']);
+    expect(arrow('section-layout-move-down-jumpBackIn').disabled).toBe(false);
+    expect(arrow('section-layout-move-up-projectBeta').disabled).toBe(false);
+  });
+
+  it('Focused keeps new beta for your projects, your week and the feed, and hides the rest', () => {
     renderSheet();
     act(() => {
       fireEvent.click(screen.getByTestId('home-customize-focused'));
     });
     expect(isFocusedHomeLayout(homeSectionsStore.getLayout())).toBe(true);
+    const on = screen.getAllByRole('switch').filter((element) => (element as HTMLInputElement).checked);
+    expect(on.map((element) => element.getAttribute('aria-label'))).toEqual([
+      `${SECTION_KEY}.projectBeta`,
+      `${SECTION_KEY}.week`,
+      `${SECTION_KEY}.feed`,
+    ]);
     expect(analytics.trackSettingChanged).toHaveBeenCalledWith('homeScreen', 'preset', 'focused');
     expect((screen.getByTestId('home-customize-focused') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId('home-customize-restore-defaults') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('moves a section with its arrows and reports the move by section id', () => {
+  it('Show all turns every section on', () => {
     renderSheet();
     act(() => {
-      fireEvent.click(screen.getByTestId('section-layout-move-up-climbingNow'));
+      fireEvent.click(screen.getByTestId('home-customize-show-all'));
     });
-    expect(homeSectionsStore.getLayout().order).toEqual([
-      'week',
-      'climbingNow',
-      'session',
-      'projects',
-      'climbLater',
-      'newBenchmarks',
-      'playlists',
-      'board',
-      'beta',
-      'feed',
-    ]);
-    expect(switchLabels()[1]).toBe(`${SECTION_KEY}.climbingNow`);
-    expect(analytics.trackSettingChanged).toHaveBeenCalledWith('homeScreen', 'moveUp', 'climbingNow');
+    expect(screen.getAllByRole('switch').every((element) => (element as HTMLInputElement).checked)).toBe(true);
+    expect((screen.getByTestId('home-customize-show-all') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('switches a section and Restore defaults brings back today’s Home', () => {
+  it('moves a section one listed row, over the ones the sheet leaves out, and reports it by section id', () => {
+    renderSheet();
+    act(() => {
+      fireEvent.click(screen.getByTestId('section-layout-move-up-projects'));
+    });
+    // Past the week on your board and your gym, which have no row yet.
+    expect(switchLabels().slice(3, 5)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.week`]);
+    expect(analytics.trackSettingChanged.mock.calls).toEqual([['homeScreen', 'moveUp', 'projects']]);
+  });
+
+  it('switches a section and Restore defaults brings back the default Home', () => {
     renderSheet();
     act(() => {
       fireEvent.click(screen.getByRole('switch', { name: `${SECTION_KEY}.feed` }));
@@ -244,33 +257,13 @@ describe('HomeCustomizeSheet', () => {
       fireEvent.click(screen.getByTestId('home-customize-restore-defaults'));
     });
     expect(isDefaultHomeLayout(homeSectionsStore.getLayout())).toBe(true);
-    expect(settings.values.get('homeSectionsV1')).toBeNull();
+    expect(settings.values.get('homeSectionsV2')).toBeNull();
   });
 
   it('refuses a move that cannot happen, without reporting it', () => {
     const { result } = renderHook(() => useHomeSectionControls());
-    let moved: boolean | undefined;
-    act(() => {
-      moved = result.current.onMove('beta', 1);
-    });
-    expect(moved).toBe(false);
+    expect([result.current.onMove('session', 1), result.current.onMove('projectBeta', -1)]).toEqual([false, false]);
     expect(analytics.trackSettingChanged).not.toHaveBeenCalled();
-    act(() => {
-      moved = result.current.onMove('board', 1);
-    });
-    expect(moved).toBe(true);
-    expect(homeSectionsStore.getLayout().order).toEqual([
-      'week',
-      'session',
-      'climbingNow',
-      'projects',
-      'climbLater',
-      'newBenchmarks',
-      'playlists',
-      'beta',
-      'board',
-      'feed',
-    ]);
   });
 
   it('offers the logbook card first, fixed in place, only while the import flag is on', () => {
@@ -293,7 +286,7 @@ describe('HomeCustomizeSheet', () => {
     expect(result.current.rows.slice(0, 3).map((row) => [row.id, row.movable])).toEqual([
       ['logbookImport', false],
       ['yearRecap', false],
-      ['week', true],
+      ['rings', true],
     ]);
     expect(result.current.onMove('yearRecap', -1)).toBe(false);
     act(() => result.current.onVisibleChange('yearRecap', false));

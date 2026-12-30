@@ -6,11 +6,13 @@ import type { SignedInAccount } from '../../../offline/offline-sync-adapter';
 const app = vi.hoisted(() => ({
   auth: { isAuthenticated: false, isLoading: true },
   flag: undefined as boolean | undefined,
+  uploadFlag: undefined as boolean | undefined,
   isFresh: false,
   overrides: { loaded: true, overrides: {} as Record<string, boolean | string> },
   isOn: true,
 }));
 const flagStore = vi.hoisted(() => ({ keepAnswer: vi.fn(), keepOverride: vi.fn() }));
+const uploadFlagStore = vi.hoisted(() => ({ keepAnswer: vi.fn(), keepOverride: vi.fn() }));
 const setOwner = vi.hoisted(() => vi.fn());
 const readTaskOwner = vi.hoisted(() => vi.fn<() => Promise<SignedInAccount>>());
 const credentials = vi.hoisted(() => new Set<(generation: number) => void>());
@@ -34,24 +36,29 @@ vi.mock('../../auth-store', () => ({
   },
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => app.flag,
+  useFeatureFlag: (key: string) => (key === 'native-video-upload' ? app.uploadFlag : app.flag),
   useFeatureFlagsFresh: () => app.isFresh,
 }));
 vi.mock('../../feature-flag-overrides', () => ({ useFeatureFlagOverrides: () => app.overrides }));
 vi.mock('../long-tasks-flag', () => ({ isLongTasksOn: () => app.isOn, longTasksFlag: flagStore }));
+vi.mock('../../video-post/native-upload-flag', () => ({ nativeUploadFlag: uploadFlagStore }));
 vi.mock('../registry', () => ({ longTasks: { setOwner } }));
 // The success tap has its own test in task-surfaces.
 vi.mock('../use-task-completion-haptic', () => ({ useTaskCompletionHaptic: () => {} }));
+const watcher = vi.hoisted(() => ({ leave: vi.fn(), watch: vi.fn() }));
+vi.mock('../count-ended-tasks', () => ({ countEndedTasks: watcher.watch }));
 
 import { LongTasksRuntime } from '../LongTasksRuntime';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  watcher.watch.mockReturnValue(watcher.leave);
   readTaskOwner.mockReset();
   credentials.clear();
   Object.assign(app, {
     auth: { isAuthenticated: false, isLoading: true },
     flag: undefined,
+    uploadFlag: undefined,
     isFresh: false,
     overrides: { loaded: true, overrides: {} },
     isOn: true,
@@ -151,4 +158,21 @@ it("keeps the tester's switch as theirs, not as what PostHog said", () => {
   app.overrides = { loaded: true, overrides: {} };
   rerender(<LongTasksRuntime />);
   expect(flagStore.keepOverride).toHaveBeenLastCalledWith(null);
+});
+
+it('counts how tasks end for as long as it is mounted', () => {
+  const { rerender, unmount } = render(<LongTasksRuntime />);
+  rerender(<LongTasksRuntime />);
+  expect(watcher.watch).toHaveBeenCalledTimes(1);
+  unmount();
+  expect(watcher.leave).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the native uploader's answer apart from its own", () => {
+  Object.assign(app, { flag: false, uploadFlag: true, isFresh: true });
+  app.overrides = { loaded: true, overrides: { 'long-tasks': true } };
+  render(<LongTasksRuntime />);
+  expect(uploadFlagStore.keepAnswer.mock.calls).toEqual([[true]]);
+  expect(uploadFlagStore.keepOverride.mock.calls).toEqual([[null]]);
+  expect(flagStore.keepAnswer).not.toHaveBeenCalled();
 });

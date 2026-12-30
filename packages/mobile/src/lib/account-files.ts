@@ -2,6 +2,7 @@ import { isSignedInAs } from './is-signed-in-as';
 import { clearStoredSprayPhotos } from './spray/spray-photo-store';
 import { clearComparisons } from './video-compare/comparison-store';
 import { clearVideoPosts } from './video-post/clear-video-posts';
+import { stopNativeUploads } from './video-post/native-uploads';
 
 /** For a sign-out, before the account can no longer ask the server to delete anything. */
 export { takeBackVideoPosts } from './video-post/posts-at-work';
@@ -27,6 +28,8 @@ export function clearAccountFiles({
   signedIn = null,
 }: { keepVideos?: boolean; signedIn?: string | null } = {}): void {
   clearStoredSprayPhotos();
+  // Also when the videos stay: nothing goes up for an account that left, and the links it had are deleted.
+  stopNativeUploads(signedIn);
   if (!keepVideos) {
     clearVideos(signedIn);
   }
@@ -39,6 +42,7 @@ export function clearAccountFiles({
  */
 export async function clearVideosOfOthers(signedIn: string): Promise<void> {
   if (await isSignedInAs(signedIn)) {
+    stopNativeUploads(signedIn);
     clearVideos(signedIn);
   }
 }

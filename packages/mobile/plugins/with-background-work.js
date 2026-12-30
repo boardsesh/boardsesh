@@ -71,8 +71,10 @@ function setInfoPlist(infoPlist, gpu, inference = false) {
 
 // Android 14's user-initiated job: the service that the system binds, and the normal (install-time, no prompt)
 // permission to schedule it. The permission is here and not in app.config.ts's android.permissions so the whole of
-// it is in one place. Android 13 and older ignore both: the module never schedules there.
+// it is in one place. Android 13 and older ignore the permission, and the module never schedules this job there.
 const JOB_SERVICE = 'com.boardsesh.backgroundwork.WorkJobService';
+// Sends the parts of a video with the app closed. Android 13 and older run it as an ordinary job.
+const UPLOAD_JOB_SERVICE = 'com.boardsesh.backgroundwork.upload.UploadJobService';
 // Hears a tap on the button of the job's notification.
 const ACTION_RECEIVER = 'com.boardsesh.backgroundwork.WorkActionReceiver';
 const JOB_PERMISSION = 'android.permission.RUN_USER_INITIATED_JOBS';
@@ -93,8 +95,8 @@ const FOREGROUND_SERVICE_PERMISSIONS = [
 ];
 
 /**
- * Adds the job service, the receiver for its notification's button and the permission to the generated AndroidManifest.xml. Keyed on the names, so a second
- * prebuild changes nothing.
+ * Adds the job services, the receiver for the notification's button and the permission to the generated
+ * AndroidManifest.xml. Keyed on the names, so a second prebuild changes nothing.
  *
  * @param {import('@expo/config-plugins').AndroidConfig.Manifest.AndroidManifest} androidManifest
  */
@@ -102,11 +104,13 @@ function addWorkJob(androidManifest) {
   AndroidConfig.Permissions.ensurePermission(androidManifest, JOB_PERMISSION);
   const application = AndroidConfig.Manifest.getMainApplicationOrThrow(androidManifest);
   application.service = application.service ?? [];
-  if (!application.service.some((entry) => entry?.$?.['android:name'] === JOB_SERVICE)) {
-    // BIND_JOB_SERVICE: without it the system ignores the service. Not exported: only the system starts it.
-    application.service.push({
-      $: { 'android:name': JOB_SERVICE, 'android:permission': BIND_JOB_SERVICE, 'android:exported': 'false' },
-    });
+  for (const name of [JOB_SERVICE, UPLOAD_JOB_SERVICE]) {
+    if (!application.service.some((entry) => entry?.$?.['android:name'] === name)) {
+      // BIND_JOB_SERVICE: without it the system ignores the service. Not exported: only the system starts it.
+      application.service.push({
+        $: { 'android:name': name, 'android:permission': BIND_JOB_SERVICE, 'android:exported': 'false' },
+      });
+    }
   }
   application.receiver = application.receiver ?? [];
   if (!application.receiver.some((entry) => entry?.$?.['android:name'] === ACTION_RECEIVER)) {
@@ -171,6 +175,7 @@ module.exports.INFERENCE_INFO_KEY = INFERENCE_INFO_KEY;
 module.exports.setInferenceEntitlement = setInferenceEntitlement;
 module.exports.setInfoPlist = setInfoPlist;
 module.exports.JOB_SERVICE = JOB_SERVICE;
+module.exports.UPLOAD_JOB_SERVICE = UPLOAD_JOB_SERVICE;
 module.exports.ACTION_RECEIVER = ACTION_RECEIVER;
 module.exports.JOB_PERMISSION = JOB_PERMISSION;
 module.exports.addWorkJob = addWorkJob;

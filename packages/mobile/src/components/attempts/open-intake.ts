@@ -1,21 +1,19 @@
-import { Platform } from 'react-native';
 import { videoImportPicked, type VideoImportAccess } from '@boardsesh/analytics';
 import { videoIntake, type VideoIntake } from '../../../modules/video-intake/src';
 import { videoLibrary } from '../../../modules/video-intake/src/library';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { linkPicked, mostCopies, type LinkAnswer, type LinkQuestion } from '../../lib/attempts/link-picked';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { discardCachedVideo } from '../../lib/attempts/discard-cached-video';
+import { copiesOf } from '../../lib/attempts/picked-copies';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { pickVideos } from '../video-compare/pick-videos';
-import { discardCachedVideo } from './attempt-import';
 import type { ImportWay } from './import-way';
 import { pickJob } from './pick-job';
 
 /** A link takes no room, so a whole trip can come in at once. */
 const mostLinks = 300;
-/** An iPhone reports about this much before anything has moved. */
-const notMoving = 0.02;
 
 /** The picker closed with something in hand. */
 function countPicked(count: number, access: VideoImportAccess) {
@@ -25,11 +23,8 @@ function countPicked(count: number, access: VideoImportAccess) {
 }
 
 /** The picker of an app without the newer one. It copies the whole batch before it answers. */
-export async function openBatch(
-  wanted: () => boolean,
-  limit: 10 | typeof mostCopies = mostCopies,
-): Promise<Intake | null> {
-  const picked = await pickVideos(limit, { isWanted: wanted });
+async function openBatch(wanted: () => boolean): Promise<Intake | null> {
+  const picked = await pickVideos(mostCopies, { isWanted: wanted });
   countPicked(picked.length, 'copied');
   const waiting = new Set(picked.map(({ uri }) => uri));
   const discard = (uri: string) => {
@@ -58,7 +53,6 @@ type Opening = {
   onPicked?: (count: number) => void;
   /** What to do with videos that can't be linked. */
   ask: (question: LinkQuestion) => Promise<LinkAnswer>;
-  limit?: 10;
   /** Takes what was chosen before Android ended the app behind its picker. */
   recovers?: boolean;
 };
@@ -67,7 +61,7 @@ type Opening = {
 async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Intake | null> {
   const { archive, way, wanted, ask, onPicked, isHere = () => true, recovers = true } = opening;
   const isLinking = way.kind === 'link' && videoLibrary !== null;
-  const { limit = isLinking ? mostLinks : mostCopies } = opening;
+  const limit = isLinking ? mostLinks : mostCopies;
   // First, so the clean-up after launch leaves the new files alone.
   markVideosPicked();
   // The archive's key, so a pick that outlived the app never reaches another login. One that nobody takes back gets
@@ -106,31 +100,18 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
     isRecovered,
     ...(linking ? { linked: { landed: linking.landed, repeats: linking.repeats } } : {}),
     ...(reason ? { copyReason: reason } : {}),
-    items: items.map(({ index, bytes, takenMs, durationMs }) => ({
+    items: items.map(({ index, bytes, takenMs, durationMs, assetId }) => ({
       bytes,
       takenMs,
       durationMs,
+      assetId,
       cause: causes.get(index),
     })),
-    // Android copies through one provider, where a second copy only slows the first one down.
-    parallel: Platform.OS === 'ios' ? 2 : 1,
-    load: (index) => native.load(job, items[index].index),
-    // An iPhone says itself when a video doesn't come. Android's providers can stay silent for ever.
-    ...(Platform.OS === 'android'
-      ? { cancel: (index: number) => void native.cancel(job, items[index].index).catch(() => {}) }
-      : {}),
-    onProgress: (listener) => {
-      const places = new Map(items.map(({ index }, place) => [index, place]));
-      const listening = native.addProgressListener(({ job: from, index, fraction, bytes }) => {
-        const place = places.get(index);
-        if (from === job && place !== undefined) {
-          listener({ index: place, fraction: fraction !== null && fraction < notMoving ? null : fraction, bytes });
-        }
-      });
-      return () => listening.remove();
-    },
-    discard: discardCachedVideo,
-    release,
+    ...copiesOf(
+      native,
+      job,
+      items.map(({ index }) => index),
+    ),
   };
 }
 
@@ -152,12 +133,12 @@ async function openChosen({ links }: Opening['archive'], videos: Extract<ImportW
 export { hadNoPicker, hadNoRoom } from './pick-job';
 
 export function openIntake(opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, onPicked, isHere = () => true, limit } = opening;
+  const { archive, way, wanted, onPicked, isHere = () => true } = opening;
   if (way.kind === 'chosen') {
     onPicked?.(way.videos.length);
     // Only a climber who shares some of their videos is handed them without the picker.
     countPicked(way.videos.length, 'limited');
     return openChosen(archive, way.videos);
   }
-  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);
+  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere());
 }

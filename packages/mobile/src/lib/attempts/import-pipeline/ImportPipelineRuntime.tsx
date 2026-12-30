@@ -5,7 +5,6 @@ import { GET_USER_ASCENTS_FEED_WITH_SESSIONS } from '@boardsesh/graphql/operatio
 import { usePendingLogbookDeletes } from '../../../providers/logbook-delete-provider';
 import { useSessionArtworkRequest } from '../../graphql/hooks/use-session-artwork-request';
 import { useActiveBoard } from '../../graphql/use-active-board';
-import { useKeepLaunchFlag } from '../../long-tasks/use-keep-launch-flag';
 import type { NamedLog } from '../log-names';
 import type { LogFeedPage } from '../match-inputs';
 import { isBoundWall } from '../match-wall';
@@ -13,7 +12,7 @@ import { readSessionLogNames } from '../session-log-names';
 import { useArchive, type Archive } from '../use-archive';
 import { sessionLogNamesKey } from '../use-log-names';
 import { pushBridge } from './bridge';
-import { importWizardFlag, isImportWizardOn } from './flag';
+import { countImportEnds } from './count-ends';
 import { importPipeline } from './pipeline';
 import { useKeepImporting } from './use-keep-importing';
 
@@ -56,6 +55,7 @@ function ConnectPipeline({ archive }: { archive: Archive }) {
       wall: client && board && boardId != null ? { client, boardId, board } : null,
     });
   }, [archive, board, boardId, client, deletedTicks, queryClient]);
+  useEffect(() => countImportEnds(importPipeline), []);
   useEffect(() => {
     void importPipeline.resume();
     return () => pushBridge(null);
@@ -63,9 +63,7 @@ function ConnectPipeline({ archive }: { archive: Archive }) {
   return null;
 }
 
-/** With the flag off it only keeps the flag's answer for the next launch. */
 export function ImportPipelineRuntime() {
-  useKeepLaunchFlag('video-import-wizard', importWizardFlag);
   const archive = useArchive();
-  return archive && isImportWizardOn() ? <ConnectPipeline archive={archive} /> : null;
+  return archive ? <ConnectPipeline archive={archive} /> : null;
 }

@@ -29,6 +29,7 @@ import {
 } from '../../../db/queries/climbs/index';
 import { invalidBoardNameError, isValidBoardName } from '../../../db/queries/util/table-select';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
+import { refuseUnverifiedPersonalFilters } from '../shared/unverified-personal-filters';
 import { isSprayBoardType, sprayLayoutIsReadable, sprayLayoutIsReadableWithCapability } from './spray-read-access';
 import { findMoonBoardDuplicateMatches } from './moonboard-duplicates';
 import { parseFramesToHoldEntries, type NormalizedHold } from './climb-similarity';
@@ -439,22 +440,20 @@ export const climbQueries = {
     // and the Redis cache key read this one object, so gating it here gates all
     // of them.
     const searchParams: ClimbSearchParams = gateCrossAngleStats(params.board_name, mapSearchInputToParams(parsedInput));
+    // A spray wall's shared drafts are filtered by the wall, not by the climber.
+    const wallDrafts = parsedInput.boardName === 'spray' && parsedInput.draftScope === 'WALL';
+    refuseUnverifiedPersonalFilters(ctx, { ...parsedInput, onlyDrafts: parsedInput.onlyDrafts && !wallDrafts });
     if (parsedInput.onlyFollowedAuthors) {
       requireAuthenticated(ctx);
     }
 
     if (DEBUG) {
-      logger.info(
-        '[searchClimbs] onlyDrafts:',
-        parsedInput.onlyDrafts,
-        'userId:',
-        ctx.isAuthenticated ? ctx.userId : 'not authenticated',
-      );
+      const viewer = ctx.isAuthenticated ? ctx.userId : 'not authenticated';
+      logger.info('[searchClimbs] onlyDrafts:', parsedInput.onlyDrafts, 'userId:', viewer);
     }
 
     // Drafts and liked climbs require authentication — return empty results if
     // not signed in. A signed-out "liked" list is empty, never the full catalogue.
-    const wallDrafts = parsedInput.boardName === 'spray' && parsedInput.draftScope === 'WALL';
     if (((parsedInput.onlyDrafts && !wallDrafts) || parsedInput.onlyFavorited) && !ctx.isAuthenticated) {
       return {
         params,

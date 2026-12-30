@@ -1,6 +1,7 @@
 // The queue as plain data: what can happen to a post, which one may go up now, and what the climber
 // is told about it. Nothing here touches the phone, the network or the clock.
 
+import type { NativeSide } from './native-upload';
 import {
   ASK_OVER_BYTES,
   canTryAgain,
@@ -27,6 +28,8 @@ export type PostEvent =
   | { type: 'parts-missing'; id: string; landed: number }
   | { type: 'live'; id: string }
   | { type: 'failed'; id: string; reason: PostFailure }
+  /** Its attempt knows of it now. */
+  | { type: 'linked'; id: string }
   | { type: 'chose-data'; id: string; mobileData: MobileData }
   /** `newId` is used when the server is done with the old one. */
   | { type: 'try-again'; id: string; newId: string }
@@ -72,6 +75,8 @@ function step(post: VideoPost, event: PostEvent): VideoPost | null {
       return kind === 'live' || kind === 'failed'
         ? post
         : { ...post, stage: { kind: 'failed', reason: event.reason }, handedOver: false };
+    case 'linked':
+      return post.attempt ? { ...post, attempt: undefined } : post;
     case 'chose-data':
       return post.mobileData === event.mobileData ? post : { ...post, mobileData: event.mobileData };
     case 'try-again':
@@ -163,9 +168,27 @@ export function wakePosts(posts: Posts, isWhole: (post: VideoPost) => boolean): 
 /** What keeps a post from going up now. */
 export type Hold = 'signal' | 'mobile-data-question' | 'wifi' | 'away';
 
-/** Whether iOS may finish this one alone. It would do that over mobile data too, so not after "Wait for Wi-Fi". */
-export const goesOnAlone = ({ mobileData }: VideoPost, systemCarriesOn: boolean) =>
-  systemCarriesOn && mobileData !== 'wait';
+/**
+ * Whether the phone may finish this one without the app. The native uploader waits for Wi-Fi by itself. What JavaScript
+ * hands to iOS goes over mobile data too, so not after "Wait for Wi-Fi".
+ */
+export const goesOnAlone = ({ mobileData, isSentNatively }: VideoPost, systemCarriesOn: boolean) =>
+  isSentNatively || (systemCarriesOn && mobileData !== 'wait');
+
+/**
+ * What keeps a post from starting. The native uploader keeps to the network it is given, also with the app closed. So
+ * one that may only use Wi-Fi goes there at once and waits there (`networkFor`), and only the signal holds it up.
+ */
+const holdToStart = (post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): Hold | null => {
+  if (!post.isSentNatively) {
+    return holdOn(post, phone, systemCarriesOn);
+  }
+  return phone.online ? null : 'signal';
+};
+
+/** What an upload under way was started with. When this changes, it has to start again. */
+export const wayUp = (post: VideoPost, systemCarriesOn: boolean) =>
+  post.isSentNatively ? `native, ${post.mobileData}` : goesOnAlone(post, systemCarriesOn);
 
 /**
  * The app runs, on screen or kept running by the system in the background. Either way it can send the parts itself
@@ -193,8 +216,8 @@ export function holdOn(post: VideoPost, phone: PhoneState, systemCarriesOn: bool
  * wait there for Wi-Fi or for the climber's answer waits now too. The parts iOS has already go on.
  */
 export function holdForNextPart(post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): Hold | null {
-  const hold = holdOn(post, phone, systemCarriesOn);
-  if (hold !== 'signal') {
+  const hold = holdToStart(post, phone, systemCarriesOn);
+  if (hold !== 'signal' || post.isSentNatively) {
     return hold;
   }
   const onMobileData = holdOn(post, { ...phone, online: true, metered: true }, systemCarriesOn);
@@ -208,12 +231,14 @@ export function holdForNextPart(post: VideoPost, phone: PhoneState, systemCarrie
  * nobody looking at it either, so that is `front` and not `isRunningNow`.
  */
 export function mustStop(post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): boolean {
-  const hold = holdOn(post, phone, systemCarriesOn);
+  const hold = holdToStart(post, phone, systemCarriesOn);
   if (hold === null || !goesOnAlone(post, systemCarriesOn)) {
     return hold !== null;
   }
   return hold !== 'signal' && phone.front;
 }
+
+const NOBODY: NativeSide = new Map();
 
 /** The server takes one video per climb, and still has the one that the climber took back. */
 const isBehindDelete = ({ climb }: VideoPost, posts: Posts) =>
@@ -225,11 +250,18 @@ const isBehindDelete = ({ climb }: VideoPost, posts: Posts) =>
 /**
  * The post that may upload now: the first one, so videos appear on a climb in the order they were
  * posted. One that waits for an answer or for Wi-Fi lets the next one pass: that wait can take days.
- * So does one whose climb still has to lose another video first.
+ * So does one whose climb still has to lose another video first, and one that the native side has already.
  */
-export function nextUp(posts: Posts, phone: PhoneState, systemCarriesOn: boolean): VideoPost | null {
-  for (const post of posts.filter((each) => isMoving(each) && !isBehindDelete(each, posts))) {
-    const hold = holdOn(post, phone, systemCarriesOn);
+export function nextUp(
+  posts: Posts,
+  phone: PhoneState,
+  systemCarriesOn: boolean,
+  withNative: NativeSide = NOBODY,
+): VideoPost | null {
+  for (const post of posts.filter(
+    (each) => isMoving(each) && !withNative.has(each.id) && !isBehindDelete(each, posts),
+  )) {
+    const hold = holdToStart(post, phone, systemCarriesOn);
     if (hold !== 'wifi' && hold !== 'mobile-data-question') {
       return hold === null && post.stage.kind === 'uploading' ? post : null;
     }
@@ -268,6 +300,8 @@ export type PostSituation = {
   phone: PhoneState;
   systemCarriesOn: boolean;
   sending: Sending;
+  /** Handed over to the native uploader, which sends them next to each other. */
+  withNative: NativeSide;
   /** Posts whose last tries broke off, waiting for the next. */
   waitingToRetry: ReadonlySet<string>;
   pausedWhileAway: ReadonlySet<string>;
@@ -275,7 +309,8 @@ export type PostSituation = {
 
 /** Null for a post the climber took back: to them it is already gone. */
 export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation): PostStatus | null {
-  const { phone, systemCarriesOn, sending } = situation;
+  const { phone, systemCarriesOn, sending, withNative } = situation;
+  const native = withNative.get(post.id);
   switch (post.stage.kind) {
     case 'stopping':
       return null;
@@ -302,8 +337,11 @@ export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation
     case null:
       break;
   }
-  if (sending.id !== post.id) {
-    if (sending.id !== null || nextUp(posts, phone, systemCarriesOn)?.id !== post.id) {
+  if (native?.waitsFor) {
+    return { kind: native.waitsFor === 'wifi' ? 'waiting-for-wifi' : 'queued' };
+  }
+  if (!native && sending.id !== post.id) {
+    if (sending.id !== null || nextUp(posts, phone, systemCarriesOn, withNative)?.id !== post.id) {
       return { kind: 'queued' };
     }
     if (situation.waitingToRetry.has(post.id)) {
@@ -313,7 +351,22 @@ export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation
   return {
     kind: 'uploading',
     // Kept running, the app sends it itself in the background.
-    safeToLeave: sending.id === post.id && (sending.allHandedOver || phone.keptRunning),
+    safeToLeave: native
+      ? native.goesOnAlone || phone.keptRunning
+      : sending.id === post.id && (sending.allHandedOver || phone.keptRunning),
     pausedWhileAway: situation.pausedWhileAway.has(post.id),
   };
+}
+
+/**
+ * Goes up without the app: the native side has it and may go on alone, or the server has all of it. Not when Stop was
+ * pressed or the job is gone, and not before it is handed over.
+ */
+export const goesUpWithoutApp = ({ id, isSentNatively, stage }: VideoPost, withNative: NativeSide): boolean =>
+  isSentNatively && (stage.kind === 'processing' || withNative.get(id)?.goesOnAlone === true);
+
+/** Everything on its way does. */
+export function allGoOnAlone(posts: Posts, { withNative }: Pick<PostSituation, 'withNative'>): boolean {
+  const onTheirWay = posts.filter((post) => isMoving(post) || post.stage.kind === 'processing');
+  return onTheirWay.length > 0 && onTheirWay.every((post) => goesUpWithoutApp(post, withNative));
 }

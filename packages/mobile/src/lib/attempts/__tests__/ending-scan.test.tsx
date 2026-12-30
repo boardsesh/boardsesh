@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import type { Archive } from '../use-archive';
-import { reviewEnding, useEndingScan } from '../use-ending-scan';
+import { reviewEnding } from '../review-groups';
+import { renderScan, reviewOf } from './scan-driver';
 
 const { native, phone } = vi.hoisted(() => ({
   native: {
@@ -47,7 +48,6 @@ beforeEach(() => {
   current.mockReturnValue(true);
   native.reviewEnding.mockReset();
 });
-afterEach(cleanup);
 
 describe('private ending scans', () => {
   const manual = { priority: 'check', needsConfirmation: true };
@@ -88,8 +88,8 @@ describe('private ending scans', () => {
       ['send', { source: 'log', outcome: 'send' } as const],
       ['try', { source: 'log', outcome: 'try' } as const],
     ]);
-    const { result, rerender } = renderHook(
-      (linked: boolean) => useEndingScan(archive, clips, true, linked ? logs : undefined),
+    const { result, rerender } = renderScan(
+      (linked: boolean) => reviewOf(archive, clips, true, linked ? logs : undefined),
       { initialProps: true },
     );
     expect(result.current?.defaults).toEqual(logs);
@@ -118,7 +118,7 @@ describe('private ending scans', () => {
       native.reviewEnding
         .mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 })
         .mockResolvedValueOnce({ reviewOnlyStartMs: 10_125 });
-      const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+      const { result } = renderScan(() => reviewOf(archive, clips, true, logs));
       expect(result.current?.defaults).toEqual(logs);
       await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 0, interrupted: true, likely: [], trims: undefined });
@@ -147,7 +147,7 @@ describe('private ending scans', () => {
         .mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 })
         .mockResolvedValueOnce({ anchorMs: 7_000, rank: 0.65, unavailable: 1 })
         .mockResolvedValueOnce({ unavailable: 1 });
-      const { result } = renderHook(() => useEndingScan(owner, clips, true, logs));
+      const { result } = renderScan(() => reviewOf(owner, clips, true, logs));
       for (let pass = 0; pass < 3; pass++) {
         await act(async () => result.current?.start());
         expect(result.current).toMatchObject({ interrupted: true, checked: 0 });
@@ -210,7 +210,7 @@ describe('private ending scans', () => {
       .mockResolvedValueOnce({ ...suggestion, unavailable: 1 })
       .mockResolvedValue(suggestion);
     const clips = [clip('a'), clip('b')];
-    const { result, rerender } = renderHook(({ owner, list }) => useEndingScan(owner, list, true), {
+    const { result, rerender } = renderScan(({ owner, list }) => reviewOf(owner, list, true), {
       initialProps: { owner: archive, list: clips },
     });
     await act(async () => result.current?.start());
@@ -255,9 +255,9 @@ describe('private ending scans', () => {
     expect(reviewEnding({ ...reading, rank: Number.NaN }, 20000)?.priority).toBe('replay');
     native.reviewEnding.mockResolvedValue({ ...reading, rank: 0.5 });
     const list = [clip('unlinked'), clip('send'), clip('try'), clip('chosen', 'try')];
-    const { result, rerender } = renderHook(
+    const { result, rerender } = renderScan(
       (hasLogs: boolean) =>
-        useEndingScan(
+        reviewOf(
           archive,
           list,
           true,
@@ -295,7 +295,7 @@ describe('private ending scans', () => {
       .mockRejectedValueOnce(new Error('unreadable'))
       .mockResolvedValueOnce({ anchorMs: 7_000, rank: 0.8 })
       .mockResolvedValueOnce({ anchorMs: 13_000 });
-    const { result, rerender } = renderHook(({ clips }) => useEndingScan(archive, clips, true), {
+    const { result, rerender } = renderScan(({ clips }) => reviewOf(archive, clips, true), {
       initialProps: { clips: list },
     });
     expect(native.reserveEnding).not.toHaveBeenCalled();
@@ -316,7 +316,7 @@ describe('private ending scans', () => {
       .mockResolvedValueOnce({ unavailable: 1 })
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.6 });
-    const { result } = renderHook(() => useEndingScan(archive, list, true));
+    const { result } = renderScan(() => reviewOf(archive, list, true));
     await act(async () => {
       await result.current?.start();
     });
@@ -331,7 +331,7 @@ describe('private ending scans', () => {
 
   it('clears the retry prompt when the failed clip is answered manually', async () => {
     native.reviewEnding.mockResolvedValueOnce({ unavailable: 1 });
-    const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+    const { result, rerender } = renderScan((list: ReviewClip[]) => reviewOf(archive, list, true), {
       initialProps: [clip('a'), clip('b')],
     });
     await act(async () => {
@@ -345,9 +345,9 @@ describe('private ending scans', () => {
   it('keeps the replay but removes conflicting sends from both the header and row', async () => {
     native.reviewEnding.mockResolvedValueOnce({ anchorMs: 7000, rank: 0.96 });
     const list = [clip('a')];
-    const { result, rerender } = renderHook(
+    const { result, rerender } = renderScan(
       (hasLog: boolean) =>
-        useEndingScan(archive, list, true, hasLog ? new Map([['a', { source: 'log', outcome: 'try' }]]) : undefined),
+        reviewOf(archive, list, true, hasLog ? new Map([['a', { source: 'log', outcome: 'try' }]]) : undefined),
       { initialProps: false },
     );
     await act(async () => {
@@ -365,7 +365,7 @@ describe('private ending scans', () => {
     native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1 });
     const clips = [clip('a'), clip('b'), clip('c')];
     const logs = new Map(clips.map(({ id }) => [id, { source: 'log', outcome: 'send' } as const]));
-    const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+    const { result } = renderScan(() => reviewOf(archive, clips, true, logs));
     expect(result.current?.defaults).toEqual(logs);
     await act(async () => result.current?.start());
     expect(result.current?.uncertain).toEqual(clips[0]);
@@ -384,7 +384,7 @@ describe('private ending scans', () => {
     const clips = [clip('a')];
     const logs = new Map([['a', { source: 'log', outcome } as const]]);
     const kept = outcome === 'send' ? logs : new Map();
-    const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+    const { result } = renderScan(() => reviewOf(archive, clips, true, logs));
     for (let attempt = 0; attempt < 2; attempt++) {
       await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 0, interrupted: true });
@@ -401,11 +401,11 @@ describe('private ending scans', () => {
     const first = Promise.withResolvers<{ anchorMs: number }>();
     const last = Promise.withResolvers<{ anchorMs: number }>();
     native.reviewEnding.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
-    const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+    const { result, rerender } = renderScan((list: ReviewClip[]) => reviewOf(archive, list, true), {
       initialProps: [clip('a'), clip('b'), clip('c')],
     });
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     rerender([clip('a'), clip('b', 'try'), clip('c')]);
@@ -426,11 +426,11 @@ describe('private ending scans', () => {
     const list = [clip('a'), clip('b')];
     const reading = Promise.withResolvers<{ anchorMs: number; rank: number }>();
     native.reviewEnding.mockReturnValueOnce(reading.promise);
-    const { result, rerender, unmount } = renderHook(({ enabled, owner }) => useEndingScan(owner, list, enabled), {
+    const { result, rerender, unmount } = renderScan(({ enabled, owner }) => reviewOf(owner, list, enabled), {
       initialProps: { enabled: true, owner: archive },
     });
     let job: Promise<void> | undefined;
-    act(() => {
+    await act(async () => {
       job = result.current?.start();
     });
     expect(native.reviewEnding).toHaveBeenCalledTimes(1);
@@ -464,7 +464,7 @@ describe('private ending scans', () => {
 it('leaves videos in their own photos out, and has nothing to offer when there is no other', async () => {
   native.reviewEnding.mockResolvedValue({ anchorMs: 5000, rank: 0.9 });
   const linked: ReviewClip = { ...clip('linked'), link: 'here' };
-  const { result, rerender } = renderHook(({ clips }) => useEndingScan(archive, clips, true), {
+  const { result, rerender } = renderScan(({ clips }) => reviewOf(archive, clips, true), {
     initialProps: { clips: [linked, clip('ours')] },
   });
   expect(result.current).toMatchObject({ checked: 0, total: 1 });
@@ -481,7 +481,7 @@ it('stops when the last scannable video is answered while a Photos link remains'
   native.reviewEnding
     .mockResolvedValueOnce({ anchorMs: 10_000, rank: 0.94, trimStartMs: 1000, trimEndMs: 13_000 })
     .mockReturnValueOnce(last.promise);
-  const { result, rerender } = renderHook((clips: ReviewClip[]) => useEndingScan(archive, clips, true), {
+  const { result, rerender } = renderScan((clips: ReviewClip[]) => reviewOf(archive, clips, true), {
     initialProps: [clip('a'), clip('b'), linked],
   });
   let job: Promise<void> | undefined;

@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Sei su",
+        "climb": "Arrampica",
+        "keepClimbing": "Continua ad arrampicare",
+        "startWithCrew": "Inizia una session con la tua crew",
+        "withClimber": "con {{name}}",
+        "switchHint": "Apre i tuoi pannelli per cambiare",
+        "findTitle": "Trova il tuo pannello",
+        "findBody": "Scegli il pannello su cui arrampichi per vedere blocchi, beta e la tua crew."
+      },
       "betaOpenError": "Impossibile aprire quel video della beta.",
       "betaCardLabel": "Apri video della beta",
       "feedTitle": "Dalla tua crew",
@@ -41,8 +51,6 @@
           "openRecord": "Apri {{climb}}"
         },
         "session": {
-          "startTitle": "Inizia una session",
-          "startBody": "Scegli un allenamento o scala e basta",
           "running": "Session in corso",
           "open": "Apri session",
           "lastWorkoutToday": "Ultimo allenamento · Oggi",
@@ -57,6 +65,14 @@
           "tries_other": "{{count}} tentativi",
           "seeAll": "Vedi tutti",
           "unknownClimb": "Blocco sconosciuto"
+        },
+        "projectBeta": {
+          "title": "Nuova beta per i tuoi progetti",
+          "triesOver": "{{tries}} in {{sessions}}",
+          "newVideos_one": "{{count}} nuovo video",
+          "newVideos_other": "{{count}} nuovi video",
+          "watch": "Guarda",
+          "watchClimb": "Guarda la nuova beta di {{climb}}"
         },
         "climbLater": {
           "seeAll": "Vedi tutti",
@@ -94,7 +110,11 @@
         },
         "beta": {
           "title": "Beta fresche",
-          "titleBoard": "Beta fresche su questo pannello",
+          "titleNamed": "Beta fresche sul tuo {{board}}",
+          "likes_one": "{{count}} mi piace",
+          "likes_other": "{{count}} mi piace",
+          "replies_one": "{{count}} risposta",
+          "replies_other": "{{count}} risposte",
           "empty": "Ancora nessun video della beta",
           "error": "Impossibile caricare i video della beta.",
           "offline": "Nessun segnale. Le beta fresche tornano quando sei di nuovo online.",
@@ -106,7 +126,7 @@
       }
     },
     "liveSessions": {
-      "title": "In arrampicata ora",
+      "title": "La tua crew ora",
       "liveCount_one": "{{count}} in diretta",
       "liveCount_other": "{{count}} in diretta",
       "live": "In diretta",

@@ -134,7 +134,8 @@ They are in `packages/mobile/src/lib/long-tasks/adapters/`. `LongTaskAdapters` c
 | ------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `video-post`  | `video-post/posting-now.ts` (the run) and `video-posts.ts` (its videos)  | `video-post:<id of the first video of the run>`          |
 | `ending-scan` | `attempts/ending-scan-engine.ts`                                         | `ending-scan:<id of the run>`; Try again keeps that id   |
-| `video-import` | `attempts/import-job.ts`                                                | `video-import:<start>-<count>`; Try again keeps that id  |
+| `video-import` | `attempts/import-job.ts`, one that no run started                       | `video-import:<start>-<count>`; Try again keeps that id  |
+| `video-import` | `attempts/import-pipeline/`, one whole run                              | `video-import:<id of the run>`; also after a restart     |
 | `cloud-download` | `attempts/cloud-queue.ts`, one run of the queue                       | `cloud-download:<start>-<count>`; Try again keeps that id |
 | `board-download` | `offline/download-lifecycle.ts` (which downloads there are) and `sync/download-activity-store.ts` (how far each is) | `board-download:<board type>:<layout>:<size>` |
 
@@ -156,23 +157,26 @@ is taken over with its id, also when its first video is gone. One that went up l
 
 The failed ones gone, in either place, takes a failed row away. A video that waits for a yes to the rules has no Try again:
 it goes on by itself after that yes. The task keeps going only while posting is on the system's card, or asked for it a
-moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open.
+moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open. With the native uploader it
+also keeps going, as `system-transfer` and without a card, once every video on its way is with it and goes on alone, or has all of its
+parts on the server (`allGoOnAlone`). After Stop in Android's task manager, or when the phone gave no job, it says it needs the app.
 
-**`ending-scan`** is one row per check. What it found is in memory only, so no row is saved
+**`ending-scan`** is one row per check. What it found is kept with the videos on the phone, and a
+new check after a restart only reads the ones that are left. The run itself is in memory only, so no row is saved
 (`MEMORY_ONLY_KINDS` in `saved-tasks.ts`). It makes room for the camera and for a cut, a drawn copy or a comparison
-(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check ends with its review.
+(`attempts/scan-rests.ts`) and goes on by itself after that. With the flag off the check
+ends with the screen that started it. The check that an [import starts by itself](../product/attempt-archive.md#import-pipeline) has the same row.
 
 | The check                                        | State                | Actions           |
 | ------------------------------------------------ | -------------------- | ----------------- |
 | running                                          | running              | `pause`, `stop`   |
 | the phone is too hot                             | paused by heat       | `resume`, `stop`  |
 | the app was left without the card, Vision stopped, or it made room | paused by the system | `resume`, `stop`  |
-| the climber paused it, opened a video or chose a climb | paused by the user   | `resume`, `stop`  |
+| the climber paused it                             | paused by the user   | `resume`, `stop`  |
 | Stop                                             | stopped              | `retry`, `clear`  |
 | went through every video                         | done                 | `clear`           |
 
-Every scan row also has `open`. `resume` and `retry` do nothing while the review is open on a video, as the button in its
-list isn't there then.
+Every scan row also has `open`.
 
 **`board-download`** is one row per board that is being made available offline. Its title names the board and its
 `subtitle` says the phase. It has a number only while the engine has one: the climbs that come page by page have none.
@@ -208,7 +212,7 @@ My boards read the same store and look the same either way.
 
 **Two actions only this app has** (`RowActions` in `registry.ts`):
 
-- `open` goes to the task's screen when a path can't. The review of a scan closes itself unless `openReview` opened it.
+- `open` goes to the task's screen when a path can't. The wizard of a scan closes itself unless `openReview` opened it.
   Use it before `home`.
 - `askBeforeClear` gives the question to ask before `clear`, because clearing throws away videos that are nowhere else in
   the app. Without it, `clear` takes the row away and nothing more.
@@ -220,9 +224,9 @@ too, and the climber hears it twice. A download only has one when it is done, th
 failed one is tried again by itself. See
 [when a task ends while they are away](#when-a-task-ends-while-they-are-away).
 
-**`video-import`** is one row per import: "Importing 12 videos", 3 of 12. It starts when copies are on their way, as the
-import's own row in the review does (`needsImportRow`), so there is none while Photos is open and none for videos that
-only got a link. The engine holds the picked files themselves, so no row is saved.
+**`video-import` without a run** is one row per batch of copies that no import run owns: "Importing 12 videos", 3 of 12.
+Every screen starts its copies through a run today, so nothing shows this row. It starts when copies are on their way
+(`needsImportRow`), so there is none while Photos is open and none for videos that only got a link. The engine holds the picked files themselves, so no row is saved.
 
 | The import                                              | State               | Actions                                    |
 | ------------------------------------------------------- | ------------------- | ------------------------------------------ |
@@ -231,11 +235,11 @@ only got a link. The engine holds the picked files themselves, so no row is save
 | over, and some broke off while the app was away         | [waiting for the app](#waiting-for-the-app-to-be-open) | `stop`; it tries them again on the way back |
 | over without some of them                               | failed, with why    | `retry` when one can be, `clear`           |
 | over, every video in, or here already                   | done                | `clear`                                    |
-| Stop, here or in the review                             | stopped             | `clear`                                    |
+| Stop                                                    | stopped             | `clear`                                    |
 
-Every row also has `open`: the review, or Your videos once all of them are sorted (`open-imported.ts`). `clear` asks
-nothing, because it throws nothing away. With a Try again left only the row goes: the import stays in the review, and
-trying again there brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
+Every row also has `open`: the wizard, or Your videos once all of them are answered (`open-imported.ts`). `clear` asks
+nothing, because it throws nothing away. With a Try again left only the row goes: the videos stay, and
+trying again brings the row back. With none left it ends the import, as Dismiss does. The next import takes the
 place of the last row.
 
 The phone reports every file up to 4 times a second. The adapter looks at most 4 times a second while videos only come
@@ -272,6 +276,67 @@ id)` answer `{ look, progress }`, or null. A video of an import that isn't in ye
 after that the one of its clip. The pure half is `adapters/item-progress.ts`. No grid draws it yet.
 
 An engine that does one run at a time, keeps no times and forgets a run at its end can use `oneRow` (`one-row.ts`).
+
+## A whole import as one row
+
+A run of the [import pipeline](../product/attempt-archive.md#import-pipeline) is one task from the picker to the last
+answer (`adapters/import-run.ts`). The steps are phases with a count each: getting videos, copying, iCloud, matching, and
+the check for sends once the pipeline has it, on iOS only. Links are part of getting videos. A phase this version doesn't
+know is shown as work, with no count.
+
+| The run                                                | State                            | Actions                         | `open` leads to |
+| ------------------------------------------------------ | -------------------------------- | ------------------------------- | --------------- |
+| the picker is open                                     | no row, or the one from before   |                                 |                 |
+| works on a step                                        | running                          | `stop`: keeps what is in        | `working`       |
+| copies broke off with the app away                     | waiting for the app to be open   | `stop`, or `clear` when nothing came in | `working` |
+| the check is too hot, or can't run with the app away   | paused by heat, or by the system | `stop`                          | `working`       |
+| offline, the logbook can't be read, or matches again   | waiting for signal, for the server, or queued | `stop`             | `working`       |
+| a question is open, videos need a look, or some did not come in | waiting for the climber's answer | `stop`, `retry` when a copy can be tried again | `check` |
+| `ready`                                                | done                             | `clear`                         | `done`          |
+| nothing came in                                        | failed, with why                 | `retry` when it can be, `clear` | `done`          |
+| Stop                                                   | stopped                          | `clear`                         | `done`          |
+
+`open` gives that step to the wizard as `ReviewIntent.step` (`components/attempts/open-review.ts`), or as the route's
+`step` when the wizard is open already.
+
+The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your climbs".
+A run that is done stays done. Videos that it filed in Low Power Mode are read later without a row, a card or a message,
+also after a restart, and a row that was cleared doesn't come back.
+
+A row that needs a look counts down as they answer for those videos, and is done after the last one
+(`catchUp` in `auto-file.ts`, with `need-look-watch.ts`). Ready never counts a repeat, which was here before.
+
+Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
+number only, so one video ready has keys of its own (`oneReady…`).
+
+**What keeps it going.** Copies, iCloud and matching need the app open, on iOS and on Android. Only the check goes on
+with the app away, and only while its card is up, as for `ending-scan`.
+
+**One row, not three.** `run-owned-work.ts` knows the run that is on, and `import-run.ts` tells it before any other
+adapter looks. The rows stay away for:
+
+- an import job that has an `owner`: only the pipeline gives it one.
+- iCloud downloads of the run's own videos, while it works or waits. Others, such as from **Get all**, keep their row, and
+  its Stop leaves the run's alone. What is still on its way when the run is over goes back to the iCloud row.
+- a check that ran while the run was at that step, also after both are over. If the climber goes on with it later, it has
+  its own row again.
+
+**Nothing is saved.** `video-import` stays in `MEMORY_ONLY_KINDS`. The pipeline's journal brings back every run that can
+go on, under the same id and start time, so a saved row would be a second truth next to it. The runs that the journal
+doesn't bring back are over, and a row for one could only be cleared. The journal goes with its account, and so does the
+row: it carries the owner of the library, and the registry refuses every other one.
+
+**Its message** (`import-run-notices.ts`, over `end-notices.ts`) has the title of the row. It comes once per run, when the
+run ends or first needs the climber while the app is in the background, and never asks for permission. Success needs 30
+seconds since the start, as for every task (`shouldNotify`). A tap opens the step where the run is by then. The last run
+that was told about is kept on the phone, so a restart doesn't tell it again. While the check is a step of a run, its own
+message (`scan-done-notice.ts`) stays away, and the system's card waits until the one of the run is out.
+
+The [general notice](#when-a-task-ends-while-they-are-away) leaves `video-import` out (`notices/own-notice.ts`), or the
+climber would hear it twice.
+
+**To do with the `checking` phase.** `BackgroundPolicy` asks for the system card by the kind of a record. A `video-import`
+at its check has to ask for it too: there is no `ending-scan` row then.
 
 ## Jobs on the server
 
@@ -364,15 +429,24 @@ Reading one video can take half a minute in which the ending check's row says no
 stands still. So its bar also moves within a video, once a second, by an estimate that never reaches the next video
 (`follow-scan.ts`).
 
+**One keeper for each video.** A video that the native uploader has goes on without the app, so it is no part of the card
+(`video-post/card-run.ts`): not of its words, its count, its bar or its bytes. The card is there while a video is made ready or handed
+over, and for one that the app sends itself. With the last of those gone it ends, and well, without a message. Android then has the
+notification of the upload job. When the job is stopped the video needs the app, and is part of the card again.
+The row in Your videos still counts all of them. So does the message at the end: JavaScript says it once for the whole run, as a message on the
+phone when the app still runs in the background, or else as the toast at the next start. The native side never says that a video is up.
+
 **The button** (Android) is only there when every task on the card does the same with it: all pause (`pause`, so they can
 go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwise there is none. One tap reaches every
 task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
 card it is "Pause all". The words come from the kind's `button`, and a kind without a word for it has no button.
 
-A paused ending check is set aside: going on reads no checked video again. Posting is paused by letting the upload queue
+A paused ending check is set aside: going on reads no checked video again. One that belongs to an import stays paused too,
+until **Resume**. When an import goes on with its check by itself, that check has no place on the card. Posting is paused by letting the upload queue
 think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
 card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
-to the app, or doing something with a post, lifts the pause.
+to the app, or doing something with a post, lifts the pause. A pause doesn't hold what the native uploader has, so with only such
+videos left there is no pause.
 
 A pause ends the card with `end(false)`, because videos are left. That shows no failure on Android: the native `end` takes
 no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on
@@ -491,7 +565,8 @@ or opens its `home` when it has none or the app has started again since (`notifi
 | `moonboard-import` | `failure-only` | the same push                                    | `EndedTaskNotices`                 |
 | `spray-detection`  | `failure-only` | the server's push `spray_wall_detection_completed` | `EndedTaskNotices`               |
 | `data-export`      | `when-away`    | `EndedTaskNotices`                               | `EndedTaskNotices`                 |
-| `video-import`, `cloud-download` | `never` | nobody: both need the app open            | nobody                             |
+| `video-import`, a whole run | `when-away` | `import-run-notices.ts`, also when it needs them | `import-run-notices.ts`   |
+| `video-import` without a run, `cloud-download` | `never` | nobody: both need the app open | nobody                |
 
 **The app must be running, and must have heard.** Two limits follow:
 
@@ -506,6 +581,7 @@ is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind
 `notifyOnDone: 'never'` and tells both ends through `notices`.** A board download tells only
 the good one, because the sync tries a failed one again. As a guard, `EndedTaskNotices` says nothing about a kind
 that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+It doesn't cover posts that the native uploader has: their card is gone before they are up. For those only `never` does.
 
 ### Asking for permission
 
@@ -550,6 +626,148 @@ the camera, the rest timer and Bluetooth have tags of their own, and the policy 
 A task that broke off with the app away and goes on by itself on return is `waiting` for `app-open`. It stands under
 Waiting and the tab doesn't warn, because there is nothing for the climber to do but come back. `video-import` says it. Use `paused` by the system
 only where they have to press Resume.
+
+## Analytics
+
+One event, `Long Task Ended`, says how a task ended: whether tasks finish, and whether going on in the background
+works. The builder is in `@boardsesh/analytics` (`long-task-events.ts`), the rule in `ended-task-event.ts` and the
+subscription in `count-ended-tasks.ts`, mounted by `LongTasksRuntime`. It goes through `track`, so it follows
+[analytics consent](../analytics/analytics-consent.md). With `long-tasks` off nothing listens and nothing is sent.
+`Offline Board Download Completed` is still the measure for board downloads: a `board-download` task sends this event
+too, but only for a row that was seen at work.
+
+**Once per run.** An event is sent when a task that was seen at work becomes done, failed or stopped. Nothing is sent
+for a row restored from disk, a row told again after the account changed, a failed row whose reason changes, or a row
+that is cleared. A retry keeps its id and sends one more event when it ends again. A task that is removed while at work
+sends nothing, so the events don't count runs that were abandoned that way. That includes
+[work that ends with its screen](#work-that-ends-with-its-screen) when they leave the screen first, so for those kinds
+the share that ends `done` reads high. A failure counts whatever `ownsFailure` and `notifyOnDone` say: those are about
+warnings and notices.
+
+| Prop               | Values                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `kind`             | the task's `TaskKind`, such as `video-post` or `data-export`                                        |
+| `outcome`          | `done`, `failed`, `stopped`                                                                         |
+| `duration_s`       | start of the run to its end, as the lower bound of a bucket: 0, 5, 15, 30, 60, 120, 300, 600, 1800, 3600, 10800 |
+| `tier`             | `keeps-going` when anything kept it going at any time while it ran, else `needs-app-open`           |
+| `via`              | only with `keeps-going`, the latest one: `system-card`, `foreground-service`, `system-transfer`, `server` |
+| `was_away`         | `true` when the app was in the background at any time while it ran                                  |
+| `ended_away`       | `true` when the app was in the background as the end was heard of                                   |
+| `paused_by_system` | `true` when the system ever paused it, or it broke off away and waited for the app (`app-open`). Heat and the climber's own pause don't count |
+| `waited`           | `true` when it ever waited for Wi-Fi or signal                                                      |
+| `origin`           | `user`, `automatic`                                                                                 |
+
+Read it with these limits:
+
+- **`ended_away` is what JavaScript heard.** A suspended app learns of an end when it is back in front, and that counts
+  as `false`. So it undercounts work that finished while away.
+- **A run is what this launch saw.** For a task that goes on over a restart, `duration_s` starts where the new launch
+  first knew of it. A server job starts when the app first heard of it, not when the server did.
+- **`via` says what was asked for.** `system-card` includes a card that was asked for and not yet shown. No record says
+  whether a card was held, so there is no prop for that, and none for why something failed.
+
+Questions it answers, each split by `kind` and the `$os` PostHog adds:
+
+- The share of `origin = user` tasks with `ended_away = true` that have `outcome = done`.
+- The share of `was_away = true` tasks that ended `done`, by `tier` and `via`.
+- How often `paused_by_system = true`, and whether those still end `done`.
+- How long tasks take (`duration_s`), and how much longer with `waited = true`.
+
+## The native uploader
+
+With `native-video-upload` on, a posted video goes up without JavaScript. The app closed by the system, or killed, no
+longer stops it where the platform allows that, and the next start shows it posted. Code: `lib/video-post/native-upload.ts`
+hands over, `native-follow.ts` follows, `modules/background-work/src/part-upload.ts` is the bridge, `ios/PartUploads.swift` and
+`android/.../upload/PartUploads.kt` do the work.
+
+**Who does what.** JavaScript makes the video ready, asks `postClimbVideo` which parts are missing, and hands exactly those
+over with their links. From then on the native side owns all of them: when to send, how often to try, what landed. There
+is no "complete" call to make. The video server puts the file together by itself when the last part lands, and a part that is sent
+twice is answered as taken, so nothing here has to happen exactly once.
+
+A video that was handed over takes no turn in JavaScript's queue. The next one is handed over right after it, so three imports can all
+go up with the app closed. The native side sends them one after the other.
+
+**The ledger** is one small file per video on the phone: the account, the video's place, the size of a part, the network it may
+use, when the links stop, the pauses between tries, and per part its state, tag, tries and the kind of its last error.
+
+- It is written next to the old one and then replaces it. iOS: Application Support, readable while the phone is locked, kept out of backups. Android:
+  the folder that no backup takes.
+- A link is a key. It goes from the ledger when its part lands or the upload stops, and the whole ledger goes when the
+  post is done, discarded or its account leaves. `read` never returns one, and no log, event or error has one.
+- `read` answers only for the account in the ledger. `clearAccountFiles` cancels everything at each way an account leaves,
+  an expired session too, and `clearVideosOfOthers` does so for everybody else at each start.
+
+**At every start** JavaScript reads the ledger, asks the server, and hands over what the server misses. The server wins:
+
+| What happened                                        | What the next start does                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| closed after some parts, the phone went on           | nothing is missing: it shows the video posted                           |
+| closed after some parts, the phone stopped too       | hands over the rest                                                     |
+| closed after the last part, before the app heard     | the server has put it together: nothing to send                         |
+| the ledger says a part landed, the server misses it  | that part goes again                                                    |
+| the server has a part the ledger doesn't know        | it counts as landed                                                     |
+| the ledger is gone                                   | starts from what the server has                                         |
+| the links ran out                                    | asks for new ones, sends the rest                                       |
+
+**Links last a day** (`PART_LINK_MS` in the video server) and the app counts ten minutes less. With the app closed nothing
+can ask for new ones, because that takes the climber's account. So an upload that is not done within a day stops, and
+goes on at the next start. The server drops an upload that is not finished a day after it began, and the post then says so and offers Try again.
+
+**Trying again** is one table (`NATIVE_RETRY_AFTER` in `retry-policy.ts`), handed over with the video: 1 second at first, an
+hour in the end, until the links stop. No answer, 408, 425, 429 and 5xx count as passing. Any other 4xx ends it at once, because it would say
+the same again; JavaScript then asks for new links. Coming back to the app starts the count over. Android counts pauses from when
+the phone started, so a changed clock changes none. Only the links go by the clock on the wall.
+
+**Mobile data** is what the climber chose, and the system keeps to it. A video that waits for Wi-Fi is handed over at once as "Wi-Fi
+only", and goes up when the phone gets there, also with the app closed. So is one over 50 MB that nobody was asked about, while the app
+still asks. Only a yes hands it over again for any network. After "Wait for Wi-Fi" the uploads over mobile data stop before the server is asked.
+Wi-Fi only also leaves out a hotspot and iOS's Low Data Mode: `allowsCellularAccess`, `allowsExpensiveNetworkAccess` and
+`allowsConstrainedNetworkAccess` on iOS, an unmetered network on Android. The iPhone app takes both for plain Wi-Fi,
+so there the native side looks at the network itself (`NWPathMonitor`) and says what an upload waits for (`waitsFor`). The row then says that it
+waits for Wi-Fi. When every part file is taken by other videos, it says that this one is up next.
+
+**iPhone.** A background `URLSession` of its own. It only takes whole files, so each part is cut into a file of its own in
+Application Support, not in the caches, which the system may empty while it sends.
+
+- At most eight part files are there at once, 64 MB for all videos together, and six for ones that wait for Wi-Fi. Each goes when its part lands, and the next is cut.
+  Before the first cut there has to be room for those and 100 MB more. Otherwise the post fails with "phone full".
+- With the app closed, iOS sends those eight and then starts the app in the background, which cuts the next eight.
+- Requests made in the background are discretionary, whatever the session says: the system picks the moment. That goes for each next eight and for a
+  retry after a drop. So a large video, or one on a bad connection, can take much longer with the app closed than with it open.
+- After such a start the ledger is only compared with the system once it has told everything (`urlSessionDidFinishEvents`). At any other start that is after 3 seconds.
+- A ledger that can't be saved stops the upload as "phone full", and is saved again at everything that happens, so no link outlives its part. Android does the same.
+- After a restart the ledgers can't be read until the phone is unlocked. Until then a handover is refused and nothing is deleted, so what is there goes on later.
+  Signing out does delete all of it, read or not. An account to keep is kept, and the others go once they can be read.
+
+Nothing is on the lock screen once the app is gone: there is no app to draw it.
+
+**Android.** A job of its own (`UploadJobService`), one per kind of network. On Android 14 and later it is a user-initiated data
+transfer, which starts at once and has no ten-minute limit. JobScheduler and not WorkManager: that would be
+a new dependency for one worker, and the module uses JobScheduler for its other job already. The system takes such a job only with the app on screen; otherwise, and before Android 14, it is an
+ordinary job. Parts are read straight out of the video, two at a time, so there are no part files. The job shows a notification
+of its own in the channel for work in progress, with how far it is. Below Android 14 it shows none.
+
+`UploadJobs.kt` keeps which jobs there are. After a pause longer than a minute a job ends, and a fresh one is set for the
+right moment, because the system would add its own growing wait to one it runs again. The fresh one is an ordinary job: a user-initiated one
+can't be set for later. After Stop there is no job until the climber opens the app. JavaScript's `read` never waits for the disk.
+A ledger that makes no sense goes. One that the phone won't open just now stays, and is tried again at everything that happens and by a job every 15 minutes.
+
+**What it can't do**
+
+- Swiping Boardsesh away on an iPhone stops the upload. Apple cancels every background transfer and starts nothing until
+  the climber opens the app. It then goes on by itself.
+- On an iPhone, a video for any network behind one that waits for Wi-Fi: with the app closed only the parts that were cut go up. iOS starts the
+  app when everything it has is sent, and what waits for Wi-Fi isn't. The row then says it needs the app.
+- Force stop in Android's settings, or Stop in its task manager, does the same. Swiping it away from Recents doesn't.
+- A video that is still being made ready needs the app.
+
+**The flag** counts from the next launch, like `long-tasks`. A post remembers the way it started (`isSentNatively`) and finishes
+that way, whatever the flag says by then. In a build without the native side JavaScript finishes it. In a browser there is none
+(`native-uploads.web.ts`).
+
+**Tests.** `native-upload.test.ts` has the table above. The ledger, the tries and the links are in `PartUploadsTests.swift` (iOS CI, plain `swiftc`)
+and `PartUploadsTest.kt` (Android CI, JUnit), with a clock and a server of their own. `UploadJobsTest.kt` has Android's jobs, and `PartUploadsTest.kt` runs on the same class.
 
 ## Writing an adapter
 
@@ -655,7 +873,6 @@ With the flag off the hook does nothing.
 | `reel-export`         | `video-post/use-reel-clip.ts`, through `InstagramEditorView`   | `<kind>:<run>`                        | `stop`                                  | page and row   |
 | `find-tries`          | `attempts/use-turn-review.ts`: one long video                  | `<kind>:<clip>`                       | `stop`; `retry` after it failed         | page and row   |
 | `find-tries`          | the same: adding the chosen tries as clips                     | `<kind>:<clip>:clips`                 | none; the page has Cancel               | page and row   |
-| `find-tries`          | `attempts/use-batch-turns.ts`: a pass over several videos      | `<kind>:batch`                        | `stop`; `retry` when the phone was hot  | row            |
 | `file-logbook-import` | `logbook-import/use-aurora-file-import.ts` and the dialog in Connected apps | `<kind>:<board>`         | none                                    | row            |
 | `spray-photo-upload`  | the Spraywall wizard                                           | `<kind>:photo`                        | `retry` unless the no stays a no        | row            |
 

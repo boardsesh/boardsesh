@@ -44,13 +44,19 @@ async function endedShort() {
 describe('an import of the review', () => {
   it('never changes a run that ended before it', async () => {
     const { world } = await endedShort();
-    const before = [world.run(), world.storedRuns(), world.storedVideos()];
+    // A video of the review can be about the same log, so what the matcher says is looked up again. Nothing else is.
+    const state = () => {
+      const run = world.run();
+      const { sure, needLook } = run?.match ?? {};
+      return [{ ...run, match: { sure, needLook } }, world.storedRuns(), world.storedVideos()];
+    };
+    const before = state();
     const others = copies(2);
     expect(await review(world, others.intake)).toBe('started');
     await settle();
     await others.fail(0, 'unreadable');
     await others.land(1, { filmedMs: filmed + 5 * minute });
-    expect([world.run(), world.storedRuns(), world.storedVideos()]).toEqual(before);
+    expect(state()).toEqual(before);
   });
 
   it('is never tried again or stopped by a run', async () => {

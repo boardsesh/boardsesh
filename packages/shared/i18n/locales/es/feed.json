@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Estás en",
+        "climb": "Escala",
+        "keepClimbing": "Sigue escalando",
+        "startWithCrew": "Empieza una sesión con tu grupo",
+        "withClimber": "con {{name}}",
+        "switchHint": "Abre tus plafones para cambiar",
+        "findTitle": "Encuentra tu plafón",
+        "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu grupo."
+      },
       "betaOpenError": "No se pudo abrir ese vídeo de beta.",
       "betaCardLabel": "Abrir vídeo de beta",
       "feedTitle": "De tu crew",
@@ -41,8 +51,6 @@
           "openRecord": "Abrir {{climb}}"
         },
         "session": {
-          "startTitle": "Empieza una sesión",
-          "startBody": "Elige un entrenamiento o simplemente escala",
           "running": "Sesión en marcha",
           "open": "Abrir sesión",
           "lastWorkoutToday": "Último entrenamiento · Hoy",
@@ -57,6 +65,14 @@
           "tries_other": "{{count}} intentos",
           "seeAll": "Ver todos",
           "unknownClimb": "Bloque desconocido"
+        },
+        "projectBeta": {
+          "title": "Beta nueva para tus proyectos",
+          "triesOver": "{{tries}} en {{sessions}}",
+          "newVideos_one": "{{count}} vídeo nuevo",
+          "newVideos_other": "{{count}} vídeos nuevos",
+          "watch": "Ver",
+          "watchClimb": "Ver la beta nueva de {{climb}}"
         },
         "climbLater": {
           "seeAll": "Ver todos",
@@ -94,7 +110,11 @@
         },
         "beta": {
           "title": "Beta reciente",
-          "titleBoard": "Beta reciente en este plafón",
+          "titleNamed": "Beta reciente en tu {{board}}",
+          "likes_one": "{{count}} me gusta",
+          "likes_other": "{{count}} me gusta",
+          "replies_one": "{{count}} respuesta",
+          "replies_other": "{{count}} respuestas",
           "empty": "Aún no hay vídeos de beta",
           "error": "No se pudieron cargar los vídeos de beta.",
           "offline": "Sin conexión. La beta reciente vuelve a aparecer cuando recuperes la conexión.",
@@ -106,7 +126,7 @@
       }
     },
     "liveSessions": {
-      "title": "Escalando ahora",
+      "title": "Tu crew ahora",
       "liveCount_one": "{{count}} en directo",
       "liveCount_other": "{{count}} en directo",
       "live": "En directo",

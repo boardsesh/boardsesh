@@ -5,6 +5,7 @@ import {
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
 import { storedClip, type Catalog, type CatalogDb } from './catalog';
+import { forgetEnding } from './endings-schema';
 import { ordered, readVersion } from './link-version';
 import { isNear, isSameFilm, matchVideos, withinFrame, type LostVideo } from './match-links';
 import { isUndated } from './review-session';
@@ -252,6 +253,8 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
           !(isSame && (await measureAgain(catalog, now.id, version, before))) &&
           !(await followEdit(catalog, now.id, version))
         ) {
+          // Its row keeps the old version, so nothing else tells that the video changed.
+          await forgetEnding(db, now.id);
           continue;
         }
         await renewStill(db, now.id);

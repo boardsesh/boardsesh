@@ -522,7 +522,7 @@ rows hosted in one full-bleed `custom` row, because the form has no reorderable 
 "Open the app on" row, the feed's switch and Show all / Focused / Restore defaults stay native.
 Android's Compose form drew no hosted row on a real phone, so there each section is a native
 switch with native ↑/↓ buttons (the toggle row's Android-only `actions`). Its layout lives in `homeSectionsStore`
-(`homeSectionsV1`, via `settingsLayoutStorage`); see `docs/mobile/screens/02-home.md`.
+(`homeSectionsV2`, via `settingsLayoutStorage`); see `docs/mobile/screens/02-home.md`.
 
 ## The decision tree
 

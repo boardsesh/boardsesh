@@ -9,7 +9,7 @@ import video from '../../../../../../shared/i18n/locales/en-US/video.json';
 import type { ScreenTask } from '../../screen-task';
 import { compareExportTask } from '../compare-export';
 import { fileImportTask, type FileImport, type ImportStep } from '../file-logbook-import';
-import { turnBatchTask, turnCopyTask, turnScanTask, type TurnScanWork } from '../find-tries';
+import { turnCopyTask, turnScanTask, type TurnScanWork } from '../find-tries';
 import { reelExportTask } from '../reel-export';
 import { screenTaskWords } from '../screen-task-words';
 import { serverJobWords } from '../server-job-words';
@@ -85,18 +85,8 @@ describe('finding tries', () => {
   it('counts the clips that are added, and offers no "Stop check" for that', () => {
     const task = turnCopyTask({ owner: 'alex', clipId: 'long', added: 1, total: 3 });
     expect(task).toMatchObject({ run: 'long:clips', progress: { type: 'units', done: 1, total: 3 } });
-    expect([task.state.is, offers(task), spoken(task)]).toEqual(['running', [], ['Adding your clips']]);
+    expect([task.state.is, offers(task), spoken(task)]).toEqual(['running', [], ['Adding your videos']]);
     expect(turnCopyTask({ owner: 'alex', clipId: 'long', added: 3, total: 3 }).state.is).toBe('done');
-  });
-
-  it('counts the videos of a pass over several, and is there only while there is something to say', () => {
-    const pass = { owner: 'alex', isCooling: false, stop: act, start: act };
-    const running = turnBatchTask({ ...pass, progress: { checked: 1, total: 4 } });
-    expect(running).toMatchObject({ progress: { done: 1, total: 4 }, state: { is: 'running' } });
-    expect(running && offers(running)).toEqual(['stop']);
-    const hot = turnBatchTask({ ...pass, progress: null, isCooling: true });
-    expect(hot && [hot.state.is, offers(hot)]).toEqual(['failed', ['retry']]);
-    expect(turnBatchTask({ ...pass, progress: null })).toBeNull();
   });
 });
 

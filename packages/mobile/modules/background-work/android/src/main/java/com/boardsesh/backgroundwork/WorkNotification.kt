@@ -3,6 +3,7 @@ package com.boardsesh.backgroundwork
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,8 @@ import androidx.annotation.RequiresApi
 internal object WorkNotification {
     /** Apart from the board session's 4711 and expo-notifications' own. */
     const val ID = 9453
+    /** A video on its way while the app is closed has one of its own: both jobs can run at the same time. */
+    private const val UPLOAD_NOTIFICATION_ID = 9455
     private const val OPEN_REQUEST = 9453
     private const val ACTION_REQUEST = 9454
 
@@ -33,6 +36,12 @@ internal object WorkNotification {
         job.service.setNotification(job.params, ID, notification, policy)
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun showUpload(service: JobService, params: JobParameters, card: WorkCard, units: Int) {
+        val notification = build(service, params.jobId, card, units)
+        service.setNotification(params, UPLOAD_NOTIFICATION_ID, notification, JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
+    }
+
     /** Replaces the service's notification. Android keeps it tied to the service by its id. */
     fun post(context: Context, notification: Notification) {
         context.getSystemService(NotificationManager::class.java)?.notify(ID, notification)
@@ -44,7 +53,10 @@ internal object WorkNotification {
     }
 
     fun build(context: Context, shown: WorkLedger.Shown): Notification {
-        val (id, card, units) = shown
+        return build(context, shown.id, shown.card, shown.units)
+    }
+
+    private fun build(context: Context, id: Int, card: WorkCard, units: Int): Notification {
         val builder = builder(context)
             // The board session's mark and accent (modules/live-activity), so both read as Boardsesh.
             .setSmallIcon(R.drawable.ic_background_work_notification)

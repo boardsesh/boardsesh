@@ -2,8 +2,11 @@
 // check (`ending-scan-engine.ts`) says it here, so the system's card and the message at the end
 // (`keep-scan-running.ts`) need no screen. Numbers only: never a video, a path, a pose or a climb.
 
-/** How far the check is. Only a check that a tap started is ever here: there are no others. */
-export type ScanNow = { checked: number; total: number };
+/**
+ * How far the check is. `isByItself`: an import went on with its check without a tap just before, so the system is not
+ * asked for its card (`keep-scan-running.ts`).
+ */
+export type ScanNow = { checked: number; total: number; isByItself?: true };
 
 /**
  * How it ended. `finished`: it went through every video it was asked to, also those it had to skip. Not when the
@@ -28,7 +31,7 @@ export const scanRun = {
   subscribe: (listener: () => void) => listen(changeListeners, listener),
   /** Hears every end, before `subscribe` hears that nothing runs. */
   onEnded: (listener: (end: ScanEnd) => void) => listen(endListeners, listener),
-  /** A climber's tap started a check. A newer one takes the place of the one before, as on the native side. */
+  /** A check started. A newer one takes the place of the one before, as on the native side. */
   begin(now: ScanNow): symbol {
     const run = Symbol('scan');
     current = { run, now };
@@ -39,7 +42,7 @@ export const scanRun = {
     if (current?.run !== run || (current.now.checked === now.checked && current.now.total === now.total)) {
       return;
     }
-    current = { run, now };
+    current = { run, now: { ...current.now, ...now } };
     tell();
   },
   end(run: symbol, end: ScanEnd): void {

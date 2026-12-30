@@ -14,9 +14,9 @@ export type NotifyQuestion = {
 };
 
 /**
- * Which notification a task that ended gets, if any. Both need the climber away and permission given. `never`
- * silences both, `failure-only` just the success: another notice says that one. A failure has no floor. A task the
- * climber stopped says nothing.
+ * Which notification a task that ended gets, if any. Each needs the climber away and permission given. `never` silences
+ * all, `failure-only` just the success: another notice says that one. `needs-look` is for a task that went as far as it
+ * can without the climber. That and a failure have no floor. A task the climber stopped says nothing.
  */
 export function shouldNotify({
   record,
@@ -24,12 +24,15 @@ export function shouldNotify({
   hasPermission,
   durationMs,
   isFailureUp = false,
-}: NotifyQuestion): 'success' | 'failure' | null {
+}: NotifyQuestion): 'success' | 'needs-look' | 'failure' | null {
   if (!wasAway || !hasPermission || record.origin === 'automatic' || record.notifyOnDone === 'never') {
     return null;
   }
   if (record.state.is === 'failed') {
     return 'failure';
+  }
+  if (record.state.is === 'waiting' && record.state.reason === 'climber-answer') {
+    return 'needs-look';
   }
   const isNews = record.notifyOnDone === 'when-away' && (isFailureUp || durationMs >= SUCCESS_NOTICE_FLOOR_MS);
   return record.state.is === 'done' && isNews ? 'success' : null;

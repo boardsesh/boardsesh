@@ -41,6 +41,8 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
   const asked = new Set<() => void>();
   const state = {
     posting: null as PostingNow | null,
+    /** Only where the card is about fewer of them. */
+    card: null as PostingNow | null,
     isFront,
     isAway: !isFront,
     cut: 0,
@@ -71,6 +73,10 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
       now: () => state.posting,
       subscribe: (listener) => add(listeners.posting, listener),
       onDone: (listener) => add(done, listener),
+    },
+    card: {
+      now: () => state.card ?? state.posting,
+      subscribe: (listener) => add(listeners.posting, listener),
       uploads: () => state.uploads,
     },
     cut: {
@@ -106,8 +112,9 @@ export function phone({ isAvailable = true, isFront = true, says = true }: Optio
       listeners.waits.forEach((listener) => listener());
       await flush();
     },
-    async posts(posting: PostingNow | null, up: readonly PostView[] = []) {
+    async posts(posting: PostingNow | null, up: readonly PostView[] = [], card: PostingNow | null = null) {
       state.posting = posting;
+      state.card = card;
       listeners.posting.forEach((listener) => listener());
       if (up.length > 0) {
         done.forEach((listener) => listener(up));

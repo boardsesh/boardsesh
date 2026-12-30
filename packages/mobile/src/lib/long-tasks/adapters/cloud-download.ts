@@ -12,6 +12,7 @@ import { currentArchive } from '../../attempts/use-archive';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { cloudWords } from './cloud-download-words';
 import { oneRow } from './one-row';
+import { downloadsOfRun, subscribeOwned } from './run-owned-work';
 
 const KIND = 'cloud-download';
 
@@ -171,12 +172,21 @@ export function connectCloudDownloads(io: CloudDownloadIO = theApp()): () => voi
     }
     const { owner, downloads } = library;
     const { queue } = downloads;
-    const { items } = queue.current();
+    // What an import gets is in that import's row (`import-run.ts`), and only the rest is left for this one.
+    const ofRun = downloadsOfRun();
+    const items = new Map([...queue.current().items].filter(([id]) => !ofRun.has(id)));
     // From one snapshot. The queue also tells while it is still changing things.
-    if (!queue.isOpen() && ![...items.values()].some(isUnsettled)) {
+    const areMoving = [...items.values()].some(isUnsettled);
+    // Nobody says for whom the queue is open. While an import is at work, it is for that one until others move too.
+    const isOpen = queue.isOpen() && (ofRun.size === 0 || areMoving);
+    if (!isOpen && !areMoving) {
       if (isOn) {
         isOn = false;
-        tellEnd(items);
+        if (stillOut.some((id) => ofRun.has(id))) {
+          row.drop();
+        } else {
+          tellEnd(items);
+        }
       }
       return;
     }
@@ -190,8 +200,10 @@ export function connectCloudDownloads(io: CloudDownloadIO = theApp()): () => voi
       }
     }
     stillOut = idsOf(items, isUnsettled);
-    const facts = cloudDownloadFacts(items, queue.isOpen(), io.isAway());
-    row.tell({ ...facts, id: runId, owner }, progressMark(items), { stop: () => downloads.stopAll() });
+    const facts = cloudDownloadFacts(items, isOpen, io.isAway());
+    // Stop is for this row. What an import still gets goes on.
+    const stop = () => downloads.stopAll(downloadsOfRun());
+    row.tell({ ...facts, id: runId, owner }, progressMark(items), { stop });
   };
 
   const follow = () => {
@@ -208,6 +220,6 @@ export function connectCloudDownloads(io: CloudDownloadIO = theApp()): () => voi
     look();
   };
   follow();
-  const leave = [row.leave, io.onLibraryChange(follow), tasks.subscribeOwner(look)];
+  const leave = [row.leave, io.onLibraryChange(follow), subscribeOwned(look), tasks.subscribeOwner(look)];
   return () => [...leave, ...leaveQueue].forEach((stopHearing) => stopHearing());
 }

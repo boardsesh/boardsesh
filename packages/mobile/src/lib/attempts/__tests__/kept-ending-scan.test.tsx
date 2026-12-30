@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import { endingScan } from '../ending-scan-engine';
 import type { ReviewClip } from '../review';
 import { scanRun } from '../scan-run';
 import type { Archive } from '../use-archive';
-import { useEndingScan } from '../use-ending-scan';
+import { renderScan, reviewOf } from './scan-driver';
 
 // What becomes of the check when its review closes: it goes on with the `long-tasks` flag on, and ends with it off.
 
@@ -37,12 +37,12 @@ afterEach(() => {
   endingScan.forget();
 });
 
-function startedReview() {
+async function startedReview() {
   const first = Promise.withResolvers<EndingReading>();
   native.reviewEnding.mockReturnValueOnce(first.promise);
-  const review = renderHook(() => useEndingScan(archive, clips, true));
+  const review = renderScan(() => reviewOf(archive, clips, true));
   let job: Promise<void> | undefined;
-  act(() => {
+  await act(async () => {
     job = review.result.current?.start();
   });
   return { ...review, first, done: () => job };
@@ -50,11 +50,11 @@ function startedReview() {
 
 describe('closing the review mid-check', () => {
   it('goes on with the flag on, and the next review shows how far it is', async () => {
-    const { unmount, first, done } = startedReview();
+    const { unmount, first, done } = await startedReview();
     unmount();
     expect(scanRun.now()).toEqual({ checked: 0, total: 2 });
     // It opens without its videos and busy, as it does while it reads them.
-    const again = renderHook(({ list, enabled }) => useEndingScan(archive, list, enabled), {
+    const again = renderScan(({ list, enabled }) => reviewOf(archive, list, enabled), {
       initialProps: { list: [] as ReviewClip[], enabled: true },
     });
     again.rerender({ list: [], enabled: false });
@@ -68,16 +68,16 @@ describe('closing the review mid-check', () => {
     expect(again.result.current).toMatchObject({ running: false, checked: 2, total: 2 });
   });
 
-  it('ends with the flag off, and what it found is gone', async () => {
+  it('ends with the flag off, and the video that was being read is left for the next check', async () => {
     flag.isOn = false;
-    const { unmount, first, done } = startedReview();
+    const { unmount, first, done } = await startedReview();
     unmount();
     expect(scanRun.now()).toBeNull();
     expect(native.cancelEnding).toHaveBeenCalledWith('token');
     first.resolve(SEND);
     await done();
     expect(native.reviewEnding).toHaveBeenCalledTimes(1);
-    const again = renderHook(() => useEndingScan(archive, clips, true));
+    const again = renderScan(() => reviewOf(archive, clips, true));
     expect(again.result.current).toMatchObject({ running: false, checked: 0, interrupted: false });
   });
 });

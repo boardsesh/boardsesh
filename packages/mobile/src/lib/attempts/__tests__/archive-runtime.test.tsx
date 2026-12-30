@@ -142,13 +142,18 @@ describe('archive account and cloud lifetimes', () => {
       key: 'key',
       run: (task: () => Promise<void>) => (current() ? task() : Promise.reject(new Error('Archive closed'))),
       catalog: { db: { runAsync: async (sql: string) => void steps.push(sql) } },
-      close: async () => void steps.push('close'),
+      close: async (lastWork?: () => Promise<void>) => {
+        await lastWork?.();
+        steps.push('close');
+      },
     }));
-    const others = 'DELETE FROM import_runs WHERE login IS NOT ?';
+    const others = ['DELETE FROM import_runs WHERE login IS NOT ?', 'DELETE FROM import_filings WHERE filedAt<?'];
+    // With what was found about the videos, both as the last work of the archive.
+    const dropped = ['DELETE FROM review_endings', 'DELETE FROM import_runs'];
     const screen = render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     screen.unmount();
-    await waitFor(() => expect(steps).toEqual([others, 'close']));
+    await waitFor(() => expect(steps).toEqual([...others, 'close']));
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).not.toBeNull());
     const mark = loginMark.make();
@@ -158,7 +163,7 @@ describe('archive account and cloud lifetimes', () => {
       // At once, whatever becomes of the archive.
       expect(loginMark.current()).toBeNull();
     });
-    await waitFor(() => expect(steps).toEqual([others, 'close', others, 'DELETE FROM import_runs', 'close', others]));
+    await waitFor(() => expect(steps).toEqual([...others, 'close', ...others, ...dropped, 'close', ...others]));
     expect(loginMark.make()).not.toBe(mark);
   });
 
@@ -231,6 +236,30 @@ describe('archive account and cloud lifetimes', () => {
     expect(opened?.sync).toBeNull();
   });
 
+  it('drops what was found about the videos with the account, not when it only closes', async () => {
+    const runAsync = vi.fn(async (..._statement: [string, unknown[]]) => {});
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    Object.assign(currentArchive() as Archive, {
+      catalog: { db: { runAsync } },
+      run: () => Promise.reject(new Error('Archive closed')),
+    });
+    act(() => {
+      phone.generation += 1;
+      phone.authListeners.forEach((listener) => listener());
+    });
+    await waitFor(() => expect(phone.open).toHaveBeenCalledTimes(2));
+    await phone.close.mock.calls[0][0]();
+    expect(runAsync.mock.calls).toEqual([
+      ['DELETE FROM review_endings', []],
+      ['DELETE FROM import_runs', []],
+    ]);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    screen.unmount();
+    await waitFor(() => expect(phone.close).toHaveBeenCalledTimes(2));
+    expect(phone.close).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('still invalidates the handle synchronously when the credentials change', async () => {
     render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()?.sync).toBeTruthy());
@@ -243,7 +272,7 @@ describe('archive account and cloud lifetimes', () => {
     });
     await waitFor(() => expect(phone.open).toHaveBeenCalledTimes(2));
     expect(currentArchive()).not.toBe(original);
-    expect(phone.close).toHaveBeenCalledOnce();
+    expect(phone.close).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
     expect(phone.stop).toHaveBeenCalledOnce();
     expect(phone.start).toHaveBeenCalledTimes(2);
   });

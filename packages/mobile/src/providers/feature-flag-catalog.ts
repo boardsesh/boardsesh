@@ -335,10 +335,10 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'video-import-wizard',
-    label: 'Video import wizard',
+    key: 'native-video-upload',
+    label: 'Native video upload',
     description:
-      'Runs a video import as one pipeline that goes on without its screen and picks up after a restart. No screen starts one yet. Read once per launch from the value the last launch kept: after a change, force-quit the app and open it again. A POSITIVE rollout flag: unresolved or off keeps the import as it is, and nothing is written.',
+      "The phone's own uploader sends a posted video, so it can finish after the system closed the app. On an iPhone, swiping the app away still stops it until the app is opened. Read once per launch from the value the last launch kept: force-quit the app and open it again. A video finishes the way it started. A POSITIVE rollout flag: unresolved or off sends new videos the way the app always did.",
     defaultEnabled: false,
   },
 ] as const satisfies readonly FeatureFlagDefinition[];

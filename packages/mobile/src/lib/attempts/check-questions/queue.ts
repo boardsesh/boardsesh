@@ -131,6 +131,13 @@ type Effect = {
   isUnanswered?: true;
 };
 
+/** The video after a write. As in the archive, a climb and a label from after Undo settle what was put back. */
+function afterEffect(clip: ReviewClip, change: Partial<ReviewClip> | undefined): ReviewClip {
+  const { isPutBack, ...next } = { ...clip, ...change };
+  const isAnswered = change && 'project' in change && next.project && next.outcome;
+  return isPutBack && !isAnswered ? { ...next, isPutBack } : next;
+}
+
 /** All that a write means to a queue. A new kind of write is one more case here, and won't compile without it. */
 function effectOf(write: CheckWrite): Effect {
   switch (write.kind) {
@@ -224,6 +231,6 @@ export function nextQueue(
   }
   const writes = writesFor(card, event, open, registry);
   const effects = new Map([...writes].map(([id, write]) => [id, effectOf(write)]));
-  const after = videos.map((clip) => ({ ...clip, ...effects.get(clip.id)?.clip }));
+  const after = videos.map((clip) => afterEffect(clip, effects.get(clip.id)?.clip));
   return { queue: buildQueue(after, context, passAfter(pass, card, effects), registry), videos: after, writes };
 }

@@ -1,12 +1,19 @@
 // The check of how videos end as a long-running task: one row per run (`attempts/ending-scan-engine.ts`). What it found
-// is in memory only, so there is nothing to go on with after a restart and no row is saved (`saved-tasks.ts`).
+// is kept with the videos, but the run is in memory only: after a restart the climber starts a new one, which reads just
+// the videos that are left. So no row is saved (`saved-tasks.ts`).
 // docs/mobile/long-running-tasks.md has the states and the id.
 
 import type { TaskRecord, TaskState, Words } from '@boardsesh/long-tasks';
 import { showReview } from '../../../components/attempts/open-review';
-import { endingScan, type EndingScanRun, type EndingScanState } from '../../attempts/ending-scan-engine';
+import {
+  endingScan,
+  type EndingScanRun,
+  type EndingScanState,
+  type ScanAsker,
+} from '../../attempts/ending-scan-engine';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
+import { isScanOfRun, subscribeOwned } from './run-owned-work';
 
 const KIND = 'ending-scan';
 
@@ -15,10 +22,10 @@ export type EndingScanIO = {
   scan: {
     state: () => Pick<EndingScanState, 'run'>;
     subscribe: (listener: () => void) => () => void;
-    start: () => Promise<void>;
+    start: (asker: ScanAsker) => Promise<void>;
     stop: () => void;
     /** Stands still where it is until `start`, which reads no checked video again. */
-    setAside: () => void;
+    setAside: (how: { isPause: boolean }) => void;
     clearRun: () => void;
   };
   /** The system keeps the app running for the check, or was asked to a moment ago. Not whether it could. */
@@ -98,11 +105,11 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
   const { tasks, scan, open } = io;
   let toldId: string | null = null;
 
-  const goOn = () => void scan.start();
   const stop = () => scan.stop();
-  const pause = () => scan.setAside();
+  const pause = () => scan.setAside({ isPause: true });
   const clear = () => scan.clearRun();
-  const actionsOf = ({ status }: EndingScanRun): RowActions => {
+  const actionsOf = ({ status, asker }: EndingScanRun): RowActions => {
+    const goOn = () => void scan.start(asker);
     switch (status) {
       case 'running':
         return { stop, pause, open };
@@ -117,7 +124,8 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
 
   const look = () => {
     const { run } = scan.state();
-    const id = run && run.owner === tasks.owner() ? scanTaskId(run) : null;
+    // A check that is a step of an import is in that import's row (`import-run.ts`).
+    const id = run && run.owner === tasks.owner() && !isScanOfRun(run) ? scanTaskId(run) : null;
     if (toldId !== null && toldId !== id) {
       tasks.remove(toldId);
     }
@@ -127,6 +135,6 @@ export function connectEndingScan(io: EndingScanIO = theApp()): () => void {
     }
   };
   look();
-  const leave = [scan.subscribe(look), io.onCardChange(look), tasks.subscribeOwner(look)];
+  const leave = [scan.subscribe(look), io.onCardChange(look), subscribeOwned(look), tasks.subscribeOwner(look)];
   return () => leave.forEach((stopHearing) => stopHearing());
 }

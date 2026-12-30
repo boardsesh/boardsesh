@@ -53,7 +53,8 @@ export function runBackgroundPolicy({
     });
   const engaged = () => kinds.filter((kind) => keepers.get(kind)?.isEngaged());
   const card = createTaskCard({
-    onCard: () => engaged().flatMap((kind) => movingOf(kind).map((record) => ({ record, kind }))),
+    onCard: () =>
+      engaged().flatMap((kind) => movingOf(kind).map((record) => ({ record: kind.forCard?.(record) ?? record, kind }))),
     tasks,
     translate,
     now,

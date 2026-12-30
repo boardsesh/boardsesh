@@ -1,4 +1,5 @@
 import { parseVideoEdit } from '@boardsesh/video-edit';
+import { parsePostedAttempt } from '../attempts/post-links';
 import { isBeingSaved } from './log-to-post';
 import { POST_FAILURES, type PostedClimb, type PostStage, type VideoPost } from './video-post';
 
@@ -56,6 +57,7 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
   if (!climb || !edit || edit.layers.length > 0 || !stage) {
     return null;
   }
+  const attempt = parsePostedAttempt(saved.attempt);
   return {
     version: 1,
     id,
@@ -78,9 +80,12 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     // Not sure means yes: then the server is asked, which is always safe.
     asked: saved.asked !== false,
     handedOver: saved.handedOver === true,
+    // One from before the native uploader finishes the way it started.
+    isSentNatively: saved.isSentNatively === true,
     startedOver: saved.startedOver === true,
     earlierIds: Array.isArray(saved.earlierIds) ? saved.earlierIds.filter(isId) : [],
     mobileData: mobileData === 'allowed' || mobileData === 'wait' ? mobileData : 'unasked',
+    ...(attempt && { attempt }),
   };
 }
 

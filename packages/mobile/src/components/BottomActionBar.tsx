@@ -51,12 +51,14 @@ export type BottomAction = {
   accessibilityLabel?: string;
   testID?: string;
   /**
-   * Our guess, waiting for a tap to confirm it: a dashed outline and no fill,
+   * Our guess, waiting for a tap to confirm it: a dashed accent outline and no fill,
    * whatever `emphasis` says, and a screen reader hears "suggested". Size still
    * follows `emphasis`.
    */
   suggested?: boolean;
 };
+
+type BottomActionEmphasis = 'equal' | 'none' | 'first' | 'last';
 
 export type BottomActionBarProps = {
   /** One to three actions, in reading order. `emphasis` names which one, if any, is the primary. */
@@ -67,9 +69,11 @@ export type BottomActionBarProps = {
    * the filled primary and the others are tonal; side by side the primary takes
    * twice the width (Attempt / Save). `first`: the same with the first action as
    * the primary, for a stacked decision whose main answer leads (Bring my
-   * logbook / Not now).
+   * logbook / Not now). `none`: every action tonal at the same size, for a
+   * question about a fact, where a filled button would answer it for the climber
+   * (Attempt / Send).
    */
-  emphasis?: 'equal' | 'first' | 'last';
+  emphasis?: BottomActionEmphasis;
   /**
    * `stack` (the default): one full-width button per line. `row`: side by side,
    * until large text leaves the labels too little width (`bottomActionsStack`).
@@ -194,7 +198,7 @@ export const BottomActionBar = React.memo(function BottomActionBar({
             <ActionButton
               key={key}
               {...shared}
-              variant={primaryIndex !== null && index !== primaryIndex ? 'tonal' : 'filled'}
+              variant={emphasis === 'equal' || index === primaryIndex ? 'filled' : 'tonal'}
               size="large"
               maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}
             />
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
   },
 });
 
-function primaryActionIndex(emphasis: 'equal' | 'first' | 'last', count: number): number | null {
+function primaryActionIndex(emphasis: BottomActionEmphasis, count: number): number | null {
   if (emphasis === 'first') {
     return 0;
   }

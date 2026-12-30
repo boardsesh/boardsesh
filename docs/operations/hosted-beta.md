@@ -390,8 +390,10 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
+| `climbVideoCounts` | How many videos by others there are on each of at most 20 climbs, with [what is new](../product/video-feed.md#new-videos-on-a-set-of-climbs) |
+| `crewVideoRings` | Climbers they follow who posted in the last 14 days, [with their videos](../product/video-feed.md#crew-rings) |
 
-With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
+With the watching switch off, the lists and the feed are empty, the counts are zero, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
@@ -582,7 +584,11 @@ Worker answers with 404.
 screen below adds to it.
 
 - The queue is one saved record per account and one copy of each video, in the app's documents
-  folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
+  folder. It sends one video at a time, in the order they were posted. The upload links are not
+  in that record. Only the native uploader's ledger keeps them, for as long as a part needs one.
+- **With `native-video-upload` on**, new videos go up through the phone's own uploader, also with the app closed. What
+  follows here is then only about getting a video ready, and about posts that started before. See
+  [the native uploader](../mobile/long-running-tasks.md#the-native-uploader).
 - The phone makes the video's id and asks `postClimbVideo` with it. The same request again answers
   which parts arrived, with fresh links. That one request covers a lost answer, an app that was
   closed and links that ran out. The server finishes the upload itself when the last part lands.
@@ -1035,7 +1041,7 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
 **Share to Instagram** opens `InstagramScreen` (#9080) from a posted video or a private send or attempt.
 Each clip opens with **Cancel**, **Share**, a preview, **Add** and **Trim and crop**.
 
-After an import, **Review sends for Instagram** opens the reachable sends from that save in filming
+After an import, **Review sends for Instagram** on the wizard's last page opens the reachable sends of that import in filming
 order. This action works independently of Boardsesh posting access. A private **Check the finish**
 reminder appears beside the preview while the climber can still skip a video. The reminder stays on the
 phone and never enters the edit or caption.
@@ -1599,7 +1605,7 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 ### What to watch
 
 Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
-which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
+which climb or by whom. The other three come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -1609,6 +1615,7 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Beta Video Opened` | `source`, `board_name`, `is_own` | Which screens lead to videos. Once each time they open the player from our own screens, never which video. `source` is `home_project_beta`, `home_fresh_beta`, `climb`, `logbook`, `profile`, `your_videos`, `notice` (a notification, or the message that their own is up) or `other`; `feed_card` and `crew_ring` have no screen yet. Opening a link, coming back from a climb, one that is still open under the drawer, an admin at work and private attempts are not in it |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:
@@ -1770,6 +1777,33 @@ On a phone with Android 14 or later, notifications on:
 29. Turn on airplane mode, post a cropped video, press Home. No notification; the row says "Keep Boardsesh open."
 30. Post a cropped video, press Home, turn off Wi-Fi and data while it is made ready. The notification goes.
 31. In Settings › Notifications for Boardsesh, the category reads "Video posts".
+
+With `native-video-upload` on, after two starts of the app:
+
+32. iPhone: post three videos on Wi-Fi, lock the phone, wait ten minutes. Open Boardsesh: they went on, one after the other.
+33. iPhone: swipe Boardsesh away during an upload. Open it again: the video goes on where it was.
+34. Android 14 or later: swipe Boardsesh away during an upload. The notification stays and counts up. Open it: posted.
+35. On mobile data, choose Wait for Wi-Fi and press Home. The phone's own counter for Boardsesh shows no mobile data. Turn
+    Wi-Fi on without opening the app: it goes up.
+36. Discard a video from its row during an upload. The notification goes, and nothing more goes up.
+37. Sign out during an upload and sign in as somebody else. Nothing of the first video shows or goes up.
+38. Turn the flag off during an upload and start twice. That video still finishes, and the next goes the old way.
+39. Turn on airplane mode for five minutes during an upload with the app closed, ten on Android. Turn it off: the upload
+    goes on. On an iPhone that can take a while.
+40. iPhone: press Home during an upload and open large games until the system has closed Boardsesh. Don't open it. The video
+    still gets on the climb.
+41. iPhone: sign out during an upload. The app's `Application Support/video-upload` folder is empty.
+42. iPhone with less than 160 MB free: a large video fails with "phone full" before it starts. Make room, tap Try again.
+43. iPhone: restart it during an upload and don't unlock it for some minutes. Unlock it and open Boardsesh: it goes on.
+44. Android 14 and 16: the upload's notification is there at once, also when you press Home right after you tap Post.
+45. Android: leave Wi-Fi in the middle of an upload that may only use Wi-Fi. It stops at once, and goes on back on Wi-Fi.
+46. Android: tap Stop for Boardsesh in the task manager. The row then says it needs the app. Open it: it goes on.
+47. Android: restart the phone during an upload. After you unlock it, it goes on without the app being opened.
+48. Android 13 or earlier: close the app during an upload of more than ten minutes. It goes on after each ten minutes.
+49. iPhone on a hotspot, or on Wi-Fi with Low Data Mode on: post a video that may only use Wi-Fi. The row says it waits for
+    Wi-Fi. Go to other Wi-Fi, or turn Low Data Mode off: it goes up and the row says so.
+50. With `long-tasks` on too, post a video with a cut and press Home. The card is there while the copy is made. Then it goes, on Android
+    for the upload's own notification. When it is up there is one message at most.
 
 ### Picture quality and cost
 

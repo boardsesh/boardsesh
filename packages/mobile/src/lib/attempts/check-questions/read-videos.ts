@@ -22,7 +22,9 @@ function takesOfLogs(readings: readonly ReadClip[], { logs, filed }: CheckContex
   for (const [uuid, clips] of inReview) {
     const status = logs.get(uuid)?.status;
     const saved = filed?.get(uuid);
-    const sends = clips.filter(({ outcome }) => outcome === 'send').map(({ filmedMs }) => filmedMs ?? -Infinity);
+    const pointedOut = clips.filter(({ outcome, isPutBack }) => outcome === 'send' && !isPutBack);
+    const sends = pointedOut.map(({ filmedMs }) => filmedMs ?? -Infinity);
+    const isConfirmed = sends.length > 0 || (saved?.send !== undefined && !saved.isSendUnconfirmed);
     if (saved?.send !== undefined) {
       // 0 stands for a send without a filming time.
       sends.push((saved.firstSend ?? saved.send) || -Infinity);
@@ -31,7 +33,7 @@ function takesOfLogs(readings: readonly ReadClip[], { logs, filed }: CheckContex
       takes.set(uuid, {
         status,
         isOnlyTake: clips.length === 1 && saved?.send === undefined && !saved?.hasTry && !saved?.attempts?.size,
-        ...(sends.length > 0 && { firstSend: Math.min(...sends) }),
+        ...(isConfirmed && { firstSend: Math.min(...sends) }),
       });
     }
   }
@@ -77,10 +79,12 @@ const hasLogbook = ({ since }: CheckContext) => since < Infinity;
 
 /**
  * The climber chose it, or it is matched to a log. Not when it was only lit, and not when the video is from before the
- * first log on hand: the log that is missing can be the closer one.
+ * first log on hand: the log that is missing can be the closer one. After Undo only the climber's own choice counts.
  */
 export function isClimbSettled({ reading: { clip, evidence } }: CheckVideo, { since }: CheckContext) {
-  return evidence === 'chosen' || (evidence === 'log' && clip.filmedMs !== null && clip.filmedMs >= since);
+  return (
+    evidence === 'chosen' || (evidence === 'log' && !clip.isPutBack && clip.filmedMs !== null && clip.filmedMs >= since)
+  );
 }
 
 /**
@@ -107,6 +111,10 @@ export function isLabelBacked({ reading: { clip }, suggestion, log }: CheckVideo
 export function isLabelSettled(video: CheckVideo, context: CheckContext) {
   const { reading, suggestion, scan } = video;
   const { clip, outcome, hint } = reading;
+  if (clip.isPutBack) {
+    // They took it back, so what it was before is a question again.
+    return false;
+  }
   if (clip.outcome) {
     return true;
   }
@@ -125,7 +133,8 @@ export function isLabelSettled(video: CheckVideo, context: CheckContext) {
  * The climber gave both the climb and the result, so no logbook has a say in it. A climb that was matched, a label of
  * a log and a guess are never on the video itself (`CheckContext`).
  */
-const isClimbersOwn = ({ reading: { clip } }: CheckVideo) => clip.project !== null && clip.outcome !== null;
+const isClimbersOwn = ({ reading: { clip } }: CheckVideo) =>
+  clip.project !== null && clip.outcome !== null && !clip.isPutBack;
 
 /** Nothing about it is left to ask. */
 export const isSettled = (video: CheckVideo, context: CheckContext) =>

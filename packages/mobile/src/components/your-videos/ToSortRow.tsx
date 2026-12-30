@@ -20,7 +20,7 @@ export const ToSortRow = memo(function ToSortRow({ count, onOpen }: ToSortRowPro
       <ArtRow
         art={<Icon name="queue" size={22} color={systemColors.accent} />}
         artSize="regular"
-        title={t('yours.toSort', { count })}
+        title={t('bulk.run.needLookAlone', { count })}
         accessory="chevron"
         onPress={onOpen ?? undefined}
         testID="videos-to-sort"

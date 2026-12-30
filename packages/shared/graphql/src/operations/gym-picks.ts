@@ -7,15 +7,7 @@ import { GYM_SWITCHER_BOARD_FIELDS } from './gym-board-fields';
 // chose for climbers new to its boards. `gymPicks` is open to everyone and
 // lives outside the `Gym` type, so an older backend only hides the section.
 
-/**
- * A gym's picks in order, as the "New here?" shelf draws them. The board is the
- * switcher's row, so a tap binds it like a tap on a gym board row; the list
- * carries what its grade cover and its card need. `fitCount` and `angle` are
- * filled for staff only.
- */
-export const GET_GYM_PICKS = gql`
-  query GetGymPicks($gymUuid: ID!) {
-    gymPicks(gymUuid: $gymUuid) {
+const GYM_PICK_FIELDS = `
       position
       fitCount
       angle
@@ -44,7 +36,28 @@ export const GET_GYM_PICKS = gql`
           compatibleSizeIds
         }
       }
-    }
+`;
+
+/**
+ * A gym's picks in order, as the "New here?" shelf draws them. The board is the
+ * switcher's row, so a tap binds it like a tap on a gym board row; the list
+ * carries what its grade cover and its card need. `fitCount` and `angle` are
+ * filled for staff only.
+ */
+export const GET_GYM_PICKS = gql`
+  query GetGymPicks($gymUuid: ID!) {
+    gymPicks(gymUuid: $gymUuid) {${GYM_PICK_FIELDS}}
+  }
+`;
+
+/**
+ * The same picks for the gym's section on Home, where a regular gets them too.
+ * The answer has the shape of GET_GYM_PICKS (`GetGymPicksQueryResponse`), but
+ * not always the same rows: cache it under its own key.
+ */
+export const GET_GYM_PICKS_FOR_HOME = gql`
+  query GetGymPicksForHome($gymUuid: ID!) {
+    gymPicks(gymUuid: $gymUuid, surface: HOME) {${GYM_PICK_FIELDS}}
   }
 `;
 

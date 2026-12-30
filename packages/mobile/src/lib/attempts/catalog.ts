@@ -1,4 +1,6 @@
 import { NO_NAME } from '../climb-name';
+import { prepareEndings } from './endings-schema';
+import { isUnseenSend } from './filed-by';
 import { IMPORT_RUNS } from './import-pipeline/schema';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
@@ -189,7 +191,9 @@ export function parseRow(row: ClipRow): Attempt {
   return {
     ...clip,
     climbName: row.foundName ?? clip.climbName,
-    ...(row.checkFinishBeforePost && clip.outcome === 'send' ? { checkFinishBeforePost: true } : {}),
+    ...((row.checkFinishBeforePost && clip.outcome === 'send') || isUnseenSend(clip)
+      ? { checkFinishBeforePost: true }
+      : {}),
     ...source,
     ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
     local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
@@ -232,6 +236,12 @@ export class Catalog {
     CREATE TABLE IF NOT EXISTS review_turns (id TEXT PRIMARY KEY NOT NULL);
     CREATE TRIGGER IF NOT EXISTS forget_review_turn AFTER DELETE ON review
       BEGIN DELETE FROM review_turns WHERE id=OLD.id; END;
+    CREATE TABLE IF NOT EXISTS review_put_back (id TEXT PRIMARY KEY NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS forget_put_back AFTER DELETE ON review
+      BEGIN DELETE FROM review_put_back WHERE id=OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS answer_put_back AFTER UPDATE OF project,outcome ON review
+      WHEN NEW.project IS NOT NULL AND NEW.outcome IS NOT NULL
+      BEGIN DELETE FROM review_put_back WHERE id=NEW.id; END;
     CREATE TABLE IF NOT EXISTS post_finish_checks (id TEXT PRIMARY KEY NOT NULL);
     CREATE TRIGGER IF NOT EXISTS forget_post_finish_check AFTER DELETE ON clips
       BEGIN DELETE FROM post_finish_checks WHERE id=OLD.id; END;
@@ -244,6 +254,7 @@ export class Catalog {
     ${SOURCES}
     ${NAMES}
     ${IMPORT_RUNS}`);
+    await prepareEndings(this.db);
   }
 
   async setting(key: string) {

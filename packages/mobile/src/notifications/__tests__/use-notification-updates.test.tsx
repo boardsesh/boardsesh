@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   register: vi.fn(),
   setupHandlers: vi.fn(),
   openPushedVideo: vi.fn(),
+  openImportRun: vi.fn(),
   removeHandlers: vi.fn(),
   listenAppState: vi.fn(),
   removeAppState: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../../lib/graphql/ws-client', () => ({
 }));
 vi.mock('../device-registration', () => ({ registerNotificationDevice: mocks.register }));
 vi.mock('../use-open-pushed-video', () => ({ useOpenPushedVideo: () => mocks.openPushedVideo }));
+vi.mock('../../lib/long-tasks/adapters/open-import-run', () => ({ openImportRun: mocks.openImportRun }));
 vi.mock('../handlers', () => ({ setupNotificationHandlers: mocks.setupHandlers }));
 vi.mock('../../providers/feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => mocks.flags.resolved,
@@ -119,6 +121,13 @@ describe('native notification update bridge', () => {
     mocks.flags.profileSummary = false;
     rerender();
     expect(mocks.setupHandlers.mock.calls.at(-1)?.[1]).toMatchObject({ profileSummaryEnabled: false });
+  });
+
+  it('opens the import of a tapped message', async () => {
+    renderHook(() => useNotificationUpdates(true, 'account'));
+    const { onVideoImport } = mocks.setupHandlers.mock.calls[0][1] as { onVideoImport: (step: string) => void };
+    onVideoImport('check');
+    await vi.waitFor(() => expect(mocks.openImportRun).toHaveBeenCalledWith('check'));
   });
 
   it('forces refreshed Expo registration on native token rotation without a permission prompt', () => {

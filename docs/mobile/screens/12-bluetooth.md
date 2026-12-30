@@ -99,6 +99,15 @@ controllers and then other boards. Each group sorts by signal strength.
 Without a saved target, the whole list sorts by signal strength. Serial
 lookups can move rows between groups without hiding or selecting them.
 
+That sorting stops 1.5 s after the first row shows (`SCAN_ORDER_SETTLE_MS` in
+`use-steady-scan-order.ts`), so rows don't swap under a finger (#9475). From
+then on a row keeps its place whatever its signal does: only its bars move. A
+controller heard later joins the end of the list. One move is left: when a
+lookup names a box as the saved board, that row goes to the top. A list that
+empties, or leaves the screen, sorts afresh. The timer pairing sheet follows the
+same rule. Hearing one more controller starts a new serial lookup; the names
+already found stay up until it answers (`useResolvedBleDeviceBoards`).
+
 A foreground reconnect can automatically pick the remembered serial or
 device ID for up to 10 seconds. Tapping any row ends automatic selection
 before the serial lookup or confirmation starts. A late match stays available
@@ -244,7 +253,9 @@ A hang-up after a wrong-box connect, and a sign-out, forget it at once. The rule
 The `device-picker--first-connection`, `device-picker--all-boards` and
 `device-picker--target-missing` stories cover the first connection,
 a reconnect and a missing Kilter respectively. They use a stronger Tension
-signal to verify that every row remains visible in the expected order.
+signal to verify that every row remains visible in the expected order. In
+`device-picker--crossing-signals` five boards' signals cross every 1.5 s while the
+list is open: the bars move and the rows must not.
 
 On iOS, adopting a connection restored outside JavaScript waits until reconnect
 memory finishes loading, including a failed read (#5429). A named controller's

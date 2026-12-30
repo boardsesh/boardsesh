@@ -762,7 +762,7 @@
     "boardReview": "检查谁能访问每块家庭训练板及其精确位置。",
     "reviewBoards": "检查我的训练板",
     "anonymousOnForeignBoards": "在不属于我的训练板上匿名",
-    "anonymousOnForeignBoardsDescription": "岩馆和朋友的训练板会在动态、排行榜、正在攀爬及附近活动中将你显示为匿名攀爬者。你加入的活动中的人仍能看到你的名称。完攀仍计入统计，你自己也仍能看到自己的名称。",
+    "anonymousOnForeignBoardsDescription": "岩馆和朋友的训练板会在动态、排行榜、正在攀爬的岩友及附近活动中将你显示为匿名攀爬者。你加入的活动中的人仍能看到你的名称。完攀仍计入统计，你自己也仍能看到自己的名称。",
     "offline": "请联网以保存隐私更改。已保存的设置未改变。",
     "saveFailed": "无法保存。已保存的设置未改变，请联网后重试。",
     "saved": "隐私设置已保存",

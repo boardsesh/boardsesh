@@ -9,8 +9,8 @@ import {
 } from '../import-job-state';
 import { mostCopies } from '../link-picked';
 import { answerLinks } from './link-answers';
-import type { HeldCopies, RunRecord } from './run-record';
-import type { OpenPicked } from './state';
+import type { RunRecord } from './run-record';
+import type { HeldCopies, OpenPicked } from './state';
 
 type Ends = {
   /** The copies are through. `isCut`: somebody stopped them. */
@@ -170,7 +170,12 @@ export async function bringCopies(
   record.enter('copying');
   record.count('copying', { done: 0, total: places.length });
   const owner = record.nextImport();
-  const outcome = await startImport(archive, open, session?.id, {
+  const openJob = async () => {
+    const intake = await open();
+    record.copiesFrom(intake?.job);
+    return intake;
+  };
+  const outcome = await startImport(archive, openJob, session?.id, {
     owner,
     onSettled: settleIn(record, places),
     firstBytesMs: FIRST_BYTES_MS,

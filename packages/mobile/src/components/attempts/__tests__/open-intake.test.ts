@@ -46,7 +46,7 @@ vi.mock('../../../lib/share-video/shared-video-store', () => ({
   },
 }));
 vi.mock('../../video-compare/pick-videos', () => ({ pickVideos: picker.pick }));
-vi.mock('../attempt-import', () => ({ discardCachedVideo: picker.discard }));
+vi.mock('../../../lib/attempts/discard-cached-video', () => ({ discardCachedVideo: picker.discard }));
 
 const wanted = () => true;
 const openIntake = (key: string, isWanted: () => boolean, way: ImportWay = { kind: 'copy' }) =>
@@ -98,6 +98,17 @@ describe('the picker that answers before it copies', () => {
     intake?.release();
     expect(native.release).toHaveBeenCalledWith('job');
     expect(shared.stop).toHaveBeenCalled();
+  });
+
+  it('hands on the id that the phone has for a video', async () => {
+    native.pick.mockResolvedValue({ job: 'job', items: [{ index: 0 }, { index: 1, assetId: 'asset' }] });
+    expect((await openIntake('me', wanted))?.items.map(({ assetId }) => assetId)).toEqual([undefined, 'asset']);
+    library.access.mockResolvedValue('all');
+    links.take.mockResolvedValue([
+      { index: 0, saved: { id: 'new', isRepeat: false } },
+      { index: 1, reason: 'unsupported' },
+    ]);
+    expect((await openIntake('me', wanted, { kind: 'link' }))?.items).toMatchObject([{ assetId: 'asset' }]);
   });
 
   it('counts the videos as soon as the picker closes, before it links or copies any', async () => {

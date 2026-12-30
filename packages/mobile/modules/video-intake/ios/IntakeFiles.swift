@@ -24,6 +24,12 @@ struct IntakeFiles {
         return root.appendingPathComponent(job, isDirectory: true)
     }
 
+    func makeFolder(of job: String) throws -> URL {
+        guard let folder = folder(of: job) else { throw IntakeFailure.lost }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
     func isFull() -> Bool {
         // Unknown is not full. Writing says so itself when it is.
         guard let free = freeBytes(root.deletingLastPathComponent()) else { return false }
@@ -37,9 +43,8 @@ struct IntakeFiles {
 
     /// The system deletes `arrived` as soon as its handler returns, so this has to finish inside it.
     func adopt(_ arrived: URL, job: String) throws -> LoadedVideo {
-        guard let folder = folder(of: job) else { throw IntakeFailure.lost }
+        let folder = try makeFolder(of: job)
         let files = FileManager.default
-        try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let id = UUID().uuidString.lowercased()
         let video = folder.appendingPathComponent("\(id).\(Self.fileExtension(of: arrived))")
         do {

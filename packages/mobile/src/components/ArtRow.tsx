@@ -56,6 +56,8 @@ export type ArtRowProps = {
   status?: ReactNode;
   /** Keeps `status` beside the title whatever its length: the title is cut instead. For a grade, never a pill. */
   keepsStatusOnLine?: boolean;
+  /** With `keepsStatusOnLine`: the lines the title may take before it is cut. */
+  titleLines?: 1 | 2;
   /**
    * `chevron` opens something, `checkmark` marks the selected row of a choice
    * (it holds its width on unselected rows, so titles don't jump), or an element.
@@ -134,6 +136,7 @@ export const ArtRow = memo(function ArtRow({
   eyebrow,
   status,
   keepsStatusOnLine = false,
+  titleLines = 1,
   accessory,
   selected = false,
   onPress,
@@ -193,18 +196,18 @@ export const ArtRow = memo(function ArtRow({
     [onLongPress, onAccessibilityAction],
   );
 
-  const titleLines = () => {
+  const mostTitleLines = () => {
     if (!status) {
       return undefined;
     }
-    return keepsStatusOnLine ? 1 : 2;
+    return keepsStatusOnLine ? titleLines : 2;
   };
   const titleText = (
     <Text
       variant={titleVariant}
       emphasized={selected}
       color={selected ? selection.text : undefined}
-      numberOfLines={titleLines()}
+      numberOfLines={mostTitleLines()}
       style={status ? styles.titleBesideStatus : undefined}
     >
       {title}
@@ -236,7 +239,7 @@ export const ArtRow = memo(function ArtRow({
           </Text>
         ) : null}
         {status ? (
-          <View style={keepsStatusOnLine ? styles.titleOnOneLine : styles.titleLine}>
+          <View style={keepsStatusOnLine ? styles.titleKeepsStatus : styles.titleLine}>
             {titleText}
             {status}
           </View>
@@ -316,7 +319,7 @@ const styles = StyleSheet.create({
     columnGap: spacing[2],
     rowGap: spacing[1],
   },
-  titleOnOneLine: {
+  titleKeepsStatus: {
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: spacing[2],

@@ -1,6 +1,6 @@
-// Finding the tries in one long video, adding the ones that were chosen as clips, and looking through several videos
-// (`components/attempts/use-turn-review.ts`, `use-batch-turns.ts`). The model says nothing while it reads a video, so
-// one video has no number. All of it stops when the review closes or the app goes away.
+// Finding the tries in one long video and adding the ones that were chosen as clips
+// (`components/attempts/use-turn-review.ts`). The model says nothing while it reads a video, so one video has no
+// number. All of it stops when that screen closes or the app goes away.
 
 import type { TaskState } from '@boardsesh/long-tasks';
 import { commonWords, videoWords } from './server-job-words';
@@ -56,31 +56,3 @@ export const turnCopyTask = ({ owner, clipId, added, total }: TurnCopyWork): Scr
   state: { is: added >= total ? 'done' : 'running' },
   home: HOME,
 });
-
-export type TurnBatchWork = {
-  owner: string;
-  /** Null while no video is looked at. */
-  progress: { checked: number; total: number } | null;
-  isCooling: boolean;
-  stop: () => void;
-  start: () => void;
-};
-
-/** The pass over several long videos. It has no page of its own: the list of videos says how far it is. */
-export function turnBatchTask({ owner, progress, isCooling, stop, start }: TurnBatchWork): ScreenTask | null {
-  if (!progress && !isCooling) {
-    return null;
-  }
-  return {
-    kind: KIND,
-    run: 'batch',
-    owner,
-    title: commonWords('longTasks.findingTries'),
-    progress: progress
-      ? { type: 'units', done: progress.checked, total: progress.total, unit: 'videos' }
-      : { type: 'unknown' },
-    state: progress ? { is: 'running' } : COOLING,
-    home: HOME,
-    actions: progress ? { stop } : { retry: start },
-  };
-}

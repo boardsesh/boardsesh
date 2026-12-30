@@ -434,16 +434,25 @@ export {
 export {
   VIDEO_IMPORT_EVENTS,
   videoHoldSearchUsed,
+  videoImportAbandoned,
+  videoImportChecked,
+  videoImportEnded,
   videoImportPicked,
   videoImportStarted,
+  videoImportStepReached,
+  videoImportTrims,
+  videoImportUndone,
   videoPostConfirmed,
   videoSharedOut,
-  videoSortSaved,
   type VideoImportAccess,
   type VideoImportEvent,
+  type VideoImportResult,
+  type VideoImportStep,
   type VideoImportSurface,
   type VideoPostSurface,
   type VideoShareTarget,
+  type VideoUndoRefusal,
+  type VideoUndoScope,
 } from './video-import-events';
 
 // A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.
@@ -458,8 +467,10 @@ export {
 // How long the first swipe between those videos takes (mobile). Out of SHARED_EVENTS: www plays none.
 export {
   VIDEO_PLAYER_EVENTS,
+  betaVideoOpened,
   videoSwipeTimed,
   type VideoPlayerEventName,
+  type VideoOpenedSource,
   type VideoSwipeOutcome,
   type VideoSwipeTimedProps,
 } from './video-player-events';
@@ -480,3 +491,6 @@ export {
   type ClimbLaterSource,
   type ClimbLaterToggledProps,
 } from './climb-later-events';
+
+// How a long-running task ended (mobile). Out of SHARED_EVENTS: www has none.
+export * from './long-task-events';

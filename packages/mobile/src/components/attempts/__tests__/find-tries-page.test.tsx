@@ -102,7 +102,7 @@ it('shows the video while it looks, with no number, and Cancel in the bar', asyn
   scan.mockReturnValue(new Promise<never>(() => {}));
   await open();
   const { body } = document;
-  expect(body.textContent).toContain('Looking for breaks between tries');
+  expect(body.textContent).toContain('Looking for breaks between attempts');
   expect(body.textContent).toContain('Keep Boardsesh open until this finishes.');
   expect(body.textContent).not.toMatch(/\d/);
   expect(screen.getAllByRole('button')).toHaveLength(1);

@@ -30,6 +30,8 @@ export type PostingPhone = {
   isPaused: boolean;
   /** A copy is made now, also after a pause: that one is finished. */
   isMakingCopy: boolean;
+  /** The native uploader or the server has all of it, so nothing on its way needs the app (`allGoOnAlone`). */
+  goesOnAlone: boolean;
 };
 
 type Failed = PostView & { status: Extract<PostView['status'], { kind: 'failed' }> };
@@ -44,8 +46,11 @@ const isHeldUp = (views: readonly PostView[]) =>
   views.some(({ status }) => status.kind === 'paused') &&
   !views.some(({ status }) => status.kind === 'uploading' || status.kind === 'preparing');
 
+/** A pause holds only what the app sends itself. */
+const isAllAlone = ({ preparing }: PostingNow, { goesOnAlone }: PostingPhone) => preparing === 0 && goesOnAlone;
+
 function stateOf(now: PostingNow, views: readonly PostView[], phone: PostingPhone): TaskState {
-  if (phone.isPaused && now.line !== 'asks' && now.line !== 'failed') {
+  if (phone.isPaused && !isAllAlone(now, phone) && now.line !== 'asks' && now.line !== 'failed') {
     return now.line === 'getting' && phone.isMakingCopy ? { is: 'running' } : { is: 'paused', by: 'user' };
   }
   switch (now.line) {
@@ -81,9 +86,12 @@ function progressOf({ total, onTheirWay, percent }: PostingNow, views: readonly 
     : { type: 'units', done: total - onTheirWay + Math.min(0.99, inTheAir), total, unit: 'videos' };
 }
 
-function tierOf({ preparing }: PostingNow, { isKeptRunning, cutGoesOn, isIos }: PostingPhone): Tier {
-  return isKeptRunning && (preparing === 0 || cutGoesOn)
-    ? { is: 'keeps-going', via: isIos ? 'system-card' : 'system-transfer' }
+function tierOf(now: PostingNow, phone: PostingPhone): Tier {
+  if (isAllAlone(now, phone)) {
+    return { is: 'keeps-going', via: 'system-transfer' };
+  }
+  return phone.isKeptRunning && (now.preparing === 0 || phone.cutGoesOn)
+    ? { is: 'keeps-going', via: phone.isIos ? 'system-card' : 'system-transfer' }
     : { is: 'needs-app-open' };
 }
 
@@ -91,7 +99,7 @@ const title = (count: number) => videoWords('postingNow.title', { count });
 
 /** What was told last, with how far everything was then: the registry's own row leaves out what is too small to see. */
 export type Told = { record: TaskRecord; mark: string };
-type Row = { id: string; owner: string; before: TaskRecord | undefined; mark?: string; at: number };
+type Row = { id: string; owner: TaskRecord['owner']; before: TaskRecord | undefined; mark?: string; at: number };
 
 /** Everything they are posting as one task. */
 export function postingRecord(now: PostingNow, views: readonly PostView[], phone: PostingPhone, row: Row): Told {
@@ -114,7 +122,7 @@ export function postingRecord(now: PostingNow, views: readonly PostView[], phone
     origin: 'user',
     canStop: isOn,
     // Wait for Wi-Fi is an answer about data, not a pause: on Wi-Fi it goes up at once.
-    canPause: isOn && phone.canPause,
+    canPause: isOn && phone.canPause && !isAllAlone(now, phone),
     // As in Your videos, which asks before it stops one.
     confirmStop: isOn,
     home: { path: '/my-attempts' },

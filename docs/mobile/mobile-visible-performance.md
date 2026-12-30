@@ -217,22 +217,6 @@ cannot pass the full gate.
 
 **Launch.** Time 0 is the first probe event. With the launch markers that is the first render of the root layout, about 1.2 s after the process starts. Without them the first event comes later and the early stalls are not recorded at all, so an absent stall in such a run proves nothing.
 
-## Video import
-
-`probe/apply_video_import_probes.py` adds a `video-funnel` event at each of the five counted steps
-(`Video Import Started`, `Picked`, `Video Sort Saved`, `Video Post Confirmed`, `Video Shared Out`), and
-`scenario_video_import.py` runs an import up to the saved list:
-
-```sh
-scripts/mobile-probe-kit/build_ios.sh /tmp/probe-build.log --settle-consent \
-  scripts/mobile-probe-kit/probe/apply_video_import_probes.py
-python3 scripts/mobile-probe-kit/scenario_video_import.py baseline-import-1   # needs the UI driver
-```
-
-The tester picks the videos in the system picker by hand, and the run saves them into the app's private
-library. It prints the time from the picker closing to the Save button and the JavaScript frame gaps
-after it. Neither has been run on a phone yet, so treat the element lookups as unproven.
-
 ## Rules for a comparison
 
 1. **Same script, same phone, same data path and cache cohort.** Compare cached-at-tap opens separately from render/decode misses. A warm cache hides render-queue costs; a cold-cache run cannot establish the warm opening target.

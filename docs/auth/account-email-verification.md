@@ -34,14 +34,18 @@ A provider-only account can set its first password through inbox confirmation.
 
 ## Change an address
 
-Before verification, the correct password and confirmation in a replacement
-inbox suffice. After verification, use a signed-in session and the current
-password. A provider-only account can set a password after proving access to
+During voluntary verification, sign in with the existing account, enter the
+current password and confirm the replacement inbox. Only an unverified address
+can be replaced this way. In required mode an unverified climber can also correct
+their address at the password sign-in prompt before a session exists. A verified
+climber can change their email in required mode with a signed-in session and
+the current password. A provider-only account can set a password after proving access to
 its current inbox through web Settings where supported. The staged first-password
 challenge needs the same browser session. Otherwise contact support.
 
 The current address stays active until confirmation. Settings shows the pending
-address and lets the climber resend or cancel. The backend checks the user, exact
+address and lets the climber cancel. Resend from the verification page during
+voluntary verification or from Settings in required mode. The backend checks the user, exact
 address, password version, prior proof, expiry and target availability under lock.
 Only the latest change can succeed. It retains the account ID and provider links,
 moves any enforced reservation, and retires outstanding verification and reset
@@ -69,7 +73,8 @@ Use `ACCOUNT_EMAIL_VERIFICATION=optional` for an invitation period before
 requiring proof at login. Keep `EMAIL_VERIFICATION_ENABLED` unset or false on
 **both** services. A staged password login still follows the backend's policy.
 Existing password logins continue, subject to the first-provider-proof reset
-rule above. Address changes stay off until required mode.
+rule above. The verification page lets signed-in password users replace an
+unverified address. General address changes in Settings stay off until required mode.
 
 1. The first email opens `https://www.boardsesh.com/api/links/auth/verify-email`.
    The URL is the same for everyone. It contains no address, account ID or secret.
@@ -82,6 +87,15 @@ rule above. Address changes stay off until required mode.
 4. Open the second email and select **Verify email** on the website. The link
    expires after an hour. The latest resend replaces it. A different browser
    session cannot change the account the link confirms.
+
+If the climber no longer has access to the original inbox, share the same
+[verification page](https://www.boardsesh.com/api/links/auth/verify-email)
+directly. After signing in to their existing account, they can select **Use a
+different email**, enter their new address and current password, and request a
+link. Only the replacement inbox receives it. The page shows the pending address
+and lets them resend with the password or cancel. Confirmation keeps their
+logbook and changes their sign-in address. Never request passwords or forward
+confirmation links through support.
 
 ### Invitation batches
 

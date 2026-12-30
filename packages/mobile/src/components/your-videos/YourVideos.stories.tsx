@@ -267,10 +267,11 @@ function Page({
       onShowMore={noop}
       onRetry={noop}
       onImport={noop}
+      importLabel={t('attempts.import')}
       messages={
         hasMessages ? (
           <LibraryMessages
-            problem={t('attempts.importPartial', { saved: 3, total: 4 })}
+            problem={t('attempts.changeFailed')}
             notice={t('linking.copied', { count: 2 })}
             cloud={{ fraction: 0.4, stop: noop }}
             getting={null}
