@@ -11,6 +11,8 @@
         "keepClimbing": "继续攀爬",
         "startWithCrew": "和岩友一起开始攀爬活动",
         "withClimber": "和 {{name}} 一起",
+        "climbingHere_one": "{{count}} 人正在这里攀爬",
+        "climbingHere_other": "{{count}} 人正在这里攀爬",
         "switchHint": "打开你的训练板进行切换",
         "findTitle": "找到你的训练板",
         "findBody": "选择你平时爬的训练板，查看线路、Beta 和岩友动态。"

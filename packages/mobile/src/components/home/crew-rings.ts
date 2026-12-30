@@ -7,12 +7,15 @@ import { isQuietSession, type LiveCardModel, type LiveCardPerson } from '../live
 
 type Person = Pick<LiveCardPerson, 'userId' | 'displayName' | 'avatarUrl'>;
 
-export type CrewRingItem = Person &
-  (
-    | { kind: 'live'; session: LiveCardModel }
-    /** `newCount` is 0 for somebody whose videos were all watched. Then `videos` is all of them, to watch again. */
-    | { kind: 'video'; newCount: number; videos: readonly ShownVideo[]; latestPostedAt: string }
-  );
+type LiveRingItem = Person & { kind: 'live'; session: LiveCardModel };
+/** `newCount` is 0 for somebody whose videos were all watched. Then `videos` is all of them, to watch again. */
+type VideoRingItem = Person & {
+  kind: 'video';
+  newCount: number;
+  videos: readonly ShownVideo[];
+  latestPostedAt: string;
+};
+export type CrewRingItem = LiveRingItem | VideoRingItem;
 
 export type CrewRingsInput = {
   viewerId: string | undefined;
@@ -43,7 +46,7 @@ function livePeople({ viewerId, sessions, gone }: CrewRingsInput): Map<string, C
   return people;
 }
 
-function videoItem(ring: CrewVideoRing, { gone, marks }: CrewRingsInput): CrewRingItem | null {
+function videoItem(ring: CrewVideoRing, { gone, marks }: CrewRingsInput): VideoRingItem | null {
   const { climber, latestPostedAt, unwatchedCount, unwatchedVideoIds } = ring;
   const videos = ring.videos.map(shownRow).filter((video) => !isHidden(gone, video));
   if (videos.length === 0) {
@@ -70,13 +73,29 @@ function videoItem(ring: CrewVideoRing, { gone, marks }: CrewRingsInput): CrewRi
   };
 }
 
-/** Live first, in the order of their sessions, then whoever posted last. Somebody who is both is live. */
+export type CrewRingCounts = { live_count: number; new_count: number; seen_count: number };
+
+/** How many rings there are of each colour. */
+export function countRings(rings: readonly CrewRingItem[]): CrewRingCounts {
+  const live = rings.filter(({ kind }) => kind === 'live').length;
+  const withNew = rings.filter((ring) => ring.kind === 'video' && ring.newCount > 0).length;
+  return { live_count: live, new_count: withNew, seen_count: rings.length - live - withNew };
+}
+
+/**
+ * Live first, in the order of their sessions. Then who has something new and then who hasn't, both by who posted
+ * last. Somebody who is both is live.
+ */
 export function crewRings(input: CrewRingsInput): CrewRingItem[] {
   const live = livePeople(input);
   const withVideos = input.videoRings
     .filter(({ climber }) => !live.has(climber.id) && !input.gone.has(climber.id))
-    .sort((one, other) => Date.parse(other.latestPostedAt) - Date.parse(one.latestPostedAt))
     .map((ring) => videoItem(ring, input))
-    .filter((item) => item !== null);
+    .filter((item) => item !== null)
+    .sort(
+      (one, other) =>
+        Number(other.newCount > 0) - Number(one.newCount > 0) ||
+        Date.parse(other.latestPostedAt) - Date.parse(one.latestPostedAt),
+    );
   return [...live.values(), ...withVideos];
 }

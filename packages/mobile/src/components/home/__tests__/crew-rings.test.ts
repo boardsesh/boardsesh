@@ -13,7 +13,7 @@ const summary = (input: Partial<CrewRingsInput>) =>
   );
 
 describe('who is in the crew rings', () => {
-  it('is live first in the order of the sessions, then whoever posted last, with something new or not', () => {
+  it('is live first in the order of the sessions, then who has something new, then who was watched, each by who posted last', () => {
     expect(
       summary({
         sessions: [liveSession('s1', ['maya', 'tom']), liveSession('s2', ['jo'])],
@@ -24,8 +24,8 @@ describe('who is in the crew rings', () => {
       'tom live in s1',
       'jo live in s2',
       'newest 2 new: newest-22 newest-21',
-      'seen 0 new: seen-20',
       'old 1 new: old-3',
+      'seen 0 new: seen-20',
     ]);
   });
 
@@ -88,6 +88,11 @@ describe('what is new', () => {
     const videoRings = [videoRing('kim', [22, 21, 20], { changes: { unwatchedCount: 8 } })];
     const kim = (day: number) => ({ kim: `2026-12-${day}T10:00:00.000Z` });
     expect(summary({ videoRings, marks: kim(22) })).toEqual(['kim 0 new: kim-22 kim-21 kim-20']);
+    const both = [...videoRings, videoRing('old', [3])];
+    expect(summary({ videoRings: both, marks: kim(22) })).toEqual([
+      'old 1 new: old-3',
+      'kim 0 new: kim-22 kim-21 kim-20',
+    ]);
     // They posted another one since.
     expect(summary({ videoRings, marks: kim(21) })).toEqual(['kim 1 new: kim-22']);
     expect(rings({ videoRings, marks: {} })).toMatchObject([{ newCount: 8 }]);

@@ -25,6 +25,7 @@ function card(overrides: Partial<LiveCardModel> = {}): LiveCardModel {
     participantCount: 1,
     followedParticipantIds: [],
     viewerIsMember: false,
+    boardUuid: null,
     boardName: 'Kilter Original',
     boardType: 'kilter',
     gymName: 'Crux Collective',

@@ -11,6 +11,8 @@
         "keepClimbing": "Continue à grimper",
         "startWithCrew": "Démarre une session avec ton crew",
         "withClimber": "avec {{name}}",
+        "climbingHere_one": "{{count}} en train de grimper ici",
+        "climbingHere_other": "{{count}} en train de grimper ici",
         "switchHint": "Ouvre tes boards pour en changer",
         "findTitle": "Trouve ta board",
         "findBody": "Choisis la board sur laquelle tu grimpes pour voir les blocs, la beta et ton crew."

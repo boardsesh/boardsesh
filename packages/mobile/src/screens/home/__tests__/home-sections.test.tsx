@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
-import { account, focus, recorded, sectionOrder, lastChrome } from './home-screen-harness';
+import { account, focus, navigation, recorded, sectionOrder, lastChrome } from './home-screen-harness';
 import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
@@ -25,6 +25,12 @@ describe('Home sections', () => {
     expect(sectionOrder()).toEqual('jumpBackIn week');
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
+  });
+
+  it('offers Find climbers where the crew feed is empty', () => {
+    render(createElement(HomeScreen));
+    fireEvent.click(screen.getByTestId('home-find-climbers'));
+    expect(navigation.push.mock.calls).toEqual([['/users/search']]);
   });
 
   it('asks for no feed while it is hidden', () => {

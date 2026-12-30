@@ -1,6 +1,7 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { ringsWerePulled } from '../../components/home/use-rings-room';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
 import { refreshCrewRings } from '../../lib/climb-videos/video-lists';
 import {
@@ -48,6 +49,7 @@ export function useHomeRefresh({
     // screen refreshes it by key.
     const sectionRefetches: Promise<void>[] = [];
     if (ringsVisible) {
+      ringsWerePulled();
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
       sectionRefetches.push(refreshCrewRings(queryClient));
     }

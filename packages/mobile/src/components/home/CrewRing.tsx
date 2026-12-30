@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { borderRadius } from '../../theme/tokens';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
@@ -19,6 +19,9 @@ const RING_WIDTH = 2;
 const RING_GAP = 2;
 const AVATAR_SIZE = CREW_RING_SIZE - 2 * (RING_WIDTH + RING_GAP);
 const PLAY_BADGE_SIZE = 20;
+/** "En directo" is wider than the ring. Less than half the room between two rings, so two of them never touch. */
+const BADGE_OVERHANG = 5;
+const LIVE_PADDING = 6;
 
 /** `live` is on a wall now, `new` has videos to watch, `seen` has none left. */
 export type CrewRingState = 'live' | 'new' | 'seen';
@@ -123,14 +126,14 @@ const styles = StyleSheet.create({
   badgeRow: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
+    left: -BADGE_OVERHANG,
+    right: -BADGE_OVERHANG,
     height: CREW_RING_SIZE + CREW_RING_BADGE_DROP,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
   live: {
-    paddingHorizontal: spacing[2],
+    paddingHorizontal: LIVE_PADDING,
     borderRadius: borderRadius.full,
     borderWidth: 2,
   },

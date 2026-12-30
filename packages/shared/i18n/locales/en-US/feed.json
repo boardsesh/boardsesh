@@ -11,6 +11,8 @@
         "keepClimbing": "Keep climbing",
         "startWithCrew": "Start a session with crew",
         "withClimber": "with {{name}}",
+        "climbingHere_one": "{{count}} climbing here now",
+        "climbingHere_other": "{{count}} climbing here now",
         "switchHint": "Opens your boards to switch",
         "findTitle": "Find your board",
         "findBody": "Pick the board you climb on to see climbs, beta and your crew."

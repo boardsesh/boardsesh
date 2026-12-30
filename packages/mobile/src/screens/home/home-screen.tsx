@@ -33,7 +33,7 @@ export function HomeScreen() {
 
   const layout = useHomeLayout();
   const { sectionLayout, feedVisible, homeEmpty } = layout;
-  const scope = useHomeFeedScope();
+  const scope = useHomeFeedScope(layout.scopeVisible);
   const { mode, selectedBoard, scopeReady } = scope;
   const { feed, feedItems, sessionIdPages, feedOffline, requiresManualPage, loadNextPage, handleEndReached } =
     useHomeFeed({
@@ -95,6 +95,7 @@ export function HomeScreen() {
       handleRefresh={handleRefresh}
       handleOpenCustomize={layout.handleOpenCustomize}
       handleBrowseEveryone={scope.handleBrowseEveryone}
+      handleFindClimbers={() => router.push('/users/search')}
       loadNextPage={loadNextPage}
       onSignIn={() => router.push('/auth/login')}
       header={header}

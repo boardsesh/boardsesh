@@ -18,6 +18,7 @@ const recorded = vi.hoisted(() => ({
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
 const account = vi.hoisted(() => ({ isAuthenticated: true }));
 const homeBoardState = vi.hoisted(() => ({
@@ -100,7 +101,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: refresh.invalidateQueries }),
 }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({
-  useScopedRouter: () => ({ push: vi.fn(), navigate: vi.fn() }),
+  useScopedRouter: () => ({ push: navigation.push, navigate: vi.fn() }),
 }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('../../../hooks/use-has-been-focused', () => ({ useHasBeenFocused: () => focus.hasBeenFocused }));
@@ -289,10 +290,11 @@ beforeEach(() => {
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
   refresh.refreshing = false;
+  navigation.push.mockClear();
   refresh.invalidateQueries.mockClear();
   refresh.invalidateQueries.mockImplementation(() => Promise.resolve());
 });
 
 afterEach(cleanup);
 
-export { account, focus, homeBoardState, lastChrome, recorded, refresh, sectionOrder, showWithoutRequests };
+export { account, focus, homeBoardState, lastChrome, navigation, recorded, refresh, sectionOrder, showWithoutRequests };

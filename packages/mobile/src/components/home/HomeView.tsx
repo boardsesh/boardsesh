@@ -39,6 +39,7 @@ export type HomeViewProps = {
   handleRefresh: () => void;
   handleOpenCustomize: () => void;
   handleBrowseEveryone: () => void;
+  handleFindClimbers: () => void;
   loadNextPage: () => void;
   onSignIn: () => void;
   header?: ReactNode;
@@ -79,6 +80,7 @@ export function HomeView({
   handleRefresh,
   handleOpenCustomize,
   handleBrowseEveryone,
+  handleFindClimbers,
   loadNextPage,
   onSignIn,
   header,
@@ -162,6 +164,9 @@ export function HomeView({
           icon="people"
           title={t('mobile.home.emptyTitle')}
           body={t('mobile.home.emptyBody')}
+          actions={
+            <Button title={t('mobile.home.searchAction')} onPress={handleFindClimbers} testID="home-find-climbers" />
+          }
         />
       );
     }

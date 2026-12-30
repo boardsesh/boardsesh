@@ -83,4 +83,19 @@ describe('Home board scope', () => {
     rerender(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'moonboard', layoutId: 4, enabled: true });
   });
+
+  it('goes back to the crew when the feed is hidden, as the scope menu goes with it', () => {
+    const board = { uuid: 'board-1', boardType: 'kilter', layoutId: 8, name: 'Gym wall', gymName: null };
+    homeBoardState.board = board;
+    homeBoardState.boards = [board];
+    render(createElement(HomeScreen));
+    const actions = lastChrome()?.scopeActions as Array<{ label: string }>;
+    act(() => recorded.selectScopeIndex?.(actions.findIndex(({ label }) => label.includes('Gym wall'))));
+    expect(recorded.newBenchmarksProps.at(-1)?.boardUuid).toBe('board-1');
+    act(() => homeSectionsStore.setVisible('feed', false));
+    expect(recorded.newBenchmarksProps.at(-1)?.boardUuid).toBeNull();
+    act(() => homeSectionsStore.setVisible('feed', true));
+    expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
+    homeBoardState.boards = [];
+  });
 });

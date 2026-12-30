@@ -10,7 +10,7 @@ import { rememberHadRings, useCrewRingsMemory } from '../../lib/crew-rings-memor
 import { useFollowedLiveSessions } from '../../lib/graphql/hooks/use-live-sessions';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { crewVideoRings, type CrewVideoRing } from '../../lib/video-post/climb-video-requests';
-import { videoWatches } from '../../lib/video-watches/video-watches';
+import { learnWatchHistoryOnce, videoWatches } from '../../lib/video-watches/video-watches';
 import { useAuth } from '../../providers/auth-provider';
 import type { LiveCardModel } from '../live-sessions/live-session-model';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
@@ -20,17 +20,29 @@ const NO_SESSIONS: readonly LiveCardModel[] = [];
 const NO_VIDEOS: readonly CrewVideoRing[] = [];
 const NO_RINGS: readonly CrewRingItem[] = [];
 
-// Nobody tells when it changes. It is read again with every draw, and coming back to Home is one.
-const neverTold = () => () => {};
+const toldOfHistory = (listener: () => void) => videoWatches.subscribe(listener);
 const isHistoryOffNow = () => videoWatches.thinksItIsOff;
+
+type Question = { data: unknown; failureCount: number; errorUpdateCount: number };
+
+/**
+ * The first answer is in, and stays in. One failure is an answer too: what comes after a retry can still join the row.
+ * `failureCount` starts over with every new try, and `errorUpdateCount` doesn't.
+ */
+const isIn = ({ data, failureCount, errorUpdateCount }: Question) =>
+  data !== undefined || failureCount > 0 || errorUpdateCount > 0;
+/** As above, but a failure only counts when the retries are over. */
+const isOver = ({ data, errorUpdateCount }: Question) => data !== undefined || errorUpdateCount > 0;
+
+export type CrewRingsOutcome = 'answered' | 'error' | 'offline' | 'following_nobody';
 
 export type CrewRings = {
   viewerId: string | undefined;
   rings: readonly CrewRingItem[];
   /** The first answers are on their way, and there were rings last time: the row keeps its place. */
   isHoldingPlace: boolean;
-  /** Everything that was asked is in, so an empty row really is empty. */
-  isSettled: boolean;
+  /** How asking went. Null while it isn't known yet. */
+  outcome: CrewRingsOutcome | null;
 };
 
 /**
@@ -68,16 +80,23 @@ export function useCrewRings(): CrewRings {
   const sessions = asks && !isOffline ? (live.data ?? NO_SESSIONS) : NO_SESSIONS;
   const videoRings = asksVideos ? (videos.data ?? NO_VIDEOS) : NO_VIDEOS;
   const gone = useGoneVideos();
-  const isHistoryOff = useSyncExternalStore(neverTold, isHistoryOffNow, isHistoryOffNow);
+  const isHistoryOff = useSyncExternalStore(toldOfHistory, isHistoryOffNow, isHistoryOffNow);
   const rings = useMemo(
     () => crewRings({ viewerId, sessions, videoRings, gone, marks: isHistoryOff ? marks : null }),
     [viewerId, sessions, videoRings, gone, marks, isHistoryOff],
   );
 
-  // One failure is an answer too: what comes after a retry can still join the row.
-  const isLiveIn = live.data !== undefined || live.failureCount > 0;
-  const areVideosIn = asksVideos ? videos.data !== undefined || videos.failureCount > 0 : !isAsking;
-  const isWaiting = asks && !isOffline && !(isLiveIn && areVideosIn);
+  // Another phone can have turned the history off, and a new install or sign-in here knows nothing of it.
+  useEffect(() => {
+    if (!asksVideos || !isFocused) {
+      return;
+    }
+    // After the effects of this draw: one of them tells `videoWatches` who is signed in.
+    const timer = setTimeout(learnWatchHistoryOnce, 0);
+    return () => clearTimeout(timer);
+  }, [asksVideos, isFocused, generation]);
+
+  const isWaiting = asks && !isOffline && !(isIn(live) && (asksVideos ? isIn(videos) : !isAsking));
   const isSettled = asks && !isOffline && live.isSuccess && (asksVideos ? videos.isSuccess : !isAsking);
   const hasRings = rings.length > 0;
   useEffect(() => {
@@ -86,5 +105,26 @@ export function useCrewRings(): CrewRings {
     }
   }, [isSettled, viewerId, hasRings]);
 
-  return { viewerId, rings: isWaiting ? NO_RINGS : rings, isHoldingPlace: isWaiting && hadRings, isSettled };
+  const outcomeNow = (): CrewRingsOutcome | null => {
+    if (viewerId === undefined) {
+      return null;
+    }
+    if (isOffline) {
+      return 'offline';
+    }
+    if (!asks) {
+      return followingCount === 0 ? 'following_nobody' : null;
+    }
+    if (!isOver(live) || (asksVideos ? !isOver(videos) : isAsking)) {
+      return null;
+    }
+    return live.data === undefined || (asksVideos && videos.data === undefined) ? 'error' : 'answered';
+  };
+
+  return {
+    viewerId,
+    rings: isWaiting ? NO_RINGS : rings,
+    isHoldingPlace: isWaiting && hadRings,
+    outcome: outcomeNow(),
+  };
 }

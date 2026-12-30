@@ -4,19 +4,25 @@ import { track } from '../../lib/analytics';
 import { hapticLight } from '../../lib/haptics';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
 import { useQueueSessionId } from '../../providers/queue-provider';
+import type { CrewRingCounts } from '../home/crew-rings';
 import type { LiveCardModel } from './live-session-model';
 
+/** What was tapped on Home, for the numbers. */
+export type LiveSessionTap =
+  | ({ surface: 'home_rings' } & CrewRingCounts)
+  | { surface: 'home_board_card'; climbing_count: number };
+
 /** Opens a live session from Home: the join preview, or Record for the one this phone is in. */
-export function useOpenLiveSession(): (session: LiveCardModel) => void {
+export function useOpenLiveSession(): (session: LiveCardModel, tap: LiveSessionTap) => void {
   const router = useRouter();
   const { sessionId: queueSessionId } = useQueueSessionId();
   const queueSessionIdRef = useRef(queueSessionId);
   queueSessionIdRef.current = queueSessionId;
   return useCallback(
-    (session) => {
+    (session, tap) => {
       hapticLight();
       track(SHARED_EVENTS.LiveSessionCardTapped, {
-        surface: 'home_rail',
+        ...tap,
         reason: session.reasons[0] ?? null,
         viewerIsMember: session.viewerIsMember,
         participantCount: session.participantCount,
@@ -28,6 +34,7 @@ export function useOpenLiveSession(): (session: LiveCardModel) => void {
         router.navigate('/(tabs)/record');
         return;
       }
+      // `home_rail` is the older name for "from Home". The numbers for joining compare by it, so it stays.
       router.push({ pathname: '/join/[sessionId]', params: { sessionId: session.sessionId, source: 'home_rail' } });
     },
     [router],

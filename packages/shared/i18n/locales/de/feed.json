@@ -11,6 +11,8 @@
         "keepClimbing": "Weiterklettern",
         "startWithCrew": "Starte eine Session mit deiner Crew",
         "withClimber": "mit {{name}}",
+        "climbingHere_one": "{{count}} klettert gerade hier",
+        "climbingHere_other": "{{count}} klettern gerade hier",
         "switchHint": "Öffnet deine Boards zum Wechseln",
         "findTitle": "Finde dein Board",
         "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."

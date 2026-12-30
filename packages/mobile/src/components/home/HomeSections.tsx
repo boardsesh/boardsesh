@@ -54,7 +54,7 @@ export const HomeSections = memo(function HomeSections({
       case 'week':
         return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
       case 'jumpBackIn':
-        return cardsReady ? <JumpBackInSection key={sectionId} /> : null;
+        return cardsReady ? <JumpBackInSection key={sectionId} crewIsAsked={sectionIds.includes('rings')} /> : null;
       // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'projectBeta':
       case 'boardWeek':

@@ -20,7 +20,8 @@ vi.mock('../HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
 }));
 vi.mock('../jump-back-in/JumpBackInSection', () => ({
-  JumpBackInSection: () => createElement('p', { 'data-testid': 'jump-back-in' }),
+  JumpBackInSection: ({ crewIsAsked }: { crewIsAsked: boolean }) =>
+    createElement('p', { 'data-testid': 'jump-back-in' }, crewIsAsked ? 'with crew' : 'alone'),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
 
@@ -53,7 +54,7 @@ it('keeps the board card in its place under the crew rings, with Session on', ()
   const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
   expect(drawn).toEqual([
     ['crew', 'rings'],
-    ['jump-back-in', ''],
+    ['jump-back-in', 'with crew'],
     ['session', ''],
   ]);
 });
@@ -64,6 +65,7 @@ it('keeps the crew rings, and so their requests, away while they are hidden or H
   cleanup();
   renderSections(['jumpBackIn', 'week']);
   expect(screen.queryByTestId('crew')).toBeNull();
+  expect(screen.getByTestId('jump-back-in').textContent).toBe('alone');
   cleanup();
   renderSections(['rings'], false);
   expect(screen.queryByTestId('crew')).toBeNull();

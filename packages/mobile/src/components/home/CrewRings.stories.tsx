@@ -1,5 +1,8 @@
+import { useMemo, type ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 import { theirVideo } from '../../dev/fixtures/videos';
 import type { StoryModule } from '../../dev/stories/types';
+import { i18n } from '../../lib/i18n';
 import type { LiveCardModel } from '../live-sessions/live-session-model';
 import type { CrewRingItem } from './crew-rings';
 import { CrewRingsRow } from './CrewRingsRow';
@@ -15,6 +18,7 @@ const session = (viewerIsMember: boolean): LiveCardModel => ({
   participantCount: 2,
   followedParticipantIds: [],
   viewerIsMember,
+  boardUuid: null,
   boardName: 'Kilter Fullride',
   boardType: 'kilter',
   gymName: 'Blochaus',
@@ -54,6 +58,11 @@ const MANY = [
   ...Array.from({ length: 16 }, (_, index) => video(`many-${index}`, `Climber ${index + 1}`, index < 9 ? 1 : 0)),
 ];
 
+function InSpanish({ children }: { children: ReactNode }) {
+  const instance = useMemo(() => i18n.cloneInstance({ lng: 'es' }), []);
+  return <I18nextProvider i18n={instance}>{children}</I18nextProvider>;
+}
+
 const stories: StoryModule = {
   title: 'Home / Crew rings',
   stories: {
@@ -68,6 +77,14 @@ const stories: StoryModule = {
     },
     liveOnly: { name: 'On a wall now only', render: () => <CrewRingsRow rings={LIVE} onPress={noop} /> },
     videoOnly: { name: 'Videos only', render: () => <CrewRingsRow rings={VIDEOS} onPress={noop} /> },
+    spanish: {
+      name: 'Spanish: the widest Live badge, twice side by side',
+      render: () => (
+        <InSpanish>
+          <CrewRingsRow rings={[...LIVE, ...VIDEOS]} onPress={noop} />
+        </InSpanish>
+      ),
+    },
     many: { name: 'Eighteen climbers', render: () => <CrewRingsRow rings={MANY} onPress={noop} /> },
     holdingPlace: {
       name: 'On its way, with rings last time',

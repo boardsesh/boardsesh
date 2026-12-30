@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
-import { HomeBoardCard } from './HomeBoardCard';
+import { HomeBoardCard, type HomeBoardCardProps } from './HomeBoardCard';
 
 /**
  * Jump back in, top to bottom: the board card, then the import card, then the
@@ -9,10 +9,10 @@ import { HomeBoardCard } from './HomeBoardCard';
  * first: nothing sits above the way to climbing. No shelf title, as the card
  * says itself where you are.
  */
-export const JumpBackInSection = memo(function JumpBackInSection() {
+export const JumpBackInSection = memo(function JumpBackInSection({ crewIsAsked }: HomeBoardCardProps) {
   return (
     <JumpBackInColumn>
-      <HomeBoardCard />
+      <HomeBoardCard crewIsAsked={crewIsAsked} />
     </JumpBackInColumn>
   );
 });

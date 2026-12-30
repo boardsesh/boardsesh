@@ -24,6 +24,8 @@ export type LiveCardModel = {
   participantCount: number;
   followedParticipantIds: string[];
   viewerIsMember: boolean;
+  /** Null when the viewer may not see the board. */
+  boardUuid: string | null;
   boardName: string | null;
   boardType: string | null;
   gymName: string | null;
@@ -56,6 +58,7 @@ export function toLiveCardModel(session: LiveSession): LiveCardModel {
     participantCount: session.participantCount,
     followedParticipantIds: session.followedParticipantIds,
     viewerIsMember: session.viewerIsMember,
+    boardUuid: session.board?.uuid ?? null,
     boardName: session.board?.name ?? null,
     boardType: session.board?.boardType ?? session.boardType,
     gymName: session.board?.gymName ?? null,

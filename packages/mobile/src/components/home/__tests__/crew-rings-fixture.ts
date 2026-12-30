@@ -17,6 +17,7 @@ export const liveSession = (
   participantCount: userIds.length,
   followedParticipantIds: [...userIds],
   viewerIsMember: false,
+  boardUuid: null,
   boardName: 'Kilter Original',
   boardType: 'kilter',
   gymName: null,

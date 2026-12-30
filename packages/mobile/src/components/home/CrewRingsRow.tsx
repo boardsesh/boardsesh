@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 import { FlatList, Platform, StyleSheet, useWindowDimensions, View, type ListRenderItemInfo } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { textFontScale } from '../../theme/dynamic-type';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -33,6 +34,7 @@ type CrewRingsRowProps = {
 
 /** The crew rings at the top of Home. Draws nothing without anybody in it. */
 export const CrewRingsRow = memo(function CrewRingsRow({ rings, isHoldingPlace = false, onPress }: CrewRingsRowProps) {
+  const { t } = useTranslation('common');
   const { fontScale } = useWindowDimensions();
   const { width, height } = useMemo(() => {
     const nameScale = textFontScale('caption1', fontScale, Platform.OS);
@@ -70,7 +72,13 @@ export const CrewRingsRow = memo(function CrewRingsRow({ rings, isHoldingPlace =
     return isHoldingPlace ? <Placeholder width={width} height={height} /> : null;
   }
   return (
-    <View style={styles.section} testID="home-crew-rings">
+    <View
+      accessibilityRole="list"
+      // The row has no title on screen, so a screen reader gets the section's name from here.
+      accessibilityLabel={t('mobile.settings.homeSections.sections.rings')}
+      style={styles.section}
+      testID="home-crew-rings"
+    >
       <FlatList
         horizontal
         data={rings}

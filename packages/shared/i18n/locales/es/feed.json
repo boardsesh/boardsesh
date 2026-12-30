@@ -11,6 +11,8 @@
         "keepClimbing": "Sigue escalando",
         "startWithCrew": "Empieza una sesión con tu grupo",
         "withClimber": "con {{name}}",
+        "climbingHere_one": "{{count}} escalando aquí ahora",
+        "climbingHere_other": "{{count}} escalando aquí ahora",
         "switchHint": "Abre tus plafones para cambiar",
         "findTitle": "Encuentra tu plafón",
         "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu grupo."

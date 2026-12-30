@@ -16,6 +16,12 @@ const { app } = vi.hoisted(() => ({
     followingCount: 3 as number | undefined,
     queueSessionId: null as string | null,
     sessions: undefined as LiveCardModel[] | undefined,
+    /** How the question about live sessions stands when it has no answer. */
+    liveFailures: { failureCount: 0, errorUpdateCount: 0 },
+    /** What the server says about the watch history, for a phone that doesn't know. */
+    learnHistory: vi.fn(),
+    history: new Set<() => void>(),
+    appState: new Set<(next: string) => void>(),
     serverRings: [] as CrewVideoRing[],
     /** Whether each question was let out, by its last draw. */
     asksLive: false,
@@ -33,6 +39,12 @@ const { app } = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
+  AppState: {
+    addEventListener: (_name: string, listener: (next: string) => void) => {
+      app.appState.add(listener);
+      return { remove: () => app.appState.delete(listener) };
+    },
+  },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
   StyleSheet: { create: (styles: unknown) => styles },
@@ -75,7 +87,7 @@ vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => app.isOffl
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({
   useFollowedLiveSessions: (_board: string | null, enabled: boolean) => {
     app.asksLive = enabled;
-    return { data: app.sessions, failureCount: 0, isSuccess: app.sessions !== undefined };
+    return { data: app.sessions, ...app.liveFailures, isSuccess: app.sessions !== undefined };
   },
 }));
 vi.mock('../../../lib/graphql/hooks/use-social', () => ({
@@ -91,7 +103,12 @@ vi.mock('../../../lib/video-watches/video-watches', () => ({
     app.sent.add(listener);
     return () => app.sent.delete(listener);
   },
+  learnWatchHistoryOnce: app.learnHistory,
   videoWatches: {
+    subscribe: (listener: () => void) => {
+      app.history.add(listener);
+      return () => app.history.delete(listener);
+    },
     get thinksItIsOff() {
       return app.isHistoryOff;
     },
@@ -133,6 +150,7 @@ import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { readCrewRingsMemory, rememberHadRings, resetCrewRingsMemoryForTests } from '../../../lib/crew-rings-memory';
 import { CrewRing } from '../CrewRing';
 import { HomeCrewRingsSection } from '../HomeCrewRingsSection';
+import { RINGS_MAY_APPEAR_MS, ringsWerePulled } from '../use-rings-room';
 import { liveSession, videoRing } from './crew-rings-fixture';
 
 let client: QueryClient;
@@ -160,11 +178,12 @@ beforeEach(() => {
     followingCount: 3,
     queueSessionId: null,
     sessions: [],
+    liveFailures: { failureCount: 0, errorUpdateCount: 0 },
     serverRings: [],
     asksLive: false,
     asksFollows: false,
   });
-  for (const mock of [app.askVideos, app.openVideo, app.push, app.navigate, app.track, app.flush]) {
+  for (const mock of [app.askVideos, app.openVideo, app.push, app.navigate, app.track, app.flush, app.learnHistory]) {
     mock.mockReset();
   }
   app.askVideos.mockImplementation(async () => app.serverRings);
@@ -247,6 +266,135 @@ describe('the crew rings on Home', () => {
     await waitFor(() => expect(labels()).toHaveLength(2));
     act(() => goneVideos.hideClimber('kim'));
     expect(labels()).toEqual(['jo Surname, 1 new video, play']);
+  });
+});
+
+describe('a request that fails', () => {
+  it('for live sessions keeps the video rings while it is tried again', async () => {
+    app.sessions = undefined;
+    app.liveFailures = { failureCount: 1, errorUpdateCount: 0 };
+    app.serverRings = [videoRing('kim', [21])];
+    open();
+    await waitFor(() => expect(labels()).toHaveLength(1));
+    // The poll starts a new try, and React Query counts its failures from 0 again.
+    app.liveFailures = { failureCount: 0, errorUpdateCount: 1 };
+    act(() => goneVideos.hideClimber('somebody'));
+    expect(labels()).toEqual(['kim Surname, 1 new video, play']);
+    expect(screen.queryByTestId('home-crew-rings-loading')).toBeNull();
+  });
+
+  it('for videos keeps the live rings while it is tried again', async () => {
+    app.sessions = [liveSession('s1', ['maya'])];
+    app.askVideos.mockRejectedValue(new Error('No signal'));
+    open();
+    await waitFor(() => expect(labels()).toHaveLength(1));
+    let answer = (_rings: CrewVideoRing[]) => {};
+    app.askVideos.mockReturnValue(new Promise<CrewVideoRing[]>((resolve) => (answer = resolve)));
+    act(() => void client.refetchQueries());
+    await waitFor(() => expect(app.askVideos).toHaveBeenCalledTimes(2));
+    expect(labels()).toEqual(['maya Surname, climbing now, join']);
+    await act(async () => answer([videoRing('kim', [21])]));
+    await waitFor(() => expect(labels()).toHaveLength(2));
+  });
+});
+
+describe('a watch history that is off without this phone knowing', () => {
+  it('is asked about, and clears what was already opened here when the answer comes', async () => {
+    app.serverRings = [videoRing('kim', [22])];
+    open();
+    await waitFor(() => expect(labels()).toHaveLength(1));
+    press('kim Surname, 1 new video, play');
+    expect(labels()).toEqual(['kim Surname, 1 new video, play']);
+    await waitFor(() => expect(app.learnHistory).toHaveBeenCalled());
+    act(() => {
+      app.isHistoryOff = true;
+      app.history.forEach((listener) => listener());
+    });
+    expect(labels()).toEqual(['kim Surname, nothing new, play their videos again']);
+  });
+
+  it('is not asked about for who may not watch videos', async () => {
+    app.canWatch = false;
+    open();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5))));
+    expect(app.learnHistory).not.toHaveBeenCalled();
+  });
+});
+
+describe('a row that comes late', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const pollFinds = (sessions: LiveCardModel[]) => {
+    app.sessions = sessions;
+    // A mark that changes nothing on screen draws the section again, as a poll would.
+    act(() => goneVideos.hideClimber(`somebody-${app.track.mock.calls.length}-${sessions.length}`));
+  };
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it.each([
+    ['the next visit', () => (focus(false), focus(true))],
+    ['the app coming back', () => act(() => app.appState.forEach((listener) => listener('active')))],
+    ['a pull', () => act(() => ringsWerePulled())],
+  ])('waits for %s, so Climb stays where the thumb is', async (_moment, comes) => {
+    open();
+    await wait(RINGS_MAY_APPEAR_MS + 1);
+    pollFinds([liveSession('s1', ['maya'])]);
+    expect(labels()).toEqual([]);
+    comes();
+    expect(labels()).toEqual(['maya Surname, climbing now, join']);
+  });
+
+  it('still lets climbers join a row that is there', async () => {
+    app.sessions = [liveSession('s1', ['maya'])];
+    open();
+    await wait(RINGS_MAY_APPEAR_MS + 1);
+    expect(labels()).toHaveLength(1);
+    pollFinds([liveSession('s1', ['maya', 'tom'])]);
+    expect(labels()).toHaveLength(2);
+  });
+});
+
+describe('what is counted', () => {
+  const views = () => app.track.mock.calls.filter(([name]) => name === 'Live Sessions Shelf Viewed');
+  const none = { live_count: 0, new_count: 0, seen_count: 0 };
+
+  it('each ring by its colour, once a visit, and on a tap', async () => {
+    app.sessions = [liveSession('s1', ['maya'])];
+    app.serverRings = [videoRing('kim', [21]), videoRing('jo', [9], { watched: [9] })];
+    open();
+    await waitFor(() => expect(labels()).toHaveLength(3));
+    const counts = { live_count: 1, new_count: 1, seen_count: 1 };
+    expect(views()).toEqual([[expect.anything(), { surface: 'home_rings', count: 3, state: 'loaded', ...counts }]]);
+    press('maya Surname, climbing now, join');
+    expect(app.track).toHaveBeenLastCalledWith(
+      'Live Session Card Tapped',
+      expect.objectContaining({ surface: 'home_rings', ...counts }),
+    );
+    press('kim Surname, 1 new video, play');
+    expect(app.track).toHaveBeenLastCalledWith('Home Section Tapped', {
+      section: 'rings',
+      target: 'video',
+      surface: 'home_rings',
+      ...counts,
+    });
+    focus(false);
+    focus(true);
+    expect(views()).toHaveLength(2);
+  });
+
+  it.each([
+    ['following_nobody', () => (app.followingCount = 0)],
+    ['offline', () => (app.isOffline = true)],
+    [
+      'error',
+      () => Object.assign(app, { sessions: undefined, liveFailures: { failureCount: 0, errorUpdateCount: 1 } }),
+    ],
+    ['empty', () => {}],
+  ])('a visit without a ring too: %s', async (state, change) => {
+    change();
+    open();
+    await waitFor(() => expect(views()).toHaveLength(1));
+    expect(views()[0]?.[1]).toEqual({ surface: 'home_rings', count: 0, state, ...none });
   });
 });
 
