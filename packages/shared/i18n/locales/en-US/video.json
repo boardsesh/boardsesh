@@ -1439,6 +1439,7 @@
       "undo": "Undo last answer"
     },
     "trimmed": "Trimmed · {{time}}",
+    "replayFinish": "Replay the finish",
     "undoTrim": "Undo trim"
   },
   "wizard": {

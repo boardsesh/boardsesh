@@ -59,7 +59,7 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 **Home** asks for the first page once its scope has settled (`FreshBetaGate`, `use-video-feed.ts`).
 
 - `openForHome: false`, an error, or a server that doesn't know the question: Home stays as it was, and nothing says why.
-- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
+- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The same goes for a climber who switched every section off ([Home](../mobile/screens/02-home.md#sections)). The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
 - A climber who changed anything on Home before this version has a stored switch for Fresh beta, which was off by default then. It can't be told from a choice, so it stays off for them.
 - The shelf leads with the videos posted here, then the links to Instagram and TikTok. **Watch all** starts at the first video and a card at its own. A feed without a video for them shows only the links, and no Watch all.
 - The title names the board type, "Fresh beta on your Kilter", and never the layout: videos posted here are of every layout of the type. With no board, or on a spray wall, it is plain "Fresh beta".
@@ -74,6 +74,26 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - **"Invalid cursor"** starts over from the first page, once and with 20 videos. What they have stays where it is, and only videos they don't have yet are added.
 - **The last page** says "You're up to date". No **Add video**: that needs a climb.
 - It is no React Query list. A refetch would put what they just watched at the end, under their finger.
+
+## New videos on a set of climbs
+
+`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. No screen uses it yet.
+
+| Field | What it counts |
+| --- | --- |
+| `count` | Videos by others that this viewer may watch |
+| `unwatchedCount` | Those they didn't watch yet |
+| `newSinceCount` | Those posted after `since`, for example their last try. One posted at that very moment is not new. Without `since` it is `count` |
+| `videos`, `newest` | The 3 newest, and the first of those |
+
+- **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
+- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
+- **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
+  - `climbVideos` takes no older uuid. So open the climb with `climbUuid` of the video (`videos[].climbUuid`), never with the uuid the app asked with.
+  - Two uuids of one climb in the same question both give all of its videos. Each answer is about the climb it was asked for, so nothing is taken out. Show a video id once, and don't add the counts up.
+- **`newSinceCount` goes by `posted_at`,** which is set when the upload starts. A video that this viewer could only watch later keeps that time: a friend said yes to it days after, a log was opened to more people, or an admin put it back. When their last try was in between, it isn't in `newSinceCount`. It is in `count`, and in `unwatchedCount` until they watch it. Nothing stores when a video became watchable for somebody.
+- `since` needs a time zone. Without one the question is refused.
+- The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
 
 ## Adding a ranker
 
@@ -107,6 +127,7 @@ The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and
 
 On a real database, in `packages/backend/src/__tests__/`:
 
+- `climb-video-climb-counts.test.ts`: the counts per climb.
 - `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
 - `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
 - `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

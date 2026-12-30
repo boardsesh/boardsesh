@@ -26,14 +26,6 @@ type BoardSummary = {
   angle?: number | null;
 };
 
-/** A row under the board naming its gym ("At {gym}"), opening the gym's page. */
-export type BoardSummaryGymLink = {
-  label: string;
-  /** What the tap does, for screen readers ("See gym"). */
-  accessibilityHint: string;
-  onPress: () => void;
-};
-
 type BoardSummaryCardProps = {
   onBrowseClimbs: () => void;
   onChangeBoard: () => void;
@@ -42,8 +34,6 @@ type BoardSummaryCardProps = {
   isRestoreError: boolean;
   /** The active board, or null when none is set. Drives summary-vs-prompt. */
   board?: BoardSummary | null;
-  /** Shown under the board when its gym has a page to open. */
-  gymLink?: BoardSummaryGymLink | null;
 };
 
 /**
@@ -65,7 +55,6 @@ export function BoardSummaryCardView({
   hasNoBoard,
   isRestoreError,
   board,
-  gymLink,
 }: BoardSummaryCardProps & { thumbnail: ReactNode }) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
@@ -119,25 +108,6 @@ export function BoardSummaryCardView({
           </Text>
           <NavigationChevron />
         </PressableSurface>
-        {gymLink ? (
-          <PressableSurface
-            onPress={gymLink.onPress}
-            feedback="opacity"
-            rippleColor={systemColors.label as string}
-            accessibilityRole="link"
-            accessibilityLabel={gymLink.label}
-            accessibilityHint={gymLink.accessibilityHint}
-            style={insetGroupedRowStyles.row}
-          >
-            <View style={insetGroupedRowStyles.leading}>
-              <Icon name="gym" size={20} color={systemColors.secondaryLabel} />
-            </View>
-            <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
-              {gymLink.label}
-            </Text>
-            <NavigationChevron />
-          </PressableSurface>
-        ) : null}
       </InsetGroupedList>
     );
   }

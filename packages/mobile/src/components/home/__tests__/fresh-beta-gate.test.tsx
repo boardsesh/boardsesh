@@ -15,6 +15,7 @@ vi.mock('../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess:
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => phone.generation }));
 vi.mock('../../../settings/hooks', () => ({
   subscribeSettings: () => () => {},
+  hasSetting: () => true,
   getSetting: () => phone.stored,
   setSetting: (_key: string, value: unknown) => {
     phone.stored = value;
@@ -133,6 +134,22 @@ describe('Fresh beta on Home', () => {
     server.climbVideoFeed.mockResolvedValue(answer({ openForHome: false }));
     await home();
     expect(isShown()).toBe(true);
+  });
+
+  it('does not fill a Home the climber emptied by hand, and asks nothing for it', async () => {
+    act(() => {
+      for (const sectionId of HOME_SECTIONS.ids) {
+        if (sectionId !== 'beta') {
+          homeSectionsStore.setVisible(sectionId, false);
+        }
+      }
+    });
+    await home();
+    expect([isShown(), server.climbVideoFeed.mock.calls]).toEqual([false, []]);
+    // One section back on, and it goes by the server again.
+    act(() => homeSectionsStore.setVisible('week', true));
+    await settled();
+    expect([isShown(), homeSectionsStore.isChosen('beta')]).toEqual([true, false]);
   });
 
   it('goes by the board they are on', async () => {

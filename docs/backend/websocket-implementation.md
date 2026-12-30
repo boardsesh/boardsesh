@@ -829,7 +829,7 @@ The compat matrix is pinned by `packages/backend/src/__tests__/session-query-gat
 
 ### Live sessions (`followedLiveSessions` / `boardLiveSessions`)
 
-Two queries list sessions happening right now: Home's "Climbing now" rail (`followedLiveSessions(boardUuid, limit)`, signed-in only, limit 10 by default and 20 at most) and a board's presence sheet (`boardLiveSessions(boardId)`). Both run one pipeline in `services/live-sessions.ts`; tests are in `live-sessions.test.ts`.
+Two queries list sessions happening right now: Home's "Your crew now" rail (`followedLiveSessions(boardUuid, limit)`, signed-in only, limit 10 by default and 20 at most) and a board's presence sheet (`boardLiveSessions(boardId)`). Both run one pipeline in `services/live-sessions.ts`; tests are in `live-sessions.test.ts`.
 
 **Candidates.** Drizzle selects light metadata in batches of 50: `origin = 'explicit'`, `status = 'active'`, `endedAt IS NULL`, `lastActivity` within a fixed 4-hour lookback. The SQL arm filters narrow the scan; the shared board resolver then checks each batch before board-arm rows count toward the 50-candidate cap. A historical tick on a wall cannot consume a slot when the primary board, named path, live binding or newest tick places the session elsewhere. Exact SQL social-arm matches still count regardless of the board. Pages use the full PostgreSQL `(last_activity, id)` cursor and deduplicate session IDs. The scan is bounded by the active candidate set in that lookback; liveness, rosters and profile enrichment only see the retained candidates:
 

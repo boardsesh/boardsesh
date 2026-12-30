@@ -1439,6 +1439,7 @@
       "undo": "Letzte Antwort rückgängig machen"
     },
     "trimmed": "Gekürzt · {{time}}",
+    "replayFinish": "Ende noch mal ansehen",
     "undoTrim": "Schnitt aufheben"
   },
   "wizard": {
