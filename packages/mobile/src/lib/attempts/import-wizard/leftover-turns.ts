@@ -20,13 +20,16 @@ export type LeftoverPorts = {
   subscribeLowPower: Listen;
   /** Another check reads videos, or the climber stopped or paused one. Then this one waits for it. */
   isBusy: () => boolean;
+  /** The import that the climber stopped, also before a restart. Nothing is read after a Stop until they ask for it. */
+  stoppedRun: () => string | null;
+  /** Tells of both. */
   subscribeBusy: Listen;
 };
 const NONE: Found = new Map();
 
 /**
  * Looks for several tries in the long videos that no import is at work on: they waited since an earlier one, or it was
- * stopped. It is the look of an import (`turn-check.ts`), one video at a time, and only starts one while the questions
+ * stopped and the climber asked for a check after that. It is the look of an import (`turn-check.ts`), one video at a time, and only reads while the questions
  * are on screen. What was found is kept until the app closes.
  */
 export function createLeftoverTurns(ports: LeftoverPorts) {
@@ -35,7 +38,13 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   let current: { archive: Archive; check: TurnCheck } | null = null;
   /** The screens that ask about these videos. */
   let shown = 0;
-  const canStart = () => shown > 0 && ports.isInFront() && !ports.isBusy();
+  /** The stopped import whose Stop they lifted by asking. */
+  let askedAfter: string | null = null;
+  const isStopped = () => {
+    const run = ports.stoppedRun();
+    return run !== null && run !== askedAfter;
+  };
+  const canStart = () => shown > 0 && ports.isInFront() && !ports.isBusy() && !isStopped();
   const onRoom: Listen = (goOn) => {
     const leaves = [ports.subscribeFront(goOn), ports.subscribeBusy(goOn)];
     listeners.add(goOn);
@@ -73,7 +82,26 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
       return () => {
         shown -= 1;
         leave();
+        if (shown === 0) {
+          current?.check.interrupt();
+        }
       };
+    },
+    /** They asked for a check, so the Stop of the import before it no longer counts. */
+    ask: () => {
+      const run = ports.stoppedRun();
+      askedAfter = run;
+      if (run !== null) {
+        // Once it goes on, a new Stop counts again.
+        const leave = ports.subscribeBusy(() => {
+          if (ports.stoppedRun() !== run) {
+            askedAfter = askedAfter === run ? null : askedAfter;
+            leave();
+          }
+        });
+      }
+      goOn();
+      tell();
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -88,6 +116,11 @@ function isOtherCheckBusy() {
   const { isRunning, run } = endingScan.state();
   const atWork = importPipeline.snapshot();
   return isRunning || run?.status === 'stopped' || run?.isPaused === true || (atWork !== null && isAtWork(atWork));
+}
+
+function stoppedRun() {
+  const run = importPipeline.snapshot();
+  return run?.phase === 'stopped' ? run.id : null;
 }
 
 /** Null where nothing can look for them: Android. */
@@ -106,6 +139,7 @@ export const leftoverTurns =
           return () => subscription.remove();
         },
         isBusy: isOtherCheckBusy,
+        stoppedRun,
         subscribeBusy: (listener) => {
           const leaves = [endingScan.subscribe(listener), importPipeline.subscribe(listener)];
           return () => leaves.forEach((leave) => leave());

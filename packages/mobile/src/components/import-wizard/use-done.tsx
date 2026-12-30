@@ -45,6 +45,8 @@ type Options = {
   context: Pick<CheckContext, 'since'>;
   session?: ReviewSession;
   isShown: boolean;
+  /** Something filed is taken back here, all of it or its cut. */
+  onTakeBack: () => void;
 };
 
 const NO_IDS: readonly string[] = [];
@@ -69,7 +71,17 @@ export function useAskUndoAll() {
 }
 
 /** What came of an import, and what there is to do with it next. */
-export function useDone({ archive, run, isAboutRun, waiting, settled, context, session, isShown }: Options) {
+export function useDone({
+  archive,
+  run,
+  isAboutRun,
+  waiting,
+  settled,
+  context,
+  session,
+  isShown,
+  onTakeBack,
+}: Options) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
@@ -127,6 +139,7 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
       return;
     }
     isBusy.current = true;
+    onTakeBack();
     setUndoing(true);
     setNotice(null);
     const { count, refused } = await work().catch((): Undone => ({ count: 0, refused: ['failed'] }));

@@ -95,7 +95,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   const isStopped = run?.phase === 'stopped';
   const filedByRun = useMemo(() => (isStopped ? new Set<string>() : ofRun), [isStopped, ofRun]);
   const leftover = useMemo(() => waiting && waiting.filter(({ id }) => !filedByRun.has(id)), [waiting, filedByRun]);
-  // Not while they split one: that reads and cuts with the same parts of the phone.
+  // Not while they split one: that reads and cuts with the same parts of the phone. A read on its way stops then too.
   const turns = useLeftoverTurns(archive, leftover, isAsking && detour === null);
   const { context, isReading } = useCheckContext(archive, run, waiting ?? latest.current, session, turns);
   const runId = run?.id ?? null;
@@ -244,9 +244,9 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   };
 
   /** The question is open again, and its videos are as they were before the answer, in the library too. */
-  const takeBack = (answer: LastAnswer) => {
+  const takeBack = (answer: LastAnswer): boolean => {
     if (answer.isBack || answer.of !== answers || isDoubleTap()) {
-      return;
+      return false;
     }
     tapped();
     comesBack(answer);
@@ -276,6 +276,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
       };
     }
     write(step, () => stays(about));
+    return true;
   };
 
   return {
@@ -349,8 +350,13 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
       show(latest.current.filter((clip) => clip.id !== id));
       write({ write: () => archive.discardReview(id) });
     },
-    /** What they said last, until they say something else. Null when there is nothing to take back. */
+    /**
+     * What they said last, until they say something else. Null when there is nothing to take back. `undo` answers
+     * whether it did anything.
+     */
     last: last && last.of === answers && !last.isBack ? { said: last.said, undo: () => takeBack(last) } : null,
+    /** Something else was taken back, and it can have been a video of that answer. */
+    forgetLast: () => setLast(null),
     counts,
     readyCount: isLoaded ? ready.length : 0,
     saveReady: () => {

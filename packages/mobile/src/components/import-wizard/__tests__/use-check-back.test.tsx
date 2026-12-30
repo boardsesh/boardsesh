@@ -188,6 +188,68 @@ describe('the last answer', () => {
   });
 });
 
+describe('Undo of an answer that is still being written', () => {
+  /** The first write waits until the test says how it ends. */
+  const holdWrite = () => {
+    const held = Promise.withResolvers<void>();
+    const update = archive.updateReview.bind(archive);
+    vi.spyOn(archive, 'updateReview').mockImplementationOnce(async (ids, patch) => {
+      await held.promise;
+      return update(ids, patch);
+    });
+    return held;
+  };
+
+  it('opens the question at once, and goes to the library after the answer did', async () => {
+    const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], runOf('a', 'b'));
+    const first = check().card!;
+    const held = holdWrite();
+    await tap((now) => now.answer('send'));
+    await tap((now) => now.last?.undo());
+    expect(check()).toMatchObject({ card: { id: first.id }, position: { index: 1, total: 2 }, settled: [] });
+    expect(app.takeBack).not.toHaveBeenCalled();
+    await act(async () => held.resolve());
+    await waitFor(() => expect(app.order).toEqual(['write', 'pass', 'take back', 'pass']));
+    expect(library.every(({ outcome }) => outcome === null)).toBe(true);
+    expect(app.pass?.answeredCards.size).toBe(0);
+    expect(check()).toMatchObject({ card: { id: first.id }, cardCount: 2, settled: [], error: null });
+  });
+
+  it('leaves the question open once when the answer fails, and it can be answered again', async () => {
+    const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], runOf('a', 'b'));
+    const first = check().card!;
+    const held = holdWrite();
+    await tap((now) => now.answer('send'));
+    await tap((now) => now.last?.undo());
+    await act(async () => held.reject(new Error('locked')));
+    await waitFor(() => expect(app.takeBack).toHaveBeenCalledOnce());
+    expect(check()).toMatchObject({
+      card: { id: first.id },
+      cardCount: 2,
+      position: { index: 1, total: 2 },
+      settled: [],
+      last: null,
+    });
+    expect(library.every(({ outcome }) => outcome === null)).toBe(true);
+    await tap((now) => now.answer('try'));
+    expect(check()).toMatchObject({ cardCount: 1, position: { index: 2, total: 2 } });
+    expect(library.find(({ id }) => id === first.videoIds[0])).toMatchObject({ outcome: 'try' });
+  });
+
+  it('says whether it did anything, and is gone after something else was taken back', async () => {
+    const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], runOf('a', 'b'));
+    await tap((now) => now.answer('send'));
+    const { last } = check();
+    const did: (boolean | undefined)[] = [];
+    await tap(() => did.push(last?.undo()));
+    await tap(() => did.push(last?.undo()));
+    expect(did).toEqual([true, false]);
+    await tap((now) => now.answer('send'));
+    await tap((now) => now.forgetLast());
+    expect(check()).toMatchObject({ last: null, cardCount: 1 });
+  });
+});
+
 describe('a video that they want gone', () => {
   it('leaves Boardsesh, whatever is asked about it, and counts as no answer', async () => {
     const { check, tap } = await open([onClimb('a', 0), onClimb('b', 5)], runOf('a', 'b'));

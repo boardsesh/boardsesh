@@ -3,6 +3,7 @@ import type { Archive } from './archive';
 import { fields, parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isLinked } from './link-rows';
+import type { ReviewClip } from './review';
 import { deviceOnly, type Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
@@ -59,6 +60,23 @@ export async function planRemoval(archive: Archive, selected: readonly Attempt[]
       return [{ id, revision: row.revision, bytes, isElsewhere, isLastCopy: !!link && !isElsewhere }];
     });
   });
+}
+
+/** The same about a video that still waits in review. It has one row, and a copy of ours only when its file is there. */
+export async function planReviewRemoval(
+  archive: Archive,
+  { id, link, bytes }: Pick<ReviewClip, 'id' | 'link' | 'bytes'>,
+): Promise<Omit<Removal, 'revision'>> {
+  if (!link) {
+    return { id, bytes, isElsewhere: false, isLastCopy: false };
+  }
+  const copy = archive.movie(id);
+  if (!copy.exists) {
+    return { id, bytes, isElsewhere: true, isLastCopy: false };
+  }
+  const seen = link === 'here' ? await archive.links.look([id]).catch(() => new Set<string>()) : new Set<string>();
+  // The row of a linked video doesn't say how large our copy is.
+  return { id, bytes: copy.size ?? bytes, isElsewhere: seen.has(id), isLastCopy: !seen.has(id) };
 }
 
 /** Replaying an interrupted delete only touches the private movie named by that intent. */

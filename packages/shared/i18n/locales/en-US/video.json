@@ -1432,7 +1432,6 @@
     "reading": "Reading your logbook…",
     "options": "Video options",
     "remove": "Remove video",
-    "removeCopy": "The copy in Boardsesh is deleted for good, which frees {{size}}. Nothing in your photos is deleted.",
     "adjustSplit": "Adjust split",
     "last": {
       "line": "Last answer: {{answer}}",

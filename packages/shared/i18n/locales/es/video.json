@@ -1432,7 +1432,6 @@
     "reading": "Leyendo tu logbook…",
     "options": "Opciones del vídeo",
     "remove": "Quitar vídeo",
-    "removeCopy": "La copia de Boardsesh se elimina para siempre y libera {{size}}. No se borra nada de tus fotos.",
     "adjustSplit": "Ajustar división",
     "last": {
       "line": "Última respuesta: {{answer}}",

@@ -8,6 +8,7 @@ import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { endingScan } from '../../lib/attempts/ending-scan-engine';
 import { readVideos } from '../../lib/attempts/check-questions/read-videos';
 import { isGoneCard } from '../../lib/attempts/import-wizard/check-pass';
+import { leftoverTurns } from '../../lib/attempts/import-wizard/leftover-turns';
 import { isGoing, wizardStep } from '../../lib/attempts/import-wizard/wizard-step';
 import { isAtWork } from '../../lib/long-tasks/adapters/import-run-phases';
 import type { AttemptProject } from '../../lib/attempts/types';
@@ -90,6 +91,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     context: check.context,
     session,
     isShown: step === 'done',
+    onTakeBack: check.forgetLast,
   });
   useEffect(() => setAsking(step === 'check'), [step]);
   const last = useLastAnswer(check.last);
@@ -167,8 +169,9 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
             last && {
               ...last,
               onUndo: () => {
-                last.onUndo();
-                setWanted('check');
+                if (last.onUndo()) {
+                  setWanted('check');
+                }
               },
             }
           }
@@ -184,6 +187,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
             check.again();
             // A tap is what lifts a Stop of the check of how they end, also one from before a restart.
             void endingScan.start('import');
+            leftoverTurns?.ask();
             setWanted('check');
           }}
           onSaveReady={check.saveReady}

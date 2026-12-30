@@ -58,8 +58,12 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
   latest.current = check;
   const answer = useCallback((id: string) => latest.current.answer(id), []);
   const last = useLastAnswer(check.last);
-  const trim = useCardTrim(archive, clip, !!check.context.turns?.get(shown)?.breaks.length);
-  const askRemove = useAskRemove();
+  const trim = useCardTrim(archive, clip, {
+    hasSeveralTries: !!check.context.turns?.get(shown)?.breaks.length,
+    // One that is about to be split is cut there.
+    hasLine: !isGoneCard(card) && card.type !== 'split-video',
+  });
+  const askRemove = useAskRemove(archive);
   const clips = useRef(videos);
   clips.current = videos;
   const renderStill = useCallback(
@@ -139,17 +143,13 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
       onSplit: canSplit(clip) ? () => latest.current.adjustSplit(clip.id) : null,
       onRemove: () => void remove(clip),
     },
-    // One that is about to be split is cut there.
-    trimmed:
-      trim && card.type !== 'split-video'
-        ? {
-            time: formatClock(trim.lengthMs / 1000),
-            onUndo: () => {
-              check.counts.current.untrimmed += 1;
-              trim.undo();
-            },
-          }
-        : null,
+    trimmed: trim && {
+      time: formatClock(trim.lengthMs / 1000),
+      onUndo: () => {
+        check.counts.current.untrimmed += 1;
+        trim.undo();
+      },
+    },
   };
   const player = clip ? (
     <CheckPlayer

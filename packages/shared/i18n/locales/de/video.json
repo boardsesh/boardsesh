@@ -1432,7 +1432,6 @@
     "reading": "Dein Routenbuch wird gelesen …",
     "options": "Videooptionen",
     "remove": "Video entfernen",
-    "removeCopy": "Die Kopie in Boardsesh wird endgültig gelöscht, das macht {{size}} frei. In deinen Fotos wird nichts gelöscht.",
     "adjustSplit": "Aufteilung anpassen",
     "last": {
       "line": "Letzte Antwort: {{answer}}",

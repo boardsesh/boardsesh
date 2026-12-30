@@ -168,12 +168,12 @@ type CheckProps = Scene & {
   asksRemove?: boolean;
 };
 
-function Check({ photos, is, notice, menu = 'split', isTrimmed, last, asksRemove }: CheckProps) {
+function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, last, asksRemove }: CheckProps) {
   const { t } = useTranslation('video');
-  const askRemove = useAskRemove();
+  const askRemove = useAskRemove(archive);
   useEffect(() => {
     if (asksRemove) {
-      void askRemove({ bytes: 184_000_000 });
+      void askRemove({ id: 'video-0', bytes: 184_000_000 });
     }
   }, [askRemove, asksRemove]);
   const lines = { climb: t('check.last.line', { answer: IMPORT_CLIMBS[0].name }), skip: t('check.last.skipped') };

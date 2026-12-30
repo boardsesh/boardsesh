@@ -1432,7 +1432,6 @@
     "reading": "正在读取你的攀爬记录…",
     "options": "视频选项",
     "remove": "移除视频",
-    "removeCopy": "将永久删除 Boardsesh 中的副本，释放 {{size}}。你相册中的内容不会被删除。",
     "adjustSplit": "调整拆分",
     "last": {
       "line": "上一个回答：{{answer}}",

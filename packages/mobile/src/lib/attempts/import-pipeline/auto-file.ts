@@ -1,6 +1,7 @@
 import { notifyArchive } from '../changes';
 import { isClimbers } from '../filed-by';
 import { acceptedReadings } from '../review-groups';
+import { onlyIfShown } from '../shown-trims';
 import { trimToFile, withoutTrim, withTrim } from '../trim-to-file';
 import { bridgeFor } from './bridge';
 import { fileVideo, type SureVideo } from './filings';
@@ -37,9 +38,12 @@ function sureVideo({ verdict, archive }: RunRecord, id: string, { check }: Pipel
   }
   const scan = check?.scan.state();
   const said = scan?.archive === archive ? scan.readings.get(id) : undefined;
-  // The card of a video that they labelled showed its cut. Any other one is shown on the last page, with Undo.
+  // The card of a video that they label shows its cut before they say what it is, so it has to be right for both.
   const outcome = by.label === 'user' ? null : reading.outcome;
-  const trim = trimToFile(clip, said, outcome, !!context.turns?.get(id)?.breaks.length);
+  const cut = trimToFile(clip, said, outcome, !!context.turns?.get(id)?.breaks.length);
+  // The last page has Undo trim for what it lists (`listFiled`). What they answered in full isn't there, so that one
+  // only gets the cut that its card showed.
+  const trim = isClimbers(by) ? onlyIfShown(archive, id, cut) : cut;
   return { clip, save: withTrim(save, clip, trim), by, loggedAt };
 }
 

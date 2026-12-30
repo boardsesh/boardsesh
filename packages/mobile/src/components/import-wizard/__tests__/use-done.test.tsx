@@ -19,6 +19,7 @@ const app = vi.hoisted(() => ({
   canPost: true,
   undated: null as ReadonlySet<string> | null,
   library: new Map<string, object>(),
+  takeBack: vi.fn(),
 }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string, args?: object) => [key, ...Object.values(args ?? {})].join(' ') };
@@ -76,7 +77,9 @@ const context = { since: 0 };
 const waiting = [{ id: 'c' }] as never[];
 const settled: string[] = [];
 async function open(from: ImportRun | null = run, isAboutRun = from !== null) {
-  const hook = renderHook(() => useDone({ archive, run: from, isAboutRun, waiting, settled, context, isShown: true }));
+  const hook = renderHook(() =>
+    useDone({ archive, run: from, isAboutRun, waiting, settled, context, isShown: true, onTakeBack: app.takeBack }),
+  );
   await act(async () => {});
   return () => hook.result.current;
 }
@@ -140,7 +143,17 @@ it.each([
 it('reads again when the check doubts one that was filed', async () => {
   const withDoubts = (needsLook: number) => ({ ...run, filing: { needsLook } }) as unknown as ImportRun;
   const hook = renderHook(
-    ({ now }) => useDone({ archive, run: now, isAboutRun: true, waiting, settled, context, isShown: true }),
+    ({ now }) =>
+      useDone({
+        archive,
+        run: now,
+        isAboutRun: true,
+        waiting,
+        settled,
+        context,
+        isShown: true,
+        onTakeBack: app.takeBack,
+      }),
     { initialProps: { now: withDoubts(0) } },
   );
   await act(async () => {});
@@ -154,6 +167,7 @@ it('says what Undo did in the page, and why a video stays in a dialog', async ()
   app.undoOne.mockResolvedValue({ count: 1, refused: [] });
   app.read.mockResolvedValue([]);
   await act(async () => done().undo('a'));
+  expect(app.takeBack).toHaveBeenCalledOnce();
   expect(done()).toMatchObject({ filed: [], notice: 'wizard.done.undone 1', isUndoing: false });
   expect(app.choose).not.toHaveBeenCalled();
   app.undoAll.mockResolvedValue({ count: 0, refused: ['posted', 'posted', 'stored'] });
@@ -175,9 +189,11 @@ it('asks before all of them go back', async () => {
   await act(async () => done().undoAll());
   expect(app.confirm.mock.calls[0][0]).toMatchObject({ title: 'wizard.done.undoAsk 1' });
   expect(app.undoAll).not.toHaveBeenCalled();
+  expect(app.takeBack).not.toHaveBeenCalled();
   app.undoAll.mockResolvedValue({ count: 1, refused: [] });
   await act(async () => done().undoAll());
   expect(app.undoAll).toHaveBeenCalledOnce();
+  expect(app.takeBack).toHaveBeenCalledOnce();
 });
 
 it('takes one Undo at a time', async () => {

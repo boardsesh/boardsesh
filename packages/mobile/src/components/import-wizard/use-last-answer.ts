@@ -4,9 +4,11 @@ import { useCheckText } from './use-check-text';
 
 /** The line that takes the last answer back. */
 export type LastAnswerLine = { line: string; onUndo: () => void };
+/** `onUndo` answers whether it did anything: the second tap of two does not. */
+type LastAnswer = { line: string; onUndo: () => boolean };
 
 /** What they answered last, in words. Null when there is nothing to take back. */
-export function useLastAnswer(last: Check['last']): LastAnswerLine | null {
+export function useLastAnswer(last: Check['last']): LastAnswer | null {
   const { t } = useTranslation('video');
   const textOf = useCheckText();
   if (!last) {

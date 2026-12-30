@@ -1432,7 +1432,6 @@
     "reading": "Lettura del tuo diario…",
     "options": "Opzioni del video",
     "remove": "Rimuovi video",
-    "removeCopy": "La copia in Boardsesh viene eliminata per sempre e libera {{size}}. Dalle tue foto non si elimina nulla.",
     "adjustSplit": "Modifica divisione",
     "last": {
       "line": "Ultima risposta: {{answer}}",

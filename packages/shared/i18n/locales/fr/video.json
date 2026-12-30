@@ -1432,7 +1432,6 @@
     "reading": "Lecture de ton carnet…",
     "options": "Options de la vidéo",
     "remove": "Retirer la vidéo",
-    "removeCopy": "La copie dans Boardsesh est supprimée définitivement, ce qui libère {{size}}. Rien n’est supprimé dans tes photos.",
     "adjustSplit": "Ajuster la division",
     "last": {
       "line": "Dernière réponse : {{answer}}",

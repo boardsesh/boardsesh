@@ -70,16 +70,23 @@ async function outOfLibrary(archive: Archive, filed: Filed): Promise<PutBackRefu
   }
 }
 
-/** The climb and the result of before the answer. False when it is not in review. */
-function restore(archive: Archive, { id, project, outcome, isPutBack }: ReviewClip): Promise<boolean> {
+/**
+ * The climb and the result of before the answer. False when it is not in review. `isOurs`: this Undo put it back in
+ * review itself, just now.
+ */
+function restore(archive: Archive, clip: ReviewClip, isOurs = false): Promise<boolean> {
+  const { id, project, outcome } = clip;
   const { db } = archive.catalog;
   return archive.run(async () => {
-    if (!(await readReviewRecord(db, id))) {
+    const now = await readReviewRecord(db, id);
+    if (!now) {
       return false;
     }
+    // Undo of what was filed leaves it to the climber alone (`put-back.ts`). This brings back the one question that was
+    // answered, so what this Undo put back is as it was. What they took back themselves on Done stays theirs.
+    const isPutBack = clip.isPutBack || (!isOurs && !!now.isPutBack);
     await archive.transaction(async () => {
       await editReview(db, id, { project, outcome });
-      // Only Undo of what was filed asks everything anew. This brings back the one question that was answered.
       await db.runAsync(
         isPutBack ? 'INSERT OR IGNORE INTO review_put_back(id) VALUES (?)' : 'DELETE FROM review_put_back WHERE id=?',
         [id],
@@ -116,7 +123,7 @@ export async function takeBackAnswer(
     if (refusal !== null) {
       refused.push({ id: clip.id, reason: refusalKey(refusal) });
     } else {
-      await restore(archive, clip);
+      await restore(archive, clip, true);
     }
   }
   notifyArchive();

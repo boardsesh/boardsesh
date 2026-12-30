@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // First, because it mocks what the others load.
 import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
-import { lookAtFile, settle, tick } from './pipeline-phone';
+import { lookAtFile, settle, tall, tick } from './pipeline-phone';
+import { setShownTrim } from '../../shown-trims';
 
 // A cut that a video gets when it is filed without a tap, and the way back to all of it.
 
@@ -59,4 +60,31 @@ it('says no when they changed it themselves, or when it is on its way to a post'
   expect(await world.pipeline.undoTrim(id)).toEqual({ isUndone: false, reason: 'edited' });
   expect(world.saved()).toMatchObject([{ startMs: 1000 }]);
   expect(await world.pipeline.undoTrim('nobody')).toEqual({ isUndone: false, reason: 'not-filed' });
+});
+
+describe('a video that the climber answered in full, which the last page does not list', () => {
+  const cut = { startMs: 2000, endMs: 9900 };
+  async function answered(shown: typeof cut | null) {
+    const world = await anIPhone();
+    await world.bringIn(1);
+    // Like a send, so that it is the same cut whatever they say.
+    await reads[0].answer({ ...WITH_CUT, rank: 0.95 });
+    const [id] = world.clipIds();
+    setShownTrim(world.archive, id, shown);
+    await world.archive.updateReview([id], { project: tall, outcome: 'try' });
+    await settle();
+    expect(await world.pipeline.filedForYou()).toEqual([]);
+    return world.saved();
+  }
+
+  it('gets the cut that its card showed', async () => {
+    expect(await answered(cut)).toMatchObject([{ startMs: 2000, endMs: 9900 }]);
+  });
+
+  it.each([
+    ['showed none, because the reading came after the answer', null],
+    ['showed another one', { ...cut, startMs: 3000 }],
+  ])('stays whole when its card %s', async (_, shown) => {
+    expect(await answered(shown)).toMatchObject([whole]);
+  });
 });
