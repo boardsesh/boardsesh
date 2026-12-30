@@ -39,13 +39,17 @@ import {
 // app runs (`setDefaultVisible`). A climber who never touched that switch follows
 // it, also when they changed something else: their record then has no switch for
 // it. Once they did, the record says so and is kept, even when it matches the
-// defaults of that moment. Switching off everything else is one way to use it:
-// one that is still on then is what the climber kept.
+// defaults of that moment.
 //
 // A section in `notBuilt` has a place in the order and no row a climber could
 // have switched, so a record has no switch for it unless a preset hid it. It
-// takes its default when the release that draws it lands, or stays off for a
-// climber who switched everything else off.
+// takes its default when the release that draws it lands.
+//
+// With the spec's `newSectionsStayOffWhenEmptied`, both kinds stay off for a
+// climber who switched everything else off, and one of `changingDefaults` that
+// is still on then is what they kept: it counts as chosen. A record can say
+// `emptied: false` over switches that are all off (Home's move from V1 writes
+// it). That holds until the climber uses a switch here.
 
 export type SectionLayoutStorage = {
   /** The stored record, read synchronously. */
@@ -88,6 +92,8 @@ export type SectionLayoutStore<Id extends string> = {
   setDefaultVisible: (sectionId: Id, visible: boolean) => void;
   /** Whether the climber set the switch of one of `changingDefaults` themselves. */
   isChosen: (sectionId: Id) => boolean;
+  /** Whether the climber switched everything off. Always false without the spec's `newSectionsStayOffWhenEmptied`. */
+  isEmptied: () => boolean;
 };
 
 /**
@@ -117,7 +123,7 @@ export function createSectionLayoutStore<Id extends string>({
   // Cleaned once, so a spec with a stray or missing id cannot leak into a layout.
   let defaults = sanitiseSectionLayout(spec, spec.defaults);
 
-  type StoredRecord = { order?: unknown; visible?: unknown };
+  type StoredRecord = { order?: unknown; visible?: unknown; emptied?: unknown };
   function readStored(): { record: StoredRecord | null; serialized: string | null } {
     let stored: unknown = null;
     try {
@@ -142,23 +148,26 @@ export function createSectionLayoutStore<Id extends string>({
   const initial = readStored();
   let layout = layoutOf(initial.record);
   let chosen = choicesIn(initial.record);
+  /** The record says the climber kept something, though no switch in it is on. */
+  let keptSomething = initial.record?.emptied === false;
   // What storage held when this store last looked, kept apart from `layout`: a
   // write that did not stick leaves memory ahead of storage, and that is fine.
   let seenSerialized = initial.serialized;
   let seenRecord = initial.record;
 
-  /** Whether a section with a switch of the climber's own is on. */
-  function hasChosenSectionOn(next: SectionLayout<Id>): boolean {
-    return hasOptionalSectionOn(
-      spec,
-      next.visible,
-      (sectionId) => !undecided.includes(sectionId) || chosen.has(sectionId),
+  /** Whether no switch of the climber's own is on, where that keeps new sections off. */
+  function isEmptied(next: SectionLayout<Id>): boolean {
+    return (
+      spec.newSectionsStayOffWhenEmptied === true &&
+      !keptSomething &&
+      !Object.values(unknownSectionVisibility(spec, seenRecord?.visible)).includes(true) &&
+      !hasOptionalSectionOn(spec, next.visible, (sectionId) => !undecided.includes(sectionId) || chosen.has(sectionId))
     );
   }
 
   /** The switches nobody chose follow their default, or stay off where the climber switched everything off. */
   function withUndecidedSettled(next: SectionLayout<Id>): SectionLayout<Id> {
-    const followsDefault = hasChosenSectionOn(next);
+    const followsDefault = !isEmptied(next);
     return undecided
       .filter((sectionId) => !chosen.has(sectionId))
       .reduce(
@@ -191,6 +200,7 @@ export function createSectionLayoutStore<Id extends string>({
     seenSerialized = serialized;
     seenRecord = record;
     chosen = choicesIn(record);
+    keptSomething = record?.emptied === false;
     adopt(layoutOf(record));
   }
 
@@ -207,7 +217,7 @@ export function createSectionLayoutStore<Id extends string>({
         delete visible[sectionId];
       }
     }
-    return { version: 1, order, visible };
+    return { version: 1, order, visible, ...(keptSomething ? { emptied: false } : null) };
   }
 
   /** `choose` gives the `undecided` sections whose switch is the climber's own after this change. */
@@ -223,7 +233,10 @@ export function createSectionLayoutStore<Id extends string>({
     chosen = new Set(
       [...choose(chosen)].filter((sectionId) => !(notBuilt.includes(sectionId) && next.visible[sectionId])),
     );
-    if (!hasChosenSectionOn(next)) {
+    if (spec.ids.some((sectionId) => next.visible[sectionId] !== layout.visible[sectionId])) {
+      keptSomething = false;
+    }
+    if (isEmptied(next)) {
       chosen = new Set([...chosen, ...changingDefaults.filter((sectionId) => next.visible[sectionId])]);
     }
     adopt(withUndecidedSettled(next));
@@ -285,6 +298,7 @@ export function createSectionLayoutStore<Id extends string>({
       }
     },
     isChosen: (sectionId) => chosen.has(sectionId),
+    isEmptied: () => isEmptied(layout),
   };
 }
 

@@ -51,8 +51,6 @@
           "openRecord": "Ouvrir {{climb}}"
         },
         "session": {
-          "startTitle": "Démarre une session",
-          "startBody": "Choisis un entraînement ou grimpe librement",
           "running": "Session en cours",
           "open": "Ouvrir la session",
           "lastWorkoutToday": "Dernier entraînement · Aujourd’hui",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "En train de grimper",
+      "title": "Ton crew en ce moment",
       "liveCount_one": "{{count}} en direct",
       "liveCount_other": "{{count}} en direct",
       "live": "En direct",

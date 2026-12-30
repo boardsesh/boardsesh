@@ -51,8 +51,6 @@
           "openRecord": "Open {{climb}}"
         },
         "session": {
-          "startTitle": "Start a session",
-          "startBody": "Pick a workout or just climb",
           "running": "Session running",
           "open": "Open session",
           "lastWorkoutToday": "Last workout · Today",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "Climbing now",
+      "title": "Your crew now",
       "liveCount_one": "{{count}} live",
       "liveCount_other": "{{count}} live",
       "live": "Live",

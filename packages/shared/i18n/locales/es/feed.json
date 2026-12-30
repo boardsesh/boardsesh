@@ -51,8 +51,6 @@
           "openRecord": "Abrir {{climb}}"
         },
         "session": {
-          "startTitle": "Empieza una sesión",
-          "startBody": "Elige un entrenamiento o simplemente escala",
           "running": "Sesión en marcha",
           "open": "Abrir sesión",
           "lastWorkoutToday": "Último entrenamiento · Hoy",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "Escalando ahora",
+      "title": "Tu crew ahora",
       "liveCount_one": "{{count}} en directo",
       "liveCount_other": "{{count}} en directo",
       "live": "En directo",

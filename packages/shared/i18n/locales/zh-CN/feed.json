@@ -51,8 +51,6 @@
           "openRecord": "打开 {{climb}}"
         },
         "session": {
-          "startTitle": "开始攀爬活动",
-          "startBody": "选择训练计划，或自由攀爬",
           "running": "攀爬活动进行中",
           "open": "打开攀爬活动",
           "lastWorkoutToday": "上次训练 · 今天",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "正在攀爬",
+      "title": "正在攀爬的岩友",
       "liveCount_one": "{{count}} 场进行中",
       "liveCount_other": "{{count}} 场进行中",
       "live": "进行中",

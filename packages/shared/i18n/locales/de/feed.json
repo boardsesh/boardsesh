@@ -51,8 +51,6 @@
           "openRecord": "{{climb}} öffnen"
         },
         "session": {
-          "startTitle": "Starte eine Session",
-          "startBody": "Wähl ein Workout oder kletter einfach",
           "running": "Session läuft",
           "open": "Session öffnen",
           "lastWorkoutToday": "Letztes Workout · Heute",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "Gerade am Klettern",
+      "title": "Deine Crew jetzt",
       "liveCount_one": "{{count}} live",
       "liveCount_other": "{{count}} live",
       "live": "Live",

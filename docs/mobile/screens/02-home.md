@@ -37,7 +37,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
-| `rings` | Your crew now | `LiveSessionsRail` (still titled Climbing now), until the crew rings replace it | shown |
+| `rings` | Your crew now | `LiveSessionsRail`, until the crew rings replace it | shown |
 | `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); see below. The import card and the quick tiles join it later. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Not built yet | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
@@ -48,7 +48,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | `climbLater` | Climb later | The three climbs saved last that the climber has not sent (`HomeClimbLaterSection`); see below | shown |
 | `newBenchmarks` | New benchmarks | New benchmarks that fit the climber's boards, their grade first (`HomeNewBenchmarksSection`); see below | shown |
 | `playlists` | At your level | At your level, Hidden gems and Fresh (smart lists, with counts), then All playlists on Discover | shown |
-| `session` | Session | The running session's timer and Open session, or the last workout this phone ran (`HomeSessionSection`). It has no Start button, as the board card offers that, and draws nothing with neither | hidden |
+| `session` | Session | The last workout this phone ran, or the running session's timer and Open session (`HomeSessionSection`). No Start button, as Jump back in has it; nothing is drawn without a workout or a session | hidden |
 | `feed` | Feed | Crew feed (My crew) or the board's recent sessions (gym scope); locked last | shown |
 
 **Pinned.** Jump back in can't be hidden, and only `rings` may sit above it, so the way back to climbing is always in the first two places. The spec says so with `pinned` and `mayPrecedePinned` (`src/lib/section-layout.ts`). In Customize Home its row has a name, "Always shown" in its description, arrows and no switch, and the arrow that would break the rule is greyed out.
@@ -57,7 +57,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 **Focused** shows Jump back in, New beta for your projects, This week and the feed, and hides the rest. It keeps the climber's order. **Show all** turns every section on. **Restore defaults** resets order and switches.
 
-**Everything off (#9252).** A section a stored layout has never heard of starts on its default switch, unless the climber switched off every section they can arrange (the pinned one and the feed don't count). For them it starts off, so a release never fills a Home somebody emptied. The rule is in `sanitiseSectionLayout`, so every page built on section layouts follows it. Fresh beta's server default follows it too, and `FreshBetaGate` asks nothing for such a Home. A section that was on by default and is the last one left on counts as the climber's choice and is stored.
+**Everything off (#9252).** A section a stored layout has never heard of starts on its default switch, unless the climber switched off everything that has a switch, the feed included. For them it starts off, so a release never fills a Home somebody emptied. This is Home's rule alone (`newSectionsStayOffWhenEmptied` in `HOME_SECTIONS`): Profile, Discover, the video buttons and the player start a new section on its default. For a climber coming from V1, V1's own switches decide. One who kept only Session, Your board or the feed kept something; where that leaves every V2 switch off, the record says `emptied: false`, until they use a switch in Customize Home. Fresh beta's server default follows it too, and `FreshBetaGate` asks nothing for such a Home. A section that was on by default and is the last one left on counts as the climber's choice and is stored.
 
 ### Jump back in
 

@@ -51,8 +51,6 @@
           "openRecord": "Apri {{climb}}"
         },
         "session": {
-          "startTitle": "Inizia una session",
-          "startBody": "Scegli un allenamento o scala e basta",
           "running": "Session in corso",
           "open": "Apri session",
           "lastWorkoutToday": "Ultimo allenamento · Oggi",
@@ -116,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "In arrampicata ora",
+      "title": "La tua crew ora",
       "liveCount_one": "{{count}} in diretta",
       "liveCount_other": "{{count}} in diretta",
       "live": "In diretta",

@@ -159,16 +159,27 @@ describe('moving past a section the page leaves out', () => {
 });
 
 describe('a record from before a section existed', () => {
-  const read = (visible: Record<string, boolean>) => sanitiseSectionLayout(LOCKED_SPEC, { visible }).visible.session;
+  const homeRule = { ...LOCKED_SPEC, newSectionsStayOffWhenEmptied: true };
+  const read = (visible: Record<string, boolean>) => sanitiseSectionLayout(homeRule, { visible }).visible.session;
 
   it.each<[string, Record<string, boolean>, boolean]>([
     ['one section is on', { board: true, playlists: false, feed: false }, true],
     ['every section is off', { board: false, playlists: false, feed: false }, false],
-    ['only the locked last one is on', { board: false, playlists: false, feed: true }, false],
+    ['only the locked last one is on', { board: false, playlists: false, feed: true }, true],
     ["only a later release's section is on", { board: false, playlists: false, later: true }, true],
     ['it holds no switch', {}, true],
   ])('takes the default switch, or stays off, when %s', (_name, visible, isShown) => {
     expect(read(visible)).toBe(isShown);
+  });
+
+  it('takes the default switch with every section off when the record says something was kept', () => {
+    const visible = { board: false, playlists: false, feed: false };
+    expect(sanitiseSectionLayout(homeRule, { visible, emptied: false }).visible.session).toBe(true);
+  });
+
+  it('takes the default switch with every section off on a page without the rule', () => {
+    const visible = { board: false, playlists: false, feed: false };
+    expect(sanitiseSectionLayout(LOCKED_SPEC, { visible }).visible.session).toBe(true);
   });
 });
 

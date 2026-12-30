@@ -43,8 +43,8 @@ export const HomeSections = memo(function HomeSections({
   betaBoard,
   onInvite,
 }: HomeSectionsProps) {
-  // Jump back in's board card offers Start a session, so the crew row and the Session card don't.
-  const boardCardShows = sectionIds.includes('jumpBackIn');
+  // Jump back in's board card offers Start, so the crew row doesn't offer it a second time.
+  const startShows = sectionIds.includes('jumpBackIn');
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
   const projectsShow = sectionIds.includes('projects');
   const beta = {
@@ -65,7 +65,7 @@ export const HomeSections = memo(function HomeSections({
       case 'gym':
         return null;
       case 'session':
-        return cardsReady ? <HomeSessionSection key={sectionId} offersStart={!boardCardShows} /> : null;
+        return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
       case 'projects':
         return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
       case 'climbLater':
@@ -76,7 +76,7 @@ export const HomeSections = memo(function HomeSections({
         ) : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
-      // Climbing now, until the crew rings replace it (#9611). The rail mounts as it always has and holds its own reads on `liveEnabled`.
+      // The live sessions rail, until the crew rings replace it (#9611). It mounts as it always has and holds its own reads on `liveEnabled`.
       case 'rings':
         return (
           <LiveSessionsRail
@@ -84,7 +84,7 @@ export const HomeSections = memo(function HomeSections({
             boardUuid={liveBoardUuid}
             enabled={liveEnabled}
             onInvite={onInvite}
-            showStartPrompt={!boardCardShows && !sectionIds.includes('session')}
+            showStartPrompt={!startShows}
           />
         );
       case 'beta':
