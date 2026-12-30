@@ -1,0 +1,97 @@
+import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef, useState } from 'react';
+import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
+import {
+  FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
+  NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
+  SESSION_SUMMARY_QUERY_KEY,
+} from '../../lib/graphql/query-keys';
+import type { HomeSectionLayout } from './use-home-layout';
+
+type Refetchable = { refetch: () => unknown };
+
+type HomeRefreshOptions = {
+  sectionLayout: HomeSectionLayout;
+  climbingNowVisible: boolean;
+  feedVisible: boolean;
+  isAuthenticated: boolean;
+  feed: Refetchable;
+  sessionVoteSummaries: Refetchable;
+  tickVoteSummaries: Refetchable;
+};
+
+/** Pull to refresh for Home: the sections on screen, then the feed. */
+export function useHomeRefresh({
+  sectionLayout,
+  climbingNowVisible,
+  feedVisible,
+  isAuthenticated,
+  feed,
+  sessionVoteSummaries,
+  tickVoteSummaries,
+}: HomeRefreshOptions) {
+  const queryClient = useQueryClient();
+  const sessionCardVisible = sectionLayout.visible.session;
+  const playlistsVisible = sectionLayout.visible.playlists;
+  const betaVisible = sectionLayout.visible.beta;
+  const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
+  // The spinner follows the feed's refetch while the feed shows, as it always
+  // has. Without the feed it follows the sections' own refetches.
+  const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
+  // Which pull is the latest, so an earlier one settling can't drop the spinner
+  // while a later one is still out.
+  const latestRefreshRef = useRef(0);
+  const handleRefresh = useCallback(() => {
+    // Only what is on screen. Each section subscribes to its own query, so the
+    // screen refreshes it by key; Your board reads the phone and has nothing to fetch.
+    const sectionRefetches: Promise<void>[] = [];
+    if (climbingNowVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
+    }
+    if (sessionCardVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SESSION_SUMMARY_QUERY_KEY] }));
+    }
+    if (playlistsVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
+    }
+    if (betaVisible) {
+      sectionRefetches.push(refreshFreshBeta(queryClient));
+    }
+    if (newBenchmarksVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
+    }
+    if (sectionRefetches.length > 0) {
+      latestRefreshRef.current += 1;
+      const refresh = latestRefreshRef.current;
+      setSectionsRefreshing(true);
+      void Promise.allSettled(sectionRefetches).then(() => {
+        if (latestRefreshRef.current === refresh) {
+          setSectionsRefreshing(false);
+        }
+      });
+    }
+    if (!feedVisible) {
+      return;
+    }
+    void sessionVoteSummaries.refetch();
+    void tickVoteSummaries.refetch();
+    if (isAuthenticated) {
+      void feed.refetch();
+    }
+  }, [
+    queryClient,
+    climbingNowVisible,
+    sessionCardVisible,
+    playlistsVisible,
+    betaVisible,
+    newBenchmarksVisible,
+    feedVisible,
+    feed,
+    isAuthenticated,
+    sessionVoteSummaries,
+    tickVoteSummaries,
+  ]);
+
+  return { handleRefresh, sectionsRefreshing };
+}
