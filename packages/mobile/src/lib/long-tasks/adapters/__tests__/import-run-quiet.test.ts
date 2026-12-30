@@ -24,6 +24,7 @@ vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({ importPipeline: {} }));
 vi.mock('../../../attempts/cloud-downloads', () => ({ cloudDownloads: vi.fn() }));
 vi.mock('../../../background-work/shared-work', () => ({
+  importWork: { onCardChange: () => () => {} },
   scanWork: { onCardChange: () => () => {}, isOnCard: () => false, isBeginning: () => false },
 }));
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview: vi.fn() }));
@@ -61,6 +62,7 @@ function connect(world: World, told = new Set<string>()) {
       subscribeFiles: () => () => {},
       scan: () => scan.state().run?.status ?? null,
       isKeptRunning: () => false,
+      importTier: () => ({ is: 'needs-app-open' }),
       subscribeAround: scan.subscribe,
       isAway: () => false,
       canRetry: () => false,

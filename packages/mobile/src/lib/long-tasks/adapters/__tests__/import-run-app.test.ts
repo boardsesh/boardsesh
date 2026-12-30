@@ -9,6 +9,8 @@ const app = vi.hoisted(() => ({
   items: new Map<string, object>(),
   job: null as object | null,
   isOnCard: false,
+  hasImportService: false,
+  serviceListeners: new Set<() => void>(),
   hears: { run: new Set<() => void>(), archive: new Set<() => void>(), queue: new Set<() => void>() },
 }));
 const pipeline = vi.hoisted(() => ({ stop: vi.fn(), resume: vi.fn(async () => 'resumed') }));
@@ -38,6 +40,7 @@ vi.mock('../../../attempts/ending-scan-engine', () => ({
   endingScan: { state: () => ({ run: { id: '7', status: 'running' } }), subscribe: () => () => {} },
 }));
 vi.mock('../../../background-work/shared-work', () => ({
+  importWork: { isOnCard: () => app.hasImportService, onCardChange: listenTo(app.serviceListeners) },
   scanWork: { isOnCard: () => app.isOnCard, isBeginning: () => false, onCardChange: () => () => {} },
 }));
 vi.mock('../../../attempts/use-archive', () => ({ currentArchive: () => app.archive }));
@@ -71,6 +74,7 @@ const start = (run: ImportRun) => {
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(app, { os: 'ios', run: null, archive: { owner: 'alex' }, job: null, isOnCard: false });
+  app.hasImportService = false;
   app.items = new Map();
   longTasks.setOwner('alex');
 });
@@ -101,6 +105,20 @@ it('has how far iCloud is with its own videos, from the queue of the account tha
   expect(row()?.progress).toMatchObject({ phaseFraction: 0.25 });
   leave();
   expect([app.hears.queue.size, app.hears.archive.size, app.hears.run.size]).toEqual([0, 0, 0]);
+});
+
+it('updates the Working step as Android grants and withdraws the service without file progress', () => {
+  app.os = 'android';
+  start(runOf());
+  expect(row()?.tier).toEqual({ is: 'needs-app-open' });
+  app.hasImportService = true;
+  tell(app.serviceListeners);
+  expect(row()?.tier).toEqual({ is: 'keeps-going', via: 'foreground-service' });
+  app.hasImportService = false;
+  tell(app.serviceListeners);
+  expect(row()?.tier).toEqual({ is: 'needs-app-open' });
+  leave();
+  expect(app.serviceListeners.size).toBe(0);
 });
 
 it('is only on the system card on iOS', () => {

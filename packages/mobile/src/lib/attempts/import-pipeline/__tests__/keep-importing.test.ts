@@ -99,13 +99,6 @@ describe('the service while videos are copied', () => {
     expect(importJob()?.phase).toBe('importing');
     expect(native.begin).not.toHaveBeenCalled();
   });
-
-  it('asks for nothing with the flag off', async () => {
-    const { pipeline, native } = await anAndroid({ isOn: () => false });
-    expect(await pipeline.start(picks(copies(2).intake))).toBe('off');
-    await settle();
-    expect([native.isAvailable.mock.calls, native.begin.mock.calls]).toEqual([[], []]);
-  });
 });
 
 describe('the service never outlives the work', () => {
@@ -381,10 +374,11 @@ describe('videos that get access while the run is at work', () => {
     expect(world.native.begin).toHaveBeenCalledOnce();
     expect([world.states(), world.run()?.phase, world.isServiceRunning()]).toEqual([
       ['landed', 'landed'],
-      'needs-look',
+      'ready',
       false,
     ]);
-    expect(seen.filter(([phase, isRunning]) => phase !== 'needs-look' && !isRunning)).toEqual([]);
+    expect(world.saved()).toHaveLength(2);
+    expect(seen.filter(([phase, isRunning]) => phase !== 'ready' && !isRunning)).toEqual([]);
   });
 });
 

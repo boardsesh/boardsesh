@@ -19,6 +19,8 @@ export type RunSurroundings = {
   scan: ScanRunStatus | null;
   /** The system keeps the app running for that check, or was asked to a moment ago. */
   isKeptRunning: boolean;
+  /** Android only grants background time once the import's foreground service is running. */
+  importTier: Tier;
   isAway: boolean;
   canRetry: boolean;
   /** Some broke off while the app was away. They are tried again once it is back. */
@@ -116,6 +118,16 @@ function titleOf(run: ImportRun, state: TaskState): Words {
 const KEPT: Tier = { is: 'keeps-going', via: 'system-card' };
 const NEEDS_APP: Tier = { is: 'needs-app-open' };
 
+function tierOf(run: ImportRun, state: TaskState, around: RunSurroundings): Tier {
+  if (state.is !== 'running') {
+    return NEEDS_APP;
+  }
+  if (isChecking(run)) {
+    return around.isKeptRunning ? KEPT : NEEDS_APP;
+  }
+  return around.importTier;
+}
+
 export const runTaskId = ({ id }: Pick<ImportRun, 'id'>) => `video-import:${id}`;
 
 /** Where a tap leads. */
@@ -138,8 +150,7 @@ export function importRunFacts(run: ImportRun, around: RunSurroundings) {
         ? (around.progressBefore ?? ({ type: 'unknown' } as const))
         : runProgress(run, around.phases, around.inTheAir),
     state,
-    // Only the check has the system's card. iOS and Android can both cut a file short once the app is out of sight.
-    tier: state.is === 'running' && isChecking(run) && around.isKeptRunning ? KEPT : NEEDS_APP,
+    tier: tierOf(run, state, around),
     origin: 'user',
     // Nothing came in, so there is nothing to stop until its copies come again.
     canStop: !isOver && run.phase !== 'failed',

@@ -422,7 +422,6 @@ export function createImportPipeline(ports: PipelinePorts) {
   }
 
   const undoing = createUndo({
-    // Whatever the flag says by now: what was filed while it was on can still be taken back.
     library: ports.library,
     isPosting: ports.isPosting,
     onUndone: (ids) => {

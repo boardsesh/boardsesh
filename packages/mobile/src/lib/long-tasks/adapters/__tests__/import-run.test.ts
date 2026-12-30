@@ -37,7 +37,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({ importPipeline: {} }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: {} }));
-vi.mock('../../../background-work/shared-work', () => ({ scanWork: {} }));
+vi.mock('../../../background-work/shared-work', () => ({ importWork: { onCardChange: () => () => {} }, scanWork: {} }));
 vi.mock('../../../attempts/cloud-downloads', () => ({ cloudDownloads: vi.fn() }));
 vi.mock('../open-imported', () => ({ openImported: vi.fn() }));
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview: vi.fn() }));
@@ -86,6 +86,7 @@ function connect(world: World, tasks = launch(fakePhone(), OWNER)) {
     subscribeFiles: subscribeImport,
     scan: () => scan.run()?.status ?? null,
     isKeptRunning: () => scan.isOnCard,
+    importTier: () => ({ is: 'needs-app-open' }),
     subscribeAround: (listener) => {
       phone.app.listeners.add(listener);
       const stop = scan.subscribe(listener);

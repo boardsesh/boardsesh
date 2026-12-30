@@ -309,8 +309,10 @@ A row that needs a look counts down as they answer for those videos, and is done
 Each title is one key with its numbers as params, so a plain `t(key, params)` says it too. A sentence has a plural for one
 number only, so one video ready has keys of its own (`oneReady…`).
 
-**What keeps it going.** Copies, iCloud and matching need the app open, on iOS and on Android. Only the check goes on
-with the app away, and only while its card is up, as for `ending-scan`.
+**What keeps it going.** The Android row follows `subscribeImportTier`. It reads `importTier()` when the service
+starts or stops, even between progress events. The Working step says the climber can leave only while the service
+covers this import, including matching after copies. A pending or refused request still needs the app open.
+On iOS, copies, iCloud and matching need the app open. The send check uses its own system card.
 
 **One row, not three.** `run-owned-work.ts` knows the run that is on, and `import-run.ts` tells it before any other
 adapter looks. The rows stay away for:
