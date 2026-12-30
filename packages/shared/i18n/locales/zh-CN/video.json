@@ -832,14 +832,14 @@
     "removeTitle_other": "移除 {{count}} 个视频？",
     "removeOne": {
       "stays": "视频会留在你的相册中，只是从 Boardsesh 移除。",
-      "gone": "这是 Boardsesh 中仅有的一份（{{size}}）。移除后将永久删除，无法恢复。已发布的内容不受影响。",
-      "last": "将永久删除 Boardsesh 中的副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的一份。"
+      "gone": "这是 Boardsesh 中仅有的副本（{{size}}）。移除后将永久删除，无法恢复。已发布的内容不受影响。",
+      "last": "将永久删除 Boardsesh 中的副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的副本。"
     },
     "removeBody_one": "将从本机永久删除 {{count}} 个视频（{{size}}）。Boardsesh 中没有其他副本。已发布的内容不受影响。",
     "removeBody_other": "将从本机永久删除 {{count}} 个视频（{{size}}）。Boardsesh 中没有其他副本。已发布的内容不受影响。",
-    "removeLast_one": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的一份。",
+    "removeLast_one": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的副本。",
     "removeLast_other": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这些可能是仅存的副本。",
-    "removeFailed": "无法继续删除。请检查哪些视频仅存于本机。",
+    "removeFailed": "无法继续删除。请检查哪些副本仅存于本机。",
     "export": "导出原视频",
     "exportBody": "原视频包含已裁剪的部分和录制的声音。请选择私密位置。",
     "account": "请先在设置 → 视频中导出私密视频。删除账号后将无法访问你的视频，个人云端文件仍由服务商保留。",
@@ -967,7 +967,7 @@
       "getting_one": "正在获取 {{count}} 个视频…",
       "getting_other": "正在获取 {{count}} 个视频…",
       "waiting": "仍在等待“照片”。视频可能在 iCloud 中。",
-      "copying": "仍在复制。较长的视频需要一些时间。",
+      "copying": "仍在添加视频。较长的视频需要一些时间。",
       "keepsGoing_one": "你可以关闭此页面。只要 Boardsesh 保持打开，视频就会继续导入。",
       "keepsGoing_other": "你可以关闭此页面。只要 Boardsesh 保持打开，视频就会继续导入。",
       "stop": "停止",

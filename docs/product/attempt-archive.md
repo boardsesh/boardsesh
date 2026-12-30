@@ -256,7 +256,7 @@ A guess or a check never answers for you.
 
 If several unanswered takes match one logged send or flash, the latest take before the log usually gets **Send**. Until the phone checks that take, a reminder to check the finish stays with it. Once the phone has checked both takes, an earlier one can look like a send if the later one didn't reach that score. That suggestion goes once the climber picks the send. The log stays the same.
 
-A **send** hint means the hand movement before a drop resembles a send. A **check the finish** hint flags uncertain finishes and logbook results that need a closer look. When a release is visible, the card's player loops up to five seconds with 3.5 seconds before it where available. Otherwise it plays the full recording.
+A **send** hint means the hand movement before a drop resembles a send. A **check the finish** hint flags uncertain finishes and logbook results that need a closer look. The card's player plays the whole video from the start. The replay times that this section describes are kept with what the check found, and the card does not jump to them.
 
 If you fall out of frame with your hands still up, the iPhone can replay that fall even when the recording continues for another five seconds or more. It looks for a steady climb, two observations of the hips and the same hand dropping together, then an empty frame. It checks for a hand down near the waist on the walk back. Another sustained reach or a long stretch of unclear poses rules out this cue. It can only move an unscored replay.
 
@@ -288,7 +288,7 @@ If exactly one frame in the original scan shows two people, the phone can still 
 
 Inside the replay, the phone skips the disputed frame and checks for a steady overhead reach on either side, 0.25 to 1.4 seconds before release. The mirrored view must show both hands high and steady across all three samples and agree on hip position. A second person can still be visible. The phone offers only a replay, with no score, trim or prediction of who climbed.
 
-A recovered loop always opens at the checked start, even when advancing from another recording. The climber chooses the result. If either ending pass detects more than one person and cannot verify a replay, **Check the finish** opens the full recording. A logged send keeps its label. A logged attempt does not supply the answer, even on a retry for the same video. A manual choice still wins. A second person seen only in the optional search for an earlier start blocks the trim and leaves the ending result alone.
+A logged send keeps its label. A logged attempt does not supply the answer, even on a retry for the same video. A manual choice still wins. A second person seen only in the optional search for an earlier start blocks the trim and leaves the ending result alone.
 
 **Saving doesn't wait for the whole check.** `endingScan.isBeingRead(id)` says whether a video is being read right now, and `endingScan.subscribe` says when that changes. A logged send stays selected whatever the check finds. A logged attempt is asked about when the finish is uncertain or looks like a send. A video without a log always needs a tap. The model cannot supply an answer or change a saved result, logbook entry or posting selection.
 
@@ -298,7 +298,7 @@ If Vision cannot run or the phone needs to cool, checking stops before counting 
 
 If Vision becomes unavailable during the second pass, the first replay stays with a finish reminder. A logged send keeps its label and a logged attempt still needs confirmation. **Try again** checks the remaining videos, including the interrupted one unless you already reviewed it yourself. A retry that agrees with the logged send clears the temporary reminder. A damaged recording or invalid image stays for the climber to answer and does not stop the check.
 
-If the first view already needed your answer, a failed second read or a retry on the same video keeps that requirement. A completed retry replaces the old replay with the newly checked timing, or opens the full recording when no release is visible.
+If the first view already needed your answer, a failed second read or a retry on the same video keeps that requirement. A completed retry replaces the old replay with the newly checked timing.
 
 ### What a check leaves on the phone
 
@@ -349,8 +349,8 @@ On the page:
 
 1. Tap **Before the break** and **After the break** to check who was climbing. Tap **From start** to see the whole part before selecting it.
 2. Tap **Join with next** if a rest interrupted one try. For a missed changeover, pause or drag to where the next try starts and tap **Split here**. Leave at least a second on either side. A split that is too close to an end leaves the video paused where it was.
-3. Use **Next clip** and **Select clip** to choose what to keep. Changing a boundary clears the selection for the affected clips.
-4. Tap **Add selected clips**. Each selection becomes a private copy with sound. The original keeps waiting for its answer. Stopping keeps completed copies. If you retry here, only outstanding selections are copied.
+3. Use **Next video** and **Select video** to choose what to keep. Changing a boundary clears the selection for the affected clips.
+4. Tap **Add selected videos (N)**. Each selection becomes a private copy with sound. The original keeps waiting for its answer. Stopping keeps completed copies. If you retry here, only outstanding selections are copied.
 5. Check the climb and answer **Send** or **Attempt** for each clip you want to save. Logbook times can suggest a climb. The original and copies still need your answer when you come back. An answer you already gave stays in place.
 
 The same recording can include a quiet gap with nobody in view and a rest with someone still in view. For a visible rest, the phone looks for at least five seconds between reaches, including eight consecutive samples with both hands near the hips or lower. Both sides need sustained reaching and vertical hip movement. Missing hands cannot count towards the eight samples. Seeing several people together resets this check.
@@ -397,7 +397,7 @@ When hands are hard to see on the walk-up, the phone can use a still opening to 
 
 If the phone finds no earlier drop to check, it can still suggest removing just the wait. It checks the start against the opened movie and keeps everything through the end that both Photos and the movie can play. Both checks use the frames already sampled twice a second. The [opening trim study](https://github.com/boardsesh/boardsesh-science/blob/5e9d2dd7f4cd709eb0008c1fbf1eecee506aebb3/evidence/beta-video-finish-detection/idle-openings.md) covers the first version of this option.
 
-If you leave the camera running and nobody appears in the last 19 seconds, a quick landing can fall between samples. When there’s no replay or cut yet, iPhone can take a closer look at the last reach with both hands up. If it finds a drop there, **Check the finish** lets you replay five seconds and choose the result. This check keeps the full recording and never marks a send.
+If you leave the camera running and nobody appears in the last 19 seconds, a quick landing can fall between samples. When there’s no replay or cut yet, iPhone can take a closer look at the last reach with both hands up. If it finds a drop there, the card says **Check the finish** and you choose the result. This check keeps the full recording and never marks a send.
 
 The scanner checks time saved against the whole recording. Multiple people, separate efforts or a missing landing can leave you with the full video. If someone appears and then goes out of view for five seconds or more before the climb, the scanner can withhold the cut. Empty footage before anyone appears is fine. It does not split sessions into separate climbs.
 

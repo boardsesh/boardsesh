@@ -967,7 +967,7 @@
       "getting_one": "Getting {{count}} video…",
       "getting_other": "Getting {{count}} videos…",
       "waiting": "Still waiting for Photos. It may be in iCloud.",
-      "copying": "Still copying. Long videos take a while.",
+      "copying": "Still adding your videos. Long videos take a while.",
       "keepsGoing_one": "You can close this. It keeps coming in while Boardsesh is open.",
       "keepsGoing_other": "You can close this. They keep coming in while Boardsesh is open.",
       "stop": "Stop",
