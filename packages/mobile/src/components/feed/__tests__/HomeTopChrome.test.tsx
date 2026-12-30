@@ -9,7 +9,6 @@ vi.mock('../../chrome/use-root-bar-items', () => ({
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import type { AppMenuAction } from '../../AppMenu';
 
 const ctrl = vi.hoisted(() => ({
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
@@ -19,6 +18,7 @@ const ctrl = vi.hoisted(() => ({
   nativeHeaderProps: undefined as
     | {
         title?: string;
+        titleHidden?: boolean;
         leftActionsStandalone?: boolean;
         leftActions?: ReactNode;
         children?: ReactNode;
@@ -107,37 +107,15 @@ vi.mock('../../chrome/NotificationsToolbarAction', () => ({
   NotificationsToolbarAction: ({ variant, onPress }: { variant: 'glass' | 'material'; onPress: () => void }) =>
     createElement('button', { 'data-bell-variant': variant, onClick: onPress }),
 }));
-vi.mock('../../Text', () => ({
-  Text: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) =>
-    createElement(
-      'p',
-      { 'data-plain-title': 'true', role: accessibilityRole === 'header' ? 'heading' : undefined },
-      children,
-    ),
-}));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('span', { 'data-icon': name }) }));
-vi.mock('../FeedScopeTitle', () => ({
-  FeedScopeTitle: ({ title, headline }: { title: string; headline?: string }) =>
-    createElement('div', { 'data-feed-scope': 'true', 'data-feed-headline': headline ?? '' }, title),
-}));
-vi.mock('../../chrome/MaterialAppBarTitle', () => ({
-  MaterialAppBarTitle: ({ title }: { title: string }) => createElement('div', { 'data-appbar-title': title }),
-}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 import { HomeTopChrome, type HomeTopChromeProps } from '../HomeTopChrome';
 
-const ACTIONS: AppMenuAction[] = [{ label: 'My crew', selected: true }];
-
 function makeProps(over: Partial<HomeTopChromeProps> = {}) {
   return {
-    showScopeMenu: true,
-    scopeTitle: 'My crew',
-    scopeActions: ACTIONS,
-    onSelectScopeIndex: vi.fn(),
     onOpenSearch: vi.fn(),
     searchAccessibilityLabel: 'searchLabel',
-    scopeAccessibilityHint: 'hint',
     onHeightChange: vi.fn(),
     ...over,
   };
@@ -183,13 +161,12 @@ describe('HomeTopChrome', () => {
   });
 
   describe('Liquid Glass variant', () => {
-    it('leaves the scope picker in the feed and uses the native Home title', () => {
+    it('draws no title on the native header', () => {
       ctrl.nativeHeader = true;
       const { container } = render(<HomeTopChrome {...makeProps()} />);
 
       expect(container.querySelector('[data-native-root-header]')).not.toBeNull();
-      expect(container.querySelector('[data-feed-scope]')).toBeNull();
-      expect(ctrl.nativeHeaderProps).toMatchObject({ leftActionsStandalone: true });
+      expect(ctrl.nativeHeaderProps).toMatchObject({ leftActionsStandalone: true, titleHidden: true });
       expect(ctrl.nativeHeaderProps?.title).toBeUndefined();
       expect(ctrl.nativeHeaderProps?.children).toBeUndefined();
     });
@@ -199,6 +176,7 @@ describe('HomeTopChrome', () => {
       ctrl.nativeBarItems = true;
       const onOpenSearch = vi.fn();
       render(<HomeTopChrome {...makeProps({ onOpenSearch })} />);
+      expect(ctrl.nativeHeaderProps?.titleHidden).toBe(true);
 
       // A horizontal bar keeps the glass avatar: round photo, initials without one.
       expect(ctrl.nativeHeaderProps?.leftItems).toBeUndefined();
@@ -225,26 +203,14 @@ describe('HomeTopChrome', () => {
       expect(leftItems.map((item) => item.label)).toEqual(['account']);
     });
 
-    it('renders the floating glass chrome (blur + avatar/search islands + scope title)', () => {
+    it('renders the floating glass chrome (blur + avatar/search islands) with no title', () => {
       const { container } = render(<HomeTopChrome {...makeProps()} />);
       expect(container.querySelector('[data-blur]')).not.toBeNull();
       expect(container.querySelector('[data-avatar-variant="glass"]')).not.toBeNull();
-      expect(container.querySelector('[data-feed-scope]')?.textContent).toBe('My crew');
+      expect(container.textContent).toBe('');
       expect(searchAction(container)).not.toBeNull();
       // No M3 app bar on glass.
       expect(container.querySelector('[data-appbar-header]')).toBeNull();
-    });
-
-    it('shows a plain Home title, and keeps the header buttons, with nothing to scope', () => {
-      const { container } = render(
-        <HomeTopChrome {...makeProps({ showScopeMenu: false, scopeTitle: 'Home', scopeActions: [] })} />,
-      );
-      expect(container.querySelector('[data-feed-scope]')).toBeNull();
-      const title = container.querySelector('[data-plain-title]');
-      expect(title?.textContent).toBe('Home');
-      expect(title?.getAttribute('role')).toBe('heading');
-      expect(bell(container, 'glass')).not.toBeNull();
-      expect(searchAction(container)).not.toBeNull();
     });
 
     it('fires onOpenSearch when the find-climbers action is pressed', () => {
@@ -267,28 +233,17 @@ describe('HomeTopChrome', () => {
       ctrl.variant = 'material';
     });
 
-    it('renders an M3 app bar (avatar + Home title-menu over the scope + find-climbers action), no glass chrome', () => {
+    it('renders an M3 app bar with no title: avatar, bell and find-climbers, no glass chrome', () => {
       const { container } = render(<HomeTopChrome {...makeProps()} />);
       expect(container.querySelector('[data-appbar-header]')).not.toBeNull();
       expect(container.querySelector('[data-avatar-variant="material"]')).not.toBeNull();
-      // The bar names the tab; the scope rides under it as the title-menu's subtitle.
-      const scope = container.querySelector('[data-feed-scope]');
-      expect(scope?.getAttribute('data-feed-headline')).toBe('mobile.nav.home');
-      expect(scope?.textContent).toBe('My crew');
+      expect(container.querySelector('[data-appbar-content]')).toBeNull();
+      expect(container.textContent).toBe('');
+      expect(bell(container, 'material')).not.toBeNull();
       expect(searchAction(container)).not.toBeNull();
       // No floating blur / glass islands on Material.
       expect(container.querySelector('[data-blur]')).toBeNull();
       expect(container.querySelector('[data-island]')).toBeNull();
-    });
-
-    it('shows a plain Home app-bar title, and keeps the actions, with nothing to scope', () => {
-      const { container } = render(
-        <HomeTopChrome {...makeProps({ showScopeMenu: false, scopeTitle: 'Home', scopeActions: [] })} />,
-      );
-      expect(container.querySelector('[data-feed-scope]')).toBeNull();
-      expect(container.querySelector('[data-appbar-title]')?.getAttribute('data-appbar-title')).toBe('mobile.nav.home');
-      expect(bell(container, 'material')).not.toBeNull();
-      expect(searchAction(container)).not.toBeNull();
     });
 
     it('fires onOpenSearch from the app-bar action', () => {

@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
-import { account, focus, navigation, recorded, sectionOrder, lastChrome } from './home-screen-harness';
+import { account, focus, navigation, recorded, sectionOrder } from './home-screen-harness';
 import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
@@ -16,9 +16,6 @@ describe('Home sections', () => {
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
-    expect(lastChrome()?.showScopeMenu).toBe(true);
-    expect(lastChrome()?.scopeActions.length).toBeGreaterThan(0);
-    expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
   });
 
   it('Focused mounts Jump back in, new beta for your projects, your week and the feed, and no crew rings', () => {
@@ -39,8 +36,9 @@ describe('Home sections', () => {
     homeSectionsStore.setVisible('feed', false);
     render(createElement(HomeScreen));
     expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
-    expect(recorded.sessionFeedEnabled.every((enabled) => !enabled)).toBe(true);
     expect(screen.queryByText('mobile.home.feedTitle')).toBeNull();
+    // The bar and its buttons stay.
+    expect(recorded.chromeRenders).toBeGreaterThan(0);
   });
 
   it('draws the sections in the order the climber chose', () => {

@@ -25,16 +25,6 @@
       "searchAction": "Buscar escaladores",
       "emptyTitle": "Aún no hay actividad",
       "emptyBody": "Sigue a escaladores y equipadores para llenar esto.",
-      "sessionsTitle": "Sesiones recientes",
-      "boardEmptyTitle": "Tranquilo en {{board}} ahora mismo",
-      "boardEmptyBody": "Sé el primero en registrar una sesión, o mira qué está escalando el resto.",
-      "boardEmptyCta": "Ver a todos",
-      "scope": {
-        "myCrew": "Mi crew",
-        "everyone": "Todos",
-        "findGym": "Busca un rocódromo cerca",
-        "hint": "Cambia de quién ves las vías"
-      },
       "sections": {
         "week": {
           "title": "Esta semana",
@@ -137,10 +127,6 @@
         "playlists": {
           "title": "A tu nivel",
           "all": "Todas las playlists"
-        },
-        "empty": {
-          "title": "Tu Inicio está vacío",
-          "body": "Vuelve a activar secciones para ver tu plafón, tu sesión o tu crew."
         },
         "beta": {
           "title": "Beta reciente",

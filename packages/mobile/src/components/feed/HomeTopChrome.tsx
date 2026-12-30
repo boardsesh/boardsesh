@@ -67,6 +67,7 @@ function HomeNativeBarHeader({
   );
   return (
     <NativeRootHeader
+      titleHidden
       onHeightChange={onHeightChange}
       leftItems={leftItems}
       leftActionsStandalone

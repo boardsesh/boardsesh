@@ -40,10 +40,10 @@ describe('local startup collector', () => {
 });
 
 describe('Home useful empty-state outcome', () => {
-  const loaded = { authenticated: true, blockedReason: null, loading: false, scopeReady: true, error: false };
+  const loaded = { authenticated: true, blockedReason: null, loading: false, feedReady: true, error: false };
   it('excludes unresolved scope and loading skeletons', () => {
     expect(homeEmptyStartupOutcome({ ...loaded, loading: true })).toBeNull();
-    expect(homeEmptyStartupOutcome({ ...loaded, scopeReady: false })).toBeNull();
+    expect(homeEmptyStartupOutcome({ ...loaded, feedReady: false })).toBeNull();
     expect(homeEmptyStartupOutcome({ ...loaded, loading: true, error: true })).toBeNull();
   });
   it('records empty, offline, and error content matching rendered precedence', () => {

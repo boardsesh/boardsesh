@@ -103,13 +103,12 @@ painted band elsewhere ("Controls pinned under the bar" in [mobile-chrome.md](mo
 use 38pt slots (`glassSize.bar`), with glyphs scaled to the slot (a 24pt plus
 draws at 21pt); floating controls keep their 48pt slots. A standalone avatar draws
 one circular background, while grouped bar items use UIKit's shared material.
-Home's scope selector scrolls with the feed, and the
-on-wall climb capsule stays in the navigation bar's centre slot. Each tab's layout
-owns its localized title; opening a transparent drawer must not rewrite that
+The on-wall climb capsule stays in the navigation bar's centre slot. Each tab's
+layout owns its localized title; opening a transparent drawer must not rewrite that
 title from the globally focused route. While the climb capsule is present, the
 native bar stays compact without an additional large title. Removing the capsule
-restores the route's collapsing large title, except on Climbs, which draws no title
-at all (`NativeRootHeader` `titleHidden`). Root chrome owns the title mode and header
+restores the route's collapsing large title, except on Climbs and Home, which draw no
+title at all (`NativeRootHeader` `titleHidden`). Root chrome owns the title mode and header
 actions, including empty-board fallbacks.
 
 The create-climb header uses the same measured flank balancing as `SheetTopBar`.

@@ -41,8 +41,7 @@ function renderSections(sectionIds: HomeTopSectionId[], cardsReady = true) {
     createElement(HomeSections, {
       sectionIds,
       cardsReady,
-      liveBoardUuid: null,
-      liveEnabled: false,
+      boardReady: false,
       betaBoard: null,
     }),
   );
