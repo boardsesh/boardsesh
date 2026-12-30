@@ -21,8 +21,8 @@ export type LeftoverPorts = {
   /** Another check reads videos, or the climber stopped or paused one. Then this one waits for it. */
   isBusy: () => boolean;
   /**
-   * The last import, when the climber stopped it, also before a restart. Nothing is read after a Stop until they ask for
-   * it. Undefined while that is not known yet, and then nothing is read either.
+   * The last import, when the climber stopped it or its check of how videos end, also before a restart. Nothing is read
+   * after a Stop until they ask for it. Undefined while that is not known yet, and then nothing is read either.
    */
   stoppedRun: () => string | null | undefined;
   /** Tells of both. */

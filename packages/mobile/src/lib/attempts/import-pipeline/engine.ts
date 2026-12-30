@@ -46,7 +46,7 @@ export function createImportPipeline(ports: PipelinePorts) {
    */
   let behind: RunRecord | null = null;
   let isListening = false;
-  /** What the journal of this account said about a Stop. A stopped run is not taken up again, so nothing else tells. */
+  /** What the journal of this account said about a Stop. A run that is over is not taken up, so nothing else tells. */
   let left: { archive: Archive; stopped: string | null } | null = null;
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
@@ -271,7 +271,7 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
     const stored = await new RunJournal(archive).read();
-    left = { archive, stopped: stored?.phase === 'stopped' ? stored.id : null };
+    left = { archive, stopped: stored?.phase === 'stopped' || stored?.hasStoppedCheck ? stored.id : null };
     tellListeners(listeners);
     if (!stored || !canResume(stored, Date.now())) {
       if (stored?.preset) {
@@ -474,12 +474,12 @@ export function createImportPipeline(ports: PipelinePorts) {
     opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
     /**
-     * The last import, when the climber stopped it, also before a restart. Null when it was not, and undefined until the
-     * journal of this account was read.
+     * The last import, when the climber stopped it or its check, also before a restart. Null when they did not, and
+     * undefined until the journal of this account was read.
      */
     stoppedRun: (): string | null | undefined => {
       if (live?.archive.current()) {
-        return live.now.phase === 'stopped' ? live.now.id : null;
+        return live.now.phase === 'stopped' || live.hasStoppedCheck ? live.now.id : null;
       }
       return left?.archive.current() ? left.stopped : undefined;
     },
