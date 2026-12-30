@@ -1471,6 +1471,7 @@
       "saved_other": "{{count}} vídeos guardados",
       "none": "Ningún vídeo guardado",
       "private": "Solo tú puedes verlos.",
+      "reading": "Cargando tus vídeos…",
       "lowPower": "El modo de bajo consumo está activado. Veremos cómo acaban tus vídeos cuando lo desactives.",
       "post_one": "Publicar {{count}} encadene",
       "post_other": "Publicar {{count}} encadenes",

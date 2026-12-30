@@ -17,6 +17,7 @@ import {
 import { answersFor } from '../../lib/attempts/import-wizard/run-answers';
 import { idsToSort } from '../../lib/attempts/import-wizard/run-items';
 import { acceptedReadings } from '../../lib/attempts/review-groups';
+import type { ReviewClip } from '../../lib/attempts/review';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -90,12 +91,19 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
   };
   const isDoubleTap = () => performance.now() - movedOn.current < doubleTapMs;
 
-  /** On screen at once, and written behind it. One that fails takes back what `undo` says, and nothing of the others. */
-  const write = (step: AnswerStep, undo?: () => void) => {
+  /**
+   * On screen at once, and written behind it. One that fails takes back what `undo` says, and so do the answers about
+   * the same videos that were built on it. The videos of `was` are again as they were before the one that failed.
+   */
+  const write = (step: AnswerStep, undo?: () => void, was: readonly ReviewClip[] = []) => {
     const release = hold();
-    void answers.give(step).then((isIn) => {
-      if (!isIn && archive.current()) {
+    void answers.give(step).then((outcome) => {
+      if (outcome !== 'landed' && archive.current()) {
         undo?.();
+        if (outcome === 'failed' && was.length) {
+          const before = new Map(was.map((clip) => [clip.id, clip]));
+          show(latest.current.map((clip) => before.get(clip.id) ?? clip));
+        }
         setError(t('attempts.changeFailed'));
       }
       return release();
@@ -134,6 +142,7 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
       const patch = patchFor(one);
       return patch ? [{ id, patch }] : [];
     });
+    const was = latest.current.filter(({ id }) => writes.has(id));
     show(videos);
     const change = additionOf(before, after.pass);
     const patchAll = async () => {
@@ -141,7 +150,8 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
         await archive.updateReview([id], patch);
       }
     };
-    write(patches.length ? { change, write: patchAll } : { change }, comesBack(about.videoIds));
+    const step = { about: about.videoIds, change, ...(patches.length > 0 && { write: patchAll }) };
+    write(step, comesBack(about.videoIds), was);
     const mine = new Set(leftToFile(known, after.sure, filedByRun));
     if (mine.size) {
       write({
@@ -206,7 +216,7 @@ export function useCheck({ archive, run, isAboutRun, hidden, session }: Options)
       if (isGoneCard(card)) {
         const [id] = card.videoIds;
         moveOn();
-        write({ change: (now) => skipVideo(now, id) });
+        write({ about: [id], change: (now) => skipVideo(now, id) });
         return;
       }
       give(card, { cardId: card.id, skip: true });

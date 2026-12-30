@@ -14,7 +14,6 @@ export const newVideoPost = (input: NewPost, kept: Kept): VideoPost => ({
   edit: input.edit,
   clipMs: input.clipMs,
   isCut: input.isCut,
-  attempt: input.attempt,
   stage: { kind: 'copying' },
   percent: 0,
   landed: 0,
@@ -23,4 +22,5 @@ export const newVideoPost = (input: NewPost, kept: Kept): VideoPost => ({
   startedOver: false,
   earlierIds: [],
   mobileData: input.waitForWifi ? 'wait' : 'unasked',
+  attempt: input.attempt,
 });

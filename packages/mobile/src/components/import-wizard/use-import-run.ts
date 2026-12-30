@@ -9,6 +9,14 @@ import type { Archive } from '../../lib/attempts/use-archive';
 export const useImportRun = () =>
   useSyncExternalStore(importPipeline.subscribe, importPipeline.snapshot, () => null as ImportRun | null);
 
+/** Why the check of how videos end stands still. The last import has it after a restart too, when it has no run. */
+export const useCheckHold = () =>
+  useSyncExternalStore(
+    importPipeline.subscribe,
+    importPipeline.checkHold,
+    () => null as ReturnType<typeof importPipeline.checkHold>,
+  );
+
 const NO_ITEMS: RunItem[] = [];
 
 /** Each video of the run with how far it is, for the rings on their pictures. */

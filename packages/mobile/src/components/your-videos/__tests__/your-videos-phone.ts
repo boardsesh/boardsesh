@@ -6,6 +6,7 @@ export const phone = {
   extent: null as null | { count: number; angles: number[] },
   focused: true,
   toSort: 0,
+  filed: [] as unknown[],
   canPost: true,
   player: vi.fn(),
   /** Of one session, while the page is about one. */

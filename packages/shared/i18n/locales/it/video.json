@@ -1471,6 +1471,7 @@
       "saved_other": "{{count}} video salvati",
       "none": "Nessun video salvato",
       "private": "Li vedi solo tu.",
+      "reading": "Caricamento dei tuoi video…",
       "lowPower": "Il Risparmio energetico è attivo. Guarderemo come finiscono i tuoi video quando lo disattivi.",
       "post_one": "Pubblica {{count}} ripetizione",
       "post_other": "Pubblica {{count}} ripetizioni",
