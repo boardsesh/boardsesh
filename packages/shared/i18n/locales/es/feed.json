@@ -130,8 +130,8 @@
           "seeCompNamed": "Ver la competi: {{comp}}",
           "today": {
             "title": "Han escalado hoy aquí",
-            "climbers_one": "{{count}} escalador/a",
-            "climbers_other": "{{count}} escaladores",
+            "climbers_one": "{{count}} persona",
+            "climbers_other": "{{count}} personas",
             "two": "{{first}} y {{second}}",
             "oneAndOthers_one": "{{first}} y {{count}} persona más",
             "oneAndOthers_other": "{{first}} y {{count}} personas más",

@@ -133,9 +133,9 @@
             "climbers_one": "{{count}} persona",
             "climbers_other": "{{count}} persone",
             "two": "{{first}} e {{second}}",
-            "oneAndOthers_one": "{{first}} e un'altra persona",
+            "oneAndOthers_one": "{{first}} e {{count}} altra persona",
             "oneAndOthers_other": "{{first}} e altre {{count}} persone",
-            "twoAndOthers_one": "{{first}}, {{second}} e un'altra persona",
+            "twoAndOthers_one": "{{first}}, {{second}} e {{count}} altra persona",
             "twoAndOthers_other": "{{first}}, {{second}} e altre {{count}} persone"
           }
         }

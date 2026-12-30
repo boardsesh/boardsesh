@@ -85,6 +85,7 @@ const DRAWS_ITS_OWN = [
   // Neutral tappable Cards: Paper's Card has no ripple, so the chevron is the cue.
   'src/components/attempts/SessionVideosView.tsx',
   'src/components/board-discovery/FirstBoardChoice.tsx',
+  'src/components/home/gym/ClimbedHereToday.tsx',
   'src/components/logbook-arrival/HomeLogbookImportCardView.tsx',
   'src/components/you/LogbookImportCardView.tsx',
   // Marks who is on the mat.
