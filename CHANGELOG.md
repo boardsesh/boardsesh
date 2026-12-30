@@ -12,6 +12,9 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See new beta for your projects right on Home. ([#9628](https://github.com/boardsesh/boardsesh/pull/9628))
+  When someone posts a video of a climb you haven't sent yet, watch it in one tap.
+- Beta videos on Home are bigger, with the grade, climber and likes under each one. ([#9621](https://github.com/boardsesh/boardsesh/pull/9621))
 - Home now starts with the board you're on and one Climb button. ([#9623](https://github.com/boardsesh/boardsesh/pull/9623))
 - Import a whole session: videos that match your logbook file themselves. ([#9607](https://github.com/boardsesh/boardsesh/pull/9607))
   Answer one question at a time for the rest, with Undo.

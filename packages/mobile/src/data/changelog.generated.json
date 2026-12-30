@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-30T09:32:40.114Z",
+  "generatedAt": "2026-12-30T11:05:48.818Z",
   "entries": [
+    {
+      "prNumber": 9628,
+      "category": "new",
+      "title": "See new beta for your projects right on Home.",
+      "mergedAt": "2026-12-30T10:53:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9628",
+      "body": "When someone posts a video of a climb you haven't sent yet, watch it in one tap."
+    },
+    {
+      "prNumber": 9621,
+      "category": "new",
+      "title": "Beta videos on Home are bigger, with the grade, climber and likes under each one.",
+      "mergedAt": "2026-12-30T10:53:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9621"
+    },
     {
       "prNumber": 9623,
       "category": "new",
