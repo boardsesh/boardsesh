@@ -251,7 +251,7 @@ describe('premerge workflow wiring', () => {
     const job = workflow.jobs.typecheck;
     expect(job.if).toContain("needs.changes.outputs.i18nCatalogs == 'true'");
     const buildIndex = job.steps.findIndex(
-      (step) => step.run === 'bash scripts/ci/with-memory-log.sh vp run typecheck',
+      (step) => step.run === 'bash scripts/ci/with-memory-log.sh vp run typecheck:without-backend',
     );
     const budgetIndex = job.steps.findIndex((step) => step.run === 'vp exec tsx scripts/check-homepage-budget.ts');
     expect(buildIndex).toBeGreaterThanOrEqual(0);
