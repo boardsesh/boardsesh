@@ -10,6 +10,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../../../../theme/tokens', () => ({ spacing: { 4: 16, 5: 20 } }));
 vi.mock('../HomeBoardCard', () => ({ HomeBoardCard: () => createElement('p', null, 'board card') }));
+vi.mock('../HomeImportHero', () => ({ HomeImportHero: () => createElement('p', null, 'import card') }));
 vi.mock('../HomeQuickTiles', () => ({ HomeQuickTiles: () => createElement('p', null, 'quick tiles') }));
 
 const { JumpBackInSection } = await import('../JumpBackInSection');
@@ -17,10 +18,9 @@ const { JumpBackInSection } = await import('../JumpBackInSection');
 afterEach(cleanup);
 
 describe('JumpBackInSection', () => {
-  // The import card goes between these two (#9635).
-  it('leads with the board card and ends with the quick tiles', () => {
+  it('leads with the board card, then the import card, then the quick tiles', () => {
     render(createElement(JumpBackInSection, { projectsShow: true }));
     const drawn = [...screen.getByTestId('home-section-jump-back-in').children].map((child) => child.textContent);
-    expect(drawn).toEqual(['board card', 'quick tiles']);
+    expect(drawn).toEqual(['board card', 'import card', 'quick tiles']);
   });
 });

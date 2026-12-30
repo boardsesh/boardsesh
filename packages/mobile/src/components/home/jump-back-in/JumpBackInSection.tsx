@@ -2,13 +2,14 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
 import { HomeBoardCard } from './HomeBoardCard';
+import { HomeImportHero } from './HomeImportHero';
 import { HomeQuickTiles } from './HomeQuickTiles';
 
 /**
- * Jump back in, top to bottom: the board card, then the import card, then the
- * quick tiles (#9611; the import card is still to come). The board card stays
- * first: nothing sits above the way to climbing. No shelf title, as the card
- * says itself where you are.
+ * Jump back in, top to bottom: the board card, then the import card while a
+ * video import waits, then the quick tiles (#9611). The board card stays first:
+ * nothing sits above the way to climbing. No shelf title, as the card says
+ * itself where you are.
  */
 export const JumpBackInSection = memo(function JumpBackInSection({
   projectsShow,
@@ -19,6 +20,7 @@ export const JumpBackInSection = memo(function JumpBackInSection({
   return (
     <JumpBackInColumn>
       <HomeBoardCard />
+      <HomeImportHero />
       <HomeQuickTiles projectsShow={projectsShow} />
     </JumpBackInColumn>
   );

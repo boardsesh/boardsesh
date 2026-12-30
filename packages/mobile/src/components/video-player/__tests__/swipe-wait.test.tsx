@@ -39,6 +39,8 @@ const loads = async (index: number, bufferedPosition = 0) => {
 const plays = (index: number) => act(() => newest(stream(index)).emit('playingChange'));
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const goes = (next: 'active' | 'background') => act(() => native.appState.forEach((listener) => listener(next)));
+/** Without the opening of the player, which is counted too. */
+const swipes = () => app.tracked.filter(({ name }) => name === 'Video Swipe Timed');
 const timed = (properties: object) => ({ name: 'Video Swipe Timed', properties });
 
 beforeEach(() => {
@@ -60,7 +62,7 @@ describe('the first swipe', () => {
     await list.dragsTo(1);
     await pass(120);
     plays(1);
-    expect(app.tracked).toEqual([timed({ outcome: 'played', wait_ms: 120, preloaded: true, metered: false })]);
+    expect(swipes()).toEqual([timed({ outcome: 'played', wait_ms: 120, preloaded: true, metered: false })]);
   });
 
   it('goes on when the list reports the same page twice before it is drawn', async () => {
@@ -72,7 +74,7 @@ describe('the first swipe', () => {
     await settled();
     await loads(1);
     plays(1);
-    expect(app.tracked.map(({ properties }) => properties)).toEqual([expect.objectContaining({ outcome: 'played' })]);
+    expect(swipes().map(({ properties }) => properties)).toEqual([expect.objectContaining({ outcome: 'played' })]);
   });
 
   it('is not over because the video they leave goes on for a moment', async () => {
@@ -82,7 +84,7 @@ describe('the first swipe', () => {
       list.reports(0.6 * native.window.height);
       newest(stream(0)).emit('playingChange');
     });
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 
   it('is not timed when something else comes over the video', async () => {
@@ -95,7 +97,7 @@ describe('the first swipe', () => {
     await loads(1);
     plays(1);
     unmount();
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 
   it('is not timed under another screen either when there was no player yet', async () => {
@@ -106,7 +108,7 @@ describe('the first swipe', () => {
     await again();
     await pass(30_000);
     unmount();
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 
   it('is the next one when they take this one back at once, and has left when they do so later', async () => {
@@ -114,14 +116,14 @@ describe('the first swipe', () => {
     await list.dragsTo(1);
     await pass(999);
     await list.dragsTo(0);
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
     await list.dragsTo(1);
     await pass(1000);
     await list.dragsTo(0);
     await list.dragsTo(1);
     await loads(1);
     plays(1);
-    expect(app.tracked).toEqual([timed({ outcome: 'left', wait_ms: 1000, preloaded: false, metered: false })]);
+    expect(swipes()).toEqual([timed({ outcome: 'left', wait_ms: 1000, preloaded: false, metered: false })]);
   });
 
   it('says that the video was ready when it got so only after they took the swipe back', async () => {
@@ -133,7 +135,7 @@ describe('the first swipe', () => {
     await list.dragsTo(1);
     await pass(11);
     plays(1);
-    expect(app.tracked).toEqual([timed({ outcome: 'played', wait_ms: 11, preloaded: true, metered: false })]);
+    expect(swipes()).toEqual([timed({ outcome: 'played', wait_ms: 11, preloaded: true, metered: false })]);
   });
 
   it('has left when they go on to the one after it, however soon', async () => {
@@ -143,7 +145,7 @@ describe('the first swipe', () => {
     await list.dragsTo(2);
     await loads(2);
     plays(2);
-    expect(app.tracked).toEqual([timed({ outcome: 'left', wait_ms: 500, preloaded: false, metered: false })]);
+    expect(swipes()).toEqual([timed({ outcome: 'left', wait_ms: 500, preloaded: false, metered: false })]);
   });
 
   it('is the only one, however many they watch and however often it stops', async () => {
@@ -155,7 +157,7 @@ describe('the first swipe', () => {
       plays(index);
     }
     unmount();
-    expect(app.tracked).toEqual([timed({ outcome: 'played', wait_ms: 0, preloaded: false, metered: false })]);
+    expect(swipes()).toEqual([timed({ outcome: 'played', wait_ms: 0, preloaded: false, metered: false })]);
   });
 
   it('says so when they are gone before it played, and when it did not', async () => {
@@ -168,7 +170,7 @@ describe('the first swipe', () => {
     await list.dragsTo(1);
     becomes(stream(1), 'error');
     await settled();
-    expect(app.tracked).toEqual([
+    expect(swipes()).toEqual([
       timed({ outcome: 'left', wait_ms: 900, preloaded: false, metered: true }),
       timed({ outcome: 'failed', wait_ms: 0, preloaded: false, metered: true }),
     ]);
@@ -184,7 +186,7 @@ describe('the first swipe', () => {
     const { unmount } = await open(2);
     await list.dragsTo(3);
     unmount();
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 
   it('does not count time in another app', async () => {
@@ -196,7 +198,7 @@ describe('the first swipe', () => {
     await loads(1);
     plays(1);
     unmount();
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 
   it('goes nowhere without their own Allow, also when they take that back while they wait', async () => {
@@ -211,6 +213,6 @@ describe('the first swipe', () => {
     await list.dragsTo(1);
     allowAnalytics(null);
     second.unmount();
-    expect(app.tracked).toEqual([]);
+    expect(swipes()).toEqual([]);
   });
 });

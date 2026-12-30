@@ -143,7 +143,7 @@ describe('a tap on a notice about their own video', () => {
     ]);
     const video = expect.objectContaining({ id: 'video-1', stage: expect.objectContaining({ because: 'ABUSE' }) });
     const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat' };
-    expect(app.opened).toEqual([{ video, list: { videos: [video], from }, whyFirst: true }]);
+    expect(app.opened).toEqual([{ video, list: { videos: [video], from }, source: 'notice', whyFirst: true }]);
     expect([app.climbs, app.pushed, app.read]).toEqual([[], [], [type]]);
     expect(app.happened).toEqual(['sheets closed', 'video opened']);
     // The player starts from the same answer.

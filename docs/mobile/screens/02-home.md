@@ -38,8 +38,8 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | `LiveSessionsRail`, until the crew rings replace it | shown |
-| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); see below. Quick tiles sit under the card; see below. The import card joins it later. Pinned | always shown |
-| `projectBeta` | New beta for your projects | Not built yet | shown |
+| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
+| `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
 | `boardWeek` | This week on your board | Not built yet | shown |
@@ -69,6 +69,50 @@ The climber shows or hides each section and orders all but the feed, which stays
 - **Reading the board:** a skeleton while it is worked out, and Retry when the stored board could not be read. Neither ever says Find your board, and a failed read never falls back to a board Home worked out: Climb would save that one over the climber's pick.
 - **Changing board:** the whole top of the card is one button and one screen reader stop. It opens the board picker, which comes back to Home.
 - The board is `useHomeBoard()`, which Fresh beta reads too, so a switch moves both. It can be a board Home worked out from the climber's own before they picked one; Climb and Start then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
+
+#### Your import
+
+`HomeImportHero` is the way back into a video import. It sits under the board card, never above it, and has no switch of its own. With no import and nothing waiting it draws nothing and reads no videos, only the count of what waits. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
+
+It says the first of these that applies (`runHeroPlan`):
+
+1. **Needs a look:** "4 need a look", how many the import filed, and **Carry on**, which opens Check. It counts the import's own videos that still have a question: `needLook` without what the climber skipped or left out. It shows as soon as the logbook is known, so also while other videos are still being checked.
+2. **Coming in:** the import's title, what it does now and the bar. The whole card opens the wizard on Working. Offline the logbook can be unknown for days, so there is no count then, but once Check has a card to show the button is **Carry on** and opens that.
+3. **A question** of the import, with Carry on.
+4. **Failed:** what the import says, with **Try again** where its task has a `retry`, else **See the import**.
+5. **All that waits:** once the last import has no questions, "N need a look" counts every video in review, from any import, also those of an import that was stopped. Carry on opens the review without a step, as a step would open the last import alone. What they skipped or left out in this import stays out of the count.
+6. **Stopped**, with See the import.
+7. **Done:** "23 videos saved", "6 sends ready to post" and **Post 6 sends**. With none to post the button is See the import. The words are those of the import's last page, not of its task, because closing the activity sheet clears a finished task. The pictures and the line of sends have their room before they are read, so the card keeps its height.
+
+**The ✕** is on every state but coming in and a question. It hides the card until the next import (`hidden-import-card.ts`): one value in MMKV, with the library it is for and the id of the import. The videos stay under Your videos, and nothing brings the card back before that, also not what still waits. A new import takes the value away wherever it was started (`followNewImports`). On an import that is over, the ✕ also clears its task.
+
+| | Restart or OTA reload | Sign-out |
+| --- | --- | --- |
+| Coming in, a question, needs a look | Come back from the import's journal, for 7 days after it started. What was skipped or left out stays that way | Gone with the account's session. The journal goes too, so what is in review counts as waiting after the next sign-in |
+| All that waits | Comes back, counted from the library. After an import that was over, that includes what was skipped there | Comes back with the same account |
+| Done, with its sends to post | Gone. The videos are under Your videos | Gone |
+| Failed, stopped | Gone. Videos that did come in count as waiting | Gone |
+| Hidden with the ✕ | Stays hidden | Forgotten, so the card can show again |
+
+After a start the card waits until it is known whether the last launch left an import (`importPipeline.isResumeSettled`), so a count never shows for a moment before the import itself.
+
+- No button here is ever filled: Climb on the board card is the one filled button of the first screen.
+- At most three pictures, each an `AttemptStill`, which hides it from session replays.
+- It follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). Without a run it counts what waits in review. It hides while other videos come in, as "Running now" has those; with `long-tasks` off there is no such row, so it stays. The browser app has no imports.
+- "Running now" leaves out the import that has this card; see [long-running tasks](../long-running-tasks.md#where-tasks-show).
+
+### New beta for your projects
+
+`HomeProjectBetaSection` (#8250), on by default right after Jump back in. It draws nothing, not even a title, when nothing is new.
+
+- Asks `climbVideoCounts` once for the ten projects tried last, with the last try of each as `since`, or a later mark on this phone. The rules for what is new are in [the video feed](../../product/video-feed.md#new-beta-for-your-projects).
+- The project with the newest unwatched video is a card: its still, grade and angle, "12 tries over 3 sessions", how many videos are new, up to three climbers and **Watch**. A session is a day with a try on it. At most two more projects are rows under it. From text size 1.35 the words go under the still.
+- The still, Watch and a whole row play the videos. The name on the card opens the climb in the play drawer.
+- Climbers without a name are in the number only.
+- Signed out, not allowed to watch videos, or switched off: nothing is asked for.
+- `useProjectHasNewBeta(boardName, climbUuid)` answers the same for one project, for a mark elsewhere on Home. It reads one set from a `ProjectNewBetaProvider` around the rows, which shares the request. A climb that was merged answers under both of its uuids.
+
+Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
 ### Climb later
 
@@ -102,12 +146,12 @@ Rules that hold in every layout:
 - Jump back in always offers Start, so neither the crew row (`showStartPrompt={false}` → `planLiveRail`) nor the Session card does.
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed or the crew row does. Without either, the chrome shows a plain "Home" title. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
+- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 #### Quick tiles
 
-`HomeQuickTiles` sits last in Jump back in, under the board card (and the import card once it lands). Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is a filled button. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
+`HomeQuickTiles` sits last in Jump back in, under the board card and the import card. Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is a filled button. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
 
 | Tile | Shows | Opens | Left out |
 | --- | --- | --- | --- |
@@ -132,7 +176,7 @@ Settings › Home (its own page beside Board and Climbs & grades, QA on #6546) s
 
 ### Fresh beta
 
-The shelf Home showed until the live sessions rail replaced it (#5518, June 2026), back as a switch that starts off. It reads `recentBetaLinks(limit: 20, boardType, layoutId)` through `useRecentBetaLinks`: with a home board (the one on Jump back in's card, whatever the scope menu says) it keeps to that board type and layout and says "Fresh beta on this board"; with none it is every board ("Fresh beta"). The server does the layout filter, so there is no over-fetch. Each card is the shared `BetaVideoCard` (opens the video); the climb name under it opens the climb in the player. One page, at most 20, in a horizontal `FlatList` with fixed `getItemLayout`. It mounts after Home's first focus and asks once the scope settles. Unlike the old shelf it has no fold-away chevron: the Home switch hides it, and the shared beta-shelf fold state is left to the other shelves.
+The shelf Home showed until the live sessions rail replaced it (#5518, June 2026), back as a switch that starts off. It reads `recentBetaLinks(limit: 20, boardType, layoutId)` through `useRecentBetaLinks`: with a home board (the one on Jump back in's card, whatever the scope menu says) it keeps to that board type and layout and names the board type ("Fresh beta on your Kilter"); on a spray wall it is filtered the same way but titled plain "Fresh beta"; with no home board it is every board ("Fresh beta"). The server does the layout filter, so there is no over-fetch. Each card is the shared `HostedVideoCard` or `BetaVideoCard` at the `large` size, 130×231 (opens the video). Under it: the climb name and grade, the climber and angle, and likes and replies when there are any (`HomeBetaCaption`); a tap on those words opens the climb in the player. One page, at most 20, in a horizontal `FlatList` with fixed `getItemLayout`. It mounts after Home's first focus and asks once the scope settles. Unlike the old shelf it has no fold-away chevron: the Home switch hides it, and the shared beta-shelf fold state is left to the other shelves.
 
 For climbers who can watch hosted videos, on a board whose type has a [video feed](../../product/video-feed.md#in-the-app), the shelf is on by default, leads with the videos posted on Boardsesh and has **Watch all**. That default is never stored (`changingDefaults` in `section-layout-store.ts`): a stored layout only has a switch for Fresh beta once the climber used it themselves.
 
@@ -153,10 +197,12 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Section      | Data                                             | Offline                                                                                  |
 | ------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Jump back in | active board and queue session id (local); `sessionSummary` | Climb works. The stored board has no name or gym, so they come from the climber's boards when those are cached; without them the card says the board type and size. The send count waits for the server |
+| Your import  | the import run, its videos and its task (local)  | Shows as online; the import says itself what it waits for |
 | Session      | queue session id, last workout (local); `sessionSummary` | The card shows; the timer stays hidden until the start time loads             |
 | Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
 | Your crew now | `followedLiveSessions`                           | The rail's existing offline row                                                          |
+| New beta for your projects | `climbVideoCounts` (network) | Nothing drawn, no request |
 | Fresh beta   | `recentBetaLinks` and `climbVideoFeed` (network) | A "No signal" or "Offline mode is on" row, no request; server trouble shows Retry        |
 | Feed         | `crewFeed` / `sessionGroupedFeed`                | The existing `OfflineState` placard                                                      |
 
@@ -166,5 +212,6 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 - Board name and Find your board → the board picker (`/boards`)
 - Start a session with crew → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
+- Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - Your crew now and feed cards → as before (join preview, session detail, play drawer)

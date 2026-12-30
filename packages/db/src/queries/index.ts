@@ -42,4 +42,5 @@ export * from './climb-video-logs';
 export * from './system-accounts';
 export * from './playlists/index';
 export * from './benchmark-marks/index';
+export * from './climb-trending/index';
 export * from './contribution-dirty';

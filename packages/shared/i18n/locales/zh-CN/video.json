@@ -1340,6 +1340,15 @@
     "undoTrim": "撤销剪辑"
   },
   "wizard": {
+    "home": {
+      "title": "你的导入",
+      "carryOn": "继续",
+      "ready_one": "{{count}} 次完攀可以发布",
+      "ready_other": "{{count}} 次完攀可以发布",
+      "see": "查看导入",
+      "openHint": "打开导入",
+      "hide": "隐藏这次导入"
+    },
     "pick": {
       "lead": "选择这次训练的视频，我们会把每个视频放到你记录的线路上。",
       "private": "视频仍保存在“照片”中。在你发布之前，只有你能看到。",

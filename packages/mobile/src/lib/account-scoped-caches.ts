@@ -10,8 +10,10 @@ import { goneComments } from './comments/gone-comments';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearHeaderProfile } from './header-profile-store';
+import { hiddenImportCard } from './attempts/hidden-import-card';
 import { showFreshBetaByDefault } from './home-sections';
 import { longTasks } from './long-tasks/registry';
+import { forgetProjectBetaSeen } from './project-beta-seen';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 import { forgetKeptAccess } from './video-post/kept-access';
@@ -49,6 +51,8 @@ export function clearAccountScopedCaches(): void {
   clearPointsShelfMemory();
   // Which videos this account watched and still had to send.
   videoWatches.forget();
+  // Which of its projects' new videos this account opened from Home.
+  forgetProjectBetaSeen();
   // Which log each video is on, for who could know that.
   videoLogs.clear();
   // Which videos this account liked.
@@ -62,6 +66,8 @@ export function clearAccountScopedCaches(): void {
   videoCommentCounts.clear();
   // The long tasks this account had, with the failed and stopped ones it still had to look at.
   longTasks.forgetAccounts();
+  // That this account hid the import card on Home.
+  hiddenImportCard.forget();
   // Whether the server had a feed of videos for this account's board.
   showFreshBetaByDefault(false);
 }

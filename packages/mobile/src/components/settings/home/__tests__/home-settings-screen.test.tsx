@@ -224,11 +224,12 @@ describe('HomeSettingsScreen', () => {
     homeSectionsStore.move('playlists', -1);
     render(createElement(HomeSettingsScreen));
     expect(hostedRow().fullBleed).toBe(true);
-    // A first guess until the list reports what it drew: nine rows at the default text size.
-    expect(hostedRow().height).toBe(9 * 68);
+    // A first guess until the list reports what it drew: ten rows at the default text size.
+    expect(hostedRow().height).toBe(10 * 68);
     const { container } = renderHostedRows();
     expect(switchLabels(container)).toEqual([
       `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
       `${SECTION_KEY}.projects`,
@@ -251,7 +252,7 @@ describe('HomeSettingsScreen', () => {
       throw new Error('hosted rows report no layout');
     }
     act(() => reportLayout({ nativeEvent: { layout: { width: 0, height: 0 } } }));
-    expect(hostedRow().height).toBe(9 * 68);
+    expect(hostedRow().height).toBe(10 * 68);
     act(() => reportLayout({ nativeEvent: { layout: { width: 343, height: 321.4 } } }));
     expect(hostedRow().height).toBe(322);
   });
@@ -275,6 +276,7 @@ describe('HomeSettingsScreen', () => {
     render(createElement(HomeCustomizeSheet, { visible: true, onClose: vi.fn() }));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
       `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
       `${SECTION_KEY}.projects`,
@@ -295,6 +297,7 @@ describe('HomeSettingsScreen', () => {
     expect(sectionRows().map((row) => [row.kind, row.key, row.switchHidden === true])).toEqual([
       ['toggle', 'rings', false],
       ['toggle', 'jumpBackIn', true],
+      ['toggle', 'projectBeta', false],
       ['toggle', 'beta', false],
       ['toggle', 'week', false],
       ['toggle', 'projects', false],
@@ -315,6 +318,7 @@ describe('HomeSettingsScreen', () => {
       [true, true],
       [true, true],
       [true, true],
+      [true, true],
       [true, false],
     ]);
     expect(toggle('feed').actions).toBeUndefined();
@@ -323,11 +327,12 @@ describe('HomeSettingsScreen', () => {
     expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'projects' }]);
     expect(settings.values.get('homeSectionsV2')).toMatchObject({ order: homeSectionsStore.getLayout().order });
     expect(announce.announceQueued).toHaveBeenCalledWith(
-      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.projects`, position: 4, count: 9 })}`,
+      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.projects`, position: 5, count: 10 })}`,
     );
     expect(sectionRows().map((row) => row.key)).toEqual([
       'rings',
       'jumpBackIn',
+      'projectBeta',
       'beta',
       'projects',
       'week',

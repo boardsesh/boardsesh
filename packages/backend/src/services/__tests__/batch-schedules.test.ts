@@ -183,6 +183,28 @@ describe('startBatchSchedules', () => {
     warned.mockRestore();
   });
 
+  it('schedules a family with its own switch only while that is on, and ignores its leftover tick', async () => {
+    const warned = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    fakes.families.push({ ...batchFake, name: 'multi-fake', scheduleSwitch: 'FAKE_SCHEDULE' });
+    for (const value of [undefined, '', 'off', 'true']) {
+      const { boss, asPgBoss, unscheduledKeys, tick } = fakeBoss(['multi-fake/hourly']);
+      await startBatchSchedules(asPgBoss, database, { FAKE_SCHEDULE: value });
+      expect(boss.schedule.mock.calls.map(([, , data]) => data)).toEqual([
+        { family: 'batch-fake', key: 'hourly' },
+        { family: 'batch-fake', key: 'nightly' },
+      ]);
+      expect(unscheduledKeys()).toContain('multi-fake/hourly');
+      await tick({ family: 'multi-fake', key: 'hourly' });
+      expect(fakes.fanOut).not.toHaveBeenCalled();
+    }
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('FAKE_SCHEDULE is neither on nor off'));
+    warned.mockRestore();
+
+    const { boss, asPgBoss } = fakeBoss();
+    await startBatchSchedules(asPgBoss, database, { FAKE_SCHEDULE: 'on' });
+    expect(boss.schedule).toHaveBeenCalledTimes(4);
+  });
+
   it('on an unknown family, removes every schedule and throws without scheduling', async () => {
     const { boss, asPgBoss, unscheduledKeys } = fakeBoss(['batch-fake/hourly', 'retired-family/daily']);
     await expect(startBatchSchedules(asPgBoss, database, { BATCH_FAMILIES_DISABLED: 'typo' })).rejects.toThrow('typo');

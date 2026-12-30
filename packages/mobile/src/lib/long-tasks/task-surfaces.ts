@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { router, type Href } from 'expo-router';
-import { leadTaskId, taskListItems, taskSection, type TaskListItem, type TaskRecord } from '@boardsesh/long-tasks';
-import { useTaskIds } from './hooks';
+import {
+  leadTaskId,
+  taskListItems,
+  tasksBesideCard,
+  taskSection,
+  type TaskListItem,
+  type TaskRecord,
+  type TaskSummary,
+} from '@boardsesh/long-tasks';
+import { useTaskIds, useTaskSummary } from './hooks';
 import { longTasks, type RowActions } from './registry';
 
 /** What a tap on the row does, or null when the task has no screen of its own. */
@@ -52,6 +60,27 @@ const readLead = () => leadTaskId(longTasks.ids(), originOfId) ?? '';
 /** The id of the task the "Running now" row names, or '' with none. */
 export function useLeadTaskId(): string {
   return useSyncExternalStore(listenForLead, readLead, readLead);
+}
+
+/**
+ * What Home's "Running now" row speaks for. `cardTaskId` is the task that has a card of its own on Home, which the row
+ * leaves out. Counted anew when the summary changes or a task changes section, so at the summary's own pace.
+ */
+export function useHomeTasks(cardTaskId: string | null): { summary: TaskSummary; leadId: string } {
+  const summary = useTaskSummary();
+  const leadId = useLeadTaskId();
+  const items = useTaskListItems();
+  return useMemo(() => {
+    if (cardTaskId === null || !longTasks.get(cardTaskId)) {
+      return { summary, leadId };
+    }
+    const beside = tasksBesideCard(
+      longTasks.ids().flatMap((id) => longTasks.get(id) ?? []),
+      cardTaskId,
+    );
+    return { summary: beside.summary, leadId: beside.leadId ?? '' };
+    // The list is there to hear of two tasks that trade places, which leaves every count as it was.
+  }, [summary, leadId, items, cardTaskId]);
 }
 
 /** When the sheet closes. An engine that keeps a finished task is asked to forget it. */

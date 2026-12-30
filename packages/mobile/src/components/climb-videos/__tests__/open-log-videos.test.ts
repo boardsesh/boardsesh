@@ -25,5 +25,6 @@ it('plays the one in front of another climber’s log, the rest of it, and then 
       from: { kind: 'climber', userId: 'kim' },
     },
     leaveClimb,
+    source: 'logbook',
   });
 });

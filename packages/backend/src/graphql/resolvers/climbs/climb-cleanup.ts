@@ -107,7 +107,7 @@ export function groupClimbUuidsByBoardType(
  *    any climb-scoped community setting;
  *  - the feed rows and notifications that name the climb, its proposals or its
  *    comments, so nobody is handed a card for a climb that is gone;
- *  - the derived tables: popularity, embeddings, similar-climb lists (as the
+ *  - the derived tables: popularity, trending, embeddings, similar-climb lists (as the
  *    climb AND as somebody else's neighbour), grades, send stats, climb events,
  *    pending recomputes and ratings.
  *
@@ -209,6 +209,19 @@ export async function deleteClimbReferenceRows(tx: DrizzleTx, boardType: string,
       and(
         eq(dbSchema.boardClimbPopularity.boardType, boardType),
         eq(dbSchema.boardClimbPopularity.climbUuid, climbUuid),
+      ),
+    );
+  await tx
+    .delete(dbSchema.boardClimbTrending)
+    .where(
+      and(eq(dbSchema.boardClimbTrending.boardType, boardType), eq(dbSchema.boardClimbTrending.climbUuid, climbUuid)),
+    );
+  await tx
+    .delete(dbSchema.boardClimbAscentDays)
+    .where(
+      and(
+        eq(dbSchema.boardClimbAscentDays.boardType, boardType),
+        eq(dbSchema.boardClimbAscentDays.climbUuid, climbUuid),
       ),
     );
   await tx
