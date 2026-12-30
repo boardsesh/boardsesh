@@ -31,6 +31,7 @@ import type {
   SessionDetailTick,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
+import type { GraphQLResolveInfo } from 'graphql';
 import { logger } from '../../../utils/logger';
 import {
   betaCandidateJoinSql,
@@ -57,32 +58,10 @@ import {
   type DailyHighlightKey,
   type DailySessionId,
   type SessionFeedFilterOptions,
+  type SessionFeedPagination,
+  type SessionFeedRow,
 } from './session-feed-scope';
-import { describeCardVideos, findCardVideos } from './session-feed-videos';
-
-export type SessionFeedRow = {
-  candidate_time?: string;
-  session_id: string;
-  session_type: string;
-  session_first_tick: string | Date;
-  session_last_tick: string | Date;
-  tick_count: number;
-  total_sends: number;
-  total_flashes: number;
-  total_attempts: number;
-  vote_score: number;
-  vote_up: number;
-  vote_down: number;
-  comment_count: number;
-  daily_user_id: string | null;
-  daily_date: string | null;
-  daily_display_name: string | null;
-  daily_avatar_url: string | null;
-  daily_board_types: string[] | null;
-  highlight_tick_uuid: string | null;
-  /** False when the day's highlight tick is an attempt — nothing was sent. */
-  highlight_is_send: boolean | null;
-};
+import { asksForCardVideos, describeCardVideos, findCardVideos, NO_CARD_VIDEOS } from './session-feed-videos';
 
 async function resolveBoardDailySession(
   boardUuid: string,
@@ -113,12 +92,6 @@ async function resolveBoardDailySession(
   return anchor ?? null;
 }
 
-export type SessionFeedPagination = {
-  snapshotAt: string;
-  before?: { occurredAt: string; id: string } | null;
-  selectRows: (rows: SessionFeedRow[]) => SessionFeedRow[];
-};
-
 /**
  * Session-grouped activity feed (public, no auth required).
  * Groups ticks by explicitly-created board sessions, with optional daily
@@ -129,6 +102,7 @@ export async function getSessionFeed(
   input: Record<string, unknown> | undefined,
   ctx?: ConnectionContext,
   pagination?: SessionFeedPagination,
+  withVideos = true,
 ) {
   const validatedInput = validateInput(ActivityFeedInputSchema, input || {}, 'input');
   const limit = validatedInput.limit ?? 20;
@@ -491,7 +465,7 @@ export async function getSessionFeed(
     fetchHardestSendsBatch(sessionIds, filterOptions, viewerUserId),
     fetchTickHighlightsByUuid(dailyHighlightTickUuids, viewerUserId, pagination?.snapshotAt),
     fetchFeaturedBetaBatch(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId),
-    findCardVideos(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId),
+    withVideos ? findCardVideos(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId) : NO_CARD_VIDEOS,
   ]);
 
   // A board's own feed (Home's gym mode) is board-facing: a climber who stays
@@ -695,8 +669,12 @@ export async function getSessionFeed(
 }
 
 export const sessionFeedQueries = {
-  sessionGroupedFeed: async (_: unknown, { input }: { input?: Record<string, unknown> }, ctx?: ConnectionContext) =>
-    getSessionFeed(input, ctx),
+  sessionGroupedFeed: async (
+    _: unknown,
+    { input }: { input?: Record<string, unknown> },
+    ctx?: ConnectionContext,
+    info?: GraphQLResolveInfo,
+  ) => getSessionFeed(input, ctx, undefined, asksForCardVideos(info, ['sessions'])),
 
   /**
    * Get full detail for a single session.

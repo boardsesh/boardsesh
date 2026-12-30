@@ -1,13 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import type * as GraphQLModule from 'graphql';
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext, SessionFeedItem } from '@boardsesh/shared-schema';
+import { GET_CREW_FEED, GET_SESSION_GROUPED_FEED } from '@boardsesh/graphql/operations/activity-feed';
+import { CLIMB_VIDEO_FIELDS } from '@boardsesh/graphql/operations/climb-videos';
 import { db } from '../db/client';
+import { schema as executableSchema } from '../graphql/index';
 import { crewFeedQueries } from '../graphql/resolvers/social/crew-feed';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 import { climbVideoLogs } from './helpers/climb-video-logs';
 import { climbVideoWorld, signedOut, switchVideosOn, viewer } from './helpers/climb-video-world';
+
+// The schema was built with the CJS copy of `graphql`, so `execute` comes from the same one.
+const { execute, parse } = createRequire(import.meta.url)('graphql') as typeof GraphQLModule;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -261,4 +269,49 @@ it('takes one query to find the videos of a page and one to read them', async ()
   // `climberTotal` is in the ranking and in the select around it, which are one statement.
   expect(asking('climberTotal')).toHaveLength(2);
   expect(asking('isWatchable')).toHaveLength(1);
+});
+
+describe('a query', () => {
+  const count = async (query: string, userId: string | null, variableValues: Record<string, unknown>) => {
+    const select = vi.spyOn(db, 'select');
+    const contextValue = userId === null ? signedOut() : viewer(userId);
+    const answer = await execute({ schema: executableSchema, document: parse(query), variableValues, contextValue });
+    expect(answer.errors).toBeUndefined();
+    const isOfVideos = (field: string) => select.mock.calls.some(([fields]) => fields && field in fields);
+    const asked = ['climberTotal', 'isWatchable'].map(isOfVideos);
+    select.mockRestore();
+    return { asked, answer: JSON.stringify(answer.data) };
+  };
+
+  it('that selects no videos costs no video query', async () => {
+    const world = await sessionWorld();
+    const session = await world.addSession();
+    await world.addClip(session);
+    const { owner, follower } = world.people;
+    const input = { userId: owner, includeDailyHighlights: true };
+    const crewWithoutVideos = GET_CREW_FEED.replace(/videos \{\s*\.\.\.ClimbVideoFields\s*\}\s*videoCount/, '').replace(
+      CLIMB_VIDEO_FIELDS,
+      '',
+    );
+    for (const [query, userId, variables] of [
+      [GET_SESSION_GROUPED_FEED, null, { input }],
+      [GET_SESSION_GROUPED_FEED, owner, { input }],
+      [crewWithoutVideos, follower, {}],
+    ] as const) {
+      const { asked, answer } = await count(query, userId, variables);
+      expect(answer).toContain(session);
+      expect(asked).toEqual([false, false]);
+    }
+  });
+
+  it('that selects either field gets it', async () => {
+    const world = await sessionWorld();
+    const { id } = await world.addClip(await world.addSession());
+    const { owner, follower } = world.people;
+    const crew = await count(GET_CREW_FEED, follower, {});
+    expect(crew).toMatchObject({ asked: [true, true], answer: expect.stringContaining(id) });
+    const onlyCount = `query Q($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) { sessions { videoCount } } }`;
+    const { answer } = await count(onlyCount, null, { input: { userId: owner } });
+    expect(answer).toBe('{"sessionGroupedFeed":{"sessions":[{"videoCount":1}]}}');
+  });
 });

@@ -95,10 +95,16 @@ log is on no card.
   them. That is the board's own feed, for a climber who stays anonymous on
   other people's boards.
 - With `climb-video-watching` off for somebody, they get `[]` and 0.
+- A query that selects neither field costs no video query (`asksForCardVideos`).
 - One query per page finds the videos, on the primary like every other list of
   videos, and `listVideos` reads the ones to show. The code is in
   `packages/backend/src/graphql/resolvers/social/session-feed-videos.ts`, its
   tests in `session-feed-videos.test.ts`.
+- **For the app, once it shows them:** `refreshHostedLists` (and so
+  `refreshVideoLists`) in `packages/mobile/src/lib/climb-videos/video-lists.ts`
+  has to invalidate `['crewFeed']` too, or a video that was deleted, reported or
+  taken down stays on its card. A `posterUrl` works for one to two hours after
+  the answer, so a page kept longer has to ask again before it draws posters.
 - Only the `GetCrewFeed` document asks for them. An app update waits for the
   backend, see [publish ordering](../operations/mobile-ota-updates.md#publish-ordering-an-ota-must-not-outrun-the-backend-schema).
 

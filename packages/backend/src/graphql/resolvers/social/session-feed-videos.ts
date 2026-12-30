@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import type { GraphQLResolveInfo } from 'graphql';
 import { climbVideoLogCondition, climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import { boardseshTicks, hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
@@ -7,6 +8,7 @@ import { db } from '../../../db/client';
 import { isWatchingOpenFor } from '../../../services/hosted-beta/switches';
 import { listVideos } from '../climb-videos/list';
 import { dailyCardTickSql } from '../shared/daily-card-visibility';
+import { isFieldSelected, selectedFieldNamesAt } from '../shared/selected-fields';
 import { tickScopeFilter, type DailyHighlightKey, type SessionFeedFilterOptions } from './session-feed-scope';
 
 /** How many videos a card carries. `videoCount` says how many there are. */
@@ -15,6 +17,13 @@ const CARD_VIDEO_LIMIT = 3;
 /** One of the newest videos of one climber on a card, and how many they have on it. */
 export type CardVideo = { cardId: string; climberId: string | null; videoId: string; climberTotal: number };
 export type CardVideos = { videos: ClimbVideo[]; videoCount: number };
+export const NO_CARD_VIDEOS: Map<string, CardVideo[]> = new Map();
+
+/** Whether the client selected the videos on the cards at this path. One that didn't costs no video query. */
+export function asksForCardVideos(info: GraphQLResolveInfo | undefined, cardPath: readonly string[]): boolean {
+  const asked = selectedFieldNamesAt(info, cardPath);
+  return isFieldSelected(asked, 'videos') || isFieldSelected(asked, 'videoCount');
+}
 
 /**
  * The newest videos on the logs of these cards that this viewer may watch, newest first and
@@ -31,7 +40,7 @@ export async function findCardVideos(
   viewerId: string | null,
 ): Promise<Map<string, CardVideo[]>> {
   if ((sessionIds.length === 0 && dailyKeys.length === 0) || !(await isWatchingOpenFor(viewerId))) {
-    return new Map();
+    return NO_CARD_VIDEOS;
   }
   const logs = alias(boardseshTicks, 't');
   const isInSession = and(
