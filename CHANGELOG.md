@@ -10,6 +10,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 A new version shipped to the App Store and Play Store.
 
+### New
+
+- Lost access to an unverified email? Change it on the website and keep your logbook. ([#9601](https://github.com/boardsesh/boardsesh/pull/9601))
+
 ## 2026-12-29
 
 ### App update

@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-30T01:57:48.839Z",
+  "generatedAt": "2026-12-30T02:41:28.961Z",
   "entries": [
+    {
+      "prNumber": 9601,
+      "category": "new",
+      "title": "Lost access to an unverified email? Change it on the website and keep your logbook.",
+      "mergedAt": "2026-12-30T02:25:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9601"
+    },
     {
       "prNumber": 9595,
       "category": "new",
