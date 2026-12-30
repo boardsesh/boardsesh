@@ -30,6 +30,7 @@ def read(*command):
 
 
 def version_label(version):
+    require(len(version) <= 20, "Garmin limits app versions to 20 characters")
     require(re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version, re.ASCII),
             "Enter the dashboard version as MAJOR.MINOR.PATCH")
     return version

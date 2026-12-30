@@ -23,6 +23,12 @@ class StoreTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 store.version_label(invalid)
 
+    def test_version_fits_the_connect_iq_upload_form(self):
+        maximum = "123456.123456.123456"
+        self.assertEqual(store.version_label(maximum), maximum)
+        with self.assertRaisesRegex(ValueError, "20 characters"):
+            store.version_label(maximum + "7")
+
     def test_no_replacement_key_or_fallback(self):
         missing = self.root / "key"
         with self.assertRaisesRegex(ValueError, "original"):

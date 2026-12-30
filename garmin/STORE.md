@@ -33,7 +33,8 @@ does not send anything to Garmin.
 ## Build a candidate
 
 Run the workflow on **main**. Leave the version blank to rehearse. Enter the
-next dashboard version (for example `1.0.0`) to sign and stage a GitHub draft.
+next dashboard version (for example `1.0.0`, at most 20 characters) to sign
+and stage a GitHub draft.
 The version labels the draft and release record. Enter it separately in Garmin.
 Use the draft link in the run summary. Keep the draft private. A duplicate
 version must be investigated before retrying, never overwrite a previous release.
@@ -73,8 +74,10 @@ and run `shasum -a 256 -c SHA256SUMS` in the downloaded directory before upload.
    Pair a Garmin watch**. The phone checks the `garmin-watch` feature flag. Coordinate
    access with the release owner. The build never changes the rollout.
 3. In the developer dashboard choose the existing app for an update, or Upload
-   an App for the first listing. Upload only `boardsesh.iq`. Confirm the version,
-   app, supported devices and permissions match the candidate.
+   an App for the first listing. Choose `boardsesh.iq` and enter the version
+   from `release.json`. Check the developer name and Beta App choice before
+   continuing. Garmin asks for listing details after it verifies the file.
+   Confirm the app, supported devices and permissions match the candidate.
 4. Use [listing.md](listing.md) as a starting point. Keep reviewer instructions
    separate. Supply real watch screenshots, a support contact and the current
    privacy link. Verify the preview and required disclosures before submission.
