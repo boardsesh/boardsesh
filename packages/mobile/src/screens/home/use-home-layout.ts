@@ -10,10 +10,9 @@ export function useHomeLayout() {
   // synchronously, so a hidden section never mounts and its queries never start.
   const sectionLayout = useHomeSectionLayout();
   const feedVisible = sectionLayout.visible.feed;
-  const climbingNowVisible = sectionLayout.visible.rings;
-  // The scope menu picks whose sessions the feed and Climbing now show; without
-  // either there is nothing for it to scope.
-  const scopeVisible = feedVisible || climbingNowVisible;
+  // The scope menu picks whose sessions the feed shows. The crew rings are always
+  // the climbers you follow, so without the feed there is nothing for it to scope.
+  const scopeVisible = feedVisible;
   const topSectionIds = useMemo(() => visibleTopHomeSections(sectionLayout), [sectionLayout]);
   const homeEmpty = topSectionIds.length === 0 && !feedVisible;
   const [customizeOpen, setCustomizeOpen] = useState(false);

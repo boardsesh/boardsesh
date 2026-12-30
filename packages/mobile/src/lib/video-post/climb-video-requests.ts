@@ -11,6 +11,7 @@ import {
   GET_CLIMB_VIDEO_PLAYBACK,
   GET_CLIMB_VIDEO_PLAYBACKS,
   GET_CLIMB_VIDEOS,
+  GET_CREW_VIDEO_RINGS,
   GET_USER_VIDEOS,
   POST_CLIMB_VIDEO,
   SET_CLIMB_VIDEO_BOARD,
@@ -21,6 +22,7 @@ import {
   type ClimbVideoFeed as SchemaClimbVideoFeed,
   type ClimbVideoPlayback as SchemaClimbVideoPlayback,
   type ClimbVideoUpload as SchemaClimbVideoUpload,
+  type CrewVideoRing as SchemaCrewVideoRing,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
@@ -63,6 +65,8 @@ export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
 export type ClimbVideoPlayback = ServerAnswer<SchemaClimbVideoPlayback>;
 export type ClimbVideoAccess = ServerAnswer<SchemaClimbVideoAccess>;
 export type ClimbVideoFeed = ServerAnswer<SchemaClimbVideoFeed>;
+/** One climber they follow who posted lately. `videos` has five at most, and the unwatched ones go first for a place. */
+export type CrewVideoRing = ServerAnswer<Omit<SchemaCrewVideoRing, 'videos'>> & { videos: readonly ClimbVideo[] };
 /** The board that a feed is for. A cursor only works for the same one. */
 export type VideoFeedBoard = { boardName: string; layoutId: number; angle: number };
 
@@ -166,6 +170,14 @@ export async function climbVideoFeed(
     videoLikes.hear(rows, askedAt);
   }
   return feed;
+}
+
+/** The climbers they follow who posted in the last 14 days. 20 at most. Without a history all of it is unwatched. */
+export async function crewVideoRings(): Promise<readonly CrewVideoRing[]> {
+  const hear = listening();
+  const answer = await askForVideos<{ crewVideoRings: readonly CrewVideoRing[] }>(GET_CREW_VIDEO_RINGS, {});
+  hear(answer.crewVideoRings.flatMap(({ videos }) => videos));
+  return answer.crewVideoRings;
 }
 
 /** Every reason why this one can't be watched gives the same error. */

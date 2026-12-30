@@ -103,14 +103,17 @@
           "openClimb": "Apri {{climb}}",
           "watchAll": "Guarda tutti"
         }
+      },
+      "rings": {
+        "live": "{{name}}, arrampica ora, unisciti",
+        "liveOwn": "{{name}}, arrampica ora con te, apri la session",
+        "newVideos_one": "{{name}}, {{count}} nuovo video, riproduci",
+        "newVideos_other": "{{name}}, {{count}} nuovi video, riproduci",
+        "seen": "{{name}}, niente di nuovo, rivedi i suoi video"
       }
     },
     "liveSessions": {
-      "title": "La tua crew ora",
-      "liveCount_one": "{{count}} in diretta",
-      "liveCount_other": "{{count}} in diretta",
       "live": "In diretta",
-      "quiet": "Tranquillo",
       "names": {
         "two": "{{first}} e {{second}}",
         "you": "Tu",
@@ -118,10 +121,6 @@
         "justYou": "Per ora solo tu",
         "someone": "Un climber"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Pannello che segui",
-      "onClimb": "Su {{climb}}",
-      "onClimbGrade": "Su {{climb}} · {{grade}}",
       "sends_one": "{{count}} ripetizione",
       "sends_other": "{{count}} ripetizioni",
       "elapsed": {
@@ -132,24 +131,8 @@
       },
       "actions": {
         "join": "Unisciti",
-        "open": "Apri",
-        "invite": "Invita"
+        "open": "Apri"
       },
-      "start": {
-        "title": "Inizia una session",
-        "body": "Chi ti segue la vede qui e può unirsi.",
-        "cta": "Inizia una session",
-        "bleTitle": "Sei su {{board}}",
-        "bleBody": "Inizia una session così la tua crew può unirsi."
-      },
-      "find": {
-        "title": "Porta la tua crew",
-        "body": "Segui dei climber: qui vedrai le loro session in diretta.",
-        "cta": "Trova climber"
-      },
-      "error": "Impossibile caricare chi sta scalando.",
-      "offline": "Nessun segnale. Le session tornano quando sei di nuovo online.",
-      "offlineMode": "La modalità offline è attiva. Le session tornano quando la disattivi.",
       "board": {
         "header": "In arrampicata qui ora",
         "more_one": "{{count}} altro",
@@ -164,11 +147,8 @@
         "namesOthers_other": "{{name}} e altri {{count}}",
         "youOthers_one": "Tu e {{count}} altro",
         "youOthers_other": "Tu e altri {{count}}",
-        "liveOn": "in diretta su {{board}}",
         "liveNow": "in diretta ora",
-        "quietOn": "tranquillo su {{board}}",
         "quietNow": "tranquillo ora",
-        "boardAngle": "{{board}} a {{angle}} gradi",
         "started": "iniziata {{elapsed}} fa",
         "minutes_one": "{{count}} minuto",
         "minutes_other": "{{count}} minuti",
@@ -176,7 +156,6 @@
         "hours_other": "{{count}} ore",
         "hardest": "più duro {{grade}}",
         "hint": "Apre la session",
-        "invite": "Invita climber alla tua session",
         "justStarted": "appena iniziata"
       }
     }

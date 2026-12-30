@@ -17,6 +17,8 @@ const { app } = vi.hoisted(() => ({
     toasts: [] as string[],
     /** In the order in which it happened, on the phone and at the server. */
     happened: [] as string[],
+    /** How often the marks on the crew rings went. */
+    marksForgotten: 0,
     /** Holds the next change back until the test lets it go. */
     gate: null as Promise<void> | null,
   },
@@ -37,6 +39,7 @@ vi.mock('../../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
 vi.mock('../../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
+vi.mock('../../../../lib/crew-rings-memory', () => ({ forgetCrewRingMarks: () => (app.marksForgotten += 1) }));
 vi.mock('../../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../../lib/video-watches/video-watches', () => ({
   videoWatches: {
@@ -116,6 +119,7 @@ beforeEach(() => {
     asked: [],
     toasts: [],
     happened: [],
+    marksForgotten: 0,
     gate: null,
   });
 });
@@ -172,6 +176,7 @@ describe('Settings › Videos, what they watched', () => {
     await act(async () => toggle().onValueChange(false));
     await waitFor(() => expect(toggle()).toMatchObject({ value: false, disabled: false }));
     expect(app.happened.slice(0, 2)).toEqual(['phone off', 'server off']);
+    expect(app.marksForgotten).toBe(1);
     expect(app.toasts).toEqual([]);
   });
 
@@ -214,6 +219,7 @@ describe('Settings › Videos, what they watched', () => {
       'Clear what you watched? We forget every video you’ve watched up to now. You can’t undo this.',
     );
     expect(app.happened).toEqual(['phone empty', 'server clear']);
+    expect(app.marksForgotten).toBe(1);
     expect(clearButton()).toMatchObject({ loading: true, disabled: true });
     expect(toggle().disabled).toBe(true);
     expect(app.toasts).toEqual([]);

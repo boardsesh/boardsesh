@@ -13,6 +13,7 @@ describe('Home pull to refresh', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['followed'] },
+      { queryKey: ['crewVideoRings'] },
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
       { queryKey: ['newBenchmarksForMe'] },

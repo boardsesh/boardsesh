@@ -70,7 +70,7 @@ export const HomeSessionSection = memo(function HomeSessionSection({
     track(SHARED_EVENTS.HomeSectionTapped, { section: 'session', target: 'open' });
     openSessionTab();
   }, [openSessionTab]);
-  // Counted with the other Start invitations (Climbing now, the board sheet),
+  // Counted with the other Start invitations (the board sheet),
   // and with the other Home section taps.
   const startSession = useCallback(() => {
     track(SHARED_EVENTS.StartSessionPromptTapped, { surface: 'home_session_card', variant: 'home_session_card' });

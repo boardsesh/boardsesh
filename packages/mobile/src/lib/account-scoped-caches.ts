@@ -7,6 +7,7 @@ import { videoCommentCounts } from './climb-videos/video-comment-counts';
 import { videoLikes } from './climb-videos/video-likes';
 import { videoLogs } from './climb-videos/video-logs';
 import { goneComments } from './comments/gone-comments';
+import { forgetCrewRings } from './crew-rings-memory';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearHeaderProfile } from './header-profile-store';
@@ -47,6 +48,8 @@ export function clearAccountScopedCaches(): void {
   goneVideos.clear();
   // Whether the Points shelf had a standing last time: the points flag is per account.
   clearPointsShelfMemory();
+  // Whose videos this account opened from the crew rings, and whether it had any rings.
+  forgetCrewRings();
   // Which videos this account watched and still had to send.
   videoWatches.forget();
   // Which log each video is on, for who could know that.

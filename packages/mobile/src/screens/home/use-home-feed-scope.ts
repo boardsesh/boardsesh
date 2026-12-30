@@ -41,8 +41,8 @@ export function useHomeFeedScope() {
   const betaBoard = selectedBoard?.uuid === homeBoard?.uuid ? homeBoard : selectedBoard;
 
   const feedInput = useMemo(() => deriveFeedScopeInput(mode, selectedBoard?.uuid ?? null), [mode, selectedBoard]);
-  // "Climbing now" adds the selected board's sessions only when the climber is
-  // looking at that board (gym mode); crew mode is people only.
+  // New benchmarks go by the selected board only when the climber is looking at
+  // that board (gym mode); crew mode is every board of theirs.
   const liveBoardUuid = mode === 'gym' ? (selectedBoard?.uuid ?? null) : null;
 
   // Hold both queries until home-board inference settles, so a cold start never

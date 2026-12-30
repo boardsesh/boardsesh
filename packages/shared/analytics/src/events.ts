@@ -422,7 +422,7 @@ export const SHARED_EVENTS = {
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
   // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
-  // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
+  // playlist's type). 'rings' sends 'video' (a live ring: Live Session Card Tapped). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
   // screen views for the share of Home visits that act on a section. yearRecap is the
   // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.

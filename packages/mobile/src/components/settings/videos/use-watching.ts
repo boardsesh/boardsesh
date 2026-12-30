@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthGeneration } from '../../../hooks/use-auth-generation';
 import { isAuthCredentialGenerationCurrent } from '../../../lib/auth-store';
+import { refreshCrewRings } from '../../../lib/climb-videos/video-lists';
 import { useConnectivity } from '../../../lib/connectivity/use-connectivity';
+import { forgetCrewRingMarks } from '../../../lib/crew-rings-memory';
 import { reportHandledError } from '../../../lib/error-reporting';
 import { hapticSelection } from '../../../lib/haptics';
 import { askWatchHistory, videoWatches } from '../../../lib/video-watches/video-watches';
@@ -64,11 +66,14 @@ export function useWatching(watches: boolean): WatchingState {
           // Before the server knows: from here on nothing they watched leaves this phone.
           videoWatches.setOff(true);
         }
+        // What this phone marked by itself belongs to the time before this.
+        forgetCrewRingMarks();
         await client.cancelQueries({ queryKey });
         const saved = await setWatchHistory(next);
         if (isStillThem()) {
           videoWatches.setOff(!saved);
           client.setQueryData<Shown>(queryKey, { isOn: saved, hasDetail: null });
+          void refreshCrewRings(client);
           void refetch();
         }
       } catch (error) {
@@ -103,8 +108,10 @@ export function useWatching(watches: boolean): WatchingState {
     try {
       // First here, and with it whatever is on its way: the server also refuses looks from before the clearing.
       videoWatches.empty();
+      forgetCrewRingMarks();
       await clearWatched();
       if (isStillThem()) {
+        void refreshCrewRings(client);
         showToast(t('settings.watchedCleared'), 'success');
       }
     } catch (error) {
@@ -115,7 +122,7 @@ export function useWatching(watches: boolean): WatchingState {
     } finally {
       setIsClearing(false);
     }
-  }, [confirm, generation, showToast, t]);
+  }, [client, confirm, generation, showToast, t]);
 
   return useMemo<WatchingState>(() => {
     if (data) {

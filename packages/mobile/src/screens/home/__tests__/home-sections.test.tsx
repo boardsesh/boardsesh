@@ -8,10 +8,9 @@ import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
 describe('Home sections', () => {
-  it('draws the crew row, Jump back in, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
+  it('draws the crew rings, Jump back in, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists');
-    expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
@@ -20,11 +19,10 @@ describe('Home sections', () => {
     expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
   });
 
-  it('Focused mounts Jump back in, your week and the feed, and no crew row', () => {
+  it('Focused mounts Jump back in, your week and the feed, and no crew rings', () => {
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual('jumpBackIn week');
-    expect(recorded.railProps).toEqual([]);
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
   });
@@ -50,7 +48,6 @@ describe('Home sections', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists session');
-    expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
   });
 
   it('holds the cards back until Home is first opened', () => {
