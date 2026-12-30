@@ -10,6 +10,7 @@ const app = vi.hoisted(() => ({
   request: vi.fn(),
   resume: vi.fn(async () => 'nothing'),
   readNames: vi.fn(),
+  follow: vi.fn(() => () => {}),
 }));
 vi.mock('../../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => app.deleted }));
 // Another function on each render, as in the app.
@@ -24,6 +25,7 @@ vi.mock('../../session-log-names', () => ({ readSessionLogNames: app.readNames }
 vi.mock('../../use-archive', () => ({ useArchive: () => app.archive }));
 vi.mock('../count-ends', () => ({ countImportEnds: () => () => {} }));
 vi.mock('../pipeline', () => ({ importPipeline: { resume: app.resume } }));
+vi.mock('../../follow-new-imports', () => ({ followNewImports: app.follow }));
 
 import { bridgeFor, subscribeBridge } from '../bridge';
 import { ImportPipelineRuntime } from '../ImportPipelineRuntime';
@@ -82,4 +84,9 @@ it('tells the pipeline only when something changed', () => {
   expect(heard).toHaveBeenCalledOnce();
   expect(bridgeFor(archive)?.deletedTicks.has('tick')).toBe(true);
   stop();
+});
+
+it('follows new imports, so the card on Home comes back with the next one', () => {
+  draw();
+  expect(app.follow).toHaveBeenCalledExactlyOnceWith(archive);
 });

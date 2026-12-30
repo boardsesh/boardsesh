@@ -43,6 +43,7 @@ export {
   settingsRow,
   warningCount,
   tabCounts,
+  tasksBesideCard,
   taskListItems,
   type HomeRow,
   type SettingsRow,
