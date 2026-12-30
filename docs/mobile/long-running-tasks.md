@@ -157,7 +157,9 @@ is taken over with its id, also when its first video is gone. One that went up l
 
 The failed ones gone, in either place, takes a failed row away. A video that waits for a yes to the rules has no Try again:
 it goes on by itself after that yes. The task keeps going only while posting is on the system's card, or asked for it a
-moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open.
+moment ago, and a copy that is made then goes on with the app away. Otherwise it needs the app open. With the native uploader it
+also keeps going, as `system-transfer` and without a card, once every video on its way is with it and goes on alone, or has all of its
+parts on the server (`allGoOnAlone`). After Stop in Android's task manager, or when the phone gave no job, it says it needs the app.
 
 **`ending-scan`** is one row per check. What it found is kept with the videos on the phone, and a
 new check after a restart only reads the ones that are left. The run itself is in memory only, so no row is saved
@@ -428,6 +430,13 @@ Reading one video can take half a minute in which the ending check's row says no
 stands still. So its bar also moves within a video, once a second, by an estimate that never reaches the next video
 (`follow-scan.ts`).
 
+**One keeper for each video.** A video that the native uploader has goes on without the app, so it is no part of the card
+(`video-post/card-run.ts`): not of its words, its count, its bar or its bytes. The card is there while a video is made ready or handed
+over, and for one that the app sends itself. With the last of those gone it ends, and well, without a message. Android then has the
+notification of the upload job. When the job is stopped the video needs the app, and is part of the card again.
+The row in Your videos still counts all of them. So does the message at the end: JavaScript says it once for the whole run, as a message on the
+phone when the app still runs in the background, or else as the toast at the next start. The native side never says that a video is up.
+
 **The button** (Android) is only there when every task on the card does the same with it: all pause (`pause`, so they can
 go on from there), or all stop with nothing lost (`confirmStop: false`). Otherwise there is none. One tap reaches every
 task on the card, so each does what the label says. The label names the work ("Pause posting"). With two kinds on the
@@ -437,7 +446,8 @@ A paused ending check is set aside: going on reads no checked video again. One t
 until **Resume**. When an import goes on with its check by itself, that check has no place on the card. Posting is paused by letting the upload queue
 think that the app is away (`video-post/posting-pause.ts`). A copy that is being made is finished first. Until then the
 card stays, the row is running, and both say that a copy is made. Then the card goes and the row is paused. Coming back
-to the app, or doing something with a post, lifts the pause.
+to the app, or doing something with a post, lifts the pause. A pause doesn't hold what the native uploader has, so with only such
+videos left there is no pause.
 
 A pause ends the card with `end(false)`, because videos are left. That shows no failure on Android: the native `end` takes
 no notice of how it went and the notification is removed. No message goes out either: only a run with nothing left on
@@ -572,6 +582,7 @@ is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind
 `notifyOnDone: 'never'` and tells both ends through `notices`.** A board download tells only
 the good one, because the sync tries a failed one again. As a guard, `EndedTaskNotices` says nothing about a kind
 that is on the card right then (`background/card-kinds.ts`). A kind that forgets `notices` therefore says nothing at all.
+It doesn't cover posts that the native uploader has: their card is gone before they are up. For those only `never` does.
 
 ### Asking for permission
 
@@ -662,6 +673,102 @@ Questions it answers, each split by `kind` and the `$os` PostHog adds:
 - The share of `was_away = true` tasks that ended `done`, by `tier` and `via`.
 - How often `paused_by_system = true`, and whether those still end `done`.
 - How long tasks take (`duration_s`), and how much longer with `waited = true`.
+
+## The native uploader
+
+With `native-video-upload` on, a posted video goes up without JavaScript. The app closed by the system, or killed, no
+longer stops it where the platform allows that, and the next start shows it posted. Code: `lib/video-post/native-upload.ts`
+hands over, `native-follow.ts` follows, `modules/background-work/src/part-upload.ts` is the bridge, `ios/PartUploads.swift` and
+`android/.../upload/PartUploads.kt` do the work.
+
+**Who does what.** JavaScript makes the video ready, asks `postClimbVideo` which parts are missing, and hands exactly those
+over with their links. From then on the native side owns all of them: when to send, how often to try, what landed. There
+is no "complete" call to make. The video server puts the file together by itself when the last part lands, and a part that is sent
+twice is answered as taken, so nothing here has to happen exactly once.
+
+A video that was handed over takes no turn in JavaScript's queue. The next one is handed over right after it, so three imports can all
+go up with the app closed. The native side sends them one after the other.
+
+**The ledger** is one small file per video on the phone: the account, the video's place, the size of a part, the network it may
+use, when the links stop, the pauses between tries, and per part its state, tag, tries and the kind of its last error.
+
+- It is written next to the old one and then replaces it. iOS: Application Support, readable while the phone is locked, kept out of backups. Android:
+  the folder that no backup takes.
+- A link is a key. It goes from the ledger when its part lands or the upload stops, and the whole ledger goes when the
+  post is done, discarded or its account leaves. `read` never returns one, and no log, event or error has one.
+- `read` answers only for the account in the ledger. `clearAccountFiles` cancels everything at each way an account leaves,
+  an expired session too, and `clearVideosOfOthers` does so for everybody else at each start.
+
+**At every start** JavaScript reads the ledger, asks the server, and hands over what the server misses. The server wins:
+
+| What happened                                        | What the next start does                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| closed after some parts, the phone went on           | nothing is missing: it shows the video posted                           |
+| closed after some parts, the phone stopped too       | hands over the rest                                                     |
+| closed after the last part, before the app heard     | the server has put it together: nothing to send                         |
+| the ledger says a part landed, the server misses it  | that part goes again                                                    |
+| the server has a part the ledger doesn't know        | it counts as landed                                                     |
+| the ledger is gone                                   | starts from what the server has                                         |
+| the links ran out                                    | asks for new ones, sends the rest                                       |
+
+**Links last a day** (`PART_LINK_MS` in the video server) and the app counts ten minutes less. With the app closed nothing
+can ask for new ones, because that takes the climber's account. So an upload that is not done within a day stops, and
+goes on at the next start. The server drops an upload that is not finished a day after it began, and the post then says so and offers Try again.
+
+**Trying again** is one table (`NATIVE_RETRY_AFTER` in `retry-policy.ts`), handed over with the video: 1 second at first, an
+hour in the end, until the links stop. No answer, 408, 425, 429 and 5xx count as passing. Any other 4xx ends it at once, because it would say
+the same again; JavaScript then asks for new links. Coming back to the app starts the count over. Android counts pauses from when
+the phone started, so a changed clock changes none. Only the links go by the clock on the wall.
+
+**Mobile data** is what the climber chose, and the system keeps to it. A video that waits for Wi-Fi is handed over at once as "Wi-Fi
+only", and goes up when the phone gets there, also with the app closed. So is one over 50 MB that nobody was asked about, while the app
+still asks. Only a yes hands it over again for any network. After "Wait for Wi-Fi" the uploads over mobile data stop before the server is asked.
+Wi-Fi only also leaves out a hotspot and iOS's Low Data Mode: `allowsCellularAccess`, `allowsExpensiveNetworkAccess` and
+`allowsConstrainedNetworkAccess` on iOS, an unmetered network on Android. The iPhone app takes both for plain Wi-Fi,
+so there the native side looks at the network itself (`NWPathMonitor`) and says what an upload waits for (`waitsFor`). The row then says that it
+waits for Wi-Fi. When every part file is taken by other videos, it says that this one is up next.
+
+**iPhone.** A background `URLSession` of its own. It only takes whole files, so each part is cut into a file of its own in
+Application Support, not in the caches, which the system may empty while it sends.
+
+- At most eight part files are there at once, 64 MB for all videos together, and six for ones that wait for Wi-Fi. Each goes when its part lands, and the next is cut.
+  Before the first cut there has to be room for those and 100 MB more. Otherwise the post fails with "phone full".
+- With the app closed, iOS sends those eight and then starts the app in the background, which cuts the next eight.
+- Requests made in the background are discretionary, whatever the session says: the system picks the moment. That goes for each next eight and for a
+  retry after a drop. So a large video, or one on a bad connection, can take much longer with the app closed than with it open.
+- After such a start the ledger is only compared with the system once it has told everything (`urlSessionDidFinishEvents`). At any other start that is after 3 seconds.
+- A ledger that can't be saved stops the upload as "phone full", and is saved again at everything that happens, so no link outlives its part. Android does the same.
+- After a restart the ledgers can't be read until the phone is unlocked. Until then a handover is refused and nothing is deleted, so what is there goes on later.
+  Signing out does delete all of it, read or not. An account to keep is kept, and the others go once they can be read.
+
+Nothing is on the lock screen once the app is gone: there is no app to draw it.
+
+**Android.** A job of its own (`UploadJobService`), one per kind of network. On Android 14 and later it is a user-initiated data
+transfer, which starts at once and has no ten-minute limit. JobScheduler and not WorkManager: that would be
+a new dependency for one worker, and the module uses JobScheduler for its other job already. The system takes such a job only with the app on screen; otherwise, and before Android 14, it is an
+ordinary job. Parts are read straight out of the video, two at a time, so there are no part files. The job shows a notification
+of its own in the channel for work in progress, with how far it is. Below Android 14 it shows none.
+
+`UploadJobs.kt` keeps which jobs there are. After a pause longer than a minute a job ends, and a fresh one is set for the
+right moment, because the system would add its own growing wait to one it runs again. The fresh one is an ordinary job: a user-initiated one
+can't be set for later. After Stop there is no job until the climber opens the app. JavaScript's `read` never waits for the disk.
+A ledger that makes no sense goes. One that the phone won't open just now stays, and is tried again at everything that happens and by a job every 15 minutes.
+
+**What it can't do**
+
+- Swiping Boardsesh away on an iPhone stops the upload. Apple cancels every background transfer and starts nothing until
+  the climber opens the app. It then goes on by itself.
+- On an iPhone, a video for any network behind one that waits for Wi-Fi: with the app closed only the parts that were cut go up. iOS starts the
+  app when everything it has is sent, and what waits for Wi-Fi isn't. The row then says it needs the app.
+- Force stop in Android's settings, or Stop in its task manager, does the same. Swiping it away from Recents doesn't.
+- A video that is still being made ready needs the app.
+
+**The flag** counts from the next launch, like `long-tasks`. A post remembers the way it started (`isSentNatively`) and finishes
+that way, whatever the flag says by then. In a build without the native side JavaScript finishes it. In a browser there is none
+(`native-uploads.web.ts`).
+
+**Tests.** `native-upload.test.ts` has the table above. The ledger, the tries and the links are in `PartUploadsTests.swift` (iOS CI, plain `swiftc`)
+and `PartUploadsTest.kt` (Android CI, JUnit), with a clock and a server of their own. `UploadJobsTest.kt` has Android's jobs, and `PartUploadsTest.kt` runs on the same class.
 
 ## Writing an adapter
 

@@ -17,9 +17,13 @@
 // What the library can't do: after a relaunch it no longer knows the parts the system is still
 // sending or has sent. The server does, so the queue asks there. And a climber who swipes the app
 // away stops the parts with it. That is how iPhones work.
+//
+// With `native-video-upload` on, none of this sends a new video: `native-upload.ts` hands all of it to the native side.
+// A post stays with the way it started on, so both can be at work after an update.
 
 import { Directory, File, FileMode, Paths, UploadTask } from 'expo-file-system';
 import { keptVideo } from './kept-videos';
+import { nativeUploads } from './native-uploads';
 import type { PartSender } from './post-upload';
 
 const FOLDER = 'video-post-parts';
@@ -42,6 +46,7 @@ function withoutPath(error: unknown, part: number): Error {
 const underWay = new Set<UploadTask>();
 
 export const videoParts: PartSender = {
+  native: nativeUploads,
   // One that is written already takes no more room. Counting it again would call a phone full that
   // is only full of this video's own parts.
   hasRoom: ({ id }, { number, length }) =>
