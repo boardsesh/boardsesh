@@ -4,6 +4,7 @@ import type { CheckText } from '../check-questions/types';
 import { isClimbers, readFiledBy, weakest, type FiledBy } from '../filed-by';
 import { putBack, putBackRefusal, readReviewRecord, type PutBackRefusal, type ReviewRecord } from '../put-back';
 import { linkOf } from '../catalog';
+import { matchesTrimSource } from '../review-sources';
 import { clipsThatLeft, fileReview, lookAtTrimmed, type ReviewClip, type ReviewRow, type ReviewSave } from '../review';
 import { readClip, readProject, type Attempt, type AttemptProject } from '../types';
 import { loginOf } from './login-mark';
@@ -98,7 +99,9 @@ export async function fileVideo(
         run,
         loginOf(archive),
       ]);
-      if (!before || !stored || !isAsJudged(before, clip)) {
+      // An edit in Photos can keep the length, and then only the source tells. Without a revision nothing was read of it.
+      const isSameVideo = clip.sourceRevision === undefined || (await matchesTrimSource(db, id, clip.sourceRevision));
+      if (!before || !stored || !isAsJudged(before, clip) || !isSameVideo) {
         throw new Error('Changed since');
       }
       await fileReview(archive, id, { ...save, filedBy: by });

@@ -3,7 +3,9 @@ import type { EndingReading } from '../../../../../modules/attempt-storage/src';
 // First, because it mocks what the others load.
 import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
 import { scanRun } from '../../scan-run';
-import { lookAtFile, settle, tick } from './pipeline-phone';
+import type { ReviewClip } from '../../review';
+import { fileVideo } from '../filings';
+import { filmed, linking, lookAtFile, settle, tall, tick } from './pipeline-phone';
 
 // Filing without a tap on an iPhone, where a check of how the videos end can speak against the logbook.
 
@@ -188,4 +190,26 @@ it('brings what was read back with Undo, so nothing is read twice', async () => 
   await settle();
   expect(world.checks()[0]).toBe('checked');
   expect(reads).toEqual([]);
+});
+
+it('is not filed by what was found before it was edited in Photos', async () => {
+  const world = await anIPhone();
+  await world.pipeline.start(linking(['one']));
+  await settle();
+  const file = async (clip: ReviewClip) => {
+    const save = { project: { ...tall, tickUuid: 'tick' }, outcome: 'try' as const };
+    const video = { clip, save, by: { climb: 'log', label: 'log' } as const, loggedAt: filmed };
+    return fileVideo(world.archive, world.run()?.id ?? '', video, () => true);
+  };
+  const [before] = await world.archive.reviewClips();
+  // The same length, so only its source tells.
+  await world.catalog.db.runAsync(
+    "UPDATE sources SET version=json_set(version,'$.edited',json('true'),'$.editedAtMs',1)",
+    [],
+  );
+  await expect(file(before)).rejects.toThrow();
+  expect(world.saved()).toEqual([]);
+  const [now] = await world.archive.reviewClips();
+  expect(now).toEqual({ ...before, sourceRevision: now.sourceRevision, version: now.version });
+  expect(await file(now)).toBe(true);
 });
