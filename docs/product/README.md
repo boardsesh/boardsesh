@@ -41,6 +41,7 @@ a production rollout or a physical-device result.
 | [Who fixes a wrong board: gym and board governance](gym-board-governance.md) | `gym-board-governance.md` |
 | [Gym claims: auto-approval, probation, revert and expiry](gym-claims.md) | `gym-claims.md` |
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |
+| [Gym notices](gym-notices.md) | `gym-notices.md` |
 | [Sharing highlights to Instagram Stories and Reels](instagram-stories-sharing.md) | `instagram-stories-sharing.md` |
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
 | [Referrals and creator deals](referrals.md) | `referrals.md` |
