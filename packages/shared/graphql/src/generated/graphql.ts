@@ -2726,13 +2726,20 @@ export type ClimbVideoCount = {
   /** The uuid that was asked for. */
   climbUuid: Scalars['String']['output'];
   count: Scalars['Int']['output'];
-  /** Those posted after since. The same as count without one. */
+  /**
+   * Those posted after since. The same as count without one. It goes by postedAt, so a video
+   * that this viewer could only watch later, such as one its climber said yes to days after
+   * it was filmed, doesn't count as new.
+   */
   newSinceCount: Scalars['Int']['output'];
   /** The first of videos. */
   newest?: Maybe<ClimbVideo>;
   /** Those they didn't watch yet. The same as count when signed out, or with their watch history off. */
   unwatchedCount: Scalars['Int']['output'];
-  /** The newest, at most 3. linksElsewhere is empty. */
+  /**
+   * The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+   * the climbUuid of the video: for a merged climb it is not always the one asked for.
+   */
   videos: Array<ClimbVideo>;
 };
 
@@ -12846,7 +12853,8 @@ export type Query = {
   climbVideoBoards: ClimbVideoBoardChoices;
   /**
    * How many videos others posted on each of these climbs, in the order asked for. More
-   * than 20 climbs is an error.
+   * than 20 climbs, or a since that is no time, is BAD_USER_INPUT. Two uuids of one merged climb both give all of its videos, so
+   * tell them apart by the ids of the videos and don't add the counts up.
    */
   climbVideoCounts: Array<ClimbVideoCount>;
   /**

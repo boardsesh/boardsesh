@@ -1,15 +1,14 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
-import {
-  climbVideoWatches as watches,
-  climbVideoWatchSettings as watchSettings,
-  hostedBetaVideos as videos,
-} from '@boardsesh/db/schema';
+import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoCount } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { isByOthers, newestFirst } from '../../../services/climb-video-feed/ranker';
 import { climbNames } from '../../../services/hosted-beta/logs';
+import { isWatchedBy } from '../../../services/hosted-beta/watches';
+import { InputValidationError } from '../../../validation/schemas/primitives';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { canWatch, viewerOf } from './access';
 import { ClimbVideoCountsSchema, type AskedClimb } from './input';
@@ -20,21 +19,17 @@ const ASKS_A_MINUTE = 120;
 /** Enough for the row on Home and the list that opens from it. */
 const VIDEOS_PER_CLIMB = 3;
 
-/** With their history off nothing counts as watched, also not a row that is left all the same. */
-const isWatchedBy = (viewerId: string | null) =>
-  viewerId === null
-    ? sql<boolean>`false`
-    : sql<boolean>`EXISTS (${db
-        .select({ found: sql`1` })
-        .from(watches)
-        .leftJoin(watchSettings, eq(watchSettings.userId, watches.userId))
-        .where(
-          and(
-            eq(watches.userId, viewerId),
-            eq(watches.videoId, videos.id),
-            sql`${watchSettings.keepsHistory} IS NOT FALSE`,
-          ),
-        )})`;
+/** With a code, so an app can tell a question that is wrong from a server in trouble. */
+function readClimbs(args: unknown): AskedClimb[] {
+  try {
+    return validateInput(ClimbVideoCountsSchema, args).climbs;
+  } catch (error) {
+    if (error instanceof InputValidationError) {
+      throw new GraphQLError(error.message, { extensions: { code: 'BAD_USER_INPUT' } });
+    }
+    throw error;
+  }
+}
 
 /** One row for each climb that has a video for this viewer, by its place in the question. One query. */
 async function countVideos(climbs: AskedClimb[], viewerId: string | null) {
@@ -52,7 +47,7 @@ async function countVideos(climbs: AskedClimb[], viewerId: string | null) {
     .select({
       place: place.mapWith(Number),
       count: sql`count(*)`.mapWith(Number),
-      unwatchedCount: sql`count(*) FILTER (WHERE NOT ${isWatchedBy(viewerId)})`.mapWith(Number),
+      unwatchedCount: sql`count(*) FILTER (WHERE NOT ${isWatchedBy(viewerId, videos.id)})`.mapWith(Number),
       newSinceCount: sql`count(*) FILTER (WHERE asked.since IS NULL OR ${videos.postedAt} > asked.since)`.mapWith(
         Number,
       ),
@@ -69,7 +64,7 @@ async function countVideos(climbs: AskedClimb[], viewerId: string | null) {
 /** How many videos by others there are on each of these climbs (docs/product/video-feed.md#new-videos-on-a-set-of-climbs). */
 export async function climbVideoCounts(_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideoCount[]> {
   await applyRateLimit(ctx, ASKS_A_MINUTE, 'climb-video-counts');
-  const { climbs } = validateInput(ClimbVideoCountsSchema, args);
+  const climbs = readClimbs(args);
   const viewerId = viewerOf(ctx);
   const found = climbs.length > 0 && (await canWatch(ctx)) ? await countVideos(climbs, viewerId) : [];
   const byPlace = new Map(found.map((counts) => [counts.place, counts]));

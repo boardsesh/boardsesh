@@ -88,6 +88,9 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
 - **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
 - **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
+  - `climbVideos` takes no older uuid. So open the climb with `climbUuid` of the video (`videos[].climbUuid`), never with the uuid the app asked with.
+  - Two uuids of one climb in the same question both give all of its videos. Each answer is about the climb it was asked for, so nothing is taken out. Show a video id once, and don't add the counts up.
+- **`newSinceCount` goes by `posted_at`,** which is set when the upload starts. A video that this viewer could only watch later keeps that time: a friend said yes to it days after, a log was opened to more people, or an admin put it back. When their last try was in between, it isn't in `newSinceCount`. It is in `count`, and in `unwatchedCount` until they watch it. Nothing stores when a video became watchable for somebody.
 - `since` needs a time zone. Without one the question is refused.
 - The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
 

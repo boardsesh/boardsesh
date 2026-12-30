@@ -133,6 +133,10 @@ describe('the counts', () => {
     expect(answer.map(({ climbUuid }) => climbUuid)).toEqual([first, second.climbUuid, on.climbUuid, first]);
     expect(answer.map(idsOf)).toEqual([[id], [id], [id], []]);
     expect(answer.map(({ count }) => count)).toEqual([1, 1, 1, 0]);
+    // Whatever they asked with, the video says which climb to open.
+    const opened = answer.slice(0, 3).flatMap(({ videos }) => videos.map(({ climbUuid }) => climbUuid));
+    expect(opened).toEqual([on.climbUuid, on.climbUuid, on.climbUuid]);
+    await expect(climbVideoQueries.climbVideos(null, { ...on, climbUuid: opened[0] }, me())).resolves.toHaveLength(1);
   });
 });
 
@@ -231,6 +235,27 @@ describe('what may be asked', () => {
     await expect(ask(Array.from({ length: 21 }, () => on))).rejects.toThrow('At most 20 climbs at once');
     await expect(ask([{ ...on, boardName: 'nothing' }])).rejects.toThrow();
     await expect(ask([{ ...on, since: '2026-12-01 10:00:00' }])).rejects.toThrow();
+  });
+
+  it('takes any offset, and refuses a time that is not one before it asks the database', async () => {
+    // Ten in the morning there is still two in the afternoon the day before in UTC.
+    await world.addVideo({ postedAt: new Date('2026-11-30T15:00:00Z') });
+    const newSince = async (since: string) => (await ask([{ ...on, since }]))[0].newSinceCount;
+    await expect(newSince('2026-12-01T10:00:00+20:00')).resolves.toBe(1);
+    await expect(newSince('2026-12-01T10:00:00+18:00')).resolves.toBe(0);
+    await expect(newSince('0001-01-01T00:00:00Z')).resolves.toBe(1);
+    await expect(newSince('9999-12-31T23:59:59Z')).resolves.toBe(0);
+    const select = vi.spyOn(db, 'select');
+    const times = [
+      '0000-01-01T00:00:00Z',
+      '0001-01-01T00:00:00+05:00',
+      '9999-12-31T23:59:59-05:00',
+      '2026-02-30T00:00:00Z',
+    ];
+    for (const since of times) {
+      await expect(ask([on, { ...on, since }])).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+    }
+    expect(select).not.toHaveBeenCalled();
   });
 
   it('asks as many queries for twenty climbs as for one', async () => {
