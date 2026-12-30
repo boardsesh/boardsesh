@@ -63,7 +63,7 @@ name: Mobile OTA Preview (Per-PR Branch)
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
   issue_comment:
     types: [created]
   workflow_dispatch:
