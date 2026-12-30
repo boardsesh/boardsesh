@@ -2,7 +2,7 @@ appId: com.boardsesh.app.dev
 name: Tutorial - authenticated native home readiness
 ---
 - extendedWaitUntil:
-    visible: Climbing now
+    visible: Your crew now
     timeout: 30000
 - assertVisible: Home
 - assertVisible: Profile

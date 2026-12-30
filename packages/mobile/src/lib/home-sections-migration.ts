@@ -20,6 +20,10 @@ const RENAMED: Readonly<Record<string, string>> = { climbingNow: 'rings' };
  * wrote its switch once they used it. A section V1 never had gets no switch
  * here, so `sanitiseSectionLayout` starts it on its default, or off for a
  * climber who had switched everything off.
+ *
+ * V1's own switches say who that is. Session goes off by default and Your board
+ * is gone, so a climber who only kept those has every V2 switch off without
+ * having emptied anything: `emptied: false` says so, here and at later launches.
  */
 export function migrateHomeSectionsV1<Id extends string>(
   spec: SectionLayoutSpec<Id>,
@@ -40,8 +44,10 @@ export function migrateHomeSectionsV1<Id extends string>(
     }
     visible[sectionId] = isOn && (sectionId === 'beta' || spec.defaults.visible[sectionId]);
   }
-  const { order, ...layout } = sanitiseSectionLayout(spec, { visible });
-  return 'beta' in visible || !isSameSectionLayout({ order, ...layout }, spec.defaults)
-    ? { version: 1, order, visible }
+  const keptOnlyWhatChanged = Object.values(storedVisible).includes(true) && !Object.values(visible).includes(true);
+  const choices = { visible, ...(keptOnlyWhatChanged ? { emptied: false as const } : null) };
+  const layout = sanitiseSectionLayout(spec, choices);
+  return 'beta' in visible || !isSameSectionLayout(layout, spec.defaults)
+    ? { version: 1, order: layout.order, ...choices }
     : null;
 }

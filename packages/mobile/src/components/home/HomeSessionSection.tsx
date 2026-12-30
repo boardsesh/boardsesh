@@ -32,16 +32,17 @@ const WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'long' };
 const SHORT_DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
 
 /**
- * "Session": the last workout this phone ran and one Start a session button
- * (#7689), or the running session's timer and Open session. Both go to the
- * Session tab, where building a workout, End and the stats live: starting a
- * session is how a climber builds a workout, so the card has no second button.
+ * What Jump back in shows until its board card lands (#9611): the last workout
+ * this phone ran and one Start a session button (#7689), or the running
+ * session's timer and Open session. Both go to the Session tab, where building a
+ * workout, End and the stats live: starting a session is how a climber builds a
+ * workout, so the card has no second button.
  *
  * The session id is local, so the card shows with no signal. The timer needs
  * the session's start time from the server and stays hidden until it loads.
  *
- * Also what Jump back in shows until its board card lands (#9611), under that
- * section's name.
+ * "Session" is the same card in a place of its own, without the buttons: Jump
+ * back in always shows and has them. With no workout to show it draws nothing.
  */
 export const HomeSessionSection = memo(function HomeSessionSection({
   isJumpBackIn = false,
@@ -77,13 +78,19 @@ export const HomeSessionSection = memo(function HomeSessionSection({
     openSessionTab();
   }, [openSessionTab]);
 
+  const { userId } = useStoredUserId(true);
+  const lastWorkout = useLatestEndedWorkout(userId);
+
   const recordIcon = useMemo(() => <Icon name="record" size={24} color={systemColors.accent} />, [systemColors.accent]);
 
+  if (!isJumpBackIn && !sessionId && !lastWorkout) {
+    return null;
+  }
   const title = isJumpBackIn
     ? tCommon('mobile.settings.homeSections.sections.jumpBackIn')
     : tCommon('mobile.settings.homeSections.sections.session');
   return (
-    <HomeSectionFrame title={title} testID="home-section-session">
+    <HomeSectionFrame title={title} testID={isJumpBackIn ? 'home-section-jump-back-in' : 'home-section-session'}>
       {sessionId ? (
         <InsetGroupedList>
           <View style={insetGroupedRowStyles.row} accessible>
@@ -95,26 +102,28 @@ export const HomeSessionSection = memo(function HomeSessionSection({
               {timerTicking ? <SessionTimer startedAt={startedAt} /> : null}
             </View>
           </View>
-          <PressableSurface
-            onPress={openRunningSession}
-            feedback="opacity"
-            rippleColor={systemColors.label as string}
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.home.sections.session.open')}
-            style={insetGroupedRowStyles.row}
-            testID="home-session-open"
-          >
-            <View style={insetGroupedRowStyles.leading}>
-              <Icon name="play.circle" size={20} color={systemColors.secondaryLabel} />
-            </View>
-            <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
-              {t('mobile.home.sections.session.open')}
-            </Text>
-            <NavigationChevron />
-          </PressableSurface>
+          {isJumpBackIn ? (
+            <PressableSurface
+              onPress={openRunningSession}
+              feedback="opacity"
+              rippleColor={systemColors.label as string}
+              accessibilityRole="button"
+              accessibilityLabel={t('mobile.home.sections.session.open')}
+              style={insetGroupedRowStyles.row}
+              testID="home-session-open"
+            >
+              <View style={insetGroupedRowStyles.leading}>
+                <Icon name="play.circle" size={20} color={systemColors.secondaryLabel} />
+              </View>
+              <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
+                {t('mobile.home.sections.session.open')}
+              </Text>
+              <NavigationChevron />
+            </PressableSurface>
+          ) : null}
         </InsetGroupedList>
       ) : (
-        <StartSessionCard onStart={startSession} />
+        <LastWorkoutCard recap={lastWorkout} onStart={isJumpBackIn ? startSession : null} />
       )}
     </HomeSectionFrame>
   );
@@ -122,15 +131,20 @@ export const HomeSessionSection = memo(function HomeSessionSection({
 
 /**
  * No session running: the last workout this phone ran, when there is one, then
- * Start a session. Without a workout it says what starting offers instead.
+ * Start a session where the card offers it. Without a workout it says what
+ * starting offers instead.
  */
-const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: () => void }) {
+const LastWorkoutCard = memo(function LastWorkoutCard({
+  recap,
+  onStart,
+}: {
+  recap: ReturnType<typeof useLatestEndedWorkout>;
+  onStart: (() => void) | null;
+}) {
   const { t, i18n } = useTranslation('feed');
   const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
   const { formatGradeByDifficultyId } = useGradeFormat();
-  const { userId } = useStoredUserId(true);
-  const recap = useLatestEndedWorkout(userId);
   const summary = useMemo(
     () => (recap ? lastWorkoutSummary(recap, formatGradeByDifficultyId) : null),
     [recap, formatGradeByDifficultyId],
@@ -142,7 +156,7 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
   if (summary) {
     const daysAgo = localDaysAgo(summary.endedAtMs, nowMs());
     const ended = new Date(summary.endedAtMs);
-    const resolveStartSessionCard = () => {
+    const resolveWhenLabel = () => {
       if (daysAgo <= 0) {
         return t('mobile.home.sections.session.lastWorkoutToday');
       }
@@ -153,7 +167,7 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
         day: getCachedDateTimeFormat(locale, daysAgo < 7 ? WEEKDAY : SHORT_DATE).format(ended),
       });
     };
-    whenLabel = resolveStartSessionCard();
+    whenLabel = resolveWhenLabel();
     detail =
       [
         workoutMainBlocksText(summary.headline, tSession),
@@ -182,17 +196,19 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
             {t('mobile.home.sections.session.startBody')}
           </Text>
         )}
-        <CardActionRow
-          primary={{
-            title: t('mobile.home.sections.session.startTitle'),
-            variant: 'filled',
-            icon: 'record',
-            onPress: onStart,
-            // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
-            ignoreContainerSafeArea: true,
-            testID: 'home-session-start',
-          }}
-        />
+        {onStart ? (
+          <CardActionRow
+            primary={{
+              title: t('mobile.home.sections.session.startTitle'),
+              variant: 'filled',
+              icon: 'record',
+              onPress: onStart,
+              // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
+              ignoreContainerSafeArea: true,
+              testID: 'home-session-start',
+            }}
+          />
+        ) : null}
       </View>
     </Card>
   );

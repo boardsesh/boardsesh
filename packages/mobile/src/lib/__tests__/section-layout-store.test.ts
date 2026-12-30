@@ -146,11 +146,7 @@ describe('createSectionLayoutStore', () => {
   it('never writes over a record the first read missed', () => {
     const storage = createStorage();
     const store = createSectionLayoutStore({ spec: SPEC, ...storage });
-    storage.value = {
-      version: 1,
-      order: ['share', 'mirror', 'favorite', 'queue'],
-      visible: { mirror: true, queue: false },
-    };
+    storage.value = { version: 1, order: ['share', 'mirror', 'favorite', 'queue'], visible: { queue: false } };
     store.move('queue', -1);
     expect(store.getLayout()).toEqual({
       order: ['share', 'mirror', 'queue', 'favorite'],
@@ -212,11 +208,7 @@ describe('createSectionLayoutStore', () => {
     const store = createSectionLayoutStore({ spec: SPEC, ...storage });
     const listener = vi.fn();
     store.subscribe(listener);
-    storage.value = {
-      version: 1,
-      order: ['queue', 'mirror', 'favorite', 'share'],
-      visible: { mirror: true, share: false },
-    };
+    storage.value = { version: 1, order: ['queue', 'mirror', 'favorite', 'share'], visible: { share: false } };
     announceSettingWrite();
     expect(store.getLayout().order).toEqual(['queue', 'mirror', 'favorite', 'share']);
     expect(store.getLayout().visible.share).toBe(false);
@@ -350,7 +342,7 @@ describe('a section whose default can change while the app runs', () => {
   it('is chosen with Hide all and with a preset, and followed again after Restore defaults', () => {
     const { store, shares, storage } = open();
     store.setDefaultVisible('share', true);
-    store.setAllVisible(false, (sectionId) => sectionId === 'favorite' || sectionId === 'queue');
+    store.setAllVisible(false, (sectionId) => sectionId !== 'share');
     expect(store.isChosen('share')).toBe(false);
     store.setAllVisible(false);
     expect([shares(), store.isChosen('share')]).toEqual([false, true]);
@@ -361,11 +353,11 @@ describe('a section whose default can change while the app runs', () => {
   });
 });
 
-describe('a climber who switched everything off', () => {
+describe('a climber who switched everything off, where new sections then stay off', () => {
   const open = (storage = createStorage()) => ({
     storage,
     store: createSectionLayoutStore({
-      spec: SPEC,
+      spec: { ...SPEC, newSectionsStayOffWhenEmptied: true },
       changingDefaults: ['share'],
       notBuilt: ['queue'],
       ...storage,
@@ -380,7 +372,7 @@ describe('a climber who switched everything off', () => {
     store.setVisible('mirror', false);
     store.setVisible('favorite', false);
     store.setDefaultVisible('share', true);
-    expect([shown(store), store.isChosen('share')]).toEqual([[], false]);
+    expect([shown(store), store.isChosen('share'), store.isEmptied()]).toEqual([[], false, true]);
     expect(storage.value).toMatchObject({ visible: { mirror: false, favorite: false } });
 
     const next = open(storage);
@@ -398,6 +390,29 @@ describe('a climber who switched everything off', () => {
     const next = open(storage);
     next.store.setDefaultVisible('share', false);
     expect([next.store.getLayout().visible.share, next.store.isChosen('share')]).toEqual([true, true]);
+  });
+
+  it('still gets them when the record says they kept something, until they use a switch', () => {
+    const storage = createStorage();
+    storage.value = { version: 1, order: SPEC.ids, visible: { mirror: false, favorite: false }, emptied: false };
+    const { store } = open(storage);
+    expect([shown(store), store.isEmptied()]).toEqual([['share', 'queue'], false]);
+    store.move('mirror', 1);
+    expect(storage.value).toMatchObject({ emptied: false });
+    expect(shown(open(storage).store)).toEqual(['share', 'queue']);
+
+    store.setVisible('share', false);
+    expect(storage.value).not.toHaveProperty('emptied');
+    expect([shown(store), store.isEmptied()]).toEqual([[], true]);
+    expect(shown(open(storage).store)).toEqual([]);
+  });
+
+  it('gets them when a later release’s section is on', () => {
+    const storage = createStorage();
+    storage.value = { version: 1, order: SPEC.ids, visible: { mirror: false, favorite: false, later: true } };
+    const { store } = open(storage);
+    store.move('mirror', 1);
+    expect([shown(store), store.isEmptied()]).toEqual([['share', 'queue'], false]);
   });
 
   it('stays that way in memory when the write is lost', () => {

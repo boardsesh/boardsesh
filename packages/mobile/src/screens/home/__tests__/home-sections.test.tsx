@@ -46,10 +46,10 @@ describe('Home sections', () => {
     expect(sectionOrder()).toEqual('jumpBackIn playlists rings week climbLater newBenchmarks');
   });
 
-  it('draws the Start card once, in Session’s place when the climber switches that on', () => {
+  it('keeps Jump back in where it is when the climber switches Session on', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings week projects climbLater newBenchmarks playlists session');
+    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists session');
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
   });
 

@@ -1,10 +1,5 @@
 import { memo, useEffect } from 'react';
-import {
-  homeSectionsStore,
-  isHomeEmptied,
-  showFreshBetaByDefault,
-  useHomeSectionLayout,
-} from '../../lib/home-sections';
+import { homeSectionsStore, showFreshBetaByDefault, useHomeSectionLayout } from '../../lib/home-sections';
 import { useVideoFeed, type FreshBetaBoard } from '../climb-videos/use-video-feed';
 
 /**
@@ -20,7 +15,7 @@ export const FreshBetaGate = memo(function FreshBetaGate({
 }: FreshBetaBoard & { enabled: boolean }) {
   // Read again with every change of the layout, which their own switch is one of.
   const layout = useHomeSectionLayout();
-  const isTurnedOff = !layout.visible.beta && (homeSectionsStore.isChosen('beta') || isHomeEmptied(layout));
+  const isTurnedOff = !layout.visible.beta && (homeSectionsStore.isChosen('beta') || homeSectionsStore.isEmptied());
   const asks = enabled && !isTurnedOff;
   const { isOpen, isKnown } = useVideoFeed({ boardType, layoutId, angle }, asks);
   const hasAnswer = asks && isKnown;

@@ -48,12 +48,12 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it.each<[string, HomeTopSectionId[], string]>([
-  ['as Jump back in', ['rings', 'jumpBackIn'], 'Jump back in'],
-  ['as Session once that is switched on', ['rings', 'jumpBackIn', 'session'], 'Session'],
-])('draws the one Start card %s, so the crew row offers none', (_name, sectionIds, title) => {
+it.each<[string, HomeTopSectionId[], string[]]>([
+  ['hidden', ['rings', 'jumpBackIn', 'week'], ['Jump back in']],
+  ['on', ['rings', 'jumpBackIn', 'week', 'session'], ['Jump back in', 'Session']],
+])('draws Start in Jump back in with Session %s, and the crew row offers none', (_name, sectionIds, titles) => {
   renderSections(sectionIds);
-  expect(screen.getAllByTestId('session').map((card) => card.textContent)).toEqual([title]);
+  expect(screen.getAllByTestId('session').map((card) => card.textContent)).toEqual(titles);
   expect(screen.getByTestId('crew').textContent).toBe('no Start');
 });
 

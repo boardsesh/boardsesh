@@ -132,13 +132,13 @@ describe('Home sections', () => {
   });
 
   it('leaves sections nobody could switch yet out of the record, so an emptied Home stays empty when they land', async () => {
-    const { HOME_SECTIONS, HOME_SECTIONS_NOT_BUILT, homeSectionsStore, isHomeEmptied } = await loadHomeSections();
+    const { HOME_SECTIONS, HOME_SECTIONS_NOT_BUILT, homeSectionsStore } = await loadHomeSections();
     for (const sectionId of HOME_SECTIONS.ids) {
       if (!HOME_SECTIONS_NOT_BUILT.has(sectionId)) {
         homeSectionsStore.setVisible(sectionId, false);
       }
     }
-    expect(isHomeEmptied(homeSectionsStore.getLayout())).toBe(true);
+    expect(homeSectionsStore.isEmptied()).toBe(true);
     const stored = settings.values.get('homeSectionsV2') as { visible: Record<string, boolean> };
     expect(Object.keys(stored.visible)).not.toContain('gym');
     // The release that draws them: the same record, over a spec where nothing is unbuilt.
@@ -202,6 +202,22 @@ describe('Home sections carried over from homeSectionsV1', () => {
     const { climbLater: _later, newBenchmarks: _benchmarks, beta: _beta, ...older } = everythingOff;
     settings.values.set('homeSectionsV1', { version: 1, order: Object.keys(older), visible: older });
     expect(await shownAtLaunch()).toEqual(['jumpBackIn']);
+  });
+
+  it.each(['session', 'board', 'feed'])('does not take a Home with only %s on for an emptied one', async (keptId) => {
+    const { beta: _beta, ...off } = everythingOff;
+    settings.values.set('homeSectionsV1', { version: 1, order: V1_ORDER, visible: { ...off, [keptId]: true } });
+    const withNewSections = ['jumpBackIn', 'projectBeta', 'beta', 'boardWeek', 'gym'];
+    // The launch that carries it over, the one after, and the one after a move.
+    for (const launch of [1, 2, 3]) {
+      const { homeSectionsStore, showFreshBetaByDefault, visibleTopHomeSections } = await loadHomeSections();
+      showFreshBetaByDefault(true);
+      expect([launch, homeSectionsStore.isEmptied()]).toEqual([launch, false]);
+      expect(visibleTopHomeSections(homeSectionsStore.getLayout())).toEqual(withNewSections);
+      if (launch === 2) {
+        homeSectionsStore.move('playlists', -1);
+      }
+    }
   });
 
   it.each([true, false])('keeps Fresh beta %s for whoever used its switch', async (isOn) => {

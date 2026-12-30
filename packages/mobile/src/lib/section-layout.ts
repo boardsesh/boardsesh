@@ -22,6 +22,11 @@ export type SectionLayoutSpec<Id extends string> = {
   readonly pinned?: readonly Id[];
   /** The only sections a climber can put above a pinned one. */
   readonly mayPrecedePinned?: readonly Id[];
+  /**
+   * A section a stored record has never heard of starts off, whatever its default, for a climber who switched
+   * everything off (#9252). Home only: everywhere else a new section starts on its default.
+   */
+  readonly newSectionsStayOffWhenEmptied?: boolean;
 };
 
 /** -1 moves a section one place up the list, 1 one place down. */
@@ -32,6 +37,11 @@ export type SectionLayoutRecord = {
   readonly version: 1;
   readonly order: readonly string[];
   readonly visible: Readonly<Record<string, boolean>>;
+  /**
+   * Set when no switch in `visible` is on and the climber still kept something, such as a section that is gone
+   * now. Only for a spec with `newSectionsStayOffWhenEmptied`.
+   */
+  readonly emptied?: false;
 };
 
 function isKnownSection<Id extends string>(spec: SectionLayoutSpec<Id>, candidate: unknown): candidate is Id {
@@ -42,34 +52,32 @@ export function isPinnedSection<Id extends string>(spec: SectionLayoutSpec<Id>, 
   return spec.pinned?.includes(sectionId) ?? false;
 }
 
-/** Whether a section is the climber's to arrange: neither pinned nor locked last. */
-function isOptionalSection<Id extends string>(spec: SectionLayoutSpec<Id>, sectionId: Id): boolean {
-  return sectionId !== spec.lockedLast && !isPinnedSection(spec, sectionId);
-}
-
-/** Whether any section the climber arranges is on. The pinned ones and the locked last one don't count. */
+/** Whether any section with a switch is on. The pinned ones have none, so they don't count. */
 export function hasOptionalSectionOn<Id extends string>(
   spec: SectionLayoutSpec<Id>,
   visible: Readonly<Record<string, boolean>>,
   isCounted: (sectionId: Id) => boolean = () => true,
 ): boolean {
   return spec.ids.some(
-    (sectionId) => isOptionalSection(spec, sectionId) && isCounted(sectionId) && visible[sectionId] === true,
+    (sectionId) => !isPinnedSection(spec, sectionId) && isCounted(sectionId) && visible[sectionId] === true,
   );
 }
 
 /**
- * Whether the climber switched off everything they could arrange. A section their record has never heard of
- * then starts off too, whatever its default, or it would fill a page they emptied (#9252). An id this build
- * does not know counts as on when its switch is: a later release's section is still something they kept.
+ * Whether the climber switched everything off, for a spec with `newSectionsStayOffWhenEmptied`. An id this
+ * build does not know counts as on when its switch is: a later release's section is still something they kept.
  */
 function isEmptiedRecord<Id extends string>(
   spec: SectionLayoutSpec<Id>,
   storedVisible: Readonly<Record<string, unknown>>,
+  storedEmptied: unknown,
 ): boolean {
+  if (!spec.newSectionsStayOffWhenEmptied || storedEmptied === false) {
+    return false;
+  }
   const switches = Object.entries(storedVisible).filter(
     ([sectionId, choice]) =>
-      typeof choice === 'boolean' && (!isKnownSection(spec, sectionId) || isOptionalSection(spec, sectionId)),
+      typeof choice === 'boolean' && (!isKnownSection(spec, sectionId) || !isPinnedSection(spec, sectionId)),
   );
   return switches.length > 0 && switches.every(([, choice]) => choice === false);
 }
@@ -170,18 +178,20 @@ export function unknownSectionVisibility<Id extends string>(
 }
 
 /**
- * Reads a stored `{ order, visible }`; anything missing or malformed falls back to the defaults. The one
- * exception is a climber who switched every section off: a missing one stays off for them.
+ * Reads a stored `{ order, visible }`; anything missing or malformed falls back to the defaults. With
+ * `newSectionsStayOffWhenEmptied`, a missing switch reads as off for a climber who switched everything off.
  */
 export function sanitiseSectionLayout<Id extends string>(
   spec: SectionLayoutSpec<Id>,
   stored: unknown,
 ): SectionLayout<Id> {
   const record =
-    typeof stored === 'object' && stored !== null ? (stored as { order?: unknown; visible?: unknown }) : {};
+    typeof stored === 'object' && stored !== null
+      ? (stored as { order?: unknown; visible?: unknown; emptied?: unknown })
+      : {};
   const storedVisible =
     typeof record.visible === 'object' && record.visible !== null ? (record.visible as Record<string, unknown>) : {};
-  const isEmptied = isEmptiedRecord(spec, storedVisible);
+  const isEmptied = isEmptiedRecord(spec, storedVisible, record.emptied);
   const visible = {} as Record<Id, boolean>;
   for (const sectionId of spec.ids) {
     if (isPinnedSection(spec, sectionId)) {
@@ -189,7 +199,7 @@ export function sanitiseSectionLayout<Id extends string>(
       continue;
     }
     const choice = storedVisible[sectionId];
-    if (typeof choice !== 'boolean' && isEmptied && isOptionalSection(spec, sectionId)) {
+    if (typeof choice !== 'boolean' && isEmptied) {
       visible[sectionId] = false;
       continue;
     }
