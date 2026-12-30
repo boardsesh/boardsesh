@@ -3,7 +3,7 @@ import type { RememberedTiles } from '../../../lib/home-quick-tiles-memory';
 /**
  * Where Home's quick tiles sit (#9611). Some are only known after the first frame, and a tile must not move under a
  * thumb, nor leave a hole. So a tile that is still on its way has a box in its place, unless there was none last time.
- * One that turns up after that waits until Home next comes to the front. One that is not coming closes up, once no
+ * One that turns up after that waits until Home or the app next comes to the front. One that is not coming closes up, once no
  * finger is on Home.
  */
 export const QUICK_TILE_KEYS = ['topProject', 'climbLater', 'atLevel', 'yourVideos'] as const;

@@ -6,6 +6,7 @@ import { useClimbLaterCount, useClimbLaterStatus } from '../../../hooks/use-clim
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { track } from '../../../lib/analytics';
+import { useIsAppBackgrounded } from '../../../lib/app-visibility';
 import { useArchive } from '../../../lib/attempts/use-archive';
 import { rememberedQuickTiles, rememberQuickTiles } from '../../../lib/home-quick-tiles-memory';
 import { useScopedRouter as useRouter } from '../../../lib/routing/scoped-navigation';
@@ -16,7 +17,6 @@ import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { openAllVideos } from '../../attempts/open-attempts';
 import { useHeldByTouch } from '../home-touch';
 import { openProjectClimb } from '../open-project-climb';
-import { useHomeListBoard } from '../use-home-list-board';
 import { useBetaWatched, useProjectNewBeta } from '../use-project-beta';
 import { projectKey, useProjectClimbs } from '../use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from '../use-shown-projects';
@@ -55,6 +55,7 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const { userId, isLoading: userLoading } = useStoredUserId(isAuthenticated);
   const { formatGradeByDifficultyId } = useGradeFormat();
   const isFocused = useIsFocused();
+  const isBackgrounded = useIsAppBackgrounded();
 
   const shown = useShownProjects(true);
   // While the shelf shows, all of it, so its reads are the shelf's own.
@@ -67,7 +68,6 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const view = top ? (climbViews.get(projectKey(top.latest.boardType, top.latest.climbUuid)) ?? null) : null;
   const boardConfig = view?.boardConfig ?? null;
 
-  const atLevelBoard = useHomeListBoard().boardFor('RECOMMENDED_AT_LEVEL');
   const savedCount = useClimbLaterCount();
   const climbLaterStatus = useClimbLaterStatus();
   const archive = useArchive();
@@ -113,7 +113,9 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   const isClosingUp = QUICK_TILE_KEYS.some((key) => states[key] === 'none' && memory.slots[key]);
   const isTouched = useHeldByTouch(isClosingUp);
   const remembered = rememberedQuickTiles(account);
-  const grid = nextQuickTileGrid(memory, { account, focused: isFocused, states, remembered, isTouched });
+  // Coming back to the app is a new visit too, as it is for the crew rings.
+  const focused = isFocused && !isBackgrounded;
+  const grid = nextQuickTileGrid(memory, { account, focused, states, remembered, isTouched });
   if (grid !== memory) {
     setMemory(grid);
   }
@@ -144,8 +146,8 @@ export function useHomeQuickTiles({ projectsShow }: { projectsShow: boolean }) {
   }, [router]);
   const onOpenAtLevel = useCallback(() => {
     tapped('atLevel');
-    router.push(smartPlaylistHref('RECOMMENDED_AT_LEVEL', 'home', atLevelBoard), { withAnchor: true });
-  }, [router, atLevelBoard]);
+    router.push(smartPlaylistHref('RECOMMENDED_AT_LEVEL', 'home'), { withAnchor: true });
+  }, [router]);
   const onOpenVideos = useCallback(() => {
     if (archive?.current()) {
       tapped('yourVideos');

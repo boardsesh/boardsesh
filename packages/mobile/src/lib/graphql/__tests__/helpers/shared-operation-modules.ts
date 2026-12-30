@@ -42,7 +42,6 @@ import * as sharedGymNotices from '@boardsesh/graphql/operations/gym-notices';
 import * as sharedGymToday from '@boardsesh/graphql/operations/gym-today';
 import * as sharedUserBlocks from '@boardsesh/graphql/operations/user-blocks';
 import * as sharedClimbStats from '@boardsesh/graphql/operations/climb-stats-for-angles';
-import * as sharedSmartPlaylistCounts from '@boardsesh/graphql/operations/smart-playlist-counts-for-board';
 import * as sharedWeekOnBoard from '@boardsesh/graphql/operations/week-on-board';
 
 export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
@@ -90,5 +89,4 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/user-blocks': sharedUserBlocks,
   '@boardsesh/graphql/operations/week-on-board': sharedWeekOnBoard,
   '@boardsesh/graphql/operations/climb-stats-for-angles': sharedClimbStats,
-  '@boardsesh/graphql/operations/smart-playlist-counts-for-board': sharedSmartPlaylistCounts,
 };

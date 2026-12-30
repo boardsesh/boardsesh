@@ -3,10 +3,18 @@ import { act, renderHook } from '@testing-library/react';
 import type { GestureResponderEvent } from 'react-native';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: () => {} }) } }));
+const appState = vi.hoisted(() => new Set<(next: string) => void>());
+vi.mock('react-native', () => ({
+  AppState: {
+    addEventListener: (_event: string, listener: (next: string) => void) => {
+      appState.add(listener);
+      return { remove: () => appState.delete(listener) };
+    },
+  },
+}));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 
-import { homeTouchHandlers } from '../home-touch';
+import { homeTouchHandlers, TOUCH_LOST_AFTER_MS } from '../home-touch';
 import { useRingsRoom } from '../use-rings-room';
 
 const lift = (touches: number) =>
@@ -15,7 +23,10 @@ const lift = (touches: number) =>
   );
 const room = (hasRow: boolean) => renderHook((has: boolean) => useRingsRoom(has), { initialProps: hasRow });
 
-afterEach(() => lift(0));
+afterEach(() => {
+  lift(0);
+  vi.useRealTimers();
+});
 
 describe('the room of the crew rings', () => {
   it('is there from the first frame or not at all, so Climb never goes down', () => {
@@ -41,6 +52,19 @@ describe('the room of the crew rings', () => {
     lift(1);
     expect(result.current).toBe(true);
     lift(0);
+    expect(result.current).toBe(false);
+  });
+
+  it.each([
+    ['some time', () => vi.advanceTimersByTime(TOUCH_LOST_AFTER_MS)],
+    ['the app is left', () => appState.forEach((listener) => listener('inactive'))],
+  ])('does not wait for ever for a finger whose lift got lost: %s', (_when, passes) => {
+    vi.useFakeTimers();
+    const { result, rerender } = room(true);
+    act(homeTouchHandlers.onTouchStart);
+    rerender(false);
+    expect(result.current).toBe(true);
+    act(() => passes());
     expect(result.current).toBe(false);
   });
 });

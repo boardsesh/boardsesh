@@ -6,11 +6,6 @@ import {
   type GetMySmartPlaylistCountsQueryResponse,
   type SmartPlaylistCount,
 } from '@boardsesh/graphql/operations/playlists';
-import {
-  GET_MY_SMART_PLAYLIST_COUNTS_FOR_BOARD,
-  type GetMySmartPlaylistCountsForBoardQueryResponse,
-  type GetMySmartPlaylistCountsForBoardQueryVariables,
-} from '@boardsesh/graphql/operations/smart-playlist-counts-for-board';
 import { usePlaylistsAdapter, type ExecutePlaylistsGraphQL } from './adapter';
 
 export type UseSmartPlaylistCountsOptions = {
@@ -23,11 +18,6 @@ export type UseSmartPlaylistCountsOptions = {
   isAuthenticated: boolean;
   /** Override the adapter's `executeGraphQL` (used in tests). */
   executeGraphQL?: ExecutePlaylistsGraphQL;
-};
-
-export type UseSmartPlaylistCountsForOptions = UseSmartPlaylistCountsOptions & {
-  /** Count the recommendations for this board. Without one the server takes the climber's biggest. */
-  board?: { boardUuid: string; sizeId: number; angle: number };
 };
 
 /** The first part of the counts' query key, for a caller that refreshes them without rendering the query. */
@@ -44,26 +34,14 @@ export function useSmartPlaylistCounts({
   token,
   tokenLoading = false,
   isAuthenticated,
-  board,
   executeGraphQL: executeGraphQLOverride,
-}: UseSmartPlaylistCountsForOptions): UseQueryResult<SmartPlaylistCount[]> {
+}: UseSmartPlaylistCountsOptions): UseQueryResult<SmartPlaylistCount[]> {
   const adapter = usePlaylistsAdapter();
   const executeGraphQL = executeGraphQLOverride ?? adapter.executeGraphQL;
 
   return useQuery({
-    queryKey: [
-      SMART_PLAYLIST_COUNTS_QUERY_KEY,
-      token ?? null,
-      ...(board ? [board.boardUuid, board.sizeId, board.angle] : []),
-    ],
+    queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY, token ?? null],
     queryFn: async () => {
-      if (board) {
-        const scoped = await executeGraphQL<
-          GetMySmartPlaylistCountsForBoardQueryResponse,
-          GetMySmartPlaylistCountsForBoardQueryVariables
-        >(GET_MY_SMART_PLAYLIST_COUNTS_FOR_BOARD, board);
-        return scoped.mySmartPlaylistCounts;
-      }
       const res = await executeGraphQL<GetMySmartPlaylistCountsQueryResponse, Record<string, never>>(
         GET_MY_SMART_PLAYLIST_COUNTS,
         {},

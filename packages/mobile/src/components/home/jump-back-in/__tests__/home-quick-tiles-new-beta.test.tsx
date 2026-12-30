@@ -86,7 +86,7 @@ vi.mock('../../../../lib/video-watches/video-watches', () => ({
 }));
 vi.mock('../../../attempts/open-attempts', () => ({ openAllVideos: vi.fn() }));
 vi.mock('../../open-project-climb', () => ({ openProjectClimb: phone.openClimb }));
-vi.mock('../../use-home-list-board', () => ({ useHomeListBoard: () => ({ boardFor: () => undefined }) }));
+vi.mock('../../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../use-shown-projects', () => ({
   NO_PROJECTS: [],
   useShownProjects: () => phone.projects,

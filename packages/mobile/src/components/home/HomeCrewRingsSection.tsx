@@ -34,15 +34,17 @@ export const HomeCrewRingsSection = memo(function HomeCrewRingsSection() {
     } else if (outcome && !wasCounted.current) {
       // Once per visit to Home, also when there was nobody to show, so the visits can be counted.
       wasCounted.current = true;
-      const answered = rings.length > 0 ? 'loaded' : 'empty';
+      // Found too late to push Climb down: they are there, and on screen the next visit.
+      const withRings = hasRoom ? 'loaded' : 'withheld';
+      const answered = found.length > 0 ? withRings : 'empty';
       track(SHARED_EVENTS.LiveSessionsShelfViewed, {
         surface: 'home_rings',
-        count: rings.length,
+        count: found.length,
         state: outcome === 'answered' ? answered : outcome,
-        ...countRings(rings),
+        ...countRings(found),
       });
     }
-  }, [isFocused, outcome, rings]);
+  }, [isFocused, outcome, found, hasRoom]);
 
   const handlePress = useCallback(
     (userId: string) => {

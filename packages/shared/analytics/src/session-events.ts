@@ -37,8 +37,10 @@ export const SESSION_EVENTS = {
   // screen, so it only counts joins that started on a live session).
   // `surface` is 'home_rings' | 'board_sheet', and 'home_board_card' on a tap
   // (with climbing_count). 'home_rings' adds live_count, new_count and
-  // seen_count, and its state is 'loaded' | 'empty' | 'following_nobody' |
-  // 'offline' | 'error', so every visit with the rings on counts. Before the
+  // seen_count, and its state is 'loaded' | 'withheld' | 'empty' |
+  // 'following_nobody' | 'offline' | 'error', so every visit with the rings on
+  // counts. 'withheld' has the counts of rings that were found too late to be
+  // drawn on that visit: they show on the next one or after a pull. Before the
   // rings the rail sent 'home_rail', which counted session cards; the join
   // `source` from Home still says 'home_rail'. Start Session Prompt Tapped
   // { surface, variant } is the empty-state invitation; Home's board card

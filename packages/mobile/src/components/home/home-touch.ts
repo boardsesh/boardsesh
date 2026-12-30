@@ -1,12 +1,26 @@
 import { useSyncExternalStore } from 'react';
-import type { GestureResponderEvent } from 'react-native';
+import { AppState, type GestureResponderEvent, type NativeEventSubscription } from 'react-native';
 
 // Whether a finger is on Home. What would close up above or beside a button waits for it to let go.
 
+/** Longer than anybody holds still on Home. The end of a touch can get lost, and nothing may wait for ever. */
+export const TOUCH_LOST_AFTER_MS = 5000;
+
 let isDown = false;
+let lostTimer: ReturnType<typeof setTimeout> | undefined;
+let appChanges: NativeEventSubscription | undefined;
 const listeners = new Set<() => void>();
 
 function become(next: boolean) {
+  clearTimeout(lostTimer);
+  if (next) {
+    lostTimer = setTimeout(() => become(false), TOUCH_LOST_AFTER_MS);
+    // The app switcher or a call takes the finger, and says nothing to the view under it.
+    appChanges ??= AppState.addEventListener('change', () => become(false));
+  } else {
+    appChanges?.remove();
+    appChanges = undefined;
+  }
   if (next !== isDown) {
     isDown = next;
     listeners.forEach((listener) => listener());

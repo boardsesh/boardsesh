@@ -23,7 +23,7 @@ const phone = vi.hoisted(() => ({
   isFocused: true,
   fontScale: 1,
   projectRefs: 0,
-  listBoard: undefined as object | undefined,
+  isBackgrounded: false,
 }));
 const taps = vi.hoisted(() => ({ push: vi.fn(), track: vi.fn(), openClimb: vi.fn(), openVideos: vi.fn() }));
 
@@ -49,6 +49,7 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: () => undefined },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
   View: (props: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': props.testID }, props.children),
   StyleSheet: { create: (styles: unknown) => styles },
@@ -88,7 +89,7 @@ vi.mock('../../use-shown-projects', () => ({
   useShownProjects: () => (phone.isProjectsLoading ? undefined : phone.projects),
 }));
 vi.mock('react-native-mmkv', () => ({ createMMKV: () => new Map() }));
-vi.mock('../../use-home-list-board', () => ({ useHomeListBoard: () => ({ boardFor: () => phone.listBoard }) }));
+vi.mock('../../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => phone.isBackgrounded }));
 vi.mock('../../use-project-climbs', () => ({
   projectKey: (boardType: string, climbUuid: string) => `${boardType}:${climbUuid}`,
   useProjectClimbs: (projects: readonly object[]) => {
@@ -155,7 +156,7 @@ beforeEach(() => {
   phone.isFocused = true;
   phone.fontScale = 1;
   forgetQuickTiles();
-  phone.listBoard = undefined;
+  phone.isBackgrounded = false;
 });
 afterEach(() => {
   cleanup();
@@ -182,14 +183,6 @@ describe('Home quick tiles', () => {
     phone.projects = [{ ...PROJECT, latest: { ...PROJECT.latest, difficulty: null } }];
     render(home());
     expect(screen.getByText('V8')).toBeTruthy();
-  });
-
-  it('opens At your level on the board of the card', () => {
-    phone.listBoard = { boardUuid: 'board-1', sizeId: 10, angle: 40 };
-    render(home());
-    tap('home-tile-at-level');
-    const params = { type: 'RECOMMENDED_AT_LEVEL', source: 'home', boardUuid: 'board-1', sizeId: 10, angle: 40 };
-    expect(taps.push.mock.calls[0]?.[0]).toMatchObject({ params });
   });
 
   it('opens the top project on its own board', () => {
@@ -337,6 +330,17 @@ describe('where the tiles sit', () => {
     update();
     expect(places()).toEqual(ALL.slice(1));
     refocus();
+    expect(places()).toEqual(ALL);
+  });
+
+  it('takes the app coming back as such a time too', () => {
+    phone.projects = [];
+    render(home());
+    phone.isBackgrounded = true;
+    update();
+    phone.projects = [PROJECT];
+    phone.isBackgrounded = false;
+    update();
     expect(places()).toEqual(ALL);
   });
 

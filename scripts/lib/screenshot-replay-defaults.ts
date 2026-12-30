@@ -142,10 +142,6 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     },
     reason: 'the lists change daily and are newer than the recorded set; Home draws no section for two empty ones',
   },
-  GetMySmartPlaylistCountsForBoard: {
-    response: { data: { mySmartPlaylistCounts: [] } },
-    reason: "counts for the board on Home's card are newer than the recorded set; Home's lists show no count without",
-  },
   GetMyDraftClimbCount: {
     response: { data: { myDraftClimbCount: 0 } },
     reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',
