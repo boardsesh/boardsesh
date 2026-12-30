@@ -5,7 +5,8 @@ import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone'
 import { newPass } from '../../check-questions/queue';
 import { planRemoval, removeConfirmed } from '../../cleanup';
 import { library, phoneStorage } from '../../__tests__/linked-archive';
-import { linking, lookAtFile, settle, tick } from './pipeline-phone';
+import { scanRun } from '../../scan-run';
+import { filmed, linking, lookAtFile, settle, tick } from './pipeline-phone';
 
 // Videos that were filed before any check read them. They still get their turn.
 
@@ -37,29 +38,39 @@ async function filedUnread() {
 describe('after Low Power Mode', () => {
   it('reads what was filed without it, and marks the one that looks like something else', async () => {
     const { world, ids } = await filedUnread();
+    const phases = new Set<string | undefined>();
+    world.pipeline.subscribe(() => phases.add(world.run()?.phase));
     await world.setLowPower(false);
-    expect(world.run()?.phase).toBe('checking');
     expect(world.checks()).toEqual(['reading', 'waiting']);
+    // No card, no message, and the phone may lock itself.
+    expect(scanRun.now()).toBeNull();
     await reads[0].answer({});
     await reads[1].answer(LIKE_A_SEND);
     expect(savedIds(world)).toEqual(ids);
     expect(world.saved().map(({ outcome }) => outcome)).toEqual(['try', 'try']);
     expect(await doubts(world)).toEqual([false, true]);
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { autoFiled: 2, needsLook: 1 } });
+    expect(world.run()).toMatchObject({ filing: { autoFiled: 2, needsLook: 1 } });
+    // The import was done before, and stays so.
+    expect([...phases]).toEqual(['ready']);
   });
 
   it('does so after a restart too, without the logbook, and only once', async () => {
     const { world } = await filedUnread();
     world.app.isOffline = true;
     world.relaunch();
-    // The import is done, so nothing comes back before there is something to do.
-    expect(await world.pipeline.resume()).toBe('later');
-    expect(world.run()).toBeNull();
+    // The import is done, so nobody sees it again.
+    const told = vi.fn();
+    world.pipeline.subscribe(() => told(world.run()));
+    expect(await world.pipeline.resume()).toBe('nothing');
+    await settle();
+    expect(reads).toEqual([]);
     await world.setLowPower(false);
-    expect(world.run()).toMatchObject({ phase: 'checking', match: null });
+    await world.pipeline.resume();
+    expect(reads).toHaveLength(1);
     await reads[0].answer({});
     await reads[1].answer({});
-    expect(world.run()?.phase).toBe('ready');
+    expect(world.run()).toBeNull();
+    expect(told.mock.calls.flat().every((run) => run === null)).toBe(true);
     expect(world.storedFilings()).toMatchObject([{ isChecked: 1 }, { isChecked: 1 }]);
     world.relaunch();
     expect(await world.pipeline.resume()).toBe('nothing');
@@ -67,7 +78,7 @@ describe('after Low Power Mode', () => {
     expect(reads).toEqual([]);
   });
 
-  it('keeps a doubt from after a restart, with the matches to look at', async () => {
+  it('keeps a doubt from after a restart with the video', async () => {
     const { world } = await filedUnread();
     world.relaunch();
     await world.pipeline.resume();
@@ -75,11 +86,33 @@ describe('after Low Power Mode', () => {
     await reads[0].answer(LIKE_A_SEND);
     await reads[1].answer({});
     expect(await doubts(world)).toEqual([true, false]);
-    expect(world.run()).toMatchObject({
-      phase: 'needs-look',
-      match: { isLogbookKnown: true },
-      filing: { needsLook: 1 },
-    });
+    expect(world.run()).toBeNull();
+    expect(world.storedRuns()).toMatchObject([{ phase: 'ready' }]);
+  });
+
+  it('makes way for the next import, whose videos are read first', async () => {
+    const { world } = await filedUnread();
+    world.relaunch();
+    await world.setLowPower(false);
+    await world.pipeline.resume();
+    await settle();
+    expect(reads).toHaveLength(1);
+    await world.bringIn(1, filmed + 5000);
+    const [id] = world.clipIds();
+    expect(world.run()).toMatchObject({ phase: 'checking', filing: { beingRead: 1 } });
+    expect(reads[reads.length - 1].id).toBe(id);
+  });
+
+  it('goes away with its climber after a restart', async () => {
+    const { world } = await filedUnread();
+    world.relaunch();
+    await world.setLowPower(false);
+    await world.pipeline.resume();
+    await settle();
+    vi.spyOn(world.archive, 'current').mockReturnValue(false);
+    await world.tell('library');
+    await reads[0].answer({});
+    expect(reads).toHaveLength(1);
   });
 
   it.each(['answered', 'deleted', 'taken back'])('leaves one alone that was %s since', async (what) => {
@@ -146,7 +179,7 @@ describe('a video that nobody was going to read', () => {
     await settle();
     expect(savedIds(world)).toEqual([id]);
     // It gets its turn all the same.
-    expect(world.run()?.phase).toBe('checking');
+    expect(world.checks()).toEqual(['reading']);
     await reads[0].answer({});
     expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1, needsLook: 0 } });
   });
@@ -179,9 +212,56 @@ describe('a video that nobody was going to read', () => {
 
   it('is read after it was filed when the check could not begin at all', async () => {
     const world = await failingAtStart(2);
-    expect(world.run()).toMatchObject({ phase: 'checking', filing: { autoFiled: 1, beingRead: 0 } });
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1, beingRead: 0 } });
     await reads[0].answer(LIKE_A_SEND);
     expect(await doubts(world)).toEqual([true]);
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { needsLook: 1 } });
+  });
+});
+
+describe('a check that the climber stopped', () => {
+  /** The first is read and filed, the others are filed as they are. */
+  async function stopped(count: number) {
+    const world = await anIPhone();
+    world.app.ticks = [tick()];
+    await world.bringIn(count);
+    await reads[0].answer({});
+    world.scan().stop();
+    await settle();
+    expect(savedIds(world)).toHaveLength(count);
+    expect(world.run()?.phase).toBe('ready');
+    return world;
+  }
+
+  it.each(['done', 'not done'])('stays stopped after a restart of an import that was %s', async (what) => {
+    const world = await stopped(3);
+    if (what === 'not done') {
+      await world.pipeline.undo(world.clipIds()[0]);
+      await settle();
+      expect(world.storedRuns()).toMatchObject([{ phase: 'needs-look' }]);
+    }
+    world.relaunch();
+    await world.pipeline.resume();
+    await settle();
+    await world.go('background');
+    await world.go('active');
+    await world.setLowPower(true);
+    await world.setLowPower(false);
+    await world.tell('library');
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(reads).toEqual([]);
+    expect(world.run()?.phase).toBe(what === 'done' ? undefined : 'needs-look');
+  });
+
+  it('goes on after a tap, also after a restart', async () => {
+    const world = await stopped(3);
+    void world.scan().start('import');
+    await settle();
+    expect(reads).toHaveLength(3);
+    expect(world.run()?.phase).toBe('ready');
+    world.relaunch();
+    await world.pipeline.resume();
+    await settle();
+    expect(reads).toHaveLength(1);
   });
 });

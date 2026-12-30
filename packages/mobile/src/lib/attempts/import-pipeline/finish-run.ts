@@ -98,8 +98,12 @@ async function prepareCheck(record: RunRecord, ports: PipelinePorts, isOurs: () 
   if (!ports.check) {
     return null;
   }
-  const takeTap = () => record.takeTap();
-  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, takeTap, () => {
+  const climber = {
+    takeTap: () => record.takeTap(),
+    hasStopped: record.hasStoppedCheck,
+    onStopped: (hasStopped: boolean) => record.stoppedCheck(hasStopped),
+  };
+  const check = (record.check ??= new SendCheck(record.archive, ports.check, ports, climber, () => {
     if (!record.isRetired) {
       rejudge(record);
       record.endIfDone();
@@ -121,14 +125,14 @@ export async function hasUnchecked(archive: Archive, run: string) {
   return clips.some(({ clip }) => scannable(clip) && !filings.get(clip.id)?.isChecked);
 }
 
-/** For a run that was done when the app ended, all but the check of what it had filed. It needs no logbook for that. */
+/**
+ * For a run that was done when the app ended, all but the check of what it had filed. It needs no logbook for that, and
+ * nobody sees it (`engine.ts`): a doubt is kept with the video.
+ */
 export async function checkFiled(record: RunRecord, ports: PipelinePorts) {
   const check = await prepareCheck(record, ports, record.takeTurn()).catch(() => null);
   check?.letGo();
   await readOwed(record, ports);
-  if (record.now.filing.needsLook && !record.now.match) {
-    await finishRun(record, ports, 'matching');
-  }
 }
 
 /** `match` was made without something that is here by now. */

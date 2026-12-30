@@ -139,17 +139,25 @@ describe('a reading that comes in after it was filed', () => {
     expect(await world.pipeline.filedForYou()).toMatchObject([
       { id, doubt: true, doubtReason: { key: 'bulk.possibleSend' }, refusal: null },
     ]);
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { autoFiled: 1, needsLook: 1 } });
-    // Also after a restart.
-    world.relaunch();
-    await world.pipeline.resume();
-    await settle();
-    expect(world.run()).toMatchObject({ phase: 'needs-look', filing: { needsLook: 1 } });
-    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: true }]);
+    // The import was done, and stays so.
+    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 1, needsLook: 1 } });
     // Their word settles it.
     await world.archive.update(id, { outcome: 'try' });
     await settle();
     expect(world.run()).toMatchObject({ phase: 'ready', filing: { needsLook: 0 } });
+    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: false, doubtReason: null }]);
+  });
+
+  it('is still doubted after a restart, until they say what it shows', async () => {
+    const { world, id } = await filedThenRead();
+    await reads[0].answer(LIKE_A_SEND);
+    world.relaunch();
+    expect(await world.pipeline.resume()).toBe('nothing');
+    await settle();
+    expect(world.run()).toBeNull();
+    expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: true }]);
+    await world.archive.update(id, { outcome: 'try' });
+    await settle();
     expect(await world.pipeline.filedForYou()).toMatchObject([{ doubt: false, doubtReason: null }]);
   });
 

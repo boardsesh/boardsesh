@@ -36,6 +36,15 @@ type FrontPorts = {
   isInFront: () => boolean;
   subscribeFront: (onFront: () => void) => () => void;
 };
+/** What the climber did. */
+type Climber = {
+  /** Whether a tap or a pick came just before. Asked once for each. */
+  takeTap: () => boolean;
+  /** They stopped the check of this run, also before a restart. */
+  hasStopped: boolean;
+  /** They stopped it, or a tap goes on with it. */
+  onStopped: (hasStopped: boolean) => void;
+};
 
 /** The take that a logged send most likely shows comes first, then those that nothing says anything about. */
 function byNeed(clips: readonly ReviewClip[], outcomes: Outcomes) {
@@ -62,8 +71,14 @@ export class SendCheck {
   /** It is not going to read the rest, or not by itself, so nobody waits for that. */
   private hasGivenUp = true;
   private hold: ImportCheck['hold'] = null;
-  /** The climber stopped it. It doesn't start again for this run. */
-  private isStopped = false;
+  /** The climber stopped it. Only a tap on the check itself goes on with it, also after a restart. */
+  private isStopped: boolean;
+  /** The check that was seen at work. One that was stopped before this run is not this run's. */
+  private seenId: string | null = null;
+  /** The videos of this run that are on their climbs already. */
+  private filed: ReadonlySet<string> = new Set();
+  /** `follow` waits for those too. */
+  private isQuiet = false;
   private isStarting = false;
   private resolve: (() => void) | null = null;
   private isClosed = false;
@@ -79,10 +94,10 @@ export class SendCheck {
     private readonly archive: Archive,
     private readonly phone: CheckPorts,
     private readonly app: FrontPorts,
-    /** Whether a tap or a pick came just before. Asked once for each. */
-    private readonly takeTap: () => boolean,
+    private readonly climber: Climber,
     private readonly onChange: () => void,
   ) {
+    this.isStopped = climber.hasStopped;
     this.leaves = [
       phone.scan.subscribe(() => this.hear()),
       phone.scan.onImportGoesOn(() => void this.goOn()),
@@ -102,11 +117,31 @@ export class SendCheck {
       return;
     }
     this.readings = readings;
+    this.hearClimber();
     const isNew = this.said?.readings !== readings || this.said.readingId !== readingId;
     if (this.resolve) {
       this.decide();
     } else if (isNew) {
       this.tell();
+    }
+  }
+  private setStopped(isStopped: boolean) {
+    if (this.isStopped !== isStopped) {
+      this.isStopped = isStopped;
+      this.climber.onStopped(isStopped);
+    }
+  }
+  /** Stop and Try again can come from the review or the list of tasks, whether anybody follows it here or not. */
+  private hearClimber() {
+    const { run } = this.phone.scan.state();
+    if (run?.asker !== 'import') {
+      return;
+    }
+    if (run.status === 'running') {
+      this.seenId = run.id;
+      this.setStopped(false);
+    } else if (run.status === 'stopped' && run.id === this.seenId) {
+      this.setStopped(true);
     }
   }
   private tell() {
@@ -122,6 +157,7 @@ export class SendCheck {
   bring(clips: readonly ReviewClip[], outcomes: Outcomes = new Map(), filed: readonly LabelledClip[] = []) {
     if (!this.isClosed && this.archive.current()) {
       this.hasVideos = true;
+      this.filed = new Set(filed.map(({ clip }) => clip.id));
       const labels = new Map(outcomes);
       filed.forEach(({ clip, outcome }) => labels.set(clip.id, { outcome, source: 'log' }));
       const saved = filed.map(({ clip }) => ({ ...clip, outcome: null }));
@@ -130,7 +166,7 @@ export class SendCheck {
         ...byNeed(clips, outcomes),
         ...saved.filter((clip) => !this.isDoneWith(clip)),
       ];
-      this.phone.scan.look(this.archive, { clips: all, outcomes: labels }, 'import');
+      this.phone.scan.look(this.archive, { clips: all, outcomes: labels, filed: this.filed }, 'import');
       this.readings = this.phone.scan.state().readings;
     }
   }
@@ -142,8 +178,9 @@ export class SendCheck {
     this.hasGivenUp = false;
   }
 
+  /** Something is to be read before the run can end. What was filed already is not waited for (`owes`). */
   hasLeft() {
-    return !this.isStopped && this.phone.scan.importView().remaining.length > 0;
+    return !this.isStopped && this.phone.scan.importView().remaining.some(({ id }) => !this.filed.has(id));
   }
   /** Nobody is going to read by itself, so nothing is held for it any more. */
   letGo() {
@@ -158,12 +195,23 @@ export class SendCheck {
     const isFree =
       !this.isClosed && !this.resolve && archive === this.archive && !isRunning && run?.status !== 'stopped';
     const isLeft = () => this.phone.scan.importView().remaining.some(({ id }) => ids.has(id));
-    return isFree && this.hold !== 'low-power' && !this.isPaused() && this.hasLeft() && isLeft();
+    return isFree && this.hold !== 'low-power' && !this.isPaused() && !this.isStopped && isLeft();
   }
 
-  /** Resolves when all of them were read, the climber stopped it, or the phone saves power. */
-  follow(): Promise<void> {
+  /** Low Power Mode is off. */
+  powerIsBack() {
+    if (this.hold === 'low-power') {
+      this.hold = null;
+    }
+  }
+
+  /**
+   * Resolves when all of them were read, the climber stopped it, or the phone saves power. `isQuiet`: also the ones
+   * that were filed already, which nobody waits for.
+   */
+  follow({ isQuiet = false } = {}): Promise<void> {
     this.leave();
+    this.isQuiet = isQuiet;
     const { scan } = this.phone;
     const { run } = scan.state();
     if (run?.status === 'stopped' && run.asker === 'import') {
@@ -187,12 +235,13 @@ export class SendCheck {
       return;
     }
     const { run, isRunning } = this.phone.scan.state();
-    if (!this.archive.current() || !this.hasLeft()) {
+    const isLeft = this.isQuiet ? !this.isStopped && this.phone.scan.importView().remaining.length > 0 : this.hasLeft();
+    if (!this.archive.current() || !isLeft) {
       this.end();
     } else if (isRunning) {
       this.wait(null);
     } else if (run?.status === 'stopped' && run.asker === 'import') {
-      this.isStopped = true;
+      this.setStopped(true);
       this.end();
     } else if (this.isPaused()) {
       this.wait('paused');
@@ -251,7 +300,7 @@ export class SendCheck {
     } else {
       // Until it runs. The review that is open can refuse it, and lets it go on later.
       this.wait('busy');
-      void scan.start('import', { isByItself: !this.takeTap() });
+      void scan.start('import', { isByItself: this.isQuiet || !this.climber.takeTap(), isOwn: true });
     }
   }
 
@@ -264,8 +313,9 @@ export class SendCheck {
     // The run had ended, and a tap started this check.
     const { scan, isLowPower } = this.phone;
     const isLow = await isLowPower().catch(() => false);
-    if (!isLow && !this.isClosed && scan.state().run?.status !== 'stopped') {
-      void scan.start('import', { isByItself: true });
+    const { run } = scan.state();
+    if (!isLow && !this.isClosed && !this.isStopped && run?.status !== 'stopped') {
+      void scan.start('import', { isByItself: true, isOwn: run?.isOwn });
     }
   }
 
@@ -349,8 +399,9 @@ export class SendCheck {
     };
   }
   count(): PhaseCount {
-    const { done, targets } = this.phone.scan.importView();
-    return { done, total: targets.length };
+    const { done, targets, remaining } = this.phone.scan.importView();
+    const quiet = remaining.filter(({ id }) => this.filed.has(id));
+    return { done, total: targets.length - quiet.length };
   }
 
   /** Stops the check too. */

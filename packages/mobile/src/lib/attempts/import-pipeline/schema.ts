@@ -26,6 +26,11 @@ const PASS = `CREATE TABLE IF NOT EXISTS import_run_pass (run TEXT PRIMARY KEY N
 CREATE TRIGGER IF NOT EXISTS forget_import_run_pass AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_pass WHERE run=OLD.id; END;`;
 
+/** The climber stopped the check of the run's videos. Only a tap on the check takes that back. */
+const STOPPED = `CREATE TABLE IF NOT EXISTS import_run_stopped_checks (run TEXT PRIMARY KEY NOT NULL);
+CREATE TRIGGER IF NOT EXISTS forget_import_run_stopped_check AFTER DELETE ON import_runs
+  BEGIN DELETE FROM import_run_stopped_checks WHERE run=OLD.id; END;`;
+
 /**
  * The import that is running or still needs something, for after a restart (`journal.ts`). Additive
  * to v1 too. An app from before it leaves these alone, so no CHECK: a later one can add words. `login` tells which
@@ -55,4 +60,5 @@ CREATE TABLE IF NOT EXISTS import_run_videos (
 CREATE TRIGGER IF NOT EXISTS forget_import_run AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_videos WHERE run=OLD.id; END;
 ${FILED}
-${PASS}`;
+${PASS}
+${STOPPED}`;

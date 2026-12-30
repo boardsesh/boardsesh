@@ -147,7 +147,7 @@ async function lookUntilDone(record: RunRecord, ports: PipelinePorts) {
 
 /**
  * What was filed without a check gets one as soon as it can. The label stays, and a reading that speaks against it
- * marks the video. The run says `checking` meanwhile.
+ * marks the video. It is quiet work: the run stays where it is, and only `check` and `filing` tell of it.
  */
 export async function readOwed(record: RunRecord, ports: PipelinePorts) {
   const { check } = record;
@@ -156,11 +156,9 @@ export async function readOwed(record: RunRecord, ports: PipelinePorts) {
   if (!check || !isOver || !ports.isOn() || !check.owes(new Set(record.filings.filedIds()))) {
     return;
   }
-  const isOurs = record.takeTurn();
-  record.enter('checking');
-  await check.follow();
+  const isOurs = record.shareTurn();
+  await check.follow({ isQuiet: true });
   if (isOurs()) {
-    record.end();
     void catchUp(record, ports);
   }
 }

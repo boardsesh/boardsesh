@@ -300,8 +300,8 @@ know is shown as work, with no count.
 `step` when the review is open already. The review of today doesn't read it.
 
 The title is "Importing 12 videos" while it works, then "9 videos ready. 3 need a look." or "12 videos are on your climbs".
-A video that was filed and that the check doubts since needs a look too. A run that is done can go back to the check, to
-read videos that it filed in Low Power Mode, and then its row is running again.
+A run that is done stays done. Videos that it filed in Low Power Mode are read later without a row, a card or a message,
+also after a restart, and a row that was cleared doesn't come back.
 
 A row that needs a look counts down as they file those videos in the review, and is done after the last one
 (`catchUp` in `auto-file.ts`, with `need-look-watch.ts`). Ready never counts a repeat, which was here before.

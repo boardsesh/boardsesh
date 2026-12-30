@@ -93,6 +93,8 @@ export class RunRecord {
   /** There can be new logs about the videos that need a look, so `catchUp` reads the logbook again when it can. */
   isLogbookOld = false;
   filings = new RunFilings();
+  /** The climber stopped the check of this run. It is written down, so a restart doesn't start it again. */
+  hasStoppedCheck = false;
 
   constructor(
     readonly archive: Archive,
@@ -129,13 +131,14 @@ export class RunRecord {
     { videos, canGiveAccess, filings }: { videos: readonly RunVideo[]; canGiveAccess: boolean; filings: Filings },
     onChange: () => void,
   ) {
-    const { pass, ...run } = stored;
+    const { pass, hasStoppedCheck, ...run } = stored;
     const { sessionId, preset } = run;
     const session = sessionId === null ? undefined : { id: sessionId, startedAt: null, endedAt: null };
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
     record.isBegun = true;
     record.run = { ...record.run, ...run, videos, copies: copiesIn(videos) };
     record.pass = pass;
+    record.hasStoppedCheck = hasStoppedCheck;
     record.filings = new RunFilings(filings);
     record.run = { ...record.run, filing: record.countFilings() };
     if (canGiveAccess) {
@@ -345,6 +348,11 @@ export class RunRecord {
   setPass(pass: CheckPass) {
     this.pass = pass;
     void this.journal.pass(this.run.id, pass);
+  }
+
+  stoppedCheck(hasStopped: boolean) {
+    this.hasStoppedCheck = hasStopped;
+    void this.journal.checkStopped(this.run.id, hasStopped);
   }
 
   private countFilings(beingRead = this.run.filing.beingRead) {

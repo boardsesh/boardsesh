@@ -105,7 +105,7 @@ export type ImportCheck = {
    * - `cooling`: the phone is too hot. It tries again by itself.
    * - `busy`: something else needs the phone, such as the camera or the player of the review, or Vision stopped.
    * - `paused`: the climber paused it in the list of tasks, and goes on there.
-   * - `low-power`: Low Power Mode is on. The run ends without the check, and it comes back once that is off.
+   * - `low-power`: Low Power Mode is on. The run ends without the check, and its videos are read once that is off.
    */
   hold: 'away' | 'cooling' | 'busy' | 'paused' | 'low-power' | null;
   /** By their ids in the library. Also those that were filed without a tap. Without those that the climber answered. */
@@ -205,7 +205,7 @@ export function copiesIn(videos: readonly RunVideo[]): ForcedCopies {
 export const needsAccess = ({ state, cause }: RunVideo) => state === 'left-out' && cause === 'access';
 
 /** Where a run stands once nothing works on it. */
-export function endOf({ videos, questions, match, filing }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
+export function endOf({ phase, videos, questions, match, filing }: ImportRun): Pick<ImportRun, 'phase' | 'waitingFor'> {
   if (match && !match.isLogbookKnown) {
     return { phase: 'waiting', waitingFor: 'logbook' };
   }
@@ -219,5 +219,7 @@ export function endOf({ videos, questions, match, filing }: ImportRun): Pick<Imp
     return { phase: 'failed', waitingFor: null };
   }
   const isShort = countOf(videos, 'landed', 'repeat') < videos.length;
-  return { phase: isShort || filing.needsLook ? 'needs-look' : 'ready', waitingFor: null };
+  // A run that was done stays done when a video that it filed is doubted later: `filing` and the video say so.
+  const needsLook = phase === 'ready' ? match?.needLook.size : filing.needsLook;
+  return { phase: isShort || needsLook ? 'needs-look' : 'ready', waitingFor: null };
 }

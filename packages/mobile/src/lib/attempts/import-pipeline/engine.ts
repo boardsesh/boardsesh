@@ -4,7 +4,7 @@ import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
-import { catchUp } from './auto-file';
+import { catchUp, readOwed } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
 import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
@@ -39,6 +39,11 @@ export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
   const needLook = createNeedLookWatch(ports);
   let live: RunRecord | null = null;
+  /**
+   * A run that was done when the app ended, while a check reads what it had filed unread. Nobody sees it: its row was
+   * over before the restart.
+   */
+  let behind: RunRecord | null = null;
   let isListening = false;
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
@@ -91,8 +96,16 @@ export function createImportPipeline(ports: PipelinePorts) {
     record.enter('stopped', { questions: [], waitingFor: null, check: null });
   }
 
+  const dropBehind = () => {
+    behind?.retire();
+    behind = null;
+  };
+
   /** Whatever it waited for can be here now. */
   const lookAgain = () => {
+    if (behind && !behind.archive.current()) {
+      dropBehind();
+    }
     if (!live) {
       return;
     }
@@ -141,13 +154,17 @@ export function createImportPipeline(ports: PipelinePorts) {
       live?.forgetTap();
     });
     ports.check?.subscribeLowPower(() => {
-      if (isResumeOwed && !live) {
-        void resume();
+      const record = live ?? behind;
+      if (!record?.check || record.now.check?.hold !== 'low-power') {
         return;
       }
-      const { check, phase } = live?.now ?? {};
-      if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
-        void carryOn(live, 'matching');
+      const { phase } = record.now;
+      const isElsewhere = isWorking(phase) || phase === 'stopped';
+      if (!isElsewhere && phase !== 'ready' && record.check.hasLeft()) {
+        void carryOn(record, 'matching');
+      } else if (!isElsewhere) {
+        record.check.powerIsBack();
+        void readOwed(record, ports);
       }
     });
   }
@@ -188,6 +205,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         ...endsOf(record),
         onTaken: () => {
           isResumeOwed = false;
+          dropBehind();
           before?.retire();
         },
       });
@@ -213,6 +231,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         putBack();
         throw failure;
       }
+      dropBehind();
       before?.retire();
       record.enter('failed');
       return 'started';
@@ -244,12 +263,8 @@ export function createImportPipeline(ports: PipelinePorts) {
       return 'nothing';
     }
     const isDone = stored.phase === 'ready';
-    if (isDone && !(ports.check && (await hasUnchecked(archive, stored.id)))) {
+    if (isDone && (behind || !ports.check || stored.hasStoppedCheck || !(await hasUnchecked(archive, stored.id)))) {
       return 'nothing';
-    }
-    if (isDone && (await ports.check?.isLowPower().catch(() => false))) {
-      isResumeOwed = true;
-      return 'later';
     }
     const access = await ports.access().catch(() => null);
     const filings = await readFilings(archive, stored.id);
@@ -261,6 +276,8 @@ export function createImportPipeline(ports: PipelinePorts) {
       isResumeOwed = !live?.now.picked;
       return 'busy';
     }
+    // Only one of them has the check.
+    dropBehind();
     const { reopen } = ports;
     const { videos, reload, held } = planResume(stored, reopen !== null && access === 'all');
     const from = { videos, canGiveAccess: access !== 'all', filings };
@@ -268,11 +285,12 @@ export function createImportPipeline(ports: PipelinePorts) {
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
     }
-    put(record);
     if (isDone) {
+      behind = record;
       void checkFiled(record, ports);
-      return 'resumed';
+      return 'nothing';
     }
+    put(record);
     const reopened = (places: readonly number[]) => async () => {
       const assetIds = places.flatMap((place) => videos[place].assetId ?? []);
       return reopen ? reopen(archive, assetIds) : null;

@@ -141,7 +141,8 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
   const actionsOf = (facts: ReturnType<typeof importRunFacts>, runId: string, isRetryable: boolean): RowActions => {
     const { state } = facts;
     const open = () => actions.open(facts);
-    // The pipeline has nothing to forget: a run that is over does not come back after a restart.
+    // The pipeline has nothing to forget: a run that is over has no row after a restart, and what it still reads of its
+    // videos moves it nowhere (`readOwed`). Only new work brings the row back.
     const clear = () => {
       clearedId = runId;
       row.drop();

@@ -18,6 +18,10 @@ export type EndingScanRun = {
   status: ScanRunStatus;
   /** Set aside with Pause in the list of tasks, so only a tap goes on with it. */
   isPaused?: boolean;
+  /** An import started it by itself (`send-check.ts`), and no tap went on with it. */
+  isOwn?: boolean;
+  /** Only videos are left that the import filed already. No row, card or message says anything about that. */
+  isQuiet?: boolean;
   checked: number;
   total: number;
   /** How many look like sends. */
