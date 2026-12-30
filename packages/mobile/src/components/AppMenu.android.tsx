@@ -1,8 +1,8 @@
 // AppMenu — Android implementation, a native Jetpack Compose DropdownMenu via
 // @expo/ui/jetpack-compose. Replaces the react-native-paper `Menu` (a JS M3
 // re-creation) with the real Compose dropdown — M3 ripple, elevation, open/close
-// motion for free. The anchor is a flat `Text` + caret trigger (the M3 app-bar
-// title-menu) or, in icon mode, an M3 IconButton (a 24dp more_vert in a 48dp
+// motion for free. The anchor is a flat `Text` + caret trigger
+// or, in icon mode, an M3 IconButton (a 24dp more_vert in a 48dp
 // target) for the overflow family and a bare glyph for the rest; the active row shows a leading ✓
 // (no SF Symbols on Android), destructive rows take the `m3.error` text colour,
 // disabled rows are `enabled={false}` and `dividerBefore` draws an M3
@@ -117,12 +117,11 @@ export function AppMenu(props: AppMenuProps) {
   const disabledColor = systemColors.tertiaryLabel as string;
 
   const showCaret = props.iconName == null && props.showCaret !== false;
-  const headline = props.iconName == null ? props.headline : undefined;
   const anchorIcon = props.iconName != null ? androidAnchorIcon(props.iconName) : null;
   // A text anchor over a ticked choice is a value picker (a settings row, the
   // board sheet's Keep lighting): TalkBack says "drop-down list" for it, as it
   // does for a Spinner. An action menu ("Review") stays a button.
-  const isValuePicker = props.iconName == null && headline == null && resolved.some((action) => action.showCheck);
+  const isValuePicker = props.iconName == null && resolved.some((action) => action.showCheck);
 
   const menuItems = (
     <DropdownMenu.Items>
@@ -205,47 +204,6 @@ export function AppMenu(props: AppMenuProps) {
           </IconButton>
         );
       }
-      if (headline != null) {
-        return (
-          // The M3 title-menu: titleLarge headline over a bodyMedium scope line,
-          // one click target. No start padding, so the headline lands on the same
-          // 56dp title inset as `MaterialAppBarTitle` on the other tabs.
-          <Column modifiers={[clickable(open), padding(0, spacing[2], spacing[2], spacing[2])]}>
-            <Text
-              style={{
-                typography: 'titleLarge',
-              }}
-              color={labelColor}
-              maxLines={1}
-              overflow="ellipsis"
-            >
-              {headline}
-            </Text>
-            <Row verticalAlignment="center">
-              <Text
-                style={{
-                  typography: 'bodyMedium',
-                }}
-                color={caretColor}
-                maxLines={1}
-                overflow="ellipsis"
-              >
-                {props.label}
-              </Text>
-              {showCaret ? (
-                <Text
-                  style={{
-                    typography: 'bodyMedium',
-                  }}
-                  color={caretColor}
-                >
-                  {` ${CARET}`}
-                </Text>
-              ) : null}
-            </Row>
-          </Column>
-        );
-      }
       return (
         <Row
           modifiers={[
@@ -299,9 +257,8 @@ export function AppMenu(props: AppMenuProps) {
       );
     };
     return (
-      // `matchContents` (content width AND height): the title-menu hugs its label so it
-      // sits leading in the app bar (the find-climbers action is held trailing by a flex
-      // spacer). `maxWidth` caps the RN Host (the anchor) only — the `DropdownMenu.Items`
+      // `matchContents` (content width AND height): the anchor hugs its label.
+      // `maxWidth` caps the RN Host (the anchor) only — the `DropdownMenu.Items`
       // popup is a separate Compose overlay that measures independently, so a very long
       // gym name isn't clipped in the open list (symmetric with the iOS Menu, which caps
       // the anchor, not the popup).
@@ -314,7 +271,7 @@ export function AppMenu(props: AppMenuProps) {
       <ComposeHost
         matchContents
         accessibilityRole={isValuePicker ? 'dropdownlist' : 'button'}
-        accessibilityLabel={accessibilityLabel ?? (headline ? `${headline}, ${props.label}` : props.label)}
+        accessibilityLabel={accessibilityLabel ?? props.label}
         accessibilityHint={accessibilityHint}
         style={[
           maxWidth != null

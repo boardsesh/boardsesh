@@ -85,7 +85,7 @@ vi.mock('../../../hooks/use-current-user-id', () => ({
 }));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => app.isOffline }));
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({
-  useFollowedLiveSessions: (_board: string | null, enabled: boolean) => {
+  useFollowedLiveSessions: (enabled: boolean) => {
     app.asksLive = enabled;
     return { data: app.sessions, ...app.liveFailures, isSuccess: app.sessions !== undefined };
   },

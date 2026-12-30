@@ -85,8 +85,6 @@ export const PROPOSALS_QUERY_KEY = ['proposals'] as const;
  */
 export const LIVE_SESSIONS_QUERY_KEY = ['liveSessions'] as const;
 export const FOLLOWED_LIVE_SESSIONS_QUERY_KEY = [...LIVE_SESSIONS_QUERY_KEY, 'followed'] as const;
-export const followedLiveSessionsQueryKey = (boardUuid: string | null) =>
-  [...FOLLOWED_LIVE_SESSIONS_QUERY_KEY, boardUuid] as const;
 export const boardLiveSessionsQueryKey = (boardId: number | null, boardUuid: string | null = null) =>
   [...LIVE_SESSIONS_QUERY_KEY, 'board', boardId, ...(boardUuid ? [boardUuid] : [])] as const;
 
@@ -167,13 +165,13 @@ export const recentBetaLinksQueryKey = (limit: number, boardType: string | null,
   [RECENT_BETA_LINKS_QUERY_KEY, limit, boardType, layoutId] as const;
 
 /**
- * Home's new-benchmarks shelf and its See all list, per account, board scope
- * (null is every board) and climbs a shelf. The viewer id is in the key, so one
- * account's shelf is never served to the next on a shared phone.
+ * Home's new-benchmarks shelf and its See all list, per account and climbs a
+ * shelf. The viewer id is in the key, so one account's shelf is never served to
+ * the next on a shared phone.
  */
 export const NEW_BENCHMARKS_FOR_ME_QUERY_KEY = 'newBenchmarksForMe';
-export const newBenchmarksForMeQueryKey = (viewerId: string, boardUuid: string | null, perBoard: number) =>
-  [NEW_BENCHMARKS_FOR_ME_QUERY_KEY, viewerId, boardUuid, perBoard] as const;
+export const newBenchmarksForMeQueryKey = (viewerId: string, perBoard: number) =>
+  [NEW_BENCHMARKS_FOR_ME_QUERY_KEY, viewerId, perBoard] as const;
 
 /** Whether the viewer is an admin (`useIsAdmin`). The queues of reports ask again when the server turns them away. */
 export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;

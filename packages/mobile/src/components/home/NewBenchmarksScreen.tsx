@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { EmptyState } from '../EmptyState';
@@ -47,10 +47,7 @@ export default function NewBenchmarksScreen() {
   const navigation = useNavigation();
   const { systemColors } = useTheme();
   const { scrollBottomPadding } = useBottomChromeMetrics();
-  const params = useLocalSearchParams<{ boardUuid?: string }>();
-  const boardUuid = typeof params.boardUuid === 'string' && params.boardUuid ? params.boardUuid : null;
   const { shelves, viewerId, status, fetchStatus, refetch } = useNewBenchmarkShelves(
-    boardUuid,
     true,
     NEW_BENCHMARKS_LIST_PER_BOARD,
   );

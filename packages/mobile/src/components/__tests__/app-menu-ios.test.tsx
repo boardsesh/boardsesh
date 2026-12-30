@@ -225,21 +225,6 @@ describe('AppMenu (iOS) dividers', () => {
     },
   );
 
-  it('draws a Material headline as flat title text over the scope, read as one name', () => {
-    const { container } = render(
-      createElement(AppMenu, { label: 'My crew', headline: 'Home', actions, onSelectIndex: vi.fn() }),
-    );
-    const stack = container.querySelector('[data-vstack]');
-    expect(Array.from(stack?.querySelectorAll('span') ?? []).map((text) => text.textContent)).toEqual([
-      'Home',
-      'My crew',
-    ]);
-    const kinds = modifiersOf(container).map((modifier) => modifier.kind);
-    expect(modifiersOf(container)).toContainEqual({ kind: 'buttonStyle', params: 'plain' });
-    expect(kinds).not.toContain('controlSize');
-    expect(modifiersOf(container)).toContainEqual({ kind: 'accessibilityLabel', params: 'Home, My crew' });
-  });
-
   it('draws a UIMenu separator above a row that opens a group, without taking an index', () => {
     const onSelectIndex = vi.fn();
     const { container, getByText } = render(

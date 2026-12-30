@@ -17,15 +17,10 @@ import { HomeSectionFrame } from './HomeSectionFrame';
 import { HomeSeeAllRow } from './HomeSeeAllRow';
 import { NewBenchmarkClimbRow, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
 import { buildNewBenchmarksShelf, NEW_BENCHMARKS_SHELF_ROWS } from './new-benchmarks-shelf';
-import { newBenchmarksListHref } from './new-benchmarks-route';
 import { useNewBenchmarkShelves } from './use-new-benchmark-shelves';
 
-type HomeNewBenchmarksSectionProps = {
-  /** Home's selected board in gym mode; null is every board the climber owns or follows (crew mode). */
-  boardUuid: string | null;
-  /** False until Home's scope has settled, so a cold start asks once. */
-  enabled: boolean;
-};
+/** Where See all goes: pushed in Home's stack, so the tab bar stays and Back lands on Home. */
+const NEW_BENCHMARKS_LIST_HREF = '/(tabs)/home/new-benchmarks';
 
 /**
  * "New Verified climbs" / "New benchmarks": climbs that became benchmarks in
@@ -41,13 +36,10 @@ type HomeNewBenchmarksSectionProps = {
  * Draws nothing while signed out, while loading, with no new climb, and once
  * seen: never an empty box.
  */
-export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
-  boardUuid,
-  enabled,
-}: HomeNewBenchmarksSectionProps) {
+export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection() {
   const { t } = useTranslation('feed');
   const router = useRouter();
-  const { shelves, viewerId } = useNewBenchmarkShelves(boardUuid, enabled, NEW_BENCHMARKS_SHELF_ROWS);
+  const { shelves, viewerId } = useNewBenchmarkShelves(true, NEW_BENCHMARKS_SHELF_ROWS);
   const seenVersion = useNewBenchmarksSeenVersion();
   const model = useMemo(
     () =>
@@ -63,8 +55,8 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
     hapticLight();
     track(SHARED_EVENTS.HomeSectionTapped, { section: 'newBenchmarks', target: 'all' });
     // The list marks the shelves it shows as seen once it has them on screen.
-    router.push(newBenchmarksListHref(boardUuid));
-  }, [boardUuid, router]);
+    router.push(NEW_BENCHMARKS_LIST_HREF);
+  }, [router]);
 
   const fitKeys = model?.fitKeys;
   const markSeen = useCallback(() => {

@@ -1,19 +1,15 @@
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 // Top chrome for the Home (feed) tab, routed by UI variant.
 //
-// Liquid Glass: the floating chrome shared with the other tabs — an always-on
-// progressive blur plus a row of glass islands (account avatar left, the
-// `FeedScopeTitle` title-menu pill centred, and a two-slot trailing island
-// holding notifications + find-climbers). The feed scrolls under the blur.
+// The bar has no title: the tab already names the screen. It keeps the account
+// avatar leading, and find-climbers and notifications trailing.
 //
-// Material: the shared `MaterialTopAppBar` — the account avatar, "Home" as the
-// title with the feed scope under it (the `FeedScopeTitle` title-menu), then the
-// notifications and find-climbers `MaterialAppBarAction`s. Home has no board/angle/light
-// controls and no create action, so the bar stays avatar · title · notifications ·
-// find-climbers.
+// Liquid Glass: the floating chrome shared with the other tabs — an always-on
+// progressive blur plus glass islands the feed scrolls under.
+//
+// Material: the shared `MaterialTopAppBar`, with a spacer where a title would sit.
 
 import { useCallback, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
@@ -21,10 +17,8 @@ import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { createVariantComponent } from '../../theme/variants';
-import { type AppMenuAction } from '../AppMenu';
 import { Icon } from '../Icon';
 import { ProgressiveBlur } from '../ProgressiveBlur';
-import { Text } from '../Text';
 import {
   GlassActionToolbar,
   GlassToolbarAction,
@@ -33,11 +27,9 @@ import {
   toolbarGlyphSize,
 } from '../chrome';
 import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
-import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
 import { iconMap } from '../icon-map';
-import { FeedScopeTitle } from './FeedScopeTitle';
 
 const ROW_GUTTER = spacing[4];
 // The floating avatar island's vertical band (matches the other tabs' chrome row):
@@ -49,23 +41,10 @@ export type HomeTopChromeViewProps = {
   avatar: ReactNode;
   notifications: ReactNode;
   nativeRailHeader?: ReactNode;
-  /**
-   * False when Home does not show the feed: there is nothing
-   * to scope, so `scopeTitle` ("Home") shows as a plain title and the actions
-   * are ignored. The header buttons stay either way.
-   */
-  showScopeMenu: boolean;
-  /** The active feed scope, shown as the title-menu. */
-  scopeTitle: string;
-  /** Scope menu rows, in render order. */
-  scopeActions: AppMenuAction[];
-  onSelectScopeIndex: (index: number) => void;
   /** Open the full-screen climber search (the find-climbers action). */
   onOpenSearch: () => void;
   /** VoiceOver label for the find-climbers action. */
   searchAccessibilityLabel: string;
-  /** VoiceOver hint for the scope title-menu. */
-  scopeAccessibilityHint?: string;
   /** Report the measured chrome height so the feed insets its top padding. */
   onHeightChange: (height: number) => void;
   /** @deprecated Ignored: the Material app bar no longer tints on scroll. */
@@ -81,13 +60,8 @@ function HomeTopChromeGlass({
   avatar,
   notifications,
   nativeRailHeader,
-  showScopeMenu,
-  scopeTitle,
-  scopeActions,
-  onSelectScopeIndex,
   onOpenSearch,
   searchAccessibilityLabel,
-  scopeAccessibilityHint,
   onHeightChange,
 }: HomeTopChromeViewProps) {
   const { systemColors } = useTheme();
@@ -107,6 +81,7 @@ function HomeTopChromeGlass({
   if (nativeHeader) {
     return (
       <NativeRootHeader
+        titleHidden
         onHeightChange={onHeightChange}
         leftActionsStandalone
         leftActions={<GlassActionToolbar actionCount={1}>{avatar}</GlassActionToolbar>}
@@ -130,8 +105,8 @@ function HomeTopChromeGlass({
     <>
       {/* Frost content scrolling under the chrome band, matching the other tabs. */}
       <ProgressiveBlur style={[styles.topBlur, { height: insets.top + TOP_ISLAND_BAND }]} />
-      {/* Floating header: the user-avatar island (left) and the scope menu (a glass
-          title-menu pill, centred) over the blur — matching the other tabs.
+      {/* Floating header: the user-avatar island (left) and the actions island
+          (right) over the blur — matching the other tabs.
           Deliberately box-none (unlike the opaque Material band below): the glass
           islands float over scrollable content, and the gaps between them must keep
           passing touches through. The islands themselves carry backgrounds, so
@@ -150,24 +125,9 @@ function HomeTopChromeGlass({
       >
         <View pointerEvents="box-none" style={styles.headerRow}>
           <GlassActionToolbar actionCount={1}>{avatar}</GlassActionToolbar>
-          <View pointerEvents="box-none" style={styles.headerCenter}>
-            {showScopeMenu ? (
-              <FeedScopeTitle
-                title={scopeTitle}
-                actions={scopeActions}
-                onSelectIndex={onSelectScopeIndex}
-                accessibilityHint={scopeAccessibilityHint}
-              />
-            ) : (
-              <Text variant="headline" numberOfLines={1} accessibilityRole="header">
-                {scopeTitle}
-              </Text>
-            )}
-          </View>
+          <View pointerEvents="none" style={styles.spacer} />
           {/* Trailing island, two slots wide (the island sizes itself from
-              actionCount): the notifications bell, then find-climbers. It now
-              outweighs the single avatar island on the left, so the centred scope
-              pill sits a slot's width (TOP_ACTION_SIZE) left of true centre.
+              actionCount): the notifications bell, then find-climbers.
               Find-climbers uses a person-add glyph (not a magnifier) so it doesn't
               read as a second "search" next to the Climbs tab's bottom-bar one. */}
           <GlassActionToolbar actionCount={2}>
@@ -185,39 +145,17 @@ function HomeTopChromeGlass({
 function HomeTopChromeMaterial({
   avatar,
   notifications,
-  showScopeMenu,
-  scopeTitle,
-  scopeActions,
-  onSelectScopeIndex,
   onOpenSearch,
   searchAccessibilityLabel,
-  scopeAccessibilityHint,
   onHeightChange,
 }: HomeTopChromeViewProps) {
-  const { t } = useTranslation('common');
   const { systemColors } = useTheme();
-  const homeTitle = t('mobile.nav.home');
 
   return (
     <MaterialTopAppBar onHeightChange={onHeightChange}>
       {avatar}
-      {showScopeMenu ? (
-        <>
-          <FeedScopeTitle
-            headline={homeTitle}
-            title={scopeTitle}
-            actions={scopeActions}
-            onSelectIndex={onSelectScopeIndex}
-            accessibilityHint={scopeAccessibilityHint}
-          />
-          {/* Flex spacer holds the actions to the trailing edge — the title-menu is a
-              native menu anchor that hugs its content, so it can't flex into the slot
-              the way `MaterialAppBarTitle` does. */}
-          <View style={styles.materialSpacer} />
-        </>
-      ) : (
-        <MaterialAppBarTitle title={homeTitle} />
-      )}
+      {/* Holds the actions to the trailing edge, where a title would push them. */}
+      <View style={styles.spacer} />
       {notifications}
       <MaterialAppBarAction
         icon={iconMap['person.badge.plus'].android}
@@ -253,16 +191,8 @@ const styles = StyleSheet.create({
     marginHorizontal: ROW_GUTTER,
     height: TOP_ACTION_SIZE,
   },
-  headerCenter: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing[2],
-  },
-  // Pushes the find-climbers action to the trailing edge (the scope title-menu can't
-  // flex, so the spacer takes the slack instead).
-  materialSpacer: {
+  // Takes the slack between the avatar and the trailing actions.
+  spacer: {
     flex: 1,
   },
 });

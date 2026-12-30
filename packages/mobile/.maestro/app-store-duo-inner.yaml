@@ -48,7 +48,7 @@ name: app-store screenshots (iPhone Duo, open)
     timeout: 60000
 - takeScreenshot: 00-board-view
 
-# Home — the global "Everyone" feed, the lit climb still in the left pane.
+# Home — the crew feed, the lit climb still in the left pane.
 - openLink: com.boardsesh.app://home
 - waitForAnimationToEnd
 - extendedWaitUntil:

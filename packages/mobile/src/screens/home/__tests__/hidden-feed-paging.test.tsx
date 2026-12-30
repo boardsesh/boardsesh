@@ -37,7 +37,6 @@ vi.mock('../../../lib/graphql/hooks/use-crew-feed', () => ({
   }),
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useSessionGroupedFeed: () => ({ data: undefined, hasNextPage: false }),
   useBulkVoteSummaries: () => ({ data: undefined }),
 }));
 vi.mock('../../../lib/graphql/query-keys', () => ({
@@ -47,7 +46,7 @@ vi.mock('../../../lib/graphql/query-keys', () => ({
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY: 'newBenchmarksForMe',
 }));
 vi.mock('../../../lib/graphql/hooks/use-home-board', () => ({
-  useHomeBoard: () => ({ board: null, isResolving: false, boards: [] }),
+  useHomeBoard: () => ({ board: null, isResolving: false }),
 }));
 vi.mock('../../../lib/home-sections', () => ({
   useHomeSectionLayout: () => ({ visible: { feed: true } }),
@@ -73,10 +72,6 @@ vi.mock('../../../hooks/use-offline-query-state', () => ({
   useOfflineQueryState: () => ({ isBlocked: false, reason: null }),
 }));
 vi.mock('../../../hooks/use-scroll-edge-backdrop', () => ({ useScrollEdgeBackdrop: () => ({}) }));
-vi.mock('../../../lib/gym-map/use-full-screen-gym-map', () => ({
-  useFullScreenGymMap: () => false,
-  useOpenGymFinder: () => vi.fn(),
-}));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
@@ -87,9 +82,6 @@ vi.mock('../../../components/home/HomeCustomizeSheet', () => ({ HomeCustomizeShe
 vi.mock('../../../components/home/HomeHeaderView', () => ({ HomeHeaderView: () => null }));
 vi.mock('../../../components/home/HomeSections', () => ({ HomeSections: () => null }));
 vi.mock('../../../components/home/HomeNotices', () => ({ HomeNotices: () => null }));
-vi.mock('../../../components/home/home-scope-menu', () => ({
-  buildHomeScopeMenu: () => ({ title: '', actions: [], onSelectIndex: () => {} }),
-}));
 vi.mock('../../../components/session-screen/InviteSheet', () => ({ InviteSheet: () => null }));
 vi.mock('../../../components/you/use-feed-thread', () => ({
   useFeedThread: () => ({ openThread: vi.fn(), threadSheet: null }),

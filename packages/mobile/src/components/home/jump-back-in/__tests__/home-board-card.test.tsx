@@ -98,8 +98,8 @@ vi.mock('../../../../lib/boards/use-activate-board', () => ({
 }));
 vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => phone.isOffline }));
 vi.mock('../../../../lib/graphql/hooks/use-live-sessions', () => ({
-  useFollowedLiveSessions: (boardUuid: string | null, enabled: boolean) => {
-    phone.asksLive(boardUuid, enabled);
+  useFollowedLiveSessions: (enabled: boolean) => {
+    phone.asksLive(enabled);
     return { data: phone.liveSessions };
   },
 }));
@@ -291,7 +291,7 @@ describe('climbers on this board', () => {
     ];
     render(createElement(HomeBoardCard));
     expect(line()?.textContent).toBe('mobile.home.boardCard.climbingHere:4');
-    expect(phone.asksLive.mock.calls.every(([board, enabled]) => board === null && enabled === false)).toBe(true);
+    expect(phone.asksLive.mock.calls.every(([enabled]) => enabled === false)).toBe(true);
     await tap('home-board-climbing-here');
     expect(taps.push.mock.calls).toEqual([
       [{ pathname: '/join/[sessionId]', params: { sessionId: 'big', source: 'home_rail' } }],

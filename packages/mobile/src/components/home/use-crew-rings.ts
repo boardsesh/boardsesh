@@ -66,7 +66,7 @@ export function useCrewRings(): CrewRings {
     followingCount === undefined ? hadRings || follows.isSuccess || follows.isError : followingCount > 0;
   const asks = viewerId !== undefined && followsSomebody;
 
-  const live = useFollowedLiveSessions(null, asks);
+  const live = useFollowedLiveSessions(asks);
   const { canWatch, isAsking } = useClimbVideoAccess();
   const asksVideos = asks && canWatch;
   const videos = useQuery({

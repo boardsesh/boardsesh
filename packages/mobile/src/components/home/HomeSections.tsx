@@ -21,10 +21,8 @@ type HomeSectionsProps = {
    * wait for that first visit, so launching on Climbs costs Home nothing.
    */
   cardsReady: boolean;
-  /** New benchmarks' scope: the selected board in gym mode, null in crew mode. */
-  liveBoardUuid: string | null;
-  /** False until Home's scope has settled, so a cold start fetches New benchmarks and Fresh beta once. */
-  liveEnabled: boolean;
+  /** False until the home board has resolved, so a cold start asks Fresh beta once. */
+  boardReady: boolean;
   /** Fresh beta's board: the home board, the one on Jump back in's card. Null is every board. */
   betaBoard: Pick<UserBoard, 'boardType' | 'layoutId' | 'angle'> | null;
 };
@@ -38,8 +36,7 @@ type HomeSectionsProps = {
 export const HomeSections = memo(function HomeSections({
   sectionIds,
   cardsReady,
-  liveBoardUuid,
-  liveEnabled,
+  boardReady,
   betaBoard,
 }: HomeSectionsProps) {
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
@@ -48,7 +45,7 @@ export const HomeSections = memo(function HomeSections({
     boardType: betaBoard?.boardType ?? null,
     layoutId: betaBoard?.layoutId ?? null,
     angle: betaBoard?.angle,
-    enabled: liveEnabled,
+    enabled: boardReady,
   };
   const sections = sectionIds.map((sectionId) => {
     switch (sectionId) {
@@ -71,9 +68,7 @@ export const HomeSections = memo(function HomeSections({
       case 'climbLater':
         return cardsReady ? <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} /> : null;
       case 'newBenchmarks':
-        return cardsReady ? (
-          <HomeNewBenchmarksSection key={sectionId} boardUuid={liveBoardUuid} enabled={liveEnabled} />
-        ) : null;
+        return cardsReady ? <HomeNewBenchmarksSection key={sectionId} /> : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
       case 'rings':

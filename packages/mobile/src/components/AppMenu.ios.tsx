@@ -10,8 +10,7 @@
 // UIMenu separator) above its row. SF Symbols come straight from `action.systemIcon`.
 //
 // The menu popup is always a native UIMenu, so this file is OS-split (iOS), not
-// variant-routed — a user who forces the Material variant on iOS still gets it,
-// and a `headline` anchor (Material's title-menu) draws as flat title text.
+// variant-routed — a user who forces the Material variant on iOS still gets it.
 
 import { Host } from '@expo/ui';
 import {
@@ -75,8 +74,6 @@ export function AppMenu(props: AppMenuProps) {
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
   const paletteCount = useMemo(() => paletteRowCount(actions), [actions]);
   const iconName = props.iconName;
-  const headline = props.iconName == null ? props.headline : undefined;
-  const resolvedLabel = accessibilityLabel ?? (headline ? `${headline}, ${props.label}` : undefined);
   const textAppearance = props.textAppearance ?? 'capsule';
   const isPlainText = textAppearance !== 'capsule';
   const plainIcon = props.iconName != null && props.iconAppearance === 'plain';
@@ -131,10 +128,9 @@ export function AppMenu(props: AppMenuProps) {
         ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
       ];
     } else {
-      if (headline != null || isPlainText) {
+      if (isPlainText) {
         return [
-          // The Material title-menu (a user who forces Material on iOS): flat
-          // text in the app bar, no glass capsule around the title. A quiet text anchor has none either.
+          // A quiet text anchor has no glass capsule.
           buttonStyle('plain'),
           ...(maxWidth != null
             ? [
@@ -144,7 +140,7 @@ export function AppMenu(props: AppMenuProps) {
                 }),
               ]
             : []),
-          ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
+          ...(accessibilityLabel ? [a11yLabel(accessibilityLabel)] : []),
           ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
         ];
       } else {
@@ -161,12 +157,12 @@ export function AppMenu(props: AppMenuProps) {
                 }),
               ]
             : []),
-          ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
+          ...(accessibilityLabel ? [a11yLabel(accessibilityLabel)] : []),
           ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
         ];
       }
     }
-  }, [iconName, headline, isPlainText, anchorSize, plainIcon, fillColor, maxWidth, resolvedLabel, accessibilityHint]);
+  }, [iconName, isPlainText, anchorSize, plainIcon, fillColor, maxWidth, accessibilityLabel, accessibilityHint]);
   const menuModifiers = useMemo(
     () => (keepsOrder ? [...anchorModifiers, menuOrder('fixed')] : anchorModifiers),
     [anchorModifiers, keepsOrder],
@@ -304,41 +300,6 @@ export function AppMenu(props: AppMenuProps) {
           color={props.iconColor ?? systemColors.label}
           modifiers={glyphModifiers}
         />
-      );
-    }
-    if (headline != null) {
-      return (
-        <VStack spacing={0} alignment="leading">
-          <Text
-            modifiers={[
-              font({
-                textStyle: 'title2',
-              }),
-              lineLimit(1),
-              truncationMode('tail'),
-              foregroundStyle(systemColors.label),
-            ]}
-          >
-            {headline}
-          </Text>
-          <HStack spacing={spacing[1]} alignment="center">
-            <Text
-              modifiers={[
-                font({
-                  textStyle: 'subheadline',
-                }),
-                lineLimit(1),
-                truncationMode('tail'),
-                foregroundStyle(systemColors.secondaryLabel),
-              ]}
-            >
-              {props.label}
-            </Text>
-            {props.showCaret !== false ? (
-              <Image systemName="chevron.down" size={11} color={systemColors.secondaryLabel} />
-            ) : null}
-          </HStack>
-        </VStack>
       );
     }
     return (
