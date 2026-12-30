@@ -274,9 +274,7 @@ name: help screenshots
 # means one record pass can top up every other screen. Put new plain shots
 # ABOVE it, not below.
 
-# Home — the global "Everyone" feed with the live-sessions rail. The home screen
-# defaults to that feed in screenshot mode (see home/index.tsx) for a livelier
-# shot than the test user's own crew.
+# Home — the crew feed with the live-sessions rail.
 #
 # The live rail settles INDEPENDENTLY of the session feed, so `waitForAnimationToEnd`
 # alone can snap while the rail is still a skeleton. Wait the skeleton out, then

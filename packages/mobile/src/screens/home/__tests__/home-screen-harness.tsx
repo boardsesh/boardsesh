@@ -8,14 +8,12 @@ import type { SettingsChange } from '../../../settings/hooks';
 // Home's sections, mounted by the real layout: a card that never mounts never ran its hooks or asked for anything.
 const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
-  sessionFeedEnabled: [] as boolean[],
   railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
   gateProps: [] as unknown[],
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
-  newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
-  chrome: [] as Array<{ showScopeMenu: boolean; scopeTitle: string; scopeActions: unknown[] }>,
+  newBenchmarksMounts: 0,
+  chromeRenders: 0,
   customizeSheet: [] as boolean[],
-  selectScopeIndex: null as ((index: number) => void) | null,
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
@@ -23,7 +21,6 @@ const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
 const homeBoardState = vi.hoisted(() => ({
   board: null as object | null,
   isResolving: false,
-  boards: [] as unknown[],
 }));
 const refresh = vi.hoisted(() => ({
   onRefresh: null as (() => void) | null,
@@ -131,21 +128,10 @@ vi.mock('../../../components/home/FreshBetaGate', () => ({
 vi.mock('../../../components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
 vi.mock('../../../components/you/use-feed-thread', () => ({ useFeedThread: () => ({ openThread: vi.fn() }) }));
-vi.mock('../../../components/feed/FeedScopeTitle', () => ({ FeedScopeTitle: () => null }));
 vi.mock('../../../components/feed/HomeTopChrome', () => ({
   TOP_ISLAND_BAND: 56,
-  HomeTopChrome: (props: {
-    showScopeMenu: boolean;
-    scopeTitle: string;
-    scopeActions: unknown[];
-    onSelectScopeIndex: (index: number) => void;
-  }) => {
-    recorded.selectScopeIndex = props.onSelectScopeIndex;
-    recorded.chrome.push({
-      showScopeMenu: props.showScopeMenu,
-      scopeTitle: props.scopeTitle,
-      scopeActions: props.scopeActions,
-    });
+  HomeTopChrome: () => {
+    recorded.chromeRenders += 1;
     return null;
   },
 }));
@@ -173,8 +159,8 @@ vi.mock('../../../components/home/HomeClimbLaterSection', () => ({
   HomeClimbLaterSection: () => createElement('div', { 'data-testid': 'section-climbLater' }),
 }));
 vi.mock('../../../components/home/HomeNewBenchmarksSection', () => ({
-  HomeNewBenchmarksSection: (props: { boardUuid: string | null; enabled: boolean }) => {
-    recorded.newBenchmarksProps.push(props);
+  HomeNewBenchmarksSection: () => {
+    recorded.newBenchmarksMounts += 1;
     return createElement('div', { 'data-testid': 'section-newBenchmarks' });
   },
 }));
@@ -213,10 +199,6 @@ vi.mock('../../../lib/graphql/hooks/use-crew-feed', () => ({
   },
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useSessionGroupedFeed: (_input: unknown, enabled: boolean) => {
-    recorded.sessionFeedEnabled.push(enabled);
-    return feedQuery();
-  },
   useBulkVoteSummaries: () => ({ data: undefined, refetch: vi.fn() }),
 }));
 vi.mock('../../../lib/graphql/query-keys', () => ({
@@ -270,10 +252,6 @@ function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visibl
   });
 }
 
-function lastChrome() {
-  return recorded.chrome.at(-1);
-}
-
 beforeEach(() => {
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
@@ -281,14 +259,12 @@ beforeEach(() => {
   homeBoardState.board = null;
   homeBoardState.isResolving = false;
   recorded.crewFeedEnabled = [];
-  recorded.sessionFeedEnabled = [];
   recorded.railProps = [];
   recorded.gateProps = [];
   recorded.betaProps = [];
-  recorded.newBenchmarksProps = [];
-  recorded.chrome = [];
+  recorded.newBenchmarksMounts = 0;
+  recorded.chromeRenders = 0;
   recorded.customizeSheet = [];
-  recorded.selectScopeIndex = null;
   recorded.crewFeedItems = [];
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
@@ -299,4 +275,4 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-export { focus, homeBoardState, lastChrome, recorded, refresh, sectionOrder, showWithoutRequests };
+export { focus, homeBoardState, recorded, refresh, sectionOrder, showWithoutRequests };

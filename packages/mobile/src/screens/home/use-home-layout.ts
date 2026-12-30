@@ -11,9 +11,6 @@ export function useHomeLayout() {
   const sectionLayout = useHomeSectionLayout();
   const feedVisible = sectionLayout.visible.feed;
   const climbingNowVisible = sectionLayout.visible.climbingNow;
-  // The scope menu picks whose sessions the feed and Climbing now show; without
-  // either there is nothing for it to scope.
-  const scopeVisible = feedVisible || climbingNowVisible;
   const topSectionIds = useMemo(() => visibleTopHomeSections(sectionLayout), [sectionLayout]);
   const homeEmpty = topSectionIds.length === 0 && !feedVisible;
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -25,7 +22,6 @@ export function useHomeLayout() {
     sectionLayout,
     feedVisible,
     climbingNowVisible,
-    scopeVisible,
     topSectionIds,
     homeEmpty,
     customizeOpen,

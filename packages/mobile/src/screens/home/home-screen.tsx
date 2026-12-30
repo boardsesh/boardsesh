@@ -1,6 +1,6 @@
 import type { CrewFeedItem } from '@boardsesh/shared-schema';
 import { type FlashListRef } from '@shopify/flash-list';
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { HomeCustomizeSheet } from '../../components/home/HomeCustomizeSheet';
 import { HomeView } from '../../components/home/HomeView';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -12,9 +12,9 @@ import { homeEmptyStartupOutcome } from '../../lib/profiling/startup-collector';
 import { STARTUP_PROFILING_ENABLED } from '../../lib/profiling/startup-profile';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
 import { useAuth } from '../../providers/auth-provider';
+import { useHomeBetaBoard } from './use-home-beta-board';
 import { useHomeFeed } from './use-home-feed';
 import { useHomeFeedCards } from './use-home-feed-cards';
-import { useHomeFeedScope } from './use-home-feed-scope';
 import { useHomeHeader } from './use-home-header';
 import { useHomeInvite } from './use-home-invite';
 import { useHomeLayout } from './use-home-layout';
@@ -34,17 +34,10 @@ export function HomeScreen() {
 
   const layout = useHomeLayout();
   const { sectionLayout, feedVisible, climbingNowVisible, homeEmpty } = layout;
-  const scope = useHomeFeedScope();
-  const { mode, selectedBoard, scopeReady } = scope;
+  const board = useHomeBetaBoard();
+  const { hasBeenFocused } = board;
   const { feed, feedItems, sessionIdPages, feedOffline, requiresManualPage, loadNextPage, handleEndReached } =
-    useHomeFeed({
-      mode,
-      feedInput: scope.feedInput,
-      selectedBoardUuid: selectedBoard?.uuid ?? null,
-      feedVisible,
-      isAuthenticated,
-      scopeReady,
-    });
+    useHomeFeed({ feedVisible, isAuthenticated, hasBeenFocused });
   const { renderItem, listExtraData, threadSheet, sessionVoteSummaries, tickVoteSummaries } = useHomeFeedCards({
     feedItems,
     sessionIdPages,
@@ -60,11 +53,13 @@ export function HomeScreen() {
     tickVoteSummaries,
   });
   const { handleOpenInvite, inviteSheet } = useHomeInvite();
+  const handleFindClimbers = useCallback(() => router.push('/users/search'), [router]);
   const { header, chrome, chromeHeight } = useHomeHeader({
     nativeRootHeader,
     layout,
-    scope,
+    board,
     onInvite: handleOpenInvite,
+    onFindClimbers: handleFindClimbers,
     scrollEdgeBackdrop: scrollEdge.backdrop,
   });
 
@@ -79,7 +74,7 @@ export function HomeScreen() {
       authenticated: isAuthenticated,
       blockedReason: feedOffline.isBlocked ? feedOffline.reason : null,
       loading: feed.isLoading,
-      scopeReady,
+      feedReady: hasBeenFocused,
       error: feed.isError,
     });
   };
@@ -98,7 +93,7 @@ export function HomeScreen() {
       handleEndReached={handleEndReached}
       handleRefresh={handleRefresh}
       handleOpenCustomize={layout.handleOpenCustomize}
-      handleBrowseEveryone={scope.handleBrowseEveryone}
+      onFindClimbers={handleFindClimbers}
       loadNextPage={loadNextPage}
       onSignIn={() => router.push('/auth/login')}
       header={header}
@@ -115,10 +110,8 @@ export function HomeScreen() {
       feedVisible={feedVisible}
       homeEmpty={homeEmpty}
       sectionsRefreshing={sectionsRefreshing}
-      scopeReady={scopeReady}
+      feedReady={hasBeenFocused}
       requiresManualPage={requiresManualPage}
-      mode={mode}
-      selectedBoard={selectedBoard}
       feedOffline={feedOffline}
       feed={feed}
       emptyMarker={STARTUP_PROFILING_ENABLED ? <HomeStartupCommit outcome={resolveOutcome()} /> : undefined}

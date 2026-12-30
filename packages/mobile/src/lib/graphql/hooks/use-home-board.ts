@@ -7,27 +7,19 @@ import { useMyBoards, useProfile } from './index';
 import { useUserTickCountsByBoard } from './use-you-data';
 
 export type HomeBoardResult = {
-  /** The board the home feed scopes to by default, or `null` when none can be
+  /** The board Home shows things for, or `null` when none can be
    *  inferred (no active board, no ticks, and not exactly one owned board). */
   board: UserBoard | null;
-  /** Every board the user owns. Shares the `useMyBoards` cache the inference
-   *  already reads, so consumers don't subscribe to that query a second time. */
-  boards: UserBoard[];
   /** True while the inputs the inference depends on are still loading. */
   isResolving: boolean;
 };
-
-// Referentially stable empty list so the returned `boards` keeps the same
-// reference across renders while `useMyBoards` has no data — a fresh `[]` would
-// bust consumers memoising on it.
-const EMPTY_BOARDS: UserBoard[] = [];
 
 function boardActivity(board: UserBoard): number {
   return board.uniqueClimbers || board.totalAscents || 0;
 }
 
 /**
- * Infer the user's "home board" — the wall the home feed scopes to by default.
+ * Infer the user's "home board" — the wall Home shows things for.
  *
  * Resolution priority:
  *   1. The explicit active board (the strongest signal: the user already picked
@@ -37,11 +29,11 @@ function boardActivity(board: UserBoard): number {
  *      custom config). Tick history is keyed by board *type* only, so this maps
  *      type → owned board.
  *   3. The single owned board, when there's exactly one.
- *   4. Otherwise `null` (the caller falls back to the crew feed).
+ *   4. Otherwise `null` (the caller shows every board).
  *
  * Read-only: it never writes the active board. The active board stays the user's
  * explicit choice (it also drives BLE and the climb list); the home board is a
- * feed-scoping concept layered on top.
+ * Home concept layered on top.
  */
 export function useHomeBoard(): HomeBoardResult {
   const { isAuthenticated } = useAuth();
@@ -106,8 +98,8 @@ export function useHomeBoard(): HomeBoardResult {
   // When `needsTicks`, the tick query is gated on `profile?.id`, so it stays
   // `isLoading: false` until the profile lands. Fold `profileLoading` into that
   // branch so a one-shot caller can't settle `isResolving` to false and lock in
-  // the crew fallback before the tick-based inference has had its inputs.
+  // the no-board fallback before the tick-based inference has had its inputs.
   const isResolving =
     activeBoardLoading || (!activeBoard && (boardsLoading || (needsTicks && (profileLoading || ticksLoading))));
-  return { board, boards: boards ?? EMPTY_BOARDS, isResolving };
+  return { board, isResolving };
 }

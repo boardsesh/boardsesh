@@ -1,7 +1,7 @@
 import { PressableSurface } from '../PressableSurface';
 // Home's "Climbing now" rail. Self-subscribing on purpose: Home's list header
 // is a `useMemo` whose deps must not include this query's data, or every poll
-// would rebuild the FlashList header. The screen passes the scope and a stable
+// would rebuild the FlashList header. The screen passes a stable
 // invite callback; everything that changes on a poll stays in here.
 
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -67,9 +67,7 @@ function RailSeparator() {
 }
 
 type LiveSessionsRailProps = {
-  /** The Home-selected board, in gym mode only; null in crew mode. */
-  boardUuid: string | null;
-  /** False until Home's scope has settled, so a cold start fetches once. */
+  /** False until Home is first focused. */
   enabled: boolean;
   /** Opens the invite sheet for the viewer's own solo session. */
   onInvite: (sessionId: string) => void;
@@ -78,7 +76,6 @@ type LiveSessionsRailProps = {
 };
 
 export const LiveSessionsRail = memo(function LiveSessionsRail({
-  boardUuid,
   enabled,
   onInvite,
   showStartPrompt = true,
@@ -94,7 +91,7 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
 
   const { expanded, toggle, loaded } = useLiveSessionsCollapse();
   // A folded rail costs no request; the header still renders, so it can unfold.
-  const query = useFollowedLiveSessions(boardUuid, enabled && loaded && expanded);
+  const query = useFollowedLiveSessions(enabled && loaded && expanded);
   const offline = useOfflineQueryState(query);
   const cards = query.data ?? EMPTY_CARDS;
   const { refetch } = query;

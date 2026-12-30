@@ -17,7 +17,7 @@ import {
 } from '@boardsesh/graphql/operations/live-sessions';
 import type { LiveSession } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
-import { boardLiveSessionsQueryKey, followedLiveSessionsQueryKey } from '../query-keys';
+import { boardLiveSessionsQueryKey, FOLLOWED_LIVE_SESSIONS_QUERY_KEY } from '../query-keys';
 import { useIsOffline } from '../../../hooks/use-is-offline';
 import {
   orderLiveCards,
@@ -53,11 +53,8 @@ function useStableCardSelect() {
   }, []);
 }
 
-/**
- * Sessions from people and boards the viewer follows. `boardUuid` adds the
- * Home-selected board (gym mode only; crew mode passes null). Requires auth.
- */
-export function useFollowedLiveSessions(boardUuid: string | null, enabled: boolean) {
+/** Sessions from people and boards the viewer follows. Requires auth. */
+export function useFollowedLiveSessions(enabled: boolean) {
   const isFocused = useIsFocused();
   const isOffline = useIsOffline();
   const selectCards = useStableCardSelect();
@@ -67,10 +64,11 @@ export function useFollowedLiveSessions(boardUuid: string | null, enabled: boole
   );
 
   return useQuery({
-    queryKey: followedLiveSessionsQueryKey(boardUuid),
+    queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
     queryFn: () =>
       getHttpClient().request<FollowedLiveSessionsResponse, FollowedLiveSessionsVariables>(FOLLOWED_LIVE_SESSIONS, {
-        boardUuid,
+        // Always null: recorded screenshot fixtures are keyed on these variables.
+        boardUuid: null,
         limit: FOLLOWED_LIVE_SESSIONS_LIMIT,
       }),
     select,

@@ -234,8 +234,8 @@ answers the Home shelf. Anonymous callers get `[]`.
   open (`myBoardsMembershipCondition`, the `myBoards` rule), not deleted, never
   a spray wall. With `boardUuid`, only that board, and only if it is one of
   those. Most recently used first. A board the climber neither owns nor
-  follows, such as a gym wall Home is showing in gym mode before they follow
-  it, returns `[]`, and the shelf hides. So does a followed board whose owner
+  follows returns `[]`. The app asks with no board (`boardUuid: null`), so
+  Home's shelf covers every board above. So does a followed board whose owner
   removed them or made it Only me: the follow row stays, the access does not.
 - **One shelf per fit.** `fitKey` in `@boardsesh/new-benchmarks`: boards with
   the same type, layout, size, hold sets (any order) and angle mode share one

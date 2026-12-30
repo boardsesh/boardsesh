@@ -13,16 +13,6 @@
       "searchAction": "Trova climber",
       "emptyTitle": "Ancora nessuna session",
       "emptyBody": "Segui i climber per riempire questo spazio con session e ripetizioni del giorno.",
-      "sessionsTitle": "Session recenti",
-      "boardEmptyTitle": "Tutto tranquillo su {{board}} per ora",
-      "boardEmptyBody": "Registra tu la prima session, o guarda cosa stanno scalando gli altri.",
-      "boardEmptyCta": "Sfoglia tutti",
-      "scope": {
-        "myCrew": "La mia crew",
-        "everyone": "Tutti",
-        "findGym": "Trova una palestra vicino a te",
-        "hint": "Scegli di chi vedere i blocchi"
-      },
       "sections": {
         "week": {
           "title": "Questa settimana",

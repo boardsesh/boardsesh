@@ -20,11 +20,9 @@ type HomeSectionsProps = {
    * wait for that first visit, so launching on Climbs costs Home nothing.
    */
   cardsReady: boolean;
-  /** Climbing now's and New benchmarks' scope: the selected board in gym mode, null in crew mode. */
-  liveBoardUuid: string | null;
-  /** False until Home's scope has settled, so a cold start fetches Climbing now and Fresh beta once. */
-  liveEnabled: boolean;
-  /** Fresh beta's board: Home's selected board, in either mode. Null is every board. */
+  /** False until the home board has resolved, so a cold start asks Fresh beta once. */
+  boardReady: boolean;
+  /** Fresh beta's board: the home board. Null is every board. */
   betaBoard: Pick<UserBoard, 'boardType' | 'layoutId' | 'angle'> | null;
   onInvite: (sessionId: string) => void;
 };
@@ -38,8 +36,7 @@ type HomeSectionsProps = {
 export const HomeSections = memo(function HomeSections({
   sectionIds,
   cardsReady,
-  liveBoardUuid,
-  liveEnabled,
+  boardReady,
   betaBoard,
   onInvite,
 }: HomeSectionsProps) {
@@ -51,7 +48,7 @@ export const HomeSections = memo(function HomeSections({
     boardType: betaBoard?.boardType ?? null,
     layoutId: betaBoard?.layoutId ?? null,
     angle: betaBoard?.angle,
-    enabled: liveEnabled,
+    enabled: boardReady,
   };
   const sections = sectionIds.map((sectionId) => {
     switch (sectionId) {
@@ -66,18 +63,15 @@ export const HomeSections = memo(function HomeSections({
       case 'climbLater':
         return cardsReady ? <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} /> : null;
       case 'newBenchmarks':
-        return cardsReady ? (
-          <HomeNewBenchmarksSection key={sectionId} boardUuid={liveBoardUuid} enabled={liveEnabled} />
-        ) : null;
+        return cardsReady ? <HomeNewBenchmarksSection key={sectionId} /> : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
-      // The rail mounts as it always has and holds its own reads on `liveEnabled`.
+      // The rail mounts as it always has and holds its own reads until Home is focused.
       case 'climbingNow':
         return (
           <LiveSessionsRail
             key={sectionId}
-            boardUuid={liveBoardUuid}
-            enabled={liveEnabled}
+            enabled={cardsReady}
             onInvite={onInvite}
             showStartPrompt={!sessionCardShows}
           />

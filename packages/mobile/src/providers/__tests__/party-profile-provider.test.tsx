@@ -63,7 +63,7 @@ vi.mock('../../lib/graphql/hooks', () => ({ useProfile: useProfileMock }));
 // integrations — both pull in real GraphQL hooks / AsyncStorage transitively.
 // Stub them the same way as useProfile so this suite stays isolated.
 const { useHomeBoardMock, useIntegrationStatusesMock } = vi.hoisted(() => ({
-  useHomeBoardMock: vi.fn(() => ({ board: null, boards: [], isResolving: false })),
+  useHomeBoardMock: vi.fn(() => ({ board: null, isResolving: false })),
   useIntegrationStatusesMock: vi.fn<() => { data: unknown }>(() => ({ data: undefined })),
 }));
 vi.mock('../../lib/graphql/hooks/use-home-board', () => ({ useHomeBoard: useHomeBoardMock }));
@@ -166,7 +166,7 @@ describe('PartyProfileProvider', () => {
     const secureStore = (await import('expo-secure-store')) as unknown as { __reset: () => void };
     secureStore.__reset();
     useProfileMock.mockReturnValue({ data: undefined });
-    useHomeBoardMock.mockReturnValue({ board: null, boards: [], isResolving: false });
+    useHomeBoardMock.mockReturnValue({ board: null, isResolving: false });
     useIntegrationStatusesMock.mockReturnValue({ data: undefined });
     setPersonPropertiesMock.mockClear();
     identityCalls.length = 0;
@@ -258,7 +258,6 @@ describe('PartyProfileProvider', () => {
     });
     useHomeBoardMock.mockReturnValue({
       board: { boardType: 'kilter' } as never,
-      boards: [],
       isResolving: false,
     });
     useIntegrationStatusesMock.mockReturnValue({ data: [{ provider: 'STRAVA', connected: true }] });
@@ -293,7 +292,6 @@ describe('PartyProfileProvider', () => {
     });
     useHomeBoardMock.mockReturnValue({
       board: { boardType: 'kilter' } as never,
-      boards: [],
       isResolving: false,
     });
     // Integrations haven't loaded yet on the first render.

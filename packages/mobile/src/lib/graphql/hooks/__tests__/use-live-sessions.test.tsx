@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { LiveSession } from '@boardsesh/shared-schema';
 import { BOARD_LIVE_SESSIONS, FOLLOWED_LIVE_SESSIONS } from '@boardsesh/graphql/operations/live-sessions';
-import { boardLiveSessionsQueryKey, followedLiveSessionsQueryKey } from '../../query-keys';
+import { boardLiveSessionsQueryKey, FOLLOWED_LIVE_SESSIONS_QUERY_KEY } from '../../query-keys';
 
 const requestMock = vi.hoisted(() => vi.fn());
 const nav = vi.hoisted(() => ({ focused: true, offline: false }));
@@ -71,14 +71,14 @@ describe('liveSessionsRefetchInterval', () => {
 });
 
 describe('useFollowedLiveSessions', () => {
-  it('sends the board scope and a limit, and maps rows to card models', async () => {
+  it('asks with no board and a limit, and maps rows to card models', async () => {
     requestMock.mockResolvedValue({ followedLiveSessions: [session('a')] });
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useFollowedLiveSessions('board-uuid', true), { wrapper });
+    const { result } = renderHook(() => useFollowedLiveSessions(true), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(requestMock).toHaveBeenCalledWith(FOLLOWED_LIVE_SESSIONS, {
-      boardUuid: 'board-uuid',
+      boardUuid: null,
       limit: FOLLOWED_LIVE_SESSIONS_LIMIT,
     });
     expect(result.current.data?.map((card) => card.sessionId)).toEqual(['a']);
@@ -90,14 +90,14 @@ describe('useFollowedLiveSessions', () => {
     const { queryClient, wrapper } = makeWrapper();
     // Cards cached from an earlier visit, older than the stale time.
     queryClient.setQueryData(
-      followedLiveSessionsQueryKey(null),
+      FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
       { followedLiveSessions: [session('ended')] },
       {
         updatedAt: Date.now() - 5 * 60_000,
       },
     );
     requestMock.mockResolvedValue({ followedLiveSessions: [] });
-    const { result, rerender } = renderHook(() => useFollowedLiveSessions(null, true), { wrapper });
+    const { result, rerender } = renderHook(() => useFollowedLiveSessions(true), { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(requestMock).not.toHaveBeenCalled();
     // The cached cards stay readable while blurred.
@@ -112,7 +112,7 @@ describe('useFollowedLiveSessions', () => {
 
   it('fires no request while disabled', async () => {
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useFollowedLiveSessions(null, false), { wrapper });
+    const { result } = renderHook(() => useFollowedLiveSessions(false), { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(requestMock).not.toHaveBeenCalled();
     expect(result.current.fetchStatus).toBe('idle');
@@ -121,25 +121,25 @@ describe('useFollowedLiveSessions', () => {
   it('keeps card order stable when the backend re-sorts', async () => {
     requestMock.mockResolvedValueOnce({ followedLiveSessions: [session('a'), session('b')] });
     const { queryClient, wrapper } = makeWrapper();
-    const { result } = renderHook(() => useFollowedLiveSessions(null, true), { wrapper });
+    const { result } = renderHook(() => useFollowedLiveSessions(true), { wrapper });
     await waitFor(() => expect(result.current.data?.map((card) => card.sessionId)).toEqual(['a', 'b']));
 
     requestMock.mockResolvedValueOnce({ followedLiveSessions: [session('c'), session('b'), session('a')] });
-    await queryClient.invalidateQueries({ queryKey: followedLiveSessionsQueryKey(null) });
+    await queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY });
     await waitFor(() => expect(result.current.data?.map((card) => card.sessionId)).toEqual(['a', 'b', 'c']));
   });
 
   it('hands back the same card object when a poll changes only lastActivity', async () => {
     requestMock.mockResolvedValueOnce({ followedLiveSessions: [session('a')] });
     const { queryClient, wrapper } = makeWrapper();
-    const { result } = renderHook(() => useFollowedLiveSessions(null, true), { wrapper });
+    const { result } = renderHook(() => useFollowedLiveSessions(true), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const firstCard = result.current.data?.[0];
 
     requestMock.mockResolvedValueOnce({
       followedLiveSessions: [session('a', { lastActivity: '2026-09-16T10:31:00.000Z' })],
     });
-    await queryClient.invalidateQueries({ queryKey: followedLiveSessionsQueryKey(null) });
+    await queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY });
     await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.isFetching).toBe(false));
     expect(result.current.data?.[0]).toBe(firstCard);

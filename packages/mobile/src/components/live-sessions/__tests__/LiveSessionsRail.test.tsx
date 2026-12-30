@@ -39,7 +39,7 @@ const state = vi.hoisted(() => ({
   queueSessionId: null as string | null,
   followingCount: 5 as number | undefined,
   followCountFetching: false,
-  hookArgs: [] as Array<[string | null, boolean]>,
+  hookArgs: [] as boolean[],
 }));
 const spies = vi.hoisted(() => ({
   track: vi.fn(),
@@ -103,8 +103,8 @@ vi.mock('../../../lib/live-sessions-collapse', () => ({
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({
-  useFollowedLiveSessions: (boardUuid: string | null, enabled: boolean) => {
-    state.hookArgs.push([boardUuid, enabled]);
+  useFollowedLiveSessions: (enabled: boolean) => {
+    state.hookArgs.push(enabled);
     return state.query;
   },
 }));
@@ -189,8 +189,8 @@ function success(cards: LiveCardModel[]): FakeQuery {
   return { status: 'success', fetchStatus: 'idle', isSuccess: true, data: cards, refetch: spies.refetch };
 }
 
-function renderRail(boardUuid: string | null = null) {
-  return render(createElement(LiveSessionsRail, { boardUuid, enabled: true, onInvite: spies.invite }));
+function renderRail() {
+  return render(createElement(LiveSessionsRail, { enabled: true, onInvite: spies.invite }));
 }
 
 function shelfViewedCalls() {
@@ -369,10 +369,10 @@ describe('LiveSessionsRail states', () => {
 
   it('renders only the header when folded, and does not fetch', () => {
     state.collapse = { expanded: false, loaded: true };
-    const { queryByTestId } = renderRail('board-1');
+    const { queryByTestId } = renderRail();
     expect(queryByTestId('rail-list')).toBeNull();
     expect(queryByTestId('skeleton')).toBeNull();
-    expect(state.hookArgs.at(-1)).toEqual(['board-1', false]);
+    expect(state.hookArgs.at(-1)).toBe(false);
   });
 });
 

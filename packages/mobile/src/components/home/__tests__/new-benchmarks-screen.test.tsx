@@ -11,8 +11,7 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const state = vi.hoisted(() => ({
   shelves: undefined as unknown[] | undefined,
   status: 'success' as 'pending' | 'error' | 'success',
-  params: {} as { boardUuid?: string },
-  hookArgs: [] as Array<{ boardUuid: string | null; perBoard: number }>,
+  hookArgs: [] as Array<{ perBoard: number }>,
   stored: new Map<string, string>(),
 }));
 
@@ -45,7 +44,6 @@ vi.mock('@shopify/flash-list', () => ({
     ),
 }));
 vi.mock('expo-router', () => ({
-  useLocalSearchParams: () => state.params,
   useNavigation: () => navigation,
 }));
 vi.mock('react-native-mmkv', () => ({
@@ -63,8 +61,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../use-new-benchmark-shelves', () => ({
-  useNewBenchmarkShelves: (boardUuid: string | null, _enabled: boolean, perBoard: number) => {
-    state.hookArgs.push({ boardUuid, perBoard });
+  useNewBenchmarkShelves: (_enabled: boolean, perBoard: number) => {
+    state.hookArgs.push({ perBoard });
     return {
       shelves: state.shelves,
       viewerId: 'user-1',
@@ -165,7 +163,6 @@ function shelf(
 beforeEach(() => {
   state.shelves = undefined;
   state.status = 'success';
-  state.params = {};
   state.hookArgs = [];
   state.stored.clear();
   resetNewBenchmarksSeenForTests();
@@ -179,14 +176,9 @@ afterEach(() => {
 });
 
 describe('NewBenchmarksScreen', () => {
-  it('asks for 50 climbs a shelf on the board Home passed, or every board without one', () => {
-    state.params = { boardUuid: 'gym-board' };
+  it('asks for 50 climbs a shelf', () => {
     render(createElement(NewBenchmarksScreen));
-    expect(state.hookArgs.at(-1)).toEqual({ boardUuid: 'gym-board', perBoard: 50 });
-    cleanup();
-    state.params = {};
-    render(createElement(NewBenchmarksScreen));
-    expect(state.hookArgs.at(-1)).toEqual({ boardUuid: null, perBoard: 50 });
+    expect(state.hookArgs.at(-1)).toEqual({ perBoard: 50 });
   });
 
   it('lists every shelf under its boards and count, and titles the screen with the boards’ word', () => {

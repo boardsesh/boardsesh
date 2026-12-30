@@ -58,7 +58,8 @@
       "loadError": "Impossibile caricare i climber",
       "retry": "Riprova",
       "instagramLink": "Instagram",
-      "instagramOpenError": "Impossibile aprire Instagram"
+      "instagramOpenError": "Impossibile aprire Instagram",
+      "findGym": "Trova una palestra vicino a te"
     },
     "profile": {
       "title": "Profilo",

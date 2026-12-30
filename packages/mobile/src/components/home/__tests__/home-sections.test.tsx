@@ -30,8 +30,7 @@ it.each<[string, HomeTopSectionId[], string]>([
     createElement(HomeSections, {
       sectionIds,
       cardsReady: true,
-      liveBoardUuid: null,
-      liveEnabled: false,
+      boardReady: false,
       betaBoard: null,
       onInvite: () => {},
     }),

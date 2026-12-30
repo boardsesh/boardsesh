@@ -112,7 +112,7 @@ name: app-store screenshots (iPad)
           timeout: 90000
 - takeScreenshot: 02-climbs
 
-# Home — the "Everyone" feed, with the persistent wall rail showing the lit climb.
+# Home — the crew feed, with the persistent wall rail showing the lit climb.
 - retry:
     maxRetries: 2
     commands:

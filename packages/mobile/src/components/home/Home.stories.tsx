@@ -77,18 +77,6 @@ export function HomeStory({
       variant={selectByVariant(variant, { material: 'material', liquidGlass: 'glass' } as const)}
     />
   );
-  const [mode, setMode] = useState<'gym' | 'crew'>('gym');
-  const scopeTitle = t(mode === 'gym' ? 'mobile.home.scope.everyone' : 'mobile.home.scope.myCrew');
-  const scopeActions = [
-    { label: t('mobile.home.scope.myCrew'), systemIcon: 'person.2.fill', selected: mode === 'crew' },
-    { label: t('mobile.home.scope.everyone'), systemIcon: 'globe', selected: mode === 'gym' },
-    { label: t('mobile.home.scope.findGym'), systemIcon: 'mappin.and.ellipse' },
-  ];
-  const onSelectScopeIndex = (index: number) => {
-    if (index < 2) {
-      setMode(index === 0 ? 'crew' : 'gym');
-    }
-  };
   const notifications = (
     <NotificationsToolbarActionView
       variant={selectByVariant(variant, { material: 'material', liquidGlass: 'glass' } as const)}
@@ -100,10 +88,6 @@ export function HomeStory({
     <HomeTopChromeView
       avatar={avatar}
       notifications={notifications}
-      showScopeMenu
-      scopeTitle={scopeTitle}
-      scopeActions={scopeActions}
-      onSelectScopeIndex={onSelectScopeIndex}
       onOpenSearch={noop}
       searchAccessibilityLabel={t('mobile.home.searchAction')}
       onHeightChange={setChromeHeight}
@@ -121,34 +105,22 @@ export function HomeStory({
       handleEndReached={noop}
       handleRefresh={noop}
       handleOpenCustomize={noop}
-      handleBrowseEveryone={noop}
+      onFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
       feedVisible
       homeEmpty={false}
       sectionsRefreshing={false}
-      scopeReady
+      feedReady
       requiresManualPage={false}
-      mode={mode}
-      selectedBoard={null}
       chrome={chrome}
       header={
         <HomeHeaderView
-          scope={
-            nativeRootHeader
-              ? {
-                  title: scopeTitle,
-                  actions: scopeActions,
-                  onSelectIndex: onSelectScopeIndex,
-                  accessibilityHint: t('mobile.home.scope.hint'),
-                }
-              : undefined
-          }
           notices={notices}
           sections={sections}
           showCustomize
           onCustomize={noop}
-          heading={t(mode === 'gym' ? 'mobile.home.sessionsTitle' : 'mobile.home.feedTitle')}
+          heading={t('mobile.home.feedTitle')}
         />
       }
       feedOffline={{
