@@ -123,6 +123,11 @@
           "openClimb": "打开 {{climb}}",
           "watchAll": "观看全部"
         }
+      },
+      "tiles": {
+        "topProject": "首要项目",
+        "newBeta": "新 Beta",
+        "newBetaPill": "新"
       }
     },
     "liveSessions": {

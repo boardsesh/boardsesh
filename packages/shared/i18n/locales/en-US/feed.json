@@ -123,6 +123,11 @@
           "openClimb": "Open {{climb}}",
           "watchAll": "Watch all"
         }
+      },
+      "tiles": {
+        "topProject": "Top project",
+        "newBeta": "New beta",
+        "newBetaPill": "New"
       }
     },
     "liveSessions": {
