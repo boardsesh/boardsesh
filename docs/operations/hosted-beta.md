@@ -1584,7 +1584,7 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 ### What to watch
 
 Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
-which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
+which climb or by whom. The other three come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -1594,6 +1594,7 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
 | `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Beta Video Opened` | `source`, `board_name`, `is_own` | Which screens lead to videos. Once each time they open the player from our own screens, never which video. `source` is `home_project_beta`, `home_fresh_beta`, `climb`, `logbook` or `other`; `feed_card` and `crew_ring` have no screen yet. Opening a link, coming back from a climb, an admin at work and private attempts are not in it |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:

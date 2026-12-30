@@ -76,7 +76,7 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 
 ## New videos on a set of climbs
 
-`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. No screen uses it yet.
+`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. Home uses it for [New beta for your projects](#new-beta-for-your-projects).
 
 | Field | What it counts |
 | --- | --- |
@@ -86,13 +86,23 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 | `videos`, `newest` | The 3 newest, and the first of those |
 
 - **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
-- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
+- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then, and what it remembers itself.
 - **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
   - `climbVideos` takes no older uuid. So open the climb with `climbUuid` of the video (`videos[].climbUuid`), never with the uuid the app asked with.
   - Two uuids of one climb in the same question both give all of its videos. Each answer is about the climb it was asked for, so nothing is taken out. Show a video id once, and don't add the counts up.
 - **`newSinceCount` goes by `posted_at`,** which is set when the upload starts. A video that this viewer could only watch later keeps that time: a friend said yes to it days after, a log was opened to more people, or an admin put it back. When their last try was in between, it isn't in `newSinceCount`. It is in `count`, and in `unwatchedCount` until they watch it. Nothing stores when a video became watchable for somebody.
 - `since` needs a time zone. Without one the question is refused.
 - The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
+
+### New beta for your projects
+
+Home's section, in `packages/mobile/src/components/home/`. [Home](../mobile/screens/02-home.md#new-beta-for-your-projects) has what it looks like.
+
+- **New is unwatched** (`project-beta.ts`). A project whose videos were all watched is not shown, also when they came after the last try. Projects go by their newest video.
+- **Videos gone from this phone,** reported ones and those of a blocked climber, are taken out of the number too. A video shows once when two projects are one climb by now.
+- **It opens by `videos[].climbUuid`,** and the player goes on with the other videos of that climb. The server doesn't say which of the three were watched, so the first one can be one they know.
+- **"New" goes away once they watched** (`use-project-beta.ts`). Back on Home the phone sends its looks, and asks again when the server has them. A video they closed before it counted as watched stays new.
+- **Without a watch history** the server would call everything new forever. The phone then keeps when the newest video was posted at the time they opened a project, for the signed-in account only (`project-beta-seen.ts`). Signing out, Clear and the switch in Settings › Videos forget it. The mark only counts while the server says that nothing was watched.
 
 ## Adding a ranker
 
@@ -122,7 +132,7 @@ Measured on PostgreSQL 15 with the planner settings of production (`random_page_
 
 ## Tests
 
-The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and `home-beta-section.test.tsx` (Home), and `video-feed.test.ts` (pages and reasons), in `packages/mobile/src/`. Stories: `video-feed--*` and `home-beta--*`.
+The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and `home-beta-section.test.tsx` (Home), `project-beta.test.ts` and `home-project-beta-section.test.tsx` (new beta for your projects), and `video-feed.test.ts` (pages and reasons), in `packages/mobile/src/`. Stories: `video-feed--*`, `home-beta--*` and `home-project-beta--*`.
 
 On a real database, in `packages/backend/src/__tests__/`:
 

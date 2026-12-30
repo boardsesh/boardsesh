@@ -8,9 +8,9 @@ import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
 describe('Home sections', () => {
-  it('draws the crew row, Jump back in, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
+  it('draws the crew row, Jump back in, New beta for your projects, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists');
+    expect(sectionOrder()).toEqual('rings jumpBackIn projectBeta week projects climbLater newBenchmarks playlists');
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
@@ -20,10 +20,10 @@ describe('Home sections', () => {
     expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
   });
 
-  it('Focused mounts Jump back in, your week and the feed, and no crew row', () => {
+  it('Focused mounts Jump back in, new beta for your projects, your week and the feed, and no crew row', () => {
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('jumpBackIn week');
+    expect(sectionOrder()).toEqual('jumpBackIn projectBeta week');
     expect(recorded.railProps).toEqual([]);
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
@@ -43,13 +43,15 @@ describe('Home sections', () => {
       visible: { ...HOME_SECTIONS.defaults.visible, projects: false },
     });
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('jumpBackIn playlists rings week climbLater newBenchmarks');
+    expect(sectionOrder()).toEqual('jumpBackIn projectBeta playlists rings week climbLater newBenchmarks');
   });
 
   it('keeps Jump back in where it is when the climber switches Session on', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('rings jumpBackIn week projects climbLater newBenchmarks playlists session');
+    expect(sectionOrder()).toEqual(
+      'rings jumpBackIn projectBeta week projects climbLater newBenchmarks playlists session',
+    );
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
   });
 
@@ -60,7 +62,7 @@ describe('Home sections', () => {
     expect(sectionOrder()).toEqual('');
     focus.hasBeenFocused = true;
     rerender(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('jumpBackIn week');
+    expect(sectionOrder()).toEqual('jumpBackIn projectBeta week');
   });
 
   it('keeps Jump back in with everything else off, and Customize opens the sheet from there', () => {
@@ -82,6 +84,8 @@ describe('Home sections', () => {
     act(() => {
       homeSectionsStore.setVisible('beta', true);
     });
-    expect(sectionOrder()).toEqual('rings jumpBackIn beta week projects climbLater newBenchmarks playlists');
+    expect(sectionOrder()).toEqual(
+      'rings jumpBackIn projectBeta beta week projects climbLater newBenchmarks playlists',
+    );
   });
 });

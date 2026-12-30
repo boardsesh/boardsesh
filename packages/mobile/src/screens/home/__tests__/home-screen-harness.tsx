@@ -164,6 +164,9 @@ vi.mock('../../../components/home/HomeSessionSection', () => ({
   HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
     createElement('div', { 'data-testid': isJumpBackIn ? 'section-jumpBackIn' : 'section-session' }),
 }));
+vi.mock('../../../components/home/HomeProjectBetaSection', () => ({
+  HomeProjectBetaSection: () => createElement('div', { 'data-testid': 'section-projectBeta' }),
+}));
 vi.mock('../../../components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
 }));
@@ -261,7 +264,7 @@ function sectionOrder(): string {
 
 /** Only what never refetches with a pull (Jump back in aside, which can't be hidden), and `shown`. */
 function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visible>) {
-  const quiet = { playlists: false, newBenchmarks: false, rings: false, feed: false };
+  const quiet = { projectBeta: false, playlists: false, newBenchmarks: false, rings: false, feed: false };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },

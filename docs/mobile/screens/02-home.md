@@ -39,7 +39,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | --- | --- | --- | --- |
 | `rings` | Your crew now | `LiveSessionsRail`, until the crew rings replace it | shown |
 | `jumpBackIn` | Jump back in | The Session card: Start a session, or the running session's timer and Open session. The board card, the import card and the quick tiles replace it. Pinned | always shown |
-| `projectBeta` | New beta for your projects | Not built yet | shown |
+| `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
 | `boardWeek` | This week on your board | Not built yet | shown |
@@ -58,6 +58,19 @@ The climber shows or hides each section and orders all but the feed, which stays
 **Focused** shows Jump back in, New beta for your projects, This week and the feed, and hides the rest. It keeps the climber's order. **Show all** turns every section on. **Restore defaults** resets order and switches.
 
 **Everything off (#9252).** A section a stored layout has never heard of starts on its default switch, unless the climber switched off everything that has a switch, the feed included. For them it starts off, so a release never fills a Home somebody emptied. This is Home's rule alone (`newSectionsStayOffWhenEmptied` in `HOME_SECTIONS`): Profile, Discover, the video buttons and the player start a new section on its default. For a climber coming from V1, V1's own switches decide. One who kept only Session, Your board or the feed kept something; where that leaves every V2 switch off, the record says `emptied: false`, until they use a switch in Customize Home. Fresh beta's server default follows it too, and `FreshBetaGate` asks nothing for such a Home. A section that was on by default and is the last one left on counts as the climber's choice and is stored.
+
+### New beta for your projects
+
+`HomeProjectBetaSection` (#8250), on by default right after Jump back in. It draws nothing, not even a title, when nothing is new.
+
+- Asks `climbVideoCounts` once for the ten projects tried last, with the last try of each as `since`. The rules for what is new are in [the video feed](../../product/video-feed.md#new-beta-for-your-projects).
+- The project with the newest video is a card: its still, grade and angle, "12 tries over 3 sessions", how many videos are new, up to three climbers and **Watch**. A session is a day with a try on it. At most two more projects are rows under it. From text size 1.35 the words go under the still.
+- The still, Watch and a whole row play the videos. The name on the card opens the climb in the play drawer.
+- Climbers without a name are in the number only.
+- Signed out, not allowed to watch videos, or switched off: nothing is asked for.
+- `useProjectHasNewBeta(climbUuid)` answers the same for one project, for a mark elsewhere on Home. It shares the request.
+
+Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
 ### Climb later
 
@@ -91,7 +104,7 @@ Rules that hold in every layout:
 - The Session card always shows, in Jump back in or in its own place, so the crew row never offers Start (`showStartPrompt={false}` → `planLiveRail`).
 - The scope menu (My crew / a gym / Everyone / Find a gym) shows while the feed or the crew row does. Without either, the chrome shows a plain "Home" title. The header buttons stay in every layout, so notifications and find climbers survive an empty Home.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
+- Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 ### Customize Home
@@ -128,6 +141,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
 | Playlists    | `mySmartPlaylistCounts` (network)                | Rows show without counts; each list shows its own offline state                          |
 | Your crew now | `followedLiveSessions`                           | The rail's existing offline row                                                          |
+| New beta for your projects | `climbVideoCounts` (network) | Nothing drawn, no request |
 | Fresh beta   | `recentBetaLinks` and `climbVideoFeed` (network) | A "No signal" or "Offline mode is on" row, no request; server trouble shows Retry        |
 | Feed         | `crewFeed` / `sessionGroupedFeed`                | The existing `OfflineState` placard                                                      |
 
