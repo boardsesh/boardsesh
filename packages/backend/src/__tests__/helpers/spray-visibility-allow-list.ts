@@ -176,6 +176,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'counts and climbers, never a climb or a wall. gym-today.test.ts pins that a private or unlisted board at the gym adds nothing.',
   'Query.gymPickOptions':
     'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
+  'Query.gymNotice':
+    "a gym's own short text and its dates. It reads no board, wall or climb row, and the seed posts no notice. gym-notices.test.ts pins who may read it.",
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
 
   // --- moderation queue -------------------------------------------------------

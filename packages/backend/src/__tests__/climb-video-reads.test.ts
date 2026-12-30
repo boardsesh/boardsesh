@@ -78,6 +78,7 @@ describe('a list of climb videos', () => {
       height: 1920,
       hasAudio: true,
       posterUrl: expect.stringMatching(/\/play\/.*\/poster-small\.jpg$/),
+      largePosterUrl: expect.stringMatching(/\/play\/.*\/poster\.jpg$/),
       board: null,
       namesLostBoard: false,
       likeCount: 0,
@@ -209,7 +210,9 @@ describe('a playback link', () => {
       posterUrl: directory + '/poster.jpg',
       expiresAt: links.expiresAt,
     });
-    expect(await onClimb()).toMatchObject([{ posterUrl: directory + '/poster-small.jpg' }]);
+    expect(await onClimb()).toMatchObject([
+      { posterUrl: directory + '/poster-small.jpg', largePosterUrl: directory + '/poster.jpg' },
+    ]);
     expect(workerCalls).not.toHaveBeenCalled();
 
     // The same link until the hour is over, so nobody loads the covers twice.
