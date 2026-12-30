@@ -7,6 +7,7 @@ import { ART_SLOTS } from '../../art-slot';
 import { Card } from '../../Card';
 import { CardActionRow, type CardAction } from '../../CardActionRow';
 import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { HomeBoardCardState } from './home-board-card-model';
@@ -181,7 +182,7 @@ export function HomeBoardCardView({
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.shrink}>
             {t('mobile.home.boardCard.climbingHere', { count: climbingHere })}
           </Text>
-          <Icon name="chevron.right" size={12} color={systemColors.secondaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       ) : null}
     </Card>
