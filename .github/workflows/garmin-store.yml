@@ -1,0 +1,123 @@
+name: Garmin Connect IQ Store
+
+on:
+  pull_request:
+    paths: &garmin_paths
+      - 'garmin/**'
+      - 'packages/web/public/icons/icon-192.png'
+      - '.github/workflows/garmin-store.yml'
+  push:
+    branches: [main]
+    paths: *garmin_paths
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Dashboard version (e.g. 1.0.0). Leave blank for a disposable rehearsal.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp exec python3 -m unittest discover -s garmin -v
+      - run: bash -n garmin/ci-sdk.sh
+      - name: Validate dispatch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Dispatch from main only'; exit 1; }
+          if [[ -n "$VERSION" ]]; then
+            vp exec python3 -c 'import sys; sys.path.insert(0, "garmin"); import store; store.version_label(sys.argv[1])' "$VERSION"
+          fi
+
+  candidate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'boardsesh/boardsesh'
+    needs: checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    environment: garmin-store
+    permissions:
+      contents: write
+    concurrency:
+      group: garmin-store
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - name: Install simulator dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y libarchive-tools libwebkit2gtk-4.0-37 \
+            libsecret-1-0 libgtk-3-0 libusb-1.0-0 libudev1 libsm6 libxxf86vm1 libxkbcommon0 \
+            libjpeg-turbo8 xvfb xauth dbus-x11 fonts-dejavu-core
+      - name: Install Connect IQ and the manifest device profiles
+        env:
+          GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
+          GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          CIQ_AGREEMENT_HASH: ${{ vars.CIQ_AGREEMENT_HASH }}
+        run: bash garmin/ci-sdk.sh
+      - name: Test and export all supported watches
+        env:
+          VERSION: ${{ inputs.version }}
+          SIGNING_KEY: ${{ inputs.version != '' && secrets.GARMIN_DEVELOPER_KEY_BASE64 || '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/garmin.der"
+          trap 'rm -f "$key"' EXIT
+          args=(verify)
+          if [[ -n "$VERSION" ]]; then
+            printf '%s' "${SIGNING_KEY:?Missing Garmin signing key}" | base64 --decode > "$key"
+            args=(export "$VERSION" --key "$key")
+          fi
+          unset SIGNING_KEY
+          # The inner shell owns simulator startup and cleanup.
+          # shellcheck disable=SC2016
+          xvfb-run -a dbus-run-session -- bash -euc '
+            simulator &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            for attempt in {1..30}; do
+              kill -0 "$pid"
+              if nc -z 127.0.0.1 1234; then
+                vp exec python3 garmin/store.py "$@"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Connect IQ simulator did not start" >&2
+            exit 1
+          ' garmin "${args[@]}"
+      - name: Stage the signed bundle in a GitHub draft
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "garmin/bin/store-$VERSION-${GITHUB_SHA:0:12}"
+          sha256sum --check SHA256SUMS
+          url=$(gh release create "garmin-$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Boardsesh for Garmin $VERSION" \
+            --notes "Connect IQ Store candidate from $GITHUB_SHA. Keep this draft private." \
+            boardsesh.iq release.json SHA256SUMS listing.md tests.txt)
+          echo "[Download the candidate]($url) for hardware QA and [Garmin upload](https://apps-developer.garmin.com/)." >> "$GITHUB_STEP_SUMMARY"

@@ -48,7 +48,9 @@ vp exec monkeyc --version
 
 ## 2. Generate a developer signing key (one-time, no account needed)
 
-Every build is signed with a developer key. Generate one locally:
+Every build is signed. For **local development only**, generate a disposable
+key in a new checkout where neither file exists. Never overwrite an existing
+key. For a store build, use the [original signing key](STORE.md).
 
 ```bash
 cd garmin
@@ -58,8 +60,7 @@ openssl pkcs8 -topk8 -inform PEM -outform DER \
 ```
 
 This produces `garmin/developer_key` (DER, PKCS#8) — the file `monkeyc -y`
-wants. It is **gitignored**; never commit it. The same key must be reused for
-store updates of a published app, so keep it somewhere safe if you ever publish.
+expects. Keep both files private and out of Git.
 
 ## 3. Build
 
@@ -136,8 +137,9 @@ production error mask.
 
 The watch authenticates with a short-lived **mobile JWT**. To obtain one:
 
-1. In the **Boardsesh phone/web app**, while a multiplayer session is active,
-   generate an **8-character watch pairing code**.
+1. In the **Boardsesh phone app**, open **Settings → Connected apps → Pair a
+   Garmin watch → Get a pairing code**. This row requires the `garmin-watch`
+   flag. Join a shared session to control its queue.
 2. On the watch, open **Boardsesh** → the pairing screen. Use **UP/DOWN** (or
    swipe) to change the highlighted character, **START** to confirm each
    character, **BACK** to delete. Confirming the 8th character submits.
@@ -369,8 +371,7 @@ again. A G2 build retries a refused tick that is still queued and stops its
 drain there, as it always did. Array-only builds from before G2 still cannot
 read the version 2 envelope.
 
-The application currently exists only on the owner's test watch; public
-publication is planned for December. Existing queued test data, original-key
+Existing queued test data, original-key
 update safety, and real-watch queue/FIT QA remain activation/release gates in
 owner runbook [#7430](https://github.com/boardsesh/boardsesh/issues/7430).
 SDK simulation and ephemeral-key compiles do not close those gates. Safe
@@ -398,30 +399,13 @@ persist in the session and repaint the board as soon as the phone reconnects.
 
 ## 8. Connect IQ Store submission
 
-1. Create a Garmin/Connect IQ **developer account** at
-   <https://developer.garmin.com/connect-iq/> and agree to the developer terms.
-2. Build a store package (`.iq`) with export mode `-e`:
+See the [store runbook](STORE.md) for GitHub Actions, release signing and
+dashboard submission. With the simulator running, rehearse on a clean commit
+using `vp exec python3 garmin/store.py verify`. This runs the watch tests and
+checks the exported package for every model using a disposable key.
 
-   ```bash
-   monkeyc -f garmin/monkey.jungle \
-     -e -o garmin/bin/boardsesh.iq \
-     -y garmin/developer_key
-   ```
-
-   `-e` builds for **all** products in the manifest (no `-d`). Reuse the **same**
-   `developer_key` for every release, or the store will reject the update.
-3. Replace the placeholder launcher icon (see below) with real branding before
-   exporting.
-4. Upload `boardsesh.iq` in the Connect IQ Store dashboard, fill in listing
-   copy + screenshots, and submit for review.
-
-## Launcher icon
-
-`resources/drawables/drawables.xml` references `launcher_icon.png`, which **is
-committed** as a plain 60×60 solid-colour **placeholder** so the project builds
-out of the box. Replace it with a real Boardsesh logo export (a small square
-PNG) at `resources/drawables/launcher_icon.png` before shipping. No AI-generated
-art — use a real logo export.
+The launcher uses the Boardsesh icon from `packages/web/public/icons/icon-192.png`.
+The Garmin resource compiler scales it to each model's launcher size.
 
 ## Project layout
 
@@ -453,7 +437,7 @@ garmin/
   resources/
     strings/strings.xml   All user-facing strings
     drawables/drawables.xml  LauncherIcon declaration
-    drawables/launcher_icon.png  Placeholder icon (replace with real branding)
+    drawables/launcher_icon.png  Boardsesh launcher icon
   tests/                  (:test) functions for the pure logic
 ```
 
@@ -488,6 +472,6 @@ fields, and the signed `System.getTimer` rollover. The staging build uses an
 explicit jungle overlay rather than unsupported `--flavor` syntax.
 
 Before store submission, compile every product in the manifest, run the Monkey C
-unit suite, replace the launcher placeholder, and test pairing, queue navigation,
+unit suite, and test pairing, queue navigation,
 logging, reconnect, FIT save/discard and shared-watch re-pairing on hardware.
 A phone OTA preview does not validate or install this Garmin application.
