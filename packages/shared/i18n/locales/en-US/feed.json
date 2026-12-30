@@ -132,6 +132,11 @@
         "newVideos_one": "{{name}}, {{count}} new video, play",
         "newVideos_other": "{{name}}, {{count}} new videos, play",
         "seen": "{{name}}, nothing new, play their videos again"
+      },
+      "tiles": {
+        "topProject": "Top project",
+        "newBeta": "New beta",
+        "newBetaPill": "New"
       }
     },
     "liveSessions": {

@@ -132,6 +132,11 @@
         "newVideos_one": "{{name}}, {{count}} nouvelle vidéo, lire",
         "newVideos_other": "{{name}}, {{count}} nouvelles vidéos, lire",
         "seen": "{{name}}, rien de nouveau, revoir ses vidéos"
+      },
+      "tiles": {
+        "topProject": "Projet du moment",
+        "newBeta": "Nouvelle beta",
+        "newBetaPill": "Nouvelle"
       }
     },
     "liveSessions": {

@@ -38,7 +38,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | The crew rings: climbers you follow who are on a wall now or posted videos (`HomeCrewRingsSection`); see below | shown |
-| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. The quick tiles join it later. Pinned | always shown |
+| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
@@ -161,6 +161,23 @@ Rules that hold in every layout:
 - Everything switched off leaves Jump back in and the Customize Home button.
 - Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
+
+#### Quick tiles
+
+`HomeQuickTiles` sits last in Jump back in, under the board card and the import card. Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is a filled button. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
+
+| Tile | Shows | Opens | Left out |
+| --- | --- | --- | --- |
+| Top project | The climb on its board, its name (two lines) and grade. The grade has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or neither the phone nor the server knows its board |
+| Climb later | Its cover and title. The count is in the screen reader label only, and never "0 climbs" | The Climb later list | Signed out, or a server without Climb later. Kept while the saves load |
+| At your level | Its cover | The At your level smart list | Signed out |
+| Your videos | A video glyph | `/my-attempts` | Signed out, or a build without the video library |
+
+**Tiles never move under a thumb** (`home-quick-tile-slots.ts`). A tile still on its way (the top project's logbook or board, the video library opening) holds its place with a grey box. Whether each tile is on the grid is decided once per account per launch. A place whose tile is not coming turns blank and closes up when Home next comes into focus, so a first project logged mid-launch shows its tile from the next launch.
+
+**Reads.** The projects come from the phone's logbook and the count from the phone's saves. When the phone's board catalogue does not know the top project's climb, the one `homeProjectAttempts` query Back to your projects uses can go to the server; with that section hidden, only the top project is looked up.
+
+Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`. The top project tile can carry a short **New** pill on its grade line, read as "New beta" (`hasNewBeta`); nothing passes it until #9628 lands.
 
 ### Customize Home
 

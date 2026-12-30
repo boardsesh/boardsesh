@@ -132,6 +132,11 @@
         "newVideos_one": "{{name}}，{{count}} 段新视频，播放",
         "newVideos_other": "{{name}}，{{count}} 段新视频，播放",
         "seen": "{{name}}，没有新视频，重看视频"
+      },
+      "tiles": {
+        "topProject": "首要项目",
+        "newBeta": "新 Beta",
+        "newBetaPill": "新"
       }
     },
     "liveSessions": {
