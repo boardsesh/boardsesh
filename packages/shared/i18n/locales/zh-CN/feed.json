@@ -106,7 +106,7 @@
       }
     },
     "liveSessions": {
-      "title": "正在攀爬",
+      "title": "正在攀爬的岩友",
       "liveCount_one": "{{count}} 场进行中",
       "liveCount_other": "{{count}} 场进行中",
       "live": "进行中",

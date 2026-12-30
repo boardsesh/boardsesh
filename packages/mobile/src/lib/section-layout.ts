@@ -18,6 +18,15 @@ export type SectionLayoutSpec<Id extends string> = {
   readonly defaults: SectionLayout<Id>;
   /** Always last, such as Home's endless feed: it never moves, and nothing moves below it. */
   readonly lockedLast?: Id;
+  /** Always shown, and ahead of every section but those in `mayPrecedePinned`. */
+  readonly pinned?: readonly Id[];
+  /** The only sections a climber can put above a pinned one. */
+  readonly mayPrecedePinned?: readonly Id[];
+  /**
+   * A section a stored record has never heard of starts off, whatever its default, for a climber who switched
+   * everything off (#9252). Home only: everywhere else a new section starts on its default.
+   */
+  readonly newSectionsStayOffWhenEmptied?: boolean;
 };
 
 /** -1 moves a section one place up the list, 1 one place down. */
@@ -28,10 +37,57 @@ export type SectionLayoutRecord = {
   readonly version: 1;
   readonly order: readonly string[];
   readonly visible: Readonly<Record<string, boolean>>;
+  /**
+   * Set when no switch in `visible` is on and the climber still kept something, such as a section that is gone
+   * now. Only for a spec with `newSectionsStayOffWhenEmptied`.
+   */
+  readonly emptied?: false;
 };
 
 function isKnownSection<Id extends string>(spec: SectionLayoutSpec<Id>, candidate: unknown): candidate is Id {
   return typeof candidate === 'string' && (spec.ids as readonly string[]).includes(candidate);
+}
+
+export function isPinnedSection<Id extends string>(spec: SectionLayoutSpec<Id>, sectionId: Id): boolean {
+  return spec.pinned?.includes(sectionId) ?? false;
+}
+
+/** Whether any section with a switch is on. The pinned ones have none, so they don't count. */
+export function hasOptionalSectionOn<Id extends string>(
+  spec: SectionLayoutSpec<Id>,
+  visible: Readonly<Record<string, boolean>>,
+  isCounted: (sectionId: Id) => boolean = () => true,
+): boolean {
+  return spec.ids.some(
+    (sectionId) => !isPinnedSection(spec, sectionId) && isCounted(sectionId) && visible[sectionId] === true,
+  );
+}
+
+/**
+ * Whether the climber switched everything off, for a spec with `newSectionsStayOffWhenEmptied`. An id this
+ * build does not know counts as on when its switch is: a later release's section is still something they kept.
+ */
+function isEmptiedRecord<Id extends string>(
+  spec: SectionLayoutSpec<Id>,
+  storedVisible: Readonly<Record<string, unknown>>,
+  storedEmptied: unknown,
+): boolean {
+  if (!spec.newSectionsStayOffWhenEmptied || storedEmptied === false) {
+    return false;
+  }
+  const switches = Object.entries(storedVisible).filter(
+    ([sectionId, choice]) =>
+      typeof choice === 'boolean' && (!isKnownSection(spec, sectionId) || !isPinnedSection(spec, sectionId)),
+  );
+  return switches.length > 0 && switches.every(([, choice]) => choice === false);
+}
+
+/** Pinned sections first, with only `mayPrecedePinned` ones left above the last of them. */
+function withPinnedFirst<Id extends string>(spec: SectionLayoutSpec<Id>, order: readonly Id[]): Id[] {
+  const lastPinned = order.reduce((last, sectionId, index) => (isPinnedSection(spec, sectionId) ? index : last), -1);
+  const belongsAbove = (sectionId: Id, index: number) =>
+    index <= lastPinned && (isPinnedSection(spec, sectionId) || (spec.mayPrecedePinned?.includes(sectionId) ?? false));
+  return [...order.filter(belongsAbove), ...order.filter((sectionId, index) => !belongsAbove(sectionId, index))];
 }
 
 /**
@@ -41,7 +97,7 @@ function isKnownSection<Id extends string>(spec: SectionLayoutSpec<Id>, candidat
  * it follows there, or first when it leads the defaults.
  */
 export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<Id>, stored: unknown): Id[] {
-  const order: Id[] = [];
+  const listed: Id[] = [];
   const seen = new Set<Id>();
   if (Array.isArray(stored)) {
     for (const candidate of stored) {
@@ -49,7 +105,7 @@ export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<
         continue;
       }
       seen.add(candidate);
-      order.push(candidate);
+      listed.push(candidate);
     }
   }
   const listedDefaults = spec.defaults.order.filter((sectionId) => isKnownSection(spec, sectionId));
@@ -60,9 +116,10 @@ export function sanitiseSectionOrder<Id extends string>(spec: SectionLayoutSpec<
     }
     seen.add(sectionId);
     // Walking the defaults in order, the section before this one is always placed by now.
-    const insertAt = defaultIndex === 0 ? 0 : order.indexOf(defaultOrder[defaultIndex - 1]) + 1;
-    order.splice(insertAt, 0, sectionId);
+    const insertAt = defaultIndex === 0 ? 0 : listed.indexOf(defaultOrder[defaultIndex - 1]) + 1;
+    listed.splice(insertAt, 0, sectionId);
   });
+  const order = withPinnedFirst(spec, listed);
   // A locked id the spec does not list is ignored rather than allowed to push a real section out.
   const lockedIndex = spec.lockedLast === undefined ? -1 : order.indexOf(spec.lockedLast);
   if (lockedIndex >= 0) {
@@ -120,18 +177,32 @@ export function unknownSectionVisibility<Id extends string>(
   return unknown;
 }
 
-/** Reads a stored `{ order, visible }`; anything missing or malformed falls back to the defaults. */
+/**
+ * Reads a stored `{ order, visible }`; anything missing or malformed falls back to the defaults. With
+ * `newSectionsStayOffWhenEmptied`, a missing switch reads as off for a climber who switched everything off.
+ */
 export function sanitiseSectionLayout<Id extends string>(
   spec: SectionLayoutSpec<Id>,
   stored: unknown,
 ): SectionLayout<Id> {
   const record =
-    typeof stored === 'object' && stored !== null ? (stored as { order?: unknown; visible?: unknown }) : {};
+    typeof stored === 'object' && stored !== null
+      ? (stored as { order?: unknown; visible?: unknown; emptied?: unknown })
+      : {};
   const storedVisible =
     typeof record.visible === 'object' && record.visible !== null ? (record.visible as Record<string, unknown>) : {};
+  const isEmptied = isEmptiedRecord(spec, storedVisible, record.emptied);
   const visible = {} as Record<Id, boolean>;
   for (const sectionId of spec.ids) {
+    if (isPinnedSection(spec, sectionId)) {
+      visible[sectionId] = true;
+      continue;
+    }
     const choice = storedVisible[sectionId];
+    if (typeof choice !== 'boolean' && isEmptied) {
+      visible[sectionId] = false;
+      continue;
+    }
     // A spec that leaves a section's default out shows it.
     visible[sectionId] = typeof choice === 'boolean' ? choice : spec.defaults.visible[sectionId] !== false;
   }
@@ -149,7 +220,16 @@ export function canMoveSection<Id extends string>(
   if (from < 0 || to < 0 || to >= layout.order.length) {
     return false;
   }
-  return sectionId !== spec.lockedLast && layout.order[to] !== spec.lockedLast;
+  if (sectionId === spec.lockedLast || layout.order[to] === spec.lockedLast) {
+    return false;
+  }
+  // The one that ends up lower may only be pinned when the one above it may precede a pinned section.
+  const [lowered, raised] = direction === 1 ? [sectionId, layout.order[to]] : [layout.order[to], sectionId];
+  return (
+    !isPinnedSection(spec, lowered) ||
+    isPinnedSection(spec, raised) ||
+    (spec.mayPrecedePinned?.includes(raised) ?? false)
+  );
 }
 
 /**
@@ -183,6 +263,28 @@ export function withSectionMoved<Id extends string>(
   order.splice(from, 1);
   order.splice(from + direction, 0, sectionId);
   return { ...layout, order };
+}
+
+/**
+ * Moves a section past its next listed neighbour, over any section between them that the page doesn't list.
+ * Returns the same layout when there is no such neighbour or a rule stops it on the way.
+ */
+export function withSectionMovedPastListed<Id extends string>(
+  spec: SectionLayoutSpec<Id>,
+  layout: SectionLayout<Id>,
+  sectionId: Id,
+  direction: SectionMoveDirection,
+  isListed: (sectionId: Id) => boolean,
+): SectionLayout<Id> {
+  let moved = layout;
+  for (let steps = stepsToListedNeighbour(layout.order, sectionId, direction, isListed); steps > 0; steps -= 1) {
+    const next = withSectionMoved(spec, moved, sectionId, direction);
+    if (next === moved) {
+      return layout;
+    }
+    moved = next;
+  }
+  return moved;
 }
 
 export function withSectionVisible<Id extends string>(

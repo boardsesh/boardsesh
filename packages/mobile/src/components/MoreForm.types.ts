@@ -125,6 +125,11 @@ export type MoreToggleRow = {
   disabled?: boolean;
   onValueChange: (value: boolean) => void;
   /**
+   * Draws the label without its switch, for a section that is always shown and
+   * still moves. **Android only**, like `actions`, and for the same reason.
+   */
+  switchHidden?: boolean;
+  /**
    * Icon buttons before the label. **Android only**: the Compose form draws no
    * hosted React Native row (QA on a Pixel 8 Pro, #6546), so Settings › Home's
    * move arrows are native buttons there. iOS and the browser draw no actions;
