@@ -61,7 +61,6 @@ export const HomeSections = memo(function HomeSections({
         return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
       case 'boardWeek':
         return cardsReady ? <HomeBoardWeekSection key={sectionId} /> : null;
-        return null;
       case 'gym':
         return cardsReady ? <HomeGymSection key={sectionId} /> : null;
       case 'session':

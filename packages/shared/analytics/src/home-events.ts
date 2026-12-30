@@ -1,6 +1,6 @@
 export const HOME_EVENTS = {
-  // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'boardWeek' | 'yearRecap', target }: `target` names what
+  // A tap inside one of Home's sections (#7689). { section: 'rings' | 'jumpBackIn' | 'projectBeta' | 'week'
+  // | 'boardWeek' | 'gym' | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'session' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
   // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home

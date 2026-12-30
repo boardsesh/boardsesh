@@ -828,6 +828,24 @@ Static assets are keyed on the original pathname plus its query sorted into a
 stable order. PROD answers `/static/*` with a `302` to a CDN; the recorder
 follows it for the bytes but files them under what the app asked for.
 
+### Home's operations
+
+Home v3 (#9611) added reads the pinned recording does not hold. This is where each one is answered; check it before
+adding a default. A default is keyed by operation name, so it can't answer for another operation's miss.
+
+| Home part | Operation | Replay |
+| --- | --- | --- |
+| Crew feed | `GetCrewFeed` | recorded (first page), `videos` added by an adapter as none |
+| Crew rings, live | `FollowedLiveSessions` | recorded |
+| Crew rings and New beta for your projects | `CrewVideoRings`, `ClimbVideoCounts` | never sent: `ClimbVideoAccess` defaults to may not watch |
+| Playlists shelf | `GetMySmartPlaylistCounts` | recorded, from before the New list narrowed |
+| This week on your board | `GetWeekOnBoard` | default: two empty lists, no section |
+| At your gym | `GetGym`, `GymNotice`, `GetGymPicksForHome`, `GetGymToday` | default: no gym, so no section |
+| At your gym, the comp | `GetBoardUpcomingComp` | never sent: `gym-comps` is off |
+
+`GetGym` is also the gym page's own read. A capture flow that opens the gym page needs it recorded, or the page
+reads as a gym that is not there.
+
 ## On disk
 
 ```

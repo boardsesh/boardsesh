@@ -1,6 +1,6 @@
 # Boardsesh-made cohort playlists
 
-Public playlists the nightly `refresh-recommendations` job writes for each common board setup: "Crowd Favorites · MoonBoard 2016 @ 40°", "Hidden Gems · Decoy Dungeon Trainer 12 x 12 @ 40°", "Fresh · Grasshopper 2020 GrandMaster 12 x 12 with Tweeners @ 40°". They give a board with few climber-made public playlists something to open on day one. Issue #5581, epic #8387 slice 5. A climber's own "Fresh" (`RECOMMENDED_FRESH`) is another list, with climbs of the last 30 days: [trending.md](trending.md#the-lists).
+Public playlists the nightly `refresh-recommendations` job writes for each common board setup: "Crowd Favorites · MoonBoard 2016 @ 40°", "Hidden Gems · Decoy Dungeon Trainer 12 x 12 @ 40°", "Fresh · Grasshopper 2020 GrandMaster 12 x 12 with Tweeners @ 40°". They give a board with few climber-made public playlists something to open on day one. Issue #5581, epic #8387 slice 5. A climber's own "New" (`RECOMMENDED_FRESH`) is another list, with climbs of the last 30 days: [trending.md](trending.md#the-lists).
 
 Code: the table is `COHORTS` in `packages/db/src/jobs/cohort-playlists.ts`; the job is `packages/db/src/jobs/refresh-recommendations.ts`; the ranking query is `buildRecommendationRefsSql` in `packages/db/src/queries/recommendations/recommendation-query.ts`.
 
