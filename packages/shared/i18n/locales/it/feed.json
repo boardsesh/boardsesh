@@ -94,7 +94,11 @@
         },
         "beta": {
           "title": "Beta fresche",
-          "titleBoard": "Beta fresche su questo pannello",
+          "titleNamed": "Beta fresche sul tuo {{board}}",
+          "likes_one": "{{count}} mi piace",
+          "likes_other": "{{count}} mi piace",
+          "replies_one": "{{count}} risposta",
+          "replies_other": "{{count}} risposte",
           "empty": "Ancora nessun video della beta",
           "error": "Impossibile caricare i video della beta.",
           "offline": "Nessun segnale. Le beta fresche tornano quando sei di nuovo online.",

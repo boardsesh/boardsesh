@@ -94,7 +94,11 @@
         },
         "beta": {
           "title": "Beta reciente",
-          "titleBoard": "Beta reciente en este plafón",
+          "titleNamed": "Beta reciente en tu {{board}}",
+          "likes_one": "{{count}} me gusta",
+          "likes_other": "{{count}} me gusta",
+          "replies_one": "{{count}} respuesta",
+          "replies_other": "{{count}} respuestas",
           "empty": "Aún no hay vídeos de beta",
           "error": "No se pudieron cargar los vídeos de beta.",
           "offline": "Sin conexión. La beta reciente vuelve a aparecer cuando recuperes la conexión.",

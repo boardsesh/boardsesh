@@ -94,7 +94,11 @@
         },
         "beta": {
           "title": "最新 Beta",
-          "titleBoard": "这块训练板的最新 Beta",
+          "titleNamed": "你的 {{board}} 最新 Beta",
+          "likes_one": "{{count}} 个赞",
+          "likes_other": "{{count}} 个赞",
+          "replies_one": "{{count}} 条回复",
+          "replies_other": "{{count}} 条回复",
           "empty": "还没有 Beta 视频",
           "error": "无法加载 Beta 视频。",
           "offline": "没有信号。恢复联网后，最新 Beta 会再次显示。",

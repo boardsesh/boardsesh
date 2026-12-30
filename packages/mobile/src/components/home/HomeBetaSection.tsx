@@ -1,12 +1,12 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { boardTypeLabel } from '@boardsesh/board-constants';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { useVideoFeed } from '../climb-videos/use-video-feed';
-import { BETA_CARD_HEIGHT, BETA_CARD_WIDTH } from '../play-drawer/BetaVideoCard';
 import { openVideo } from '../video-player/open-video';
 import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
@@ -19,7 +19,7 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb } from './HomeBetaShelf';
+import { HOME_BETA_CARD_SIZE, HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb } from './HomeBetaShelf';
 import { homeBetaItems } from './home-beta-items';
 import { useLinksFirst } from './use-links-first';
 
@@ -102,8 +102,12 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     [openPlayDrawer, router],
   );
 
-  // The videos posted here are of every layout of this type of board, not only of theirs.
-  const title = boardType && !first ? t('mobile.home.sections.beta.titleBoard') : t('mobile.home.sections.beta.title');
+  // The type of board and not their layout: the videos posted here are of every layout of it.
+  // A spray wall's type is no name to call anything by.
+  const title =
+    boardType && boardType !== 'spray'
+      ? t('mobile.home.sections.beta.titleNamed', { board: boardTypeLabel(boardType) })
+      : t('mobile.home.sections.beta.title');
   const blockedOffline = offline.isBlocked && (offline.reason === 'offline' || offline.reason === 'offline_mode');
   const shelf = <HomeBetaShelf items={items} onOpenVideo={openPosted} onOpenClimb={openClimb} />;
 
@@ -195,8 +199,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   skeletonCard: {
-    width: BETA_CARD_WIDTH,
-    height: BETA_CARD_HEIGHT,
+    ...HOME_BETA_CARD_SIZE,
     borderRadius: borderRadius.md,
     opacity: 0.5,
   },
