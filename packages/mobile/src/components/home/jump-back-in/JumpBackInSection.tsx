@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
 import { HomeBoardCard } from './HomeBoardCard';
+import { HomeQuickTiles } from './HomeQuickTiles';
 
 /**
  * Jump back in, top to bottom: the board card, then the import card, then the
@@ -13,6 +14,7 @@ export const JumpBackInSection = memo(function JumpBackInSection() {
   return (
     <JumpBackInColumn>
       <HomeBoardCard />
+      <HomeQuickTiles />
     </JumpBackInColumn>
   );
 });

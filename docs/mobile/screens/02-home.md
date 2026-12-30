@@ -38,7 +38,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | `LiveSessionsRail`, until the crew rings replace it | shown |
-| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); see below. The import card and the quick tiles join it later. Pinned | always shown |
+| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); see below. Quick tiles sit under the card; see below. The import card joins it later. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Not built yet | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
@@ -104,6 +104,19 @@ Rules that hold in every layout:
 - Everything switched off leaves Jump back in and the Customize Home button.
 - Pull to refresh refetches only the visible sections: the crew row and the feed as before, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta. Climb later follows the phone's saves and is not pulled either. The spinner follows the feed's refetch while the feed shows; without it, it stays up until the sections' refetches settle.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
+
+#### Quick tiles
+
+`HomeQuickTiles` sits last in Jump back in, under the board card (and the import card once it lands). Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is a filled button. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
+
+| Tile | Shows | Opens | Left out |
+| --- | --- | --- | --- |
+| Top project | The climb on its board, its name and grade. The grade has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or its board is not known yet |
+| Climb later | The saves this phone knows, counted, sent climbs included | The Climb later list | Signed out. No count until the saves are known |
+| At your level | Its cover | The At your level smart list | Signed out |
+| Your videos | A video glyph | `/my-attempts` | No video library (signed out, or a build without one) |
+
+The tiles make no request of their own: the projects and their climbs are Back to your projects' reads, and the count is the phone's. Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`. The top project tile can carry a **New beta** pill (`hasNewBeta`); nothing passes it until #9628 lands.
 
 ### Customize Home
 

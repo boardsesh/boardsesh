@@ -111,6 +111,10 @@
           "openClimb": "Apri {{climb}}",
           "watchAll": "Guarda tutti"
         }
+      },
+      "tiles": {
+        "topProject": "Progetto principale",
+        "newBeta": "Nuova beta"
       }
     },
     "liveSessions": {
