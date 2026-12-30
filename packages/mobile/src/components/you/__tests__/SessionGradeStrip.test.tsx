@@ -17,6 +17,7 @@ vi.mock('react-native', () => ({
       'div',
       {
         'data-h': flat.height != null ? String(flat.height) : '',
+        'data-grow': flat.flexGrow,
         'data-bg': typeof flat.backgroundColor === 'string' ? flat.backgroundColor : '',
       },
       children,
@@ -77,5 +78,16 @@ describe('SessionGradeStrip', () => {
     // maxCount = 4 → V5 = 20; V3 = round(2/4*20)=10; V6 = max(8, round(1/4*20)=5)=8 (floor).
     expect(els.map((node) => node.getAttribute('data-h'))).toEqual(['10', '20', '8']);
     expect(els.map((node) => node.getAttribute('data-bg'))).toEqual(['color-V3', 'color-V5', 'color-V6']);
+  });
+
+  it('as a line, runs between its two grades with each one as wide as its count', () => {
+    state.bars = bars([
+      ['V3', 2, 'color-V3'],
+      ['V5', 4, 'color-V5'],
+    ]);
+    const { container } = render(createElement(SessionGradeStrip, { distribution, totalSends: 6, isLine: true }));
+    expect(barEls(container).map((node) => node.getAttribute('data-grow'))).toEqual(['2', '4']);
+    expect(container.firstElementChild?.firstElementChild?.textContent).toBe('V3');
+    expect(container.firstElementChild?.lastElementChild?.textContent).toBe('V5');
   });
 });

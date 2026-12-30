@@ -1,10 +1,11 @@
-import { memo, useCallback, useMemo, type ComponentProps, type ComponentType } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import type { WeekOnBoardClimbResult, WeekOnBoardListResult } from '@boardsesh/graphql/operations/week-on-board';
-import type { BoardName, UserBoard } from '@boardsesh/shared-schema';
+import { toBoardName } from '@boardsesh/board-config';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { useDisplayGrade } from '../../../hooks/use-display-grade';
 import { track } from '../../../lib/analytics';
 import { toSchemaClimb } from '../../../lib/climb-types';
@@ -14,20 +15,15 @@ import { useScopedRouter as useRouter } from '../../../lib/routing/scoped-naviga
 import { smartPlaylistHref } from '../../../lib/smart-playlists';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { spacing } from '../../../theme/tokens';
-import { ArtRow } from '../../ArtRow';
-import { ClimbListThumbnail } from '../../ClimbListThumbnail';
-import { InsetGroupedList } from '../../InsetGroupedList';
-import { StatusPill } from '../../StatusPill';
+import type { ClimbArtThumbnail } from '../../ClimbArtCard';
+import { SHELF_HEADER_CONTENT_GAP, ShelfSection } from '../../ShelfHeader';
 import { Text } from '../../Text';
-import { ART_SLOTS } from '../../art-slot';
-import { HomeSectionFrame } from '../HomeSectionFrame';
-import { HomeSeeAllRow } from '../HomeSeeAllRow';
-import { boardWeekReasonLines, boardWeekTagLabel } from './board-week-reason';
+import { TextAction } from '../../TextAction';
+import { HomeClimbCards, type HomeClimbCard } from '../HomeClimbCards';
+import { boardWeekReason, boardWeekTagLabel } from './board-week-reason';
 import { useBoardWeek, type BoardWeek } from './use-board-week';
 
-/** Module-level so `ClimbListThumbnail`'s memo can bail. */
-const THUMBNAIL_SIZE = ART_SLOTS.large;
-const ROWS = 3;
+const CARDS = 3;
 
 export type BoardWeekListKind = 'trending' | 'new';
 
@@ -36,11 +32,9 @@ const LISTS = {
   new: { playlist: 'RECOMMENDED_FRESH', climbTarget: 'newClimb', allTarget: 'newAll' },
 } as const;
 
-const climbKeyOf = ({ climb }: WeekOnBoardClimbResult) => climb.uuid;
-
 /**
  * "This week on your {board}" (#8257): what is rising and what is new on the board on Jump back
- * in's card, three climbs each with why it is there. Draws nothing until there is a climb to show.
+ * in's card, each a shelf of three climbs with why they are there. Draws nothing until there is a climb to show.
  */
 export const HomeBoardWeekSection = memo(function HomeBoardWeekSection() {
   const week = useBoardWeek();
@@ -86,14 +80,12 @@ export const HomeBoardWeekSection = memo(function HomeBoardWeekSection() {
   return week ? <HomeBoardWeekSectionView week={week} onOpenClimb={openClimb} onOpenAll={openAll} /> : null;
 });
 
-type ThumbnailComponent = ComponentType<ComponentProps<typeof ClimbListThumbnail>>;
-
 type ViewProps = {
   week: BoardWeek;
   onOpenClimb: (kind: BoardWeekListKind, row: WeekOnBoardClimbResult) => void;
   onOpenAll: (kind: BoardWeekListKind) => void;
   /** The stories' own, which reports when its art has painted. */
-  Thumbnail?: ThumbnailComponent;
+  Thumbnail?: ClimbArtThumbnail;
 };
 
 /** Its drawing, for Home and for stories. */
@@ -101,13 +93,13 @@ export const HomeBoardWeekSectionView = memo(function HomeBoardWeekSectionView({
   week,
   onOpenClimb,
   onOpenAll,
-  Thumbnail = ClimbListThumbnail,
+  Thumbnail,
 }: ViewProps) {
   const { t } = useTranslation('feed');
   const { board, trending } = week;
   const shared = { board, onOpenClimb, onOpenAll, Thumbnail };
   return (
-    <HomeSectionFrame
+    <ShelfSection
       title={t('mobile.home.sections.boardWeek.title', { board: boardTypeLabel(board.boardType) })}
       testID="home-section-board-week"
     >
@@ -115,15 +107,14 @@ export const HomeBoardWeekSectionView = memo(function HomeBoardWeekSectionView({
         {trending.climbs.length > 0 ? <BoardWeekList kind="trending" list={trending} {...shared} /> : null}
         {week.new.climbs.length > 0 ? <BoardWeekList kind="new" list={week.new} {...shared} /> : null}
       </View>
-    </HomeSectionFrame>
+    </ShelfSection>
   );
 });
 
-type ListProps = Omit<ViewProps, 'week' | 'Thumbnail'> & {
+type ListProps = Omit<ViewProps, 'week'> & {
   kind: BoardWeekListKind;
   list: WeekOnBoardListResult;
   board: UserBoard;
-  Thumbnail: ThumbnailComponent;
 };
 
 const BoardWeekList = memo(function BoardWeekList({ kind, list, board, onOpenClimb, onOpenAll, Thumbnail }: ListProps) {
@@ -131,98 +122,79 @@ const BoardWeekList = memo(function BoardWeekList({ kind, list, board, onOpenCli
   const name =
     kind === 'trending' ? t('mobile.home.sections.boardWeek.trending') : t('mobile.home.sections.boardWeek.new');
   const openAll = useCallback(() => onOpenAll(kind), [onOpenAll, kind]);
+  const cards = useBoardWeekCards(list, board);
+  const openAt = useCallback(
+    (position: number) => {
+      const row = list.climbs[position];
+      if (row) {
+        onOpenClimb(kind, row);
+      }
+    },
+    [list.climbs, onOpenClimb, kind],
+  );
   return (
     <View style={styles.list} testID={`home-board-week-${kind}`}>
-      <Text variant="subheadline" emphasized tone="secondary" accessibilityRole="header">
-        {name}
-      </Text>
-      <InsetGroupedList separatorInset="large">
-        {list.climbs.slice(0, ROWS).map((row) => (
-          <BoardWeekRow
-            key={climbKeyOf(row)}
-            kind={kind}
-            row={row}
-            step={list.step}
-            board={board}
-            onOpen={onOpenClimb}
-            Thumbnail={Thumbnail}
-          />
-        ))}
-        <HomeSeeAllRow
+      <View style={styles.listHeader}>
+        <Text variant="headline" tone="secondary" accessibilityRole="header" style={styles.listName}>
+          {name}
+        </Text>
+        <TextAction
           label={t('mobile.home.sections.boardWeek.seeAll')}
           accessibilityLabel={t('mobile.home.sections.boardWeek.seeAllList', { list: name })}
           onPress={openAll}
+          chevron
+          reach="up"
           testID={`home-board-week-${kind}-all`}
         />
-      </InsetGroupedList>
+      </View>
+      <HomeClimbCards cards={cards} size="large" onOpen={openAt} Thumbnail={Thumbnail} />
     </View>
   );
 });
 
-const BoardWeekRow = memo(function BoardWeekRow({
-  kind,
-  row,
-  step,
-  board,
-  onOpen,
-  Thumbnail,
-}: {
-  kind: BoardWeekListKind;
-  row: WeekOnBoardClimbResult;
-  step: WeekOnBoardListResult['step'];
-  board: UserBoard;
-  onOpen: ViewProps['onOpenClimb'];
-  Thumbnail: ThumbnailComponent;
-}) {
+function useBoardWeekCards({ climbs, step }: WeekOnBoardListResult, board: UserBoard): HomeClimbCard[] {
   const { t } = useTranslation('feed');
   const { t: tClimbs } = useTranslation('climbs');
   const { resolveGrade } = useDisplayGrade();
-  const { climb, reason } = row;
-  const { boardType, layoutId, sizeId, setIds, angle } = board;
-  const handlePress = useCallback(() => onOpen(kind, row), [onOpen, kind, row]);
-  const thumbnail = useMemo(
-    () => (
-      <Thumbnail
-        climbUuid={climb.uuid}
-        frames={climb.frames}
-        boardName={boardType as BoardName}
-        layoutId={layoutId}
-        sizeId={sizeId}
-        setIds={setIds}
-        size={THUMBNAIL_SIZE}
-      />
-    ),
-    [Thumbnail, climb.uuid, climb.frames, boardType, layoutId, sizeId, setIds],
-  );
-
-  const label = resolveGrade(climb, boardType).label;
-  // The grade can come from another angle than the one the climb opens at: `statsAngle` says
-  // which, and it is not `topAngle` when the climb has stats at another angle only.
-  const gradeAngle = climb.statsAngle ?? reason.topAngle;
-  const grade =
-    label && gradeAngle !== angle
-      ? `${label} ${tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle })}`
-      : label;
-  const lines = boardWeekReasonLines(grade || null, reason, step, t);
-  const tag = boardWeekTagLabel(reason.tag, t);
-  const pill = useMemo(() => (tag ? <StatusPill label={tag} /> : undefined), [tag]);
-  return (
-    <ArtRow
-      art={thumbnail}
-      artSize="large"
-      title={climb.name}
-      status={pill}
-      // No line limit: large text wraps, and the grade stays whole.
-      subtitle={lines.join('\n')}
-      accessory="chevron"
-      onPress={handlePress}
-      accessibilityLabel={[climb.name, ...lines, tag].filter(Boolean).join(', ')}
-      testID={`home-board-week-climb-${climb.uuid}`}
-    />
-  );
-});
+  return useMemo(() => {
+    const { boardType, layoutId, sizeId, setIds, angle } = board;
+    const boardName = toBoardName(boardType);
+    return climbs.slice(0, CARDS).map(({ climb, reason }) => {
+      const { label, color } = resolveGrade(climb, boardType);
+      // The grade can come from another angle than the one the climb opens at: `statsAngle` says
+      // which, and it is not `topAngle` when the climb has stats at another angle only.
+      const gradeAngle = climb.statsAngle ?? reason.topAngle;
+      const meta =
+        label && gradeAngle !== angle ? tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
+      const { short, spoken } = boardWeekReason(reason, step, t);
+      const tag = boardWeekTagLabel(reason.tag, t);
+      return {
+        key: climb.uuid,
+        climbUuid: climb.uuid,
+        name: climb.name,
+        frames: climb.frames,
+        board: { boardName, layoutId, sizeId, setIds },
+        grade: label || null,
+        gradeColor: color,
+        meta,
+        detail: [tag, short].filter((line): line is string => !!line),
+        accessibilityLabel: [climb.name, label, meta, ...spoken, tag].filter(Boolean).join(', '),
+        testID: `home-board-week-climb-${climb.uuid}`,
+      };
+    });
+  }, [climbs, step, board, resolveGrade, t, tClimbs]);
+}
 
 const styles = StyleSheet.create({
-  lists: { gap: spacing[4] },
-  list: { gap: spacing[2] },
+  lists: { gap: spacing[5] },
+  list: { gap: SHELF_HEADER_CONTENT_GAP },
+  // The action goes under the name where the two don't fit, as in a shelf's own header.
+  listHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing[3],
+    paddingHorizontal: spacing[4],
+  },
+  listName: { flexGrow: 1 },
 });

@@ -31,6 +31,10 @@ vi.mock('../jump-back-in/JumpBackInSection', () => ({
     createElement('p', { 'data-testid': 'jump-back-in' }, crewIsAsked ? 'with crew' : 'alone'),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
+vi.mock('../HomeSectionPlaces', () => ({
+  HomeSectionPlaces: ({ sectionIds }: { sectionIds: readonly string[] }) =>
+    createElement('p', { 'data-testid': 'places' }, sectionIds.join(' ')),
+}));
 
 import { HomeSections } from '../HomeSections';
 
@@ -93,4 +97,13 @@ it('mounts the week on your board only where it is on, and not before Home was v
   renderSections(['week']);
   renderSections(['boardWeek'], false);
   expect(screen.queryByTestId('board-week')).toBeNull();
+});
+
+it('has only boxes where the sections come while Home was never opened', () => {
+  const { container } = renderSections(['rings', 'jumpBackIn', 'week'], false);
+  expect(container.children).toHaveLength(1);
+  expect(screen.getByTestId('places').textContent).toBe('rings jumpBackIn week');
+  cleanup();
+  renderSections(['rings', 'jumpBackIn', 'week']);
+  expect(screen.queryByTestId('places')).toBeNull();
 });

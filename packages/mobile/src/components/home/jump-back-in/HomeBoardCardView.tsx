@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   },
   // As tall as the default card with its two buttons, so the sections under it stay put.
   loading: {
-    minHeight: 216,
+    minHeight: 198,
   },
   slot: {
     ...ART_SLOTS.large,

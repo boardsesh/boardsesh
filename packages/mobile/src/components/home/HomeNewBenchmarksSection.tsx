@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { toBoardName } from '@boardsesh/board-config';
 import { getProductSize } from '@boardsesh/board-constants';
-import { InsetGroupedList } from '../InsetGroupedList';
+import { ShelfSection } from '../ShelfHeader';
 import { TextAction } from '../TextAction';
 import { track } from '../../lib/analytics';
 import { hapticLight } from '../../lib/haptics';
@@ -13,14 +13,14 @@ import {
   useNewBenchmarksSeenVersion,
 } from '../../lib/new-benchmarks-seen';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
-import { HomeSectionFrame } from './HomeSectionFrame';
-import { HomeSeeAllRow } from './HomeSeeAllRow';
-import { NewBenchmarkClimbRow, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
-import { buildNewBenchmarksShelf, NEW_BENCHMARKS_SHELF_ROWS } from './new-benchmarks-shelf';
+import { HomeClimbCards, type HomeClimbCard } from './HomeClimbCards';
+import { useNewBenchmarkWords, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
+import { buildNewBenchmarksShelf, NEW_BENCHMARKS_SHELF_ROWS, type NewBenchmarkRow } from './new-benchmarks-shelf';
 import { useNewBenchmarkShelves } from './use-new-benchmark-shelves';
 
 /** Where See all goes: pushed in Home's stack, so the tab bar stays and Back lands on Home. */
 const NEW_BENCHMARKS_LIST_HREF = '/(tabs)/home/new-benchmarks';
+const NO_ROWS: readonly NewBenchmarkRow[] = [];
 
 /**
  * "New Verified climbs" / "New benchmarks": climbs that became benchmarks in
@@ -28,7 +28,7 @@ const NEW_BENCHMARKS_LIST_HREF = '/(tabs)/home/new-benchmarks';
  * that they have not sent, their grade range first (`newBenchmarksForMe`,
  * docs/data/new-benchmarks.md).
  *
- * When three rows do not hold everything, See all opens the same shelves in
+ * When three cards do not hold everything, See all opens the same shelves in
  * full (`app/(tabs)/home/new-benchmarks.tsx`), which hides this shelf until
  * something newer lands. When they do, the header's Mark as seen hides it, so
  * a climber can always clear it.
@@ -68,6 +68,18 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
     markNewBenchmarksSeen(viewerId, fitKeys);
   }, [viewerId, fitKeys]);
 
+  const rows = model?.rows ?? NO_ROWS;
+  const cards = useNewBenchmarkCards(rows);
+  const openAt = useCallback(
+    (position: number) => {
+      const row = rows[position];
+      if (row) {
+        openClimb(row);
+      }
+    },
+    [rows, openClimb],
+  );
+
   if (!model) {
     return null;
   }
@@ -90,10 +102,22 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
   };
   const title = resolveTitle();
 
+  const seeAll = t('mobile.home.sections.newBenchmarks.seeAll', { count: model.totalNew });
+
   return (
-    <HomeSectionFrame
+    <ShelfSection
       title={title}
       caption={caption}
+      action={
+        model.showSeeAll
+          ? {
+              label: seeAll,
+              onPress: openAll,
+              accessibilityLabel: `${seeAll}, ${title}`,
+              testID: 'home-new-benchmarks-all',
+            }
+          : undefined
+      }
       trailing={
         model.showSeeAll ? undefined : (
           <TextAction
@@ -108,23 +132,32 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
       }
       testID="home-section-new-benchmarks"
     >
-      <InsetGroupedList separatorInset="large">
-        {model.rows.map((row) => (
-          <NewBenchmarkClimbRow
-            key={row.key}
-            row={row}
-            onOpen={openClimb}
-            testID={`home-new-benchmark-${row.entry.climb.uuid}`}
-          />
-        ))}
-        {model.showSeeAll ? (
-          <HomeSeeAllRow
-            label={t('mobile.home.sections.newBenchmarks.seeAll', { count: model.totalNew })}
-            onPress={openAll}
-            testID="home-new-benchmarks-all"
-          />
-        ) : null}
-      </InsetGroupedList>
-    </HomeSectionFrame>
+      <HomeClimbCards cards={cards} size="large" onOpen={openAt} />
+    </ShelfSection>
   );
 });
+
+function useNewBenchmarkCards(rows: readonly NewBenchmarkRow[]): HomeClimbCard[] {
+  const wordsOf = useNewBenchmarkWords();
+  return useMemo(
+    () =>
+      rows.map((row) => {
+        const { climb } = row.entry;
+        const { eyebrow, grade, angle, spoken } = wordsOf(row);
+        const { boardType, layoutId, sizeId, setIds } = row.board;
+        return {
+          key: row.key,
+          climbUuid: climb.uuid,
+          name: climb.name,
+          frames: climb.frames || null,
+          board: { boardName: toBoardName(boardType), layoutId, sizeId, setIds: setIds.join(',') },
+          grade,
+          meta: angle,
+          detail: [eyebrow],
+          accessibilityLabel: spoken,
+          testID: `home-new-benchmark-${climb.uuid}`,
+        };
+      }),
+    [rows, wordsOf],
+  );
+}

@@ -11,6 +11,7 @@ import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
 import { HomeProjectBetaSection } from './HomeProjectBetaSection';
 import { HomeProjectsSection } from './HomeProjectsSection';
+import { HomeSectionPlaces } from './HomeSectionPlaces';
 import { HomeSessionSection } from './HomeSessionSection';
 import { HomeWeekSection } from './HomeWeekSection';
 import { JumpBackInSection } from './jump-back-in/JumpBackInSection';
@@ -21,6 +22,7 @@ type HomeSectionsProps = {
   /**
    * False until Home is first focused. Every tab mounts at launch, and the cards
    * wait for that first visit, so launching on Climbs costs Home nothing.
+   * Until then the ones at the top have boxes in their places (`HomeSectionPlaces`).
    */
   cardsReady: boolean;
   /** False until the home board has resolved, so a cold start asks Fresh beta once. */
@@ -41,6 +43,9 @@ export const HomeSections = memo(function HomeSections({
   boardReady,
   betaBoard,
 }: HomeSectionsProps) {
+  if (!cardsReady) {
+    return <HomeSectionPlaces sectionIds={sectionIds} />;
+  }
   // Climb later leaves out the climbs Back to your projects shows, while it is on Home.
   const projectsShow = sectionIds.includes('projects');
   const beta = {
@@ -52,31 +57,31 @@ export const HomeSections = memo(function HomeSections({
   const sections = sectionIds.map((sectionId) => {
     switch (sectionId) {
       case 'week':
-        return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
+        return <HomeWeekSection key={sectionId} />;
       case 'jumpBackIn':
-        return cardsReady ? (
+        return (
           <JumpBackInSection key={sectionId} crewIsAsked={sectionIds.includes('rings')} projectsShow={projectsShow} />
-        ) : null;
+        );
       case 'projectBeta':
-        return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
+        return <HomeProjectBetaSection key={sectionId} />;
       case 'boardWeek':
-        return cardsReady ? <HomeBoardWeekSection key={sectionId} /> : null;
+        return <HomeBoardWeekSection key={sectionId} />;
       case 'gym':
-        return cardsReady ? <HomeGymSection key={sectionId} /> : null;
+        return <HomeGymSection key={sectionId} />;
       case 'session':
-        return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
+        return <HomeSessionSection key={sectionId} />;
       case 'projects':
-        return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
+        return <HomeProjectsSection key={sectionId} />;
       case 'climbLater':
-        return cardsReady ? <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} /> : null;
+        return <HomeClimbLaterSection key={sectionId} projectsShow={projectsShow} />;
       case 'newBenchmarks':
-        return cardsReady ? <HomeNewBenchmarksSection key={sectionId} /> : null;
+        return <HomeNewBenchmarksSection key={sectionId} />;
       case 'playlists':
-        return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
+        return <HomePlaylistsSection key={sectionId} />;
       case 'rings':
-        return cardsReady ? <HomeCrewRingsSection key={sectionId} /> : null;
+        return <HomeCrewRingsSection key={sectionId} />;
       case 'beta':
-        return cardsReady ? <HomeBetaSection key={sectionId} {...beta} /> : null;
+        return <HomeBetaSection key={sectionId} {...beta} />;
       default:
         // A new top section stops compiling here until it gets a case. At run
         // time it draws nothing.
@@ -86,7 +91,7 @@ export const HomeSections = memo(function HomeSections({
   });
   return (
     <>
-      {cardsReady ? <FreshBetaGate {...beta} /> : null}
+      <FreshBetaGate {...beta} />
       {sections}
     </>
   );

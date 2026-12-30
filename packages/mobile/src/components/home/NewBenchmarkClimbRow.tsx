@@ -53,10 +53,32 @@ export function useOpenNewBenchmark(source: 'home' | 'list'): (row: NewBenchmark
   );
 }
 
+/** What a new benchmark says, as Home's card and as the See all list's row. Its grade leads: a long line cuts the setter. */
+export function useNewBenchmarkWords() {
+  const { t, i18n } = useTranslation('feed');
+  const { formatGrade } = useGradeFormat();
+  const locale = i18n.language;
+  return useCallback(
+    ({ entry, board, benchmarkTerm }: NewBenchmarkRow) => {
+      const { climb } = entry;
+      const date = getCachedDateTimeFormat(locale, MARKED_DATE_OPTIONS).format(new Date(entry.markedAt));
+      const eyebrow =
+        benchmarkTerm === 'verified'
+          ? t('mobile.home.sections.newBenchmarks.eyebrowVerified', { date })
+          : t('mobile.home.sections.newBenchmarks.eyebrowBenchmark', { date });
+      const grade = formatGrade(climb.difficulty, board.boardType) || null;
+      const angle = `${entry.angle}°`;
+      const subtitle = [grade, angle, climb.setter_username].filter(Boolean).join(' · ');
+      return { eyebrow, grade, angle, subtitle, spoken: `${climb.name}, ${eyebrow}, ${subtitle}` };
+    },
+    [t, locale, formatGrade],
+  );
+}
+
 /**
  * One new benchmark as a large-art `ArtRow`: the eyebrow names the list and the
  * day it was marked, the subtitle leads with the grade so a long line cuts the
- * setter, never the grade. Shared by the Home shelf and the See all list.
+ * setter, never the grade. For the See all list; Home draws cards.
  */
 export const NewBenchmarkClimbRow = memo(function NewBenchmarkClimbRow({
   row,
@@ -67,9 +89,7 @@ export const NewBenchmarkClimbRow = memo(function NewBenchmarkClimbRow({
   onOpen: (row: NewBenchmarkRow) => void;
   testID: string;
 }) {
-  const { t, i18n } = useTranslation('feed');
   const { systemColors } = useTheme();
-  const { formatGrade } = useGradeFormat();
   const { entry, board } = row;
   const { climb } = entry;
   const boardName = toBoardName(board.boardType);
@@ -97,17 +117,7 @@ export const NewBenchmarkClimbRow = memo(function NewBenchmarkClimbRow({
     [climb.frames, climb.uuid, boardName, board.layoutId, board.sizeId, setIds, placeholderStyle],
   );
 
-  const markedDate = useMemo(
-    () => getCachedDateTimeFormat(i18n.language, MARKED_DATE_OPTIONS).format(new Date(entry.markedAt)),
-    [i18n.language, entry.markedAt],
-  );
-  const eyebrow =
-    row.benchmarkTerm === 'verified'
-      ? t('mobile.home.sections.newBenchmarks.eyebrowVerified', { date: markedDate })
-      : t('mobile.home.sections.newBenchmarks.eyebrowBenchmark', { date: markedDate });
-  const subtitle = [formatGrade(climb.difficulty, board.boardType), `${entry.angle}°`, climb.setter_username || null]
-    .filter((part): part is string => !!part)
-    .join(' · ');
+  const { eyebrow, subtitle, spoken } = useNewBenchmarkWords()(row);
   return (
     <ArtRow
       art={thumbnail}
@@ -117,7 +127,7 @@ export const NewBenchmarkClimbRow = memo(function NewBenchmarkClimbRow({
       subtitle={subtitle}
       accessory="chevron"
       onPress={handlePress}
-      accessibilityLabel={`${climb.name}, ${eyebrow}, ${subtitle}`}
+      accessibilityLabel={spoken}
       testID={testID}
     />
   );

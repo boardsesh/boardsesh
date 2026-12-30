@@ -9,6 +9,9 @@ import { buildSessionGradeBars, gradeChartColor } from './profile-chart-colors';
 
 const BAR_MAX_HEIGHT = 20;
 const BAR_MIN_HEIGHT = 8;
+/** On one line: how tall the grades are, and how narrow the rarest one gets. */
+const LINE_HEIGHT = 8;
+const LINE_MIN_WIDTH = 6;
 // Floor for the count-driven fill opacity so the rarest grades stay visible.
 const BAR_MIN_OPACITY = opacity.peek;
 
@@ -18,6 +21,8 @@ export type SessionGradeStripViewProps = {
   totalSends: number;
   /** The session's only board, or null when it spans several. */
   boardName?: string | null;
+  /** One line between its two grades, each as wide as its count. For a card whose media comes right after. */
+  isLine?: boolean;
 };
 
 /**
@@ -34,6 +39,7 @@ export const SessionGradeStripView = memo(function SessionGradeStripView({
   totalSends,
   boardName,
   formatAnyBoardGrade,
+  isLine = false,
 }: SessionGradeStripViewProps) {
   const { systemColors, colorScheme } = useTheme();
   const { t } = useTranslation('feed');
@@ -64,9 +70,19 @@ export const SessionGradeStripView = memo(function SessionGradeStripView({
   const minLabel = bars[0].label;
   const maxLabel = bars[bars.length - 1].label;
 
+  const lowGrade = (
+    <Text variant={isLine ? 'footnote' : 'caption2'} color={systemColors.secondaryLabel}>
+      {minLabel}
+    </Text>
+  );
+  const highGrade = (
+    <Text variant={isLine ? 'footnote' : 'caption2'} color={systemColors.secondaryLabel}>
+      {maxLabel}
+    </Text>
+  );
   return (
     <View
-      style={styles.container}
+      style={isLine ? styles.line : styles.container}
       pointerEvents="none"
       accessibilityRole="image"
       accessibilityLabel={t('sessionFeedCard.gradeSpread', { min: minLabel, max: maxLabel, sends: totalSends })}
@@ -74,13 +90,17 @@ export const SessionGradeStripView = memo(function SessionGradeStripView({
       // grade token (e.g. "V6"), not a translatable string — no i18n key needed.
       accessibilityValue={{ text: modalLabel }}
     >
-      <View style={styles.bars}>
+      {isLine ? lowGrade : null}
+      <View style={isLine ? styles.lineBars : styles.bars}>
         {bars.map((bar) => {
           const value = bar.segments[0]?.value ?? 0;
           // Scheme-aware fill: keep the segment's explicit grade colour when set,
           // otherwise derive a contrast-clamped fill for the current scheme so
           // the strip keeps contrast on dark cards.
           const color = bar.segments[0]?.color ?? gradeChartColor(bar.key, colorScheme);
+          if (isLine) {
+            return <View key={bar.key} style={[styles.lineBar, { flexGrow: value, backgroundColor: color }]} />;
+          }
           const ratio = maxCount > 0 ? value / maxCount : 1;
           const height = maxCount > 0 ? Math.max(BAR_MIN_HEIGHT, Math.round(ratio * BAR_MAX_HEIGHT)) : BAR_MIN_HEIGHT;
           // Modulate fill opacity by relative count: the tallest grade reads full,
@@ -89,14 +109,14 @@ export const SessionGradeStripView = memo(function SessionGradeStripView({
           return <View key={bar.key} style={[styles.bar, { height, backgroundColor: color, opacity: fillOpacity }]} />;
         })}
       </View>
-      <View style={styles.labels}>
-        <Text variant="caption2" color={systemColors.secondaryLabel}>
-          {minLabel}
-        </Text>
-        <Text variant="caption2" color={systemColors.secondaryLabel}>
-          {maxLabel}
-        </Text>
-      </View>
+      {isLine ? (
+        highGrade
+      ) : (
+        <View style={styles.labels}>
+          {lowGrade}
+          {highGrade}
+        </View>
+      )}
     </View>
   );
 });
@@ -106,5 +126,22 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: BAR_MAX_HEIGHT },
   // Round only the top caps so the bars sit flush on the baseline.
   bar: { flex: 1, borderTopLeftRadius: borderRadius.sm, borderTopRightRadius: borderRadius.sm },
+  line: {
+    width: '100%',
+    maxWidth: 672,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    marginTop: spacing[3],
+  },
+  lineBars: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 2,
+    height: LINE_HEIGHT,
+    borderRadius: LINE_HEIGHT / 2,
+    overflow: 'hidden',
+  },
+  lineBar: { flexBasis: 0, flexShrink: 1, minWidth: LINE_MIN_WIDTH },
   labels: { flexDirection: 'row', justifyContent: 'space-between' },
 });

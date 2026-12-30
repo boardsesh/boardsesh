@@ -79,7 +79,7 @@ export const CrewRing = memo(function CrewRing({
       style={[styles.cell, { width }]}
     >
       <View style={[styles.ring, { borderColor: ringColor }]}>
-        <Avatar uri={avatarUrl} name={fullName} size={AVATAR_SIZE} />
+        <Avatar uri={avatarUrl} name={fullName} size={AVATAR_SIZE} fallback="monogram" />
       </View>
       <View style={styles.badgeRow} pointerEvents="none">
         {state === 'live' ? (

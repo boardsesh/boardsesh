@@ -25,6 +25,7 @@ import { OfflineState } from '../OfflineState';
 import { useSessionWorkoutHeadlines } from '../session/workout/use-session-workout-view';
 import { FeedSectionLabel } from './FeedSectionLabel';
 import { SessionFeedCard } from './SessionFeedCard';
+import { FEED_HERO_MEDIA } from './feed-hero-media';
 import { SessionsFeedHeader } from './SessionsFeedHeader';
 import { useFeedThread } from './use-feed-thread';
 
@@ -357,20 +358,19 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   skeletonStatLine: {
-    width: '68%',
-    height: 14,
-    borderRadius: borderRadius.full,
+    width: '58%',
+    height: 36,
+    borderRadius: borderRadius.md,
     marginTop: spacing[3],
     opacity: 0.42,
   },
   skeletonBody: {
     flexDirection: 'row',
-    gap: spacing[3],
+    gap: spacing[4],
     paddingTop: spacing[3],
   },
   skeletonThumbnail: {
-    width: 76,
-    height: 96,
+    ...FEED_HERO_MEDIA,
     borderRadius: borderRadius.md,
     opacity: 0.55,
   },

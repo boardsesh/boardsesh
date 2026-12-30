@@ -1,7 +1,7 @@
-import { memo, useCallback, useMemo, type ComponentType, type ComponentProps } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import type { BoardName } from '@boardsesh/shared-schema';
+import { toBoardName } from '@boardsesh/board-config';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { track } from '../../lib/analytics';
 import { formatRenderBoardLabel } from '../../lib/boards/climb-render-board';
@@ -11,16 +11,10 @@ import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
-import { ArtRow } from '../ArtRow';
-import { ClimbListThumbnail } from '../ClimbListThumbnail';
-import { InsetGroupedList } from '../InsetGroupedList';
-import { ART_SLOTS } from '../art-slot';
-import { HomeSectionFrame } from './HomeSectionFrame';
-import { HomeSeeAllRow } from './HomeSeeAllRow';
+import type { ClimbArtThumbnail } from '../ClimbArtCard';
+import { ShelfSection } from '../ShelfHeader';
+import { HomeClimbCards, type HomeClimbCard } from './HomeClimbCards';
 import { useClimbLaterShelf, type ClimbLaterShelf, type ClimbLaterShelfRow } from './use-climb-later-shelf';
-
-/** Module-level so `ClimbListThumbnail`'s memo can bail. */
-const THUMBNAIL_SIZE = ART_SLOTS.large;
 
 /**
  * "Climb later" (#6002): the three climbs saved last that are not sent yet, on any
@@ -62,99 +56,95 @@ export const HomeClimbLaterSection = memo(function HomeClimbLaterSection({
   ) : null;
 });
 
-type ResolveGrade = (climb: ClimbLaterShelfRow['climb'], boardName: string) => { label: string };
-type ThumbnailComponent = ComponentType<ComponentProps<typeof ClimbListThumbnail>>;
+type ResolveGrade = (climb: ClimbLaterShelfRow['climb'], boardName: string) => { label: string; color?: string | null };
 
 export const HomeClimbLaterSectionView = memo(function HomeClimbLaterSectionView({
   shelf,
   resolveGrade,
   onOpenClimb,
   onOpenAll,
-  Thumbnail = ClimbListThumbnail,
+  Thumbnail,
 }: {
   shelf: ClimbLaterShelf;
   resolveGrade: ResolveGrade;
   onOpenClimb: (row: ClimbLaterShelfRow) => void;
   onOpenAll: () => void;
   /** The stories' own, which reports when its art has painted. */
-  Thumbnail?: ThumbnailComponent;
+  Thumbnail?: ClimbArtThumbnail;
 }) {
   const { t } = useTranslation(['feed', 'common']);
   const { rows, total } = shelf;
-  const seeAllLabel =
+  const title = t('common:climbLater.title');
+  const seeAll =
     rows.length > 0 && total > rows.length
       ? t('mobile.home.sections.climbLater.seeAllCount', { count: total })
       : t('mobile.home.sections.climbLater.seeAll');
+  const action = useMemo(
+    () => ({
+      label: seeAll,
+      onPress: onOpenAll,
+      accessibilityLabel: `${seeAll}, ${title}`,
+      testID: 'home-climb-later-all',
+    }),
+    [seeAll, onOpenAll, title],
+  );
+  const cards = useSavedClimbCards(rows, resolveGrade);
+  const openAt = useCallback(
+    (position: number) => {
+      const row = rows[position];
+      if (row) {
+        onOpenClimb(row);
+      }
+    },
+    [rows, onOpenClimb],
+  );
   return (
-    <HomeSectionFrame title={t('common:climbLater.title')} testID="home-section-climb-later">
-      <InsetGroupedList separatorInset="large">
-        {rows.map((row) => (
-          <SavedClimbRow
-            key={`${row.climb.boardType}:${row.climb.uuid}`}
-            row={row}
-            resolveGrade={resolveGrade}
-            onOpen={onOpenClimb}
-            Thumbnail={Thumbnail}
-          />
-        ))}
-        <HomeSeeAllRow label={seeAllLabel} onPress={onOpenAll} testID="home-climb-later-all" />
-      </InsetGroupedList>
-    </HomeSectionFrame>
+    <ShelfSection title={title} action={action} testID="home-section-climb-later">
+      {cards.length > 0 ? <HomeClimbCards cards={cards} size="compact" onOpen={openAt} Thumbnail={Thumbnail} /> : null}
+    </ShelfSection>
   );
 });
 
-const SavedClimbRow = memo(function SavedClimbRow({
-  row,
-  resolveGrade,
-  onOpen,
-  Thumbnail,
-}: {
-  row: ClimbLaterShelfRow;
-  resolveGrade: ResolveGrade;
-  onOpen: (row: ClimbLaterShelfRow) => void;
-  Thumbnail: ThumbnailComponent;
-}) {
+function useSavedClimbCards(rows: readonly ClimbLaterShelfRow[], resolveGrade: ResolveGrade): HomeClimbCard[] {
   const { t } = useTranslation(['playlists', 'climbs']);
   const { t: tBoards } = useTranslation('boards');
-  const { climb, board, savedAngle } = row;
-  const handlePress = useCallback(() => onOpen(row), [onOpen, row]);
-  const thumbnail = useMemo(
-    () => (
-      <Thumbnail
-        climbUuid={climb.uuid}
-        frames={climb.frames}
-        boardName={board.boardName as BoardName}
-        layoutId={board.layoutId}
-        sizeId={board.sizeId}
-        setIds={board.setIds}
-        size={THUMBNAIL_SIZE}
-      />
-    ),
-    [Thumbnail, climb.uuid, climb.frames, board.boardName, board.layoutId, board.sizeId, board.setIds],
-  );
-
-  const grade = resolveGrade(climb, board.boardName).label;
-  // The grade can come from another angle than the one the climb opens at.
-  const gradeAngle = climb.statsAngle != null && climb.statsAngle !== board.angle ? climb.statsAngle : null;
-  const gradeText =
-    grade && gradeAngle !== null
-      ? `${grade} ${t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle })}`
-      : grade;
-  const boardLabel = formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind'));
-  const savedText = savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
-  // The saved angle has a line of its own, so no separator is left hanging where
-  // the text wraps. No line limit: large text wraps, and the grade stays whole.
-  const subtitle = [[gradeText, boardLabel].filter(Boolean).join(' · '), savedText].filter(Boolean).join('\n');
-  return (
-    <ArtRow
-      art={thumbnail}
-      artSize="large"
-      title={climb.name}
-      subtitle={subtitle}
-      accessory="chevron"
-      onPress={handlePress}
-      accessibilityLabel={[climb.name, gradeText, boardLabel, savedText].filter(Boolean).join(', ')}
-      testID={`home-climb-later-${climb.uuid}`}
-    />
-  );
-});
+  return useMemo(() => {
+    const labelled = rows.map((row) => ({
+      ...row,
+      boardLabel: formatRenderBoardLabel(row.board, tBoards('mobile.boardDetail.spray.kind')),
+    }));
+    // Every card names its board once they are not all the same, or none does.
+    const hasSeveralBoards = new Set(labelled.map(({ boardLabel }) => boardLabel)).size > 1;
+    return labelled.map(({ climb, board, savedAngle, boardLabel }) => {
+      const { label: grade, color } = resolveGrade(climb, board.boardName);
+      // The grade can come from another angle than the one the climb opens at.
+      const gradeAngle = climb.statsAngle != null && climb.statsAngle !== board.angle ? climb.statsAngle : null;
+      const meta =
+        grade && gradeAngle !== null ? t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
+      const savedText =
+        savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
+      // The climbers' own board is at the angle they saved it at: every card would repeat it.
+      const isSavedAngleNews = hasSeveralBoards || savedAngle !== board.angle;
+      return {
+        key: `${climb.boardType}:${climb.uuid}`,
+        climbUuid: climb.uuid,
+        name: climb.name,
+        frames: climb.frames,
+        board: {
+          boardName: toBoardName(board.boardName),
+          layoutId: board.layoutId,
+          sizeId: board.sizeId,
+          setIds: board.setIds,
+        },
+        grade: grade || null,
+        gradeColor: color ?? undefined,
+        meta,
+        detail: [hasSeveralBoards ? boardLabel : null, isSavedAngleNews ? savedText : null].filter(
+          (line): line is string => !!line,
+        ),
+        accessibilityLabel: [climb.name, grade, meta, boardLabel, savedText].filter(Boolean).join(', '),
+        testID: `home-climb-later-${climb.uuid}`,
+      };
+    });
+  }, [rows, resolveGrade, t, tBoards]);
+}

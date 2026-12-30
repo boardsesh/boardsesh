@@ -32,7 +32,10 @@ vi.mock('../../Text', () => ({
 vi.mock('../../Icon', () => ({ Icon: ({ size }: { size: number }) => createElement('i', { 'data-size': size }) }));
 
 // The last word of a key is about as wide as its text.
-const translation = { t: (key: string) => key.split('.').at(-1), i18n: { language: 'en-US' } };
+const translation = {
+  t: (key: string) => (key === 'compare.angle' ? '35°' : key.split('.').at(-1)),
+  i18n: { language: 'en-US' },
+};
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
@@ -77,6 +80,7 @@ vi.mock('../../you/LogbookSwipeShell', () => ({
 vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('i', { 'data-size': 28 }) }));
 vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
+vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
 vi.mock('../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => false }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V4', formatGradeByDifficultyId: () => 'V4' }),
@@ -91,7 +95,8 @@ import { ListRow } from '../../ListRow';
 import { SessionTickRow } from '../../session/SessionTickRow';
 import { LogbookRow } from '../../you/LogbookRow';
 import { LogbookSessionTickRow } from '../../you/logbook-sessions/LogbookSessionTickRow';
-import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from '../../you/SessionFeedHeroView';
+import { SESSION_HERO_BOOKMARK_TOP } from '../../you/feed-hero-media';
+import { SessionFeedHeroView } from '../../you/SessionFeedHeroView';
 import { ClimbLaterCardBookmark } from '../ClimbLaterBookmark';
 import { CardClimbWithBookmark } from '../ClimbLaterBookmarkView';
 
@@ -149,7 +154,7 @@ function gradeInset(row: ReactElement): number {
   return WIDTH - right;
 }
 
-const climb = { grade: 'V4', gradeColor: '#fff', angle: '35°', boardName: 'Kilter', onPress: vi.fn() };
+const climb = { grade: 'V4', difficulty: '6a/V3', angle: 35, boardName: 'Kilter', onPress: vi.fn() };
 const cardBookmark = (
   <ClimbLaterCardBookmark
     target={{ boardType: 'kilter', climbUuid: 'climb-1', angle: 35, isMirror: false }}
@@ -263,7 +268,7 @@ const cards = [
   {
     card: 'a new climb',
     draw: (climbName: string, bookmark?: ReactNode) => (
-      <NewClimbHeroView {...climb} climbName={climbName} angle="35°" bookmark={bookmark} />
+      <NewClimbHeroView {...climb} climbName={climbName} angle={35} bookmark={bookmark} />
     ),
   },
   {
@@ -283,14 +288,16 @@ const cards = [
 ];
 
 describe.each(cards)('the bookmark on $card', ({ draw }) => {
-  it.each(Object.entries(NAMES))('stands by the line with the grade, with a name on %s', (_name, climbName) => {
+  it.each(Object.entries(NAMES))('stands by the first line of a name on %s', (_name, climbName) => {
     const measure = (bookmark?: ReactNode) => {
       const { container, unmount } = render(draw(climbName, bookmark));
       const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
       const button = screen.queryByTestId('climb-later-bookmark');
       const boxes = {
         card: boxOf(container),
-        grade: boxOf(screen.getByText('V4')),
+        name: boxOf(
+          screen.getByText((_text, element) => element?.textContent === climbName && element.tagName === 'SPAN'),
+        ),
         climb: button && boxOf(button.parentElement?.previousElementSibling as Element),
         area: button && boxOf(button),
         glyph: button && boxOf(button.querySelector('i') as Element),
@@ -299,9 +306,9 @@ describe.each(cards)('the bookmark on $card', ({ draw }) => {
       unmount();
       return boxes;
     };
-    const { card, grade, climb: body, area, glyph } = measure(cardBookmark);
+    const { card, name, climb: body, area, glyph } = measure(cardBookmark);
     const middle = (box: { top: number; bottom: number } | null) => ((box?.top ?? 0) + (box?.bottom ?? 0)) / 2;
-    expect(Math.abs(middle(area) - middle(grade))).toBeLessThanOrEqual(8);
+    expect(Math.abs(middle(area) - (name.top + LINE_HEIGHTS.title3 / 2))).toBeLessThanOrEqual(8);
     expect(card.height).toBe(measure().card.height);
     // A page of the batch carousel is as large as this and cuts off what sticks out.
     expect(area).toMatchObject({ width: 44, height: 44, right: WIDTH });
@@ -317,7 +324,7 @@ it('takes no room on a card while there is nothing to offer', () => {
   climbLaterStore.reset();
   const { container } = render(<NewClimbHeroView {...climb} climbName="Left Hand First" bookmark={cardBookmark} />);
   const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
-  const grade = boxOf(screen.getByText('V4'));
+  const details = boxOf(screen.getByText('Left Hand First').parentElement as Element);
   free();
-  expect(grade.right).toBe(WIDTH);
+  expect(details.right).toBe(WIDTH);
 });

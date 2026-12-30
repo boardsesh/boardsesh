@@ -7,11 +7,12 @@ import type { GymNotice } from '../../../lib/gym-notices/gym-notice-requests';
 import { spacing } from '../../../theme/tokens';
 import { GymNoticeCard } from '../../gym-notice/GymNoticeCard';
 import { GymPicksShelf } from '../../gym-picks/GymPicksShelf';
-import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../../ShelfHeader';
+import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../../ShelfHeader';
 import { TextAction } from '../../TextAction';
 import type { ClimbedToday } from './climbed-here-today';
 import { ClimbedHereToday } from './ClimbedHereToday';
 import { HomeGymComp } from './HomeGymComp';
+import { HomeGymPick } from './HomeGymPick';
 
 export type HomeGymSectionViewProps = {
   gymName: string;
@@ -54,7 +55,9 @@ export const HomeGymSectionView = memo(function HomeGymSectionView({
   const picksTitle = t('mobile.home.sections.gym.picks');
   const seeGym = boards('mobile.gyms.seeGym');
   // With nothing above the picks, their shelf has the section's header: two titles would sit on each other.
-  const picksLead = hasPicks && !notice;
+  // One pick is a card and no shelf, so it never leads.
+  const isShelf = picks.length > 1;
+  const picksLead = isShelf && !notice;
   return (
     <View testID="home-section-gym">
       {picksLead ? null : (
@@ -70,10 +73,15 @@ export const HomeGymSectionView = memo(function HomeGymSectionView({
           <GymNoticeCard notice={notice} onReport={onReportNotice} onRemove={onRemoveNotice} />
         </Part>
       ) : null}
-      {hasPicks ? (
+      {hasPicks && !isShelf ? (
+        <Part>
+          <HomeGymPick pick={picks[0]} onOpen={onOpenPick} />
+        </Part>
+      ) : null}
+      {isShelf ? (
         <GymPicksShelf
           picks={picks}
-          size="small"
+          size="large"
           title={picksLead ? title : picksTitle}
           caption={picksLead ? picksTitle : undefined}
           headerAction={
@@ -107,5 +115,5 @@ export const HomeGymSectionView = memo(function HomeGymSectionView({
 
 const styles = StyleSheet.create({
   header: { paddingBottom: SHELF_HEADER_CONTENT_GAP },
-  part: { paddingHorizontal: spacing[4], paddingBottom: spacing[5] },
+  part: { paddingHorizontal: spacing[4], paddingBottom: SHELF_SECTION_GAP },
 });

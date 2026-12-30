@@ -32,6 +32,7 @@ import { useSupportAsksAllowed, useSupportCard } from '../../lib/support-asks';
 import { useQueueSessionId } from '../../providers/queue-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { SHELF_SECTION_GAP } from '../ShelfHeader';
 
 export type HomeSupportNotice = {
   /** Hides the card for the rest of this month. */
@@ -115,7 +116,7 @@ export const HomeSupportCard = memo(function HomeSupportCard({ onClose }: HomeSu
 const styles = StyleSheet.create({
   frame: {
     paddingHorizontal: spacing[4],
-    paddingBottom: spacing[5],
+    paddingBottom: SHELF_SECTION_GAP,
   },
   titleRow: {
     flexDirection: 'row',

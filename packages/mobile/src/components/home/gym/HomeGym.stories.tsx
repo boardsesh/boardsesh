@@ -70,6 +70,7 @@ const stories: StoryModule = {
     all: story('Every part', { notice: NOTICE, picks: STORY_GYM_PICKS, today: TODAY, comp: COMP }),
     noticeOnly: story('Only a notice', { notice: NOTICE }),
     picksOnly: story('Only picks', { picks: STORY_GYM_PICKS }),
+    onePick: story('One pick and who climbed', { picks: STORY_GYM_PICKS.slice(0, 1), today: TODAY }),
     todayAndComp: story('Who climbed and a comp', { today: TODAY, comp: COMP }),
     nobodyNamed: story('Climbers who keep their names off', { today: climbed([], 3) }),
     long: story('A long gym name, a long notice and long names', {

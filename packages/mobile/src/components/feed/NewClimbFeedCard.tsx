@@ -12,7 +12,6 @@ import { PressableAvatar } from '../PressableAvatar';
 import { ClimbLaterCardBookmark } from '../climb-later/ClimbLaterBookmark';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { SnapCarousel } from '../SnapCarousel';
-import { gradeBadgeColor } from '../you/profile-chart-colors';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import { newClimbToClimb } from '../../lib/feed/new-climb-to-climb';
 import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
@@ -21,7 +20,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { spacing, borderRadius } from '../../theme/tokens';
-import { NEW_CLIMB_THUMBNAIL_SIZE, NewClimbHeroView, newClimbHeroStyles } from './NewClimbHeroView';
+import { FEED_HERO_MEDIA } from '../you/feed-hero-media';
+import { NewClimbHeroView, newClimbHeroStyles } from './NewClimbHeroView';
 
 /**
  * Either shape the crew feed uses for published climbs.
@@ -160,17 +160,16 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
             userId={lead.actorId}
             uri={lead.actorAvatarUrl}
             name={lead.actorDisplayName ?? setterUsername}
-            size={36}
+            size={40}
+            fallback="monogram"
           />
           <View style={styles.headerText}>
-            <Text emphasized variant="subheadline" numberOfLines={1}>
+            <Text variant="headline" numberOfLines={1}>
               {lead.actorDisplayName ?? setterUsername ?? t('authors.newClimb')}
             </Text>
-            {/* One line, count first: the count in a bolder secondary colour, the
-                time quieter — the same two-tier treatment the session card uses,
-                so the two cards read as one system. */}
-            <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.metaLine}>
-              <Text emphasized variant="caption1" color={systemColors.secondaryLabel}>
+            {/* One line, count first: the count in a bolder weight, the time quieter. */}
+            <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
+              <Text emphasized variant="footnote" color={systemColors.secondaryLabel}>
                 {t('authors.newClimbCount', { count: total })}
               </Text>
               {' · '}
@@ -220,8 +219,6 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
             ))}
           </View>
         ) : null}
-
-        <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
       </Card>
     </View>
   );
@@ -258,8 +255,8 @@ const ClimbHero = memo(function ClimbHero({
     <NewClimbHeroView
       climbName={climb.climbName}
       grade={grade}
-      gradeColor={grade ? gradeBadgeColor(climb.difficultyName ?? grade) : undefined}
-      angle={climbAngle == null ? null : `${climbAngle}°`}
+      difficulty={climb.difficultyName}
+      angle={climbAngle}
       boardName={formatBoardDisplayName(boardType ?? '')}
       onPress={handlePress}
       media={
@@ -270,7 +267,7 @@ const ClimbHero = memo(function ClimbHero({
             layoutId={board.layoutId}
             sizeId={board.sizeId}
             setIds={board.setIds.join(',')}
-            size={NEW_CLIMB_THUMBNAIL_SIZE}
+            size={FEED_HERO_MEDIA}
           />
         ) : undefined
       }
@@ -316,11 +313,9 @@ const styles = StyleSheet.create({
   wrapper: { marginHorizontal: spacing[4], marginTop: spacing[3] },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   headerText: { flex: 1 },
-  metaLine: { marginTop: 2 },
-  heroSlot: { marginTop: spacing[2] },
+  heroSlot: { marginTop: spacing[3] },
   carouselContent: { paddingHorizontal: 0 },
   seeAll: { alignItems: 'center', justifyContent: 'center', gap: spacing[2] },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing[1], marginTop: spacing[2] },
   dot: { width: 6, height: 6, borderRadius: borderRadius.full },
-  divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[2] },
 });

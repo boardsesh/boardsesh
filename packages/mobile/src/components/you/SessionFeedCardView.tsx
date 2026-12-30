@@ -16,8 +16,8 @@ export type SessionFeedCardViewProps = {
   session: SessionFeedItem;
   metaLine: string;
   displayHardestGrade: string | null;
-  /** For a card that shows videos and not its hardest send, which says the grade itself. */
-  isHardestInLine?: boolean;
+  /** How long the session was ("1h 12m"), when that is known. */
+  duration?: string | null;
   onPress: () => void;
   workoutHeadline?: WorkoutHeadlineView;
   avatars: ReactNode;
@@ -25,14 +25,13 @@ export type SessionFeedCardViewProps = {
   gradeStrip?: ReactNode;
   social?: ReactNode;
 };
-const HERO_MEDIA = { width: 84, height: 104 } as const;
 
 /** Shared card presentation. Live actions, media and votes are supplied by its owner. */
 export const SessionFeedCardView = memo(function SessionFeedCardView({
   session,
   metaLine,
   displayHardestGrade,
-  isHardestInLine = false,
+  duration = null,
   onPress,
   workoutHeadline,
   avatars,
@@ -48,19 +47,19 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
     .filter(Boolean)
     .join(', ');
   const title = names || t('sessionFeedCard.climbCount', { count: session.tickCount });
-  const statLine = [
-    t('sessionFeedCard.sendsCount', { count: session.totalSends }),
-    session.totalFlashes > 0 ? t('sessionFeedCard.flashesCount', { count: session.totalFlashes }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const hardest =
-    isHardestInLine && displayHardestGrade ? t('sessionFeedCard.hardestInLine', { grade: displayHardestGrade }) : null;
+  const stats = [
+    { label: tSession('summary.sends'), amount: String(session.totalSends) },
+    session.totalFlashes > 0 ? { label: tSession('summary.flashes'), amount: String(session.totalFlashes) } : null,
+    displayHardestGrade ? { label: t('sessionFeedCard.hardest'), amount: displayHardestGrade } : null,
+    duration ? { label: tSession('mobile.session.inStatsDuration'), amount: duration } : null,
+  ].filter((stat) => stat !== null);
   const cardAccessibilityLabel = [
     title,
     metaLine,
     t('sessionFeedCard.sendsCount', { count: session.totalSends }),
+    session.totalFlashes > 0 ? t('sessionFeedCard.flashesCount', { count: session.totalFlashes }) : null,
     displayHardestGrade ? t('sessionFeedCard.hardestGrade', { grade: displayHardestGrade }) : null,
+    duration,
     workoutHeadline ? workoutHeadlineText(workoutHeadline, tSession).spoken : null,
   ]
     .filter(Boolean)
@@ -82,34 +81,12 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
           <View style={styles.header}>
             {avatars}
             <View style={styles.headerText}>
-              <Text variant="subheadline" style={styles.title} numberOfLines={1}>
+              <Text variant="headline" numberOfLines={1}>
                 {title}
               </Text>
-              {/* One line, sends first: counts in a bolder secondary colour, the
-                  time·duration·board tail quieter. Weight+colour carry the tiers
-                  at one 12pt size, so there's no orphaned second line. */}
-              <View style={styles.metaLine}>
-                {/* First and on its own: the line is cut at its end, and a grade never is. */}
-                {hardest ? (
-                  <Text
-                    variant="caption1"
-                    color={systemColors.secondaryLabel}
-                    style={[styles.statEmphasis, styles.hardest]}
-                  >
-                    {hardest}
-                  </Text>
-                ) : null}
-                <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.line}>
-                  {hardest ? '· ' : null}
-                  {statLine ? (
-                    <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.statEmphasis}>
-                      {statLine}
-                    </Text>
-                  ) : null}
-                  {statLine ? ' · ' : ''}
-                  {metaLine}
-                </Text>
-              </View>
+              <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
+                {metaLine}
+              </Text>
             </View>
           </View>
 
@@ -127,6 +104,20 @@ export const SessionFeedCardView = memo(function SessionFeedCardView({
               </Text>
             </View>
           ) : null}
+
+          {/* What the session came to. Wraps at a large text size: a grade is never cut. */}
+          <View style={styles.stats}>
+            {stats.map(({ label, amount }) => (
+              <View key={label}>
+                <Text variant="title3" emphasized color={systemColors.label}>
+                  {amount}
+                </Text>
+                <Text variant="footnote" color={systemColors.secondaryLabel}>
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
         </PressableSurface>
 
         {/* The session's grade SPREAD — the "this is a session" signal the
@@ -152,54 +143,12 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   headerText: { flex: 1 },
-  title: { fontWeight: '600' },
-  metaLine: { flexDirection: 'row', gap: spacing[1], marginTop: 2 },
-  hardest: { flexShrink: 0, maxWidth: '100%' },
-  line: { flexShrink: 1 },
-  statEmphasis: { fontWeight: '600' },
   workoutChip: { marginTop: spacing[2] },
   goal: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
-  hero: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[2] },
-  media: { width: HERO_MEDIA.width, height: HERO_MEDIA.height, borderRadius: borderRadius.md },
-  mediaFallback: { alignItems: 'center', justifyContent: 'center' },
-  betaMedia: { width: HERO_MEDIA.width, height: HERO_MEDIA.height, borderRadius: borderRadius.md, overflow: 'hidden' },
-  playOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  platformBadge: {
-    position: 'absolute',
-    top: 4,
-    left: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroDetails: { flex: 1, gap: spacing[1], justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  gradeText: { fontWeight: '700' },
-  betaEyebrow: { fontWeight: '700', letterSpacing: 0.6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  statusText: { fontWeight: '600' },
-  divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[2] },
-  footer: { marginTop: spacing[2] },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6], rowGap: spacing[2], marginTop: spacing[3] },
+  divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[3] },
+  // The buttons are 44pt tall with room of their own: out over the card's padding, so the row is as tall as they are
+  // and the first glyph stands at the card's text edge.
+  footer: { marginHorizontal: -spacing[2], marginBottom: -spacing[3] },
   flex: { flex: 1 },
 });

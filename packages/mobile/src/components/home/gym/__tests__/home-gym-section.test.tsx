@@ -129,6 +129,7 @@ vi.mock('../../../CardActionRow', () => ({
 }));
 vi.mock('../../../ShelfHeader', () => ({
   SHELF_HEADER_CONTENT_GAP: 8,
+  SHELF_SECTION_GAP: 28,
   ShelfHeader: ({ title, action }: { title: string; action: { label: string; onPress: () => void } }) =>
     createElement(
       'header',
@@ -173,6 +174,20 @@ vi.mock('../../../gym-picks/GymPicksShelf', () => ({
       ),
     ),
 }));
+vi.mock('../../../PressableSurface', () => ({
+  PressableSurface: ({ children, onPress }: { children: ReactNode; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, children),
+}));
+vi.mock('../HomeGymPick', () => ({
+  HomeGymPick: ({
+    pick,
+    onOpen,
+  }: {
+    pick: { playlist: { name: string } };
+    onOpen: (pick: unknown, position: number) => void;
+  }) => createElement('button', { 'data-testid': 'only-pick', onClick: () => onOpen(pick, 0) }, pick.playlist.name),
+}));
+vi.mock('../../../NavigationChevron', () => ({ NavigationChevron: () => null }));
 vi.mock('../../../gym-notice/ReportGymNoticeSheet', () => ({
   default: ({ onSend }: { onSend: (report: unknown) => void }) =>
     createElement(

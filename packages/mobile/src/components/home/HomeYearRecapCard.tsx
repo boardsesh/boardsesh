@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { spacing } from '../../theme/tokens';
+import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { YearRecapPlayCard } from '../profile/YearRecapCard';
 import type { HomeYearRecapNotice } from './use-home-year-recap-notice';
 
@@ -25,5 +25,5 @@ export const HomeYearRecapCard = memo(function HomeYearRecapCard({
 
 const styles = StyleSheet.create({
   // The card brings its own side margins; the gap under it matches the support card's.
-  frame: { paddingBottom: spacing[5] },
+  frame: { paddingBottom: SHELF_SECTION_GAP },
 });

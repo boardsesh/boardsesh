@@ -49,6 +49,7 @@ export type PlaylistShelfProps<PlaylistItem> = {
   onEndReached: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  actionTestID?: string;
   /**
    * The `PlaylistCard` size the shelf draws (#8387). The shelf's height is fixed,
    * so it has to know before the cards draw.
@@ -80,6 +81,7 @@ export function PlaylistShelf<PlaylistItem>({
   onEndReached,
   actionLabel,
   onActionPress,
+  actionTestID,
   cardSize,
 }: PlaylistShelfProps<PlaylistItem>) {
   const { fontScale } = useWindowDimensions();
@@ -105,8 +107,9 @@ export function PlaylistShelf<PlaylistItem>({
     [lines.titleLines, metrics],
   );
   const action = useMemo(
-    () => (actionLabel && onActionPress ? { label: actionLabel, onPress: onActionPress } : undefined),
-    [actionLabel, onActionPress],
+    () =>
+      actionLabel && onActionPress ? { label: actionLabel, onPress: onActionPress, testID: actionTestID } : undefined,
+    [actionLabel, onActionPress, actionTestID],
   );
   const footerStyle = useMemo(() => [styles.footer, { height: PLAYLIST_CARD_ART[cardSize] }], [cardSize]);
   const renderFooter = useCallback(

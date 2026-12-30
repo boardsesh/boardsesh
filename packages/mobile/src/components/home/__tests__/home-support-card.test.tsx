@@ -40,6 +40,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
 }));
+vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
 vi.mock('../../Card', () => ({
   Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));

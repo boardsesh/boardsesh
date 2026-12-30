@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
+import { SHELF_SECTION_GAP } from '../../ShelfHeader';
 import { HomeBoardCard, type HomeBoardCardProps } from './HomeBoardCard';
 import { HomeImportHero } from './HomeImportHero';
 import { HomeQuickTiles } from './HomeQuickTiles';
@@ -38,8 +39,8 @@ export function JumpBackInColumn({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing[5],
+    gap: spacing[3],
     paddingHorizontal: spacing[4],
-    paddingBottom: spacing[5],
+    paddingBottom: SHELF_SECTION_GAP,
   },
 });
