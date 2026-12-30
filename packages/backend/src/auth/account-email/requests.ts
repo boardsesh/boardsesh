@@ -4,6 +4,7 @@ import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import type { AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
+  accountEmailOptional,
   findAccountHoldersByEmail,
   lockAccountEmailKey,
   recordAccountEmailProof,
@@ -72,6 +73,11 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
         return reply(input.userId === undefined ? 'sent' : 'invalid');
       }
     } else {
+      // During voluntary verification only a signed-in owner may correct an
+      // unverified address. A proof may have arrived during password validation.
+      if (accountEmailOptional() && (!input.actorId || owner.proofAt !== null)) {
+        return reply('invalid');
+      }
       if (owner.requiresPasswordReset || (input.actorId ? input.actorId !== userId : owner.proofAt !== null)) {
         return reply('invalid');
       }
@@ -108,34 +114,39 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
 }
 
 export function accountEmailVerificationStatus(database: DbInstance, userId: string): Promise<AccountEmailReply> {
-  return database.transaction(async (transaction) => {
-    const owner = await lockEmailOwner(transaction, userId, await emailAuthority(transaction));
-    if (!owner) {
-      return { status: 'invalid' };
-    }
-    return { status: owner.proofAt ? 'confirmed' : 'idle', email: owner.email };
-  });
+  return readAccountEmail(database, userId, 'verification-status');
 }
 
-export async function accountEmailSettings(
+export function accountEmailSettings(
   database: DbInstance,
   userId: string,
   cancel: boolean,
+): Promise<AccountEmailReply> {
+  return readAccountEmail(database, userId, cancel ? 'cancel' : 'status');
+}
+
+function readAccountEmail(
+  database: DbInstance,
+  userId: string,
+  action: 'verification-status' | 'status' | 'cancel',
 ): Promise<AccountEmailReply> {
   return database.transaction(async (transaction) => {
     const owner = await lockEmailOwner(transaction, userId, await emailAuthority(transaction));
     if (!owner) {
       return { status: 'invalid' };
     }
-    if (cancel) {
+    if (action === 'cancel') {
       await transaction.delete(accountEmailRequests).where(pending(userId, 'change'));
       return { status: 'cancelled' };
     }
-    const [request] = await transaction.select().from(accountEmailRequests).where(pending(userId, 'change'));
+    if (action === 'verification-status' && owner.proofAt) {
+      return { status: 'confirmed', email: owner.email };
+    }
     const current = { email: owner.email, hasPassword: !!owner.version };
     if (owner.requiresPasswordReset) {
       return { ...current, status: 'idle', requiresPasswordReset: true };
     }
+    const [request] = await transaction.select().from(accountEmailRequests).where(pending(userId, 'change'));
     if (
       request &&
       request.currentEmail === owner.email &&
@@ -143,7 +154,11 @@ export async function accountEmailSettings(
       sameProof(request.proofAt, owner.proofAt) &&
       request.expiresAt.getTime() > Date.now()
     ) {
-      return { ...current, status: 'pending', pendingEmail: request.recipient };
+      return {
+        ...current,
+        status: action === 'verification-status' ? 'idle' : 'pending',
+        pendingEmail: request.recipient,
+      };
     }
     return { ...current, status: 'idle' };
   });
