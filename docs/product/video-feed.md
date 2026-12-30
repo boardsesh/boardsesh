@@ -59,7 +59,7 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 **Home** asks for the first page once its scope has settled (`FreshBetaGate`, `use-video-feed.ts`).
 
 - `openForHome: false`, an error, or a server that doesn't know the question: Home stays as it was, and nothing says why.
-- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
+- `openForHome: true`: Fresh beta is on by default. A climber who used its switch keeps what they chose, and nothing is asked while it is off. The same goes for a climber who switched every section off ([Home](../mobile/screens/02-home.md#sections)). The default isn't stored, so every launch and every account asks again. While the answer for another board or angle is on its way, the shelf stays as it was. How a default can change while the app runs is in `section-layout-store.ts`.
 - A climber who changed anything on Home before this version has a stored switch for Fresh beta, which was off by default then. It can't be told from a choice, so it stays off for them.
 - The shelf leads with the videos posted here, then the links to Instagram and TikTok. **Watch all** starts at the first video and a card at its own. A feed without a video for them shows only the links, and no Watch all.
 - With videos posted here the title is plain "Fresh beta": they are of every layout of the board type, and "on this board" would be wrong.
@@ -73,6 +73,49 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - **"Invalid cursor"** starts over from the first page, once and with 20 videos. What they have stays where it is, and only videos they don't have yet are added.
 - **The last page** says "You're up to date". No **Add video**: that needs a climb.
 - It is no React Query list. A refetch would put what they just watched at the end, under their finger.
+
+## New videos on a set of climbs
+
+`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. No screen uses it yet.
+
+| Field | What it counts |
+| --- | --- |
+| `count` | Videos by others that this viewer may watch |
+| `unwatchedCount` | Those they didn't watch yet |
+| `newSinceCount` | Those posted after `since`, for example their last try. One posted at that very moment is not new. Without `since` it is `count` |
+| `videos`, `newest` | The 3 newest, and the first of those |
+
+- **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
+- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
+- **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
+  - `climbVideos` takes no older uuid. So open the climb with `climbUuid` of the video (`videos[].climbUuid`), never with the uuid the app asked with.
+  - Two uuids of one climb in the same question both give all of its videos. Each answer is about the climb it was asked for, so nothing is taken out. Show a video id once, and don't add the counts up.
+- **`newSinceCount` goes by `posted_at`,** which is set when the upload starts. A video that this viewer could only watch later keeps that time: a friend said yes to it days after, a log was opened to more people, or an admin put it back. When their last try was in between, it isn't in `newSinceCount`. It is in `count`, and in `unwatchedCount` until they watch it. Nothing stores when a video became watchable for somebody.
+- `since` needs a time zone. Without one the question is refused.
+- The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
+
+## Crew rings
+
+`crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. No app asks for it yet.
+
+- **Who is in it:** at most 20 climbers. Those with something unwatched come first, then whoever posted last. Somebody whose videos are all watched stays in, with `unwatchedCount: 0`. Somebody without a video that this viewer may watch isn't in it.
+- **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. So a video on a log goes by who that log is for, blocks work both ways, and a number never gives away a video that they can't open.
+- **Names** are those of the feed: whoever posted a video is named on it. A climber who goes unnamed on somebody else's Spraywall is named on their video there, as in every list, and `logUuid` stays empty so that nobody can tell which log is theirs.
+- **`videos`** has at most five, newest first. When there are more, unwatched ones get the places: with the newest five alone, an older one could keep the ring on and never be there to open. `unwatchedCount` counts all of them, so it can be more than five.
+- **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so the app takes the ids it just played off this list and off the count itself.
+- **With the watch history off** nothing counts as watched, as in the feed. Everything in the 14 days is unwatched then, `unwatchedVideoIds` has every id in `videos`, and by the server alone the rings would stay on. `videoWatchHistory` tells an app that it is off. The app then keeps a mark on the phone only: per climber the `latestPostedAt` they last opened, the way `packages/mobile/src/lib/new-benchmarks-seen.ts` does it for benchmarks.
+- **Signed out**, or with `climb-video-watching` off, it is empty.
+
+One query groups the videos and `listVideos` fills them in. It first finds the recent videos of the climbers they follow, and only then checks who may watch: that check is the dear part, and without the `OFFSET 0` between the two Postgres can run it on the recent videos of everybody. It runs in `withSerialPlan`.
+
+Measured with the settings of [What it costs](#what-it-costs): 100,000 videos, 150,000 climbs, 20 videos per climber.
+
+| They follow | One step | Followed first |
+| --- | --- | --- |
+| 100 climbers | 5 to 7 ms, 5,617 buffers | 5 ms, 6,345 buffers |
+| 500 climbers | 59 to 73 ms, 72,580 buffers | 24 to 42 ms, 26,881 buffers |
+
+`hosted_beta_videos_owner_idx` finds a climber's videos and reads the old ones too. Should that get slow, a partial index on `(user_id, posted_at DESC)` for posted, ready videos would read only the 14 days.
 
 ## Adding a ranker
 
@@ -106,6 +149,8 @@ The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and
 
 On a real database, in `packages/backend/src/__tests__/`:
 
+- `climb-video-climb-counts.test.ts`: the counts per climb.
 - `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
 - `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
+- `climb-video-crew-rings.test.ts`: whose videos, who may watch them, the counts, the order and the limits.
 - `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

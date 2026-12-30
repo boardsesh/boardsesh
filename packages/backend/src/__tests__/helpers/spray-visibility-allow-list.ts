@@ -23,6 +23,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'the same as climbVideos. The climb name is the only thing it says about a wall, and climb-video-reads.test.ts checks that it goes with the access to the wall',
   'Query.climbVideoFeed':
     'the same as climbVideos. climb-video-feed.test.ts asks for the feed of a private wall as somebody it is shared with, a stranger and signed out',
+  'Query.climbVideoCounts':
+    'the same as climbVideos. climb-video-climb-counts.test.ts counts on a private wall for a member, a stranger and signed out',
   // --- public-by-design readers ----------------------------------------------
   'Query.integrationSessionPreview':
     'the Strava card and its activity text are posted publicly, so they name only climbs a signed-out reader could open; a private-wall climb is counted, never named, even to its owner (publicHardestClimb, selectNotableAscent)',
@@ -167,6 +169,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     "same as Query.boardComp; with the gym-comps flag off every viewer's stream sends null and closes, so the owner half cannot be told apart",
   'Query.gymPicks':
     'gym picks. setGymPicks ties a list only to a board selectableGymBoard accepts, which rejects spray, so a wall never carries a pick; the answer is board and playlist rows, never a climb. gym-picks.test.ts pins the read rules.',
+  'Query.gymToday':
+    'counts and climbers, never a climb or a wall. gym-today.test.ts pins that a private or unlisted board at the gym adds nothing.',
   'Query.gymPickOptions':
     'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',

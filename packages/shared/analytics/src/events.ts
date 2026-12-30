@@ -1,3 +1,4 @@
+import { HOME_EVENTS } from './home-events';
 import { SESSION_EVENTS } from './session-events';
 
 // Cross-platform event names fired by BOTH web and mobile. Defining them once
@@ -419,14 +420,7 @@ export const SHARED_EVENTS = {
   AppWorkoutStarted: 'App Workout Started',
   AppWorkoutCompleted: 'App Workout Completed',
   ...SESSION_EVENTS,
-  // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
-  // | 'projects' | 'climbLater' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
-  // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
-  // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
-  // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
-  // screen views for the share of Home visits that act on a section. yearRecap is the
-  // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
-  HomeSectionTapped: 'Home Section Tapped',
+  ...HOME_EVENTS,
   // The creator's "show this session live" switch. { isPublic, phase:
   // 'pre_session' | 'in_session' }.
   SessionVisibilityChanged: 'Session Visibility Changed',
@@ -913,7 +907,6 @@ export const SHARED_EVENTS = {
   // platforms land in one PostHog funnel.
   OnboardingTourStarted: 'Onboarding Tour Started',
   OnboardingTourStepViewed: 'Onboarding Tour Step Viewed',
-  OnboardingTourStepAdvanced: 'Onboarding Tour Step Advanced',
   OnboardingTourCompleted: 'Onboarding Tour Completed',
   OnboardingTourSkipped: 'Onboarding Tour Skipped',
   // Mobile-only: the first-run prompt was dismissed without choosing a button

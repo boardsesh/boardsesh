@@ -71,17 +71,6 @@ describe('what was filed for them', () => {
     };
     expect(await world.pipeline.filedForYou()).toMatchObject(ids.map((id) => ({ ...listed, id })));
   });
-
-  it('can be taken back after the flag went off', async () => {
-    const { world, ids } = await filedTwo();
-    world.restart({ isOn: () => false });
-    expect((await world.pipeline.filedForYou()).map(({ id }) => id)).toEqual(ids);
-    expect(await world.pipeline.undo(ids[0])).toEqual({ isUndone: true });
-    expect(await world.pipeline.undoAll()).toEqual({ undone: [ids[1]], refused: [] });
-    expect([await reviewed(world), world.saved()]).toEqual([ids, []]);
-    vi.setSystemTime(Date.now() + undoableMs + 1);
-    expect(await world.pipeline.filedForYou()).toEqual([]);
-  });
 });
 
 describe('undo', () => {

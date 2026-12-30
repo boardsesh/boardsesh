@@ -76,6 +76,8 @@ type Documents = {
   '\n  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n      linksElsewhere\n    }\n  }\n  \n': typeof types.UserVideosDocument;
   '\n  query ClimbVideo($id: ID!) {\n    climbVideo(id: $id) {\n      ...ClimbVideoFields\n      linksElsewhere\n    }\n  }\n  \n': typeof types.ClimbVideoDocument;
   '\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          linksElsewhere\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n': typeof types.ClimbVideoFeedDocument;
+  '\n  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {\n    climbVideoCounts(climbs: $climbs) {\n      boardName\n      climbUuid\n      count\n      unwatchedCount\n      newSinceCount\n      newest {\n        id\n        postedAt\n      }\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n': typeof types.ClimbVideoCountsDocument;
+  '\n  query CrewVideoRings($first: Int) {\n    crewVideoRings(first: $first) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      latestPostedAt\n      unwatchedCount\n      unwatchedVideoIds\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n': typeof types.CrewVideoRingsDocument;
   '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n': typeof types.ClimbVideoPlaybackDocument;
   '\n  query ClimbVideoPlaybacks($ids: [ID!]!) {\n    climbVideoPlaybacks(ids: $ids) {\n      id\n      playback {\n        hlsUrl\n        mp4Url\n        posterUrl\n        expiresAt\n      }\n    }\n  }\n': typeof types.ClimbVideoPlaybacksDocument;
   '\n  mutation PostClimbVideo($input: PostClimbVideoInput!) {\n    postClimbVideo(input: $input) {\n      id\n      state\n      failure\n      partSize\n      urls\n      uploadedParts\n    }\n  }\n': typeof types.PostClimbVideoDocument;
@@ -129,6 +131,7 @@ type Documents = {
   '\n  query SearchGymsFinder($input: SearchGymsInput!) {\n    searchGyms(input: $input) {\n      gyms {\n        uuid\n        slug\n        name\n        address\n        latitude\n        longitude\n        listingState\n        boardSummaries {\n          boardType\n          angle\n        }\n      }\n      totalCount\n    }\n  }\n': typeof types.SearchGymsFinderDocument;
   '\n  query GymOwnershipLookup($input: GymOwnershipLookupInput!) {\n    gymOwnershipLookup(input: $input) {\n      gym {\n        gymUuid\n        slug\n        name\n        currentOwnerId\n        currentOwnerLabel\n        currentOwnerIsSystem\n        syncFrozenAt\n        isDeleted\n        isMerged\n      }\n      newOwner {\n        userId\n        label\n        email\n      }\n    }\n  }\n': typeof types.GymOwnershipLookupDocument;
   '\n  mutation ReassignGymOwner($input: ReassignGymOwnerInput!) {\n    reassignGymOwner(input: $input) {\n      gymUuid\n      gymName\n      previousOwnerId\n      newOwnerId\n      syncFrozenAt\n    }\n  }\n': typeof types.ReassignGymOwnerDocument;
+  '\n  query GetGymToday($gymUuid: ID!) {\n    gymToday(gymUuid: $gymUuid) {\n      climberCount\n      sendCount\n      windowHours\n      climbers {\n        id\n        displayName\n        avatarUrl\n      }\n    }\n  }\n': typeof types.GetGymTodayDocument;
   '\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n': typeof types.HoldHeatmapDocument;
   '\n  mutation CreateInstagramArtwork($input: InstagramArtworkInput!) {\n    createInstagramArtwork(input: $input)\n  }\n': typeof types.CreateInstagramArtworkDocument;
   '\n  fragment LiveSessionFields on LiveSession {\n    sessionId\n    name\n    goal\n    color\n    startedAt\n    lastActivity\n    host {\n      userId\n      displayName\n      avatarUrl\n    }\n    participants {\n      userId\n      displayName\n      avatarUrl\n    }\n    participantCount\n    followedParticipantIds\n    viewerIsMember\n    isPublic\n    board {\n      uuid\n      name\n      slug\n      boardType\n      gymName\n    }\n    boardType\n    angle\n    sendCount\n    flashCount\n    hardestSendGrade\n    currentClimb {\n      name\n      grade\n    }\n    reasons\n  }\n': typeof types.LiveSessionFieldsFragmentDoc;
@@ -425,6 +428,10 @@ const documents: Documents = {
     types.ClimbVideoDocument,
   '\n  query ClimbVideoFeed($boardName: String!, $layoutId: Int!, $angle: Int!, $first: Int, $after: String) {\n    climbVideoFeed(boardName: $boardName, layoutId: $layoutId, angle: $angle, first: $first, after: $after) {\n      items {\n        reason\n        video {\n          ...ClimbVideoFields\n          linksElsewhere\n        }\n      }\n      endCursor\n      hasMore\n      openForHome\n    }\n  }\n  \n':
     types.ClimbVideoFeedDocument,
+  '\n  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {\n    climbVideoCounts(climbs: $climbs) {\n      boardName\n      climbUuid\n      count\n      unwatchedCount\n      newSinceCount\n      newest {\n        id\n        postedAt\n      }\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n':
+    types.ClimbVideoCountsDocument,
+  '\n  query CrewVideoRings($first: Int) {\n    crewVideoRings(first: $first) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      latestPostedAt\n      unwatchedCount\n      unwatchedVideoIds\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n':
+    types.CrewVideoRingsDocument,
   '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n':
     types.ClimbVideoPlaybackDocument,
   '\n  query ClimbVideoPlaybacks($ids: [ID!]!) {\n    climbVideoPlaybacks(ids: $ids) {\n      id\n      playback {\n        hlsUrl\n        mp4Url\n        posterUrl\n        expiresAt\n      }\n    }\n  }\n':
@@ -528,6 +535,8 @@ const documents: Documents = {
     types.GymOwnershipLookupDocument,
   '\n  mutation ReassignGymOwner($input: ReassignGymOwnerInput!) {\n    reassignGymOwner(input: $input) {\n      gymUuid\n      gymName\n      previousOwnerId\n      newOwnerId\n      syncFrozenAt\n    }\n  }\n':
     types.ReassignGymOwnerDocument,
+  '\n  query GetGymToday($gymUuid: ID!) {\n    gymToday(gymUuid: $gymUuid) {\n      climberCount\n      sendCount\n      windowHours\n      climbers {\n        id\n        displayName\n        avatarUrl\n      }\n    }\n  }\n':
+    types.GetGymTodayDocument,
   '\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n':
     types.HoldHeatmapDocument,
   '\n  mutation CreateInstagramArtwork($input: InstagramArtworkInput!) {\n    createInstagramArtwork(input: $input)\n  }\n':
@@ -1259,6 +1268,18 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: '\n  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {\n    climbVideoCounts(climbs: $climbs) {\n      boardName\n      climbUuid\n      count\n      unwatchedCount\n      newSinceCount\n      newest {\n        id\n        postedAt\n      }\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n',
+): (typeof documents)['\n  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {\n    climbVideoCounts(climbs: $climbs) {\n      boardName\n      climbUuid\n      count\n      unwatchedCount\n      newSinceCount\n      newest {\n        id\n        postedAt\n      }\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query CrewVideoRings($first: Int) {\n    crewVideoRings(first: $first) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      latestPostedAt\n      unwatchedCount\n      unwatchedVideoIds\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n',
+): (typeof documents)['\n  query CrewVideoRings($first: Int) {\n    crewVideoRings(first: $first) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      latestPostedAt\n      unwatchedCount\n      unwatchedVideoIds\n      videos {\n        ...ClimbVideoFields\n      }\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n',
 ): (typeof documents)['\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n'];
 /**
@@ -1573,6 +1594,12 @@ export function graphql(
 export function graphql(
   source: '\n  mutation ReassignGymOwner($input: ReassignGymOwnerInput!) {\n    reassignGymOwner(input: $input) {\n      gymUuid\n      gymName\n      previousOwnerId\n      newOwnerId\n      syncFrozenAt\n    }\n  }\n',
 ): (typeof documents)['\n  mutation ReassignGymOwner($input: ReassignGymOwnerInput!) {\n    reassignGymOwner(input: $input) {\n      gymUuid\n      gymName\n      previousOwnerId\n      newOwnerId\n      syncFrozenAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetGymToday($gymUuid: ID!) {\n    gymToday(gymUuid: $gymUuid) {\n      climberCount\n      sendCount\n      windowHours\n      climbers {\n        id\n        displayName\n        avatarUrl\n      }\n    }\n  }\n',
+): (typeof documents)['\n  query GetGymToday($gymUuid: ID!) {\n    gymToday(gymUuid: $gymUuid) {\n      climberCount\n      sendCount\n      windowHours\n      climbers {\n        id\n        displayName\n        avatarUrl\n      }\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

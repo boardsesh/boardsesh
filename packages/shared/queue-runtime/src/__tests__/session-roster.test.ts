@@ -4,6 +4,7 @@ import {
   countDistinctSessionUsers,
   countSessionPeers,
   dedupeSessionUsers,
+  findOnlyConnectedPeer,
 } from '../session-roster';
 
 type Roster = { id: string; userId?: string | null };
@@ -183,5 +184,30 @@ describe('countSessionPeers', () => {
   it('returns zeros for a null or empty roster', () => {
     expect(countSessionPeers(null, self)).toEqual({ connected: 0, reconnecting: 0 });
     expect(countSessionPeers([], self)).toEqual({ connected: 0, reconnecting: 0 });
+  });
+});
+
+describe('findOnlyConnectedPeer', () => {
+  type Peer = { id: string; userId?: string | null; connectionState?: string | null };
+  const self = { participantId: 'me', userId: 'user-me' };
+  const me: Peer = { id: 'me', userId: 'user-me', connectionState: 'CONNECTED' };
+  const alex: Peer = { id: 'conn-a', userId: 'user-a', connectionState: 'CONNECTED' };
+
+  it('returns the other climber in a session of two, on one device or two', () => {
+    expect(findOnlyConnectedPeer([me, alex, { ...alex, id: 'conn-b' }], self)).toBe(alex);
+  });
+
+  it('never returns the climber, whichever of their entries is stale or anonymous', () => {
+    const anonymousSelf: Peer = { id: 'me', userId: null, connectionState: 'CONNECTED' };
+    const otherDevice: Peer = { id: 'tablet', userId: 'user-me', connectionState: 'CONNECTED' };
+    const deadSocket: Peer = { id: 'dead-conn', userId: null, connectionState: 'RECONNECTING' };
+    expect(findOnlyConnectedPeer([anonymousSelf, otherDevice, deadSocket], self)).toBeNull();
+    expect(findOnlyConnectedPeer([me, deadSocket, alex], self)).toBe(alex);
+  });
+
+  it('returns nobody alone, in a bigger crew, or without a roster', () => {
+    expect(findOnlyConnectedPeer([me], self)).toBeNull();
+    expect(findOnlyConnectedPeer([me, alex, { id: 'anon', userId: null }], self)).toBeNull();
+    expect(findOnlyConnectedPeer(null, self)).toBeNull();
   });
 });

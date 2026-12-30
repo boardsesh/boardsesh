@@ -12,7 +12,16 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Home now starts with the board you're on and one Climb button. ([#9623](https://github.com/boardsesh/boardsesh/pull/9623))
+- Import a whole session: videos that match your logbook file themselves. ([#9607](https://github.com/boardsesh/boardsesh/pull/9607))
+  Answer one question at a time for the rest, with Undo.
 - Lost access to an unverified email? Change it on the website and keep your logbook. ([#9601](https://github.com/boardsesh/boardsesh/pull/9601))
+
+### Fixed
+
+- Boards stay put in Select Board while your phone scans, so you tap the one you meant ([#9600](https://github.com/boardsesh/boardsesh/pull/9600))
+- Unsent, Sent and your other personal filters no longer show every climb when your sign-in has expired ([#9549](https://github.com/boardsesh/boardsesh/pull/9549))
+  Climb later, Liked Climbs and your picks no longer look empty when your sign-in has expired
 
 ## 2026-12-29
 

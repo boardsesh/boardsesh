@@ -8738,6 +8738,51 @@ type ClimbVideoFeed {
   openForHome: Boolean!
 }
 
+"A climb to count the videos of."
+input ClimbVideoCountInput {
+  boardName: String!
+  "One from before the climb was merged with another works too."
+  climbUuid: String!
+  "ISO 8601 with a time zone, such as when they last tried it. newSinceCount counts from here."
+  since: String
+}
+
+"The videos by others on one climb that this viewer may watch. All zeros when there are none."
+type ClimbVideoCount {
+  boardName: String!
+  "The uuid that was asked for."
+  climbUuid: String!
+  count: Int!
+  "Those they didn't watch yet. The same as count when signed out, or with their watch history off."
+  unwatchedCount: Int!
+  """
+  Those posted after since. The same as count without one. It goes by postedAt, so a video
+  that this viewer could only watch later, such as one its climber said yes to days after
+  it was filmed, doesn't count as new.
+  """
+  newSinceCount: Int!
+  "The first of videos."
+  newest: ClimbVideo
+  """
+  The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+  the climbUuid of the video: for a merged climb it is not always the one asked for.
+  """
+  videos: [ClimbVideo!]!
+}
+
+"A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings)."
+type CrewVideoRing {
+  climber: ClimbVideoClimber!
+  "When they posted the newest one that this viewer may watch."
+  latestPostedAt: String!
+  "Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched."
+  unwatchedCount: Int!
+  "Which of videos are unwatched, in the same order. With the watch history off, all of them."
+  unwatchedVideoIds: [ID!]!
+  "At most 5, newest first. With more than that, unwatched ones get the places."
+  videos: [ClimbVideo!]!
+}
+
 extend enum SocialEntityType {
   """
   A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
@@ -8790,6 +8835,17 @@ extend type Query {
   layout and the angle it came from, and is BAD_USER_INPUT with anything else.
   """
   climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
+  """
+  How many videos others posted on each of these climbs, in the order asked for. More
+  than 20 climbs, or a since that is no time, is BAD_USER_INPUT. Two uuids of one merged climb both give all of its videos, so
+  tell them apart by the ids of the videos and don't add the counts up.
+  """
+  climbVideoCounts(climbs: [ClimbVideoCountInput!]!): [ClimbVideoCount!]!
+  """
+  Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+  those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+  """
+  crewVideoRings(first: Int = 20): [CrewVideoRing!]!
   "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
   climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
 }
@@ -17991,13 +18047,21 @@ type GymPick {
   """
   isVisibleToClimbers: Boolean!
   """
-  Whether this viewer is new enough to the gym to get its picks, the same for
-  every pick of the gym: true signed out, and for a climber with ticks on the
-  gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-  is true; staff get every pick with their own value, to mark "Only climbers new
-  to this gym see this".
+  Whether this viewer gets the picks on the surface asked for, the same for
+  every pick of the gym. On CLIMBS: true signed out, and for a climber with
+  ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+  only ever receive picks where this is true; staff get every pick with their
+  own value, to mark "Only climbers new to this gym see this".
   """
   shownToViewer: Boolean!
+}
+
+"Where the picks are drawn, which decides who gets them."
+enum GymPicksSurface {
+  "The gym page and Climbs: only climbers new to the gym."
+  CLIMBS
+  "The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers."
+  HOME
 }
 
 "A public list staff could pick for one board, with how much of it fits."
@@ -18039,10 +18103,10 @@ extend type Query {
   """
   A gym's picks in order. Open to everyone, signed out included. Climbers get
   only picks whose board they can see at the gym, whose list is public and
-  visible to them, and that are meant for them (shownToViewer). Staff also get
-  the others. Empty for a missing gym or one the viewer cannot see.
+  visible to them, and that are meant for them on that surface (shownToViewer).
+  Staff also get the others. Empty for a missing gym or one the viewer cannot see.
   """
-  gymPicks(gymUuid: ID!): [GymPick!]!
+  gymPicks(gymUuid: ID!, surface: GymPicksSurface = CLIMBS): [GymPick!]!
   """
   Public lists for one gym board with at least one climb that lights on it,
   newest first, each with its fit count. Each request reads a bounded number
@@ -18061,6 +18125,31 @@ extend type Mutation {
   stays even if it is private now.
   """
   setGymPicks(input: SetGymPicksInput!): [GymPick!]!
+}
+
+"Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking."
+type GymToday {
+  """
+  Climbers with at least one public log placed at the gym, attempts included.
+  The same number for every viewer. Climbers who stay anonymous on boards they
+  don't own are counted here and never named.
+  """
+  climberCount: Int!
+  "Flashes and sends among those logs."
+  sendCount: Int!
+  "The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty."
+  climbers: [ClimbVideoClimber!]!
+  "How many hours back the counts go, ending now."
+  windowHours: Int!
+}
+
+extend type Query {
+  """
+  Who climbed at a gym in the last 24 hours, on the boards a climber can see
+  listed there. Open to everyone who can see the gym, signed out included.
+  NOT_FOUND for a missing gym or one the viewer cannot see.
+  """
+  gymToday(gymUuid: ID!): GymToday!
 }
 
 """

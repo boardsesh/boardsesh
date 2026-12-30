@@ -108,22 +108,42 @@ const sumOfSets = (one: CheckPass['answered'], other: CheckPass['answered']) => 
   return all;
 };
 
-/** What `after` has and `before` hasn't, for any other pass. An answer only ever adds to a pass. */
-export function additionOf(before: CheckPass, after: CheckPass): (pass: CheckPass) => CheckPass {
+/** What `after` has and `before` hasn't. An answer only ever adds to a pass. */
+function addedBy(before: CheckPass, after: CheckPass): CheckPass {
   const newIn = (had: ReadonlySet<string> | undefined, has: ReadonlySet<string>) =>
     new Set([...has].filter((id) => !had?.has(id)));
   const newInSets = (had: CheckPass['answered'], has: CheckPass['answered']) =>
     new Map([...has].map(([key, ids]) => [key, newIn(had.get(key), ids)] as const).filter(([, ids]) => ids.size));
-  const added: CheckPass = {
+  return {
     answered: newInSets(before.answered, after.answered),
     skipped: newIn(before.skipped, after.skipped),
     leftOut: newIn(before.leftOut, after.leftOut),
     answeredCards: newInSets(before.answeredCards, after.answeredCards),
   };
+}
+
+/** What one answer added, for any other pass. */
+export function additionOf(before: CheckPass, after: CheckPass): (pass: CheckPass) => CheckPass {
+  const added = addedBy(before, after);
   return (pass) => ({
     answered: sumOfSets(pass.answered, added.answered),
     skipped: sum(pass.skipped, added.skipped),
     leftOut: sum(pass.leftOut, added.leftOut),
     answeredCards: sumOfSets(pass.answeredCards, added.answeredCards),
+  });
+}
+
+/** Any other pass without what one answer added: Undo of that answer. */
+export function takingAway(before: CheckPass, after: CheckPass): (pass: CheckPass) => CheckPass {
+  const added = addedBy(before, after);
+  const less = (one: ReadonlySet<string>, gone: ReadonlySet<string> | undefined) =>
+    new Set([...one].filter((id) => !gone?.has(id)));
+  const lessSets = (one: CheckPass['answered'], gone: CheckPass['answered']) =>
+    new Map([...one].map(([key, ids]) => [key, less(ids, gone.get(key))] as const).filter(([, ids]) => ids.size));
+  return (pass) => ({
+    answered: lessSets(pass.answered, added.answered),
+    skipped: less(pass.skipped, added.skipped),
+    leftOut: less(pass.leftOut, added.leftOut),
+    answeredCards: lessSets(pass.answeredCards, added.answeredCards),
   });
 }

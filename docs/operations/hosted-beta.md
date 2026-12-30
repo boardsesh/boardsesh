@@ -390,8 +390,10 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlayback(id)` | The links to one |
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
+| `climbVideoCounts` | How many videos by others there are on each of at most 20 climbs, with [what is new](../product/video-feed.md#new-videos-on-a-set-of-climbs) |
+| `crewVideoRings` | Climbers they follow who posted in the last 14 days, [with their videos](../product/video-feed.md#crew-rings) |
 
-With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
+With the watching switch off, the lists and the feed are empty, the counts are zero, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
@@ -1019,7 +1021,7 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
 **Share to Instagram** opens `InstagramScreen` (#9080) from a posted video or a private send or attempt.
 Each clip opens with **Cancel**, **Share**, a preview, **Add** and **Trim and crop**.
 
-After an import, **Review sends for Instagram** opens the reachable sends from that save in filming
+After an import, **Review sends for Instagram** on the wizard's last page opens the reachable sends of that import in filming
 order. This action works independently of Boardsesh posting access. A private **Check the finish**
 reminder appears beside the preview while the climber can still skip a video. The reminder stays on the
 phone and never enters the edit or caption.

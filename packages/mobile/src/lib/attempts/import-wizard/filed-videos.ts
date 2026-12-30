@@ -15,6 +15,8 @@ export type FiledItem = {
   isDoubted: boolean;
   /** What was seen. */
   doubtReason: CheckText | null;
+  /** How long the part is that it was cut to. Null when all of it is there. */
+  trimmedMs: number | null;
 };
 export type RefusalKey = 'posted' | 'posting' | 'edited' | 'deleted' | 'stored' | 'notFiled' | 'failed';
 export type Undone = { count: number; refused: readonly RefusalKey[] };
@@ -31,14 +33,20 @@ const refusalKeys: Readonly<Record<string, RefusalKey>> = {
 export const refusalKey = (reason: string): RefusalKey =>
   Object.hasOwn(refusalKeys, reason) ? refusalKeys[reason] : 'failed';
 
-export function filedItem({ id, project, outcome, reason, doubt, doubtReason }: PipelineVideo): FiledItem {
-  return { id, project, outcome, reason, isDoubted: doubt, doubtReason };
+export function filedItem({ id, project, outcome, reason, doubt, doubtReason, trimmedMs }: PipelineVideo): FiledItem {
+  return { id, project, outcome, reason, isDoubted: doubt, doubtReason, trimmedMs };
 }
 
 export const readFiled = async (): Promise<FiledItem[]> => (await importPipeline.filedForYou()).map(filedItem);
 
 export async function undoOne(id: string): Promise<Undone> {
   const result = await importPipeline.undo(id);
+  return result.isUndone ? { count: 1, refused: [] } : { count: 0, refused: [refusalKey(result.reason)] };
+}
+
+/** All of the video again. It stays on its climb. */
+export async function undoTrimOf(id: string): Promise<Undone> {
+  const result = await importPipeline.undoTrim(id);
   return result.isUndone ? { count: 1, refused: [] } : { count: 0, refused: [refusalKey(result.reason)] };
 }
 

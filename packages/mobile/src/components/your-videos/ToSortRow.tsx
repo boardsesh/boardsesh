@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isImportWizardOn } from '../../lib/attempts/import-pipeline/flag';
 import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
@@ -21,7 +20,7 @@ export const ToSortRow = memo(function ToSortRow({ count, onOpen }: ToSortRowPro
       <ArtRow
         art={<Icon name="queue" size={22} color={systemColors.accent} />}
         artSize="regular"
-        title={isImportWizardOn() ? t('bulk.run.needLookAlone', { count }) : t('yours.toSort', { count })}
+        title={t('bulk.run.needLookAlone', { count })}
         accessory="chevron"
         onPress={onOpen ?? undefined}
         testID="videos-to-sort"

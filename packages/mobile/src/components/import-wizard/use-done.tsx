@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { videoImportUndone, type VideoUndoScope } from '@boardsesh/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { copiesMade, savedIds } from '../../lib/attempts/import-wizard/done-rows';
@@ -7,8 +8,8 @@ import {
   readFiled,
   undoEverything,
   undoOne,
+  undoTrimOf,
   type FiledItem,
-  type RefusalKey,
   type Undone,
 } from '../../lib/attempts/import-wizard/filed-videos';
 import { idsToSort } from '../../lib/attempts/import-wizard/run-items';
@@ -17,16 +18,20 @@ import { useTaskActions } from '../../lib/long-tasks/hooks';
 import type { CheckContext } from '../../lib/attempts/check-questions/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { ReviewSession } from '../../lib/attempts/review-session';
-import type { Attempt } from '../../lib/attempts/types';
+import { trimmedLength } from '../../lib/attempts/trim-to-file';
+import { isWithinReach, oldestAttemptFirst, type Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { trackVideoImport } from '../../lib/track-video-import';
+import { canDrawOnVideo } from '../../lib/video-edit/exporter';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend } from '../../lib/video-post/send-batch';
 import { useChoose, useConfirm } from '../../providers/dialog-provider';
 import { openAllVideos } from '../attempts/open-attempts';
 import { useLogSaved } from '../attempts/use-log-saved';
 import { useSavedClips } from '../attempts/use-saved-clips';
-import { openPostSends } from '../video-post/open-post-video';
+import { openPostSends, openSendsForInstagram } from '../video-post/open-post-video';
 import { useCanPostSaved } from '../video-post/use-can-post-saved';
+import { useRefusalWords } from './use-refusal-words';
 
 type Options = {
   archive: Archive;
@@ -40,6 +45,8 @@ type Options = {
   context: Pick<CheckContext, 'since'>;
   session?: ReviewSession;
   isShown: boolean;
+  /** Something filed is taken back here, all of it or its cut. */
+  onTakeBack: () => void;
 };
 
 const NO_IDS: readonly string[] = [];
@@ -47,24 +54,6 @@ const NO_CLIPS: readonly Attempt[] = [];
 const NO_FILED: readonly FiledItem[] = [];
 /** On the video of an attempt a missing filming time is a flag. */
 const undatedIn = (clips: readonly Attempt[]) => new Set(clips.filter(({ undated }) => undated).map(({ id }) => id));
-
-/** Why Undo left a video where it is, in the climber's words. */
-export function useRefusalWords() {
-  const { t } = useTranslation('video');
-  return useCallback(
-    (reason: RefusalKey) =>
-      ({
-        posted: t('wizard.refused.posted'),
-        posting: t('wizard.refused.posting'),
-        edited: t('wizard.refused.edited'),
-        deleted: t('wizard.refused.deleted'),
-        stored: t('wizard.refused.stored'),
-        notFiled: t('wizard.refused.notFiled'),
-        failed: t('wizard.refused.failed'),
-      })[reason],
-    [t],
-  );
-}
 
 /** Asks before every video goes back. One at a time needs no question: the row says what it does. */
 export function useAskUndoAll() {
@@ -82,7 +71,17 @@ export function useAskUndoAll() {
 }
 
 /** What came of an import, and what there is to do with it next. */
-export function useDone({ archive, run, isAboutRun, waiting, settled, context, session, isShown }: Options) {
+export function useDone({
+  archive,
+  run,
+  isAboutRun,
+  waiting,
+  settled,
+  context,
+  session,
+  isShown,
+  onTakeBack,
+}: Options) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const choose = useChoose();
@@ -115,6 +114,16 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
   const clips = useSavedClips(archive, isShown ? ids : NO_IDS) ?? NO_CLIPS;
   const canPost = useCanPostSaved(archive);
   const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
+  // Not about posting on Boardsesh: a reel is made on the phone, so anybody can, where the phone can draw on a video.
+  const reels = useMemo(
+    () =>
+      canDrawOnVideo()
+        ? clips
+            .filter((clip) => clip.outcome === 'send' && isWithinReach(clip, !!archive.sync?.enabled))
+            .sort(oldestAttemptFirst)
+        : NO_CLIPS,
+    [archive, clips],
+  );
   const covers = useMemo(() => [...new Map(sends.map((clip) => [sendSlot(clip), clip])).values()], [sends]);
   const book = useMemo(() => ({ sends: run?.match?.sends ?? [], since: context.since }), [run, context.since]);
   // Without its run nobody knows which sends the logbook had, so none of those it filed is offered for the logbook.
@@ -125,19 +134,21 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
   const { piles, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
   const unlogged = piles.filter(({ unloggedAt, key }) => unloggedAt !== null && !beingLogged.has(key));
 
-  const undo = async (work: () => Promise<Undone>) => {
+  const undo = async (scope: VideoUndoScope, work: () => Promise<Undone>) => {
     if (isBusy.current) {
       return;
     }
     isBusy.current = true;
+    onTakeBack();
     setUndoing(true);
     setNotice(null);
     const { count, refused } = await work().catch((): Undone => ({ count: 0, refused: ['failed'] }));
+    trackVideoImport(videoImportUndone({ scope, undone: count, refused }));
     await load();
     isBusy.current = false;
     setUndoing(false);
     if (count) {
-      const words = t('wizard.done.undone', { count });
+      const words = scope === 'trim' ? t('wizard.done.untrimmed') : t('wizard.done.undone', { count });
       setNotice(words);
       announceQueued(words);
     }
@@ -168,6 +179,10 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
     /** One video per climb. */
     toPost: covers.length,
     toLog: unlogged.length,
+    toShare: reels.length,
+    share: () => openSendsForInstagram(archive, reels),
+    /** Saved with a cut, for the numbers. */
+    trimmed: clips.filter((clip) => trimmedLength(clip) !== null).length,
     /** Were picked and never came in. */
     missed: run ? countOf(run.videos, 'failed', 'lost') : 0,
     /** Null when picking them again is all that helps. */
@@ -175,10 +190,12 @@ export function useDone({ archive, run, isAboutRun, waiting, settled, context, s
     takingSpace: run ? copiesMade(run.copies) : 0,
     isUndoing,
     notice,
-    undo: useStable((id: string) => void undo(() => undoOne(id))),
+    undo: useStable((id: string) => void undo('one', () => undoOne(id))),
+    /** All of the video again. It stays filed. */
+    undoTrim: useStable((id: string) => void undo('trim', () => undoTrimOf(id))),
     undoAll: async () => {
       if (!isBusy.current && (await askUndoAll(filed.length))) {
-        await undo(undoEverything);
+        await undo('all', undoEverything);
       }
     },
     post: () => {

@@ -31,7 +31,7 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview, sugge
   const [failed, setFailed] = useState(false);
   const operation = useRef<AbortController | null>(null);
   // An archive revision (including a just-added clip) replaces the inbox objects.
-  // A change of source closes this screen in useVideoReview.
+  // The page keeps the video it was opened with.
   const source = useRef(clip).current;
   const visible = useRef(false);
   const scanning = result === undefined;

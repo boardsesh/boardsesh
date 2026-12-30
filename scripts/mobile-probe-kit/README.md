@@ -19,8 +19,6 @@ The capture and analysis tools run locally; compact injector fixtures run in the
 | `ios.py` | The iPhone: gestures through a WebDriverAgent runner, launch and files through `devicectl` |
 | `scenario_list_and_drawer.py` | The climb list and the play drawer |
 | `scenario_search_pages.py` | Wait per page of climbs |
-| `probe/apply_video_import_probes.py` | Adds a marker at each of the five counted steps of a video import |
-| `scenario_video_import.py` | A video import up to the saved sorting list. Videos are picked by hand |
 | `scenario_launch.py` | A cold launch. Needs no UI driver |
 | `scenario_film.py` | Hard flicks, filmed, as contact sheets |
 | `scenario_play_swipe.py` | Swiping between climbs at four paces, and three kinds of pull-down close |

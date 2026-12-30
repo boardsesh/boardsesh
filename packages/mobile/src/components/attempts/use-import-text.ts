@@ -62,23 +62,3 @@ export function useImportText(job: ImportJob, isBrief = false) {
   const { t } = useTranslation('video');
   return textOf(t, job, isBrief);
 }
-
-/**
- * Says out loud what an import has to say, once. For the screen that stays while the row comes and goes with the
- * list, the player and the climbs. A row that reads itself out would do it again on each of them. The count moves
- * too often to say it each time.
- */
-export function useSpokenImport(job: ImportJob | null, isInFront: boolean) {
-  const { t } = useTranslation('video');
-  const spoken = useRef<string | null>(null);
-  const said = job && textOf(t, job);
-  const news = said && (said.detail ?? (job?.phase === 'done' ? said.text : null));
-  useEffect(() => {
-    if (isInFront && spoken.current !== news) {
-      spoken.current = news;
-      if (news) {
-        announceQueued(news);
-      }
-    }
-  }, [news, isInFront]);
-}

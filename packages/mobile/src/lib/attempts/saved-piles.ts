@@ -84,14 +84,3 @@ export function goesBefore(filmed: readonly Attempt[], { angle, isMirror }: Atte
   }
   return { tries, isTried: earlier.length > 0 || filmed.some(({ undated }) => undated) };
 }
-
-/** For a list to look at: every log and visit of a climb at one angle together, in the order they were filmed. */
-export function onePerClimb(piles: readonly SavedPile[]): SavedPile[] {
-  const climbs = new Map<string, SavedPile>();
-  for (const pile of piles) {
-    const key = projectKey({ ...pile.project, tickUuid: null });
-    const known = climbs.get(key);
-    climbs.set(key, known ? { ...known, clips: [...known.clips, ...pile.clips] } : pile);
-  }
-  return [...climbs.values()];
-}

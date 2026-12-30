@@ -2724,6 +2724,39 @@ export type ClimbVideoClimber = {
   id: Scalars['ID']['output'];
 };
 
+/** The videos by others on one climb that this viewer may watch. All zeros when there are none. */
+export type ClimbVideoCount = {
+  __typename?: 'ClimbVideoCount';
+  boardName: Scalars['String']['output'];
+  /** The uuid that was asked for. */
+  climbUuid: Scalars['String']['output'];
+  count: Scalars['Int']['output'];
+  /**
+   * Those posted after since. The same as count without one. It goes by postedAt, so a video
+   * that this viewer could only watch later, such as one its climber said yes to days after
+   * it was filmed, doesn't count as new.
+   */
+  newSinceCount: Scalars['Int']['output'];
+  /** The first of videos. */
+  newest?: Maybe<ClimbVideo>;
+  /** Those they didn't watch yet. The same as count when signed out, or with their watch history off. */
+  unwatchedCount: Scalars['Int']['output'];
+  /**
+   * The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+   * the climbUuid of the video: for a merged climb it is not always the one asked for.
+   */
+  videos: Array<ClimbVideo>;
+};
+
+/** A climb to count the videos of. */
+export type ClimbVideoCountInput = {
+  boardName: Scalars['String']['input'];
+  /** One from before the climb was merged with another works too. */
+  climbUuid: Scalars['String']['input'];
+  /** ISO 8601 with a time zone, such as when they last tried it. newSinceCount counts from here. */
+  since?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type ClimbVideoDecision = 'LEAVE_UP' | 'TAKE_DOWN';
 
 /** Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault. */
@@ -4719,6 +4752,20 @@ export type CrewSessionItem = {
   id: Scalars['ID']['output'];
   occurredAt: Scalars['String']['output'];
   session: SessionFeedItem;
+};
+
+/** A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings). */
+export type CrewVideoRing = {
+  __typename?: 'CrewVideoRing';
+  climber: ClimbVideoClimber;
+  /** When they posted the newest one that this viewer may watch. */
+  latestPostedAt: Scalars['String']['output'];
+  /** Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched. */
+  unwatchedCount: Scalars['Int']['output'];
+  /** Which of videos are unwatched, in the same order. With the watch history off, all of them. */
+  unwatchedVideoIds: Array<Scalars['ID']['output']>;
+  /** At most 5, newest first. With more than that, unwatched ones get the places. */
+  videos: Array<ClimbVideo>;
 };
 
 /** Event when the current climb changes. */
@@ -6790,11 +6837,11 @@ export type GymPick = {
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
   /**
-   * Whether this viewer is new enough to the gym to get its picks, the same for
-   * every pick of the gym: true signed out, and for a climber with ticks on the
-   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
-   * is true; staff get every pick with their own value, to mark "Only climbers new
-   * to this gym see this".
+   * Whether this viewer gets the picks on the surface asked for, the same for
+   * every pick of the gym. On CLIMBS: true signed out, and for a climber with
+   * ticks on the gym's boards on fewer than 3 days. On HOME: always true. Climbers
+   * only ever receive picks where this is true; staff get every pick with their
+   * own value, to mark "Only climbers new to this gym see this".
    */
   shownToViewer: Scalars['Boolean']['output'];
 };
@@ -6829,6 +6876,13 @@ export type GymPickOptionsInput = {
   /** Matches the list name, case ignored. */
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Where the picks are drawn, which decides who gets them. */
+export type GymPicksSurface =
+  /** The gym page and Climbs: only climbers new to the gym. */
+  | 'CLIMBS'
+  /** The gym's section on Home: everyone who can see the gym, staff without the rows hidden from climbers. */
+  | 'HOME';
 
 export type GymReachCount = {
   __typename?: 'GymReachCount';
@@ -7000,6 +7054,23 @@ export type GymStatsWindow = {
   tickCount: Scalars['Int']['output'];
   /** Distinct identified accounts from qualifying displays and ticks. */
   uniqueClimbers: Scalars['Int']['output'];
+};
+
+/** Who logged a climb on a gym's boards in the last hours. A list of who was there, never a ranking. */
+export type GymToday = {
+  __typename?: 'GymToday';
+  /**
+   * Climbers with at least one public log placed at the gym, attempts included.
+   * The same number for every viewer. Climbers who stay anonymous on boards they
+   * don't own are counted here and never named.
+   */
+  climberCount: Scalars['Int']['output'];
+  /** The climbers the viewer may see by name, latest log first, at most 8. Can be shorter than climberCount, even empty. */
+  climbers: Array<ClimbVideoClimber>;
+  /** Flashes and sends among those logs. */
+  sendCount: Scalars['Int']['output'];
+  /** How many hours back the counts go, ending now. */
+  windowHours: Scalars['Int']['output'];
 };
 
 /**
@@ -12824,6 +12895,12 @@ export type Query = {
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
   /**
+   * How many videos others posted on each of these climbs, in the order asked for. More
+   * than 20 climbs, or a since that is no time, is BAD_USER_INPUT. Two uuids of one merged climb both give all of its videos, so
+   * tell them apart by the ids of the videos and don't add the counts up.
+   */
+  climbVideoCounts: Array<ClimbVideoCount>;
+  /**
    * Videos on climbs of one type of board, for this viewer: what they haven't watched
    * first. The order is made with the first page and stays as it was then. At most 20 at a
    * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
@@ -12905,6 +12982,11 @@ export type Query = {
   controllerGymManifest: ControllerGymManifest;
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
+  /**
+   * Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+   * those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+   */
+  crewVideoRings: Array<CrewVideoRing>;
   /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
@@ -13074,8 +13156,8 @@ export type Query = {
   /**
    * A gym's picks in order. Open to everyone, signed out included. Climbers get
    * only picks whose board they can see at the gym, whose list is public and
-   * visible to them, and that are meant for them (shownToViewer). Staff also get
-   * the others. Empty for a missing gym or one the viewer cannot see.
+   * visible to them, and that are meant for them on that surface (shownToViewer).
+   * Staff also get the others. Empty for a missing gym or one the viewer cannot see.
    */
   gymPicks: Array<GymPick>;
   /**
@@ -13095,6 +13177,12 @@ export type Query = {
    * bounded to the gym's linked boards and the time window.
    */
   gymStats: GymStats;
+  /**
+   * Who climbed at a gym in the last 24 hours, on the boards a climber can see
+   * listed there. Open to everyone who can see the gym, signed out included.
+   * NOT_FOUND for a missing gym or one the viewer cannot see.
+   */
+  gymToday: GymToday;
   /**
    * Per-hold usage over the climbs a search matches (the hold heatmap). Admin
    * only: every other climber gets the same aggregate on device from the
@@ -14156,6 +14244,11 @@ export type QueryClimbVideoBoardsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryClimbVideoCountsArgs = {
+  climbs: Array<ClimbVideoCountInput>;
+};
+
+/** Root query type for all read operations. */
 export type QueryClimbVideoFeedArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   angle: Scalars['Int']['input'];
@@ -14260,6 +14353,11 @@ export type QueryControllerGymManifestArgs = {
 /** Root query type for all read operations. */
 export type QueryCrewFeedArgs = {
   input?: InputMaybe<CrewFeedInput>;
+};
+
+/** Root query type for all read operations. */
+export type QueryCrewVideoRingsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -14418,6 +14516,7 @@ export type QueryGymPickOptionsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymPicksArgs = {
   gymUuid: Scalars['ID']['input'];
+  surface?: InputMaybe<GymPicksSurface>;
 };
 
 /** Root query type for all read operations. */
@@ -14428,6 +14527,11 @@ export type QueryGymSprayWallsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymStatsArgs = {
   input: GymStatsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymTodayArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -19977,6 +20081,8 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoBoardChoices: ResolverTypeWrapper<ClimbVideoBoardChoices>;
   ClimbVideoBoardViewers: ClimbVideoBoardViewers;
   ClimbVideoClimber: ResolverTypeWrapper<ClimbVideoClimber>;
+  ClimbVideoCount: ResolverTypeWrapper<ClimbVideoCount>;
+  ClimbVideoCountInput: ClimbVideoCountInput;
   ClimbVideoDecision: ClimbVideoDecision;
   ClimbVideoFailure: ClimbVideoFailure;
   ClimbVideoFeed: ResolverTypeWrapper<ClimbVideoFeed>;
@@ -20115,6 +20221,7 @@ export type ResolversTypes = ResolversObject<{
   CrewFeedItem: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CrewFeedItem']>;
   CrewFeedResult: ResolverTypeWrapper<Omit<CrewFeedResult, 'items'> & { items: Array<ResolversTypes['CrewFeedItem']> }>;
   CrewSessionItem: ResolverTypeWrapper<CrewSessionItem>;
+  CrewVideoRing: ResolverTypeWrapper<CrewVideoRing>;
   CurrentClimbChanged: ResolverTypeWrapper<CurrentClimbChanged>;
   CurrentClimbPlacement: CurrentClimbPlacement;
   DeleteAccountInfo: ResolverTypeWrapper<DeleteAccountInfo>;
@@ -20263,6 +20370,7 @@ export type ResolversTypes = ResolversObject<{
   GymPickOption: ResolverTypeWrapper<GymPickOption>;
   GymPickOptionPage: ResolverTypeWrapper<GymPickOptionPage>;
   GymPickOptionsInput: GymPickOptionsInput;
+  GymPicksSurface: GymPicksSurface;
   GymReachCount: ResolverTypeWrapper<GymReachCount>;
   GymReachCoverage: GymReachCoverage;
   GymReachOverview: ResolverTypeWrapper<GymReachOverview>;
@@ -20278,6 +20386,7 @@ export type ResolversTypes = ResolversObject<{
   GymStatsInput: GymStatsInput;
   GymStatsPeriod: GymStatsPeriod;
   GymStatsWindow: ResolverTypeWrapper<GymStatsWindow>;
+  GymToday: ResolverTypeWrapper<GymToday>;
   GymTopClimb: ResolverTypeWrapper<GymTopClimb>;
   HoldIntegrityFilter: HoldIntegrityFilter;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
@@ -20910,6 +21019,8 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoBoard: ClimbVideoBoard;
   ClimbVideoBoardChoices: ClimbVideoBoardChoices;
   ClimbVideoClimber: ClimbVideoClimber;
+  ClimbVideoCount: ClimbVideoCount;
+  ClimbVideoCountInput: ClimbVideoCountInput;
   ClimbVideoFeed: ClimbVideoFeed;
   ClimbVideoFeedItem: ClimbVideoFeedItem;
   ClimbVideoNotice: ClimbVideoNotice;
@@ -21014,6 +21125,7 @@ export type ResolversParentTypes = ResolversObject<{
   CrewFeedItem: ResolversUnionTypes<ResolversParentTypes>['CrewFeedItem'];
   CrewFeedResult: Omit<CrewFeedResult, 'items'> & { items: Array<ResolversParentTypes['CrewFeedItem']> };
   CrewSessionItem: CrewSessionItem;
+  CrewVideoRing: CrewVideoRing;
   CurrentClimbChanged: CurrentClimbChanged;
   DeleteAccountInfo: DeleteAccountInfo;
   DeleteAccountInput: DeleteAccountInput;
@@ -21144,6 +21256,7 @@ export type ResolversParentTypes = ResolversObject<{
   GymStats: GymStats;
   GymStatsInput: GymStatsInput;
   GymStatsWindow: GymStatsWindow;
+  GymToday: GymToday;
   GymTopClimb: GymTopClimb;
   HoldOutlineConfigInput: HoldOutlineConfigInput;
   HoldOutlineOverride: HoldOutlineOverride;
@@ -23122,6 +23235,20 @@ export type ClimbVideoClimberResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ClimbVideoCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoCount'] = ResolversParentTypes['ClimbVideoCount'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newSinceCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newest?: Resolver<Maybe<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  unwatchedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ClimbVideoFeedResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbVideoFeed'] = ResolversParentTypes['ClimbVideoFeed'],
@@ -24164,6 +24291,18 @@ export type CrewSessionItemResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   occurredAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   session?: Resolver<ResolversTypes['SessionFeedItem'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CrewVideoRingResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CrewVideoRing'] = ResolversParentTypes['CrewVideoRing'],
+> = ResolversObject<{
+  climber?: Resolver<ResolversTypes['ClimbVideoClimber'], ParentType, ContextType>;
+  latestPostedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  unwatchedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unwatchedVideoIds?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25346,6 +25485,17 @@ export type GymStatsWindowResolvers<
   startAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uniqueClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymTodayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymToday'] = ResolversParentTypes['GymToday'],
+> = ResolversObject<{
+  climberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climbers?: Resolver<Array<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  windowHours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -29053,6 +29203,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbVideoBoardsArgs, 'boardName' | 'climbUuid'>
   >;
+  climbVideoCounts?: Resolver<
+    Array<ResolversTypes['ClimbVideoCount']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoCountsArgs, 'climbs'>
+  >;
   climbVideoFeed?: Resolver<
     ResolversTypes['ClimbVideoFeed'],
     ParentType,
@@ -29157,6 +29313,12 @@ export type QueryResolvers<
     RequireFields<QueryControllerGymManifestArgs, 'gymRef'>
   >;
   crewFeed?: Resolver<ResolversTypes['CrewFeedResult'], ParentType, ContextType, Partial<QueryCrewFeedArgs>>;
+  crewVideoRings?: Resolver<
+    Array<ResolversTypes['CrewVideoRing']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCrewVideoRingsArgs, 'first'>
+  >;
   defaultBoard?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
   deleteAccountInfo?: Resolver<ResolversTypes['DeleteAccountInfo'], ParentType, ContextType>;
   discoverPlaylists?: Resolver<
@@ -29333,7 +29495,7 @@ export type QueryResolvers<
     Array<ResolversTypes['GymPick']>,
     ParentType,
     ContextType,
-    RequireFields<QueryGymPicksArgs, 'gymUuid'>
+    RequireFields<QueryGymPicksArgs, 'gymUuid' | 'surface'>
   >;
   gymSprayWalls?: Resolver<
     Array<ResolversTypes['SprayWall']>,
@@ -29342,6 +29504,7 @@ export type QueryResolvers<
     RequireFields<QueryGymSprayWallsArgs, 'gymUuid'>
   >;
   gymStats?: Resolver<ResolversTypes['GymStats'], ParentType, ContextType, RequireFields<QueryGymStatsArgs, 'input'>>;
+  gymToday?: Resolver<ResolversTypes['GymToday'], ParentType, ContextType, RequireFields<QueryGymTodayArgs, 'gymUuid'>>;
   holdHeatmap?: Resolver<
     Array<ResolversTypes['HoldStat']>,
     ParentType,
@@ -32256,6 +32419,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoBoard?: ClimbVideoBoardResolvers<ContextType>;
   ClimbVideoBoardChoices?: ClimbVideoBoardChoicesResolvers<ContextType>;
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
+  ClimbVideoCount?: ClimbVideoCountResolvers<ContextType>;
   ClimbVideoFeed?: ClimbVideoFeedResolvers<ContextType>;
   ClimbVideoFeedItem?: ClimbVideoFeedItemResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;
@@ -32339,6 +32503,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CrewFeedItem?: CrewFeedItemResolvers<ContextType>;
   CrewFeedResult?: CrewFeedResultResolvers<ContextType>;
   CrewSessionItem?: CrewSessionItemResolvers<ContextType>;
+  CrewVideoRing?: CrewVideoRingResolvers<ContextType>;
   CurrentClimbChanged?: CurrentClimbChangedResolvers<ContextType>;
   DeleteAccountInfo?: DeleteAccountInfoResolvers<ContextType>;
   DirectoryNotice?: DirectoryNoticeResolvers<ContextType>;
@@ -32424,6 +32589,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymSitemapEntry?: GymSitemapEntryResolvers<ContextType>;
   GymStats?: GymStatsResolvers<ContextType>;
   GymStatsWindow?: GymStatsWindowResolvers<ContextType>;
+  GymToday?: GymTodayResolvers<ContextType>;
   GymTopClimb?: GymTopClimbResolvers<ContextType>;
   HoldOutlineOverride?: HoldOutlineOverrideResolvers<ContextType>;
   HoldStat?: HoldStatResolvers<ContextType>;

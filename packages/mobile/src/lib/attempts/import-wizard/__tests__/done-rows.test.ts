@@ -10,6 +10,7 @@ const filed = (id: string, name: string, over = {}): FiledItem => ({
   reason: { key: 'bulk.logged' },
   isDoubted: false,
   doubtReason: null,
+  trimmedMs: null,
 });
 
 it('puts the videos of a climb together, whichever log they are on', () => {

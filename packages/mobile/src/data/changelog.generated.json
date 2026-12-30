@@ -1,6 +1,36 @@
 {
-  "generatedAt": "2026-12-30T02:41:28.961Z",
+  "generatedAt": "2026-12-30T09:32:40.114Z",
   "entries": [
+    {
+      "prNumber": 9623,
+      "category": "new",
+      "title": "Home now starts with the board you're on and one Climb button.",
+      "mergedAt": "2026-12-30T09:21:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9623"
+    },
+    {
+      "prNumber": 9600,
+      "category": "fixed",
+      "title": "Boards stay put in Select Board while your phone scans, so you tap the one you meant",
+      "mergedAt": "2026-12-30T09:20:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9600"
+    },
+    {
+      "prNumber": 9607,
+      "category": "new",
+      "title": "Import a whole session: videos that match your logbook file themselves.",
+      "mergedAt": "2026-12-30T09:20:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9607",
+      "body": "Answer one question at a time for the rest, with Undo."
+    },
+    {
+      "prNumber": 9549,
+      "category": "fixed",
+      "title": "Unsent, Sent and your other personal filters no longer show every climb when your sign-in has expired",
+      "mergedAt": "2026-12-30T09:16:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9549",
+      "body": "Climb later, Liked Climbs and your picks no longer look empty when your sign-in has expired"
+    },
     {
       "prNumber": 9601,
       "category": "new",
@@ -13442,6 +13472,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-30T03:46:44Z",
+      "sha": "b3ec23ad081896de99928c5abd78dcd5f9b3e233",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "a350cbfdda06ff8951137d569060380d5b43706a"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-30T01:11:09Z",

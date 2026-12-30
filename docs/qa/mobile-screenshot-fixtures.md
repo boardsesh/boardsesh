@@ -747,7 +747,7 @@ So screenshot mode makes the membership deterministic at the source, and the two
 operations get there differently:
 
 - **`GetBulkVoteSummaries` already was.** Its ids come from the whole loaded feed
-  (`sessions` flattened across pages in `SessionsTab.tsx` / `home/index.tsx`),
+  (`sessions` flattened across pages in `SessionsTab.tsx` / `screens/home/use-home-feed-cards.tsx`),
   never from the mounted rows, so pinning the feed to one page
   (`screenshotModeNextPageParam`) was enough — run 34248313427 logged no vote
   misses at all.

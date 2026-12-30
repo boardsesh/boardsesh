@@ -54,9 +54,10 @@ export type CardActionRowProps = {
   leadingKey?: string;
   /**
    * The edge a row of buttons sits at. `end`, the default, is a card's trailing edge. `start` is for a button on
-   * its own under a card, lined up with the card's leading edge.
+   * its own under a card, lined up with the card's leading edge. `fill` is Home's board card alone: one full-width
+   * button is the point of that card, with the quieter one always under it.
    */
-  align?: 'start' | 'end';
+  align?: 'start' | 'end' | 'fill';
   /** Outer spacing only: the room the card leaves above its buttons. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -108,8 +109,10 @@ function CardActionRowComponent({
   const neededWidth = cardActionsNeededWidth(current.widths, secondary !== undefined);
   const hasLeading = leading !== undefined && leading !== null;
   const inline =
-    hasLeading && cardActionsInline({ fontScale, containerWidth, leadingWidth: current.leadingWidth, neededWidth });
-  const stacked = !inline && cardActionsStack({ fontScale, containerWidth, neededWidth });
+    align !== 'fill' &&
+    hasLeading &&
+    cardActionsInline({ fontScale, containerWidth, leadingWidth: current.leadingWidth, neededWidth });
+  const stacked = align === 'fill' || (!inline && cardActionsStack({ fontScale, containerWidth, neededWidth }));
 
   const onContainerLayout = useCallback((event: LayoutChangeEvent) => {
     const { width } = event.nativeEvent.layout;

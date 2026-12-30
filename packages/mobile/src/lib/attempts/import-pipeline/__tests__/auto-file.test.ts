@@ -66,24 +66,6 @@ describe('filing without a tap', () => {
     expect([world.saved(), world.storedFilings()]).toEqual(before);
   });
 
-  it('files nothing once it was switched off during the import, until it is on again', async () => {
-    const isOn = vi.fn(() => true);
-    const world = await aPhone({ isOn });
-    world.app.ticks = [tick()];
-    world.readTicks.mockImplementationOnce(async () => {
-      isOn.mockReturnValue(false);
-      return [tick()];
-    });
-    await world.pipeline.start(linking(['one']));
-    await settle();
-    expect(world.saved()).toEqual([]);
-    expect(await inReview(world)).toHaveLength(1);
-    expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 0, needsLook: 0 } });
-    isOn.mockReturnValue(true);
-    await world.tell('library');
-    expect(world.saved()).toHaveLength(1);
-  });
-
   it('files the rest after a restart in the middle, without doing one twice', async () => {
     const world = await aPhone();
     world.app.ticks = [tick()];
@@ -109,19 +91,6 @@ describe('filing without a tap', () => {
     expect(world.storedFilings()).toHaveLength(3);
     expect(world.storedFilings()[0]).toEqual(first);
     expect(await inReview(world)).toEqual([]);
-  });
-
-  it('files nothing once the flag went off', async () => {
-    let isOn = true;
-    const world = await aPhone({ isOn: () => isOn });
-    // Two takes of one send log, which their answer settles.
-    world.app.ticks = [tick({ status: 'send' })];
-    await world.pipeline.start(linking(['one', 'two']));
-    await settle();
-    isOn = false;
-    await world.archive.updateReview([(await inReview(world))[1]], { project: onTall, outcome: 'send' });
-    await settle();
-    expect(world.saved()).toEqual([]);
   });
 
   it('files nothing any more once the import was stopped', async () => {

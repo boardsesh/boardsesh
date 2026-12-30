@@ -5,6 +5,8 @@ export type {
   ClimbVideoAccess,
   ClimbVideoBoard,
   ClimbVideoBoardChoices,
+  ClimbVideoCount,
+  ClimbVideoCountInput,
   ClimbVideoFailure,
   ClimbVideoFeed,
   ClimbVideoFeedItem,
@@ -13,6 +15,7 @@ export type {
   ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
+  CrewVideoRing,
   LogExtras,
   PostClimbVideoInput,
 } from '../generated/graphql';
@@ -121,6 +124,47 @@ export const GET_CLIMB_VIDEO_FEED = gql`
       endCursor
       hasMore
       openForHome
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Videos by others on at most 20 climbs, in the order asked for. `videos` has the 3 newest, `newest` the first of them. */
+export const GET_CLIMB_VIDEO_COUNTS = gql`
+  query ClimbVideoCounts($climbs: [ClimbVideoCountInput!]!) {
+    climbVideoCounts(climbs: $climbs) {
+      boardName
+      climbUuid
+      count
+      unwatchedCount
+      newSinceCount
+      newest {
+        id
+        postedAt
+      }
+      videos {
+        ...ClimbVideoFields
+      }
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Climbers they follow with videos of the last 14 days, for the rings on Home. Signed in only. */
+export const GET_CREW_VIDEO_RINGS = gql`
+  query CrewVideoRings($first: Int) {
+    crewVideoRings(first: $first) {
+      climber {
+        id
+        displayName
+        avatarUrl
+      }
+      latestPostedAt
+      unwatchedCount
+      unwatchedVideoIds
+      videos {
+        ...ClimbVideoFields
+      }
     }
   }
   ${CLIMB_VIDEO_FIELDS}

@@ -1,6 +1,8 @@
 import { notifyArchive } from '../changes';
 import { isClimbers } from '../filed-by';
 import { acceptedReadings } from '../review-groups';
+import { onlyIfShown } from '../shown-trims';
+import { trimToFile, withoutTrim, withTrim } from '../trim-to-file';
 import { bridgeFor } from './bridge';
 import { fileVideo, type SureVideo } from './filings';
 import { whoDecided } from './judge';
@@ -20,8 +22,8 @@ function mayFile(record: RunRecord, ports: PipelinePorts) {
   return !isRetired && archive.current() && judge !== null && (!judge.usesLogbook || canReadLogbook(record, ports));
 }
 
-/** Exactly what Save would file for it, and why. Null when it doesn't say which log it goes by. */
-function sureVideo({ verdict }: RunRecord, id: string): SureVideo | null {
+/** Exactly what Save would file for it, with its cut, and why. Null when it doesn't say which log it goes by. */
+function sureVideo({ verdict, archive }: RunRecord, id: string, { check }: PipelinePorts): SureVideo | null {
   const reading = verdict?.sure.find(({ clip }) => clip.id === id);
   const save = reading && acceptedReadings([reading]).get(id);
   if (!verdict || !save) {
@@ -31,7 +33,30 @@ function sureVideo({ verdict }: RunRecord, id: string): SureVideo | null {
   const { context } = verdict;
   const by = whoDecided(reading, context);
   const loggedAt = (project?.tickUuid && context.logs.get(project.tickUuid)?.at) || null;
-  return loggedAt !== null || isClimbers(by) ? { clip, save, by, loggedAt } : null;
+  if (loggedAt === null && !isClimbers(by)) {
+    return null;
+  }
+  const scan = check?.scan.state();
+  const said = scan?.archive === archive ? scan.readings.get(id) : undefined;
+  // The card of a video that they label shows its cut before they say what it is, so it has to be right for both.
+  const outcome = by.label === 'user' ? null : reading.outcome;
+  const cut = trimToFile(clip, said, outcome, !!context.turns?.get(id)?.breaks.length);
+  // The last page has Undo trim for what it lists (`listFiled`). What they answered in full isn't there, so that one
+  // only gets the cut that its card showed.
+  const trim = isClimbers(by) ? onlyIfShown(archive, id, cut) : cut;
+  return { clip, save: withTrim(save, clip, trim), by, loggedAt };
+}
+
+/** With its cut, or all of it when nobody can say now that the cut is still about this video. */
+async function fileWithTrim(archive: RunRecord['archive'], run: string, video: SureVideo, mayFile: () => boolean) {
+  try {
+    return await fileVideo(archive, run, video, mayFile);
+  } catch (failure) {
+    if (!video.save.trim) {
+      throw failure;
+    }
+    return fileVideo(archive, run, { ...video, save: withoutTrim(video.save) }, mayFile);
+  }
 }
 
 /**
@@ -48,10 +73,10 @@ export async function fileSure(record: RunRecord, ports: PipelinePorts, isOurs: 
       if (!isWanted()) {
         continue;
       }
-      const video = sureVideo(record, id);
+      const video = sureVideo(record, id, ports);
       const clip = record.basis?.clips.find((one) => one.id === id);
       try {
-        if (video && (await fileVideo(archive, record.now.id, video, isWanted))) {
+        if (video && (await fileWithTrim(archive, record.now.id, video, isWanted))) {
           record.filed(video);
           hasFiled = true;
         } else if (!video && clip) {
@@ -115,9 +140,6 @@ async function lookOnce(record: RunRecord, ports: PipelinePorts) {
   if (record.isRetired || isWorking(record.now.phase) || !(await relook(record, isOurs))) {
     return;
   }
-  if (!ports.isOn()) {
-    return;
-  }
   const isExtra = !record.toFile().length;
   if (isExtra && !(record.isLogbookOld && !record.now.preset && canReadLogbook(record, ports))) {
     return;
@@ -153,7 +175,7 @@ export async function readOwed(record: RunRecord, ports: PipelinePorts) {
   const { check } = record;
   const { phase } = record.now;
   const isOver = !isWorking(phase) && phase !== 'checking' && phase !== 'stopped' && !record.isRetired;
-  if (!check || !isOver || !ports.isOn() || !check.owes(new Set(record.filings.filedIds()))) {
+  if (!check || !isOver || !check.owes(new Set(record.filings.filedIds()))) {
     return;
   }
   const isOurs = record.shareTurn();

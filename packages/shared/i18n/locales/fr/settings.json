@@ -762,7 +762,7 @@
     "boardReview": "Vérifie qui peut accéder à chaque board à domicile et à son emplacement exact.",
     "reviewBoards": "Vérifier mes boards",
     "anonymousOnForeignBoards": "Rester anonyme sur les boards qui ne sont pas à moi",
-    "anonymousOnForeignBoardsDescription": "Les boards des salles et de tes amis affichent un grimpeur anonyme à ta place dans leur historique, leur classement, En train de grimper et les sessions à proximité. Les personnes d’une session que tu rejoins voient toujours ton nom. Tes croix comptent toujours et tu vois toujours ton propre nom.",
+    "anonymousOnForeignBoardsDescription": "Les boards des salles et de tes amis affichent un grimpeur anonyme à ta place dans leur historique, leur classement, Ton crew en ce moment et les sessions à proximité. Les personnes d’une session que tu rejoins voient toujours ton nom. Tes croix comptent toujours et tu vois toujours ton propre nom.",
     "offline": "Connecte-toi pour enregistrer les changements. Tes réglages enregistrés n’ont pas changé.",
     "saveFailed": "Enregistrement impossible. Tes réglages enregistrés n’ont pas changé. Connecte-toi et réessaie.",
     "saved": "Réglages de confidentialité enregistrés",

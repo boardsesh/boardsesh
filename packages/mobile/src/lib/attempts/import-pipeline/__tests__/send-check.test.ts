@@ -46,7 +46,7 @@ describe('the check of an import', () => {
     expect(world.check()?.hints.get(second)?.priority).toBe('check');
   });
 
-  it('ends ready when nothing it found speaks against the logbook, and applies no trim', async () => {
+  it('ends ready when nothing it found speaks against the logbook, and files it with the cut', async () => {
     const world = await anIPhone();
     world.app.ticks = [tick()];
     await world.bringIn(1);
@@ -54,7 +54,7 @@ describe('the check of an import', () => {
     expect(world.run()?.phase).toBe('ready');
     const [id] = world.clipIds();
     expect(world.scan().state().readings.get(id)?.isTrimUsed).toBeUndefined();
-    expect(world.saved()).toMatchObject([{ id, outcome: 'try', startMs: 0, endMs: 11_000, coverMs: 0 }]);
+    expect(world.saved()).toMatchObject([{ id, outcome: 'try', startMs: 2000, endMs: 9900, durationMs: 11_000 }]);
   });
 
   it('reads the take before a logged send first, and one that nothing explains before a logged attempt', async () => {

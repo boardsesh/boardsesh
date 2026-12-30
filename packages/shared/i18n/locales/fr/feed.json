@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Tu es sur",
+        "climb": "Grimper",
+        "keepClimbing": "Continue à grimper",
+        "startWithCrew": "Démarre une session avec ton crew",
+        "withClimber": "avec {{name}}",
+        "switchHint": "Ouvre tes boards pour en changer",
+        "findTitle": "Trouve ta board",
+        "findBody": "Choisis la board sur laquelle tu grimpes pour voir les blocs, la beta et ton crew."
+      },
       "betaOpenError": "Impossible d'ouvrir cette vidéo beta.",
       "betaCardLabel": "Ouvrir la vidéo beta",
       "feedTitle": "De votre crew",
@@ -41,8 +51,6 @@
           "openRecord": "Ouvrir {{climb}}"
         },
         "session": {
-          "startTitle": "Démarre une session",
-          "startBody": "Choisis un entraînement ou grimpe librement",
           "running": "Session en cours",
           "open": "Ouvrir la session",
           "lastWorkoutToday": "Dernier entraînement · Aujourd’hui",
@@ -106,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "En train de grimper",
+      "title": "Ton crew en ce moment",
       "liveCount_one": "{{count}} en direct",
       "liveCount_other": "{{count}} en direct",
       "live": "En direct",

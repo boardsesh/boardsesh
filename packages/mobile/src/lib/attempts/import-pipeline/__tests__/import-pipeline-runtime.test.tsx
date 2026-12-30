@@ -5,13 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Archive } from '../../use-archive';
 
 const app = vi.hoisted(() => ({
-  isOn: true,
   archive: null as unknown,
   deleted: new Set<string>(),
   request: vi.fn(),
   resume: vi.fn(async () => 'nothing'),
   readNames: vi.fn(),
-  keep: vi.fn(),
 }));
 vi.mock('../../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => app.deleted }));
 // Another function on each render, as in the app.
@@ -22,10 +20,9 @@ vi.mock('../../../graphql/hooks/use-session-artwork-request', () => ({
       app.request(...sent),
 }));
 vi.mock('../../../graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: undefined }) }));
-vi.mock('../../../long-tasks/use-keep-launch-flag', () => ({ useKeepLaunchFlag: app.keep }));
 vi.mock('../../session-log-names', () => ({ readSessionLogNames: app.readNames }));
 vi.mock('../../use-archive', () => ({ useArchive: () => app.archive }));
-vi.mock('../flag', () => ({ importWizardFlag: {}, isImportWizardOn: () => app.isOn }));
+vi.mock('../count-ends', () => ({ countImportEnds: () => () => {} }));
 vi.mock('../pipeline', () => ({ importPipeline: { resume: app.resume } }));
 
 import { bridgeFor, subscribeBridge } from '../bridge';
@@ -45,7 +42,7 @@ const draw = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(app, { isOn: true, archive, deleted: new Set() });
+  Object.assign(app, { archive, deleted: new Set() });
 });
 afterEach(cleanup);
 
@@ -85,11 +82,4 @@ it('tells the pipeline only when something changed', () => {
   expect(heard).toHaveBeenCalledOnce();
   expect(bridgeFor(archive)?.deletedTicks.has('tick')).toBe(true);
   stop();
-});
-
-it('only keeps the flag for the next launch while it is off', () => {
-  app.isOn = false;
-  draw();
-  expect(app.keep).toHaveBeenCalledWith('video-import-wizard', expect.anything());
-  expect([app.resume.mock.calls, bridgeFor(archive)]).toEqual([[], null]);
 });

@@ -5,6 +5,16 @@
   },
   "mobile": {
     "home": {
+      "boardCard": {
+        "youreOn": "Estás en",
+        "climb": "Escala",
+        "keepClimbing": "Sigue escalando",
+        "startWithCrew": "Empieza una sesión con tu grupo",
+        "withClimber": "con {{name}}",
+        "switchHint": "Abre tus plafones para cambiar",
+        "findTitle": "Encuentra tu plafón",
+        "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu grupo."
+      },
       "betaOpenError": "No se pudo abrir ese vídeo de beta.",
       "betaCardLabel": "Abrir vídeo de beta",
       "feedTitle": "De tu crew",
@@ -41,8 +51,6 @@
           "openRecord": "Abrir {{climb}}"
         },
         "session": {
-          "startTitle": "Empieza una sesión",
-          "startBody": "Elige un entrenamiento o simplemente escala",
           "running": "Sesión en marcha",
           "open": "Abrir sesión",
           "lastWorkoutToday": "Último entrenamiento · Hoy",
@@ -106,7 +114,7 @@
       }
     },
     "liveSessions": {
-      "title": "Escalando ahora",
+      "title": "Tu crew ahora",
       "liveCount_one": "{{count}} en directo",
       "liveCount_other": "{{count}} en directo",
       "live": "En directo",

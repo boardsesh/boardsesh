@@ -3,6 +3,10 @@
  * docs/product/gym-picks.md. `board` and `playlist` are the regular
  * `UserBoard` and `Playlist` objects; their shapes live with those types.
  */
+
+/** Where picks are drawn: CLIMBS keeps them for climbers new to the gym, HOME shows them to everyone. */
+export type GymPicksSurface = 'CLIMBS' | 'HOME';
+
 export type GymPickInput = {
   boardUuid: string;
   playlistUuid: string;

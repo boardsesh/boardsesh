@@ -147,3 +147,18 @@ The web database login reaches the source writers but has no direct access to
 the comparison mapping, exposure records or sequence. The auth fence verifies
 the complete exposure trigger, function and journal dependency set before it
 approves the new writer path.
+
+## Climbed here today
+
+`gymToday(gymUuid)` is the public counterpart of Insights: who logged a climb at a gym in the last 24 hours, for the gym's section on Home ("Climbed here today: Jun K, Hana W and 6 others"). It is a list of who was there, latest first, never a ranking by sends. Code: `packages/backend/src/graphql/resolvers/social/gym-today.ts`; client document `GET_GYM_TODAY`. No screen uses it yet ([#9611](https://github.com/boardsesh/boardsesh/issues/9611)).
+
+- **Who may ask:** anyone who can see the gym (`viewerCanSeeGym`), signed out included. A missing gym and a private one both answer `NOT_FOUND`, as `gymBoards` does. A merged gym's uuid reads the surviving gym. 30 reads a minute.
+- **Which logs:** the ones Insights accepts as evidence of the venue. Native ticks with an attribution (`uuid`, `presence`, `session` or `edit`), whose `reporting_board_id` is their board and whose `reporting_gym_id` is this gym or one merged into it. A log `saveTick` filed under the climber's own board only because the setup matched has no attribution and never counts, and neither does an import. Displays are left out: this lists logs.
+- **Which boards:** the live boards linked to the gym that a signed-out climber finds listed there (`gymBoardListingConditions`). Private, unlisted and restricted walls stay out for staff too.
+- **Window:** a rolling 24 hours of `climbed_at` (`windowHours`), the same as the leaderboard's "day". The gym's time zone is not used, since many gyms have none. Logs dated in the future are left out.
+- **`climberCount` and `sendCount`:** climbers with a public log (`tickPrivacyCondition(null)`), attempts included, and the flashes and sends among those logs. Every viewer gets the same numbers: a count that moved when somebody blocked or followed a climber would say whether that climber was there. A private account counts only through a log it made public. No minimum group size applies: no public gym or board number has one.
+- **`climbers`:** at most 8 of those climbers, by their latest log, that this viewer may see by name. Climbers in a block with the viewer are left out. Climbers who [stay anonymous on boards they don't own](../product/privacy.md) are counted and never named to anyone but themselves, also when they own a board at the gym. So the list can be shorter than the count, even empty while the count is not.
+
+**Known limit.** A log that names a board is placed at the gym that board is linked to, here as in Insights. `createBoard` can link a new board to a synced, unclaimed gym within 150 m, so a public home wall linked to the gym next door puts its climbers at that gym when they pick the wall in the app. `gym-today-attribution.test.ts` pins this.
+
+The read is one read-only transaction under a 2-second statement timeout (`TEMPORARILY_UNAVAILABLE` past it): the merged gyms' ids, then the gym's boards with one range of `boardsesh_ticks_board_climbed_at_idx` each, one row per climber. A second query checks names for the 200 latest climbers (`visibleActivityUserIds`).

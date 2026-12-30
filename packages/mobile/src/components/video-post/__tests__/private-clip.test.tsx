@@ -72,7 +72,6 @@ vi.mock('../../CardActionRow', async () => (await import('./fake-native')).contr
 
 import InstagramClip from '../InstagramClip';
 import { openPostSends, openSendsForInstagram, openSessionPosts, videoDraft } from '../open-post-video';
-import { PostSaved } from '../PostSaved';
 import { shareClip } from '../use-share-clip';
 
 const clip: Attempt = {
@@ -406,75 +405,5 @@ describe('Post after saving videos', () => {
     const { params } = phone.pushed[0];
     expect(Object.keys(params)).toEqual(['id']);
     expect(videoDraft(params.id)).toMatchObject({ several: { archive: phone.archive, session } });
-  });
-  const other = { ...clip, id: '2', climbUuid: 'other' };
-  const showSaved = (...clips: Attempt[]) => {
-    cleanup();
-    render(<PostSaved archive={phone.archive as Archive} clips={clips} />);
-  };
-
-  it('counts climbs for Boardsesh and includes each playable send for Instagram in filming order', () => {
-    const earlier = { ...clip, id: 'first', recordedAt: clip.recordedAt - 1 };
-    const posted = { ...clip, id: 'up', postId: 'already', recordedAt: clip.recordedAt + 1 };
-    showSaved(clip, posted, { ...other, outcome: 'try' }, earlier, { ...clip, id: 'missing', local: false });
-    expect(screen.getByRole('button', { name: 'Post 1 to Boardsesh' })).toBeTruthy();
-    expect(phone.pushed).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Review 3 sends for Instagram' }));
-    expect(phone.pushed).toHaveLength(1);
-    const { params } = phone.pushed[0];
-    expect(Object.keys(params)).toEqual(['id']);
-    expect(videoDraft(params.id)).toEqual({ instagram: { archive: phone.archive, ids: ['first', '1', 'up'] } });
-    expect(download).not.toHaveBeenCalled();
-  });
-
-  it('opens the dated send first with its latest trim and finish reminder, leaving the undated one for later', async () => {
-    showSaved({ ...other, recordedAt: clip.recordedAt - 1, undated: { sessionId: null } }, clip);
-    fireEvent.click(screen.getByRole('button', { name: 'Review 2 sends for Instagram' }));
-    expect(known).not.toHaveBeenCalled();
-    known.mockResolvedValueOnce({ ...clip, startMs: 8_000, checkFinishBeforePost: true });
-    await openSelected();
-    expect(known.mock.calls).toEqual([['1']]);
-    expect(phone.page?.sequence?.position).toBe('Video 1 of 2');
-    expect(source()).toMatchObject({
-      checkFinishBeforePost: true,
-      savedTrim: { startMs: 8_000, endMs: 24_000 },
-      edit: { muted: true, trim: { startMs: 8_000, endMs: 24_000 } },
-    });
-    expect(download).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('opens the pages for the sends among them, and leaves the attempts out', () => {
-    showSaved(clip, other, { ...clip, id: '4', climbUuid: 'third', outcome: 'try' });
-    fireEvent.click(screen.getByRole('button', { name: 'Post 2 to Boardsesh' }));
-    expect(videoDraft(phone.pushed[0].params.id)).toMatchObject({ several: { ids: ['1', '2'] } });
-  });
-
-  it.each(['canWatch', 'canPost', 'canCut'] as const)('keeps Instagram separate when %s is off', (gate) => {
-    phone[gate] = false;
-    showSaved(clip);
-    expect(screen.getByRole('button').textContent).toBe('Review 1 send for Instagram');
-  });
-
-  it('keeps the existing Post action when this build cannot make Reels', () => {
-    phone.canDraw = false;
-    showSaved(clip, { ...clip, id: 'duplicate' });
-    expect(screen.getByRole('button').textContent).toBe('Post');
-    showSaved(clip, other);
-    expect(screen.getByRole('button').textContent).toBe('Post 2');
-    showSaved({ ...other, postId: 'up' });
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('skips attempts, unavailable recordings and stale accounts', () => {
-    showSaved();
-    expect(screen.queryByRole('button')).toBeNull();
-    showSaved({ ...clip, outcome: 'try' }, { ...other, local: false, cloud: true });
-    expect(screen.queryByRole('button')).toBeNull();
-    showSaved({ ...clip, link: 'here', local: false });
-    const instagram = screen.getByRole('button', { name: 'Review 1 send for Instagram' });
-    phone.archive = makeArchive('robin');
-    fireEvent.click(instagram);
-    expect(phone.pushed).toEqual([]);
   });
 });

@@ -1,14 +1,6 @@
 import { expect, it } from 'vitest';
 import type { FiledLog, ReviewClip } from '../review';
-import {
-  acceptedReadings,
-  groupReadings,
-  nextReviewClip,
-  readClips,
-  reconcileEndings,
-  reviewEnding,
-  tappedOutcome,
-} from '../review-groups';
+import { acceptedReadings, readClips, reconcileEndings, reviewEnding } from '../review-groups';
 import { suggestOutcomes } from '../suggest-outcome';
 import { project } from './fixtures';
 
@@ -50,18 +42,15 @@ function review(clips: ReviewClip[], later = low, visited = ['early', 'late'], f
   );
   const readings = readClips(clips, matches, scan.defaults, scan.hints);
   const earlier = readings.find((row) => row.clip.id === early.id)!;
-  const [group] = groupReadings(readings, matches, () => 60000);
-  return { earlier, group, saved: acceptedReadings(readings), readings, hints: scan.hints };
+  return { earlier, saved: acceptedReadings(readings), hints: scan.hints };
 }
 
 it.each([false, true])(
   'offers the earlier finish first without moving the logged Send (reversed picker: %s)',
   (reverse) => {
-    const { earlier, group, saved, hints, readings } = review(reverse ? [late, early] : [early, late]);
+    const { earlier, saved, hints } = review(reverse ? [late, early] : [early, late]);
     expect(earlier).toMatchObject({ outcome: null, hint: 'send', isReady: false });
     expect(hints.get(early.id)).toEqual(high);
-    expect(tappedOutcome(earlier, group)).toBe('send');
-    expect(nextReviewClip(readings, late.id, new Set(), hints)).toBe(earlier);
     expect(saved).toEqual(new Map([[late.id, { project: tick, outcome: 'send', checkFinishBeforePost: true }]]));
   },
 );
@@ -82,21 +71,19 @@ it('keeps Check the finish while waiting or when the later finish also looks lik
 
 it('keeps the earlier take unlabelled when the later send is already saved', () => {
   const filed = new Map([['send', { send: 35000 }]]);
-  const { earlier, group, saved } = review([early], low, ['early'], filed);
+  const { earlier, saved } = review([early], low, ['early'], filed);
   expect(earlier).toMatchObject({ outcome: null, hint: 'check' });
   expect(saved.size).toBe(0);
-  // The last visible row still offers Send on a tap. It never inherits the saved answer.
-  expect(tappedOutcome(earlier, group)).toBe('send');
+  // It never inherits the saved answer.
   const explicit = review([{ ...early, outcome: 'send' }], low, ['early'], filed);
   expect(explicit.saved.get(early.id)?.outcome).toBe('send');
 });
 
 it('suggests the earlier finish without selecting it after the later attempt is saved', () => {
   const filed = new Map([['send', { attempts: new Set([late.filmedMs!]) }]]);
-  const { earlier, group, saved } = review([early], low, ['early'], filed);
+  const { earlier, saved } = review([early], low, ['early'], filed);
   expect(earlier).toMatchObject({ project: tick, outcome: null, isReady: false, hint: 'send' });
   expect(saved.size).toBe(0);
-  expect(tappedOutcome(earlier, group)).toBe('send');
   const answered = review([{ ...early, outcome: 'send' }], low, ['early'], filed);
   expect(answered.saved.get(early.id)).toEqual({ project: tick, outcome: 'send' });
 });

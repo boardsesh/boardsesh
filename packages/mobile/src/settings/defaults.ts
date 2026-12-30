@@ -71,6 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
+  homeSectionsV2: null,
   homeLogbookImportCardShown: true,
   homeYearRecapCardShown: true,
   profileSectionsV1: null,

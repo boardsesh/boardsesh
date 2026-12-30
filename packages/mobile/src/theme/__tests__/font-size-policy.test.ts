@@ -24,6 +24,7 @@ it('mobile content and inputs resolve font sizes through theme tokens', () => {
   const violations = [
     ...componentFiles(join(mobileRoot, 'app')),
     ...componentFiles(join(mobileRoot, 'src/components')),
+    ...componentFiles(join(mobileRoot, 'src/screens')),
   ].filter((path) => /\bfontSize:\s*\d/.test(readFileSync(path, 'utf8')));
   expect(violations).toEqual([]);
 });

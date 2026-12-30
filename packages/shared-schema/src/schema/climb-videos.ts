@@ -229,6 +229,51 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     openForHome: Boolean!
   }
 
+  "A climb to count the videos of."
+  input ClimbVideoCountInput {
+    boardName: String!
+    "One from before the climb was merged with another works too."
+    climbUuid: String!
+    "ISO 8601 with a time zone, such as when they last tried it. newSinceCount counts from here."
+    since: String
+  }
+
+  "The videos by others on one climb that this viewer may watch. All zeros when there are none."
+  type ClimbVideoCount {
+    boardName: String!
+    "The uuid that was asked for."
+    climbUuid: String!
+    count: Int!
+    "Those they didn't watch yet. The same as count when signed out, or with their watch history off."
+    unwatchedCount: Int!
+    """
+    Those posted after since. The same as count without one. It goes by postedAt, so a video
+    that this viewer could only watch later, such as one its climber said yes to days after
+    it was filmed, doesn't count as new.
+    """
+    newSinceCount: Int!
+    "The first of videos."
+    newest: ClimbVideo
+    """
+    The newest, at most 3. linksElsewhere is empty. To open the climb or ask climbVideos, use
+    the climbUuid of the video: for a merged climb it is not always the one asked for.
+    """
+    videos: [ClimbVideo!]!
+  }
+
+  "A climber this viewer follows, with the videos they posted in the last 14 days (docs/product/video-feed.md#crew-rings)."
+  type CrewVideoRing {
+    climber: ClimbVideoClimber!
+    "When they posted the newest one that this viewer may watch."
+    latestPostedAt: String!
+    "Of all their videos in the 14 days, not only those in videos. With the watch history off, every one counts as unwatched."
+    unwatchedCount: Int!
+    "Which of videos are unwatched, in the same order. With the watch history off, all of them."
+    unwatchedVideoIds: [ID!]!
+    "At most 5, newest first. With more than that, unwatched ones get the places."
+    videos: [ClimbVideo!]!
+  }
+
   extend enum SocialEntityType {
     """
     A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
@@ -281,6 +326,17 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     layout and the angle it came from, and is BAD_USER_INPUT with anything else.
     """
     climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
+    """
+    How many videos others posted on each of these climbs, in the order asked for. More
+    than 20 climbs, or a since that is no time, is BAD_USER_INPUT. Two uuids of one merged climb both give all of its videos, so
+    tell them apart by the ids of the videos and don't add the counts up.
+    """
+    climbVideoCounts(climbs: [ClimbVideoCountInput!]!): [ClimbVideoCount!]!
+    """
+    Climbers this viewer follows who posted videos in the last 14 days, on any type of board:
+    those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
+    """
+    crewVideoRings(first: Int = 20): [CrewVideoRing!]!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }

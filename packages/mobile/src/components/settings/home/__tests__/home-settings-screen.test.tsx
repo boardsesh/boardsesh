@@ -142,6 +142,7 @@ vi.mock('../../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../../lib/announce-queued', () => ({ announceQueued: announce.announceQueued }));
 vi.mock('../../../../settings/hooks', () => ({
   subscribeSettings: settingsFile.subscribe,
+  hasSetting: (key: string) => settings.values.has(key),
   getSetting: settingsFile.get,
   setSetting: settingsFile.set,
 }));
@@ -227,18 +228,18 @@ describe('HomeSettingsScreen', () => {
     expect(hostedRow().height).toBe(9 * 68);
     const { container } = renderHostedRows();
     expect(switchLabels(container)).toEqual([
+      `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
-      `${SECTION_KEY}.session`,
-      `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
       'climbLater.title',
       `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.newBenchmarks`,
-      `${SECTION_KEY}.board`,
-      `${SECTION_KEY}.beta`,
+      `${SECTION_KEY}.session`,
     ]);
-    expect(container.querySelector('[data-testid="section-layout-move-up-board"]')).not.toBeNull();
-    const lastDown = container.querySelector('[data-testid="section-layout-move-down-beta"]') as HTMLButtonElement;
+    expect(container.querySelector('[data-testid="section-layout-always-jumpBackIn"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="section-layout-move-up-projects"]')).not.toBeNull();
+    const lastDown = container.querySelector('[data-testid="section-layout-move-down-session"]') as HTMLButtonElement;
     expect(lastDown.disabled).toBe(true);
   });
 
@@ -259,49 +260,28 @@ describe('HomeSettingsScreen', () => {
     render(createElement(HomeSettingsScreen));
     const hosted = renderHostedRows();
     act(() => {
-      fireEvent.click(hosted.container.querySelector('[data-testid="section-layout-move-up-beta"]') as HTMLElement);
+      fireEvent.click(hosted.container.querySelector('[data-testid="section-layout-move-up-session"]') as HTMLElement);
     });
-    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'beta' }]);
-    expect(homeSectionsStore.getLayout().order).toEqual([
-      'week',
-      'session',
-      'climbingNow',
-      'projects',
-      'climbLater',
-      'newBenchmarks',
-      'playlists',
-      'beta',
-      'board',
-      'feed',
-    ]);
+    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'session' }]);
+    expect(homeSectionsStore.getLayout().order.slice(-3)).toEqual(['session', 'playlists', 'feed']);
 
     act(() => {
-      homeSectionsStore.setVisible('beta', true);
+      homeSectionsStore.setVisible('session', true);
     });
     // Home draws the switched-on sections above the feed in the stored order.
-    expect(visibleTopHomeSections(homeSectionsStore.getLayout())).toEqual([
-      'week',
-      'session',
-      'climbingNow',
-      'projects',
-      'climbLater',
-      'newBenchmarks',
-      'playlists',
-      'beta',
-    ]);
+    expect(visibleTopHomeSections(homeSectionsStore.getLayout()).slice(-2)).toEqual(['session', 'playlists']);
 
     cleanup();
     render(createElement(HomeCustomizeSheet, { visible: true, onClose: vi.fn() }));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
+      `${SECTION_KEY}.rings`,
+      `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
-      `${SECTION_KEY}.session`,
-      `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
       'climbLater.title',
       `${SECTION_KEY}.newBenchmarks`,
+      `${SECTION_KEY}.session`,
       `${SECTION_KEY}.playlists`,
-      `${SECTION_KEY}.beta`,
-      `${SECTION_KEY}.board`,
       `${SECTION_KEY}.feed`,
     ]);
   });
@@ -312,69 +292,57 @@ describe('HomeSettingsScreen', () => {
     render(createElement(HomeSettingsScreen));
     const sectionRows = () =>
       (captured.model?.sections.find((section) => section.key === 'sections')?.rows ?? []) as MoreToggleRow[];
-    expect(sectionRows().map((row) => [row.kind, row.key])).toEqual([
-      ['toggle', 'week'],
-      ['toggle', 'session'],
-      ['toggle', 'climbingNow'],
-      ['toggle', 'projects'],
-      ['toggle', 'climbLater'],
-      ['toggle', 'playlists'],
-      ['toggle', 'newBenchmarks'],
-      ['toggle', 'board'],
-      ['toggle', 'beta'],
+    expect(sectionRows().map((row) => [row.kind, row.key, row.switchHidden === true])).toEqual([
+      ['toggle', 'rings', false],
+      ['toggle', 'jumpBackIn', true],
+      ['toggle', 'beta', false],
+      ['toggle', 'week', false],
+      ['toggle', 'projects', false],
+      ['toggle', 'climbLater', false],
+      ['toggle', 'playlists', false],
+      ['toggle', 'newBenchmarks', false],
+      ['toggle', 'session', false],
     ]);
     expect(rows().some((row) => row.kind === 'custom')).toBe(false);
-    // Up then down on every row; the first can't go up, the last can't pass the feed.
-    expect(sectionRows().map((row) => row.actions?.map((action) => `${action.icon}:${!action.disabled}`))).toEqual([
-      ['moveUp:false', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:true'],
-      ['moveUp:true', 'moveDown:false'],
+    // Up then down on every row: the first can't go up, nothing but the crew row
+    // changes places with Jump back in, and the last can't pass the feed.
+    expect(sectionRows().map((row) => row.actions?.map((action) => !action.disabled))).toEqual([
+      [false, true],
+      [true, false],
+      [false, true],
+      [true, true],
+      [true, true],
+      [true, true],
+      [true, true],
+      [true, true],
+      [true, false],
     ]);
     expect(toggle('feed').actions).toBeUndefined();
 
-    act(() => toggle('board').actions?.[0].onPress());
-    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'board' }]);
-    expect(settings.values.get('homeSectionsV1')).toMatchObject({
-      order: [
-        'week',
-        'session',
-        'climbingNow',
-        'projects',
-        'climbLater',
-        'playlists',
-        'board',
-        'newBenchmarks',
-        'beta',
-        'feed',
-      ],
-    });
+    act(() => toggle('projects').actions?.[0].onPress());
+    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'projects' }]);
+    expect(settings.values.get('homeSectionsV2')).toMatchObject({ order: homeSectionsStore.getLayout().order });
     expect(announce.announceQueued).toHaveBeenCalledWith(
-      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.board`, position: 7, count: 9 })}`,
+      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.projects`, position: 4, count: 9 })}`,
     );
     expect(sectionRows().map((row) => row.key)).toEqual([
-      'week',
-      'session',
-      'climbingNow',
+      'rings',
+      'jumpBackIn',
+      'beta',
       'projects',
+      'week',
       'climbLater',
       'playlists',
-      'board',
       'newBenchmarks',
-      'beta',
+      'session',
     ]);
 
     // A disabled button does nothing.
-    act(() => toggle('week').actions?.[0].onPress());
+    act(() => toggle('rings').actions?.[0].onPress());
     expect(settingChangedCalls()).toHaveLength(1);
 
-    act(() => toggle('board').onValueChange(true));
-    expect(homeSectionsStore.getLayout().visible.board).toBe(true);
+    act(() => toggle('session').onValueChange(true));
+    expect(homeSectionsStore.getLayout().visible.session).toBe(true);
   });
 
   it('reports a switch once, under the Home page', () => {
@@ -391,10 +359,9 @@ describe('HomeSettingsScreen', () => {
     act(() => button('focused').onPress());
     expect(button('focused').disabled).toBe(true);
     expect(button('restoreDefaults').disabled).toBe(false);
-    expect(toggle('feed').value).toBe(false);
     act(() => button('restoreDefaults').onPress());
-    expect(toggle('feed').value).toBe(true);
-    expect(settings.values.get('homeSectionsV1')).toBeNull();
+    expect(button('restoreDefaults').disabled).toBe(true);
+    expect(settings.values.get('homeSectionsV2')).toBeNull();
   });
 
   it('shows Climbs for an unknown stored start-up tab, and saves a new one once, reporting it once', () => {

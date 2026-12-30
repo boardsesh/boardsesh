@@ -10,6 +10,28 @@ const MAX_TRIM_MS = 61_000;
 
 export const ClimbTargetSchema = z.object({ boardName: BoardNameSchema, climbUuid: ClimbUuidSchema });
 
+/**
+ * A moment in UTC, as Postgres takes it. It refuses the year 0 and an offset of 20 hours,
+ * which zod lets through, and one bad time would fail the query for every climb.
+ */
+const Moment = z.iso
+  .datetime({ offset: true })
+  .transform((time) => new Date(time))
+  .refine((time) => time.getUTCFullYear() >= 1 && time.getUTCFullYear() <= 9999, 'Invalid time')
+  .transform((time) => time.toISOString());
+
+/** In the order they were asked for, also one that is there twice. */
+export const ClimbVideoCountsSchema = z.object({
+  climbs: z
+    .array(
+      ClimbTargetSchema.extend({
+        since: Moment.nullish().transform((since) => since ?? null),
+      }),
+    )
+    .max(20, 'At most 20 climbs at once'),
+});
+export type AskedClimb = z.infer<typeof ClimbVideoCountsSchema>['climbs'][number];
+
 /** The file and what it shows. Combine with `isKnownAngle`. */
 export const ClipSchema = ClimbTargetSchema.extend({
   angle: z.number().int().min(-90).max(90),
@@ -64,6 +86,17 @@ export const ClimbVideoFeedSchema = z.object({
     .string()
     .nullish()
     .transform((after) => after ?? null),
+});
+
+/** With five videos each, twenty climbers are the 100 videos that `userVideos` gives at most. */
+const MOST_RINGS = 20;
+
+export const CrewVideoRingsSchema = z.object({
+  first: z
+    .number()
+    .int()
+    .nullish()
+    .transform((first) => Math.min(Math.max(first ?? MOST_RINGS, 1), MOST_RINGS)),
 });
 
 // Lenient on purpose: a board nobody can read is no board, not a refused video.

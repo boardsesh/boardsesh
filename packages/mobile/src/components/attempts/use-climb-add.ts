@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
 import { videoImportStarted } from '@boardsesh/analytics';
 import { announceQueued } from '../../lib/announce-queued';
-import { isImportWizardOn } from '../../lib/attempts/import-pipeline/flag';
 import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
 import { isWorking, type ImportRun, type PipelineQuestion } from '../../lib/attempts/import-pipeline/state';
 import type { AttemptProject } from '../../lib/attempts/types';
@@ -12,7 +11,6 @@ import { trackVideoImport } from '../../lib/track-video-import';
 import type { ImportStatusLine } from '../your-videos/ImportStatusLines';
 import { openSorting } from '../your-videos/open-sorting';
 import { climbAddResult, isSameClimb, type ClimbAddResult } from './climb-add-result';
-import type { ImportWay } from './import-way';
 import { hadNoPicker, hadNoRoom, openIntake } from './open-intake';
 import { useAskRunQuestion } from './use-run-questions';
 import { useClimbAddStatus } from './use-climb-add-status';
@@ -24,8 +22,6 @@ type Options = Pick<ReturnType<typeof useOneAtATime>, 'run' | 'setProblem' | 'se
   /** Null where there is no single climb to put them on. */
   project: AttemptProject | null;
   gate: Pick<ImportGateState, 'pass'>;
-  /** The import from before the pipeline, for when the pipeline can't run. */
-  fallback: (way: ImportWay) => void;
   /** Something to see in the list. `everyLog`: not all of it is on the log they came from. */
   onSaved: (shows: { everyLog: boolean }) => void;
 };
@@ -41,12 +37,12 @@ type Over = { added: readonly string[]; words: string; notes: string };
  * in review with the climb on them, and ask there whether each was an attempt or a send.
  */
 export function useClimbAdd(options: Options) {
-  const { archive, project, gate, run, setProblem, setNotice, fallback } = options;
+  const { archive, project, gate, run, setProblem, setNotice } = options;
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const statusOf = useClimbAddStatus();
   const askInDialog = useAskRunQuestion();
-  const isOn = project !== null && isImportWizardOn();
+  const isOn = project !== null;
   const current = useSyncExternalStore(importPipeline.subscribe, isOn ? importPipeline.snapshot : noRun, noRun);
   const mine = current?.preset && project && isSameClimb(current.preset.climb, project) ? current : null;
 
@@ -142,7 +138,6 @@ export function useClimbAdd(options: Options) {
     if (!project) {
       return;
     }
-    let fallbackWay: ImportWay | null = null;
     void run(async () => {
       setOver(null);
       trackVideoImport(videoImportStarted('climb'));
@@ -160,8 +155,6 @@ export function useClimbAdd(options: Options) {
         );
         if (outcome === 'busy') {
           setNotice(t('bulk.arriving.busy'));
-        } else if (outcome !== 'started' && outcome !== 'dismissed') {
-          fallbackWay = way;
         }
       } catch (failure) {
         if (await hadNoRoom(failure)) {
@@ -172,12 +165,7 @@ export function useClimbAdd(options: Options) {
           throw failure;
         }
       }
-    }, t('attempts.importFailed')).then(() => {
-      // After `run` let go: the other import takes it again.
-      if (fallbackWay) {
-        fallback(fallbackWay);
-      }
-    });
+    }, t('attempts.importFailed'));
   };
 
   const ask = (runId: string, question: PipelineQuestion) =>
@@ -202,5 +190,5 @@ export function useClimbAdd(options: Options) {
   }
   const status = mine ? [...statusOf(mine, { ask, stop: () => importPipeline.stop() }), ...overLines] : overLines;
 
-  return { isOn, add, status, waiting: isOn ? inReview.mine.size : 0, openWaiting };
+  return { add, status, waiting: isOn ? inReview.mine.size : 0, openWaiting };
 }

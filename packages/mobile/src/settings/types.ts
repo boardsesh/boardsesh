@@ -362,17 +362,19 @@ export type AppSettings = VideoSettings & {
   playerMirrorBadge: boolean;
   /** Where the player's controls block sits. Read through `sanitisePlayerButtonsPosition`. */
   playerButtonsPosition: PlayerButtonsPosition;
+  /** Home's sections before Home v3. Read once to fill `homeSectionsV2`, and never written again. */
+  homeSectionsV1: SectionLayoutRecord | null;
   /**
-   * Which Home sections show, and in what order (#6289). `null` means the
-   * defaults, today's Home, so a climber who never customised follows a later
+   * Which Home sections show, and in what order (#6289, #9611). `null` means the
+   * defaults, so a climber who never customised follows a later
    * release's defaults. In this store because Home must know it before its first
    * frame: a hidden section is never mounted, so its queries never start.
    *
    * Read and written ONLY by `homeSectionsStore` (`lib/home-sections.ts`), which
    * keeps its own snapshot. Per device; it survives sign-out.
    */
-  homeSectionsV1: SectionLayoutRecord | null;
-  /** The one-scroll Profile's sections (#8682), as `homeSectionsV1`. Only `profileSectionsStore` reads or writes it. */
+  homeSectionsV2: SectionLayoutRecord | null;
+  /** The one-scroll Profile's sections (#8682), as `homeSectionsV2`. Only `profileSectionsStore` reads or writes it. */
   profileSectionsV1: SectionLayoutRecord | null;
   /** `userId:year` pairs whose year recap card was closed here, newest last, capped (`lib/profile-summary/year-recap-promo.ts`). */
   profileYearRecapCardDismissed: string[];
