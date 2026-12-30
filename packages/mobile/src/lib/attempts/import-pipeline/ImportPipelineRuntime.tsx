@@ -10,6 +10,7 @@ import type { NamedLog } from '../log-names';
 import type { LogFeedPage } from '../match-inputs';
 import { isBoundWall } from '../match-wall';
 import { readSessionLogNames } from '../session-log-names';
+import { followNewImports } from '../follow-new-imports';
 import { useArchive, type Archive } from '../use-archive';
 import { sessionLogNamesKey } from '../use-log-names';
 import { pushBridge } from './bridge';
@@ -61,9 +62,10 @@ function ConnectPipeline({ archive }: { archive: Archive }) {
   return null;
 }
 
-/** With the flag off it only keeps the flag's answer for the next launch. */
+/** With the flag off it only keeps the flag's answer for the next launch, and hears of the imports of the review. */
 export function ImportPipelineRuntime() {
   useKeepLaunchFlag('video-import-wizard', importWizardFlag);
   const archive = useArchive();
+  useEffect(() => (archive ? followNewImports(archive) : undefined), [archive]);
   return archive && isImportWizardOn() ? <ConnectPipeline archive={archive} /> : null;
 }

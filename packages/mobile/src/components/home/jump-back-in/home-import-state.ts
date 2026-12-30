@@ -5,7 +5,8 @@ export type HomeImportProgress = { fraction: TaskProgress; tone: ProgressTone };
 
 /** What Home says about a video import. `title` and `status` are the words that the import has for itself. */
 export type HomeImportState =
-  | { kind: 'importing'; title: string; status: string; progress: HomeImportProgress }
+  /** `canCheck`: it waits, and there are questions that can be answered meanwhile. */
+  | { kind: 'importing'; title: string; status: string; progress: HomeImportProgress; canCheck?: boolean }
   | {
       kind: 'look';
       count: number;
@@ -15,8 +16,18 @@ export type HomeImportState =
       status: string | null;
       progress: HomeImportProgress | null;
     }
-  /** It asks something first, or some videos were left out. */
+  /** It asks something first. */
   | { kind: 'question'; title: string }
-  | { kind: 'done'; title: string; toPost: number }
+  | {
+      kind: 'done';
+      title: string;
+      /** Null while the videos are read. The card has the room for what comes. */
+      toPost: number | null;
+      /** How many videos there are pictures of, for the room that they take. */
+      saved: number;
+    }
   /** Failed or stopped. */
   | { kind: 'ended'; title: string; status: string; canRetry: boolean };
+
+/** Over, or up to the climber. Not while it comes in or asks something. */
+export const canHide = ({ kind }: HomeImportState) => kind !== 'importing' && kind !== 'question';

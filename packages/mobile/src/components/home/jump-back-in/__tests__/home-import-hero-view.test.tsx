@@ -37,9 +37,16 @@ const progress = { fraction: 0.5, tone: 'active' } as const;
 const STATES = {
   importing: { kind: 'importing', title: 'Importing 12 videos', status: 'Bringing in 6 of 12', progress },
   look: { kind: 'look', count: 4, filed: 17, status: null, progress },
+  awaiting: {
+    kind: 'importing',
+    title: 'Importing 12 videos',
+    status: 'Waiting for a signal',
+    progress,
+    canCheck: true,
+  },
   question: { kind: 'question', title: 'One question for you' },
-  done: { kind: 'done', title: '12 videos are on your climbs', toPost: 6 },
-  nothingToPost: { kind: 'done', title: '12 videos are on your climbs', toPost: 0 },
+  done: { kind: 'done', title: '12 videos saved', toPost: 6, saved: 12 },
+  nothingToPost: { kind: 'done', title: '12 videos saved', toPost: 0, saved: 12 },
   failed: { kind: 'ended', title: 'No videos came in', status: 'Phone is full', canRetry: true },
   stopped: { kind: 'ended', title: 'Importing 12 videos', status: 'Stopped', canRetry: false },
 } as const satisfies Record<string, HomeImportState>;
@@ -73,9 +80,17 @@ describe('while it waits', () => {
   it('counts what needs a look, and Carry on opens it', () => {
     show(STATES.look);
     expect(screen.getByLabelText('wizard.home.title, check.needLook 4, check.filed 17')).toBeTruthy();
-    expect(buttons()).toEqual(['home-import-carry-on']);
+    expect(buttons()).toEqual(['home-import-hide', 'home-import-carry-on']);
     tap('home-import-carry-on');
     expect(taps.onOpen).toHaveBeenCalledOnce();
+    tap('home-import-hide');
+    expect(taps.onHide).toHaveBeenCalledOnce();
+  });
+
+  it('offers its questions while it waits for a signal', () => {
+    show(STATES.awaiting, { onHide: undefined });
+    expect(screen.getByLabelText('wizard.home.title, Importing 12 videos, Waiting for a signal')).toBeTruthy();
+    expect(buttons()).toEqual(['home-import-carry-on']);
   });
 
   it('says what it still does beside the look, and nothing of a count of none', () => {
@@ -85,14 +100,14 @@ describe('while it waits', () => {
   });
 
   it('has a question in the words of the import', () => {
-    show(STATES.question);
+    show(STATES.question, { onHide: undefined });
     expect(screen.getByLabelText('wizard.home.title, One question for you')).toBeTruthy();
     expect(buttons()).toEqual(['home-import-carry-on']);
   });
 
   it('keeps its words at a large text size', () => {
     phone.fontScale = 2;
-    show(STATES.look, { stills: [] });
+    show(STATES.look, { stills: [], onHide: undefined });
     expect(screen.getByText('check.needLook 4')).toBeTruthy();
     expect(buttons()).toEqual(['home-import-carry-on']);
   });
@@ -103,7 +118,7 @@ describe('once it is over', () => {
     show(STATES.done);
     expect(buttons()).toEqual(['home-import-open', 'home-import-hide', 'home-import-post']);
     expect(screen.getByTestId('home-import-open').getAttribute('aria-label')).toBe(
-      '12 videos are on your climbs, wizard.home.ready 6',
+      '12 videos saved, wizard.home.ready 6',
     );
     expect(screen.getByTestId('home-import-post').textContent).toBe('wizard.done.post 6');
     tap('home-import-post');
@@ -121,6 +136,21 @@ describe('once it is over', () => {
     expect(buttons()).toEqual(['home-import-see']);
     tap('home-import-see');
     expect(taps.onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('has the room for its sends before they are counted', () => {
+    show({ ...STATES.done, toPost: null }, { stills: [] });
+    const places = () => screen.getByTestId('home-import-strip').children.length;
+    const lines = () => [...document.querySelectorAll('p')].length;
+    expect([places(), lines()]).toEqual([3, 2]);
+    expect(buttons()).toEqual(['home-import-hide', 'home-import-see']);
+    expect(screen.getByLabelText('12 videos saved')).toBeTruthy();
+    cleanup();
+    show(STATES.done, { stills: ['one', 'two', 'three'] });
+    expect([places(), lines()]).toEqual([3, 2]);
+    cleanup();
+    show(STATES.nothingToPost, { stills: ['one', 'two', 'three'] });
+    expect([places(), lines()]).toEqual([3, 2]);
   });
 
   it('says why nothing came in, with Try again', () => {

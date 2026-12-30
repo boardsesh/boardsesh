@@ -13,6 +13,7 @@ import { PressableSurface } from '../../PressableSurface';
 import { ProgressTrack } from '../../task-progress/ProgressTrack';
 import { Text } from '../../Text';
 import type { HomeImportProgress, HomeImportState } from './home-import-state';
+import { MOST_STILLS } from './most-stills';
 
 export type HomeImportHeroViewProps = {
   state: HomeImportState;
@@ -79,9 +80,9 @@ function Words({ lines, progress }: { lines: Lines; progress?: HomeImportProgres
   );
 }
 type Lines = { over?: string; title: string; detail?: string | null };
-const spokenLines = ({ over, title, detail }: Lines) => [over, title, detail].filter(Boolean).join(', ');
+const spokenLines = ({ over, title, detail }: Lines) => [over, title, detail?.trim()].filter(Boolean).join(', ');
 
-function OpenBody({ state, stills, onOpen }: HomeImportHeroViewProps & { state: OpenState }) {
+function OpenBody({ state, stills, onOpen, onHide }: HomeImportHeroViewProps & { state: OpenState }) {
   const { t } = useTranslation('video');
   const { fontScale } = useWindowDimensions();
   // Beside the pictures there is no room for words this large.
@@ -90,7 +91,7 @@ function OpenBody({ state, stills, onOpen }: HomeImportHeroViewProps & { state: 
   const row = isStacked ? styles.stack : styles.row;
   const column = isStacked ? styles.text : [styles.text, styles.fill];
 
-  if (state.kind === 'importing') {
+  if (state.kind === 'importing' && !state.canCheck) {
     const lines = { over, title: state.title, detail: state.status };
     return (
       <PressableSurface
@@ -115,19 +116,22 @@ function OpenBody({ state, stills, onOpen }: HomeImportHeroViewProps & { state: 
   }
 
   const isLook = state.kind === 'look';
+  const filed = isLook && state.filed ? t('check.filed', { count: state.filed }) : null;
+  const status = state.kind === 'question' ? null : state.status;
   const lines = {
     over,
     title: isLook ? t('check.needLook', { count: state.count }) : state.title,
-    detail: isLook
-      ? [state.filed ? t('check.filed', { count: state.filed }) : null, state.status].filter(Boolean).join(' · ')
-      : null,
+    detail: [filed, status].filter(Boolean).join(' · '),
   };
   return (
     <View style={row}>
       <Fan stills={stills} />
       <View style={column}>
-        <View accessible accessibilityLabel={spokenLines(lines)} style={styles.text}>
-          <Words lines={lines} progress={isLook ? state.progress : null} />
+        <View style={styles.head}>
+          <View accessible accessibilityLabel={spokenLines(lines)} style={[styles.text, styles.fill]}>
+            <Words lines={lines} progress={state.kind === 'question' ? null : state.progress} />
+          </View>
+          {onHide ? <HideButton onHide={onHide} /> : null}
         </View>
         <CardActionRow
           primary={{ ...QUIET, title: t('wizard.home.carryOn'), onPress: onOpen, testID: 'home-import-carry-on' }}
@@ -140,9 +144,14 @@ function OpenBody({ state, stills, onOpen }: HomeImportHeroViewProps & { state: 
 
 function OverBody({ state, stills, onOpen, onRetry, onPost, onHide }: HomeImportHeroViewProps & { state: OverState }) {
   const { t } = useTranslation('video');
-  const { systemColors } = useTheme();
-  const toPost = state.kind === 'done' ? state.toPost : 0;
-  const ready = toPost ? t('wizard.home.ready', { count: toPost }) : null;
+  const { fontScale } = useWindowDimensions();
+  const isStacked = fontScale >= CARD_ACTIONS_STACK_FONT_SCALE;
+  const isDone = state.kind === 'done';
+  const toPost = isDone ? state.toPost : 0;
+  // The line keeps its room while the sends are being counted, and without any.
+  const ready = toPost ? t('wizard.home.ready', { count: toPost }) : NO_WORDS;
+  // So do the pictures.
+  const pictures = isDone && !stills.length ? Math.min(MOST_STILLS, state.saved) : stills.length;
   const lines: Lines = {
     title: state.title,
     detail: state.kind === 'ended' ? state.status : ready,
@@ -181,26 +190,33 @@ function OverBody({ state, stills, onOpen, onRetry, onPost, onHide }: HomeImport
             <Words lines={lines} />
           </View>
         )}
-        {onHide ? (
-          <PressableSurface
-            onPress={onHide}
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={t('wizard.home.hide')}
-            style={styles.hide}
-            testID="home-import-hide"
-          >
-            <Icon name="close" size={16} color={systemColors.secondaryLabel} />
-          </PressableSurface>
-        ) : null}
+        {onHide ? <HideButton onHide={onHide} /> : null}
       </View>
-      <CardActionRow
-        leading={stills.length ? <Strip stills={stills} /> : undefined}
-        leadingKey={String(stills.length)}
-        primary={{ ...QUIET, ...action }}
-        style={styles.actions}
-      />
+      {/* Its own row, not the button's `leading`: which of the two gets a line would change with the label. */}
+      <View style={[styles.foot, isStacked ? styles.stack : styles.row]}>
+        {pictures ? <Strip stills={stills} count={pictures} isWide={!isStacked} /> : null}
+        <View style={isStacked ? undefined : styles.button}>
+          <CardActionRow primary={{ ...QUIET, ...action }} />
+        </View>
+      </View>
     </>
+  );
+}
+
+function HideButton({ onHide }: { onHide: () => void }) {
+  const { t } = useTranslation('video');
+  const { systemColors } = useTheme();
+  return (
+    <PressableSurface
+      onPress={onHide}
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={t('wizard.home.hide')}
+      style={styles.hide}
+      testID="home-import-hide"
+    >
+      <Icon name="close" size={16} color={systemColors.secondaryLabel} />
+    </PressableSurface>
   );
 }
 
@@ -228,17 +244,27 @@ function Fan({ stills }: { stills: readonly ReactNode[] }) {
   );
 }
 
-function Strip({ stills }: { stills: readonly ReactNode[] }) {
+/** `count` places, empty until their pictures are there. What doesn't fit beside the button is cut off. */
+function Strip({ stills, count, isWide }: { stills: readonly ReactNode[]; count: number; isWide: boolean }) {
+  const { systemColors } = useTheme();
   return (
-    <View style={styles.strip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {stills.map((still, place) => (
-        <View key={place} style={styles.small}>
-          {still}
+    <View
+      style={[styles.strip, isWide && styles.fill]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="home-import-strip"
+    >
+      {Array.from({ length: count }, (_, place) => (
+        <View key={place} style={[styles.small, { backgroundColor: systemColors.fill }]}>
+          {stills[place]}
         </View>
       ))}
     </View>
   );
 }
+
+/** An empty line, as tall as one with words at any text size. */
+const NO_WORDS = '\u00A0';
 
 /** From the front to the back. */
 const FAN = [
@@ -277,6 +303,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  strip: { flexDirection: 'row', gap: 6 },
-  small: { width: 42, height: 75, borderRadius: borderRadius.sm, overflow: 'hidden' },
+  foot: { marginTop: spacing[3], justifyContent: 'flex-end' },
+  button: { flexShrink: 0 },
+  strip: { flexDirection: 'row', gap: 6, overflow: 'hidden' },
+  small: { flexShrink: 0, width: 42, height: 75, borderRadius: borderRadius.sm, overflow: 'hidden' },
 });

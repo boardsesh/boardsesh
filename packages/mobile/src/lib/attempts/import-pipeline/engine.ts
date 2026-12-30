@@ -10,6 +10,7 @@ import type { CheckPass } from '../check-questions/types';
 import { readFilings } from './filings';
 import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
+import { createLastLaunch } from './last-launch';
 import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
 import { writePreset } from './preset-write';
@@ -20,17 +21,15 @@ import {
   idsOf,
   isBringingIn,
   isWorking,
+  needingLook,
   phasesOf,
   type ImportRun,
   type OpenPicked,
   type PipelineAnswer,
+  type ResumeOutcome,
   type StartOptions,
+  type StartOutcome,
 } from './state';
-
-/** `unavailable`: nobody is signed in, or this phone keeps no videos. */
-export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
-/** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
-export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
 
 /** After a restart no pick is open any more. */
 const nothingOpen = () => {};
@@ -46,8 +45,7 @@ export function createImportPipeline(ports: PipelinePorts) {
    */
   let behind: RunRecord | null = null;
   let isListening = false;
-  /** What the journal of this account said about a Stop. A run that is over is not taken up, so nothing else tells. */
-  let left: { archive: Archive; stopped: string | null } | null = null;
+  const lastLaunch = createLastLaunch();
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
   let isClaiming = false;
@@ -271,7 +269,7 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   async function resumeStored(archive: Archive): Promise<ResumeOutcome> {
     const stored = await new RunJournal(archive).read();
-    left = { archive, stopped: stored?.phase === 'stopped' || stored?.hasStoppedCheck ? stored.id : null };
+    lastLaunch.read(archive, stored);
     tellListeners(listeners);
     if (!stored || !canResume(stored, Date.now())) {
       if (stored?.preset) {
@@ -364,6 +362,12 @@ export function createImportPipeline(ports: PipelinePorts) {
       .catch(() => 'nothing' as const)
       .finally(() => {
         resuming = null;
+        if (!archive.current()) {
+          void resume(); // The journal of whoever signed in meanwhile was not read.
+        } else if (!isResumeOwed) {
+          lastLaunch.settle(archive);
+          tellListeners(listeners);
+        }
       });
     return resuming;
   }
@@ -449,6 +453,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     setPass: (pass: CheckPass) => {
       if (live) {
         live.setPass(pass);
+        tellListeners(listeners);
         void catchUp(live, ports);
       }
     },
@@ -459,9 +464,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     unsettle: (ids: ReadonlySet<string>) => {
       const match = live?.now.match;
       if (live && match) {
-        const sure = new Set([...match.sure].filter((id) => !ids.has(id)));
-        const back = [...match.sure].filter((id) => ids.has(id));
-        live.show({ match: { ...match, sure, needLook: new Set([...match.needLook, ...back]) } });
+        live.show({ match: needingLook(match, ids) });
       }
     },
     start,
@@ -481,8 +484,10 @@ export function createImportPipeline(ports: PipelinePorts) {
       if (live?.archive.current()) {
         return live.now.phase === 'stopped' || live.hasStoppedCheck ? live.now.id : null;
       }
-      return left?.archive.current() ? left.stopped : undefined;
+      return lastLaunch.stopped();
     },
+    /** It is known whether the last launch left a run. Until then `snapshot` can be null with one on its way back. */
+    isResumeSettled: () => snapshot() !== null || lastLaunch.isSettled(),
     checkHold,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

@@ -5,7 +5,7 @@ import type { StoryModule, StoryRenderControls } from '../../../dev/stories/type
 import { useStoryPhotos } from '../../../dev/stories/use-story-photos';
 import { BoardThumbnail } from '../../boards/BoardThumbnail';
 import { HomeStory } from '../Home.stories';
-import type { HomeImportState } from './home-import-state';
+import { canHide, type HomeImportState } from './home-import-state';
 import { HomeBoardCardView } from './HomeBoardCardView';
 import { HomeImportHeroView } from './HomeImportHeroView';
 import { JumpBackInColumn } from './JumpBackInSection';
@@ -14,7 +14,7 @@ import { useHeroStills } from './use-hero-stills';
 const noop = () => {};
 /** The pictures come out of the library a moment after the page does. */
 const SETTLE_MS = 700;
-const VIDEOS = [0, 1, 2, 3].map(importedVideo);
+const VIDEOS = [0, 1, 2].map(importedVideo);
 const VIDEO_IDS = VIDEOS.map(({ id }) => id);
 const { boardName, layoutId, sizeId, setIds } = STORY_BOARDS['kilter-original-12x12'].board;
 const BOARD = { boardType: boardName, layoutId, sizeId, setIds };
@@ -51,7 +51,7 @@ function ImportHeroStory({ onReady, onError, state, hasStills = true }: StoryPro
         onOpen={noop}
         onRetry={noop}
         onPost={noop}
-        onHide={state.kind === 'done' || state.kind === 'ended' ? noop : undefined}
+        onHide={canHide(state) ? noop : undefined}
       />
     </JumpBackInColumn>
   );
@@ -97,12 +97,32 @@ const stories: StoryModule = {
       status: 'Waiting for a signal',
       progress: { fraction: 9 / 23, tone: 'frozen' },
     }),
+    'waiting-with-questions': story('Waiting for a signal, with questions to answer', {
+      kind: 'importing',
+      title: 'Importing 23 videos',
+      status: 'Waiting for a signal',
+      progress: { fraction: 9 / 23, tone: 'frozen' },
+      canCheck: true,
+    }),
+    'waiting-videos': story('Videos that wait from an earlier import', {
+      kind: 'look',
+      count: 8,
+      filed: 0,
+      status: null,
+      progress: null,
+    }),
     question: story('A question to answer', { kind: 'question', title: 'Use mobile data for 2 videos?' }),
-    done: story('Done, with sends to post', { kind: 'done', title: '23 videos are on your climbs', toPost: 6 }),
+    done: story('Done, with sends to post', { kind: 'done', title: '23 videos saved', toPost: 6, saved: 23 }),
+    'done-reading': story(
+      'Done, while the sends are counted',
+      { kind: 'done', title: '23 videos saved', toPost: null, saved: 23 },
+      false,
+    ),
     'nothing-to-post': story('Done, with nothing to post', {
       kind: 'done',
-      title: '23 videos are on your climbs',
+      title: '23 videos saved',
       toPost: 0,
+      saved: 23,
     }),
     failed: story(
       'No video came in',

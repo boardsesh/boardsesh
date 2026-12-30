@@ -12,6 +12,7 @@ const app = vi.hoisted(() => ({
   resume: vi.fn(async () => 'nothing'),
   readNames: vi.fn(),
   keep: vi.fn(),
+  follow: vi.fn(() => () => {}),
 }));
 vi.mock('../../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => app.deleted }));
 // Another function on each render, as in the app.
@@ -27,6 +28,7 @@ vi.mock('../../session-log-names', () => ({ readSessionLogNames: app.readNames }
 vi.mock('../../use-archive', () => ({ useArchive: () => app.archive }));
 vi.mock('../flag', () => ({ importWizardFlag: {}, isImportWizardOn: () => app.isOn }));
 vi.mock('../pipeline', () => ({ importPipeline: { resume: app.resume } }));
+vi.mock('../../follow-new-imports', () => ({ followNewImports: app.follow }));
 
 import { bridgeFor, subscribeBridge } from '../bridge';
 import { ImportPipelineRuntime } from '../ImportPipelineRuntime';
@@ -92,4 +94,6 @@ it('only keeps the flag for the next launch while it is off', () => {
   draw();
   expect(app.keep).toHaveBeenCalledWith('video-import-wizard', expect.anything());
   expect([app.resume.mock.calls, bridgeFor(archive)]).toEqual([[], null]);
+  // The review of today brings in videos too, and the card on Home comes back with them.
+  expect(app.follow).toHaveBeenCalledExactlyOnceWith(archive);
 });

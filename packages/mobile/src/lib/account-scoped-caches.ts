@@ -10,6 +10,7 @@ import { goneComments } from './comments/gone-comments';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearHeaderProfile } from './header-profile-store';
+import { hiddenImportCard } from './attempts/hidden-import-card';
 import { showFreshBetaByDefault } from './home-sections';
 import { longTasks } from './long-tasks/registry';
 import { clearProfileSummaryCache } from './profile-summary/cache';
@@ -62,6 +63,8 @@ export function clearAccountScopedCaches(): void {
   videoCommentCounts.clear();
   // The long tasks this account had, with the failed and stopped ones it still had to look at.
   longTasks.forgetAccounts();
+  // That this account hid the import card on Home.
+  hiddenImportCard.forget();
   // Whether the server had a feed of videos for this account's board.
   showFreshBetaByDefault(false);
 }

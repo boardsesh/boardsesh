@@ -25,7 +25,8 @@ export function useSendsToPost({ archive, videoIds, waiting, isShown }: Options)
   // As text, so that a run that only got further doesn't read the library again.
   const idsText = JSON.stringify(savedIds(videoIds, waiting));
   const ids = useMemo(() => JSON.parse(idsText) as string[], [idsText]);
-  const clips = useSavedClips(archive, isShown ? ids : NO_IDS) ?? NO_CLIPS;
+  const saved = useSavedClips(archive, isShown ? ids : NO_IDS);
+  const clips = saved ?? NO_CLIPS;
   const canPost = useCanPostSaved(archive);
   const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
   /** One video per climb. */
@@ -35,6 +36,8 @@ export function useSendsToPost({ archive, videoIds, waiting, isShown }: Options)
     ids,
     clips,
     covers,
+    /** The videos were read, and so was whether this climber may post. */
+    isKnown: isShown && saved !== null && canPost !== null,
     /** Opens the list of them. Nothing is posted before they checked it. */
     post: () => {
       if (archive.current()) {

@@ -5,9 +5,7 @@ import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { AttemptStill } from '../../attempts/AttemptStill';
 import { reviewStill } from '../../attempts/review-still';
-
-/** The most that the card draws: four beside a button, three in the fan. */
-const MOST_STILLS = 4;
+import { MOST_STILLS } from './most-stills';
 
 /** A video in review has its picture from the middle. One that is saved has a cover of its own. */
 const pictureOf = (clip: ReviewClip | Attempt) => ('coverMs' in clip ? clip : reviewStill(clip));

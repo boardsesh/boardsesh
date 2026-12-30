@@ -72,16 +72,33 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 #### Your import
 
-`HomeImportHero` is the way back into a video import. It sits under the board card, never above it, and has no switch of its own. Without an import it draws nothing and reads none of its videos. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
+`HomeImportHero` is the way back into a video import. It sits under the board card, never above it, and has no switch of its own. With no import and nothing waiting it draws nothing and reads no videos, only the count of what waits. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
 
-- **Coming in:** the import's title, what it does now and the bar. The whole card opens the wizard on Working.
-- **Needs a look:** "4 need a look", how many it filed, and **Carry on**, which opens Check. It shows as soon as the logbook is known, so also while other videos are still being checked. An import that has a question says it here with the same button.
-- **Done:** the import's title, "6 sends ready to post" and **Post 6 sends**. With none to post the button is **See the import**.
-- **Failed or stopped:** what the import says, with **Try again** where its task has a `retry`, else **See the import**.
-- Done, failed and stopped have a ✕. It is the `clear` of the import's task, so the activity sheet loses the row too. Home stores nothing about it.
+It says the first of these that applies (`runHeroPlan`):
+
+1. **Needs a look:** "4 need a look", how many the import filed, and **Carry on**, which opens Check. It counts the import's own videos that still have a question: `needLook` without what the climber skipped or left out. It shows as soon as the logbook is known, so also while other videos are still being checked.
+2. **Coming in:** the import's title, what it does now and the bar. The whole card opens the wizard on Working. Offline the logbook can be unknown for days, so there is no count then, but once Check has a card to show the button is **Carry on** and opens that.
+3. **A question** of the import, with Carry on.
+4. **Failed:** what the import says, with **Try again** where its task has a `retry`, else **See the import**.
+5. **All that waits:** once the last import has no questions, "N need a look" counts every video in review, from any import, also those of an import that was stopped. Carry on opens the review without a step, as a step would open the last import alone. What they skipped or left out in this import stays out of the count.
+6. **Stopped**, with See the import.
+7. **Done:** "23 videos saved", "6 sends ready to post" and **Post 6 sends**. With none to post the button is See the import. The words are those of the import's last page, not of its task, because closing the activity sheet clears a finished task. The pictures and the line of sends have their room before they are read, so the card keeps its height.
+
+**The ✕** is on every state but coming in and a question. It hides the card until the next import (`hidden-import-card.ts`): one value in MMKV, with the library it is for and the id of the import. The videos stay under Your videos, and nothing brings the card back before that, also not what still waits. A new import takes the value away wherever it was started (`followNewImports`). On an import that is over, the ✕ also clears its task.
+
+| | Restart or OTA reload | Sign-out |
+| --- | --- | --- |
+| Coming in, a question, needs a look | Come back from the import's journal, for 7 days after it started. What was skipped or left out stays that way | Gone with the account's session. The journal goes too, so what is in review counts as waiting after the next sign-in |
+| All that waits | Comes back, counted from the library. After an import that was over, that includes what was skipped there | Comes back with the same account |
+| Done, with its sends to post | Gone. The videos are under Your videos | Gone |
+| Failed, stopped | Gone. Videos that did come in count as waiting | Gone |
+| Hidden with the ✕ | Stays hidden | Forgotten, so the card can show again |
+
+After a start the card waits until it is known whether the last launch left an import (`importPipeline.isResumeSettled`), so a count never shows for a moment before the import itself.
+
 - No button here is ever filled: Climb on the board card is the one filled button of the first screen.
-- At most four pictures, each an `AttemptStill`, which hides it from session replays.
-- With `video-import-wizard` on it follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). With the flag off there is no run, so it counts what waits in review and hides while videos come in, as "Running now" has those. The browser app has no imports.
+- At most three pictures, each an `AttemptStill`, which hides it from session replays.
+- With `video-import-wizard` on it follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). With the flag off, or on without a run, it counts what waits in review. It hides while other videos come in, as "Running now" has those; with `long-tasks` off there is no such row, so it stays. The browser app has no imports.
 - "Running now" leaves out the import that has this card; see [long-running tasks](../long-running-tasks.md#where-tasks-show).
 
 ### Climb later
@@ -164,6 +181,6 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 - Board name and Find your board → the board picker (`/boards`)
 - Start a session with crew → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
-- Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'import' | 'post' }`
+- Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - Your crew now and feed cards → as before (join preview, session detail, play drawer)

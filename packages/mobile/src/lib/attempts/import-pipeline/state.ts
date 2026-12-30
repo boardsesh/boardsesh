@@ -96,6 +96,13 @@ export const unmatched = (found: Pick<RunMatch, 'isLogbookKnown' | 'sure' | 'nee
   ...found,
 });
 
+/** The sure ones of these need the climber again. */
+export const needingLook = (match: RunMatch, ids: ReadonlySet<string>): RunMatch => ({
+  ...match,
+  sure: new Set([...match.sure].filter((id) => !ids.has(id))),
+  needLook: new Set([...match.needLook, ...[...match.sure].filter((id) => ids.has(id))]),
+});
+
 export type VideoCheck = 'waiting' | 'reading' | 'checked' | 'skipped';
 /** The check of how the videos end. It only gives hints, and suggests trims that stay suggestions. */
 export type ImportCheck = {
@@ -174,6 +181,10 @@ export type PipelineOpening = {
 };
 /** The picker. Null when they backed out of it. */
 export type OpenPicked = (opening: PipelineOpening) => Promise<Intake | null>;
+/** `unavailable`: nobody is signed in, or this phone keeps no videos. */
+export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
+/** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
+export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
 export type StartOptions = { session?: ReviewSession; preset?: ClimbPreset };
 
 /** Copies that wait for a yes. */

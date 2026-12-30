@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TaskRecord } from '@boardsesh/long-tasks';
 
 const pipeline = vi.hoisted(() => ({
-  run: null as { id: string; picked: number } | null,
+  run: null as { id: string; picked: number; phase?: string } | null,
   listeners: new Set<() => void>(),
 }));
 vi.mock('react-native-mmkv', () => ({
@@ -26,6 +26,7 @@ vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
     },
   },
 }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ currentArchive: () => ({ key: 'mine' }) }));
 vi.mock('../../../lib/long-tasks/adapters/import-run-record', () => ({
   runTaskId: ({ id }: { id: string }) => `video-import:${id}`,
 }));
@@ -39,6 +40,7 @@ vi.mock('../task-words', () => {
 });
 
 import { longTasks } from '../../../lib/long-tasks/registry';
+import { hiddenImportCard } from '../../../lib/attempts/hidden-import-card';
 import { useHomeRunningNow } from '../use-home-running-now';
 
 const task = (id: string, changes: Partial<TaskRecord> = {}): TaskRecord => ({
@@ -72,6 +74,7 @@ beforeEach(() => {
   longTasks.forgetAccounts();
   longTasks.setOwner('alex');
   pipeline.run = null;
+  hiddenImportCard.forget();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -81,7 +84,7 @@ it('leaves the import to its card, and names the other task alone', () => {
   longTasks.upsert(importTask);
   longTasks.upsert(task('post'));
   expect(row().current?.title).toContain('video-import:run');
-  pipeline.run = { id: 'run', picked: 3 };
+  pipeline.run = { id: 'run', picked: 3, phase: 'needs-look' };
   expect(row().current?.title).toBe('post');
   act(() => longTasks.remove('post'));
   settle();
@@ -103,7 +106,18 @@ it('hears of an import that starts', () => {
   longTasks.upsert(importTask);
   const shown = row();
   expect(shown.current).not.toBeNull();
-  pipeline.run = { id: 'run', picked: 3 };
+  pipeline.run = { id: 'run', picked: 3, phase: 'needs-look' };
   act(() => pipeline.listeners.forEach((listener) => listener()));
   expect(shown.current).toBeNull();
+});
+
+it('says nothing of an import whose card they hid, until that goes on', () => {
+  longTasks.upsert(importTask);
+  pipeline.run = { id: 'run', picked: 3, phase: 'needs-look' };
+  const shown = row();
+  act(() => hiddenImportCard.hide('mine', 'run'));
+  expect(shown.current).toBeNull();
+  pipeline.run = { id: 'run', picked: 3, phase: 'copying' };
+  act(() => pipeline.listeners.forEach((listener) => listener()));
+  expect(shown.current?.title).toBe('video-import:run');
 });
