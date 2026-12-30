@@ -15,8 +15,30 @@ const newNames = (posts: Posts): ReadonlyMap<string, string> =>
     ),
   );
 
+/** Its copy is not done, or never was: closed in between, the server has not heard of it. */
+const canFallThrough = ({ stage, asked }: Posts[number]) =>
+  stage.kind === 'copying' || (stage.kind === 'failed' && stage.reason === 'file-gone' && !asked);
+
+/** Posts that the queue has for good, and whose attempt doesn't know yet. The app can be closed between those two. */
+function linkQueued(posts: Posts) {
+  for (const post of posts) {
+    const { id, owner, attempt, logUuid, climb, stage } = post;
+    if (attempt && stage.kind !== 'stopping' && !canFallThrough(post)) {
+      const { id: attemptId, ...known } = attempt;
+      const { angle, isMirror } = climb;
+      postLinks.keep(attemptId, {
+        owner,
+        postId: id,
+        log: logUuid === null ? null : { uuid: logUuid, angle, isMirror },
+        ...known,
+      });
+      videoPosts.linked(id);
+    }
+  }
+}
+
 /**
- * Remembers what this phone sent, and under which new id. It does so without the library: that one can fail to open
+ * Remembers what this phone sent, of which attempt, and under which new id. It does so without the library: that one can fail to open
  * for as long as the queue still knows. Returns the way to stop.
  */
 export function rememberPosts(): () => void {
@@ -25,6 +47,7 @@ export function rememberPosts(): () => void {
     if (posts.length === 0) {
       return;
     }
+    linkQueued(posts);
     postFates.sentHere(posts.map(({ id }) => id));
     // The queue only ever has the posts of one account.
     postFates.sentAgain(posts[0].owner, newNames(posts));

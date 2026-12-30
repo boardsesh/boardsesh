@@ -7,6 +7,7 @@ import { videoIntake } from '../../../../modules/video-intake/src';
 import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
+import { videoPosts } from '../../video-post/video-posts';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { canCheckEndings, endingScan } from '../ending-scan-engine';
@@ -54,6 +55,7 @@ export const importPipeline = createImportPipeline({
     },
     readSessionLogNames,
   },
+  isPosting: videoPosts.isPosting,
   // Android has no check of how videos end yet.
   check:
     Platform.OS === 'ios' && canCheckEndings()

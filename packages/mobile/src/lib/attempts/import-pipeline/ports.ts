@@ -28,6 +28,8 @@ export type PipelinePorts = {
     archive: Archive,
   ) => Pick<CloudDownloads, 'gather' | 'isGathering' | 'subscribe' | 'allowData' | 'cancelAll' | 'queue'>;
   match: MatchPorts;
+  /** A post of this saved video is made ready or goes up, so nobody may take it out of the library. */
+  isPosting: (videoId: string) => boolean;
   /** Null on a phone that can't look at how a video ends. A run then goes from matching to its end. */
   check: CheckPorts | null;
 };

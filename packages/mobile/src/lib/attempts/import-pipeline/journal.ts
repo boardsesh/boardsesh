@@ -1,22 +1,21 @@
 import type { Archive } from '../archive';
 import type { CatalogDb } from '../catalog';
+import { newPass } from '../check-questions/queue';
+import type { CheckPass } from '../check-questions/types';
+import { provenances } from '../filed-by';
 import { intakeProblems, type ImportProblem } from '../import-job-state';
 import { readProject } from '../types';
-import { loginMark } from './login-mark';
-import {
-  copyCauses,
-  provenances,
-  runPhases,
-  videoStates,
-  type ClimbPreset,
-  type ImportRun,
-  type RunVideo,
-} from './state';
+import { undoableMs } from './filings';
+import { loginMark, loginOf } from './login-mark';
+import { readPass, writePass } from './pass-words';
+import { copyCauses, runPhases, videoStates, type ClimbPreset, type ImportRun, type RunVideo } from './state';
 
 /** The part of a run that a restart needs. Progress, matches and questions are worked out again. */
 export type StoredRun = Pick<ImportRun, 'id' | 'startedAt' | 'phase' | 'picked' | 'videos' | 'sessionId' | 'preset'> & {
   /** The phone's jobs of its copies. After a restart nothing is copied in them any more. */
   jobs: readonly string[];
+  pass: CheckPass;
+  hasStoppedCheck: boolean;
 };
 type RunRow = {
   id: string;
@@ -25,6 +24,8 @@ type RunRow = {
   picked: number;
   sessionId: string | null;
   preset: string | null;
+  pass: string | null;
+  hasStoppedCheck: number;
 };
 type VideoRow = {
   clip: string | null;
@@ -60,12 +61,6 @@ const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: Ru
   provenance,
 ];
 
-/** Null when nothing of this login was ever written down. */
-const loginOf = ({ key }: Pick<Archive, 'key'>) => {
-  const mark = loginMark.current();
-  return mark && `${mark}/${key}`;
-};
-
 /**
  * For an account that signs out or makes way for another one. The videos that came in stay in its library. Works on an
  * archive that is retired already, after its last work and before it closes, whatever the flag says. It never rejects.
@@ -75,18 +70,19 @@ export async function dropRuns(archive: Pick<Archive, 'run' | 'catalog'>): Promi
   try {
     // Refused by now, and only after whatever was asked before is through.
     await archive.run(async () => {}).catch(() => {});
-    // The trigger takes the videos of the run along.
+    // The triggers take the videos of the run along, and the way back for what it filed.
     await archive.catalog.db.runAsync('DELETE FROM import_runs', []);
   } catch {
     // The file is closed or locked.
   }
 }
 
-/** For an archive that was just opened: whatever an earlier login left in it. It never rejects. */
+/** For an archive that was just opened: whatever an earlier login left in it, and Undo that ran out. It never rejects. */
 export async function dropOldRuns(archive: Pick<Archive, 'run' | 'catalog' | 'key'>): Promise<void> {
   try {
     await archive.run(async () => {
       await archive.catalog.db.runAsync('DELETE FROM import_runs WHERE login IS NOT ?', [loginOf(archive)]);
+      await archive.catalog.db.runAsync('DELETE FROM import_filings WHERE filedAt<?', [Date.now() - undoableMs]);
     });
   } catch {
     // The next start tries again, and nobody reads it meanwhile.
@@ -105,13 +101,17 @@ export class RunJournal {
     return archive.run(() => archive.transaction(() => task(archive.catalog.db))).catch(() => {});
   }
 
-  /** The run and its videos, all or nothing, instead of whatever was there. */
+  /** The run and its videos, all or nothing, instead of any other run. What this one filed stays written down. */
   save({ id, startedAt, phase, picked, videos, sessionId, preset }: ImportRun, jobs: readonly string[]) {
     const login = `${loginMark.make()}/${this.archive.key}`;
     return this.write(async (db) => {
-      await db.runAsync('DELETE FROM import_runs', []);
+      await db.runAsync('DELETE FROM import_runs WHERE id<>?', [id]);
+      await db.runAsync('DELETE FROM import_run_videos WHERE run=?', [id]);
+      await db.runAsync('DELETE FROM import_run_jobs WHERE run=?', [id]);
       await db.runAsync(
-        'INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)',
+        `INSERT INTO import_runs(id,login,startedAt,phase,picked,sessionId,preset) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET login=excluded.login,startedAt=excluded.startedAt,phase=excluded.phase,
+           picked=excluded.picked,sessionId=excluded.sessionId,preset=excluded.preset`,
         [id, login, startedAt, phase, picked, sessionId, preset && JSON.stringify(preset)],
       );
       for (const [place, video] of videos.entries()) {
@@ -129,6 +129,36 @@ export class RunJournal {
   phase({ id, phase }: ImportRun) {
     return this.write(async (db) => {
       await db.runAsync('UPDATE import_runs SET phase=? WHERE id=?', [phase, id]);
+    });
+  }
+
+  pass(runId: string, pass: CheckPass) {
+    return this.write(async (db) => {
+      await db.runAsync('INSERT OR REPLACE INTO import_run_pass(run,pass) SELECT id,? FROM import_runs WHERE id=?', [
+        writePass(pass),
+        runId,
+      ]);
+    });
+  }
+
+  checkStopped(runId: string, hasStopped: boolean) {
+    return this.write(async (db) => {
+      await db.runAsync(
+        hasStopped
+          ? 'INSERT OR IGNORE INTO import_run_stopped_checks(run) SELECT id FROM import_runs WHERE id=?'
+          : 'DELETE FROM import_run_stopped_checks WHERE run=?',
+        [runId],
+      );
+    });
+  }
+
+  /** What a check said about videos that were filed before it read them. `isChecked`: it is done with them. */
+  mark(runId: string, column: 'isDoubted' | 'isChecked', ids: readonly string[]) {
+    return this.write(async (db) => {
+      await db.runAsync(
+        `UPDATE import_filings SET ${column}=1 WHERE run=? AND id IN (SELECT value FROM json_each(?))`,
+        [runId, JSON.stringify(ids)],
+      );
     });
   }
 
@@ -159,7 +189,10 @@ export class RunJournal {
     try {
       return await archive.run(async () => {
         const row = await db.getFirstAsync<RunRow>(
-          'SELECT id,startedAt,phase,picked,sessionId,preset FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1',
+          `SELECT id,startedAt,phase,picked,sessionId,preset,
+             (SELECT pass FROM import_run_pass WHERE run=import_runs.id) AS pass,
+             EXISTS(SELECT 1 FROM import_run_stopped_checks WHERE run=import_runs.id) AS hasStoppedCheck
+           FROM import_runs WHERE login=? ORDER BY startedAt DESC LIMIT 1`,
           [login],
         );
         const phase = row && known(runPhases, row.phase);
@@ -180,6 +213,8 @@ export class RunJournal {
           sessionId,
           preset: readPreset(row.preset),
           jobs: jobs.map(({ job }) => job),
+          pass: row.pass === null ? newPass : readPass(row.pass),
+          hasStoppedCheck: row.hasStoppedCheck === 1,
           videos: videos.map(({ clip, asset, state, problem, cause, provenance }) => ({
             clipId: clip,
             assetId: asset,

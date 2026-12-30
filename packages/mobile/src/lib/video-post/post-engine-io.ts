@@ -55,7 +55,7 @@ export type PostEngineIO = {
 };
 
 export type NewPost = Partial<Pick<VideoPost, 'id'>> &
-  Pick<VideoPost, 'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut'> & {
+  Pick<VideoPost, 'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut' | 'attempt'> & {
     /** Check before taking a copy. Never persisted or sent to the server. */
     expectedOwner?: string;
     /** Wait for Wi-Fi even when this upload alone is small. */
@@ -83,6 +83,8 @@ export type PostEngine = {
   tryAgain: (id: string) => string;
   discard: (id: string) => void;
   chooseData: (id: string, mobileData: MobileData) => void;
+  /** The attempt it was made of knows of it now. */
+  linked: (id: string) => void;
   getState: () => PostsState;
   subscribe: (listener: () => void) => () => void;
 };

@@ -4,14 +4,18 @@ import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
 import { subscribeBridge } from './bridge';
+import { catchUp, readOwed } from './auto-file';
 import { bringCopies, bringPicked } from './bring-in';
-import { canKnowMore, finishRun } from './finish-run';
+import type { CheckPass } from '../check-questions/types';
+import { readFilings } from './filings';
+import { canKnowMore, checkFiled, finishRun, hasUnchecked } from './finish-run';
 import { RunJournal } from './journal';
 import { createNeedLookWatch } from './need-look-watch';
 import type { PipelinePorts } from './ports';
 import { writePreset } from './preset-write';
 import { canResume, planResume } from './resume-plan';
 import { RunRecord } from './run-record';
+import { createUndo } from './undo';
 import {
   idsOf,
   isBringingIn,
@@ -36,6 +40,11 @@ export function createImportPipeline(ports: PipelinePorts) {
   const listeners = new Set<() => void>();
   const needLook = createNeedLookWatch(ports);
   let live: RunRecord | null = null;
+  /**
+   * A run that was done when the app ended, while a check reads what it had filed unread. Nobody sees it: its row was
+   * over before the restart.
+   */
+  let behind: RunRecord | null = null;
   let isListening = false;
   /** What the last launch left has not been taken up yet. */
   let isResumeOwed = false;
@@ -88,8 +97,16 @@ export function createImportPipeline(ports: PipelinePorts) {
     record.enter('stopped', { questions: [], waitingFor: null, check: null });
   }
 
+  const dropBehind = () => {
+    behind?.retire();
+    behind = null;
+  };
+
   /** Whatever it waited for can be here now. */
   const lookAgain = () => {
+    if (behind && !behind.archive.current()) {
+      dropBehind();
+    }
     if (!live) {
       return;
     }
@@ -103,7 +120,15 @@ export function createImportPipeline(ports: PipelinePorts) {
     ) {
       // The check goes on meanwhile.
       void carryOn(live, 'matching');
+    } else {
+      void catchUp(live, ports);
     }
+  };
+
+  /** The signal or the app is back, so it is worth another try. */
+  const lookAfresh = () => {
+    live?.filings.tryAllAgain();
+    lookAgain();
   };
   function listen() {
     if (isListening) {
@@ -111,12 +136,12 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
     isListening = true;
     ports.subscribeLibrary(lookAgain);
-    ports.subscribeNetwork(lookAgain);
+    ports.subscribeNetwork(lookAfresh);
     ports.subscribeFront(() => {
       if (isResumeOwed) {
         void resume();
       } else {
-        lookAgain();
+        lookAfresh();
       }
     });
     // The review was bringing in videos.
@@ -130,9 +155,17 @@ export function createImportPipeline(ports: PipelinePorts) {
       live?.forgetTap();
     });
     ports.check?.subscribeLowPower(() => {
-      const { check, phase } = live?.now ?? {};
-      if (live && check?.hold === 'low-power' && phase !== 'stopped' && phase && !isWorking(phase)) {
-        void carryOn(live, 'matching');
+      const record = live ?? behind;
+      if (!record?.check || record.now.check?.hold !== 'low-power') {
+        return;
+      }
+      const { phase } = record.now;
+      const isElsewhere = isWorking(phase) || phase === 'stopped';
+      if (!isElsewhere && phase !== 'ready' && record.check.hasLeft()) {
+        void carryOn(record, 'matching');
+      } else if (!isElsewhere) {
+        record.check.powerIsBack();
+        void readOwed(record, ports);
       }
     });
   }
@@ -173,6 +206,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         ...endsOf(record),
         onTaken: () => {
           isResumeOwed = false;
+          dropBehind();
           before?.retire();
         },
       });
@@ -198,6 +232,7 @@ export function createImportPipeline(ports: PipelinePorts) {
         putBack();
         throw failure;
       }
+      dropBehind();
       before?.retire();
       record.enter('failed');
       return 'started';
@@ -236,9 +271,17 @@ export function createImportPipeline(ports: PipelinePorts) {
       }
       return 'nothing';
     }
+    const isDone = stored.phase === 'ready';
+    if (
+      isDone &&
+      (behind || !ports.check || stored.preset || stored.hasStoppedCheck || !(await hasUnchecked(archive, stored.id)))
+    ) {
+      return 'nothing';
+    }
     // Half a copy can take the room that the next one needs. No job of an app that is running is named here.
     await ports.releaseJobs(stored.jobs);
     const access = await ports.access().catch(() => null);
+    const filings = await readFilings(archive, stored.id);
     if (!archive.current()) {
       return 'nothing';
     }
@@ -247,13 +290,21 @@ export function createImportPipeline(ports: PipelinePorts) {
       isResumeOwed = !live?.now.picked;
       return 'busy';
     }
+    // Only one of them has the check.
+    dropBehind();
     const { reopen } = ports;
     // With a limited selection, the phone says for each of them whether it is still in there.
     const mayReload = reopen !== null && (access === 'all' || access === 'limited');
     const { videos, reload, held } = planResume(stored, mayReload);
-    const record = RunRecord.from(archive, stored, { videos, canGiveAccess: access !== 'all' }, onChangeOf(stored.id));
+    const from = { videos, canGiveAccess: access !== 'all', filings };
+    const record = RunRecord.from(archive, stored, from, onChangeOf(stored.id));
     if (stored.sessionId !== null) {
       idsOf(videos, 'landed').forEach((clipId) => bringInto(stored.sessionId ?? '', clipId));
+    }
+    if (isDone) {
+      behind = record;
+      void checkFiled(record, ports);
+      return 'nothing';
     }
     put(record);
     const reopened = (places: readonly number[]) => async () => {
@@ -363,7 +414,29 @@ export function createImportPipeline(ports: PipelinePorts) {
     }
   }
 
+  const undoing = createUndo({
+    // Whatever the flag says by now: what was filed while it was on can still be taken back.
+    library: ports.library,
+    isPosting: ports.isPosting,
+    onUndone: (ids) => {
+      if (live) {
+        live.tookBack(ids);
+      } else {
+        // The app was closed since. The run comes back for the questions about them.
+        void resume();
+      }
+    },
+  });
+
   return {
+    ...undoing,
+    /** The pass of the questions, after every answer: a video they skipped or left out is not filed. */
+    setPass: (pass: CheckPass) => {
+      if (live) {
+        live.setPass(pass);
+        void catchUp(live, ports);
+      }
+    },
     start,
     stop,
     resume,

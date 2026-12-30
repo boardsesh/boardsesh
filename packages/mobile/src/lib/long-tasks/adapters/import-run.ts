@@ -14,7 +14,7 @@ import { currentArchive } from '../../attempts/use-archive';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { isAtWork } from './import-run-phases';
-import { importRunFacts, importStep, runMark, type FiledRun } from './import-run-record';
+import { importRunFacts, importStep, runMark } from './import-run-record';
 import { oneRow } from './one-row';
 import { openImported } from './open-imported';
 import { publishRun } from './run-owned-work';
@@ -29,7 +29,7 @@ type Files = { inTheAir: number; mark: string };
 
 export type ImportRunIO = {
   tasks: LongTasks;
-  run: () => FiledRun | null;
+  run: () => ImportRun | null;
   subscribe: Subscribe;
   /** Whose library the run brings videos into. */
   owner: () => string | null;
@@ -141,7 +141,8 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
   const actionsOf = (facts: ReturnType<typeof importRunFacts>, runId: string, isRetryable: boolean): RowActions => {
     const { state } = facts;
     const open = () => actions.open(facts);
-    // The pipeline has nothing to forget: a run that is over does not come back after a restart.
+    // The pipeline has nothing to forget: a run that is over has no row after a restart, and what it still reads of its
+    // videos moves it nowhere (`readOwed`). Only new work brings the row back.
     const clear = () => {
       clearedId = runId;
       row.drop();

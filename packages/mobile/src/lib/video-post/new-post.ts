@@ -22,4 +22,5 @@ export const newVideoPost = (input: NewPost, kept: Kept): VideoPost => ({
   startedOver: false,
   earlierIds: [],
   mobileData: input.waitForWifi ? 'wait' : 'unasked',
+  attempt: input.attempt,
 });

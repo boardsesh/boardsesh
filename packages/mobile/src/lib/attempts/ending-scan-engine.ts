@@ -23,7 +23,7 @@ import type { ReviewClip } from './review';
 import { stopWhenAway } from './scan-away';
 import { readVideos, VisionStops, type ReadingTurn } from './scan-loop';
 import { isPhoneNeeded, subscribePhoneNeeded } from './scan-rests';
-import { scanRun } from './scan-run';
+import { scanRun, type ScanEnd } from './scan-run';
 import { whenPhoneIsFree } from './scan-waits';
 import { keepTrimAnswer } from './stored-endings';
 import { StoredLookup } from './stored-lookup';
@@ -43,8 +43,10 @@ export type EndingScanState = {
   run: EndingScanRun | null;
 };
 
-export type ScanVideos = { clips: readonly ReviewClip[]; outcomes?: Outcomes };
-type Active = ReadingTurn & { token: symbol; stopHearingApp: () => void; stopHearingWork: () => void };
+/** `filed`: the import has these on their climbs already, and only checks them once more. */
+export type ScanVideos = { clips: readonly ReviewClip[]; outcomes?: Outcomes; filed?: ReadonlySet<string> };
+/** `token`: null while nobody outside hears of it (`isQuiet`). */
+type Active = ReadingTurn & { token: symbol | null; stopHearingApp: () => void; stopHearingWork: () => void };
 
 const NOTHING: EndingScanState = { archive: null, readings: new Map(), isRunning: false, readingId: null, run: null };
 const noVideos = (): Record<ScanAsker, ScanVideos | null> => ({ review: null, import: null });
@@ -89,8 +91,15 @@ export function createEndingScan() {
   };
   const view = (isRunning?: boolean) => viewOf(askerNow(), isRunning);
 
+  const isQuietNow = ({ asker, isOwn, isQuiet = false }: EndingScanRun, remaining: readonly { id: string }[]) => {
+    if (asker !== 'import' || !isOwn) {
+      return false;
+    }
+    return remaining.length ? remaining.every(({ id }) => videos.import?.filed?.has(id)) : isQuiet;
+  };
+
   const counted = (status: ScanRunStatus): EndingScanRun | null => {
-    const { done, targets, likely } = view(status === 'running');
+    const { done, targets, likely, remaining } = view(status === 'running');
     return (
       state.run && {
         ...state.run,
@@ -98,6 +107,7 @@ export function createEndingScan() {
         checked: done,
         total: targets.length,
         likely: likely.length,
+        isQuiet: isQuietNow(state.run, remaining),
         updatedAt: Date.now(),
       }
     );
@@ -114,6 +124,12 @@ export function createEndingScan() {
     return ended;
   };
 
+  const tellEnd = ({ token }: Active, end: ScanEnd) => {
+    if (token) {
+      scanRun.end(token, end);
+    }
+  };
+
   const finish = (status: Exclude<ScanRunStatus, 'running'>) => {
     const ended = letGo();
     if (!ended) {
@@ -122,7 +138,7 @@ export function createEndingScan() {
     const run = counted(status);
     show({ isRunning: false, run });
     const { checked = 0, likely = 0 } = run ?? {};
-    scanRun.end(ended.token, { finished: status === 'done', checked, likely });
+    tellEnd(ended, { finished: status === 'done', checked, likely });
   };
 
   /** Stops with the video that is being read marked as cut off, so Save and Try again know about it. */
@@ -172,7 +188,7 @@ export function createEndingScan() {
       listeners.forEach((listener) => listener());
     }
     if (ended) {
-      scanRun.end(ended.token, { finished: false, checked: 0, likely: 0 });
+      tellEnd(ended, { finished: false, checked: 0, likely: 0 });
     }
   };
 
@@ -193,12 +209,20 @@ export function createEndingScan() {
     if (!active || !run) {
       return;
     }
-    const { status, checked, total, likely } = run;
+    const { status, checked, total, likely, isQuiet } = run;
     const said = state.run;
-    if (said?.status !== status || said.checked !== checked || said.total !== total || said.likely !== likely) {
+    const isNews = said?.checked !== checked || said.total !== total || said.likely !== likely;
+    if (isNews || said.status !== status || said.isQuiet !== isQuiet) {
       show({ run });
     }
-    scanRun.progress(active.token, { checked, total });
+    const { token } = active;
+    if (token && isQuiet) {
+      // The rest is on its climbs already, so the card and the message are about what is done.
+      active.token = null;
+      scanRun.end(token, { finished: true, checked, likely });
+    } else if (token) {
+      scanRun.progress(token, { checked, total });
+    }
   };
 
   /** The videos or what is known about them changed, so there can be nothing left to check. */
@@ -233,9 +257,9 @@ export function createEndingScan() {
   /**
    * For the review only from a tap: Find the sends, Suggest trims, Scan video or Try again, here or in the list of
    * tasks. Or to go on after making room. An import starts its own. `isByItself`: no tap came just before, so the
-   * system is not asked for its card.
+   * system is not asked for its card. `isOwn`: the import did, so what it filed already can be read quietly.
    */
-  async function start(asker: ScanAsker = 'review', { isByItself = false } = {}): Promise<void> {
+  async function start(asker: ScanAsker = 'review', { isByItself = false, isOwn = false } = {}): Promise<void> {
     const asked = state.archive;
     const lookingUp = lookup.settled();
     if (lookingUp) {
@@ -263,7 +287,9 @@ export function createEndingScan() {
         ? state.requested
         : new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]));
     const isSameRun = run && run.asker === asker && run.status !== 'done';
-    const current = isSameRun ? { ...run, isPaused: false, resumedAt } : newScanRun(archive.owner, asker);
+    const same = isSameRun && { ...run, isPaused: false, isOwn: isOwn && run.isOwn, resumedAt };
+    const begun: EndingScanRun = same || { ...newScanRun(archive.owner, asker), isOwn };
+    const current = { ...begun, isQuiet: isQuietNow(begun, remaining) };
     const [next] = remaining;
     if (mustRest(asker) && next) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
@@ -274,7 +300,9 @@ export function createEndingScan() {
     }
     const mine: Active = {
       controller: new AbortController(),
-      token: scanRun.begin({ checked: done, total: targets.length, ...(isByItself && { isByItself }) }),
+      token: current.isQuiet
+        ? null
+        : scanRun.begin({ checked: done, total: targets.length, ...(isByItself && { isByItself }) }),
       stopHearingApp: stopWhenAway(() => pauseAs('interrupted')),
       stopHearingWork: subscribePhoneNeeded(() => {
         if (mustRest(asker)) {

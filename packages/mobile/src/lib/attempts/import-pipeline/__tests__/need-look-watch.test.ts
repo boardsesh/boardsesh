@@ -85,8 +85,28 @@ it('finds what a new log says about the rest', async () => {
   world.app.ticks = [tick()];
   await file(world, [first]);
   await changed(world);
-  expect(world.run()).toMatchObject({ phase: 'ready' });
+  expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 2, needsLook: 0 } });
   expect(world.run()?.match?.sure.size).toBe(2);
+  // Sure by now, so they are filed like any other.
+  expect(world.saved().filter(({ filedBy }) => filedBy?.label === 'log')).toHaveLength(2);
+  expect(await world.archive.reviewClips()).toEqual([]);
+});
+
+it('keeps the match it has when the logbook can not be read, and reads it at the next change', async () => {
+  const world = await threeToLookAt();
+  const [first, ...others] = landedOf(world);
+  world.app.ticks = [tick()];
+  world.readTicks.mockRejectedValue(new Error('locked'));
+  await file(world, [first]);
+  await changed(world);
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(world.run()).toMatchObject({ phase: 'needs-look', match: { isLogbookKnown: true } });
+  expect([...world.run()!.match!.needLook]).toEqual(others);
+  expect(world.saved()).toHaveLength(1);
+  world.readTicks.mockImplementation(async () => world.app.ticks);
+  await world.tell('front');
+  await settle();
+  expect(world.run()).toMatchObject({ phase: 'ready', filing: { autoFiled: 2 } });
 });
 
 it('goes on with the full match while offline, less what was filed, and matches again with the signal', async () => {

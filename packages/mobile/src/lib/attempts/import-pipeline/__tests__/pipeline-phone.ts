@@ -3,12 +3,13 @@ import { vi } from 'vitest';
 import type { VideoTick } from '../../../../db/queries/video-ticks-local';
 import type { VideoIntake } from '../../../../../modules/video-intake/src/contract';
 import type { OpenVideo, VideoOpening } from '../../../../../modules/video-intake/src/library-contract';
+import { subscribeArchive } from '../../changes';
 import { files, here, library, phone } from '../../__tests__/linked-archive';
 import { linked } from '../../__tests__/linked-phone';
 import type { Archive } from '../../archive';
 import { CloudQueue, type CloudNetwork } from '../../cloud-queue';
 import type { Intake } from '../../import-job-state';
-import type { AttemptProject } from '../../types';
+import { readClip, type AttemptProject } from '../../types';
 import { pushBridge, type PipelineBridge } from '../bridge';
 import { createImportPipeline } from '../engine';
 import type { PipelinePorts } from '../ports';
@@ -124,11 +125,19 @@ export const picks = (intake: Intake) => async (opening: PipelineOpening) => {
   return intake;
 };
 
+type Linking = {
+  rest?: Intake;
+  onLinked?: (ids: string[]) => void;
+  /** In minutes after the first moment. One second apart without it. */
+  filmedAt?: readonly number[];
+};
 /** The picker, with videos that are linked while it is open. `rest` has to be copied. */
 export const linking =
-  (names: readonly string[], { rest, onLinked }: { rest?: Intake; onLinked?: (ids: string[]) => void } = {}) =>
+  (names: readonly string[], { rest, onLinked, filmedAt }: Linking = {}) =>
   async ({ archive, onPicked }: PipelineOpening) => {
-    const videos = names.map((name, index) => linked(name, {}, filmed + index * 1000));
+    const videos = names.map((name, index) =>
+      linked(name, {}, filmed + (filmedAt ? filmedAt[index] * minute : index * 1000)),
+    );
     here(...videos);
     onPicked(names.length + (rest?.items.length ?? 0));
     library.picked = videos.map((video, index) => ({ index, video }));
@@ -183,9 +192,15 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     room: 1e9,
     onlyInCloud: new Set<string>(),
     network: 'free' as CloudNetwork,
+    /** Saved videos with a post that is made ready or on its way. */
+    posting: new Set<string>(),
   };
   const readTicks = vi.fn(async () => app.ticks);
-  const listeners = { library: new Set<() => void>(), front: new Set<() => void>(), network: new Set<() => void>() };
+  const listeners = {
+    library: new Set<() => void>(),
+    front: new Set<() => void>(),
+    network: new Set<() => void>(),
+  };
   const listenTo = (those: Set<() => void>) => (listener: () => void) => {
     those.add(listener);
     return () => {
@@ -201,7 +216,10 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
   const ports: PipelinePorts = {
     isOn: () => true,
     library: () => (app.archive?.current() ? app.archive : null),
-    subscribeLibrary: listenTo(listeners.library),
+    subscribeLibrary: (listener) => {
+      const stops = [listenTo(listeners.library)(listener), subscribeArchive(listener)];
+      return () => stops.forEach((stop) => stop());
+    },
     isInFront: () => app.isInFront,
     subscribeFront: listenTo(listeners.front),
     subscribeNetwork: listenTo(listeners.network),
@@ -218,6 +236,7 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
       readLocalTicks: readTicks,
       readSessionLogNames: async () => [],
     },
+    isPosting: (id) => app.posting.has(id),
     ...over,
   };
   const rows = (sql: string) =>
@@ -240,6 +259,12 @@ export async function aPhone(over: Partial<PipelinePorts> = {}) {
     },
     run: () => world.pipeline.snapshot(),
     states: () => world.pipeline.snapshot()?.videos.map(({ state }) => state),
+    /** Of "Your videos", as they are stored. */
+    saved: () =>
+      rows('SELECT payload FROM clips')
+        .map(({ payload }) => readClip(JSON.parse(String(payload))))
+        .sort((left, right) => left.recordedAt - right.recordedAt),
+    storedFilings: () => rows('SELECT * FROM import_filings ORDER BY rowid'),
     storedRuns: () => rows('SELECT * FROM import_runs'),
     storedVideos: () => rows('SELECT * FROM import_run_videos ORDER BY place'),
     /** Nothing in memory is left. The database is. */

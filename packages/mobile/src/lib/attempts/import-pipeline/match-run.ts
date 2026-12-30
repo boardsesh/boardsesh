@@ -1,11 +1,11 @@
 import type { Archive } from '../archive';
 import { loadMatchInputs, matchClips, type MatchInputReaders } from '../match-inputs';
 import { wallSnapshot } from '../match-wall';
-import { readClips, type Ending } from '../review-groups';
 import type { ReviewClip } from '../review';
 import type { ReviewSession } from '../review-session';
 import { backfillWallHistory } from '../wall-backfill';
 import { bridgeFor, type PipelineBridge } from './bridge';
+import { judgeWith, type Judge } from './judge';
 import { unmatched, type ImportRun, type RunMatch } from './state';
 
 /** A read that fails is tried again after each of these. Then the run waits for the signal, or for the app. */
@@ -52,22 +52,9 @@ function readersFor(
   } satisfies MatchInputReaders;
 }
 
-/** The logbook found the climb, it says what this take is, and nothing speaks against it, also not what was checked. */
-export function divide(
-  clips: readonly ReviewClip[],
-  ids: ReadonlySet<string>,
-  match: Pick<RunMatch, 'matches' | 'outcomes'>,
-  hints?: ReadonlyMap<string, Ending>,
-) {
-  const sure = new Set<string>();
-  const needLook = new Set<string>();
-  for (const { clip, isReady, hint } of readClips(clips, match.matches, match.outcomes, hints)) {
-    if (ids.has(clip.id)) {
-      (isReady && hint !== 'check' ? sure : needLook).add(clip.id);
-    }
-  }
-  return { sure, needLook };
-}
+type Found = Pick<ImportRun, 'isReduced' | 'isOffline'> &
+  /** `judge` says what is sure, and only comes with a logbook that is known. Until then the matches are for showing. */
+  ({ judge: Judge; match: null } | { judge: null; match: RunMatch });
 
 async function askWall(archive: Archive, isWanted: () => boolean) {
   const wall = bridgeFor(archive)?.wall;
@@ -82,9 +69,7 @@ async function askWall(archive: Archive, isWanted: () => boolean) {
  * deleted, and read the newest ones. And the same offline (`isOffline`), where only the server knows what changed on
  * another device.
  */
-export async function matchRun(
-  matching: Matching,
-): Promise<(Pick<ImportRun, 'isReduced' | 'isOffline'> & { match: RunMatch }) | null> {
+export async function matchRun(matching: Matching): Promise<Found | null> {
   const { archive, ports, ids, isWanted } = matching;
   if (!ports.isOffline()) {
     await askWall(archive, isWanted);
@@ -104,13 +89,13 @@ export async function matchRun(
       await pause(matchRetryMs[attempt]);
       continue;
     }
-    if (!clips || !inputs) {
-      return { match: unmatched({ isLogbookKnown: false, sure: new Set(), needLook: ids }), isReduced, isOffline };
+    if (isKnown && inputs) {
+      return { judge: judgeWith(inputs), match: null, isReduced, isOffline };
     }
-    const match = matchClips(inputs, clips);
-    const { sure, needLook } = divide(clips, ids, match);
-    const known = isKnown ? { sure, needLook } : { sure: new Set<string>(), needLook: new Set([...sure, ...needLook]) };
-    return { match: { ...match, isLogbookKnown: isKnown, ...known }, isReduced, isOffline };
+    const inReview = clips ? clips.flatMap(({ id }) => (ids.has(id) ? [id] : [])) : ids;
+    const unknown = unmatched({ isLogbookKnown: false, sure: new Set(), needLook: new Set(inReview) });
+    const match = clips && inputs ? { ...unknown, ...matchClips(inputs, clips) } : unknown;
+    return { judge: null, match, isReduced, isOffline };
   }
   return null;
 }

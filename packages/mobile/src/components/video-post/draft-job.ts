@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { cleanEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
+import { postedAttempt } from '../../lib/attempts/post-links';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { isMeteredNow } from '../../lib/connectivity/metered';
 import { reportHandledError } from '../../lib/error-reporting';
@@ -79,7 +80,7 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
       edit: sentEdit,
       clipMs: sentMs,
       isCut,
-      ...(archive && { expectedOwner: archive.owner }),
+      ...(archive && { expectedOwner: archive.owner, attempt: postedAttempt(archive.attempt) }),
     });
     if (archive?.current() && !signal.aborted) {
       const { angle, isMirror } = on.climb;
@@ -94,7 +95,8 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
     }
     // What goes up is what they saw. An edit in their photos takes a new look at the trim.
     const check = async () => {
-      if (archive?.linked && !(await archive.linked.isSame())) {
+      const isGone = archive?.isSaved && !(await archive.isSaved());
+      if (isGone || (archive?.linked && !(await archive.linked.isSame()))) {
         throw new VideoChanged();
       }
     };
@@ -155,6 +157,7 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
     clipMs,
     bytes,
     uri,
+    ...(archive && { attemptId: archive.attempt.id }),
     run,
     saved() {
       const uuid = saved?.uuid ?? null;

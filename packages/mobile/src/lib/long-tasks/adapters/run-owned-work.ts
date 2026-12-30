@@ -41,9 +41,13 @@ export const downloadsOfRun = (): ReadonlySet<string> =>
 
 /**
  * Whether the check of how videos end is a step of the run. It stays that run's after both are over, or its row would
- * turn up at the end. A check that the climber goes on with later has its own row.
+ * turn up at the end. A check that the climber goes on with later has its own row. One that quietly reads what the run
+ * filed already has none, also after a restart.
  */
-export function isScanOfRun({ id, status }: Pick<EndingScanRun, 'id' | 'status'>): boolean {
+export function isScanOfRun({ id, status, isQuiet }: Pick<EndingScanRun, 'id' | 'status' | 'isQuiet'>): boolean {
+  if (isQuiet) {
+    return true;
+  }
   if (published && isChecking(published)) {
     ownedScanId = id;
   }

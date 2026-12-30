@@ -126,6 +126,7 @@ function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
         video={video}
         edit={opened}
         place={place}
+        look={archive?.attempt.checkFinishBeforePost ? t('sendBatch.look.finish') : null}
         isPosting={isPosted}
         problem={null}
         savedTrim={archive?.savedTrim}

@@ -1,18 +1,29 @@
 import type { Archive } from '../archive';
+import { newPass } from '../check-questions/queue';
+import type { CheckPass } from '../check-questions/types';
+import { weakest } from '../filed-by';
 import type { ImportOwner, ImportProblem, Intake } from '../import-job-state';
 import type { SavedLink } from '../link-rows';
+import type { ReviewClip } from '../review';
 import type { ReviewSession } from '../review-session';
 import type { CloudWatch } from './cloud-watch';
+import type { Filings, SureVideo } from './filings';
+import type { Judge, Judged } from './judge';
+import { RunFilings } from './run-filings';
 import type { SendCheck } from './send-check';
 import { RunJournal, type StoredRun } from './journal';
-import { writePreset } from './preset-write';
+import { several, video, videosOf } from './picked-videos-of';
+import { PresetOnLanding } from './preset-write';
 import {
   copiesIn,
   countOf,
   endOf,
+  isWorking,
   needsAccess,
   noProgress,
+  nothingFiled,
   type CountedPhase,
+  type HeldCopies,
   type ImportRun,
   type PhaseCount,
   type PipelineQuestion,
@@ -20,30 +31,10 @@ import {
   type RunVideo,
   type StartOptions,
 } from './state';
+import type { Basis } from './verdict';
 
 /** How long after a pick or an answer the check still starts because of it. */
 export const tapCountsMs = 5_000;
-
-const video = (state: RunVideo['state'], over: Partial<RunVideo> = {}): RunVideo => ({
-  state,
-  clipId: null,
-  assetId: null,
-  problem: null,
-  cause: null,
-  provenance: null,
-  ...over,
-});
-const several = (count: number, state: RunVideo['state'], over?: Partial<RunVideo>) =>
-  Array.from({ length: Math.max(0, count) }, () => video(state, over));
-
-/** Copies that wait for a yes. */
-export type HeldCopies = {
-  /** Where they are in `videos`. */
-  places: readonly number[];
-  bytes: number | null;
-  open: () => Promise<Intake | null>;
-  release: () => void;
-};
 
 /**
  * One run: what is shown of it, and what is written down. Nothing is written before the picker closed with videos,
@@ -71,10 +62,24 @@ export class RunRecord {
   private tappedAt: number | null = null;
   /** They said that iCloud can wait for Wi-Fi. */
   isDataRefused = false;
-  /** The videos that the preset was written to, or is being written to. */
-  private readonly presetOn = new Set<string>();
+  private readonly presets: PresetOnLanding;
   /** An answer changed what there is to do while `finishRun` was at work, so it goes round once more. */
   isPassOwed = false;
+  /** Null for as long as nothing may be filed: without a logbook that was read in full. */
+  judge: Judge | null = null;
+  basis: Basis | null = null;
+  /** The last word on what is sure (`verdict.ts`). */
+  verdict: Judged | null = null;
+  /** What they skipped or left out of the questions. */
+  pass: CheckPass = newPass;
+  /** While it looks for something to file, which it only does once at a time (`auto-file.ts`). */
+  filing: Promise<void> | null = null;
+  isFilingOwed = false;
+  /** There can be new logs about the videos that need a look, so `catchUp` reads the logbook again when it can. */
+  isLogbookOld = false;
+  filings = new RunFilings();
+  /** The climber stopped the check of this run. It is written down, so a restart doesn't start it again. */
+  hasStoppedCheck = false;
 
   constructor(
     readonly archive: Archive,
@@ -84,6 +89,7 @@ export class RunRecord {
   ) {
     this.openedFrom = opened;
     this.journal = new RunJournal(archive);
+    this.presets = new PresetOnLanding(archive, (written) => this.markPreset(written));
     this.run = {
       id,
       startedAt,
@@ -98,6 +104,7 @@ export class RunRecord {
       check: null,
       isReduced: false,
       isOffline: false,
+      filing: nothingFiled,
       sessionId: opened?.id ?? null,
       preset: preset ?? null,
     };
@@ -106,20 +113,25 @@ export class RunRecord {
   /** One from the journal. The times of its session were only in memory, so its own logs decide. */
   static from(
     archive: Archive,
-    { jobs: _, ...stored }: StoredRun,
-    { videos, canGiveAccess }: { videos: readonly RunVideo[]; canGiveAccess: boolean },
+    stored: StoredRun,
+    { videos, canGiveAccess, filings }: { videos: readonly RunVideo[]; canGiveAccess: boolean; filings: Filings },
     onChange: () => void,
   ) {
-    const { sessionId, preset } = stored;
+    const { pass, hasStoppedCheck, jobs: _, ...run } = stored;
+    const { sessionId, preset } = run;
     const session = sessionId === null ? undefined : { id: sessionId, startedAt: null, endedAt: null };
     const record = new RunRecord(archive, stored, { session, preset: preset ?? undefined }, onChange);
     record.isBegun = true;
-    record.run = { ...record.run, ...stored, videos, copies: copiesIn(videos) };
+    record.run = { ...record.run, ...run, videos, copies: copiesIn(videos) };
+    record.pass = pass;
+    record.hasStoppedCheck = hasStoppedCheck;
+    record.filings = new RunFilings(filings);
+    record.run = { ...record.run, filing: record.countFilings() };
     if (canGiveAccess) {
       record.askForAccess();
     }
     record.write();
-    record.applyPreset();
+    record.presets.apply(record.run);
     return record;
   }
 
@@ -152,6 +164,10 @@ export class RunRecord {
   /** In memory only. */
   show(patch: Partial<ImportRun>) {
     this.run = { ...this.run, ...patch, ...(patch.videos && { copies: copiesIn(patch.videos) }) };
+    const needsLook = this.countToLookAt();
+    if (needsLook !== this.run.filing.needsLook) {
+      this.run = { ...this.run, filing: { ...this.run.filing, needsLook } };
+    }
     this.onChange();
   }
 
@@ -213,10 +229,8 @@ export class RunRecord {
   }
 
   /** What became of the pick. Answers at which place in `videos` its copies start. */
-  opened(
-    { job, linked, items, isRecovered, copyReason }: Intake,
-    { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean },
-  ) {
+  opened(intake: Intake, { withoutAccess, isHeld }: { withoutAccess: number; isHeld: boolean }) {
+    const { job, linked, items, isRecovered } = intake;
     const { landed = [], repeats = [] } = linked ?? {};
     const known = landed.length + repeats.length + items.length;
     // An older picker doesn't say before it is through.
@@ -227,15 +241,8 @@ export class RunRecord {
     this.copiesFrom(job);
     const total = Math.max(this.run.picked, known);
     const toAccess = Math.min(withoutAccess, total - known);
-    const copy = isHeld ? 'held' : 'unlanded';
     this.show({
-      videos: [
-        ...landed.map((clipId) => video('landed', { clipId })),
-        ...repeats.map((clipId) => video('repeat', { clipId })),
-        ...items.map(({ assetId = null, cause = copyReason ?? null }) => video(copy, { assetId, cause })),
-        ...several(toAccess, 'left-out', { cause: 'access' }),
-        ...several(total - known - toAccess, 'left-out'),
-      ],
+      videos: videosOf(intake, { total, toAccess, isHeld }),
       picked: total,
       progress: {
         ...this.run.progress,
@@ -249,7 +256,7 @@ export class RunRecord {
       this.askForAccess();
     }
     this.write();
-    this.applyPreset();
+    this.presets.apply(this.run);
     return landed.length + repeats.length;
   }
 
@@ -310,28 +317,7 @@ export class RunRecord {
     const videos = this.run.videos.map((one, at) => (at === place ? { ...one, ...patch } : one));
     this.show({ videos });
     void this.journal.video(this.run.id, place, videos[place]);
-    this.applyPreset();
-  }
-
-  /**
-   * Each video gets the preset's climb as it comes in, not when the run ends: a run that is stopped, fails or dies with
-   * the app never gets that far. Also for a copy that lands after Stop. `archive.run` is asked at once, so whoever
-   * reads the review next sees it.
-   */
-  private applyPreset() {
-    const { preset, videos } = this.run;
-    const ids = videos.flatMap(({ state, clipId }) => {
-      const isIn = state === 'landed' || state === 'repeat';
-      return isIn && clipId !== null && !this.presetOn.has(clipId) ? [clipId] : [];
-    });
-    if (!preset || !ids.length) {
-      return;
-    }
-    ids.forEach((id) => this.presetOn.add(id));
-    void writePreset(this.archive, ids, preset)
-      .then(({ written }) => this.markPreset(written))
-      // The end of the run writes it again, and so does the next launch.
-      .catch(() => ids.forEach((id) => this.presetOn.delete(id)));
+    this.presets.apply(this.run);
   }
 
   /** Their climb is the climber's own choice. Written video by video: a run that was replaced writes nothing. */
@@ -363,7 +349,90 @@ export class RunRecord {
     this.show({ picked: Math.max(picked, all.length) });
     this.replaceVideos(all);
     this.askForAccess();
-    this.applyPreset();
+    this.presets.apply(this.run);
+  }
+
+  /** They answered, skipped or left out something. It is written down, because one that they left out is never filed. */
+  setPass(pass: CheckPass) {
+    this.pass = pass;
+    void this.journal.pass(this.run.id, pass);
+  }
+
+  stoppedCheck(hasStopped: boolean) {
+    this.hasStoppedCheck = hasStopped;
+    void this.journal.checkStopped(this.run.id, hasStopped);
+  }
+
+  private countFilings(beingRead = this.run.filing.beingRead) {
+    return { ...this.filings.counts(), needsLook: this.countToLookAt(), beingRead };
+  }
+  private countToLookAt() {
+    return (this.run.match?.needLook.size ?? 0) + this.filings.doubted().length;
+  }
+  isFiled(id: string) {
+    return this.filings.isFiled(id);
+  }
+  private setProvenance(id: string) {
+    const { by, isUndone } = this.filings.get(id) ?? {};
+    const provenance = by && !isUndone ? weakest(by) : null;
+    const place = this.run.videos.findIndex(({ clipId }) => clipId === id);
+    if (place >= 0) {
+      this.settle(place, { provenance });
+    }
+  }
+  /** It is in the library, with the way back beside it. */
+  filed(video: SureVideo) {
+    this.filings.filed(video);
+    this.setProvenance(video.clip.id);
+  }
+  /** A later reading speaks against it. It stays filed, with the label it has, and they have to look at it. */
+  heardOfFiled({ speaksAgainst, isDoneWith }: Pick<SendCheck, 'speaksAgainst' | 'isDoneWith'>) {
+    const doubted = this.filings.doubt(speaksAgainst);
+    if (doubted.length) {
+      void this.journal.mark(this.run.id, 'isDoubted', doubted);
+      this.show({ filing: this.countFilings() });
+    }
+    const checked = this.filings.checked(isDoneWith);
+    if (checked.length) {
+      void this.journal.mark(this.run.id, 'isChecked', checked);
+    }
+  }
+
+  /** What to show of it: `mine` are the videos of this run that are still in review. Those that it filed stay sure. */
+  judged(judged: Judged, mine: readonly ReviewClip[]): Pick<ImportRun, 'match' | 'filing'> {
+    this.verdict = judged;
+    const isSure = new Set(judged.sure.map(({ clip }) => clip.id));
+    const fit = mine.filter((clip) => isSure.has(clip.id) && this.filings.isFit(clip)).map(({ id }) => id);
+    const sure = new Set([...this.filings.filedIds(), ...fit]);
+    const needLook = new Set(mine.flatMap(({ id }) => (sure.has(id) ? [] : [id])));
+    const match = { ...judged.match, context: judged.context, isLogbookKnown: true, sure, needLook };
+    return { match, filing: this.countFilings(fit.filter((id) => this.check?.holds(id)).length) };
+  }
+  /** Sure by now, in review, and nobody still has to read it. */
+  canFile(id: string) {
+    return !!this.judge && !this.isFiled(id) && !!this.run.match?.sure.has(id) && !this.check?.holds(id);
+  }
+  toFile() {
+    return [...(this.run.match?.sure ?? [])].filter((id) => this.canFile(id));
+  }
+  /** Back in review after Undo. */
+  tookBack(ids: readonly string[]) {
+    const mine = this.filings.takeBack(ids);
+    mine.forEach((id) => this.setProvenance(id));
+    const { match } = this.run;
+    if (match && mine.length) {
+      const sure = new Set([...match.sure].filter((id) => !mine.includes(id)));
+      this.show({ match: { ...match, sure, needLook: new Set([...match.needLook, ...mine]) } });
+    }
+    this.show({ filing: this.countFilings() });
+    this.endIfDone();
+  }
+  /** Where it stands can change after the work is done. */
+  endIfDone() {
+    const { phase } = this.run;
+    if (!this.isOver && !isWorking(phase) && phase !== 'checking' && phase !== 'stopped') {
+      this.end();
+    }
   }
 
   replaceVideos(videos: readonly RunVideo[]) {
@@ -386,6 +455,12 @@ export class RunRecord {
     const mine = Symbol('turn');
     this.turn = mine;
     return () => this.turn === mine && this.archive.current();
+  }
+
+  /** The same for work that overtakes nothing. */
+  shareTurn() {
+    const { turn } = this;
+    return () => this.turn === turn && !this.isOver && this.archive.current();
   }
 
   /** Lets go of everything outside. What is written stays. */

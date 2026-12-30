@@ -2,6 +2,7 @@ import { cleanEdit, parseVideoEdit, postFrame, type VideoEdit } from '@boardsesh
 import type { ApprovedPlace } from '../../components/video-post/use-place-to-post';
 import type { LogOfPost } from '../../components/video-post/use-log-to-post';
 import { VideoChanged } from '../attempts/link-version';
+import { postedAttempt } from '../attempts/post-links';
 import { markPublished } from '../attempts/published-attempt';
 import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
@@ -223,6 +224,7 @@ async function queueEach({ archive, selected, waitForWifi, generation, signal, m
           edit: copy.edit,
           clipMs: copy.clipMs,
           isCut: true,
+          attempt: postedAttempt(attempt),
           expectedOwner: archive.owner,
           waitForWifi,
         });

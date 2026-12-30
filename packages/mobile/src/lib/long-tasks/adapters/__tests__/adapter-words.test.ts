@@ -69,7 +69,6 @@ it('has the words of a whole import, in one or two sentences', () => {
     expect(says(runWords(key))).toEqual(expect.any(String));
   }
   for (const key of [
-    'ready',
     'onClimbs',
     'needLookAlone',
     'leftOut',

@@ -2,8 +2,8 @@ import { startImport } from '../import-job';
 import { importJob, isImportBusy, subscribeImport, type ImportOwner, type IntakeItem } from '../import-job-state';
 import { mostCopies } from '../link-picked';
 import { answerLinks } from './link-answers';
-import type { HeldCopies, RunRecord } from './run-record';
-import type { OpenPicked } from './state';
+import type { RunRecord } from './run-record';
+import type { HeldCopies, OpenPicked } from './state';
 
 type Ends = {
   /** The copies are through. `isCut`: somebody stopped them. */

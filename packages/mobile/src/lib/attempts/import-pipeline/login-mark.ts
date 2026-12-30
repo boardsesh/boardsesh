@@ -50,3 +50,9 @@ export function createLoginMark(open: () => MarkStorage = () => createMMKV({ id:
   };
 }
 export const loginMark = createLoginMark();
+
+/** How the rows of this sign-in are marked. Null when nothing of it was ever written down. */
+export const loginOf = ({ key }: { key: string }) => {
+  const mark = loginMark.current();
+  return mark && `${mark}/${key}`;
+};

@@ -1,4 +1,5 @@
 import type { VideoEdit } from '@boardsesh/video-edit';
+import type { PostedAttempt } from '../attempts/post-links';
 
 export type PostedClimb = { boardName: string; uuid: string; name: string; angle: number; isMirror: boolean };
 
@@ -92,6 +93,8 @@ export type VideoPost = {
   /** The ids it went up under before this one, oldest first. A saved attempt can still go by one of them. */
   earlierIds: readonly string[];
   mobileData: MobileData;
+  /** What it was made of, until the attempt knows of this post (`follow-posts.ts`). Never sent. */
+  attempt?: PostedAttempt;
 };
 
 /** Everything about the phone that decides whether a video may go up now. */

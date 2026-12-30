@@ -452,6 +452,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       natives.check(state.phone);
       pump();
     },
+    linked: (id) => tell({ type: 'linked', id }),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
