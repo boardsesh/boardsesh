@@ -576,7 +576,7 @@
         },
         "descriptions": {
           "week": "Sessions, croix et semaines d’affilée",
-          "session": "Ton dernier entraînement, ou démarre une session",
+          "session": "Ton dernier entraînement, ou la session en cours",
           "projects": "Des blocs avec des essais dans ton carnet, que tu n'as pas encore enchaînés",
           "climbLater": "Les blocs que tu as enregistrés et pas encore enchaînés",
           "newBenchmarks": "S’affiche quand tes boards reçoivent de nouveaux blocs benchmark.",

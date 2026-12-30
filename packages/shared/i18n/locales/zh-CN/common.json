@@ -576,7 +576,7 @@
         },
         "descriptions": {
           "week": "攀爬活动、完攀与连续周数",
-          "session": "上次训练，或开始攀爬活动",
+          "session": "上次训练，或你正在参加的攀爬活动",
           "projects": "你已记录尝试但尚未完攀的线路",
           "climbLater": "你已保存但尚未完攀的线路",
           "newBenchmarks": "你的训练板有新的 Benchmark 时显示。",

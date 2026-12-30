@@ -576,7 +576,7 @@
         },
         "descriptions": {
           "week": "Session, ripetizioni e settimane di fila",
-          "session": "Il tuo ultimo allenamento, o avvia una session",
+          "session": "Il tuo ultimo allenamento, o la session in cui sei",
           "projects": "Blocchi con tentativi registrati che non hai ancora chiuso",
           "climbLater": "Blocchi che hai salvato e non hai ancora chiuso",
           "newBenchmarks": "Compare quando i tuoi pannelli ricevono nuovi blocchi benchmark.",
