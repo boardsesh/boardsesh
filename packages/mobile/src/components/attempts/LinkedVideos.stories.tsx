@@ -3,19 +3,12 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StoryModule } from '../../dev/stories/types';
 import type { Trouble } from '../../lib/attempts/cant-play';
-import type { Archive } from '../../lib/attempts/use-archive';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { CantPlayView } from './CantPlay';
-import { FindVideos } from './FindVideos';
 
 const noop = () => {};
-const archive = {
-  uri: () => null,
-  current: () => true,
-  links: { stills: { get: async () => null }, countUnmatched: async () => 48 },
-} as unknown as Archive;
 /** Half of the reasons at a time, because all of them don't fit on one screen. */
 function Reasons({ reasons, notice = null }: { reasons: readonly Trouble[]; notice?: string | null }) {
   const { top, bottom } = useSafeAreaInsets();
@@ -48,7 +41,6 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       render: () => <Reasons reasons={['find', 'gone', 'offline', 'full', 'broken']} />,
     },
-    find: { name: 'Videos from another phone', render: () => <FindVideos archive={archive} /> },
   },
 };
 export default stories;

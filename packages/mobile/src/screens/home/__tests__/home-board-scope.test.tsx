@@ -62,7 +62,7 @@ describe('Home board scope', () => {
     expect(asked.every((props) => props.boardType === 'kilter' && props.layoutId === 8)).toBe(true);
   });
 
-  it('moves Fresh beta to a new home board, until the climber picks a scope from the menu', () => {
+  it('keeps Fresh beta on the board card’s board, whatever the scope menu picks', () => {
     const kilter = { uuid: 'board-1', boardType: 'kilter', layoutId: 8, name: 'Home wall', gymName: null };
     const tension = { uuid: 'board-2', boardType: 'tension', layoutId: 10, name: 'Gym wall', gymName: null };
     const moon = { uuid: 'board-3', boardType: 'moonboard', layoutId: 4, name: 'Garage', gymName: null };
@@ -71,18 +71,18 @@ describe('Home board scope', () => {
     const { rerender } = render(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'kilter', layoutId: 8, enabled: true });
 
-    // Change board on Your board's card: the home board moves, and the scope with it.
+    // A switch on the board card moves the home board, and Fresh beta with it.
     homeBoardState.board = tension;
     rerender(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'tension', layoutId: 10, enabled: true });
 
-    // Everyone, picked from the scope menu, is the climber's own choice and stays.
+    // Everyone, picked from the scope menu, is about whose sessions show.
     const actions = lastChrome()?.scopeActions as Array<{ label: string }>;
     const everyone = actions.findIndex((action) => action.label === 'mobile.home.scope.everyone');
     act(() => recorded.selectScopeIndex?.(everyone));
-    expect(recorded.betaProps.at(-1)).toEqual({ boardType: null, layoutId: null, enabled: true });
+    expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'tension', layoutId: 10, enabled: true });
     homeBoardState.board = moon;
     rerender(createElement(HomeScreen));
-    expect(recorded.betaProps.at(-1)).toEqual({ boardType: null, layoutId: null, enabled: true });
+    expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'moonboard', layoutId: 4, enabled: true });
   });
 });

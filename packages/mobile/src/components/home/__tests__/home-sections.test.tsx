@@ -21,8 +21,10 @@ vi.mock('../HomeProjectBetaSection', () => ({
 }));
 vi.mock('../HomeProjectsSection', () => ({ HomeProjectsSection: () => null }));
 vi.mock('../HomeSessionSection', () => ({
-  HomeSessionSection: ({ isJumpBackIn }: { isJumpBackIn?: boolean }) =>
-    createElement('p', { 'data-testid': 'session' }, isJumpBackIn ? 'Jump back in' : 'Session'),
+  HomeSessionSection: () => createElement('p', { 'data-testid': 'session' }),
+}));
+vi.mock('../jump-back-in/JumpBackInSection', () => ({
+  JumpBackInSection: () => createElement('p', { 'data-testid': 'jump-back-in' }),
 }));
 vi.mock('../HomeWeekSection', () => ({ HomeWeekSection: () => null }));
 
@@ -51,13 +53,14 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it.each<[string, HomeTopSectionId[], string[]]>([
-  ['hidden', ['rings', 'jumpBackIn', 'week'], ['Jump back in']],
-  ['on', ['rings', 'jumpBackIn', 'week', 'session'], ['Jump back in', 'Session']],
-])('draws Start in Jump back in with Session %s, and the crew row offers none', (_name, sectionIds, titles) => {
-  renderSections(sectionIds);
-  expect(screen.getAllByTestId('session').map((card) => card.textContent)).toEqual(titles);
-  expect(screen.getByTestId('crew').textContent).toBe('no Start');
+it('keeps the board card in its place with Session on, and the crew row offers no Start', () => {
+  const { container } = renderSections(['rings', 'jumpBackIn', 'session']);
+  const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
+  expect(drawn).toEqual([
+    ['crew', 'no Start'],
+    ['jump-back-in', ''],
+    ['session', ''],
+  ]);
 });
 
 it('mounts new beta for your projects only where it is on, and not before Home was visited', () => {

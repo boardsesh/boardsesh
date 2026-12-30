@@ -1,6 +1,5 @@
 // Which work belongs to the import that is running (`attempts/import-pipeline/`). That import has one row for
-// everything it does (`import-run.ts`), so the rows for its files, its downloads and its check stay away. Nobody
-// publishes a run with the `video-import-wizard` flag off, and then nothing here holds anything back.
+// everything it does (`import-run.ts`), so the rows for its files, its downloads and its check stay away.
 
 import type { ImportJob } from '../../attempts/import-job-state';
 import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';

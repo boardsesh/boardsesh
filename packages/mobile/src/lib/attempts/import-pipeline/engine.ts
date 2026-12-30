@@ -28,9 +28,9 @@ import {
 } from './state';
 
 /** `unavailable`: nobody is signed in, or this phone keeps no videos. */
-export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable' | 'off';
+export type StartOutcome = 'started' | 'dismissed' | 'busy' | 'unavailable';
 /** After `busy` and `later` it is taken up by itself, once nothing else brings in videos and the app is in front. */
-export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'off' | 'later';
+export type ResumeOutcome = 'resumed' | 'nothing' | 'busy' | 'later';
 
 /** After a restart no pick is open any more. */
 const nothingOpen = () => {};
@@ -182,9 +182,6 @@ export function createImportPipeline(ports: PipelinePorts) {
   }
 
   async function start(open: OpenPicked, options: StartOptions = {}): Promise<StartOutcome> {
-    if (!ports.isOn()) {
-      return 'off';
-    }
     const archive = ports.library();
     if (!archive) {
       return 'unavailable';
@@ -337,9 +334,6 @@ export function createImportPipeline(ports: PipelinePorts) {
 
   /** Tries what failed again, or takes up what the last launch left. */
   async function resume(): Promise<ResumeOutcome> {
-    if (!ports.isOn()) {
-      return 'off';
-    }
     listen();
     if (live) {
       if (isWorking(live.now.phase)) {

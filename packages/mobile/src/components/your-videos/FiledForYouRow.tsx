@@ -1,6 +1,5 @@
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isImportWizardOn } from '../../lib/attempts/import-pipeline/flag';
 import { importPipeline } from '../../lib/attempts/import-pipeline/pipeline';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
@@ -8,12 +7,12 @@ import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
 import { InsetGroupedCell } from '../InsetGroupedCell';
 
-/** How many videos the last import filed by itself that can still be taken back. Zero without its pages. */
+/** How many videos the last import filed by itself that can still be taken back. Zero without a library. */
 export function useFiledCount(archive: Archive | null) {
   const revision = useArchiveRevision();
   const [count, setCount] = useState(0);
   useEffect(() => {
-    if (!archive || !isImportWizardOn()) {
+    if (!archive) {
       setCount(0);
       return;
     }

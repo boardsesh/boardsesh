@@ -70,6 +70,18 @@ export type SessionPeerCounts = {
   reconnecting: number;
 };
 
+function isSelf(user: RosterIdentity, self: SessionSelfIdentity): boolean {
+  return (
+    (self.participantId != null && user.id === self.participantId) ||
+    (self.userId != null && user.userId === self.userId)
+  );
+}
+
+/** Connected, or a server that does not report the state (see {@link countSessionPeers}). */
+function isConnected(user: ConnectedRosterIdentity): boolean {
+  return user.connectionState == null || user.connectionState === 'CONNECTED';
+}
+
 /**
  * Count distinct OTHER humans on the roster, connected and reconnecting apart.
  *
@@ -115,14 +127,11 @@ export function countSessionPeers(
   const connected = new Set<string>();
   const reconnecting = new Set<string>();
   for (const user of users) {
-    if (self.participantId != null && user.id === self.participantId) {
-      continue;
-    }
-    if (self.userId != null && user.userId === self.userId) {
+    if (isSelf(user, self)) {
       continue;
     }
     const identity = user.userId ?? user.id;
-    if (user.connectionState == null || user.connectionState === 'CONNECTED') {
+    if (isConnected(user)) {
       connected.add(identity);
     } else {
       reconnecting.add(identity);
@@ -144,4 +153,17 @@ export function countConnectedSessionPeers(
   self: SessionSelfIdentity,
 ): number {
   return countSessionPeers(users, self).connected;
+}
+
+/**
+ * The other climber in a session of two, or null when alone or with more than
+ * one. Same rule as {@link countConnectedSessionPeers}: never the climber's own
+ * entries, stale ones included, so a name read from this is never their own.
+ */
+export function findOnlyConnectedPeer<TUser extends ConnectedRosterIdentity>(
+  users: readonly TUser[] | null | undefined,
+  self: SessionSelfIdentity,
+): TUser | null {
+  const peers = dedupeSessionUsers(users?.filter((user) => !isSelf(user, self) && isConnected(user)));
+  return peers.length === 1 ? peers[0] : null;
 }

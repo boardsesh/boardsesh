@@ -24,8 +24,8 @@ export function useHomeFeedScope() {
   // commits, so nothing that waits on `scopeReady` (Fresh beta, the feeds) ever
   // asks once for every board and again for this one.
   // Until the climber picks a scope from the menu, the scope follows the home
-  // board: a Change board from Your board's card moves Fresh beta, the gym feed
-  // and Climbing now with it. A board or Everyone picked from the menu stays.
+  // board: a switch on the board card moves the gym feed and Climbing now with
+  // it. A board or Everyone picked from the menu stays.
   // `undefined` until inference first settles.
   const [scopedHomeBoardUuid, setScopedHomeBoardUuid] = useState<string | null | undefined>(undefined);
   const [hasChosenScope, setHasChosenScope] = useState(false);
@@ -37,8 +37,8 @@ export function useHomeFeedScope() {
     }
   }
   const hasDefaultedScope = scopedHomeBoardUuid !== undefined;
-  // `selectedBoard` keeps the angle of the day it was picked, and the home board has the one it is at now.
-  const betaBoard = selectedBoard?.uuid === homeBoard?.uuid ? homeBoard : selectedBoard;
+  // Fresh beta is always about the board on Home's board card, whatever the menu scopes.
+  const betaBoard = homeBoard;
 
   const feedInput = useMemo(() => deriveFeedScopeInput(mode, selectedBoard?.uuid ?? null), [mode, selectedBoard]);
   // "Climbing now" adds the selected board's sessions only when the climber is

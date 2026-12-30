@@ -44,6 +44,10 @@ margin only.
 videos: it lines up with the card's leading edge and follows the same wrap rule. A button inside a card
 stays at the trailing edge.
 
+`align="fill"` stacks the buttons at the card's full width at every text size, the primary on top. It is
+for Home's board card only, where one large Climb button is the point of the card and "Start a session
+with crew" is a quiet text button under it. Every other card keeps the trailing edge.
+
 **The wrap rule.** The buttons stack, each the card's full width with 8pt between them:
 
 - from font scale 1.3, whatever the labels (iOS xxxLarge and every accessibility size; the same

@@ -25,6 +25,7 @@ import {
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
+import { refuseUnverifiedCredential, refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
 import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
@@ -407,12 +408,10 @@ export const smartPlaylist = async (
   // rejected after the `smartPlaylist` charge above but before the view bucket
   // and any database work, as a client-input verdict the app can branch on.
   if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
-    throw new GraphQLError(
-      'Sort and filters are only available on Climb later, Liked Climbs, Projects and Most repeated',
-      {
-        extensions: { code: 'BAD_USER_INPUT' },
-      },
-    );
+    const viewLists = 'Climb later, Liked Climbs, Projects and Most repeated';
+    throw new GraphQLError(`Sort and filters are only available on ${viewLists}`, {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
   }
   // A view sorts the whole list before it pages, so it is also charged to the
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
@@ -420,6 +419,13 @@ export const smartPlaylist = async (
   // the 60/min `smartPlaylist` limit, so a smart list's views are capped at 60/min.
   if (view) {
     await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+    refuseUnverifiedPersonalFilters(ctx, view);
+  }
+  // Only the owner may read these, and everyone else is answered an empty list
+  // below. An owner whose sign-in expired must not be told theirs is empty.
+  const { type } = parsedInput;
+  if (type === 'CREATED_CLIMBS' || isClimbLaterPlaylistType(type) || isRecommendationType(type)) {
+    refuseUnverifiedCredential(ctx);
   }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
@@ -569,10 +575,7 @@ export const smartPlaylist = async (
       pageSize,
       viewerUserId,
     );
-    return viewResult(
-      { type: input.type, userId: input.userId, userName: owner.userName, userAvatar: owner.userAvatar },
-      viewPage,
-    );
+    return viewResult({ type: input.type, userId: input.userId, ...owner }, viewPage);
   }
 
   const [pageRefs, totalCount] = await Promise.all([
@@ -584,13 +587,7 @@ export const smartPlaylist = async (
   const climbs = await hydrateClimbsByRefs(pageRefs, { viewerUserId });
 
   return {
-    meta: {
-      type: input.type,
-      userId: input.userId,
-      userName: owner.userName,
-      userAvatar: owner.userAvatar,
-      climbCount: totalCount,
-    },
+    meta: { type: input.type, userId: input.userId, ...owner, climbCount: totalCount },
     climbs,
     totalCount,
     hasMore: (page + 1) * pageSize < totalCount,

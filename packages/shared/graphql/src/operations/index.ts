@@ -12,6 +12,7 @@ export * from './boards';
 export * from './board-presence';
 export * from './gyms';
 export * from './gym-picks';
+export * from './gym-today';
 export * from './gym-directory';
 export * from './gym-finder';
 export * from './gym-board-setups';
