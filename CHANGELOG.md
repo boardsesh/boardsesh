@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Save your videos while the check for sends is still running ([#9595](https://github.com/boardsesh/boardsesh/pull/9595))
 - When the lights are hard to see in a MoonBoard video, check suggested climbs before picking holds by hand. ([#9544](https://github.com/boardsesh/boardsesh/pull/9544))
 - The video rules now say that climbers can share your video next to theirs ([#9481](https://github.com/boardsesh/boardsesh/pull/9481))
 - Find breaks between tries across long videos on iPhone, then choose which clips to keep. ([#9507](https://github.com/boardsesh/boardsesh/pull/9507))
