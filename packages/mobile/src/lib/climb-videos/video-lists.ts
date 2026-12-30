@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { ClimbToCount, VideoFeedBoard } from '../video-post/climb-video-requests';
+import type { ClimbToCount, ClimbVideoCount, VideoFeedBoard } from '../video-post/climb-video-requests';
 
 const ON_A_CLIMB = 'climbVideos';
 const OF_A_CLIMBER = 'userVideos';
@@ -19,6 +19,12 @@ export const videoFeedKey = (generation: number, board: VideoFeedBoard | null) =
 /** What is new on a set of climbs, such as the climber's projects. */
 export const climbVideoCountsKey = (generation: number, climbs: readonly ClimbToCount[]) =>
   [COUNTS, generation, climbs] as const;
+
+/** Every answer to that on screen now, for one account. */
+export const videoCountsOnScreen = (client: QueryClient, generation: number): readonly ClimbVideoCount[] =>
+  client
+    .getQueriesData<readonly ClimbVideoCount[]>({ queryKey: [COUNTS, generation], type: 'active' })
+    .flatMap(([, answers]) => answers ?? []);
 
 /** What hangs on a page of logs, their videos too. */
 export const logExtrasKey = (generation: number, tickUuids: readonly string[]) =>

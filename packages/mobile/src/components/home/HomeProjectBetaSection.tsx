@@ -162,7 +162,7 @@ const FeaturedProject = memo(function FeaturedProject({
             feedback="opacity"
             accessibilityRole="button"
             accessibilityLabel={t('mobile.home.sections.beta.openClimb', { climb: name })}
-            hitSlop={8}
+            hitSlop={12}
             testID="home-project-beta-climb"
           >
             <Text variant="headline" color={systemColors.label} numberOfLines={3}>
@@ -195,6 +195,7 @@ const FeaturedProject = memo(function FeaturedProject({
               accessibilityLabel={t('mobile.home.sections.projectBeta.watchClimb', { climb: name })}
               variant="tonal"
               size="small"
+              minHeight={44}
               icon="play.fill"
               onPress={watch}
               ignoreContainerSafeArea

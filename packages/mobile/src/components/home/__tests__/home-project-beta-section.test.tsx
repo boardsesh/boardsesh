@@ -18,7 +18,8 @@ const phone = vi.hoisted(() => ({
   asked: [] as unknown[],
   answers: [] as unknown[],
   flush: vi.fn(),
-  sent: new Set<() => void>(),
+  sent: new Set<(videoIds: readonly string[]) => void>(),
+  generation: 1,
   openVideo: vi.fn(),
   openClimb: vi.fn(),
   track: vi.fn(),
@@ -52,7 +53,7 @@ vi.mock('react-i18next', () => ({
       [key.split('.').at(-1), ...Object.values(options ?? {})].join(' '),
   }),
 }));
-vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => phone.generation }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'alex', isLoading: false }),
 }));
@@ -70,7 +71,7 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   },
 }));
 vi.mock('../../../lib/video-watches/video-watches', () => ({
-  onWatchesSent: (listener: () => void) => {
+  onWatchesSent: (listener: (videoIds: readonly string[]) => void) => {
     phone.sent.add(listener);
     return () => phone.sent.delete(listener);
   },
@@ -128,7 +129,7 @@ vi.mock('../HomeSectionFrame', () => ({
 
 import { HomeProjectBetaSection } from '../HomeProjectBetaSection';
 import { forgetProjectBetaSeen } from '../../../lib/project-beta-seen';
-import { useProjectBeta, useProjectHasNewBeta } from '../use-project-beta';
+import { ProjectNewBetaProvider, useProjectBeta, useProjectHasNewBeta } from '../use-project-beta';
 import { answer, project, video } from './project-beta-fixture';
 
 const EARLY = '2026-12-11T10:00:00.000Z';
@@ -145,7 +146,14 @@ const serve = (...answers: ClimbVideoCount[]) => {
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   forgetProjectBetaSeen();
-  Object.assign(phone, { canWatch: true, isOffline: false, isFocused: true, isHistoryOff: false, asked: [] });
+  Object.assign(phone, {
+    canWatch: true,
+    isOffline: false,
+    isFocused: true,
+    isHistoryOff: false,
+    generation: 1,
+    asked: [],
+  });
   phone.projects = [project('one'), project('two')];
   serve(answer('one', [video('a', EARLY)]), answer('two', [video('b', LATE), video('c', EARLY)]));
   vi.clearAllMocks();
@@ -215,12 +223,43 @@ describe('new beta for your projects', () => {
     expect(phone.openClimb).toHaveBeenCalledWith(expect.objectContaining({ climbUuid: 'kept' }), expect.anything());
   });
 
-  it('tells a tile whether its project has something new', async () => {
-    serve(answer('one', [video('a', EARLY)]), answer('two', []));
-    const Tile = ({ climb }: { climb: string }) => createElement('i', null, `${climb} ${useProjectHasNewBeta(climb)}`);
-    render(inClient([createElement(Tile, { key: 1, climb: 'one' }), createElement(Tile, { key: 2, climb: 'two' })]));
-    expect(await screen.findByText('one true')).toBeTruthy();
-    expect(screen.getByText('two false')).toBeTruthy();
+  it('names, shows and plays what they did not watch when a part was watched', async () => {
+    phone.projects = [project('one')];
+    const videos = [video('new', EARLY), video('seen', LATE), video('older', EARLY)];
+    serve(answer('one', videos, { count: 6, unwatchedCount: 1, newSinceCount: 6 }));
+    render(section());
+    fireEvent.click(await screen.findByText('watch'));
+    expect(screen.getByTestId('still').textContent).toBe('new');
+    expect(shown()?.textContent).toContain('newVideos 1Climber new');
+    expect(shown()?.textContent).not.toContain('Climber seen');
+    expect(phone.openVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ video: expect.objectContaining({ id: 'new' }) }),
+    );
+  });
+
+  it('names three climbers when more than three videos are new', async () => {
+    phone.projects = [project('one')];
+    const videos = ['a', 'b', 'c'].map((id) => video(id, LATE));
+    serve(answer('one', videos, { count: 9, unwatchedCount: 7, newSinceCount: 9 }));
+    render(section());
+    await waitFor(() => expect(shown()?.textContent).toContain('newVideos 7Climber a, Climber b, Climber c'));
+  });
+
+  it('tells each tile whether its project has something new, also a merged one, on its own board', async () => {
+    phone.projects = [project('one'), project('two'), project('old')];
+    const merged = [video('a', EARLY)];
+    serve(answer('one', merged), answer('two', []), answer('old', merged));
+    const Tile = ({ board, climb }: { board: string; climb: string }) =>
+      createElement('i', null, `${board} ${climb} ${useProjectHasNewBeta(board, climb)}`);
+    const tiles = ['kilter one', 'kilter two', 'kilter old', 'tension one'].map((key) => {
+      const [board, climb] = key.split(' ');
+      return createElement(Tile, { key, board, climb });
+    });
+    render(inClient(createElement(ProjectNewBetaProvider, null, tiles)));
+    expect(await screen.findByText('kilter one true')).toBeTruthy();
+    expect(screen.getByText('kilter old true')).toBeTruthy();
+    expect(screen.getByText('kilter two false')).toBeTruthy();
+    expect(screen.getByText('tension one false')).toBeTruthy();
     expect(phone.asked).toHaveLength(1);
   });
 });
@@ -252,15 +291,43 @@ describe('after they watched', () => {
     await waitFor(() => expect(phone.flush).toHaveBeenCalled());
     expect(shown()).not.toBeNull();
     serve(answer('two', [video('b', LATE), video('c', EARLY)], { unwatchedCount: 1 }));
-    act(() => phone.sent.forEach((listener) => listener()));
+    act(() => phone.sent.forEach((listener) => listener(['b'])));
     await waitFor(() => expect(shown()?.textContent).toContain('newVideos 1'));
-    expect(phone.asked).toHaveLength(2);
+    await settle();
+    // No mark either, which would be another question.
+    expect([phone.asked.length, disk.size]).toEqual([2, 0]);
   });
 
   it('is off too when the history was switched off on another phone', async () => {
     phone.projects = [project('two')];
     await watchAndComeBack();
-    act(() => phone.sent.forEach((listener) => listener()));
+    act(() => phone.sent.forEach((listener) => listener(['b'])));
     await waitFor(() => expect(shown()).toBeNull());
+  });
+
+  it('stays when the server took a look at another video only', async () => {
+    phone.projects = [project('two')];
+    await watchAndComeBack();
+    act(() => phone.sent.forEach((listener) => listener(['elsewhere'])));
+    await waitFor(() => expect(phone.asked).toHaveLength(2));
+    await settle();
+    expect(shown()).not.toBeNull();
+    // It was not forgotten either: their look at this one can still come.
+    act(() => phone.sent.forEach((listener) => listener(['b'])));
+    await waitFor(() => expect(shown()).toBeNull());
+  });
+
+  it('marks nothing for the account that signs in next', async () => {
+    phone.projects = [project('two')];
+    await watchAndComeBack();
+    act(() => {
+      phone.generation = 2;
+      phone.isFocused = false;
+      phone.focusListeners.forEach((listener) => listener());
+    });
+    act(() => phone.sent.forEach((listener) => listener(['b'])));
+    await settle();
+    await settle();
+    expect(disk.size).toBe(0);
   });
 });

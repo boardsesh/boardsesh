@@ -18,7 +18,11 @@ export function useOpenClimberVideo(
     (video) =>
       isPosting(video)
         ? showPosting()
-        : openVideo({ video, list: { videos: videosOf(latest.current), from: { kind: 'climber', userId, pageSize } } }),
+        : openVideo({
+            video,
+            list: { videos: videosOf(latest.current), from: { kind: 'climber', userId, pageSize } },
+            source: 'profile',
+          }),
     [userId, pageSize, showPosting],
   );
 }

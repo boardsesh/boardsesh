@@ -83,7 +83,7 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 | `count` | Videos by others that this viewer may watch |
 | `unwatchedCount` | Those they didn't watch yet |
 | `newSinceCount` | Those posted after `since`, for example their last try. One posted at that very moment is not new. Without `since` it is `count` |
-| `videos`, `newest` | The 3 newest, and the first of those |
+| `videos`, `newest` | At most 3: those they didn't watch first, then the rest, each newest first. `newest` is the first of those. Signed out or with the history off that is the 3 newest |
 
 - **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
 - **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then, and what it remembers itself.
@@ -98,11 +98,11 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 
 Home's section, in `packages/mobile/src/components/home/`. [Home](../mobile/screens/02-home.md#new-beta-for-your-projects) has what it looks like.
 
-- **New is unwatched** (`project-beta.ts`). A project whose videos were all watched is not shown, also when they came after the last try. Projects go by their newest video.
-- **Videos gone from this phone,** reported ones and those of a blocked climber, are taken out of the number too. A video shows once when two projects are one climb by now.
-- **It opens by `videos[].climbUuid`,** and the player goes on with the other videos of that climb. The server doesn't say which of the three were watched, so the first one can be one they know.
-- **"New" goes away once they watched** (`use-project-beta.ts`). Back on Home the phone sends its looks, and asks again when the server has them. A video they closed before it counted as watched stays new.
-- **Without a watch history** the server would call everything new forever. The phone then keeps when the newest video was posted at the time they opened a project, for the signed-in account only (`project-beta-seen.ts`). Signing out, Clear and the switch in Settings › Videos forget it. The mark only counts while the server says that nothing was watched.
+- **New is unwatched** (`project-beta.ts`). A project whose videos were all watched is not shown, also when they came after the last try. Projects go by their newest unwatched video.
+- **Videos gone from this phone,** reported ones and those of a blocked climber, are taken out of the number too, unless they were watched. A video shows once when two projects are one climb by now.
+- **It opens by `videos[].climbUuid`,** and the player goes on with the other videos of that climb. What they didn't watch comes first, so the still, the names and Watch are about those.
+- **"New" goes away once they watched** (`use-project-beta.ts`). Back on Home the phone sends its looks, and asks again when the server has them. A video they closed before it counted as watched stays new, whatever else they watched.
+- **Without a watch history** the server would call everything new forever. The phone then keeps when the newest video was posted at the time they opened a project, for the signed-in account only (`project-beta-seen.ts`). Signing out, Clear and the switch in Settings › Videos forget it. The mark only counts while the server says that nothing was watched. The later of the mark and the last try is `since`, so the number is what came after it.
 
 ## Adding a ranker
 

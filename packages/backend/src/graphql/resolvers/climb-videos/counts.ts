@@ -43,17 +43,20 @@ async function countVideos(climbs: AskedClimb[], viewerId: string | null) {
       unnest(${climbNames(sql`climb.board_name`, sql`climb.climb_uuid`)}) AS climb_uuid
     FROM (VALUES ${sql.join(rows, sql`, `)}) AS climb(place, board_name, climb_uuid, since)) asked`;
   const place = sql<number>`asked.place`;
+  const isWatched = isWatchedBy(viewerId, videos.id);
+  // False sorts first. Signed out or without a history nothing is watched, so then it is newest first.
+  const unwatchedFirst = sql.join([isWatched, ...newestFirst], sql`, `);
   return db
     .select({
       place: place.mapWith(Number),
       count: sql`count(*)`.mapWith(Number),
-      unwatchedCount: sql`count(*) FILTER (WHERE NOT ${isWatchedBy(viewerId, videos.id)})`.mapWith(Number),
+      unwatchedCount: sql`count(*) FILTER (WHERE NOT ${isWatched})`.mapWith(Number),
       newSinceCount: sql`count(*) FILTER (WHERE asked.since IS NULL OR ${videos.postedAt} > asked.since)`.mapWith(
         Number,
       ),
-      newestIds: sql<
+      firstIds: sql<
         string[]
-      >`(array_agg(${videos.id}::text ORDER BY ${sql.join(newestFirst, sql`, `)}))[1:${sql.raw(String(VIDEOS_PER_CLIMB))}]`,
+      >`(array_agg(${videos.id}::text ORDER BY ${unwatchedFirst}))[1:${sql.raw(String(VIDEOS_PER_CLIMB))}]`,
     })
     .from(asked)
     .innerJoin(videos, sql`${videos.boardName} = asked.board_name AND ${videos.climbUuid} = asked.climb_uuid`)
@@ -69,12 +72,12 @@ export async function climbVideoCounts(_: unknown, args: unknown, ctx: Connectio
   const found = climbs.length > 0 && (await canWatch(ctx)) ? await countVideos(climbs, viewerId) : [];
   const byPlace = new Map(found.map((counts) => [counts.place, counts]));
   // The same climb can be asked for twice, also by an older uuid.
-  const ids = [...new Set(found.flatMap(({ newestIds }) => newestIds))];
+  const ids = [...new Set(found.flatMap(({ firstIds }) => firstIds))];
   const listed = ids.length === 0 ? [] : await listVideos(viewerId, inArray(videos.id, ids), { limit: ids.length });
   const videoById = new Map(listed.map((video) => [video.id, video]));
   return climbs.map(({ boardName, climbUuid }, place) => {
-    const { count = 0, unwatchedCount = 0, newSinceCount = 0, newestIds = [] } = byPlace.get(place) ?? {};
-    const newest = newestIds.flatMap((id) => videoById.get(id) ?? []);
-    return { boardName, climbUuid, count, unwatchedCount, newSinceCount, newest: newest[0] ?? null, videos: newest };
+    const { count = 0, unwatchedCount = 0, newSinceCount = 0, firstIds = [] } = byPlace.get(place) ?? {};
+    const first = firstIds.flatMap((id) => videoById.get(id) ?? []);
+    return { boardName, climbUuid, count, unwatchedCount, newSinceCount, newest: first[0] ?? null, videos: first };
   });
 }

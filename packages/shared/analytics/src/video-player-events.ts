@@ -14,7 +14,8 @@ export const VIDEO_PLAYER_EVENTS = {
 
 export type VideoPlayerEventName = (typeof VIDEO_PLAYER_EVENTS)[keyof typeof VIDEO_PLAYER_EVENTS];
 
-/** Where the video was tapped. `logbook`: a log, their own or somebody else's. `climb`: the climb's own page. */
+/** Where the video was tapped. `logbook`: a log, their own or somebody else's. `climb`: the climb's own page.
+ * `notice`: a notification, or the message that their own is up. */
 export type VideoOpenedSource =
   | 'home_project_beta'
   | 'home_fresh_beta'
@@ -22,6 +23,9 @@ export type VideoOpenedSource =
   | 'crew_ring'
   | 'climb'
   | 'logbook'
+  | 'profile'
+  | 'your_videos'
+  | 'notice'
   | 'other';
 
 export type BetaVideoOpenedProps = { source: VideoOpenedSource; board_name: string; is_own: boolean };

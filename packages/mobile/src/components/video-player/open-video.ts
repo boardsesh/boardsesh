@@ -135,11 +135,12 @@ function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
 }
 
 /**
- * Counts one that they opened, without saying which. Coming back to one from its climb is not another one, an admin at
- * work watches nothing, and a private attempt is never counted. Like the first swipe it takes their own Allow.
+ * Counts one that they opened, without saying which. Coming back to one from its climb is not another one, and
+ * neither is the one that is still open under the drawer. An admin at work watches nothing, and a private attempt is never counted. Like the first swipe it takes their own Allow.
  */
 function countOpened(toWatch: VideoToWatch | OwnToWatch): void {
-  if (toWatch.startsAt || !isAttributionAuthorityGranted()) {
+  const isStillOpen = drawerOverVideo() !== null && isUnderDrawer(toWatch);
+  if (toWatch.startsAt || isStillOpen || !isAttributionAuthorityGranted()) {
     return;
   }
   const videoOpened = () => {

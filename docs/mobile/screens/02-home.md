@@ -63,12 +63,12 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 `HomeProjectBetaSection` (#8250), on by default right after Jump back in. It draws nothing, not even a title, when nothing is new.
 
-- Asks `climbVideoCounts` once for the ten projects tried last, with the last try of each as `since`. The rules for what is new are in [the video feed](../../product/video-feed.md#new-beta-for-your-projects).
-- The project with the newest video is a card: its still, grade and angle, "12 tries over 3 sessions", how many videos are new, up to three climbers and **Watch**. A session is a day with a try on it. At most two more projects are rows under it. From text size 1.35 the words go under the still.
+- Asks `climbVideoCounts` once for the ten projects tried last, with the last try of each as `since`, or a later mark on this phone. The rules for what is new are in [the video feed](../../product/video-feed.md#new-beta-for-your-projects).
+- The project with the newest unwatched video is a card: its still, grade and angle, "12 tries over 3 sessions", how many videos are new, up to three climbers and **Watch**. A session is a day with a try on it. At most two more projects are rows under it. From text size 1.35 the words go under the still.
 - The still, Watch and a whole row play the videos. The name on the card opens the climb in the play drawer.
 - Climbers without a name are in the number only.
 - Signed out, not allowed to watch videos, or switched off: nothing is asked for.
-- `useProjectHasNewBeta(climbUuid)` answers the same for one project, for a mark elsewhere on Home. It shares the request.
+- `useProjectHasNewBeta(boardName, climbUuid)` answers the same for one project, for a mark elsewhere on Home. It reads one set from a `ProjectNewBetaProvider` around the rows, which shares the request. A climb that was merged answers under both of its uuids.
 
 Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
