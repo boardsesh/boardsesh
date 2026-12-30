@@ -227,6 +227,31 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     openForHome: Boolean!
   }
 
+  "A climb to count the videos of."
+  input ClimbVideoCountInput {
+    boardName: String!
+    "One from before the climb was merged with another works too."
+    climbUuid: String!
+    "ISO 8601 with a time zone, such as when they last tried it. newSinceCount counts from here."
+    since: String
+  }
+
+  "The videos by others on one climb that this viewer may watch. All zeros when there are none."
+  type ClimbVideoCount {
+    boardName: String!
+    "The uuid that was asked for."
+    climbUuid: String!
+    count: Int!
+    "Those they didn't watch yet. The same as count when signed out, or with their watch history off."
+    unwatchedCount: Int!
+    "Those posted after since. The same as count without one."
+    newSinceCount: Int!
+    "The first of videos."
+    newest: ClimbVideo
+    "The newest, at most 3. linksElsewhere is empty."
+    videos: [ClimbVideo!]!
+  }
+
   extend enum SocialEntityType {
     """
     A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
@@ -279,6 +304,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     layout and the angle it came from, and is BAD_USER_INPUT with anything else.
     """
     climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
+    """
+    How many videos others posted on each of these climbs, in the order asked for. More
+    than 20 climbs is an error.
+    """
+    climbVideoCounts(climbs: [ClimbVideoCountInput!]!): [ClimbVideoCount!]!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
   }

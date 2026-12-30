@@ -74,6 +74,23 @@ Only for climbers who can watch hosted videos (`useClimbVideoAccess()`), and onl
 - **The last page** says "You're up to date". No **Add video**: that needs a climb.
 - It is no React Query list. A refetch would put what they just watched at the end, under their finger.
 
+## New videos on a set of climbs
+
+`climbVideoCounts(climbs)` is not a part of the feed. It says what is new on climbs the app picked itself, such as a climber's projects (issue [#8250](https://github.com/boardsesh/boardsesh/issues/8250)). There is no bar and no order: one answer per climb, in the order asked for, at most 20 climbs. No screen uses it yet.
+
+| Field | What it counts |
+| --- | --- |
+| `count` | Videos by others that this viewer may watch |
+| `unwatchedCount` | Those they didn't watch yet |
+| `newSinceCount` | Those posted after `since`, for example their last try. One posted at that very moment is not new. Without `since` it is `count` |
+| `videos`, `newest` | The 3 newest, and the first of those |
+
+- **Who sees what** is `climbVideoWatchableCondition` again, for the counts as for the videos. A video that somebody can't watch isn't in a number either. With `climb-video-watching` off everything is zero.
+- **Signed out, or with the watch history off,** nothing counts as watched, so `unwatchedCount` is `count`. An app that wants to say "new" has only `since` then.
+- **A merged climb** counts under each uuid it has or had (`climbNames`), and the answer has the uuid that was asked for.
+- `since` needs a time zone. Without one the question is refused.
+- The counts and the ids of the newest are one query for all climbs, over `hosted_beta_videos_climb_idx`. For 20 climbs with 20 videos each, half of them asked for by an older uuid, it took 1.4 ms and 5,596 buffers: 50,000 videos, 150,000 climbs and 400 watched, on PostgreSQL 15 with everything in memory. The videos themselves then come from `listVideos`, once for all climbs too.
+
 ## Adding a ranker
 
 A ranker is one file in `packages/backend/src/services/climb-video-feed/` that exports a `Ranker`: a name, and a function from the board and the viewer to at most 200 ids with a reason, best first. `five-groups.ts` is the first one.
@@ -106,6 +123,7 @@ The app's are `video-feed.test.tsx` (the player), `fresh-beta-gate.test.tsx` and
 
 On a real database, in `packages/backend/src/__tests__/`:
 
+- `climb-video-climb-counts.test.ts`: the counts per climb.
 - `climb-video-feed.test.ts`: the groups, what counts as tried, watched and their level, and who gets to see what.
 - `climb-video-feed-bar.test.ts`: the three numbers, and that they say nothing about private videos.
 - `climb-video-feed-pages.test.ts`: pages while things change, cursors, the gate against a careless ranker, and rankers on trial.

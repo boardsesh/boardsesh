@@ -2722,6 +2722,32 @@ export type ClimbVideoClimber = {
   id: Scalars['ID']['output'];
 };
 
+/** The videos by others on one climb that this viewer may watch. All zeros when there are none. */
+export type ClimbVideoCount = {
+  __typename?: 'ClimbVideoCount';
+  boardName: Scalars['String']['output'];
+  /** The uuid that was asked for. */
+  climbUuid: Scalars['String']['output'];
+  count: Scalars['Int']['output'];
+  /** Those posted after since. The same as count without one. */
+  newSinceCount: Scalars['Int']['output'];
+  /** The first of videos. */
+  newest?: Maybe<ClimbVideo>;
+  /** Those they didn't watch yet. The same as count when signed out, or with their watch history off. */
+  unwatchedCount: Scalars['Int']['output'];
+  /** The newest, at most 3. linksElsewhere is empty. */
+  videos: Array<ClimbVideo>;
+};
+
+/** A climb to count the videos of. */
+export type ClimbVideoCountInput = {
+  boardName: Scalars['String']['input'];
+  /** One from before the climb was merged with another works too. */
+  climbUuid: Scalars['String']['input'];
+  /** ISO 8601 with a time zone, such as when they last tried it. newSinceCount counts from here. */
+  since?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type ClimbVideoDecision = 'LEAVE_UP' | 'TAKE_DOWN';
 
 /** Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault. */
@@ -12822,6 +12848,11 @@ export type Query = {
   /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
   climbVideoBoards: ClimbVideoBoardChoices;
   /**
+   * How many videos others posted on each of these climbs, in the order asked for. More
+   * than 20 climbs is an error.
+   */
+  climbVideoCounts: Array<ClimbVideoCount>;
+  /**
    * Videos on climbs of one type of board, for this viewer: what they haven't watched
    * first. The order is made with the first page and stays as it was then. At most 20 at a
    * time, and 10 when first is left out. A cursor only works for the viewer, the board, the
@@ -14151,6 +14182,11 @@ export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoCountsArgs = {
+  climbs: Array<ClimbVideoCountInput>;
 };
 
 /** Root query type for all read operations. */
@@ -19971,6 +20007,8 @@ export type ResolversTypes = ResolversObject<{
   ClimbVideoBoardChoices: ResolverTypeWrapper<ClimbVideoBoardChoices>;
   ClimbVideoBoardViewers: ClimbVideoBoardViewers;
   ClimbVideoClimber: ResolverTypeWrapper<ClimbVideoClimber>;
+  ClimbVideoCount: ResolverTypeWrapper<ClimbVideoCount>;
+  ClimbVideoCountInput: ClimbVideoCountInput;
   ClimbVideoDecision: ClimbVideoDecision;
   ClimbVideoFailure: ClimbVideoFailure;
   ClimbVideoFeed: ResolverTypeWrapper<ClimbVideoFeed>;
@@ -20904,6 +20942,8 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbVideoBoard: ClimbVideoBoard;
   ClimbVideoBoardChoices: ClimbVideoBoardChoices;
   ClimbVideoClimber: ClimbVideoClimber;
+  ClimbVideoCount: ClimbVideoCount;
+  ClimbVideoCountInput: ClimbVideoCountInput;
   ClimbVideoFeed: ClimbVideoFeed;
   ClimbVideoFeedItem: ClimbVideoFeedItem;
   ClimbVideoNotice: ClimbVideoNotice;
@@ -23112,6 +23152,20 @@ export type ClimbVideoClimberResolvers<
   avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoCount'] = ResolversParentTypes['ClimbVideoCount'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newSinceCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newest?: Resolver<Maybe<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  unwatchedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -29046,6 +29100,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbVideoBoardsArgs, 'boardName' | 'climbUuid'>
   >;
+  climbVideoCounts?: Resolver<
+    Array<ResolversTypes['ClimbVideoCount']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbVideoCountsArgs, 'climbs'>
+  >;
   climbVideoFeed?: Resolver<
     ResolversTypes['ClimbVideoFeed'],
     ParentType,
@@ -32247,6 +32307,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbVideoBoard?: ClimbVideoBoardResolvers<ContextType>;
   ClimbVideoBoardChoices?: ClimbVideoBoardChoicesResolvers<ContextType>;
   ClimbVideoClimber?: ClimbVideoClimberResolvers<ContextType>;
+  ClimbVideoCount?: ClimbVideoCountResolvers<ContextType>;
   ClimbVideoFeed?: ClimbVideoFeedResolvers<ContextType>;
   ClimbVideoFeedItem?: ClimbVideoFeedItemResolvers<ContextType>;
   ClimbVideoNotice?: ClimbVideoNoticeResolvers<ContextType>;

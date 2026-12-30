@@ -23,6 +23,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'the same as climbVideos. The climb name is the only thing it says about a wall, and climb-video-reads.test.ts checks that it goes with the access to the wall',
   'Query.climbVideoFeed':
     'the same as climbVideos. climb-video-feed.test.ts asks for the feed of a private wall as somebody it is shared with, a stranger and signed out',
+  'Query.climbVideoCounts':
+    'the same as climbVideos. climb-video-climb-counts.test.ts counts on a private wall for a member, a stranger and signed out',
   // --- public-by-design readers ----------------------------------------------
   'Query.integrationSessionPreview':
     'the Strava card and its activity text are posted publicly, so they name only climbs a signed-out reader could open; a private-wall climb is counted, never named, even to its owner (publicHardestClimb, selectNotableAscent)',

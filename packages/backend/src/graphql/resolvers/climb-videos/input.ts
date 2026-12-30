@@ -10,6 +10,21 @@ const MAX_TRIM_MS = 61_000;
 
 export const ClimbTargetSchema = z.object({ boardName: BoardNameSchema, climbUuid: ClimbUuidSchema });
 
+/** In the order they were asked for, also one that is there twice. */
+export const ClimbVideoCountsSchema = z.object({
+  climbs: z
+    .array(
+      ClimbTargetSchema.extend({
+        since: z.iso
+          .datetime({ offset: true })
+          .nullish()
+          .transform((since) => since ?? null),
+      }),
+    )
+    .max(20, 'At most 20 climbs at once'),
+});
+export type AskedClimb = z.infer<typeof ClimbVideoCountsSchema>['climbs'][number];
+
 /** The file and what it shows. Combine with `isKnownAngle`. */
 export const ClipSchema = ClimbTargetSchema.extend({
   angle: z.number().int().min(-90).max(90),
