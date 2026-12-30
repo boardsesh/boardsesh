@@ -35,7 +35,7 @@ headers.
 
 ## Infrastructure ownership
 
-The private `marcodejongh/blackheathdc-ansible` repository owns the VM, Compose
+The private Gitea Ansible repository owns the VM, Compose
 stack, database backups, firewall, monitoring and tunnel connector. Its OTA
 inventory and manual provisioning playbooks are separate from general host
 rollouts. The initial allocation is VM 171, `boardsesh-ota.web.lan`,
@@ -63,39 +63,29 @@ file and the publishing CLI pin together. `infra/ota/server.ts` exports their
 typed values. While Railway owns hosting it retains the existing tag reference;
 the homelab always runs the declared digest.
 
-`ota-server-deploy.yml` runs only on `main`, on GitHub-hosted runners with the
-`Homelab` environment. The existing `HOMELAB_DISPATCH_TOKEN` needs **Contents:
-write** and **Actions: read** on the private Ansible repository. Set
-`HOMELAB_DEPLOY_ENABLED=true` there before activating homelab ownership. With
-homelab ownership, a disabled deployment fails; it cannot silently acknowledge a
-required server upgrade. This workflow holds no database or SSH credentials.
+`ota-server-deploy.yml` runs on GitHub-hosted runners on main, using the
+restricted `Homelab` environment. While Railway owns hosting, the workflow
+only checks the local configuration. Keep `HOMELAB_DEPLOY_ENABLED` off until
+the owner has pinned the public Ed25519 PEM in `OTA_RECEIPT_PUBLIC_KEY` and
+the GitHub App's numeric ID in `OTA_RELAY_APP_ID`. Set these as protected
+environment variables. When enabled during Railway operation the manual
+preflight validates the key and App ID without sending a request or calling
+the old receiver. It cannot authorize publication to a homelab server.
 
-Before freezing writers, keep `provider: railway`, set
-`HOMELAB_DEPLOY_ENABLED=true`, and manually run **OTA Server Deploy** on `main`.
-In this preparation state the sender only GETs the private receiver workflow's
-run list and repository artifact list. Both must be readable with the existing
-`HOMELAB_DISPATCH_TOKEN`; missing permission, an unregistered receiver or an
-invalid response fails the run. A green **credential preflight passed** message
-proves those Actions reads without dispatching or changing infrastructure.
-Disabled preparation explicitly reports **preflight not run**. This does not
-prove Contents-write access, a deployment receipt or public service readiness;
-those remain separate cutover checks.
+For homelab ownership the sender requires all three settings. It publishes
+a request artifact bound to the exact source SHA, version, digest, public
+run URL and run ID plus attempt. A read-only observer verifies the request,
+active run, release and hosting at the source and current main. The owner
+receiver validates a signed request before applying the release. After
+backup, application and verification, an independent job signs the receipt.
+An outbound relay returns that signed envelope on a dedicated GitHub check.
 
-The sender dispatches `boardsesh-ota-release` with
-`{source_sha, version, digest, request_id, source_run_url}`. The request ID is
-the public workflow's `<run_id>-<run_attempt>`. The receiver verifies that exact
-source commit belongs to Boardsesh main, compares its release declaration,
-rejects stale or diverged requests, serializes deployment, and records the pin.
-It verifies the running digest and service behavior before uploading
-`boardsesh-ota-receipt-<request_id>/receipt.json`. The receipt identifies the
-request, source SHA, version, digest, receiver run ID, and `status: verified`.
-
-The sender waits for the exact `Boardsesh OTA <request_id>` receiver run and
-validates its receipt. An accepted dispatch (HTTP 204), another successful run,
-or a missing receipt never proves deployment. Budgets are 10 minutes to appear,
-80 minutes for the receiver, 95 minutes for the sender and 100 minutes for its
-outer workflow. The publishing gate allows 110 minutes on homelab, and retains
-Railway's existing 85-minute wait before cutover.
+The sender requires one check from the pinned App for the exact commit and
+attempt. It verifies the receipt signature, all request fields, receiver
+run ID, success status and freshness. Missing, ambiguous, late or untrusted
+results fail the deployment. The check has 10 minutes to appear and 95
+minutes total to succeed. The outer job allows 100 minutes. The publishing
+gate allows 110 minutes on homelab and 85 minutes on Railway.
 
 `mobile-ota-server-ready.mjs` selects the provider's workflow at the publishing
 commit. On homelab, it finds the latest deployment-input change on main's first
@@ -115,9 +105,9 @@ or explicitly restore matching databases and image; do not blindly downgrade.
 ## Cutover
 
 1. Assign #5841, prepare both repositories, and merge the receiver and portable
-   release code while `provider` remains `railway`. Verify the dispatch token's
-   permissions and rehearse the local isolated restore and acceptance checks. The
-   receiver dispatch requires homelab ownership and is verified after that switch. Provision
+   release code while `provider` remains `railway`. Rehearse the signed request and
+   receipt exchange using disposable keys and isolated test data. Run the
+   Railway preflight after revoking the old private repository access. Provision
    the stack with OTA and the public connector disabled until restored data is
    ready. Create the tunnel without changing the production DNS record.
 2. Rehearse `pg_dump`/`pg_restore` and native ClickHouse `BACKUP`/`RESTORE` into
