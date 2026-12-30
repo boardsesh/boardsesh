@@ -17,6 +17,7 @@ const GYM_NOTICE_FIELDS = `
   createdAt
   expiresAt
   postedByStaff
+  viewerCanRemove
 `;
 
 /** The notice alone, for Home. */

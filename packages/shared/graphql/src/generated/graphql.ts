@@ -6780,6 +6780,8 @@ export type GymNotice = {
    */
   postedByStaff: Scalars['Boolean']['output'];
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can take it down with removeGymNotice. They can't report it then. */
+  viewerCanRemove: Scalars['Boolean']['output'];
 };
 
 /** One climber's report of a gym's notice. For admins. */
