@@ -11,6 +11,7 @@ import { useCompTimeZone } from '../../../lib/comps/comp-time-zone';
 import { useBoardUpcomingCompState } from '../../../lib/comps/use-board-upcoming-comp';
 import { useGymCompsEnabled } from '../../../lib/comps/use-gym-comps-enabled';
 import { useHomeBoard } from '../../../lib/graphql/hooks/use-home-board';
+import { useActiveBoard } from '../../../lib/graphql/use-active-board';
 import type { GymNotice } from '../../../lib/gym-notices/gym-notice-requests';
 import { useGymNotice } from '../../../lib/gym-notices/use-gym-notice';
 import { useGymToday } from '../../../lib/gym-today/use-gym-today';
@@ -20,8 +21,9 @@ import { useAuth } from '../../../providers/auth-provider';
 import { compWatchHref } from '../../comp-climber/comp-watch-route';
 import { useGymNoticeActions } from '../../gym-notice/use-gym-notice-actions';
 import { gymPageHref } from '../../gym-page/gym-page-route';
+import { useGymPageGym } from '../../gym-page/use-gym-page-data';
 import { climbedToday } from './climbed-here-today';
-import { homeGym, type HomeGym } from './home-gym';
+import { homeGym, isGymForHome, type HomeGym } from './home-gym';
 import { HomeGymSectionView } from './HomeGymSectionView';
 
 const HOME = '/(tabs)/home';
@@ -31,15 +33,28 @@ type Target = 'gym' | 'pick' | 'today' | 'comp' | 'noticeReport' | 'noticeRemove
 const tapped = (target: Target) => track(SHARED_EVENTS.HomeSectionTapped, { section: 'gym', target });
 
 /**
- * "At {gym}" (#9611): what goes on at the gym of the board on the board card. A home wall has no gym, and then
- * nothing is drawn and nothing is asked. The same signed out and without a signal.
+ * "At {gym}" (#9611): what goes on at the gym of the board on the board card. A wall with no gym draws
+ * nothing and asks nothing. The same signed out, without a signal, and while the card has no board to show.
  */
 export const HomeGymSection = memo(function HomeGymSection() {
   const { isAuthenticated } = useAuth();
   const viewerId = useViewerUserId();
-  const { board, boards } = useHomeBoard();
-  const gym = useMemo(() => homeGym(board, boards), [board, boards]);
-  return isAuthenticated && viewerId && gym ? <AtGym key={gym.gymUuid} gym={gym} viewerId={viewerId} /> : null;
+  const isOffline = useIsOffline();
+  const { board, boards, isResolving } = useHomeBoard();
+  // As on the card: a board worked out from theirs could be another than the one they picked.
+  const { data: storedBoard, isError } = useActiveBoard();
+  const hasFailed = isError && !storedBoard;
+  const gym = useMemo(
+    () => (isResolving || hasFailed ? null : homeGym(board, boards)),
+    [board, boards, hasFailed, isResolving],
+  );
+  const asks = isAuthenticated && !isOffline;
+  // The gym page's own read. The climber's boards don't say whose gym it is, or whether it is on the map.
+  const { data: gymDetails } = useGymPageGym(asks && viewerId !== null && gym ? gym.gymUuid : null);
+  if (!isAuthenticated || !viewerId || !gym || !isGymForHome(gymDetails, gym.board)) {
+    return null;
+  }
+  return <AtGym key={gym.gymUuid} gym={gym} viewerId={viewerId} />;
 });
 
 const AtGym = memo(function AtGym({ gym: { gymUuid, gymName, board }, viewerId }: { gym: HomeGym; viewerId: string }) {

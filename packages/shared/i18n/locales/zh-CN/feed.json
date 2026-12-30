@@ -139,6 +139,11 @@
             "twoAndOthers_other": "{{first}}、{{second}}和另外 {{count}} 人"
           }
         }
+      },
+      "tiles": {
+        "topProject": "首要项目",
+        "newBeta": "新 Beta",
+        "newBetaPill": "新"
       }
     },
     "liveSessions": {
@@ -302,6 +307,7 @@
     "flashesCount_one": "{{count}} 次 Flash",
     "flashesCount_other": "{{count}} 次 Flash",
     "hardestGrade": "最高难度 {{grade}}",
+    "hardestInLine": "最高难度 {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "完攀",
@@ -315,7 +321,12 @@
     "attempts_one": "{{count}} 次尝试",
     "attempts_other": "{{count}} 次尝试",
     "openHint": "打开攀爬活动",
-    "openHardestClimb": "打开 {{climb}}"
+    "openHardestClimb": "打开 {{climb}}",
+    "playVideoBy": "播放 {{climber}} 在 {{climb}} 的视频",
+    "playYourVideo": "播放你在 {{climb}} 的视频",
+    "playVideo": "播放 {{climb}} 的视频",
+    "moreVideos_one": "还有 {{count}} 个视频",
+    "moreVideos_other": "还有 {{count}} 个视频"
   },
   "socialActions": {
     "upvoteWithCount_one": "点赞，{{count}} 个赞",

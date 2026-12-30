@@ -21,7 +21,9 @@ import { HomeEmptyState } from './HomeEmptyState';
 const INITIAL_FEED_SKELETON_KEYS = ['home-feed-skeleton-1', 'home-feed-skeleton-2', 'home-feed-skeleton-3'];
 const NEXT_PAGE_FEED_SKELETON_KEYS = ['home-feed-footer-skeleton-1', 'home-feed-footer-skeleton-2'];
 const keyExtractor = (item: CrewFeedItem) => item.id;
-const getItemType = (item: CrewFeedItem) => item.__typename;
+// A card with videos is another card inside, and a tall one, so its cell only goes to one like it.
+export const getItemType = (item: CrewFeedItem) =>
+  item.__typename === 'CrewSessionItem' && item.session.videos?.length ? 'CrewSessionItem:videos' : item.__typename;
 
 export type HomeViewProps = {
   isAuthenticated: boolean;
@@ -47,14 +49,14 @@ export type HomeViewProps = {
   emptyMarker?: ReactNode;
   feedVisible: boolean;
   homeEmpty: boolean;
-  sectionsRefreshing: boolean;
+  /** Only after a pull. On iOS a spinner that comes by itself moves the whole list down and up. */
+  refreshing: boolean;
   scopeReady: boolean;
   requiresManualPage: boolean;
   mode: FeedMode;
   selectedBoard: Pick<UserBoard, 'name' | 'gymName'> | null;
   feedOffline: OfflineQueryState;
   feed: {
-    isRefetching: boolean;
     isLoading: boolean;
     isError: boolean;
     isFetchingNextPage: boolean;
@@ -87,7 +89,7 @@ export function HomeView({
   emptyMarker,
   feedVisible,
   homeEmpty,
-  sectionsRefreshing,
+  refreshing,
   scopeReady,
   requiresManualPage,
   mode,
@@ -204,11 +206,7 @@ export function HomeView({
           onEndReachedThreshold={0.5}
           ListHeaderComponent={header ? <>{header}</> : undefined}
           refreshControl={
-            <RefreshControl
-              refreshing={feedVisible ? feed.isRefetching : sectionsRefreshing}
-              onRefresh={handleRefresh}
-              tintColor={brandColors.primary}
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={brandColors.primary} />
           }
           ListEmptyComponent={
             !feedVisible ? (

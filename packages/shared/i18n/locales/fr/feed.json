@@ -139,6 +139,11 @@
             "twoAndOthers_other": "{{first}}, {{second}} et {{count}} autres"
           }
         }
+      },
+      "tiles": {
+        "topProject": "Projet du moment",
+        "newBeta": "Nouvelle beta",
+        "newBetaPill": "Nouvelle"
       }
     },
     "liveSessions": {
@@ -302,6 +307,7 @@
     "flashesCount_one": "{{count}} flash",
     "flashesCount_other": "{{count}} flashs",
     "hardestGrade": "{{grade}} plus dur",
+    "hardestInLine": "Plus dur : {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "Enchaîné",
@@ -315,7 +321,12 @@
     "attempts_one": "{{count}} essai",
     "attempts_other": "{{count}} essais",
     "openHint": "Ouvre la session",
-    "openHardestClimb": "Ouvrir {{climb}}"
+    "openHardestClimb": "Ouvrir {{climb}}",
+    "playVideoBy": "Lire la vidéo de {{climber}} sur {{climb}}",
+    "playYourVideo": "Lire ta vidéo de {{climb}}",
+    "playVideo": "Lire la vidéo de {{climb}}",
+    "moreVideos_one": "+{{count}} autre vidéo",
+    "moreVideos_other": "+{{count}} autres vidéos"
   },
   "socialActions": {
     "upvoteWithCount_one": "Aimer, {{count}} j'aime",

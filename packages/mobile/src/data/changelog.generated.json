@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-30T11:27:49.101Z",
+  "generatedAt": "2026-12-30T12:36:41.431Z",
   "entries": [
+    {
+      "prNumber": 9638,
+      "category": "new",
+      "title": "See your crew's beta videos right on their session cards in Home",
+      "mergedAt": "2026-12-30T12:33:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9638",
+      "body": "Tap one to play it, then swipe for the rest\nHome no longer jumps when the feed refreshes by itself"
+    },
+    {
+      "prNumber": 9642,
+      "category": "new",
+      "title": "Your top project, Climb later, climbs at your level and your videos, one tap from Home.",
+      "mergedAt": "2026-12-30T12:00:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9642"
+    },
     {
       "prNumber": 9635,
       "category": "new",

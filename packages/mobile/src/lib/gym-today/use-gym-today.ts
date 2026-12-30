@@ -20,7 +20,6 @@ export function useGymToday(gymUuid: string, { enabled, viewerId }: GymTodayOpti
     queryFn: async () => (await getHttpClient().request<GetGymTodayQueryResponse>(GET_GYM_TODAY, { gymUuid })).gymToday,
     enabled,
     staleTime: GYM_TODAY_STALE_MS,
-    retry: 1,
   });
   return { today: data ?? null, settled: !isLoading };
 }
