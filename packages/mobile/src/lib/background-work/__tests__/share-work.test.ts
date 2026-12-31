@@ -16,7 +16,7 @@ function fakeNative() {
   const expiring = new Set<(reason: ExpiredReason) => void | Promise<void>>();
   const tapped = new Set<(action: ActionKind) => void>();
   const native = {
-    isAvailable: vi.fn(() => true),
+    isAvailable: vi.fn<NativeWork['isAvailable']>(() => true),
     begin: vi.fn<NativeWork['begin']>(
       () =>
         new Promise<boolean>((resolve) => {
@@ -25,6 +25,10 @@ function fakeNative() {
     ),
     update: vi.fn<NativeWork['update']>(),
     end: vi.fn<NativeWork['end']>(),
+    // One task for every kind of work, as on iOS. share-work-keepers.test.ts has Android's two.
+    keeperOf: () => 'running' as const,
+    onKeeperChange: () => () => {},
+    retry: () => {},
     onExpired: (listener: (reason: ExpiredReason) => void) => {
       expired.add(listener);
       return () => expired.delete(listener);

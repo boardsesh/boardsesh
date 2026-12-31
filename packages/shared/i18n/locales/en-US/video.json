@@ -1005,7 +1005,8 @@
       "title_one": "Importing {{count}} video",
       "title_other": "Importing {{count}} videos",
       "imported_one": "{{count}} video imported",
-      "imported_other": "{{count}} videos imported"
+      "imported_other": "{{count}} videos imported",
+      "cardLine": "{{done}} of {{total}}"
     },
     "run": {
       "stoppedNone": "Import stopped. No videos came in.",

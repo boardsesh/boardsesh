@@ -7,8 +7,8 @@ const {
 } = require('expo/config-plugins');
 
 // What modules/background-work needs to keep the app running for long work the climber started: on iOS 26 a
-// BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job. Idempotent: re-running prebuild sets the
-// same keys to the same values.
+// BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job, and on every Android a foreground service
+// for work on the phone itself. Idempotent: re-running prebuild sets the same keys to the same values.
 
 // The app's provisioning profile must include each capability enabled in app.config.ts.
 // Background GPU Access lets a cut continue when BGTaskScheduler offers the GPU and accepts the request.
@@ -80,6 +80,15 @@ const ACTION_RECEIVER = 'com.boardsesh.backgroundwork.WorkActionReceiver';
 const JOB_PERMISSION = 'android.permission.RUN_USER_INITIATED_JOBS';
 const BIND_JOB_SERVICE = 'android.permission.BIND_JOB_SERVICE';
 
+// Copying picked videos is a data sync operation. Keep this in step with WorkForegroundService.promote
+// and the Play declaration in docs/operations/mobile-store-release.md. WAKE_LOCK covers screen-off copies.
+const FOREGROUND_SERVICE = 'com.boardsesh.backgroundwork.WorkForegroundService';
+const FOREGROUND_SERVICE_PERMISSIONS = [
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+  'android.permission.WAKE_LOCK',
+];
+
 /**
  * Adds the job services, the receiver for the notification's button and the permission to the generated
  * AndroidManifest.xml. Keyed on the names, so a second prebuild changes nothing.
@@ -107,6 +116,29 @@ function addWorkJob(androidManifest) {
 }
 
 /**
+ * Adds the foreground service and its permissions. Keyed on the names, so a second prebuild changes nothing.
+ *
+ * @param {import('@expo/config-plugins').AndroidConfig.Manifest.AndroidManifest} androidManifest
+ */
+function addWorkForegroundService(androidManifest) {
+  for (const permission of FOREGROUND_SERVICE_PERMISSIONS) {
+    AndroidConfig.Permissions.ensurePermission(androidManifest, permission);
+  }
+  const application = AndroidConfig.Manifest.getMainApplicationOrThrow(androidManifest);
+  application.service = application.service ?? [];
+  if (!application.service.some((entry) => entry?.$?.['android:name'] === FOREGROUND_SERVICE)) {
+    application.service.push({
+      $: {
+        'android:name': FOREGROUND_SERVICE,
+        'android:exported': 'false',
+        'android:foregroundServiceType': 'dataSync',
+      },
+    });
+  }
+  return androidManifest;
+}
+
+/**
  * @param {import('expo/config').ExpoConfig} config
  * @param {{ gpu?: boolean; inference?: boolean } | undefined} options
  */
@@ -123,7 +155,7 @@ function withBackgroundWork(config, options) {
     return modConfig;
   });
   return withAndroidManifest(withIos, (modConfig) => {
-    modConfig.modResults = addWorkJob(modConfig.modResults);
+    modConfig.modResults = addWorkForegroundService(addWorkJob(modConfig.modResults));
     return modConfig;
   });
 }
@@ -142,3 +174,5 @@ module.exports.UPLOAD_JOB_SERVICE = UPLOAD_JOB_SERVICE;
 module.exports.ACTION_RECEIVER = ACTION_RECEIVER;
 module.exports.JOB_PERMISSION = JOB_PERMISSION;
 module.exports.addWorkJob = addWorkJob;
+module.exports.FOREGROUND_SERVICE = FOREGROUND_SERVICE;
+module.exports.addWorkForegroundService = addWorkForegroundService;

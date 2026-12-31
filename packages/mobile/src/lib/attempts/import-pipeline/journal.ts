@@ -63,7 +63,7 @@ const videoColumns = ({ clipId, assetId, state, problem, cause, provenance }: Ru
 
 /**
  * For an account that signs out or makes way for another one. The videos that came in stay in its library. Works on an
- * archive that is retired already, after its last work and before it closes, whatever the flag says. It never rejects.
+ * archive that is retired already, after its last work and before it closes. It never rejects.
  * What it can't delete has the mark of a login that is over, so nobody reads it, and `dropOldRuns` deletes it.
  */
 export async function dropRuns(archive: Pick<Archive, 'run' | 'catalog'>): Promise<void> {

@@ -123,7 +123,6 @@ export function keepKindRunning({ kind, moving, tasks, now, app, card, onHalt, p
     kind.onBegin?.();
     void work.begin(card.request()).then((isBegun) => {
       if (isStopped) {
-        work.end(false);
         return;
       }
       if (isBegun) {
@@ -216,7 +215,7 @@ export function keepKindRunning({ kind, moving, tasks, now, app, card, onHalt, p
       isStopped = true;
       stops.forEach((stop) => stop?.());
       stopHeartbeat();
-      if (phase === 'running' || phase === 'ending') {
+      if (phase !== 'idle') {
         work.end(phase === 'ending' && endsWith);
       }
       phase = 'idle';

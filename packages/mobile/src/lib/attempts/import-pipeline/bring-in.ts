@@ -1,5 +1,12 @@
 import { startImport } from '../import-job';
-import { importJob, isImportBusy, subscribeImport, type ImportOwner, type IntakeItem } from '../import-job-state';
+import {
+  FIRST_BYTES_MS,
+  importJob,
+  isImportBusy,
+  subscribeImport,
+  type ImportOwner,
+  type IntakeItem,
+} from '../import-job-state';
 import { mostCopies } from '../link-picked';
 import { answerLinks } from './link-answers';
 import type { RunRecord } from './run-record';
@@ -108,6 +115,7 @@ export async function bringPicked(
   const outcome = await startImport(archive, openFor, record.session?.id, {
     owner,
     onSettled: settleIn(record, places),
+    firstBytesMs: FIRST_BYTES_MS,
   });
   if (record.isRetired) {
     held.forEach(({ release }) => release());
@@ -170,6 +178,7 @@ export async function bringCopies(
   const outcome = await startImport(archive, openJob, session?.id, {
     owner,
     onSettled: settleIn(record, places),
+    firstBytesMs: FIRST_BYTES_MS,
   }).catch(() => 'dismissed' as const);
   if (outcome !== 'started') {
     release();

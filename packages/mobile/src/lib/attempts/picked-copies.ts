@@ -19,6 +19,10 @@ export function copiesOf(
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
     load: (place) => native.load(job, indexes[place]),
+    // Android providers can stay silent while a cloud video loads. Cancel just that pick on timeout.
+    ...(Platform.OS === 'android'
+      ? { cancel: (place: number) => void native.cancel(job, indexes[place]).catch(() => {}) }
+      : {}),
     onProgress: (listener) => {
       const places = new Map(indexes.map((index, place) => [index, place]));
       const listening = native.addProgressListener(({ job: from, index, fraction, bytes }) => {

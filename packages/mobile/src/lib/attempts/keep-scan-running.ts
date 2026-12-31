@@ -112,10 +112,11 @@ export function keepScanRunning(io: KeepScanIO): () => void {
     shown = card.fraction > 0 ? null : key;
     void work.begin({ title: card.title, subtitle: card.subtitle, tapUrl: YOUR_VIDEOS_URL }).then((isBegun) => {
       if (isStopped) {
-        if (isBegun) {
-          work.end(false);
-        }
         return;
+      }
+      if (!isBegun) {
+        // Others may be on the card. This one asks again once the climber is back, and holds nothing until then.
+        work.end(false);
       }
       phase = isBegun ? 'running' : 'idle';
       isHeldBack = !isBegun;
@@ -194,7 +195,7 @@ export function keepScanRunning(io: KeepScanIO): () => void {
     isStopped = true;
     stops.forEach((stop) => stop());
     tick(false);
-    if (phase === 'running') {
+    if (phase !== 'idle') {
       work.end(false);
     }
     phase = 'idle';

@@ -1,5 +1,5 @@
 import { retryOwnImport, stopOwnImport } from '../import-job';
-import { claimImports, isImportBusy, subscribeImport } from '../import-job-state';
+import { claimImports, importJob, isImportBusy, subscribeImport } from '../import-job-state';
 import type { Archive } from '../archive';
 import { bringInto } from '../review-session';
 import { tellListeners } from '../tell-listeners';
@@ -426,7 +426,6 @@ export function createImportPipeline(ports: PipelinePorts) {
   }
 
   const undoing = createUndo({
-    // Whatever the flag says by now: what was filed while it was on can still be taken back.
     library: ports.library,
     isPosting: ports.isPosting,
     onUndone: (ids) => {
@@ -470,6 +469,11 @@ export function createImportPipeline(ports: PipelinePorts) {
     /** The climber looks at this video now, so the check reads it after the others. */
     opened: (clipId: string) => live?.check?.putLast(clipId),
     snapshot,
+    /** The copies that this run started last. Never those of the review or of another run. */
+    copies: () => {
+      const job = importJob();
+      return snapshot() && job?.owner && job.owner === live?.importing ? job : null;
+    },
     /**
      * The last import, when the climber stopped it or its check, also before a restart. Null when they did not, and
      * undefined until the journal of this account was read.

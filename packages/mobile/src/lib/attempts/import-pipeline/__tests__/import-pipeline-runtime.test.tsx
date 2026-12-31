@@ -10,8 +10,17 @@ const app = vi.hoisted(() => ({
   request: vi.fn(),
   resume: vi.fn(async () => 'nothing'),
   readNames: vi.fn(),
+  keepImporting: vi.fn(),
+  letGo: vi.fn(),
+  platform: { OS: 'android' },
   follow: vi.fn(() => () => {}),
 }));
+vi.mock('react-native', () => ({
+  Platform: app.platform,
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../keep-importing', () => ({ keepImporting: app.keepImporting }));
 vi.mock('../../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => app.deleted }));
 // Another function on each render, as in the app.
 vi.mock('../../../graphql/hooks/use-session-artwork-request', () => ({
@@ -45,6 +54,8 @@ const draw = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(app, { archive, deleted: new Set() });
+  app.platform.OS = 'android';
+  app.keepImporting.mockReturnValue(app.letGo);
 });
 afterEach(cleanup);
 
@@ -84,6 +95,22 @@ it('tells the pipeline only when something changed', () => {
   expect(heard).toHaveBeenCalledOnce();
   expect(bridgeFor(archive)?.deletedTicks.has('tick')).toBe(true);
   stop();
+});
+
+it('keeps an import going on Android, and lets the app go with the last account', () => {
+  const { again } = draw();
+  again();
+  expect(app.keepImporting).toHaveBeenCalledOnce();
+  app.archive = null;
+  again();
+  expect(app.letGo).toHaveBeenCalledOnce();
+});
+
+it('asks for nothing on an iPhone', () => {
+  app.platform.OS = 'ios';
+  draw();
+  expect(app.resume).toHaveBeenCalledOnce();
+  expect(app.keepImporting).not.toHaveBeenCalled();
 });
 
 it('follows new imports, so the card on Home comes back with the next one', () => {

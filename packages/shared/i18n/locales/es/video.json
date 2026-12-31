@@ -1005,7 +1005,8 @@
       "title_one": "Importando {{count}} vídeo",
       "title_other": "Importando {{count}} vídeos",
       "imported_one": "{{count}} vídeo importado",
-      "imported_other": "{{count}} vídeos importados"
+      "imported_other": "{{count}} vídeos importados",
+      "cardLine": "{{done}} de {{total}}"
     },
     "run": {
       "stoppedNone": "La importación se detuvo. No llegó ningún vídeo.",

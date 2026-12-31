@@ -19,6 +19,8 @@ type BackgroundWorkPlugin = {
   ACTION_RECEIVER: string;
   JOB_PERMISSION: string;
   addWorkJob: (manifest: Manifest) => Manifest;
+  FOREGROUND_SERVICE: string;
+  addWorkForegroundService: (manifest: Manifest) => Manifest;
 };
 
 type Element = { $: Record<string, string> };
@@ -154,10 +156,39 @@ describe('background work native config', () => {
     ]);
   });
 
+  it('declares only data sync for the import service and adds its permissions once', () => {
+    const manifest: Manifest = {
+      manifest: {
+        'uses-permission': [{ $: { 'android:name': 'android.permission.FOREGROUND_SERVICE' } }],
+        application: [{ $: { 'android:name': '.MainApplication' } }],
+      },
+    };
+    const twice = plugin.addWorkForegroundService(plugin.addWorkForegroundService(manifest));
+    expect(twice.manifest['uses-permission']?.map(({ $ }) => $['android:name'])).toEqual([
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+      'android.permission.WAKE_LOCK',
+    ]);
+    expect(twice.manifest.application?.[0]?.service).toEqual([
+      {
+        $: {
+          'android:name': 'com.boardsesh.backgroundwork.WorkForegroundService',
+          'android:exported': 'false',
+          'android:foregroundServiceType': 'dataSync',
+        },
+      },
+    ]);
+  });
+
   // The names above are only words to the plugin. A renamed class would leave a job that never starts.
   it('names classes and identifiers that the native side has', () => {
     const module = new URL('../../../modules/background-work/', import.meta.url);
-    for (const name of [plugin.JOB_SERVICE, plugin.UPLOAD_JOB_SERVICE, plugin.ACTION_RECEIVER]) {
+    for (const name of [
+      plugin.JOB_SERVICE,
+      plugin.UPLOAD_JOB_SERVICE,
+      plugin.FOREGROUND_SERVICE,
+      plugin.ACTION_RECEIVER,
+    ]) {
       const source = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
       expect(source).toContain(`class ${name.split('.').at(-1)} : `);
     }

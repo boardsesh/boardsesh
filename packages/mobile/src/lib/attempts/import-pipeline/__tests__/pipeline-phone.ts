@@ -85,8 +85,10 @@ export function copies(count: number, over: Partial<Intake> = {}) {
     release: vi.fn(),
     ...over,
   } satisfies Intake;
+  const reject = (index: number, code: string) => loads.get(index)?.reject(Object.assign(new Error('no'), { code }));
   return {
     intake,
+    reject,
     land: async (index: number, content: FileContent = { filmedMs: filmed + index * 1000 }) => {
       const uri = `cache/${randomUUID()}`;
       files.set(uri, 1000 + index);
@@ -95,7 +97,7 @@ export function copies(count: number, over: Partial<Intake> = {}) {
       await settle();
     },
     fail: async (index: number, code: string) => {
-      loads.get(index)?.reject(Object.assign(new Error('no'), { code }));
+      reject(index, code);
       await settle();
     },
   };

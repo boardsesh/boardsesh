@@ -136,6 +136,7 @@ function importIs(run: ImportRun) {
     inTheAir: 0,
     scan: null,
     isKeptRunning: false,
+    importTier: { is: 'needs-app-open' },
     isAway: false,
     canRetry: false,
     goesOnLater: false,

@@ -16,9 +16,21 @@ class WorkLedgerTest {
     private val job = Job("job")
     private val card = WorkCard("Posting to Boardsesh", "Posting 1 of 2")
 
+    private val transfer = setOf(WorkNeed.TRANSFER)
+
+    // A transfer alone, as posting is: one job. HandOverTest has the service and both together.
+    private fun WorkLedger<Job>.begin(card: WorkCard) = begin(card, transfer)
+    private fun WorkLedger<Job>.update(fraction: Double, card: WorkCard) = update(fraction, card, transfer)
+    private fun WorkLedger<Job>.launched(ticket: Int, job: Job) = launched(Keeper.JOB, ticket, job)
+    private fun WorkLedger<Job>.expired(ticket: Int, reason: StopReason) = expired(Keeper.JOB, ticket, reason)
+    private fun ask(id: Int) = Effect.Ask(Keeper.JOB, id)
+
+    /** With one keeper for each task its ticket and the task's number go up together. */
+    private fun show(job: Job, id: Int, card: WorkCard, units: Int) =
+        Effect.Show(job, WorkLedger.Shown(id, card, units), isShared = false)
+
     private fun started(ledger: WorkLedger<Job>, title: String = "Posting to Boardsesh", line: String = "Getting ready"): Int {
-        val (step, _) = ledger.begin(WorkCard(title, line))
-        val id = (step as Begin.Schedule).id
+        val id = ledger.begin(WorkCard(title, line)).first.id
         assertTrue(ledger.launched(id, job).keep)
         return id
     }
@@ -27,15 +39,15 @@ class WorkLedgerTest {
     fun `answers yes only once the system started the job, with the notification first`() {
         val ledger = WorkLedger<Job>(firstId = 100)
         val (step, effects) = ledger.begin(WorkCard("Posting to Boardsesh", "Getting your video ready"))
-        assertEquals(Begin.Schedule(101), step)
-        assertEquals(emptyList<Effect<Job>>(), effects)
+        assertEquals(Begin(101, isRunning = false), step)
+        assertEquals(listOf(ask(101)), effects)
         assertFalse(ledger.isRunning)
 
         val start = ledger.launched(101, job)
         assertTrue(start.keep)
         assertEquals(
             listOf(
-                Effect.Show(job, WorkCard("Posting to Boardsesh", "Getting your video ready"), 0),
+                show(job, 101, WorkCard("Posting to Boardsesh", "Getting your video ready"), 0),
                 Effect.Hold(job),
                 Effect.Answer(101, begun = true),
             ),
@@ -49,54 +61,54 @@ class WorkLedgerTest {
         val ledger = WorkLedger<Job>()
         val (first, _) = ledger.begin(WorkCard("Posting to Boardsesh", "Getting ready"))
         val (second, waitEffects) = ledger.begin(WorkCard("Posting to Boardsesh", "Posting 1 of 2"))
-        assertEquals(Begin.Wait((first as Begin.Schedule).id), second)
+        assertEquals(Begin(first.id, isRunning = false), second)
         // Not started yet: nothing to show, but the start shows the newest words.
         assertEquals(emptyList<Effect<Job>>(), waitEffects)
         val start = ledger.launched(first.id, job)
-        assertEquals(Effect.Show(job, WorkCard("Posting to Boardsesh", "Posting 1 of 2"), 0), start.effects.first())
+        assertEquals(show(job, first.id, WorkCard("Posting to Boardsesh", "Posting 1 of 2"), 0), start.effects.first())
 
         val (third, runningEffects) = ledger.begin(WorkCard("Posting to Boardsesh", "Posting 2 of 2"))
-        assertEquals(Begin.Running(first.id), third)
-        assertEquals(listOf(Effect.Show(job, WorkCard("Posting to Boardsesh", "Posting 2 of 2"), 0)), runningEffects)
+        assertEquals(Begin(first.id, isRunning = true), third)
+        assertEquals(listOf(show(job, first.id, WorkCard("Posting to Boardsesh", "Posting 2 of 2"), 0)), runningEffects)
     }
 
     @Test
     fun `never moves the bar back, and shows only what changed`() {
         val ledger = WorkLedger<Job>()
-        started(ledger, line = "Posting 1 of 2")
-        assertEquals(listOf(Effect.Show(job, WorkCard("Posting to Boardsesh", "Posting 1 of 2"), 400)), ledger.update(0.4, card))
+        val id = started(ledger, line = "Posting 1 of 2")
+        assertEquals(listOf(show(job, id, WorkCard("Posting to Boardsesh", "Posting 1 of 2"), 400)), ledger.update(0.4, card))
         assertEquals(emptyList<Effect<Job>>(), ledger.update(0.3, card))
         assertEquals(emptyList<Effect<Job>>(), ledger.update(0.4, card.copy(subtitle = "Posting 1 of 2")))
         assertEquals(emptyList<Effect<Job>>(), ledger.update(Double.NaN, card))
         // Other words show at once, still at the furthest point.
-        assertEquals(listOf(Effect.Show(job, WorkCard("Posting to Boardsesh", "Waiting for Wi-Fi"), 400)), ledger.update(0.1, card.copy(subtitle = "Waiting for Wi-Fi")))
-        assertEquals(listOf(Effect.Show(job, WorkCard("Posting to Boardsesh", "Waiting for Wi-Fi"), 1000)), ledger.update(7.0, card.copy(subtitle = "Waiting for Wi-Fi")))
+        assertEquals(listOf(show(job, id, WorkCard("Posting to Boardsesh", "Waiting for Wi-Fi"), 400)), ledger.update(0.1, card.copy(subtitle = "Waiting for Wi-Fi")))
+        assertEquals(listOf(show(job, id, WorkCard("Posting to Boardsesh", "Waiting for Wi-Fi"), 1000)), ledger.update(7.0, card.copy(subtitle = "Waiting for Wi-Fi")))
     }
 
     @Test
     fun `says no when the system refuses, and forgets the job`() {
         val ledger = WorkLedger<Job>()
         val (step, _) = ledger.begin(WorkCard("a", "b"))
-        val id = (step as Begin.Schedule).id
-        assertEquals(listOf(Effect.Answer(id, begun = false)), ledger.refused(id))
+        val id = step.id
+        assertEquals(listOf(Effect.Answer(id, begun = false)), ledger.refused(Keeper.JOB, id))
         assertFalse(ledger.isRunning)
         // A late or stray start is turned down, without a notification.
         assertEquals(WorkLedger.Start<Job>(keep = false, effects = emptyList()), ledger.launched(id, job))
         // And the next one gets a number of its own.
-        assertEquals(Begin.Schedule(id + 1), ledger.begin(WorkCard("a", "b")).first)
+        assertEquals(Begin(id + 1, isRunning = false), ledger.begin(WorkCard("a", "b")).first)
     }
 
     @Test
     fun `takes back a job that did not start in time, and turns it down if it starts later`() {
         val ledger = WorkLedger<Job>()
         val (step, _) = ledger.begin(WorkCard("a", "b"))
-        val id = (step as Begin.Schedule).id
-        assertEquals(listOf(Effect.Cancel(id), Effect.Answer(id, begun = false)), ledger.timedOut(id))
+        val id = step.id
+        assertEquals(listOf(Effect.Cancel(Keeper.JOB, id), Effect.Answer(id, begun = false)), ledger.timedOut(Keeper.JOB, id))
         assertFalse(ledger.launched(id, job).keep)
         // A timeout for a job that started meanwhile, or for an older one, does nothing.
         val next = started(ledger)
-        assertEquals(emptyList<Effect<Job>>(), ledger.timedOut(next))
-        assertEquals(emptyList<Effect<Job>>(), ledger.timedOut(id))
+        assertEquals(emptyList<Effect<Job>>(), ledger.timedOut(Keeper.JOB, next))
+        assertEquals(emptyList<Effect<Job>>(), ledger.timedOut(Keeper.JOB, id))
         assertTrue(ledger.isRunning)
     }
 
@@ -104,14 +116,14 @@ class WorkLedgerTest {
     fun `ends a running job, and one that has not started yet`() {
         val ledger = WorkLedger<Job>()
         started(ledger)
-        assertEquals(listOf(Effect.Finish(job)), ledger.end())
+        assertEquals(listOf(Effect.Finish(job, keepsCard = false)), ledger.end())
         assertFalse(ledger.isRunning)
         assertEquals(emptyList<Effect<Job>>(), ledger.end())
         assertEquals(emptyList<Effect<Job>>(), ledger.update(0.5, WorkCard("a", "b")))
 
         val (step, _) = ledger.begin(WorkCard("a", "b"))
-        val id = (step as Begin.Schedule).id
-        assertEquals(listOf(Effect.Cancel(id), Effect.Answer(id, begun = false)), ledger.end())
+        val id = step.id
+        assertEquals(listOf(Effect.Cancel(Keeper.JOB, id), Effect.Answer(id, begun = false)), ledger.end())
         assertFalse(ledger.launched(id, job).keep)
     }
 
@@ -125,7 +137,7 @@ class WorkLedgerTest {
         assertFalse(ledger.isCurrent(job))
         assertEquals(emptyList<Effect<Job>>(), ledger.update(0.9, card))
         assertEquals(emptyList<Effect<Job>>(), ledger.expired(first, StopReason.SYSTEM))
-        assertEquals(listOf(Effect.Release(job), Effect.TellExpired(first, StopReason.HEAT)), ledger.flushed(first))
+        assertEquals(listOf(Effect.Release(job, keepsCard = false), Effect.TellExpired(first, StopReason.HEAT)), ledger.flushed(first))
         // The moment that runs out after JS answered, and an end after that, find nothing to do.
         assertEquals(emptyList<Effect<Job>>(), ledger.flushed(first))
         assertEquals(emptyList<Effect<Job>>(), ledger.end())
@@ -143,7 +155,7 @@ class WorkLedgerTest {
         val ledger = WorkLedger<Job>()
         val id = started(ledger)
         ledger.expired(id, StopReason.NETWORK)
-        assertEquals(listOf(Effect.Release(job)), ledger.end())
+        assertEquals(listOf(Effect.Release(job, keepsCard = false)), ledger.end())
         assertEquals(emptyList<Effect<Job>>(), ledger.flushed(id))
     }
 
@@ -153,11 +165,11 @@ class WorkLedgerTest {
         val first = started(ledger)
         ledger.expired(first, StopReason.SYSTEM)
         val other = Job("other")
-        val second = (ledger.begin(card).first as Begin.Schedule).id
+        val second = ledger.begin(card).first.id
         assertTrue(ledger.launched(second, other).keep)
-        assertEquals(listOf(Effect.Release(job), Effect.TellExpired(first, StopReason.SYSTEM)), ledger.flushed(first))
+        assertEquals(listOf(Effect.Release(job, keepsCard = true), Effect.TellExpired(first, StopReason.SYSTEM)), ledger.flushed(first))
         assertTrue(ledger.isCurrent(other))
-        assertEquals(listOf(Effect.Finish(other)), ledger.end())
+        assertEquals(listOf(Effect.Finish(other, keepsCard = false)), ledger.end())
     }
 
     @Test
@@ -165,9 +177,9 @@ class WorkLedgerTest {
         val ledger = WorkLedger<Job>()
         val id = started(ledger, line = "Posting 1 of 2")
         val withButton = card.copy(tapUrl = "com.boardsesh.app://my-attempts", action = WorkAction(ActionKind.PAUSE, "Pause"))
-        assertEquals(listOf(Effect.Show(job, withButton, 0)), ledger.update(0.0, withButton))
+        assertEquals(listOf(show(job, id, withButton, 0)), ledger.update(0.0, withButton))
         assertEquals(emptyList<Effect<Job>>(), ledger.update(0.0, withButton))
-        assertEquals(listOf(Effect.Show(job, card, 0)), ledger.update(0.0, card))
+        assertEquals(listOf(show(job, id, card, 0)), ledger.update(0.0, card))
         assertTrue(ledger.isRunning(id))
         assertFalse(ledger.isRunning(id + 1))
         ledger.end()
@@ -192,8 +204,8 @@ class WorkLedgerTest {
         ledger.update(0.9, card)
         ledger.end()
         val (step, _) = ledger.begin(WorkCard("Posting to Boardsesh", "Posting your video"))
-        val start = ledger.launched((step as Begin.Schedule).id, job)
-        assertEquals(Effect.Show(job, WorkCard("Posting to Boardsesh", "Posting your video"), 0), start.effects.first())
+        val start = ledger.launched(step.id, job)
+        assertEquals(show(job, step.id, WorkCard("Posting to Boardsesh", "Posting your video"), 0), start.effects.first())
     }
 
     @Test
@@ -222,7 +234,7 @@ class WorkLedgerTest {
         val ledger = WorkLedger<Job>()
         val (step, _) = ledger.begin(WorkCard("Posting to Boardsesh", "Getting ready"))
         assertEquals(emptyList<Effect<Job>>(), ledger.transferred(1_000, 10))
-        ledger.launched((step as Begin.Schedule).id, job)
+        ledger.launched(step.id, job)
         // Nothing known and nothing sent is where every job starts: nothing to tell.
         assertEquals(emptyList<Effect<Job>>(), ledger.transferred(WorkLedger.UNKNOWN_BYTES, 0))
         assertEquals(listOf(Effect.Transfer(job, 1_000L, 200L)), ledger.transferred(1_000, 200))

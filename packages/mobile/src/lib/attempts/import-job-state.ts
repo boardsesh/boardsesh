@@ -21,6 +21,9 @@ export type IntakeItem = {
 /** `damaged`: the file arrived, and it is empty or could not be opened twice. */
 export type ImportProblem = IntakeProblem | 'damaged';
 export type IntakeProgress = { index: number; fraction: number | null; bytes: number | null };
+/** An opening that never answers is given up after this long without a byte. Other work must not wait for it. */
+export const FIRST_BYTES_MS = 10 * 60_000;
+
 /** Videos chosen in the phone's picker, handed over one file at a time. */
 export type Intake = {
   /** The phone's name for the folder with its files, for whoever has to delete them after a restart. */
@@ -37,6 +40,8 @@ export type Intake = {
   /** Why these are copied, for whoever expected links. */
   copyReason?: CopyReason;
   load: (index: number) => Promise<{ uri: string }>;
+  /** Stops one load, which then fails as `cancelled`. It can be loaded again. Only where an opening can hang. */
+  cancel?: (index: number) => void;
   onProgress: (listener: (progress: IntakeProgress) => void) => () => void;
   discard: (uri: string) => void;
   release: () => void;

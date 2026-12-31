@@ -8,6 +8,7 @@ import { subscribeArchive } from '../../attempts/changes';
 import { cloudDownloads } from '../../attempts/cloud-downloads';
 import { endingScan, type ScanRunStatus } from '../../attempts/ending-scan-engine';
 import { canRetry, importJob, subscribeImport } from '../../attempts/import-job-state';
+import { importTier, subscribeImportTier } from '../../attempts/import-pipeline/import-tier';
 import { importPipeline } from '../../attempts/import-pipeline/pipeline';
 import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { currentArchive } from '../../attempts/use-archive';
@@ -39,7 +40,8 @@ export type ImportRunIO = {
   subscribeFiles: Subscribe;
   scan: () => ScanRunStatus | null;
   isKeptRunning: () => boolean;
-  /** The check, its card, or the app going away and coming back. */
+  importTier: typeof importTier;
+  /** The check, its card, the import service or the app going away and coming back. */
   subscribeAround: Subscribe;
   /** As the copies have it: also behind Control Centre or a question of the system. */
   isAway: () => boolean;
@@ -109,9 +111,12 @@ const theApp = (): ImportRunIO => ({
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,
   isKeptRunning: () => Platform.OS === 'ios' && (scanWork.isOnCard() || scanWork.isBeginning()),
+  importTier,
   subscribeAround: (listener) => {
     const app = AppState.addEventListener('change', listener);
-    return all(endingScan.subscribe(listener), scanWork.onCardChange(listener), () => app.remove());
+    return all(endingScan.subscribe(listener), scanWork.onCardChange(listener), subscribeImportTier(listener), () =>
+      app.remove(),
+    );
   },
   isAway: () => AppState.currentState !== 'active',
   canRetry: ({ videos }) => {
@@ -208,6 +213,7 @@ export function connectImportRun(io: ImportRunIO = theApp()): () => void {
       inTheAir: files.inTheAir,
       scan: io.scan(),
       isKeptRunning: io.isKeptRunning(),
+      importTier: io.importTier(),
       isAway: io.isAway(),
       canRetry: isRetryable,
       goesOnLater: endedAway && isRetryable && comesAgain(run),

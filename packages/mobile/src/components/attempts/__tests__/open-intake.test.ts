@@ -130,6 +130,15 @@ describe('the picker that answers before it copies', () => {
     expect((await openIntake('me', wanted))?.parallel).toBe(1);
   });
 
+  it('can give up on one video on Android only, by its own number', async () => {
+    expect(await openIntake('me', wanted)).not.toHaveProperty('cancel');
+    phone.OS = 'android';
+    native.cancel.mockRejectedValue(new Error('unavailable'));
+    const intake = await openIntake('me', wanted);
+    intake?.cancel?.(1);
+    expect(native.cancel).toHaveBeenCalledExactlyOnceWith('job', 2);
+  });
+
   it('passes on the progress of its own job, and nothing before something moved', async () => {
     const remove = vi.fn();
     native.addProgressListener.mockReturnValue({ remove });

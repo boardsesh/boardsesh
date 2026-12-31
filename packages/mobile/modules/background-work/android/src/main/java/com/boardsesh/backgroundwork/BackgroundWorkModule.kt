@@ -12,6 +12,7 @@ import expo.modules.kotlin.records.Record
 private const val EXPIRING_EVENT = "onExpiring"
 private const val EXPIRED_EVENT = "onExpired"
 private const val ACTION_EVENT = "onAction"
+private const val KEEPERS_EVENT = "onKeepersChange"
 
 /** The card as JavaScript sends it, always whole (`NativeCard` in `src/index.ts`). */
 internal class CardRecord : Record {
@@ -21,6 +22,8 @@ internal class CardRecord : Record {
     /** "pause" or "stop". */
     @Field val action: String? = null
     @Field val actionLabel: String? = null
+    /** What the work needs, "transfer" and "data": which of the job and the service run (`Keeper`). */
+    @Field val needs: List<String> = emptyList()
     /** What the settings call this kind of notification. Read by `begin` only. */
     @Field val channel: String? = null
     /** The bytes the work sends, below 0 while nobody knows. */
@@ -33,16 +36,19 @@ internal class CardRecord : Record {
         val label = actionLabel
         return WorkCard(title, subtitle, tapUrl, if (kind != null && label != null) WorkAction(kind, label) else null)
     }
+
+    fun workNeeds(): Set<WorkNeed> = WorkNeed.of(needs)
 }
 
 /**
- * Keeps the app running in the background for work the climber started, with Android 14's user-initiated data
- * transfer job (`WorkJobService`). The system shows our notification with the title, the line and a progress bar,
- * and lists the job in the task manager. Nothing below Android 14: every function then says no.
+ * Keeps the app running in the background for work the climber started. Work that transfers runs under Android 14's
+ * user-initiated data transfer job (`WorkJobService`), and work on the phone itself under a foreground service, on
+ * every Android version (`WorkForegroundService`). With both kinds at work both run, under one notification with the
+ * title, the line and a progress bar. The ledger holds the rule for that and for handing over.
  *
- * The same API as on iOS. `begin` answers the job's number once `onStartJob` ran, and 0 when the system refused it
- * or did not start it within five seconds. The events carry the number, so JS can tell an old job from the current
- * one. The GPU is never asked for: Android has no such resource for a job.
+ * The same API as on iOS. `begin` answers the task's number once the system started the job or the service, and 0 when
+ * it refused both or did not start one within five seconds. The events carry the number, so JS can tell an old task
+ * from the current one. The GPU is never asked for: Android has no such resource for either.
  */
 class BackgroundWorkModule : Module() {
     private val context: Context
@@ -51,7 +57,7 @@ class BackgroundWorkModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("BoardseshBackgroundWork")
 
-        Events(EXPIRING_EVENT, EXPIRED_EVENT, ACTION_EVENT)
+        Events(EXPIRING_EVENT, EXPIRED_EVENT, ACTION_EVENT, KEEPERS_EVENT)
 
         OnCreate {
             WorkHub.attach(this@BackgroundWorkModule)
@@ -60,17 +66,40 @@ class BackgroundWorkModule : Module() {
 
         Function("isAvailable") { WorkHub.isAvailable(context) }
 
+        // For work on the phone itself. iOS has one task for both kinds and no such function.
+        Function("isLocalAvailable") { WorkHub.isLocalAvailable(context) }
+
         Function("canUseGpu") { false }
 
         Function("isRunning") { WorkHub.isRunning }
 
-        // From the climber's tap, with the app on screen: the system takes a user-initiated job only then.
+        // Which of the two run for the task, by the kind of work each is for. iOS has one for both and no such function.
+        Function("keepers") {
+            val (held, asked) = WorkHub.keepers
+            mapOf("running" to held.map { it.mode }, "starting" to asked.map { it.mode })
+        }
+
+        // The climber asked again for work whose job or service was refused or lost.
+        Function("retry") { WorkHub.retry(context) }
+
+        OnActivityEntersForeground {
+            appContext.reactContext?.applicationContext?.let(WorkHub::onFront)
+        }
+
+        // From the climber's tap, with the app on screen: the system starts either only then.
         AsyncFunction("begin") { request: CardRecord, promise: Promise ->
-            WorkHub.begin(context, request.card(), request.channel, request.totalBytes.toLong(), promise)
+            WorkHub.begin(context, request.card(), request.workNeeds(), request.channel, request.totalBytes.toLong(), promise)
         }
 
         Function("update") { fraction: Double, change: CardRecord ->
-            WorkHub.update(context, fraction, change.card(), change.totalBytes.toLong(), change.sentBytes.toLong())
+            WorkHub.update(
+                context,
+                fraction,
+                change.card(),
+                change.workNeeds(),
+                change.totalBytes.toLong(),
+                change.sentBytes.toLong(),
+            )
         }
 
         // Android has no word for how it went. The argument is there for the API iOS has.
@@ -97,6 +126,11 @@ class BackgroundWorkModule : Module() {
 
     internal fun tellExpired(id: Int, reason: StopReason) {
         sendEvent(EXPIRED_EVENT, mapOf("id" to id, "reason" to reason.word))
+    }
+
+    /** Only that it changed: JavaScript reads `keepers`, so a late event never brings back an old answer. */
+    internal fun tellKeepers() {
+        sendEvent(KEEPERS_EVENT, emptyMap<String, Any>())
     }
 
     internal fun tellAction(id: Int, kind: ActionKind) {

@@ -1180,6 +1180,79 @@ anchor is commit-addressed through the `build-*` tags, so it is correct wherever
 the build ran. These anchors preserve the existing JS-only OTA backport path
 after the shipped fingerprint moves on.
 
+### Foreground service declaration
+
+Google Play wants to know why an app uses each kind of foreground service, and a release owner has to say so in the
+Play Console. An Android build that names a new kind is refused until this is done: the tester upload fails with
+"You must let us know whether your app uses any Foreground Service permissions"
+([Android build runbook](android-sideload-build.md#play-store-aab--internal-and-open-testing)). Boardsesh already declared
+`connectedDevice` for board sessions. Version 3.0.0 adds `FOREGROUND_SERVICE_DATA_SYNC` for video imports.
+`WorkForegroundService` in `packages/mobile/modules/background-work` uses only `dataSync` on Android 10 and later.
+Earlier versions use the two-argument foreground service API.
+
+**Use the live import wizard for Data sync.** Every Android import that needs to copy a video requests the service
+with the app in front. A selection that can be linked in full starts no service. Film a release build with real copies.
+On the Android 16 Pixel, the picker showed “Preparing your selected media” before it returned to Boardsesh. That
+preparation happens before the service starts. Wait for progress in Boardsesh before pressing Home. The option names
+below still need to be checked in Play Console.
+
+1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
+   there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
+2. Under **Data sync** tick **Local processing: Other**, **Upload or download** and import or export if offered.
+   Paste the [import paragraph](#video-import-and-the-declaration) first, then the Data sync text and the import video link.
+3. Show the release owner the filled form. Wait for approval before saving or sending the declaration for review.
+4. After filing, rerun the failed tester build and verify the upload receipt and tester availability.
+
+Text for **Data sync**:
+
+> Once the picker returns, the service starts with the first copy while Boardsesh is on screen. The climber can
+> lock the phone or switch apps while Boardsesh copies the videos. With notifications enabled, Android shows
+> progress and a tap returns to Boardsesh. The climber can stop the import and keep the videos already copied.
+> Boardsesh releases the service when the import finishes, pauses to wait for an answer, stops or fails.
+
+Record only a climber's own action. Keep climb names, other people and unrelated notifications out of the recording.
+Use a release build on Android 15 or later with notifications on. Start with
+`adb shell screenrecord --time-limit 180 /sdcard/declaration.mp4` and upload the reviewed recording as an unlisted
+YouTube video. Follow the [import script](#video-import-and-the-declaration) for Data sync.
+
+**Six hours.** On Android 15 and later, data sync services can run for a total of six hours in the background
+in a 24-hour period. Bringing the app to the foreground resets that timer. On timeout Boardsesh gives the import
+half a second to save progress before stopping the service. On every version Boardsesh stops the service after
+six continuous hours or ten minutes without a progress update or heartbeat. The
+system's limit can be shortened to test it:
+
+```bash
+adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
+# afterwards
+adb shell device_config delete activity_manager data_sync_fgs_timeout_duration
+```
+
+**Battery.** The service holds a wake lock, or the phone would sleep in the middle of a copy. Android vitals counts an app
+as using too many when they add up to two hours a day, and more than 5% of sessions like that can cost visibility on
+Play. Look at **Android vitals → Excessive partial wake locks** (`Boardsesh:BackgroundWork`) after the first release that
+uses it.
+
+Google's rules: [foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types),
+[the time limit](https://developer.android.com/develop/background-work/services/fgs/timeout),
+[the declaration](https://support.google.com/googleplay/android-developer/answer/13392821) and
+[the policy](https://support.google.com/googleplay/android-developer/answer/16273414).
+
+#### Video import and the declaration
+
+The [Android import](../product/attempt-archive.md#leaving-the-app-on-android) uses `dataSync`. Start the declaration
+with this paragraph.
+
+> Climbers tap Import videos in Your videos and choose recordings of their attempts to sort by climb. Boardsesh copies
+> videos that Android cannot link into the app, including cloud videos that the picker may download first.
+> Copying several long videos can take minutes. Delaying the import makes the climber wait to review the attempts.
+> If Android ends the app during a copy, the climber may have to choose the remaining videos again.
+
+1. Open **Your videos** and tap **Import videos**.
+2. Pick several long cloud-only videos and wait for copying to start.
+3. Press Home and pull the notification shade down.
+4. Hold on the moving progress notification for five seconds.
+5. Tap the notification and show the imported videos.
+
 ### Climb later introduction date
 
 Once, for the first store release in which favorites are called Climb later.
@@ -1216,6 +1289,8 @@ An account made on an older store version after release day is not told either.
    (Phased release: hold at 5%, above).
 7. For the first release with Climb later in place of favorites, move the
    [introduction date](#climb-later-introduction-date).
+8. For the first release whose foreground service does something, file the
+   [foreground service declaration](#foreground-service-declaration).
 
 ## Notes
 

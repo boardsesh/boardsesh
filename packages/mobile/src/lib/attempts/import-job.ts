@@ -25,6 +25,8 @@ import { tellSafely } from './tell-listeners';
 const quietMs = 5_000;
 /** How many videos that stopped moving may wait beside the ones that do move. */
 const mostStuck = 2;
+/** A timer that is this late stood still with the app, so the video had no fair chance either. */
+const lateMs = 60_000;
 /** Stays free on the phone, whatever is copied. */
 export const reserve = 500 * 1024 * 1024;
 /** Which start the shown job belongs to. */
@@ -64,6 +66,8 @@ type Following = {
   owner?: ImportOwner;
   /** Hears about every copy that came in, by its place in the intake's `items`, while the job is still running. */
   onSettled?: (index: number, video: { id: string; isRepeat: boolean }) => void;
+  /** A video without a byte after this long has failed, if the intake can cancel it. Without it they may wait. */
+  firstBytesMs?: number;
 };
 
 /**
@@ -76,7 +80,7 @@ export async function startImport(
   open: (wanted: () => boolean, onPicked: (count: number) => void) => Promise<Intake | null>,
   /** The session the import was opened from. */
   sessionId?: string,
-  { owner, onSettled }: Following = {},
+  { owner, onSettled, firstBytesMs }: Following = {},
 ): Promise<'dismissed' | 'started' | false> {
   const job = importJob();
   if (isImportBusy() || isClaimed(owner) || !archive.current()) {
@@ -151,6 +155,7 @@ export async function startImport(
     sessionId: intake.isRecovered ? undefined : sessionId,
     owner,
     onSettled,
+    firstBytesMs,
   });
   return 'started';
 }
@@ -166,7 +171,7 @@ type Turn = Following & {
 function bringIn(
   archive: ImportArchive,
   intake: Intake,
-  { wanted, isShown, forget, sessionId, owner, onSettled }: Turn,
+  { wanted, isShown, forget, sessionId, owner, onSettled, firstBytesMs }: Turn,
 ) {
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
@@ -188,6 +193,9 @@ function bringIn(
   // One decoder and one archive write at a time, however many files arrive side by side.
   let checking = Promise.resolve();
   const quiet = new Map<number, ReturnType<typeof setTimeout>>();
+  /** On their way without a byte yet. */
+  const unopened = new Map<number, ReturnType<typeof setTimeout>>();
+  const stalled = new Set<number>();
   /** Files that arrived and did not land, so that trying again needs no second download. */
   const kept = new Map<number, string>();
   /** Could not be opened once. That can be the phone's fault. */
@@ -231,10 +239,33 @@ function bringIn(
       }, quietMs),
     );
   };
+  const opened = (index: number) => {
+    clearTimeout(unopened.get(index));
+    unopened.delete(index);
+  };
+  const awaitFirstBytes = (index: number) => {
+    if (firstBytesMs === undefined || !intake.cancel) {
+      return;
+    }
+    const since = Date.now();
+    const giveUp = () => {
+      if (Date.now() - since > firstBytesMs + lateMs) {
+        awaitFirstBytes(index);
+        return;
+      }
+      unopened.delete(index);
+      stalled.add(index);
+      intake.cancel?.(index);
+    };
+    unopened.set(index, setTimeout(giveUp, firstBytesMs));
+  };
   const stopProgress = intake.onProgress(({ index, fraction, bytes }) => {
     const slot = slots.find((item) => item.index === index);
     if (!wanted() || slot?.state !== 'loading' || (slot.fraction === fraction && slot.received === bytes)) {
       return;
+    }
+    if (fraction || bytes) {
+      opened(index);
     }
     listenFor(index);
     change(index, { fraction, received: bytes, slow: false });
@@ -249,6 +280,7 @@ function bringIn(
     stopWatching();
     foreground.remove();
     [...quiet.keys()].forEach(hush);
+    [...unopened.keys()].forEach(opened);
     kept.forEach((uri) => intake.discard(uri));
     kept.clear();
     intake.release();
@@ -313,7 +345,11 @@ function bringIn(
       if (!uri && !intake.isCopied && Paths.availableDiskSpace < reserve + (slot.bytes ?? 0)) {
         problem = 'full';
       } else {
-        uri ??= (await intake.load(index)).uri;
+        if (!uri) {
+          awaitFirstBytes(index);
+          uri = (await intake.load(index)).uri;
+          opened(index);
+        }
         hush(index);
         const path = uri;
         const check = checking.then(() => (wanted() ? file(index, path) : null));
@@ -327,6 +363,9 @@ function bringIn(
       problem = problemOf(error);
     }
     hush(index);
+    opened(index);
+    // It had its time, so it is not tried again only because they were away.
+    const isStalled = stalled.delete(index);
     if (uri && wanted() && problem && problem !== 'damaged') {
       kept.set(index, uri);
     } else if (uri) {
@@ -342,7 +381,7 @@ function bringIn(
     if (problem) {
       change(index, { state: 'failed', problem, fraction: null, received: null, slow: false });
       const wasAway = AppState.currentState !== 'active' || timesAway !== awayBefore;
-      if (wasAway && problem !== 'full' && canRetry({ state: 'failed', problem })) {
+      if (wasAway && !isStalled && problem !== 'full' && canRetry({ state: 'failed', problem })) {
         leftBehind.add(index);
         if (AppState.currentState === 'active') {
           return catchUp();

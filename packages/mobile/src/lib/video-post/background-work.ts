@@ -173,10 +173,11 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       })
       .then((isBegun) => {
         if (isStopped) {
-          if (isBegun) {
-            work.end(false);
-          }
           return;
+        }
+        if (!isBegun) {
+          // Others may be on the card. This one asks again once the climber is back, and holds nothing until then.
+          work.end(false);
         }
         phase = isBegun ? 'running' : 'idle';
         isHeldBack = !isBegun;
@@ -255,7 +256,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   return () => {
     isStopped = true;
     stops.forEach((stop) => stop());
-    if (phase === 'running' || phase === 'ending') {
+    if (phase !== 'idle') {
       work.end(phase === 'ending' && endsWith);
     }
     phase = 'idle';

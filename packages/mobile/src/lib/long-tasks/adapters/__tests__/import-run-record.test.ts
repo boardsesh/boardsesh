@@ -108,6 +108,15 @@ describe('the check for sends', () => {
 });
 
 describe('what keeps it going', () => {
+  it('uses the service through matching and drops the promise as soon as work stops', () => {
+    const importTier = { is: 'keeps-going', via: 'foreground-service' } as const;
+    expect(facts(at('copying'), { importTier }).tier).toEqual(importTier);
+    expect(facts(at('matching'), { importTier }).tier).toEqual(importTier);
+    for (const phase of ['waiting', 'needs-look', 'ready', 'stopped', 'failed']) {
+      expect(facts(at(phase), { importTier }).tier).toEqual({ is: 'needs-app-open' });
+    }
+  });
+
   it('is the system card only while the check runs on it', () => {
     const kept = { is: 'keeps-going', via: 'system-card' };
     const open = { is: 'needs-app-open' };
@@ -117,7 +126,7 @@ describe('what keeps it going', () => {
   });
 
   it.each(['linking', 'copying', 'fetching-cloud', 'matching'])(
-    'is the open app for %s, whatever has the card',
+    'needs the app open for %s when only the check has the card',
     (phase) => {
       expect(facts(at(phase), { isKeptRunning: true }).tier).toEqual({ is: 'needs-app-open' });
     },
