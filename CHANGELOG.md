@@ -8,6 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- See what is new on your board, right on Home ([#9658](https://github.com/boardsesh/boardsesh/pull/9658))
 - Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow ([#9651](https://github.com/boardsesh/boardsesh/pull/9651))
 
 ## 2026-12-30

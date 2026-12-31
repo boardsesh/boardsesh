@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-31T00:13:10.598Z",
+  "generatedAt": "2026-12-31T01:01:16.016Z",
   "entries": [
+    {
+      "prNumber": 9658,
+      "category": "new",
+      "title": "See what is new on your board, right on Home",
+      "mergedAt": "2026-12-31T00:58:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9658"
+    },
     {
       "prNumber": 9651,
       "category": "new",
