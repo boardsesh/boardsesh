@@ -8,10 +8,14 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### App update
 
-A new version shipped to the App Store.
+A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Posting sends is quicker: watch the video, tap once, next ([#9679](https://github.com/boardsesh/boardsesh/pull/9679))
+  Who can watch and which board are on one page before you post
+  Not a send after all? Mark it as an attempt from the ⋯ menu
+- See every video you just imported in one grid, and tap one to play it ([#9680](https://github.com/boardsesh/boardsesh/pull/9680))
 - On Android, you can switch apps while your videos copy when Boardsesh says you can leave. ([#9597](https://github.com/boardsesh/boardsesh/pull/9597))
 - Watch climb videos on boardsesh.com, no account needed ([#9454](https://github.com/boardsesh/boardsesh/pull/9454))
   A shared video link plays in any browser
@@ -24,6 +28,7 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Posting a video of an older send picks the board you logged it on, if that log has one. ([#9678](https://github.com/boardsesh/boardsesh/pull/9678))
 - Changing the angle in Climbs now updates your session too, so reconnecting keeps the angle you picked. ([#9669](https://github.com/boardsesh/boardsesh/pull/9669))
 - The first climb stays below the filter chips when you open Climbs on iPhone. ([#9672](https://github.com/boardsesh/boardsesh/pull/9672))
 - MoonBoard climbs with recorded sends no longer show Project just because that angle has no grade. ([#9671](https://github.com/boardsesh/boardsesh/pull/9671))

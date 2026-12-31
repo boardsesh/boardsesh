@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-31T04:44:43.574Z",
+  "generatedAt": "2026-12-31T06:29:15.711Z",
   "entries": [
+    {
+      "prNumber": 9679,
+      "category": "new",
+      "title": "Posting sends is quicker: watch the video, tap once, next",
+      "mergedAt": "2026-12-31T06:14:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9679",
+      "body": "Who can watch and which board are on one page before you post\nNot a send after all? Mark it as an attempt from the ⋯ menu"
+    },
+    {
+      "prNumber": 9680,
+      "category": "new",
+      "title": "See every video you just imported in one grid, and tap one to play it",
+      "mergedAt": "2026-12-31T05:53:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9680"
+    },
+    {
+      "prNumber": 9678,
+      "category": "fixed",
+      "title": "Posting a video of an older send picks the board you logged it on, if that log has one.",
+      "mergedAt": "2026-12-31T05:52:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9678"
+    },
     {
       "prNumber": 9669,
       "category": "fixed",
@@ -13644,9 +13666,11 @@
       "date": "2026-12-31T03:04:29Z",
       "sha": "f45b6ccc18d1fa1d04187099625f900d6e94a1f6",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "48e00fc65568699b61b566aee4c92bed4d97cb7a",
         "ios": "21a8baeac4d5abd74cd72753869675fcb5dc990f"
       }
     },
