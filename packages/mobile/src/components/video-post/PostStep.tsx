@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
@@ -46,12 +46,12 @@ type PostStepProps = {
   approvedEdit?: VideoEdit | null;
   /** Leads to the page before it, without a question: what they changed here is kept. */
   onBack?: ((edit: VideoEdit, isChanged: boolean) => void) | null;
-  /** The bar leads back as well. Without it the bar closes everything, and only Android's Back goes one page back. */
-  hasBackButton?: boolean;
-  /** Leaving also throws away what they changed for another one of several. */
+  /** Leaving also throws away a yes, or what they changed for another one of several. */
   hasOtherChanges?: boolean;
   /** What is wrong with it, in a few words. A problem goes first. */
   look?: PostNotice | null;
+  /** Right under the bar: what they did just now, with the way back. */
+  above?: ReactNode;
   /** It was filed as a send for them, and going on is their word that it is one. */
   isFiledForThem?: boolean;
   /** The frame of a post cuts a part of it off, and nobody has said which. */
@@ -81,9 +81,9 @@ export function PostStep({
   videoKey,
   approvedEdit = null,
   onBack = null,
-  hasBackButton = false,
   hasOtherChanges = false,
   look = null,
+  above,
   isFiledForThem = false,
   needsCrop,
   savedTrim,
@@ -187,10 +187,7 @@ export function PostStep({
     }
   }, [isPosting, onBack, read, isChanged]);
   const leave = onBack ? goBack : requestClose;
-  const leading =
-    hasBackButton && onBack
-      ? ({ kind: 'back', onPress: goBack } as const)
-      : ({ kind: 'close', onPress: requestClose } as const);
+  const leading = { kind: onBack ? 'back' : 'close', onPress: leave } as const;
   const isFocused = useIsFocused();
   useEffect(() => {
     if (!isFocused) {
@@ -222,8 +219,14 @@ export function PostStep({
       onNext(read(), isChanged);
     }
   };
-  const wrong = place.problem ?? problem;
+  // The handles can go further than the part of a private video that they kept.
+  const isOutside =
+    savedTrim !== undefined && (edit.trim.startMs < savedTrim.startMs || edit.trim.endMs > savedTrim.endMs);
+  const wrong = place.problem ?? problem ?? (isOutside ? t('post.outsideTrim') : null);
   const notice = wrong === null ? look : { words: wrong, onPress: place.problem === null ? null : changePlace };
+  const isAnswered = isApproved && !isOther;
+  // Nobody can say that it is their send before they can see it, or when this phone can't show it.
+  const isSeen = !isFiledForThem || isAnswered || isReady;
   const playback = useMemo<EditPlayback>(
     () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
     [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
@@ -272,6 +275,7 @@ export function PostStep({
         </PostVideo>
       }
       stills={stills}
+      above={above}
       notice={notice}
       onCrop={hasCrop ? openCrop : null}
       needsCrop={isCropOpen}
@@ -279,10 +283,10 @@ export function PostStep({
       isStripMarked={isTrimOpen && isStripMarked}
       menu={{ ...menu, onChangeLog: place.log.canPick ? changePlace : null }}
       isFiledForThem={isFiledForThem}
-      isAnswered={isApproved && !isOther}
+      isAnswered={isAnswered}
       leading={leading}
       isBusy={isPosting}
-      canGoOn={isCropOpen || isSettled || needsAnswer}
+      canGoOn={isSeen && (isCropOpen || isSettled || needsAnswer)}
       onNext={goOn}
     />
   );

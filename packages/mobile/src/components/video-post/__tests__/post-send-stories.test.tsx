@@ -52,8 +52,10 @@ vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).co
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
 vi.mock('../../SegmentedControl', async () => (await import('./fake-native')).controls.SegmentedControl);
+vi.mock('../../TextAction', async () => (await import('./fake-native')).controls.TextAction);
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
+import { native, resetNative, styleOf } from './fake-native';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import post from '../PostSend.stories';
 import approved from '../ApprovedSends.stories';
@@ -79,6 +81,8 @@ describe('the stories of Post', () => {
     ['post-send--no-log', 'No matching log'],
     ['post-send--unsure', 'Couldn’t check the log'],
     ['post-send--changed-in-photos', 'Changed in Photos. Check it.'],
+    ['post-send--after-attempt', 'Last answer: Attempt'],
+    ['post-send--outside-trim', 'This post includes parts outside your saved trim.'],
     ['post-send--needs-trim', 'Drag to pick up to 60 s'],
     ['post-send--not-cropped', 'crop'],
     ['approved-sends--no-board', 'BoardChoose'],
@@ -99,7 +103,7 @@ describe('the stories of Post', () => {
   });
 
   it('draws every story in the files', () => {
-    expect(registry).toHaveLength(29);
+    expect(registry).toHaveLength(31);
     for (const { story } of registry) {
       const onError = vi.fn();
       render(<>{story.render({ onReady: () => {}, onError })}</>);
@@ -134,6 +138,15 @@ describe('the look at a video', () => {
     expect([screen.getByTestId('post-crop'), screen.getByTestId('post-sound')].map((each) => each.textContent)).toEqual(
       ['', ''],
     );
+  });
+
+  it('never puts the grade out of sight with large letters: the video gives way instead', () => {
+    native.fontScale = 3;
+    show('post-send--long-name');
+    expect(words('post-caption')).toMatch(/V6\u00a0·\u00a040°$/);
+    // Without a height of its own, so nothing under it is pushed off the page.
+    expect(styleOf(screen.getByTestId('post-video')).minHeight).toBeUndefined();
+    resetNative();
   });
 
   it('says out loud what only a sign shows', () => {
@@ -177,7 +190,7 @@ describe('the details before Post', () => {
   it('names the climbs of each row when not everybody can watch the same', () => {
     show('approved-sends--mixed');
     expect(screen.getAllByTestId('details-watchers').map((row) => row.getAttribute('aria-label'))).toEqual([
-      'Climbers can watch, Left Hand First, Fender Bender',
+      'Climbers can watch, 2 sends · Left Hand First, Fender Bender',
       'Only your followers can watch, Everything Is Better On The Other Side',
     ]);
     expect(screen.getAllByTestId('details-board')).toHaveLength(1);

@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { spacing } from '../../theme/tokens';
-import { isLargeText } from '../attempts/review-metrics';
-import { BottomActionBar } from '../BottomActionBar';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
@@ -11,6 +9,7 @@ import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import type { EditPlayback } from './edit-playback';
+import { PostBar } from './PostBar';
 import { PostTools, type PostMenu } from './PostTools';
 import { usePageTop } from './use-page-top';
 import type { VideoEditor } from './use-video-edit';
@@ -30,6 +29,8 @@ export type PostSendViewProps = {
   playback: EditPlayback;
   video: ReactNode;
   stills: (width: number) => ReactNode;
+  /** Right under the bar: what they did just now, with the way back. */
+  above?: ReactNode;
   notice: PostNotice | null;
   onCrop: (() => void) | null;
   needsCrop: boolean;
@@ -59,6 +60,7 @@ export function PostSendView({
   playback,
   video,
   stills,
+  above,
   notice,
   onCrop,
   needsCrop,
@@ -74,9 +76,6 @@ export function PostSendView({
 }: PostSendViewProps) {
   const { t } = useTranslation('video');
   const paddingTop = usePageTop();
-  const { height, fontScale } = useWindowDimensions();
-  // With large letters or on a low screen the words would leave no video, so there the page scrolls instead.
-  const isTight = isLargeText(fontScale) || height < LOW_SCREEN;
   const asks = isFiledForThem && !isAnswered;
   const words = (
     <ReadableColumn style={styles.words}>
@@ -92,7 +91,13 @@ export function PostSendView({
             <Icon name="changelog" size={14} color={storyColors.label} />
           </View>
         ) : null}
-        <Text variant="subheadline" emphasized color={storyColors.label} style={styles.climb}>
+        <Text
+          variant="subheadline"
+          emphasized
+          color={storyColors.label}
+          maxFontSizeMultiplier={LARGEST}
+          style={styles.climb}
+        >
           {caption}
         </Text>
       </View>
@@ -101,21 +106,11 @@ export function PostSendView({
   return (
     <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar title={title} leading={{ ...leading, disabled: isBusy }} />
-      {isTight ? (
-        <ScrollView style={styles.fill} contentContainerStyle={styles.scrolled} alwaysBounceVertical={false}>
-          <View style={[styles.video, { minHeight: Math.round(height * 0.45) }]} testID="post-video">
-            {video}
-          </View>
-          {words}
-        </ScrollView>
-      ) : (
-        <>
-          <View style={styles.video} testID="post-video">
-            {video}
-          </View>
-          {words}
-        </>
-      )}
+      {above}
+      <View style={styles.video} testID="post-video">
+        {video}
+      </View>
+      {words}
       <ReadableColumn style={styles.tools} pointerEvents={isBusy ? 'none' : 'auto'}>
         <PostTools
           clipMs={clipMs}
@@ -131,6 +126,7 @@ export function PostSendView({
         {needsTrim ? (
           <Text
             variant="footnote"
+            maxFontSizeMultiplier={LARGEST}
             emphasized={isStripMarked}
             color={isStripMarked ? storyColors.label : storyColors.secondaryLabel}
             style={styles.centred}
@@ -139,23 +135,25 @@ export function PostSendView({
           </Text>
         ) : null}
       </ReadableColumn>
-      <BottomActionBar
-        placement="screen"
+      <PostBar
+        page={videoKey}
+        step={JSON.stringify([asks, isStripMarked])}
         note={
           asks ? (
-            <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.question}>
+            <Text
+              variant="footnote"
+              color={storyColors.secondaryLabel}
+              maxFontSizeMultiplier={LARGEST}
+              style={styles.question}
+            >
               {t('sendBatch.filedAsk')}
             </Text>
           ) : null
         }
-        actions={[
-          {
-            title: asks ? t('sendBatch.mySend') : t('yours.next'),
-            onPress: onNext,
-            disabled: isBusy || !canGoOn,
-            testID: 'post-next',
-          },
-        ]}
+        title={asks ? t('sendBatch.mySend') : t('yours.next')}
+        onPress={onNext}
+        isDisabled={isBusy || !canGoOn}
+        testID="post-next"
       />
     </View>
   );
@@ -165,7 +163,13 @@ function Notice({ words, onPress }: PostNotice) {
   const content = (
     <>
       <Icon name="warning" size={16} color={storyColors.label} />
-      <Text variant="subheadline" color={storyColors.label} style={styles.climb} accessibilityRole="alert">
+      <Text
+        variant="subheadline"
+        color={storyColors.label}
+        maxFontSizeMultiplier={LARGEST}
+        style={styles.climb}
+        accessibilityRole="alert"
+      >
         {words}
       </Text>
     </>
@@ -188,13 +192,14 @@ function Notice({ words, onPress }: PostNotice) {
   );
 }
 
-/** Lower than any phone held upright. */
-const LOW_SCREEN = 600;
+/**
+ * How far the words of this page grow. Nothing on it scrolls, so the grade is always in sight, and with a long name
+ * at the largest sizes there would be no video left above it.
+ */
+const LARGEST = 2;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
-  fill: { flex: 1 },
-  scrolled: { flexGrow: 1 },
   video: { flex: 1, paddingTop: spacing[2] },
   words: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[1] },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1] },

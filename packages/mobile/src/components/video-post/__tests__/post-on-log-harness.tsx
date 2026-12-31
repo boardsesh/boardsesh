@@ -175,12 +175,12 @@ vi.mock('../../Stepper', () => ({
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
 vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../use-press-guard', async (original) => (await import('./fake-native')).controls.pressGuard(original));
 vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../StillOfEdit', () => ({ StillOfEdit: () => null }));
 vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
-vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));

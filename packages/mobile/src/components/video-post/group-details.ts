@@ -14,12 +14,25 @@ function groupBy(sends: readonly Placed[], keyOf: (send: Placed) => string): Pla
 /** One row for everybody who can watch the same. */
 export const byWatchers = (sends: readonly Placed[]) => groupBy(sends, ({ place }) => place.watchers);
 
-/** One row for the same answer to the same question. What they can't pick a board for has no row. */
-export const byBoard = (sends: readonly Placed[]) =>
+/** Which answer a send got its board with. Sends that were never answered here have none. */
+export type BoardPicks = ReadonlyMap<string, string>;
+
+/** One answer, for every send of the row that it was given on. */
+export const withPick = (picks: BoardPicks, ids: readonly string[]): BoardPicks => {
+  const answer = [...ids].sort().join();
+  return new Map([...picks, ...ids.map((id) => [id, answer] as const)]);
+};
+
+/**
+ * One row for the same answer to the same question. Two answers that came out the same stay two rows, or changing one
+ * of them would change the other as well. What they can't pick a board for has no row.
+ */
+export const byBoard = (sends: readonly Placed[], picks: BoardPicks) =>
   groupBy(
     sends.filter(({ place }) => place.boards !== null),
-    ({ place: { boardName, boards } }) =>
+    ({ id, place: { boardName, boards } }) =>
       JSON.stringify([
+        picks.get(id) ?? null,
         boardName,
         boards?.chosenUuid ?? String(boards?.chosenUuid),
         boards?.boards.map(({ uuid }) => uuid).sort(),

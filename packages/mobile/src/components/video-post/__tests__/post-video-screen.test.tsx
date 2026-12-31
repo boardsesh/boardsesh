@@ -93,11 +93,11 @@ vi.mock('../ArchiveDraft', () => ({
 vi.mock('../use-is-hidden', () => ({ useIsHidden: ({ isHidden }: { isHidden: boolean | null }) => isHidden }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
 vi.mock('../../../lib/climb-videos/own-still', () => ({ readStill: () => new Promise(() => {}) }));
-vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
 vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
 vi.mock('../../AppMenu', async () => (await import('./fake-native')).controls.AppMenu);
 vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
 vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../use-press-guard', async (original) => (await import('./fake-native')).controls.pressGuard(original));
 vi.mock('../../ChromeIconButton', async () => (await import('./fake-native')).controls.ChromeIconButton);
 vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
@@ -164,23 +164,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Opens a send of their library. `FILED` is one that was filed as a send for them. */
+async function openSend(changes: Partial<ReturnType<typeof video>>) {
+  const attempt = { ...video('a'), ...changes };
+  const edit = defaultEdit(attempt.durationMs);
+  const archive = { owner: 'alex', attempt, edit, current: () => true, saveCrop: () => {}, onQueued: () => {} };
+  openPostVideo({ ...draft(), archive });
+  openScreen();
+  await settled();
+}
+const FILED = { checkFinishBeforePost: true as const };
+const openFiled = () => openSend(FILED);
+
 describe('a saved send', () => {
   it.each([
-    ['asks about one that was filed as a send for them', { checkFinishBeforePost: true as const }, 'It’s my send'],
+    ['asks about one that was filed as a send for them', FILED, 'It’s my send'],
     ['asks nothing about one that they said is a send', {}, 'Next'],
   ])('%s', async (_, changes, onward) => {
-    const attempt = { ...video('a'), ...changes };
-    const archive = {
-      owner: 'alex',
-      attempt,
-      edit: defaultEdit(attempt.durationMs),
-      current: () => true,
-      saveCrop: () => {},
-      onQueued: () => {},
-    };
-    openPostVideo({ ...draft(), archive });
-    openScreen();
-    await settled();
+    await openSend(changes);
+    becomes('try.mov', 'readyToPlay', 19);
     const isAsked = onward !== 'Next';
     expect(screen.getByTestId('post-next').textContent).toBe(onward);
     expect(screen.queryByText('Filed for you. Is this your send?') !== null).toBe(isAsked);
@@ -191,6 +193,84 @@ describe('a saved send', () => {
     await tap(onward);
     await tap('Post');
     expect(jobsLeft()).toHaveLength(1);
+  });
+});
+
+describe('It’s my send', () => {
+  const isOff = () => screen.getByTestId('post-next').hasAttribute('disabled');
+
+  it('waits until there is something to see', async () => {
+    await openFiled();
+    expect([screen.getByTestId('post-next').textContent, isOff()]).toEqual(['It’s my send', true]);
+    becomes('try.mov', 'readyToPlay', 19);
+    expect(isOff()).toBe(false);
+  });
+
+  it('can’t be said about a video that this phone can’t show, which can still be an attempt', async () => {
+    await openFiled();
+    becomes('try.mov', 'error');
+    expect([screen.queryByText('This phone can’t play this video.') !== null, isOff()]).toEqual([true, true]);
+    expect(screen.getByRole('menuitem', { name: 'It was an attempt' })).toBeTruthy();
+  });
+});
+
+describe('a double tap', () => {
+  beforeEach(() => {
+    native.isGuarded = true;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  /** Where the thumb is, whatever button is there by now. */
+  const press = async () => {
+    fireEvent.click(screen.getByTestId(/^(post-next|details-post)$/));
+    await wait(0);
+  };
+  const twice = async () => {
+    await press();
+    await wait(100);
+    await press();
+  };
+
+  it.each([
+    ['Next', open],
+    ['It’s my send', openFiled],
+  ])('on %s goes one page on, and never posts', async (_, openIt) => {
+    await openIt();
+    becomes('try.mov', 'readyToPlay', 19);
+    await wait(1000);
+    await twice();
+    expect([bar('title'), phone.posted, jobsLeft()]).toEqual(['1 send', [], []]);
+    await wait(1000);
+    await press();
+    // One without a private video is on its way by now.
+    expect(phone.posted.length || jobsLeft().length).toBe(1);
+  });
+
+  it('does nothing on a page that has only just opened', async () => {
+    open();
+    await wait(100);
+    await press();
+    expect(bar('title')).toBe('Floats Your Boat');
+  });
+
+  it('marks the strip of a long video, and doesn’t take that minute as well', async () => {
+    openPostVideo({ ...draft(), video: { ...draft().video, seconds: 120 } });
+    openScreen();
+    await wait(1000);
+    await twice();
+    expect([bar('title'), native.said]).toEqual(['Floats Your Boat', ['Drag to pick up to 60 s']]);
+    await wait(1000);
+    await twice();
+    expect([bar('title'), phone.posted]).toEqual(['1 send', []]);
+  });
+
+  it('has another button on the next page, so that a press never goes along', async () => {
+    open();
+    await wait(1000);
+    const before = screen.getByTestId('post-next');
+    await press();
+    expect([before.isConnected, screen.getByTestId('details-post') === before]).toEqual([false, false]);
   });
 });
 
@@ -385,6 +465,16 @@ describe('a saved send', () => {
     expect(hint()).toBe(false);
     await next();
     expect(bar('title')).toBe('1 send');
+  });
+
+  it('says so in one line while the post has more than they kept', async () => {
+    await openSaved({ ...minute, trim: { startMs: 40_000, endMs: 60_000 } }, { startMs: 40_000, endMs: 60_000 });
+    const line = () => screen.queryByTestId('post-notice')?.textContent ?? null;
+    expect(line()).toBeNull();
+    await tap('swipe up on post-end');
+    expect(line()).toBe('This post includes parts outside your saved trim.');
+    await tap('swipe down on post-end');
+    expect(line()).toBeNull();
   });
 
   it.each([20_000, 60_000])('says nothing about a clip of %i ms', async (duration) => {

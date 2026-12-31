@@ -7,6 +7,7 @@ import type { CardActionRowProps } from '../../CardActionRow';
 import type { ChromeIconButton as ChromeIconButtonView } from '../../ChromeIconButton';
 import type { InsetGroupedActionRowProps } from '../../InsetGroupedActionRow';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
+import type { TextActionProps } from '../../TextAction';
 import type { LogToPost } from '../use-log-to-post';
 import type { VideoPostTarget } from '../video-post-target';
 
@@ -24,6 +25,8 @@ export const native = {
   appState: new Set<AppStateListener>(),
   appIs: 'active' as AppPhase,
   back: [] as (() => boolean)[],
+  /** Whether a bottom button waits a moment on a new page. Off, so that a test can tap on without a clock. */
+  isGuarded: false,
 };
 
 export function resetNative() {
@@ -35,6 +38,7 @@ export function resetNative() {
     said: [],
     back: [],
     appIs: 'active',
+    isGuarded: false,
   });
   native.appState.clear();
 }
@@ -239,6 +243,13 @@ export const reactNative = {
 export const pins = { count: 0 };
 export const controls = {
   Text: { Text: Words },
+  TextAction: {
+    TextAction: ({ label, accessibilityLabel, onPress }: TextActionProps) => (
+      <button aria-label={accessibilityLabel} onClick={onPress}>
+        {label}
+      </button>
+    ),
+  },
   Icon: { Icon: () => null },
   PressableSurface: { PressableSurface: Pressable },
   ActivityIndicator: { ActivityIndicator: reactNative.ActivityIndicator },
@@ -276,6 +287,17 @@ export const controls = {
         ))}
       </footer>
     ),
+  },
+  /** The real one, for a test that asks for it. */
+  pressGuard: async (original: () => Promise<unknown>) => {
+    const real = (await original()) as typeof import('../use-press-guard');
+    return {
+      ...real,
+      usePressGuard: (page: string): ReturnType<typeof real.usePressGuard> => {
+        const guard = real.usePressGuard(page);
+        return native.isGuarded ? guard : (press) => press();
+      },
+    };
   },
   ChromeIconButton: {
     ChromeIconButton: ({

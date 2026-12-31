@@ -92,11 +92,11 @@ vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
 vi.mock('../../../lib/climb-videos/own-still', () => ({ readStill: () => new Promise(() => {}) }));
-vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
 vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
 vi.mock('../../AppMenu', async () => (await import('./fake-native')).controls.AppMenu);
 vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
 vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../use-press-guard', async (original) => (await import('./fake-native')).controls.pressGuard(original));
 vi.mock('../../ChromeIconButton', async () => (await import('./fake-native')).controls.ChromeIconButton);
 vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
@@ -387,6 +387,7 @@ describe('a private video', () => {
 });
 
 describe('one of several sends that has a yes already', () => {
+  const back = vi.fn();
   const agreed = vi.fn<(edit: VideoEdit) => void>();
   const other = vi.fn();
   const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
@@ -423,6 +424,7 @@ describe('one of several sends that has a yes already', () => {
         problem={null}
         onNext={agreed}
         onOther={other}
+        onBack={approvedEdit && back}
         onClose={nothing}
       />,
     );
@@ -441,6 +443,16 @@ describe('one of several sends that has a yes already', () => {
     await revisit(approved);
     await tap('Next');
     expect([isCropping(), agreed.mock.calls.length]).toEqual(approved ? [false, 1] : [true, 0]);
+  });
+
+  it.each([
+    ['closes on the first page', null, 'close', 0],
+    ['leads back from the next', APPROVED, 'back', 1],
+  ])('has a bar that %s', async (_where, approved, kind, times) => {
+    back.mockClear();
+    await revisit(approved);
+    await tap(kind);
+    expect(back).toHaveBeenCalledTimes(times);
   });
 
   it('is called an unknown climb while its name is not found', async () => {

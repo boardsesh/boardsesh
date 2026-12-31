@@ -103,7 +103,7 @@ describe('ticked sends that need no look', () => {
     await open([send('a'), send('b')]);
     expect(lists()).toEqual([
       expect.stringMatching(/^Mountain a .*Mountain b /),
-      'Everyone can watchBoardKilter Fullride · Blochaus',
+      'Everyone can watch2 sendsBoardKilter Fullride · Blochaus2 sends',
     ]);
     await tap(/^Mountain b/);
     expect([page(), look()]).toEqual(['Mountain b', null]);
@@ -267,12 +267,11 @@ describe('leaving several sends', () => {
   const PAGES = [send('a', SIDEWAYS), send('b', SIDEWAYS), send('f', SIDEWAYS)];
   const asks = () => screen.queryByRole('button', { name: 'cancel, after a question' }) !== null;
 
-  it('asks nothing after pages that were only looked at', async () => {
+  it('asks nothing on the first page, and asks once there is a yes to lose', async () => {
     await open(PAGES);
-    await tap('Next');
     expect(asks()).toBe(false);
     await tap('Next');
-    expect(asks()).toBe(false);
+    expect(asks()).toBe(true);
   });
 
   it.each(['trim', 'log'])('asks after a %s that was changed on an earlier page', async (what) => {
@@ -357,13 +356,13 @@ describe('a send that was filed for them', () => {
   it('is an attempt in the library when they say so, and out of this', async () => {
     await open([send('a'), send('b', FILED)]);
     await tap('It was an attempt');
-    expect(phone.markAs).toHaveBeenCalledExactlyOnceWith(archive, ['b'], 'try');
+    expect(phone.callAttempt).toHaveBeenCalledExactlyOnceWith(archive, 'b');
     await tap('Post');
     expect(ids()).toEqual(['a']);
   });
 
   it('stays, and says so, when that could not be written down', async () => {
-    phone.markAs.mockRejectedValueOnce(new Error('full'));
+    phone.callAttempt.mockRejectedValueOnce(new Error('full'));
     await open([send('a'), send('b', FILED)]);
     await tap('It was an attempt');
     expect([page(), problem()]).toEqual(['Mountain b', expect.any(String)]);

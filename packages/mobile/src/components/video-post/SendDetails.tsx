@@ -9,7 +9,6 @@ import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests'
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
 import { useClimbName } from '../attempts/use-climb-name';
-import { BottomActionBar } from '../BottomActionBar';
 import { Icon } from '../Icon';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ReadableColumn } from '../ReadableColumn';
@@ -17,9 +16,10 @@ import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { DetailRow } from './DetailRow';
-import { byBoard, byWatchers } from './group-details';
+import { byBoard, byWatchers, withPick, type BoardPicks } from './group-details';
 import { isOnASend, useLogLine } from './log-on-post';
 import { NewLogStatus, NewLogTries } from './NewLogForm';
+import { PostBar } from './PostBar';
 import { useClimbCaption } from './use-climb-caption';
 import { usePageTop } from './use-page-top';
 import type { PlaceToPost } from './use-place-to-post';
@@ -56,6 +56,11 @@ type SendDetailsProps = {
   isBusy: boolean;
   /** They chose something here that is not written down until Post. */
   onEdited?: (ids: readonly string[]) => void;
+  /** Which sends got their board with the same answer. Kept for as long as the page can come back. */
+  boardPicks?: BoardPicks;
+  onBoardPicks?: (picks: BoardPicks) => void;
+  /** Right under the bar: what they did just now, with the way back. */
+  above?: ReactNode;
   onPost: () => void;
 };
 
@@ -63,10 +68,23 @@ type SendDetailsProps = {
 const whoSees = (board: ClimbVideoBoard, boardName: string, t: TFunction<'video'>) =>
   board.seenBy === 'EVERYONE' ? null : (whatOthersSee(board, boardName, t) ?? t('place.unsure'));
 
+const NO_PICKS: BoardPicks = new Map();
+
 type Open = { kind: 'watchers' | 'board'; ids: readonly string[] };
 
 /** The last page before Post: what goes up, who can watch it, and the board that it names. */
-export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited, onPost }: SendDetailsProps) {
+export function SendDetails({
+  sends,
+  leading,
+  number,
+  isLinked,
+  isBusy,
+  onEdited,
+  boardPicks = NO_PICKS,
+  onBoardPicks,
+  above,
+  onPost,
+}: SendDetailsProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
   const paddingTop = usePageTop();
@@ -88,19 +106,23 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
 
   const placed = sends.flatMap(({ id, target, place }) => (place ? [{ id, name: target.climb.name, place }] : []));
   const watchers = byWatchers(placed);
-  const boards = byBoard(placed);
-  const names = (group: typeof placed, groups: number) =>
-    groups > 1 ? group.map(({ name }) => nameOf(name)).join(', ') : undefined;
+  const boards = byBoard(placed, boardPicks);
   const openSheet = useCallback(
     (kind: Open['kind'], group: readonly { id: string }[]) => open({ kind, ids: group.map(({ id }) => id) }),
     [open],
   );
   // One that is no send yet has its own words. What is only a video is counted as one.
   const areSends = placed.every(({ place }) => isOnASend(place.log.on, place.newLog?.form.status));
-  const title = areSends ? t('sendBatch.sends', { count: sends.length }) : t('bulk.videos', { count: sends.length });
+  const counted = (count: number) => (areSends ? t('sendBatch.sends', { count }) : t('bulk.videos', { count }));
+  /** What a row is about: how many when that is more than one, and which when there are more rows. */
+  const about = (group: typeof placed, groups: number) =>
+    [group.length > 1 && counted(group.length), groups > 1 && group.map(({ name }) => nameOf(name)).join(', ')]
+      .filter(Boolean)
+      .join(' · ');
   return (
     <View style={[styles.page, { paddingTop }]}>
-      <SheetTopBar title={title} leading={{ ...leading, disabled: isBusy }} />
+      <SheetTopBar title={counted(sends.length)} leading={{ ...leading, disabled: isBusy }} />
+      {above}
       <ScrollView contentContainerStyle={styles.content} alwaysBounceVertical={false}>
         <ReadableColumn style={styles.column} pointerEvents={isBusy ? 'none' : 'auto'}>
           <InsetGroupedList>
@@ -116,7 +138,7 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
                   key={`watchers-${group[0].id}`}
                   icon="visibility"
                   title={group[0].place.watchers}
-                  about={names(group, watchers.length)}
+                  about={about(group, watchers.length)}
                   onPress={group.some(({ place }) => place.picker) ? () => openSheet('watchers', group) : null}
                   testID="details-watchers"
                 />
@@ -129,7 +151,7 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
                     key={`board-${group[0].id}`}
                     icon="location"
                     title={t('place.board')}
-                    about={[names(group, boards.length), board && whoSees(board, boardName, t)]
+                    about={[about(group, boards.length), board && whoSees(board, boardName, t)]
                       .filter(Boolean)
                       .join('\n')}
                     value={isOpen ? t('place.choose') : videoPlace(board, boardName, t)}
@@ -149,17 +171,13 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
         </ReadableColumn>
       </ScrollView>
       {number > 0 ? (
-        <BottomActionBar
-          placement="screen"
-          actions={[
-            {
-              title: number > 1 ? t('yours.post', { number }) : t('post.post'),
-              onPress: onPost,
-              loading: isBusy,
-              disabled: placed.some(({ place }) => !place.isReady),
-              testID: 'details-post',
-            },
-          ]}
+        <PostBar
+          page="details"
+          title={number > 1 ? t('yours.post', { number }) : t('post.post')}
+          onPress={onPost}
+          isLoading={isBusy}
+          isDisabled={placed.some(({ place }) => !place.isReady)}
+          testID="details-post"
         />
       ) : null}
       {opened ? (
@@ -168,7 +186,10 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
             kind={opened.kind}
             sends={placed.filter(({ id }) => opened.ids.includes(id))}
             visible={visible}
-            onEdited={() => onEdited?.(opened.ids)}
+            onEdited={() => {
+              onBoardPicks?.(withPick(boardPicks, opened.ids));
+              onEdited?.(opened.ids);
+            }}
             onClose={close}
             onFullyDismissed={clearIfClosed}
           />

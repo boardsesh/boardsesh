@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
@@ -37,15 +37,15 @@ type PageProps = {
   problem: string | null;
   /** Why it needs a look. */
   reasons: readonly LookReason[];
-  /** Leaving throws away a trim, a crop or a log that they changed on any of the pages. */
+  /** Leaving throws away a yes, or a trim, a crop or a log that they changed on any of the pages. */
   hasChanges: boolean;
   /** `isChanged`: with a trim, a crop or a log that they chose on this page. */
   onApprove: (send: ApprovedSend, isChanged: boolean) => void;
   onTakeBack: (id: string) => void;
-  /** The bar leads back, to the list that they opened this from. */
-  hasBackButton: boolean;
-  /** Null on the first one. */
+  /** To the page before it, or the list that they opened this from. Null on the first one. */
   onBack: ((unfinished: UnfinishedSend | null, isChanged: boolean) => void) | null;
+  /** Right under the bar: what they did just now, with the way back. */
+  above?: ReactNode;
   onClose: () => void;
 };
 
@@ -57,7 +57,7 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const nameOf = useClimbName();
   const { opened, ...opening } = useOpenedSend(archive, clip, sameSendTarget);
   const [paused, setPaused] = useState<UnfinishedSend | null>(null);
-  const { title, onLeaveOut, onBack, hasBackButton, onClose, hasChanges } = page;
+  const { title, onLeaveOut, onBack, onClose, hasChanges } = page;
   // The page that opens after this one asks by itself.
   const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges || !!paused, onClose });
   if (opened) {
@@ -78,13 +78,12 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
     <OpeningClip
       bar={{
         title: title ?? nameOf(clip.climbName),
-        leading:
-          onBack && hasBackButton
-            ? { kind: 'back', onPress: () => onBack(paused, !!paused), disabled: page.isPosting }
-            : { kind: 'close', onPress: requestClose },
+        leading: onBack
+          ? { kind: 'back', onPress: () => onBack(paused, !!paused), disabled: page.isPosting }
+          : { kind: 'close', onPress: requestClose },
       }}
       about={title === null ? undefined : [nameOf(clip.climbName)]}
-      onHardwareBack={onBack ? () => onBack(paused, !!paused) : undefined}
+      status={page.above}
       opening={opening}
     >
       {onLeaveOut ? (
@@ -110,7 +109,7 @@ function OpenedPage({
   onApprove,
   onTakeBack,
   onPause,
-  hasBackButton,
+  above,
   onBack,
   onClose,
 }: PageProps & OpenedSend & { onPause: (edit: UnfinishedSend) => void }) {
@@ -144,6 +143,7 @@ function OpenedPage({
         videoKey={attempt.id}
         approvedEdit={approved?.edit}
         look={look}
+        above={above}
         isFiledForThem={isFiledForThem}
         needsCrop={needsALook(attempt).includes('crop')}
         menu={{ onLeaveOut, onAttempt: isFiledForThem ? onAttempt : null }}
@@ -160,7 +160,6 @@ function OpenedPage({
         onOther={() => onTakeBack(attempt.id)}
         onPauseEdit={pause}
         onCropped={source.saveCrop}
-        hasBackButton={hasBackButton}
         onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
         onClose={onClose}
       />

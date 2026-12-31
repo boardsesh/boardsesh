@@ -2,10 +2,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultEdit, type VideoEdit } from '@boardsesh/video-edit';
 import { announceQueued } from '../../lib/announce-queued';
+import { callAttempt } from '../../lib/attempts/import-pipeline/attempt-after-all';
 import { useArchive } from '../../lib/attempts/use-archive';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { needsALook } from '../../lib/video-post/needs-a-look';
-import { markAs } from '../video-player/use-mark-attempt';
 import { approvedPlace } from './approved-place';
 import type { VideoDraft } from './open-post-video';
 import { PostStep } from './PostStep';
@@ -44,7 +44,8 @@ export function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
   const [edit, setEdit] = useState<VideoEdit>(() => archive?.edit ?? defaultEdit(video.seconds * 1000));
   /** They had their look. Any change after that asks for another one. */
   const [isSeen, setSeen] = useState(false);
-  const [isEdited, setEdited] = useState(false);
+  /** They went on from the page once, so closing throws at least that away. */
+  const [hasGoneOn, setGoneOn] = useState(false);
   const [isDetails, setDetails] = useState(false);
   const [isMarkFailed, setMarkFailed] = useState(false);
   const library = useArchive();
@@ -57,7 +58,7 @@ export function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
     }
     setMarkFailed(false);
     try {
-      await markAs(library, [attempt.id], 'try');
+      await callAttempt(library, attempt.id);
     } catch {
       setMarkFailed(true);
       return;
@@ -100,12 +101,12 @@ export function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
         needsCrop={attempt ? needsALook(attempt).includes('crop') : video.width > video.height}
         savedTrim={archive?.savedTrim}
         menu={{ onLeaveOut: null, onAttempt: isFiledForThem ? () => void markAttempt() : null }}
-        hasOtherChanges={isEdited}
+        hasOtherChanges={hasGoneOn}
         isPosting={isPosted}
         problem={isMarkFailed ? t('attempts.changeFailed') : null}
-        onNext={(next, isChanged) => {
+        onNext={(next) => {
           setEdit(next);
-          setEdited((before) => before || isChanged);
+          setGoneOn(true);
           setSeen(true);
           setDetails(true);
         }}

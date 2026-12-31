@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
@@ -11,7 +11,10 @@ import { sendTarget } from './send-draft';
 import type { PlaceToPost } from './use-place-to-post';
 import type { SendsToPost } from './use-sends-to-post';
 
-type ApprovedSendsProps = {
+type ApprovedSendsProps = Pick<
+  ComponentProps<typeof SendDetails>,
+  'boardPicks' | 'onBoardPicks' | 'above' | 'onPost'
+> & {
   archive: Archive;
   sends: Pick<
     SendsToPost,
@@ -22,12 +25,11 @@ type ApprovedSendsProps = {
   pageIds: ReadonlySet<string>;
   /** Still theirs to post, and waiting for a yes on their pages. */
   unanswered: readonly string[];
-  /** Leaving throws away something that they changed. A yes alone is no change. */
+  /** Leaving throws away a yes of theirs, or something that they changed. */
   hasChanges: boolean;
   /** To the page of one that is still here. */
   onOpenPage: (id: string) => void;
   onEdited: (ids: readonly string[]) => void;
-  onPost: () => void;
   /** To the last of the pages before this one, or null when there was none. */
   onBack: (() => void) | null;
   onClose: () => void;
@@ -43,9 +45,9 @@ export function ApprovedSends({
   hasChanges,
   onOpenPage,
   onEdited,
-  onPost,
   onBack,
   onClose,
+  ...details
 }: ApprovedSendsProps) {
   const { t } = useTranslation('video');
   const { isAsking, chosenFor, isReady, readyCount, problemOf, approve, takeBack } = sends;
@@ -58,7 +60,7 @@ export function ApprovedSends({
   );
 
   const ready = clips.flatMap((clip) => (isReady(clip.id) ? (chosenFor(clip.id) ?? []) : []));
-  const details = clips.flatMap((clip): SendDetail[] => {
+  const rows = clips.flatMap((clip): SendDetail[] => {
     const { id } = clip;
     const problem = problemOf(id);
     const send = chosenFor(id);
@@ -92,13 +94,13 @@ export function ApprovedSends({
         />
       ))}
       <SendDetails
-        sends={details}
+        sends={rows}
         leading={onBack ? { kind: 'back', onPress: onBack } : { kind: 'close', onPress: close }}
         number={readyCount + unanswered.length}
         isLinked={ready.some(({ attempt }) => attempt.link !== undefined)}
         isBusy={isAsking}
         onEdited={onEdited}
-        onPost={onPost}
+        {...details}
       />
     </>
   );

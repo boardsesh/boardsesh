@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { spacing } from '../../theme/tokens';
-import { storyColors as colors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { TextAction } from '../TextAction';
+import { spacing } from '../theme/tokens';
+import { storyColors as colors } from './story-player/story-palette';
+import { Text } from './Text';
+import { TextAction } from './TextAction';
 
 type Props = {
   /** What was done. */

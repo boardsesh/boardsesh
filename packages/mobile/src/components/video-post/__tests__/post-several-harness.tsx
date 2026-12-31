@@ -54,7 +54,11 @@ const { phone } = vi.hoisted(() => ({
     /** A log that is still being saved has no name yet. */
     nameless: [] as string[],
     saveCrop: vi.fn(),
-    markAs: vi.fn<(archive: unknown, ids: readonly string[], outcome: string) => Promise<void>>(),
+    /** Its answer is the way back. */
+    callAttempt: vi.fn<(archive: unknown, id: string) => Promise<() => Promise<boolean>>>(),
+    /** What the bar of the page that shows leads to, and whether that page has their yes. */
+    leading: 'close' as 'close' | 'back',
+    approved: false,
     /** Everything that a yes handed over, in one call. */
     add: vi.fn<(jobs: HandedOver[]) => void>(),
     choose: vi.fn<(question: ChooseOptions<PostChoice>) => Promise<PostChoice>>(),
@@ -77,6 +81,7 @@ vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
 vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../use-press-guard', async (original) => (await import('./fake-native')).controls.pressGuard(original));
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
@@ -85,6 +90,7 @@ vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).co
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
+vi.mock('../../TextAction', async () => (await import('./fake-native')).controls.TextAction);
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 vi.mock('../../attempts/AttemptStill', () => ({
   AttemptStill: ({ attempt }: { attempt: Attempt }) => <i data-testid={`still ${attempt.id}`} />,
@@ -149,7 +155,7 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
 }));
 vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
-vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: phone.markAs }));
+vi.mock('../../../lib/attempts/import-pipeline/attempt-after-all', () => ({ callAttempt: phone.callAttempt }));
 vi.mock('../send-jobs', () => ({
   sendJobs: ({ sends, generation, askLogs, waitForWifi }: Parameters<typeof sendJobs>[0]): HandedOver[] =>
     sends.map((send) => ({ send: send as ApprovedSend, generation, askLogs, waitForWifi })),
@@ -218,8 +224,10 @@ vi.mock('../PostStep', () => ({
     );
     const { startMs, endMs } = edit.trim;
     const isChanged = edit !== opened || place.log.isChanged;
+    Object.assign(phone, { leading: on.onBack ? 'back' : 'close', approved: !!approvedEdit });
     return (
       <section>
+        {on.above}
         <h1>{place.target.climb.name}</h1>
         {title ? <h2>{title}</h2> : null}
         <p data-testid="trim">{`${startMs}-${endMs}`}</p>
@@ -412,7 +420,7 @@ beforeEach(() => {
   phone.confirm.mockResolvedValue(true);
   phone.choose.mockResolvedValue('now');
   phone.mayFetch.mockResolvedValue(true);
-  phone.markAs.mockResolvedValue();
+  phone.callAttempt.mockResolvedValue(async () => true);
 });
 afterEach(cleanup);
 

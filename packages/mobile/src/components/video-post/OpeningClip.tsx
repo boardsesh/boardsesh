@@ -18,23 +18,17 @@ type OpeningClipProps = {
   bar: Bar & { leading: NonNullable<Bar['leading']> };
   about?: Parameters<typeof PostPage>[0]['about'];
   opening: Omit<ReturnType<typeof useOpenedSend>, 'opened'>;
-  /** Android's Back, where that goes another way than the bar. */
-  onHardwareBack?: () => void;
+  /** Under the bar, in sight. */
+  status?: ReactNode;
   /** What else can be done about it, as rows. */
   children?: ReactNode;
 };
 
 /** While a private video comes out of the climber's photos, or when it doesn't. */
-export function OpeningClip({
-  bar,
-  about,
-  opening: { cloud, problem, tryAgain },
-  onHardwareBack,
-  children,
-}: OpeningClipProps) {
+export function OpeningClip({ bar, about, opening: { cloud, problem, tryAgain }, status, children }: OpeningClipProps) {
   const { t } = useTranslation('video');
   const isFocused = useIsFocused();
-  const leave = useEffectEvent(() => (onHardwareBack ?? bar.leading.onPress)());
+  const leave = useEffectEvent(() => bar.leading.onPress());
   useEffect(() => {
     if (!isFocused) {
       return;
@@ -47,7 +41,7 @@ export function OpeningClip({
     return () => back.remove();
   }, [isFocused]);
   return (
-    <PostPage bar={bar} about={about}>
+    <PostPage bar={bar} about={about} status={status}>
       <View style={styles.opening}>
         {cloud ? <FromCloud {...cloud} color={storyColors.label} /> : null}
         {!cloud && !problem ? <ActivityIndicator color={storyColors.label} /> : null}

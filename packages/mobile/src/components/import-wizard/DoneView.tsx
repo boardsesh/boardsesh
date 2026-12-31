@@ -10,13 +10,13 @@ import { ArtRow } from '../ArtRow';
 import { BottomActionBar } from '../BottomActionBar';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
+import { InlineUndo } from '../InlineUndo';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { DoneMenu } from './DoneMenu';
 import { DoneTile, TILE_GAP, type DoneTileProps } from './DoneTile';
-import { InlineUndo } from './InlineUndo';
 import type { LastAnswerLine } from './use-last-answer';
 
 const GUTTER = spacing[4];

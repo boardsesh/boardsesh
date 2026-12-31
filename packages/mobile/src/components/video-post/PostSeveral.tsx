@@ -2,17 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { withCropFor } from '@boardsesh/video-edit';
 import type { Attempt } from '../../lib/attempts/types';
+import { callAttempt } from '../../lib/attempts/import-pipeline/attempt-after-all';
 import { useArchive } from '../../lib/attempts/use-archive';
 import { announceQueued } from '../../lib/announce-queued';
 import { eligibleSend } from '../../lib/video-post/eligible-send';
 import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
 import type { ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSavedClips } from '../attempts/use-saved-clips';
-import { markAs } from '../video-player/use-mark-attempt';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { ApprovedSends } from './ApprovedSends';
+import type { BoardPicks } from './group-details';
+import { LastAttempt } from './LastAttempt';
 import { dropVideoDraft, type SeveralDraft } from './open-post-video';
 import { PostPage } from './PostPage';
 import { PostSendPage, type UnfinishedSend } from './PostSendPage';
@@ -62,6 +64,9 @@ function Waiting({ several, onClose }: Pick<PostSeveralProps, 'several' | 'onClo
 /** Each asks the server and the phone a few things, and a library can have a lot of ticks. */
 const CHECKS_AT_ONCE = 4;
 
+/** What "It was an attempt" did on the page before. Without `undo` it couldn't be taken back. */
+type LastAnswer = { id: string; undo: (() => Promise<boolean>) | null };
+
 type SendsProps = {
   several: SeveralDraft['several'];
   clips: readonly Attempt[];
@@ -92,6 +97,10 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     'ids' in several ? several.firstChoices : undefined,
   );
   const [isMarkFailed, setMarkFailed] = useState(false);
+  const [last, setLast] = useState<LastAnswer | null>(null);
+  /** A send again after all. Its page opens once the library says so. */
+  const [returning, setReturning] = useState<string | null>(null);
+  const [boardPicks, setBoardPicks] = useState<BoardPicks>(new Map());
 
   // Keep a climb in its first position even if its replacement is last in the draft.
   const visible = sendsByClimb(videos, (id) => sends.chosenFor(id) !== null);
@@ -125,7 +134,11 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
 
   const isChecking = checking.length > 0;
   // Keep their current edit mounted if an earlier take starts needing a look.
-  if (!isChecking && !isList && page && page.id !== at) {
+  if (returning !== null && videos.some(({ id }) => id === returning)) {
+    setReturning(null);
+    setAt(returning);
+    setList(false);
+  } else if (!isChecking && !isList && page && page.id !== at) {
     setAt(page.id);
   }
   const onChecked = useCallback(
@@ -149,6 +162,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     setAt(id);
     setList(false);
     setMarkFailed(false);
+    setLast(null);
   }, []);
   const openFromList = useCallback(
     (id: string) => {
@@ -188,9 +202,10 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     if (slots.length > 1 || alternatives.length > 0) {
       // Stay on this climb while it has another take, regardless of library order.
       const replacement = sendsByClimb(alternatives).get(sendSlot(clip));
-      const goesTo = replacement ?? (isFromList ? undefined : (next ?? back));
+      const goesTo = replacement ?? (isFromList ? undefined : goesOnTo);
       setAt(goesTo?.id ?? null);
       setMarkFailed(false);
+      setLast(null);
       if (!goesTo) {
         setList(true);
       }
@@ -204,8 +219,9 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
       return;
     }
     setMarkFailed(false);
+    let undo: LastAnswer['undo'];
     try {
-      await markAs(archive, [clip.id], 'try');
+      undo = await callAttempt(archive, clip.id);
     } catch {
       setMarkFailed(true);
       return;
@@ -213,6 +229,23 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     if (archive.current()) {
       announceQueued(t('bulk.attempt'));
       leaveOut(clip);
+      setLast({ id: clip.id, undo });
+    }
+  };
+  const undoAttempt = async ({ id, undo }: LastAnswer) => {
+    if (isAsking || !undo) {
+      return;
+    }
+    setLast(null);
+    const isSendAgain = await undo().catch(() => false);
+    if (!archive.current()) {
+      return;
+    }
+    if (isSendAgain) {
+      setLeftOut((before) => new Set([...before].filter((other) => other !== id)));
+      setReturning(id);
+    } else {
+      setLast({ id, undo: null });
     }
   };
 
@@ -222,7 +255,9 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     setFromList(false);
     goTo(id);
   };
-  const hasChanges = videos.some(({ id }) => edited.has(id));
+  /** Leaving throws away something they said or changed. */
+  const hasChanges = videos.some(({ id }) => edited.has(id)) || approved.some(({ isAutomatic }) => !isAutomatic);
+  const above = last && <LastAttempt hasFailed={last.undo === null} onUndo={() => void undoAttempt(last)} />;
   /** Without a yes and without a word about why. They went back from its page after they changed something there. */
   const unanswered = slots.flatMap((slot) => {
     const clip = videoOf(slot);
@@ -245,6 +280,9 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           hasChanges={hasChanges}
           onOpenPage={openFromList}
           onEdited={(ids) => setEdited((before) => new Set([...before, ...ids]))}
+          boardPicks={boardPicks}
+          onBoardPicks={setBoardPicks}
+          above={above}
           onBack={lastStep ? () => backToStep(lastStep.id) : null}
           onPost={() => (unanswered.length > 0 ? openFromList(unanswered[0]) : post())}
           onClose={onClose}
@@ -291,7 +329,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}
-        hasBackButton={isFromList}
+        above={above}
         onBack={back || isFromList ? goBack : null}
         onClose={onClose}
       />

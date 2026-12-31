@@ -12,10 +12,21 @@ import { severalBar } from './several-bar';
 
 // The look at a video before it is posted. A spray wall photo stands in for the footage.
 
-function CropFailed(controls: StoryRenderControls) {
+type WrongProps = StoryRenderControls & { is: 'crop' | 'trim' };
+function Wrong({ is, ...controls }: WrongProps) {
   const { t } = useTranslation('video');
-  return <PostScene {...controls} problem={t('post.notCropped')} />;
+  return <PostScene {...controls} problem={is === 'crop' ? t('post.notCropped') : t('post.outsideTrim')} />;
 }
+const wrong = (name: string, is: WrongProps['is']): ComponentStory => ({
+  name,
+  layout: 'fullscreen',
+  readiness: 'explicit',
+  render: (controls) => (
+    <AlwaysDark>
+      <Wrong {...controls} is={is} />
+    </AlwaysDark>
+  ),
+});
 
 const post = (name: string, props: PostSceneProps = {}, isNarrow = false): ComponentStory => ({
   name,
@@ -58,6 +69,12 @@ const stories: StoryModule = {
     one: post('One send'),
     filed: post('Filed for them: is this your send?', { index: 1, look: ['finish'] }),
     answered: post('They said themselves that it is a send', { index: 2 }),
+    afterAttempt: post('The one before it was an attempt', {
+      index: 2,
+      total: 3,
+      look: ['finish'],
+      isAfterAttempt: true,
+    }),
     needsCrop: post('It has to be cropped', { index: 1, look: ['crop'], clip: { width: 1536, height: 2048 } }),
     sideways: post('Filmed sideways', { index: 1, look: ['crop'], clip: { width: 1920, height: 1080 } }),
     cropping: post('Filmed sideways, in Crop', {
@@ -95,16 +112,8 @@ const stories: StoryModule = {
       look: ['finish', 'crop', 'long', 'unsure'],
       clipMs: 90_000,
     }),
-    notCropped: {
-      name: 'The crop didn’t work',
-      layout: 'fullscreen',
-      readiness: 'explicit',
-      render: (controls) => (
-        <AlwaysDark>
-          <CropFailed {...controls} />
-        </AlwaysDark>
-      ),
-    },
+    notCropped: wrong('The crop didn’t work', 'crop'),
+    outsideTrim: wrong('More of the video than they kept', 'trim'),
     narrow: post('At 375 points', { index: 1, look: ['finish', 'crop'] }, true),
   },
 };

@@ -64,11 +64,9 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   'src/components/import-wizard/DoneView.tsx',
   // Checking a video before it is posted: one look and one button, video after
   // video, so it stays under the thumb like in Reels (owner decision, the
-  // "barest" layout). Close stays in the top bar.
-  'src/components/video-post/PostSendView.tsx',
-  // The page after it, about all of them: Post is where the button of each look
-  // was. Back stays in the top bar (same owner decision).
-  'src/components/video-post/SendDetails.tsx',
+  // "barest" layout). Post on the page after it is in the same spot. Close and
+  // Back stay in the top bar.
+  'src/components/video-post/PostBar.tsx',
   // Lining up two videos: a climber lines up one move after the other with a
   // thumb on the filmstrips right above, so the button stays there too. Close
   // and Done stay in the top bar (owner-approved redesign).

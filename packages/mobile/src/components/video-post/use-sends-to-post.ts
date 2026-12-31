@@ -256,7 +256,6 @@ export function useSendsToPost(
     isLogGone: (id: string) => chosen.get(id)?.log.uuid != null && logs.get(id)?.needsReview === true,
     readyCount: ready.length,
     problemOf,
-    whoOf: (id: string) => logs.get(id)?.who ?? null,
     approve,
     takeBack,
     post: useCallback(() => setWantsPost(true), []),

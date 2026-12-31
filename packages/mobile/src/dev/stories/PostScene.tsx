@@ -13,6 +13,7 @@ import {
 } from '@boardsesh/video-edit';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CropView } from '../../components/video-post/CropView';
+import { LastAttempt } from '../../components/video-post/LastAttempt';
 import { PostSendView } from '../../components/video-post/PostSendView';
 import { useLookWords } from '../../components/video-post/use-look-words';
 import { useVideoEdit } from '../../components/video-post/use-video-edit';
@@ -45,6 +46,8 @@ export type PostSceneProps = {
   isStripMarked?: boolean;
   problem?: string | null;
   canGoOn?: boolean;
+  /** The one before it was an attempt after all. */
+  isAfterAttempt?: boolean;
 };
 
 /** A look at a made-up video. Trim, sound and crop work here the way they do on the real screen. */
@@ -61,6 +64,7 @@ export function PostScene({
   isStripMarked = false,
   problem = null,
   canGoOn = true,
+  isAfterAttempt = false,
   onReady,
   onError,
 }: PostSceneProps & StoryRenderControls) {
@@ -131,7 +135,8 @@ export function PostScene({
       }}
       isFiledForThem={isFiledForThem}
       isAnswered={false}
-      leading={{ kind: 'close', onPress: noop }}
+      leading={{ kind: index !== undefined && index > 1 ? 'back' : 'close', onPress: noop }}
+      above={isAfterAttempt ? <LastAttempt hasFailed={false} onUndo={noop} /> : null}
       isBusy={false}
       canGoOn={canGoOn}
       onNext={() => (needsCrop ? setCropping(true) : undefined)}
