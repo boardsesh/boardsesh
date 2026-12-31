@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CheckVideo } from '../../lib/attempts/check-questions/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { ClimbOfRecordings } from '../attempts/ClimbOfRecordings';
@@ -18,6 +19,7 @@ type Props = {
 /** The climb picker, or the video on its way into parts. Both are the ones of the rest of the app. */
 export function CheckDetour({ archive, check, detour, videos, focused }: Props) {
   const { t } = useTranslation('video');
+  const { top } = useSafeAreaInsets();
   const { context, leaveDetour } = check;
   const { clipId, card } = detour;
   const found = useMemo(
@@ -52,22 +54,25 @@ export function CheckDetour({ archive, check, detour, videos, focused }: Props) 
   }
   const [{ id, reading, previousClimb, turns }] = found;
   if (detour.is === 'climbs') {
+    // The picker's bar has no room of its own for the status bar; the split page has.
     return (
-      <ClimbOfRecordings
-        title={t('check.whichClimb.question', { count: found.length })}
-        archive={archive}
-        chosen={found.map((video) => video.reading)}
-        match={context.matches.get(id)}
-        logs={context.logs}
-        recent={context.recent}
-        previous={previousClimb}
-        isMatching={false}
-        isFocused={focused}
-        isBusy={false}
-        notice={null}
-        onLeave={leaveDetour}
-        onChoose={check.pickClimb}
-      />
+      <View style={[styles.fill, { paddingTop: top }]}>
+        <ClimbOfRecordings
+          title={t('check.whichClimb.question', { count: found.length })}
+          archive={archive}
+          chosen={found.map((video) => video.reading)}
+          match={context.matches.get(id)}
+          logs={context.logs}
+          recent={context.recent}
+          previous={previousClimb}
+          isMatching={false}
+          isFocused={focused}
+          isBusy={false}
+          notice={null}
+          onLeave={leaveDetour}
+          onChoose={check.pickClimb}
+        />
+      </View>
     );
   }
   return (
@@ -85,3 +90,5 @@ export function CheckDetour({ archive, check, detour, videos, focused }: Props) 
     />
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
