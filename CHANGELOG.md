@@ -8,8 +8,20 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- On Android, you can switch apps while your videos copy when Boardsesh says you can leave. ([#9597](https://github.com/boardsesh/boardsesh/pull/9597))
+- Watch climb videos on boardsesh.com, no account needed ([#9454](https://github.com/boardsesh/boardsesh/pull/9454))
+  A shared video link plays in any browser
 - See what is new on your board, right on Home ([#9658](https://github.com/boardsesh/boardsesh/pull/9658))
 - Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow ([#9651](https://github.com/boardsesh/boardsesh/pull/9651))
+
+### Improved
+
+- Clearer Home wording in Spanish, French and Chinese ([#9659](https://github.com/boardsesh/boardsesh/pull/9659))
+
+### Fixed
+
+- Compare Stōkt’s free wall scans with monthly and yearly subscriptions. ([#9135](https://github.com/boardsesh/boardsesh/pull/9135))
+  See updated store ratings and the Woods app version in the guides.
 
 ## 2026-12-30
 
