@@ -8,6 +8,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: ()
 import { buildBoardClimbTarget, type BoardRouteTarget } from '../board-route-target';
 import { parseBoardLinkPath } from '../board-deep-link';
 import { createClimbHandoffIntent } from '../climb-handoff-intent';
+import { legacyClimbStack } from './legacy-climb-stack';
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'internal-tick-intent' }));
 
@@ -72,7 +73,12 @@ const connectivity = vi.hoisted(() => {
   };
 });
 
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+const navigation = vi.hoisted(() => ({ getState: vi.fn(() => ({ index: 1 })), focused: true }));
+vi.mock('expo-router', () => ({
+  useRouter: () => router,
+  useNavigation: () => navigation,
+  useIsFocused: () => navigation.focused,
+}));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => routeQueryClient,
   onlineManager: {
@@ -254,6 +260,8 @@ beforeEach(() => {
   router.back.mockReset();
   openClimbInPlayDrawer.mockReset();
   router.canGoBack.mockReturnValue(true);
+  navigation.getState.mockReset();
+  navigation.focused = true;
   resolveBoardForSession.mockResolvedValue(RESOLVED_BOARD);
   fetchAllMyOwnedBoards.mockResolvedValue({ viewerId: 'viewer-1', boards: [] });
   fetchBoardByUuid.mockResolvedValue(null);
@@ -667,31 +675,25 @@ describe('useBoardRouteTarget', () => {
     expect(replaceOrder).toBeLessThan(openOrder);
   });
 
-  // The in-app pop leaves FIRST, for the same reason the replace does: opening
-  // navigates to `/play`, and `back()` acts on whatever is on top. Asserted
-  // against a modelled stack rather than call order, because call order is
-  // exactly what the old, broken version got right — it opened the drawer and
-  // then popped it straight back off, stranding the redirector on its spinner.
-  it('pops the redirector without dismissing the drawer it just opened', async () => {
+  it.each(['index', '[climbUuid]'] as const)('reopens the same link with %s at the Climbs root', (root) => {
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
-    const stack = ['/(tabs)/climbs/[climbUuid]'];
-    openClimbInPlayDrawer.mockImplementation(() => {
-      stack.push('/play');
-    });
-    router.back.mockImplementation(() => {
-      stack.pop();
-    });
-
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-        mode: 'in-app',
-      }),
-    );
-
-    await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
-    expect(router.back).toHaveBeenCalled();
-    expect(stack).toEqual(['/play']);
+    const stack = legacyClimbStack(root);
+    navigation.getState.mockImplementation(stack.getState);
+    router.back.mockImplementation(stack.back);
+    router.replace.mockImplementation(stack.replace);
+    const visit = () => createElement(Harness, { key: stack.visit(), target: KILTER_CLIMB, mode: 'in-app' });
+    const { rerender } = render(visit());
+    rerender(visit());
+    expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(2);
+    expect(router.back).toHaveBeenCalledTimes(2);
+    expect(router.back).toHaveBeenCalledBefore(openClimbInPlayDrawer);
+    expect(stack.getState().routes.map((route) => route.name)).toEqual(['index']);
+    if (root === '[climbUuid]') {
+      expect(router.replace).toHaveBeenCalledWith('/(tabs)/climbs');
+      expect(router.replace).toHaveBeenCalledBefore(router.back);
+    } else {
+      expect(router.replace).not.toHaveBeenCalled();
+    }
   });
 
   // A second URL through the same mounted screen is what the web build does when
@@ -748,18 +750,16 @@ describe('useBoardRouteTarget', () => {
     expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
   });
 
-  // The in-app `ref` push carries a config the app already had; adopting it would
-  // switch (or mint) a board just because the user tapped someone else's tick.
-  it('leaves the active board alone and pops back for an in-app target', async () => {
+  it('waits for the in-app route to regain focus before leaving and never adopts the linked board', async () => {
+    navigation.focused = false;
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
-
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-        mode: 'in-app',
-      }),
-    );
-
+    const visit = () => createElement(Harness, { target: KILTER_CLIMB, mode: 'in-app' });
+    const { rerender } = render(visit());
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
+    navigation.focused = true;
+    rerender(visit());
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
     expect(resolveBoardForSession).not.toHaveBeenCalled();
     expect(setActiveBoard).not.toHaveBeenCalled();
@@ -1254,20 +1254,12 @@ describe('useBoardRouteTarget', () => {
     });
   });
 
-  // The legacy `climbs/[climbUuid]` redirector is in-app AND cold-openable — the
-  // expo-web rollout 307s the whole cohort's numeric climb URLs at it. With
-  // nothing behind it, opening first then "leaving" replaces `/play` itself and
-  // the drawer never appears. Ordering follows the stack, not the mode.
+  // A cold numeric link has no history. Replacing after opening would remove /play.
   it('replaces before opening for an in-app target with nothing to pop back to', async () => {
     router.canGoBack.mockReturnValue(false);
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-        mode: 'in-app',
-      }),
-    );
+    render(createElement(Harness, { target: KILTER_CLIMB, mode: 'in-app' }));
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
     const [replaceOrder] = router.replace.mock.invocationCallOrder;

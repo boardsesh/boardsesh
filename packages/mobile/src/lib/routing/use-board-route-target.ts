@@ -20,7 +20,7 @@ import { useIsBoardConfigVisible, useIsBoardTypeVisible } from '../../hooks/use-
 // affordance, so without that the first tap would be a permanent dead end.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
@@ -650,6 +650,8 @@ export function useBoardRouteTarget(
   const isDeepLink = mode === 'deep-link';
   const wantsClimb = target?.kind === 'climb' || target?.kind === 'slug-climb';
   const router = useRouter();
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const { openPlayDrawer } = useDrawerHost();
   const { isAuthenticated, isLoading: authIsLoading } = useAuth();
   // Only reachable on web: the native gate never serves these routes signed-out,
@@ -768,7 +770,8 @@ export function useBoardRouteTarget(
   // so a cold-start climb link does not open a usable player the gate may then
   // reload out from under (#6006). This screen's own spinner covers the wait.
   useEffect(() => {
-    if (!launchHoldReleased) {
+    // A delayed legacy lookup must not replace a different tab or pop a modal.
+    if (!launchHoldReleased || (!isDeepLink && !isFocused)) {
       return;
     }
     if (!target || !targetKey || handedOffRef.current === targetKey) {
@@ -790,21 +793,18 @@ export function useBoardRouteTarget(
       return;
     }
 
-    // How this screen gets out of the way decides the hand-off order below, and
-    // it's a question about the HISTORY STACK, not about the mode: `in-app` only
-    // pops because something pushed it. The legacy `climbs/[climbUuid]`
-    // redirector is `in-app` and gets cold-opened directly — the expo-web
-    // rollout 307s the whole cohort's numeric climb URLs straight at it — so it
-    // has nothing behind it and must replace like a deep link. Asked before the
-    // drawer opens, because opening navigates and would make `canGoBack` true.
-    const canPop = !isDeepLink && router.canGoBack();
-
+    // Back may belong to a parent tab. At index zero it leaves the redirector
+    // mounted in Climbs, so reopening the same link hits the consumed guard
+    // (#9093). Replace that root before returning to the parent. A pushed
+    // detail only needs the pop, and a cold open with no history only replaces.
+    const canGoBack = !isDeepLink && router.canGoBack();
     const leave = () => {
-      if (canPop) {
-        router.back();
-        return;
+      if (!canGoBack || navigation.getState()?.index === 0) {
+        router.replace(CLIMBS_TAB);
       }
-      router.replace(CLIMBS_TAB);
+      if (canGoBack) {
+        router.back();
+      }
     };
 
     // The config's board name is the board type: the URL's own for a tuple
@@ -829,7 +829,7 @@ export function useBoardRouteTarget(
       openClimbInPlayDrawer(
         { kind: 'climb', climb, boardConfig },
         { openPlayDrawer, router },
-        !canPop && !activate
+        !canGoBack && !activate
           ? { preview: true, sharedClimb: true, sharedBoard: board ?? undefined }
           : { preview: !activate },
       );
@@ -848,15 +848,13 @@ export function useBoardRouteTarget(
     // queue as the leave. A direct navigator dispatch for `/play` would run
     // ahead of the queued pop and be popped by it (#7069); the drawer host's
     // tests model exactly this hand-off.
-    //
-    // Leaving first is safe for the pop as well: `/play` is a root
-    // `transparentModal` (see `app/_layout.tsx`), not a child of the stack this
-    // screen sits in, so popping this screen cannot take the drawer with it.
     leave();
     openDrawer();
   }, [
     rolloutBlocked,
     isDeepLink,
+    isFocused,
+    navigation,
     pendingClimbAuth,
     anonymousClimb,
     authRequired,
