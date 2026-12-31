@@ -11,6 +11,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 
 const phone = vi.hoisted(() => ({
   network: { type: 'wifi', details: null } as { type: string; details: null },
+  fetchNetwork: vi.fn<() => Promise<object>>(),
   asked: [] as object[],
   /** What they say to the next questions, or will say. Without one, yes. */
   answers: [] as (boolean | Promise<boolean>)[],
@@ -20,7 +21,7 @@ vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/e
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('@react-native-community/netinfo', () => ({
   default: {
-    fetch: async () => phone.network,
+    fetch: phone.fetchNetwork,
     refresh: async () => phone.network,
     addEventListener: (hear: (network: object) => void) => {
       hear(phone.network);
@@ -53,6 +54,7 @@ const settled = () => act(async () => {});
 
 beforeEach(() => {
   Object.assign(phone, { network: { type: 'wifi', details: null }, asked: [], answers: [] });
+  phone.fetchNetwork.mockReset().mockImplementation(async () => phone.network);
   const { asked, openVideo } = fakeOpenings();
   const archive = { owner: 'me', current: () => true, uri: () => null, openVideo } as unknown as Archive;
   phoneLibrary = { archive, asked, openVideo };
@@ -154,6 +156,62 @@ describe('a video that is only in iCloud', () => {
     expect(page.now().watchable?.source).toBe('file:///photos/one.mp4');
     page.close();
     expect(asked[3].release).toHaveBeenCalled();
+  });
+
+  it('keeps a Wi-Fi request when the card closes in the same turn as the tap', async () => {
+    const page = await open();
+    await act(async () => phoneLibrary.asked[0].fails('cloud'));
+    act(() => {
+      page.notice().tryAgain?.();
+      page.close();
+    });
+    await settled();
+    expect(calls()).toEqual(['one false', 'one true']);
+  });
+
+  it('queues the tapped video when Wi-Fi is confirmed after advancing to another card', async () => {
+    const network = Promise.withResolvers<object>();
+    phone.fetchNetwork.mockReturnValueOnce(network.promise);
+    const page = await open();
+    await act(async () => phoneLibrary.asked[0].fails('cloud'));
+    await page.press('Get it now');
+    await page.show({ clip: linked('two') });
+    await act(async () => network.resolve(phone.network));
+    expect(calls()).toEqual(['one false', 'two false', 'one true']);
+    expect(phone.asked).toEqual([]);
+  });
+
+  it('never grants mobile data when the Wi-Fi answer arrives after a network change', async () => {
+    const network = Promise.withResolvers<object>();
+    phone.fetchNetwork.mockReturnValueOnce(network.promise);
+    const page = await open();
+    await act(async () => phoneLibrary.asked[0].fails('cloud'));
+    await page.press('Get it now');
+    page.close();
+    phone.network = { type: 'cellular', details: null };
+    await act(async () => network.resolve({ type: 'wifi', details: null }));
+    const { queue } = cloudDownloads(phoneLibrary.archive);
+    expect(queue.current().items.get('one')).toEqual({ state: 'waiting', hold: 'data' });
+    expect(calls()).toEqual(['one false']);
+    expect(phone.asked).toEqual([]);
+  });
+
+  it.each(['cellular', 'signed out'])('drops a late request after leaving the card (%s)', async (reason) => {
+    const network = Promise.withResolvers<object>();
+    phone.fetchNetwork.mockReturnValueOnce(network.promise);
+    const page = await open();
+    await act(async () => phoneLibrary.asked[0].fails('cloud'));
+    await page.press('Get it now');
+    page.close();
+    if (reason === 'signed out') {
+      vi.spyOn(phoneLibrary.archive, 'current').mockReturnValue(false);
+    } else {
+      phone.network = { type: 'cellular', details: null };
+    }
+    await act(async () => network.resolve(phone.network));
+    expect(cloudDownloads(phoneLibrary.archive).queue.current().items.size).toBe(0);
+    expect(calls()).toEqual(['one false']);
+    expect(phone.asked).toEqual([]);
   });
 
   it('goes before the others that wait in the queue', async () => {

@@ -39,12 +39,12 @@ export function useDataQuestion() {
 type Answer = 'no' | 'yes' | 'data';
 
 /** A video out of iCloud can be hundreds of megabytes, so on mobile data the climber decides. */
-export function useAskForData() {
+export function useAskForData(owner: 'page' | 'queue' = 'page') {
   const question = useDataQuestion();
   const ask = async (isWanted: () => boolean, count: number | null): Promise<Answer> => {
     const isCostly = await costsData();
-    // The phone can take a moment to say so, and by then they can be on another page.
-    if (!isWanted()) {
+    // A queued download can outlive its page. A question about mobile data always belongs to the page.
+    if (!isWanted() && (owner === 'page' || isCostly)) {
       return 'no';
     }
     if (!isCostly) {
@@ -95,7 +95,7 @@ export function useBatchFetchPermission(): (count: number) => MayFetch {
 
 /** Puts videos in the iCloud queue, after a question when that costs them. False when nothing was asked for. */
 export function useGetFromCloud(archive: Archive) {
-  const ask = useAskForData();
+  const ask = useAskForData('queue');
   return useCallback(
     async (ids: readonly string[], { isWanted = always, first = false } = {}) => {
       const answer = await ask(isWanted, ids.length);
