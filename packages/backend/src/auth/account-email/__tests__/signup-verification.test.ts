@@ -7,6 +7,7 @@ import type { AccountEmailNotice } from '@boardsesh/email';
 import { WEB_VERIFICATION_DELIVERY_PATH } from '@boardsesh/auth-protocol/account-email-client';
 import { db } from '../../../db/client';
 import { __resetNativeAuthStateForTests } from '../../../handlers/native-auth';
+import * as limits from '../../../utils/redis-rate-limiter';
 import { allowVerificationResend, limitAccountEmail } from '../delivery';
 import { address, fixture, password, post } from './account-email-fixtures';
 
@@ -73,7 +74,13 @@ describe('password verification for new signups only', () => {
       expect((await verify()).body).toEqual({ status: 'sent' });
     }
     expect((await post({ action: 'resend', email })).body).toEqual({ status: 'sent' });
-    expect((await post(change(email, address()))).body).toEqual({ status: 'invalid' });
+    const limiter = vi.spyOn(limits, 'checkRateLimitRedis');
+    try {
+      expect((await post(change(email, address()))).body).toEqual({ status: 'invalid' });
+      expect(limiter).not.toHaveBeenCalledWith(expect.any(String), 'account-email-change', 5, 900_000);
+    } finally {
+      limiter.mockRestore();
+    }
     expect(mail).toHaveBeenCalledTimes(4);
     expect((await verify()).body).toEqual({ status: 'sent' });
     expect((await verify()).code).toBe(429);

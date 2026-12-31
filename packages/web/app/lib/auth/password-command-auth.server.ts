@@ -41,7 +41,15 @@ function acceptsVerificationPolicy({ required, policy, signupRequiredFrom }: Aut
     return required && policy === 'address-v1';
   }
   const from = accountEmailSignupFrom();
-  return from === undefined || (from === signupRequiredFrom && (!required || policy === 'address-v1'));
+  if (from === undefined) {
+    return true;
+  }
+  // When the backend moves to full enforcement first, it no longer has a
+  // cutoff. Its address-bound verdict is sufficient, but an exemption is not.
+  if (required) {
+    return policy === 'address-v1' && (signupRequiredFrom === undefined || from === signupRequiredFrom);
+  }
+  return from === signupRequiredFrom;
 }
 
 /**

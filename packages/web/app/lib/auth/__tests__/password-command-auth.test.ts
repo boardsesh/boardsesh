@@ -134,6 +134,8 @@ describe('request-local backend password verdict', () => {
   });
   const cutoff = Date.parse('2026-12-31T07:00:00Z');
   it.each([
+    { required: true, policy: 'address-v1', verified: true, expected: 'allow' },
+    { required: true, policy: 'address-v1', verified: false, expected: 'prompt' },
     { signupRequiredFrom: undefined, required: false, policy: undefined, expected: 'reject' },
     { signupRequiredFrom: cutoff + 1, required: false, policy: undefined, expected: 'reject' },
     { signupRequiredFrom: cutoff, required: true, policy: undefined, expected: 'reject' },

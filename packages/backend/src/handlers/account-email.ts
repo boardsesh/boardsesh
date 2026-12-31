@@ -4,6 +4,7 @@ import {
   accountEmailOptional,
   accountEmailProofsEnabled,
   accountEmailRequired,
+  accountEmailRequiredFor,
   accountEmailSignupRequired,
 } from '@boardsesh/db/queries/account-email';
 import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
@@ -94,7 +95,9 @@ async function changeEmail(
   try {
     const password = await authenticateIdentityPassword(db, input.email, input.password);
     verdict = password ? 'accepted' : 'rejected';
-    if (!password || (actorId && password.userId !== actorId)) {
+    // Don't spend a replacement inbox's allowance for a correction that
+    // needs a signed-in owner. The issuer rechecks the locked account.
+    if (!password || (actorId ? password.userId !== actorId : !accountEmailRequiredFor(password.createdAt))) {
       return { status: 'invalid' };
     }
     await limitAccountEmail(input.newEmail, 'change');
