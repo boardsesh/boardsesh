@@ -2677,6 +2677,12 @@ export type ClimbVideo = {
   state: ClimbVideoState;
   /** Whether this viewer liked it. False signed out. */
   viewerLiked: Scalars['Boolean']['output'];
+  /**
+   * The size of the wall, when its climber gave that and no board. For everybody who may watch the
+   * video. Null with a board, also one that this viewer may not know about, and null when the
+   * viewer can't open the climb. The layout is the one of the climb.
+   */
+  wallSize?: Maybe<ClimbVideoWallSize>;
   width?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -2717,13 +2723,19 @@ export type ClimbVideoBoard = {
   /** Who else sees this name. For the climber: null on somebody else's video. */
   seenBy?: Maybe<ClimbVideoBoardViewers>;
   uuid: Scalars['ID']['output'];
+  /**
+   * Only from climbVideoBoards, to group the boards by it. Null on a video, for a Spraywall,
+   * and for a size that the catalogue doesn't have.
+   */
+  wallSize?: Maybe<ClimbVideoWallSize>;
 };
 
 /** What a climber can pick from for a video of one climb. */
 export type ClimbVideoBoardChoices = {
   __typename?: 'ClimbVideoBoardChoices';
   /**
-   * Boards that fit the climb: their own and those they follow, the last used first.
+   * Boards that fit the climb, also by their size: their own, those they follow, those they opened
+   * before and those of sessions they joined, the last used first. At most 50.
    * Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
    */
   boards: Array<ClimbVideoBoard>;
@@ -2732,6 +2744,13 @@ export type ClimbVideoBoardChoices = {
    * this climb in the past week, and null when that log has no board.
    */
   loggedOnUuid?: Maybe<Scalars['ID']['output']>;
+  /**
+   * Sizes of the climb's layout that the climb fits on, for a climber who names no board: those
+   * they log on most first, then those of their other boards, then the rest. It is no suggestion:
+   * never pick one for them. Null when there is nothing to choose, as on a Spraywall or a layout
+   * with one size.
+   */
+  wallSizes?: Maybe<Array<ClimbVideoWallSize>>;
 };
 
 /** Who gets to see the name of a board on a video. Everybody else sees no more than the type of board. */
@@ -2981,6 +3000,14 @@ export type ClimbVideoUpload = {
   uploadedParts: Array<Scalars['Int']['output']>;
   /** One link per part, in order. Empty once nothing is left to send. */
   urls: Array<Scalars['String']['output']>;
+};
+
+/** A size of wall that a layout comes in. */
+export type ClimbVideoWallSize = {
+  __typename?: 'ClimbVideoWallSize';
+  id: Scalars['Int']['output'];
+  /** Dimensions, and the kit or shape where the catalogue names one, such as 10×12 · Full Ride. The same in every language. */
+  label: Scalars['String']['output'];
 };
 
 /**
@@ -8906,7 +8933,11 @@ export type Mutation = {
    */
   setAnonymousOnForeignBoards: PrivacySettings;
   setClimbFromLedPositions: ClimbMatchResult;
-  /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
+  /**
+   * Say on which board your video was filmed, or on which size of wall. The one replaces the other,
+   * and with neither, or with a board that does not fit, it says nothing. CLIMB_VIDEO_SIZE for a
+   * size that the climb does not fit on, and an error for both at once.
+   */
   setClimbVideoBoard: ClimbVideo;
   /** Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log. */
   setClimbVideoLog: ClimbVideo;
@@ -10399,6 +10430,7 @@ export type MutationSetClimbFromLedPositionsArgs = {
 export type MutationSetClimbVideoBoardArgs = {
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
+  wallSizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -11920,6 +11952,12 @@ export type PostClimbVideoInput = {
   trimEndMs?: InputMaybe<Scalars['Int']['input']>;
   /** Null is the start of the clip. */
   trimStartMs?: InputMaybe<Scalars['Int']['input']>;
+  /**
+   * The size of the wall, from wallSizes of climbVideoBoards, for a climber who names no board.
+   * One that does not fit the climb is saved as none. An error together with boardUuid.
+   * Like the board it is no part of which video this is.
+   */
+  wallSizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type PrivacyAudience = 'followers' | 'only_me' | 'public';

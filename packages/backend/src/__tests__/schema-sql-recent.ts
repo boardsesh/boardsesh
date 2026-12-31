@@ -92,6 +92,7 @@ export const recentMigrationsSQL = `
   ${migration('0414_board_climb_trending')};
   DROP TABLE IF EXISTS gym_notice_reports, gym_notices;
   ${migration('0415_gym_notices')};
+  ${migration('0417_climb_video_wall_size')};
   -- Applying this again drops "users" but not "gyms", which costs "gyms" the key to its owner.
   -- NOT VALID: the gyms of an earlier file may still be there without one.
   ALTER TABLE gyms DROP CONSTRAINT IF EXISTS gyms_owner_id_fkey;

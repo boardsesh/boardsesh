@@ -18,6 +18,7 @@ import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
 import { linksOfVideos } from './links';
 import { logsOfVideos } from './logs';
+import { wallSizeOnVideo } from './wall-sizes';
 
 type Page = {
   limit: number;
@@ -116,6 +117,7 @@ export function describeVideo(
     largePosterUrl: covers?.posterUrl ?? null,
     board: onBoard?.board ?? null,
     namesLostBoard: onBoard?.namesLostBoard ?? false,
+    wallSize: wallSizeOnVideo(video, layoutId),
     likeCount: upvotes,
     viewerLiked,
     commentCount,

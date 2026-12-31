@@ -136,6 +136,7 @@ leave posted videos out.
 | `CLIMB_VIDEO_UNAVAILABLE` | Posting is off for this climber, or they cannot open this climb |
 | `CLIMB_VIDEO_RULES` | A new video, and the climber has not agreed to the [rules](#the-rules) that count now. The same request works once they have |
 | `CLIMB_VIDEO_LIMIT` | One of the [limits](#limits) |
+| `CLIMB_VIDEO_SIZE` | From `setClimbVideoBoard`: the climb doesn't fit on that size, or its layout doesn't come in it |
 | `CLIMB_VIDEO_LOG` | From `setClimbVideoLog`: this is no log of theirs on this climb. From `setContentAudience`: the log of this video isn't here |
 | `CLIMB_VIDEO_SLOT_TAKEN` | The climber already has a [video on this climb](#one-video-on-a-climb). The same request works once they delete that one |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
@@ -174,6 +175,10 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
   index `boardsesh_ticks_uuid_unique`. A video that starts from a log names that board or none: the app never fills
   in the session's or the active board there. It sends the log that is chosen on the Post
   screen as `tickUuid`, and none for a new log. A board the climber picked stays when they change the log.
+  The list has their own boards, those they follow, opened or pinned, and those of the last 50 sessions they joined.
+  An unlisted board is not in it for a session alone, because its link may never have been theirs. One of a size that
+  the climb doesn't fit on is left out (`board_climbs.compatible_size_ids`). Each board says its size (`wallSize`), so
+  the app can group them.
 - **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
   the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
 
@@ -198,6 +203,39 @@ A climber can lose access to a board that others still see on their video. Then 
 `namesLostBoard` is true. The app says so without the name, and "Don't show a board" in Change board takes it
 off. The app always sends that choice, also when it thinks there is no board. The admins' queue follows the same
 rules as any other viewer.
+
+### The size of the wall, without a board
+
+A climber who has no board saved, or doesn't know which one it was, can say how big the wall was
+(`hosted_beta_videos.size_id`). The climb already has the type, the layout and the angle, so the size is all that is
+missing. The app doesn't ask for it yet. The code is `packages/backend/src/graphql/resolvers/climb-videos/wall-sizes.ts`.
+
+- **A board or a size, never both.** The size of a hidden board would say something about that board. The check
+  `hosted_beta_videos_board_or_size_check` holds it for whoever writes the row, and a read says no size next to a board.
+- **Posting.** `wallSizeId` in the input of `postClimbVideo`. Like the board, one that doesn't fit is saved as none and
+  never refuses the video, and it is no part of which video this is. Together with `boardUuid` it is an error.
+- **Changing it.** `setClimbVideoBoard` with `wallSizeId` takes the board off, and with `boardUuid` takes the size off.
+  With neither both go: that is "Don't show a board", also from an app that knows no sizes. Here a size that doesn't
+  fit is `CLIMB_VIDEO_SIZE`, and the video stays as it was.
+- **What fits.** The sizes that the catalogue has for the layout of the climb, and of those the ones in
+  `compatible_size_ids`. A climb without those was never measured, and fits on all of them.
+- **What to pick from.** `wallSizes` of `climbVideoBoards`: first the sizes they have the most logs on, counted on the
+  boards in the list, then those of their other boards, the last used first, then the rest. It is there for a climber
+  without boards. It is null on a Spraywall, where the layout is the wall, and on a layout with one size. The app must
+  never pick one for them: only `loggedOnUuid` is a suggestion.
+- **Who sees it.** Everybody who may watch the video, as `wallSize`, because it names no gym and no wall. It is null for
+  a climber who can't open the climb of their own video any more, as the name of that climb is.
+- **What doesn't touch it.** A merge of two boards moves videos with a board, and those have no size. When the row of a
+  board goes, its videos end up with neither. The export of a climber's data has neither the board nor the size, and
+  the public snapshots and the partner API have no videos. The size goes with the video when that is deleted, also
+  with the account.
+
+**What `climbVideoBoards` costs.** The boards they opened come by `user_board_activity_user_idx` and
+`user_boards_uuid_idx`, those of sessions by `board_session_participants_user_idx`, `board_sessions_pkey` and
+`user_boards_pkey`. The logs per board are counted from `boardsesh_ticks_board_user_idx` alone, and only for a climber
+with boards of more than one size. On the replica (31 December 2026), for the climbers with the most rows: 220 pages and
+9 ms for 56 opened boards, 371 pages and 32 ms for sessions, 151 pages and 1 ms for 1,285 logs. All sessions instead of
+the last 50 took 1,091 pages, which is why there is a limit. A size on a video costs no query to read.
 
 ### The log a video is on
 
@@ -1891,11 +1929,13 @@ key. A deploy that starts by itself takes a changed secret along too, so don't l
 key may have leaked. For one video, delete it.
 
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
-the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
+the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far, and `wallSize` once an app asks for it). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
 `parentCommentUuid`, so below the version that has those it breaks for everybody. And the app sends
 `canShowVideoRules` with every comment on a log, so below the version that knows it those comments fail.
+Below the version with `size_id`, putting a board on a video that has a size fails on the check, because that
+backend doesn't take the size off. The same goes for the seconds in which an old instance finishes during a deploy.
 
 **Never roll the backend back below `e4f5d47e7271`** (#9298, 26 December 2026), whatever is wrong. Fix it forward.
 A video on a log has no audience of its own: its row is deleted when it goes on the log. The older backend looks

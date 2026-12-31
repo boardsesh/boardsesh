@@ -84,8 +84,10 @@ const post: requests.PostClimbVideoInput = {
 
 /**
  * The fields of an object type that a request leaves out, which the app's own types say are always there.
- * `linksElsewhere` isn't: only the lists have it. Nor is `largePosterUrl`, which only the crew feed asks for.
+ * `linksElsewhere` isn't: only the lists have it. Nor is `largePosterUrl`, which only the crew feed asks for,
+ * or the size of a wall, which nothing asks for yet.
  */
+const NOT_ALWAYS = ['linksElsewhere', 'largePosterUrl', 'wallSize', 'wallSizes'];
 function leftOut(document: DocumentNode) {
   const typeInfo = new TypeInfo(schema);
   const missing: string[] = [];
@@ -101,7 +103,7 @@ function leftOut(document: DocumentNode) {
         const asked = selections.map((field) => (field.kind === 'Field' ? field.name.value : ''));
         missing.push(
           ...Object.keys(type.getFields())
-            .filter((field) => !asked.includes(field) && !['linksElsewhere', 'largePosterUrl'].includes(field))
+            .filter((field) => !asked.includes(field) && !NOT_ALWAYS.includes(field))
             .map((field) => `${type.name}.${field}`),
         );
       },

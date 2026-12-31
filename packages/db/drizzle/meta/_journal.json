@@ -2920,6 +2920,13 @@
       "when": 1798631963939,
       "tag": "0416_user_board_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 417,
+      "version": "7",
+      "when": 1798688546086,
+      "tag": "0417_climb_video_wall_size",
+      "breakpoints": true
     }
   ]
 }

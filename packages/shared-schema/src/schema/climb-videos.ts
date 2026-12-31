@@ -69,6 +69,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     """
     boardUuid: ID
     """
+    The size of the wall, from wallSizes of climbVideoBoards, for a climber who names no board.
+    One that does not fit the climb is saved as none. An error together with boardUuid.
+    Like the board it is no part of which video this is.
+    """
+    wallSizeId: Int
+    """
     The log the video goes on. The phone may name one that it hasn't sent yet. One that is
     somebody else's or of another climb is swapped for the log that fits best, or for none.
     Like the board it is no part of which video this is, and setClimbVideoLog changes it.
@@ -104,6 +110,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     NOBODY
   }
 
+  "A size of wall that a layout comes in."
+  type ClimbVideoWallSize {
+    id: Int!
+    "Dimensions, and the kit or shape where the catalogue names one, such as 10×12 · Full Ride. The same in every language."
+    label: String!
+  }
+
   "The board in a video, for a viewer who may know."
   type ClimbVideoBoard {
     uuid: ID!
@@ -113,12 +126,18 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     gymName: String
     "Who else sees this name. For the climber: null on somebody else's video."
     seenBy: ClimbVideoBoardViewers
+    """
+    Only from climbVideoBoards, to group the boards by it. Null on a video, for a Spraywall,
+    and for a size that the catalogue doesn't have.
+    """
+    wallSize: ClimbVideoWallSize
   }
 
   "What a climber can pick from for a video of one climb."
   type ClimbVideoBoardChoices {
     """
-    Boards that fit the climb: their own and those they follow, the last used first.
+    Boards that fit the climb, also by their size: their own, those they follow, those they opened
+    before and those of sessions they joined, the last used first. At most 50.
     Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
     """
     boards: [ClimbVideoBoard!]!
@@ -127,6 +146,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     this climb in the past week, and null when that log has no board.
     """
     loggedOnUuid: ID
+    """
+    Sizes of the climb's layout that the climb fits on, for a climber who names no board: those
+    they log on most first, then those of their other boards, then the rest. It is no suggestion:
+    never pick one for them. Null when there is nothing to choose, as on a Spraywall or a layout
+    with one size.
+    """
+    wallSizes: [ClimbVideoWallSize!]
   }
 
   "A beta video on a climb. Only its own climber ever sees one that is not READY."
@@ -164,6 +190,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     may still see that name. board is null then. setClimbVideoBoard takes it off.
     """
     namesLostBoard: Boolean!
+    """
+    The size of the wall, when its climber gave that and no board. For everybody who may watch the
+    video. Null with a board, also one that this viewer may not know about, and null when the
+    viewer can't open the climb. The layout is the one of the climb.
+    """
+    wallSize: ClimbVideoWallSize
     """
     The log it is on, when this viewer may read that log. Null without one, and for others
     when its climber goes unnamed on that wall. The log and its videos share one thread.
@@ -369,8 +401,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     acceptClimbVideoRules(version: Int!): Boolean!
     "Delete your video for good. Also true when there is nothing to delete."
     deleteClimbVideo(id: ID!): Boolean!
-    "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
-    setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+    """
+    Say on which board your video was filmed, or on which size of wall. The one replaces the other,
+    and with neither, or with a board that does not fit, it says nothing. CLIMB_VIDEO_SIZE for a
+    size that the climb does not fit on, and an error for both at once.
+    """
+    setClimbVideoBoard(id: ID!, boardUuid: ID, wallSizeId: Int): ClimbVideo!
     "Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log."
     setClimbVideoLog(id: ID!, tickUuid: ID!): ClimbVideo!
     """

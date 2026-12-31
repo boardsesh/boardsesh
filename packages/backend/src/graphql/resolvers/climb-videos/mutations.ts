@@ -21,6 +21,7 @@ import {
   type PostedOn,
 } from './input';
 import { listVideos } from './list';
+import { findFittingSize } from './wall-sizes';
 
 const MAX_VIDEOS = 200;
 const MAX_STARTED_A_DAY = 20;
@@ -58,7 +59,7 @@ async function requireRoom(database: Pick<typeof db, 'select'>, userId: string, 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
 async function reserveVideo(
   clip: PostedClip,
-  { boardUuid, tickUuid: namedLog }: PostedOn,
+  { boardUuid, wallSizeId, tickUuid: namedLog }: PostedOn,
   userId: string,
   ctx: ConnectionContext,
 ): Promise<HostedBetaRow | undefined> {
@@ -81,7 +82,9 @@ async function reserveVideo(
   await applyRateLimit(ctx, MAX_TRIES_A_DAY, 'climb-video-start', { windowMs: ONE_DAY }).catch(() => {
     throw refusal('CLIMB_VIDEO_LIMIT');
   });
+  // Never both: the input has one of them at most.
   const fittingBoard = await findFittingBoard(boardUuid, clip, userId);
+  const sizeId = await findFittingSize(wallSizeId, clip);
   const reserved = await admitUpload(clip, userId, async (tx) => {
     // The same request can have been here a moment earlier.
     const earlier = await findVideo(tx, clip.id);
@@ -95,7 +98,7 @@ async function reserveVideo(
     const { tickUuid, ownAudience } = await logForNewVideo(tx, clip, userId, namedLog);
     const [created] = await tx
       .insert(videos)
-      .values({ ...clip, boardId, tickUuid, userId, status: 'UPLOADING', postedAt, cleanupAfter })
+      .values({ ...clip, boardId, sizeId, tickUuid, userId, status: 'UPLOADING', postedAt, cleanupAfter })
       .onConflictDoNothing()
       .returning();
     if (created && ownAudience) {
@@ -201,10 +204,10 @@ export const climbVideoMutations = {
     if (await isPostingStopped(ctx.userId)) {
       throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
     }
-    // Apart from the rest, which has to be the same every time. A video keeps the board
-    // and the log it was first posted with, whatever a phone that resumes says.
-    const { boardUuid, tickUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, { boardUuid, tickUuid }, ctx.userId, ctx);
+    // Apart from the rest, which has to be the same every time. A video keeps the board, the
+    // wall size and the log it was first posted with, whatever a phone that resumes says.
+    const { boardUuid, wallSizeId, tickUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
+    const video = await reserveVideo(clip, { boardUuid, wallSizeId, tickUuid }, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip);
     }
@@ -228,13 +231,18 @@ export const climbVideoMutations = {
   // Like deleting, this never depends on who may post: it can take a name off a video.
   setClimbVideoBoard: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
-    const { id, boardUuid } = validateInput(ClimbVideoBoardSchema, args);
+    const { id, boardUuid, wallSizeId } = validateInput(ClimbVideoBoardSchema, args);
     const { userId, isOwn, video } = await requireOwnVideo(id, ctx, 'climb-video-board');
     const fittingBoard = await findFittingBoard(boardUuid, video, userId);
+    const sizeId = await findFittingSize(wallSizeId, video);
+    if (wallSizeId !== null && sizeId === null) {
+      throw refusal('CLIMB_VIDEO_SIZE');
+    }
     await db.transaction(async (tx) => {
       // The board before the video, as a merge of two boards takes them.
       const boardId = await holdBoard(tx, fittingBoard);
-      await tx.update(videos).set({ boardId }).where(isOwn);
+      // Always both: an app that knows no sizes must not leave one behind the board it sets, or takes off.
+      await tx.update(videos).set({ boardId, sizeId }).where(isOwn);
     });
     return describeOwnVideo(userId, isOwn, ctx);
   },

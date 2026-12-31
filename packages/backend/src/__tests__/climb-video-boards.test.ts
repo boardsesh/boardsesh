@@ -195,9 +195,12 @@ describe('a board that is merged away', () => {
     const [survivor, duplicate] = [await world.addBoard({ name: 'Kept' }), await world.addBoard({ name: 'Double' })];
     const id = await world.addVideo({ boardId: duplicate.id });
     const other = await world.addVideo({ boardId: (await world.addBoard({ name: 'Elsewhere' })).id });
+    const sized = await world.addVideo({ sizeId: 8 });
     await expect(world.boardSeenBy(id, world.stranger)).resolves.toMatchObject({ name: 'Double' });
     await merge(survivor, duplicate);
     await expect(world.boardSeenBy(id, world.stranger)).resolves.toMatchObject({ uuid: survivor.uuid, name: 'Kept' });
     await expect(world.boardSeenBy(other, world.stranger)).resolves.toMatchObject({ name: 'Elsewhere' });
+    await expect(world.row(id)).resolves.toMatchObject({ boardId: survivor.id, sizeId: null });
+    await expect(world.row(sized)).resolves.toMatchObject({ boardId: null, sizeId: 8 });
   });
 });
