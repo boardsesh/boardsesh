@@ -20,7 +20,7 @@ export const VIDEO_IMPORT_EVENTS = {
   HoldSearchUsed: 'Video Hold Search Used',
 } as const;
 
-export type VideoImportSurface = 'logbook' | 'session' | 'library' | 'climb';
+export type VideoImportSurface = 'logbook' | 'session' | 'library' | 'climb' | 'home';
 /** `copied`: the videos are copied into the app, so no access to their photos is used. */
 export type VideoImportAccess = 'all' | 'limited' | 'copied';
 export type VideoPostSurface = 'saved' | 'library' | 'climb';

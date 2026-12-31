@@ -17,6 +17,7 @@ from climb to climb. Each page names its own climb, grade and angle.
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
 | Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
+| A video on a session card on Home | The session's videos on the card, then its climber's others | "That's all of Morgan's videos" |
 | The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
 | The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
 | The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |

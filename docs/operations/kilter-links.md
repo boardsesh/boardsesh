@@ -6,7 +6,7 @@ The integration lives in `integrations/kilter-links`. Its independent pnpm works
 
 ```sh
 vp install --frozen-lockfile
-vp exec tsc --noEmit
+vp exec tsrs --noEmit
 vp exec vitest run --reporter=agent
 node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=e5de1310-b226-42f8-a2e0-96c32454f2f4'
 ```

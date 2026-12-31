@@ -42,6 +42,9 @@ const CANDIDATES = [
  * shared test fixtures. LIKE preserves column types/defaults; temporary tables
  * shadow public tables only on this connection and disappear at commit.
  */
+/** What "At your level" is asked for; the other lists ignore it. */
+const BAND = { minDifficultyId: 15, maxDifficultyId: 24 };
+
 async function withFixture(body: (executor: SerialPlanDb) => Promise<void>) {
   cachedCounts.clear();
   await db.transaction(async (tx) => {
@@ -97,15 +100,15 @@ async function withFixture(body: (executor: SerialPlanDb) => Promise<void>) {
 describe('personal recommendation discovery (real PostgreSQL)', () => {
   it.each(RECOMMENDATION_TYPES)('%s excludes every logged canonical climb from every page and count', async (type) => {
     await withFixture(async (tx) => {
-      const first = await selectRecommendationClimbRefs(type, TARGET, USER, 0, 2, tx);
-      const next = await selectRecommendationClimbRefs(type, TARGET, USER, 1, 2, tx);
-      const pastEnd = await selectRecommendationClimbRefs(type, TARGET, USER, 2, 2, tx);
+      const first = await selectRecommendationClimbRefs(type, TARGET, USER, BAND, 0, 2, tx);
+      const next = await selectRecommendationClimbRefs(type, TARGET, USER, BAND, 1, 2, tx);
+      const pastEnd = await selectRecommendationClimbRefs(type, TARGET, USER, BAND, 2, 2, tx);
       expect([...first, ...next].map((ref) => ref.climbUuid).sort()).toEqual(UNLOGGED);
       expect(first).toHaveLength(2);
       expect(next).toHaveLength(2);
       expect(pastEnd).toEqual([]);
-      expect(await countRecommendationClimbRefs(type, TARGET, USER, tx)).toBe(4);
-      expect(await countRecommendationCardClimbs(type, TARGET, USER, tx)).toBe(4);
+      expect(await countRecommendationClimbRefs(type, TARGET, USER, BAND, tx)).toBe(4);
+      expect(await countRecommendationCardClimbs(type, TARGET, USER, BAND, tx)).toBe(4);
 
       // Public generation keeps the full candidate universe. Duplicate aliases
       // and logs subtract each canonical candidate once, never once per tick.
@@ -114,7 +117,7 @@ describe('personal recommendation discovery (real PostgreSQL)', () => {
         target: TARGET,
         shorterSizeIds: [],
         narrowerSameHeightSizeIds: [],
-        gradeBand: type === 'RECOMMENDED_AT_LEVEL' ? { minDifficultyId: 15, maxDifficultyId: 24 } : null,
+        gradeBand: type === 'RECOMMENDED_AT_LEVEL' ? BAND : null,
         excludeUserId: null,
         freshWindowDays: 365,
       };
@@ -131,7 +134,7 @@ describe('personal recommendation discovery (real PostgreSQL)', () => {
     '%s subtracts a new imported attempt immediately from its warm card cache',
     async (type) => {
       await withFixture(async (tx) => {
-        expect(await countRecommendationCardClimbs(type, TARGET, USER, tx)).toBe(4);
+        expect(await countRecommendationCardClimbs(type, TARGET, USER, BAND, tx)).toBe(4);
         const cacheBefore = [...cachedCounts.entries()];
         await tx.execute(sql`
         INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
@@ -142,11 +145,11 @@ describe('personal recommendation discovery (real PostgreSQL)', () => {
           attempt_count, origin, climbed_at)
         VALUES ('new-log', ${USER}, 'kilter', 'new-alias', 50, 'attempt', 1, 'aurora_pull', now())
       `);
-        expect(await countRecommendationCardClimbs(type, TARGET, USER, tx)).toBe(3);
+        expect(await countRecommendationCardClimbs(type, TARGET, USER, BAND, tx)).toBe(3);
         expect([...cachedCounts.entries()]).toEqual(cacheBefore);
-        expect(await countRecommendationClimbRefs(type, TARGET, USER, tx)).toBe(3);
+        expect(await countRecommendationClimbRefs(type, TARGET, USER, BAND, tx)).toBe(3);
         expect(
-          (await selectRecommendationClimbRefs(type, TARGET, USER, 0, 20, tx)).map((ref) => ref.climbUuid).sort(),
+          (await selectRecommendationClimbRefs(type, TARGET, USER, BAND, 0, 20, tx)).map((ref) => ref.climbUuid).sort(),
         ).toEqual(UNLOGGED.filter((uuid) => uuid !== 'new-a'));
       });
     },

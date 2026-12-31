@@ -1,6 +1,87 @@
 {
-  "generatedAt": "2026-12-30T09:32:40.114Z",
+  "generatedAt": "2026-12-31T01:01:16.016Z",
   "entries": [
+    {
+      "prNumber": 9658,
+      "category": "new",
+      "title": "See what is new on your board, right on Home",
+      "mergedAt": "2026-12-31T00:58:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9658"
+    },
+    {
+      "prNumber": 9651,
+      "category": "new",
+      "title": "Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow",
+      "mergedAt": "2026-12-31T00:10:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9651"
+    },
+    {
+      "prNumber": 9652,
+      "category": "new",
+      "title": "See what's on at your gym, right on Home: the lists your gym picked, who climbed today and the next comp.",
+      "mergedAt": "2026-12-30T22:31:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9652"
+    },
+    {
+      "prNumber": 9619,
+      "category": "new",
+      "title": "Home starts with your crew: the title and the crew filter are gone, and the feed always shows the climbers you follow.",
+      "mergedAt": "2026-12-30T21:44:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9619"
+    },
+    {
+      "prNumber": 9653,
+      "category": "new",
+      "title": "Your top project's tile on Home now tells you when there's new beta.",
+      "mergedAt": "2026-12-30T13:39:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9653",
+      "body": "Watch all its new videos and the mark goes away."
+    },
+    {
+      "prNumber": 9646,
+      "category": "new",
+      "title": "See who in your crew is climbing right now, at the top of Home",
+      "mergedAt": "2026-12-30T13:17:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9646",
+      "body": "Tap a friend's ring to join their session or watch their new videos\nThe board card says how many climbers are in a session on your board"
+    },
+    {
+      "prNumber": 9638,
+      "category": "new",
+      "title": "See your crew's beta videos right on their session cards in Home",
+      "mergedAt": "2026-12-30T12:33:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9638",
+      "body": "Tap one to play it, then swipe for the rest\nHome no longer jumps when the feed refreshes by itself"
+    },
+    {
+      "prNumber": 9642,
+      "category": "new",
+      "title": "Your top project, Climb later, climbs at your level and your videos, one tap from Home.",
+      "mergedAt": "2026-12-30T12:00:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9642"
+    },
+    {
+      "prNumber": 9635,
+      "category": "new",
+      "title": "Home shows the videos you're importing. Carry on where you left off, then post your sends.",
+      "mergedAt": "2026-12-30T11:24:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9635"
+    },
+    {
+      "prNumber": 9628,
+      "category": "new",
+      "title": "See new beta for your projects right on Home.",
+      "mergedAt": "2026-12-30T10:53:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9628",
+      "body": "When someone posts a video of a climb you haven't sent yet, watch it in one tap."
+    },
+    {
+      "prNumber": 9621,
+      "category": "new",
+      "title": "Beta videos on Home are bigger, with the grade, climber and likes under each one.",
+      "mergedAt": "2026-12-30T10:53:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9621"
+    },
     {
       "prNumber": 9623,
       "category": "new",

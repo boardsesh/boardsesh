@@ -43,6 +43,11 @@ export const moderationScreens = [
     options={{ presentation: 'modal', headerShown: true }}
   />,
   <Stack.Screen
+    key="moderation/gym-notices"
+    name="moderation/gym-notices"
+    options={{ presentation: 'modal', headerShown: true }}
+  />,
+  <Stack.Screen
     key="moderation/session/[sessionId]"
     name="moderation/session/[sessionId]"
     options={{ presentation: 'modal', headerShown: true }}

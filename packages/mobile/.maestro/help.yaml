@@ -260,30 +260,17 @@ name: help screenshots
 
 # Home runs LAST of the plain shots, and that placement is deliberate.
 #
-# Its live-sessions assert is the only gate in this flow that depends on a
-# graphql-ws SUBSCRIPTION rather than a query. Under --fixtures replay the rail
-# is fixture-fed and the assert passes; under --fixtures record it goes through
-# the proxy and fails often (three consecutive runs died here). Maestro stops at
-# the first failed assert, so wherever this shot sits, everything after it is
-# unreachable on a record run — which means those screens never get their
-# fixtures recorded, and the NEXT replay then serves them empty. That is how
-# 07-setters came back "No setters yet" and 13-share-beta came back with an
-# empty ascent list, from a flow where every step reported COMPLETED.
+# Keep this shot last. A Home that never settles on a record run stops the flow,
+# and everything after it goes unrecorded.
 #
 # Keeping it last costs nothing (the shot itself is unaffected by order) and
 # means one record pass can top up every other screen. Put new plain shots
 # ABOVE it, not below.
 
-# Home — the global "Everyone" feed with the live-sessions rail. The home screen
-# defaults to that feed in screenshot mode (see home/index.tsx) for a livelier
-# shot than the test user's own crew.
+# Home — the crew feed under the crew rings.
 #
-# The live rail settles INDEPENDENTLY of the session feed, so `waitForAnimationToEnd`
-# alone can snap while the rail is still a skeleton. Wait the skeleton out, then
-# assert the rail did not land in its error or offline state — a help page showing
-# "couldn't load" teaches the wrong thing, and both states are pixel-stable enough
-# that nothing else would catch them. Verbatim from app-store.yaml, including the
-# 90s timeout: the rail is a graphql-ws subscription and a cold one is slow.
+# This shot needs a new subject at the 3.0 re-shoot: it showed the rail that the
+# rings replaced. The rings settle by themselves, so wait their placeholder out.
 - openLink: com.boardsesh.app://home
 - tapOn:
     text: 'Open'
@@ -291,12 +278,8 @@ name: help screenshots
 - waitForAnimationToEnd
 - extendedWaitUntil:
     notVisible:
-      id: 'live-sessions-skeleton'
+      id: 'home-crew-rings-loading'
     timeout: 90000
-- assertNotVisible:
-    id: 'live-sessions-error'
-- assertNotVisible:
-    id: 'live-sessions-offline'
 - takeScreenshot: 03-home-live
 
 

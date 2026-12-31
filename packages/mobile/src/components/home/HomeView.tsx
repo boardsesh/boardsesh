@@ -1,11 +1,10 @@
-import type { CrewFeedItem, UserBoard } from '@boardsesh/shared-schema';
+import type { CrewFeedItem } from '@boardsesh/shared-schema';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import type { OfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
-import type { FeedMode } from '../../lib/feed/feed-scope';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -16,12 +15,13 @@ import { OfflineStateView } from '../OfflineStateView';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { EmptyState } from '../EmptyState';
-import { HomeEmptyState } from './HomeEmptyState';
 
 const INITIAL_FEED_SKELETON_KEYS = ['home-feed-skeleton-1', 'home-feed-skeleton-2', 'home-feed-skeleton-3'];
 const NEXT_PAGE_FEED_SKELETON_KEYS = ['home-feed-footer-skeleton-1', 'home-feed-footer-skeleton-2'];
 const keyExtractor = (item: CrewFeedItem) => item.id;
-const getItemType = (item: CrewFeedItem) => item.__typename;
+// A card with videos is another card inside, and a tall one, so its cell only goes to one like it.
+export const getItemType = (item: CrewFeedItem) =>
+  item.__typename === 'CrewSessionItem' && item.session.videos?.length ? 'CrewSessionItem:videos' : item.__typename;
 
 export type HomeViewProps = {
   isAuthenticated: boolean;
@@ -37,8 +37,7 @@ export type HomeViewProps = {
   handleScroll?: ScrollViewProps['onScroll'];
   handleEndReached: () => void;
   handleRefresh: () => void;
-  handleOpenCustomize: () => void;
-  handleBrowseEveryone: () => void;
+  handleFindClimbers: () => void;
   loadNextPage: () => void;
   onSignIn: () => void;
   header?: ReactNode;
@@ -46,15 +45,13 @@ export type HomeViewProps = {
   overlays?: ReactNode;
   emptyMarker?: ReactNode;
   feedVisible: boolean;
-  homeEmpty: boolean;
-  sectionsRefreshing: boolean;
-  scopeReady: boolean;
+  /** Only after a pull. On iOS a spinner that comes by itself moves the whole list down and up. */
+  refreshing: boolean;
+  /** False until Home is first focused, when the feed may start loading. */
+  feedReady: boolean;
   requiresManualPage: boolean;
-  mode: FeedMode;
-  selectedBoard: Pick<UserBoard, 'name' | 'gymName'> | null;
   feedOffline: OfflineQueryState;
   feed: {
-    isRefetching: boolean;
     isLoading: boolean;
     isError: boolean;
     isFetchingNextPage: boolean;
@@ -77,8 +74,7 @@ export function HomeView({
   handleScroll,
   handleEndReached,
   handleRefresh,
-  handleOpenCustomize,
-  handleBrowseEveryone,
+  handleFindClimbers,
   loadNextPage,
   onSignIn,
   header,
@@ -86,12 +82,9 @@ export function HomeView({
   overlays,
   emptyMarker,
   feedVisible,
-  homeEmpty,
-  sectionsRefreshing,
-  scopeReady,
+  refreshing,
+  feedReady,
   requiresManualPage,
-  mode,
-  selectedBoard,
   feedOffline,
   feed,
 }: HomeViewProps) {
@@ -123,7 +116,7 @@ export function HomeView({
         />
       );
     }
-    if (feed.isLoading || !scopeReady) {
+    if (feed.isLoading || !feedReady) {
       return <ActivitySkeletonList skeletonKeys={INITIAL_FEED_SKELETON_KEYS} />;
     }
     if (feed.isError) {
@@ -142,30 +135,22 @@ export function HomeView({
     if (requiresManualPage) {
       return null;
     }
-    if (mode === 'gym' && selectedBoard != null) {
-      return (
-        <EmptyState
-          size="section"
-          icon="boards"
-          title={t('mobile.home.boardEmptyTitle', {
-            board: selectedBoard.gymName ?? selectedBoard.name,
-          })}
-          body={t('mobile.home.boardEmptyBody')}
-          actions={<Button title={t('mobile.home.boardEmptyCta')} onPress={handleBrowseEveryone} />}
-        />
-      );
-    }
-    if (mode === 'crew') {
-      return (
-        <EmptyState
-          size="section"
-          icon="people"
-          title={t('mobile.home.emptyTitle')}
-          body={t('mobile.home.emptyBody')}
-        />
-      );
-    }
-    return <EmptyState size="section" icon="people" title={t('emptyStates.noRecentActivity')} />;
+    return (
+      <EmptyState
+        size="section"
+        icon="people"
+        title={t('mobile.home.emptyTitle')}
+        body={t('mobile.home.emptyBody')}
+        actions={
+          <Button
+            title={t('mobile.home.searchAction')}
+            icon="person.badge.plus"
+            onPress={handleFindClimbers}
+            testID="home-find-climbers"
+          />
+        }
+      />
+    );
   };
   const resolveListFooterComponent = () => {
     if (feed.isFetchingNextPage) {
@@ -204,24 +189,13 @@ export function HomeView({
           onEndReachedThreshold={0.5}
           ListHeaderComponent={header ? <>{header}</> : undefined}
           refreshControl={
-            <RefreshControl
-              refreshing={feedVisible ? feed.isRefetching : sectionsRefreshing}
-              onRefresh={handleRefresh}
-              tintColor={brandColors.primary}
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={brandColors.primary} />
           }
           ListEmptyComponent={
-            !feedVisible ? (
-              <>
-                {emptyMarker}
-                {homeEmpty ? <HomeEmptyState onCustomize={handleOpenCustomize} /> : null}
-              </>
-            ) : (
-              <>
-                {emptyMarker}
-                {resolveListEmptyComponent()}
-              </>
-            )
+            <>
+              {emptyMarker}
+              {feedVisible ? resolveListEmptyComponent() : null}
+            </>
           }
           ListFooterComponent={resolveListFooterComponent()}
         />
@@ -284,20 +258,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing[8],
     gap: spacing[2],
-  },
-  header: {
-    // A small gap below the floating header band (the list already insets by the
-    // band via contentContainerStyle).
-    paddingTop: spacing[2],
-  },
-  scopePicker: {
-    alignItems: 'flex-start',
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[2],
-  },
-  feedHeading: {
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[2],
   },
   cardOuter: {
     paddingHorizontal: spacing[4],

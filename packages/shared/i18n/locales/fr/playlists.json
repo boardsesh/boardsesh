@@ -244,9 +244,16 @@
         "title": "À votre niveau",
         "description": "Des blocs autour de votre niveau, pas encore dans votre carnet."
       },
+      "trending": {
+        "title": "Tendances",
+        "description": "Des blocs plus grimpés que d'habitude sur ta board."
+      },
+      "freshMix": {
+        "title": "Nouveautés"
+      },
       "fresh": {
-        "title": "Nouveautés",
-        "description": "De nouveaux blocs pour votre board, pas encore dans votre carnet."
+        "title": "Nouveaux",
+        "description": "De nouveaux blocs pour votre board que vous n'avez pas encore enchaînés."
       },
       "notFound": {
         "title": "Playlist intelligente introuvable",

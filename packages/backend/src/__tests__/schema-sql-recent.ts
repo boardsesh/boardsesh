@@ -90,4 +90,13 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0413_climb_video_for_friend'))};
   DROP TABLE IF EXISTS board_climb_trending, board_climb_ascent_days, board_climb_trending_runs;
   ${migration('0414_board_climb_trending')};
+  DROP TABLE IF EXISTS gym_notice_reports, gym_notices;
+  ${migration('0415_gym_notices')};
+  -- Applying this again drops "users" but not "gyms", which costs "gyms" the key to its owner.
+  -- NOT VALID: the gyms of an earlier file may still be there without one.
+  ALTER TABLE gyms DROP CONSTRAINT IF EXISTS gyms_owner_id_fkey;
+  ALTER TABLE gyms ADD CONSTRAINT gyms_owner_id_fkey
+    FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE NOT VALID;
+  DROP TABLE IF EXISTS user_board_levels;
+  ${migration('0416_user_board_levels')};
 `;

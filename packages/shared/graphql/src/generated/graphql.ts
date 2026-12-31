@@ -1386,6 +1386,30 @@ export type BoardLeaderboardInput = {
 };
 
 /**
+ * A climber's level on one board. A board is its type and layout: every size, hold
+ * set and angle shares it. Grades are difficulty ids, and the range is whole V grades.
+ */
+export type BoardLevel = {
+  __typename?: 'BoardLevel';
+  /** The hardest send with a trusted grade on this board. Null when the level was picked. */
+  bestGrade?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  layoutId: Scalars['Int']['output'];
+  maxGrade: Scalars['Int']['output'];
+  minGrade: Scalars['Int']['output'];
+  source: BoardLevelSource;
+};
+
+/** Where a board level comes from. A picked one always goes first, then the usual range, then the best send. */
+export type BoardLevelSource =
+  /** Two grades below their best send on the board to one above */
+  | 'BEST_SEND'
+  /** The climber picked it. It stays until they pick again or clear it */
+  | 'PICKED'
+  /** The middle half of each recent climbing day's hardest send */
+  | 'USUAL_RANGE';
+
+/**
  * A climb reported as lit on a physical board. Denormalised for display (mirrors
  * the ESP32 LedUpdate payload) plus server-derived attribution and ordering.
  */
@@ -2612,6 +2636,8 @@ export type ClimbVideo = {
   id: Scalars['ID']['output'];
   isMine: Scalars['Boolean']['output'];
   isMirror: Scalars['Boolean']['output'];
+  /** The same cover in full size, for one that is drawn large. It is there, and ends, together with posterUrl. */
+  largePosterUrl?: Maybe<Scalars['String']['output']>;
   /** The climb's layout, to open the climb with. For a Spraywall that is the wall. Null when the viewer can't open it. */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
@@ -5885,7 +5911,7 @@ export type GetSmartPlaylistInput = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   /** Filter to a board type (optional) */
   boardName?: InputMaybe<Scalars['String']['input']>;
-  /** Recommendation: the specific owned board (uuid) to recommend for */
+  /** Recommendation: the board (uuid) to recommend for, one the user owns or follows */
   boardUuid?: InputMaybe<Scalars['String']['input']>;
   /** Page number */
   page?: InputMaybe<Scalars['Int']['input']>;
@@ -6271,6 +6297,8 @@ export type Gym = {
   slug?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
+  viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -6758,6 +6786,75 @@ export type GymMergeDuplicateResult = {
   duplicateGymUuid: Scalars['ID']['output'];
   /** Kiosk slug changes the admin must surface. */
   warnings: Array<KioskSlugWarning>;
+};
+
+/** A gym's notice to its climbers. Plain text: never turn anything in it into a link. */
+export type GymNotice = {
+  __typename?: 'GymNotice';
+  /** At most 280 characters. */
+  body: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  /** 14 days after it went up. Then it is gone by itself. */
+  expiresAt: Scalars['String']['output'];
+  /** The gym it is up at. A merged gym's old uuid answers with the gym that is left. */
+  gymUuid: Scalars['ID']['output'];
+  /**
+   * One of the people who run the gym wrote it, as things were when it went up. Always
+   * true for now, because nobody else can post. If it is ever false, don't say "from the gym".
+   */
+  postedByStaff: Scalars['Boolean']['output'];
+  uuid: Scalars['ID']['output'];
+  /** Whether the viewer can take it down with removeGymNotice. They can't report it then. */
+  viewerCanRemove: Scalars['Boolean']['output'];
+};
+
+/** One climber's report of a gym's notice. For admins. */
+export type GymNoticeReport = {
+  __typename?: 'GymNoticeReport';
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<GymNoticeReportDecision>;
+  reason: CommentReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type GymNoticeReportDecision =
+  /** Leave it up. It stays gone for whoever reported it. */
+  | 'KEEP'
+  /** Take the notice down for everybody. */
+  | 'REMOVE';
+
+/** A gym's notice with a report that waits for an admin. */
+export type GymNoticeReviewItem = {
+  __typename?: 'GymNoticeReviewItem';
+  /** Null when they deleted their account. */
+  author?: Maybe<ClimbVideoClimber>;
+  /** The words the reporters read. A notice never changes, and is kept when staff replace it. */
+  body: Scalars['String']['output'];
+  gymName: Scalars['String']['output'];
+  gymUuid: Scalars['ID']['output'];
+  /** Climbers can still read it. */
+  isLive: Scalars['Boolean']['output'];
+  noticeUuid: Scalars['ID']['output'];
+  postedAt: Scalars['String']['output'];
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
+  reports: Array<GymNoticeReport>;
+  waitingReports: Scalars['Int']['output'];
+  /** When the first report came that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type GymNoticeReviewPage = {
+  __typename?: 'GymNoticeReviewPage';
+  items: Array<GymNoticeReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Every notice that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 /** Where a gym came from: an upstream provider sync or a Boardsesh user. */
@@ -7915,6 +8012,13 @@ export type Mutation = {
   claimReferral: Scalars['Boolean']['output'];
   claimReferralUsername: Scalars['String']['output'];
   /**
+   * Forget the grades the caller picked for a board and go by their sends again.
+   * Returns the level now in use, or null when they have no send there with a
+   * trusted grade. Does nothing when they picked none.
+   * Requires authentication.
+   */
+  clearBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Always refused, with CLIENT_UPDATE_REQUIRED. The builds that send it asked the
    * climber about far fewer climbs than the list now holds.
    * @deprecated Use clearClimbLaterList.
@@ -8293,6 +8397,13 @@ export type Mutation = {
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
   /**
+   * Keep the grades the caller picked for a board. They are their level there from
+   * now on, whatever they send, until they pick again or call clearBoardLevel.
+   * Returns that level, widened to whole V grades.
+   * Requires authentication.
+   */
+  pickBoardLevel: BoardLevel;
+  /**
    * Pin a board to the front of the viewer's board list. Idempotent — re-pinning
    * an already-pinned board keeps its original pin time, so pinning something
    * else never reshuffles it.
@@ -8311,6 +8422,15 @@ export type Mutation = {
    * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
+  /**
+   * Put up a notice. It takes the place of the one that is up. For the gym's owner, admins
+   * and editors, at most 3 times a day per gym, 1 to 280 characters. FORBIDDEN for
+   * everybody else, also for our own admins and community leaders.
+   * GYM_NOTICE_LINK for a link, COMMENT_WORDS_REFUSED for a refused word,
+   * GYM_NOTICE_LIMIT after 3 posts, GYM_HAS_NO_STAFF at a gym its own staff don't run, and
+   * FEATURE_DISABLED while the gym-notices flag is off.
+   */
+  postGymNotice: GymNotice;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8436,6 +8556,8 @@ export type Mutation = {
   removeFollower: Scalars['Boolean']['output'];
   /** Remove a member from a gym. */
   removeGymMember: Scalars['Boolean']['output'];
+  /** Take the notice down. For whoever can edit the gym, our admins and community leaders included. False when there was none. */
+  removeGymNotice: Scalars['Boolean']['output'];
   /** Remove a climb from the queue by its queue item UUID. */
   removeQueueItem: Scalars['Boolean']['output'];
   /**
@@ -8538,6 +8660,14 @@ export type Mutation = {
    * pair so repeated reports don't spam the team.
    */
   reportGymDuplicate: ReportGymDuplicateResult;
+  /**
+   * Report a notice to our team. It is gone for the reporter at once and for good. For
+   * everybody else nothing changes until an admin decides, and the gym never hears of it.
+   * Once per notice, and true as well when they reported it before.
+   * BAD_USER_INPUT for somebody who can take it down themselves, NOT_FOUND for one they
+   * cannot read. A note has at most 500 characters, and at least 10 for OTHER.
+   */
+  reportGymNotice: Scalars['Boolean']['output'];
   /**
    * Report a spray wall. Any signed-in climber who can see it, once per wall.
    *
@@ -8684,6 +8814,11 @@ export type Mutation = {
   resolveCommentReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
+  /**
+   * For admins. Answers every report on the notice that waits.
+   * GYM_NOTICE_REPORTS_CHANGED when none does any more: load the queue again.
+   */
+  resolveGymNoticeReports: Scalars['Boolean']['output'];
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
@@ -9256,6 +9391,12 @@ export type MutationClaimReferralUsernameArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClearBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -9685,6 +9826,11 @@ export type MutationPauseCompCategoryArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationPickBoardLevelArgs = {
+  input: PickBoardLevelInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationPinBoardArgs = {
   input: PinBoardInput;
 };
@@ -9697,6 +9843,12 @@ export type MutationPinPlaylistArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPostClimbVideoArgs = {
   input: PostClimbVideoInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPostGymNoticeArgs = {
+  body: Scalars['String']['input'];
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9849,6 +10001,11 @@ export type MutationRemoveGymMemberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveQueueItemArgs = {
   uuid: Scalars['ID']['input'];
 };
@@ -9960,6 +10117,13 @@ export type MutationReportGymArgs = {
 /** Root mutation type for all write operations. */
 export type MutationReportGymDuplicateArgs = {
   input: ReportGymDuplicateInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportGymNoticeArgs = {
+  note?: InputMaybe<Scalars['String']['input']>;
+  noticeUuid: Scalars['ID']['input'];
+  reason: CommentReportReason;
 };
 
 /** Root mutation type for all write operations. */
@@ -10085,6 +10249,12 @@ export type MutationResolveCommentReportsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveDirectoryReportArgs = {
   input: ResolveDirectoryReportInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveGymNoticeReportsArgs = {
+  decision: GymNoticeReportDecision;
+  noticeUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11203,6 +11373,18 @@ export type PendingGymClaimsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Input for pickBoardLevel. */
+export type PickBoardLevelInput = {
+  /** Board type. A spray wall has no crowd grades, so it is refused. */
+  boardType: Scalars['String']['input'];
+  /** Layout, from the board catalogue */
+  layoutId: Scalars['Int']['input'];
+  /** Highest difficulty id, as in ClimbSearchInput.maxGrade */
+  maxGrade: Scalars['Int']['input'];
+  /** Lowest difficulty id, as in ClimbSearchInput.minGrade */
+  minGrade: Scalars['Int']['input'];
 };
 
 /** Input for pinning/unpinning a board. */
@@ -13137,6 +13319,18 @@ export type Query = {
   /** Get members of a gym. */
   gymMembers: GymMemberConnection;
   /**
+   * The gym's notice that is up now. Null when there is none, for a gym the viewer
+   * cannot see or that its own staff don't run, while the gym-notices flag is off, after the
+   * viewer reported it, and when the viewer and whoever posted it are in a block.
+   * Whoever can edit the gym sees it in the last two cases as well.
+   */
+  gymNotice?: Maybe<GymNotice>;
+  /**
+   * For admins. The longest waiting first, 20 at a time, at most 50. Never a notice the
+   * admin wrote, or one of a gym they are staff at: that waits for another admin.
+   */
+  gymNoticeReports: GymNoticeReviewPage;
+  /**
    * Resolve both halves of a proposed gym ownership handover — the gym and the
    * incoming owner — so the confirm step can name them (global admin only).
    * Read-only; nothing moves until reassignGymOwner is called.
@@ -13253,6 +13447,12 @@ export type Query = {
    */
   myAppBugReports: AppBugReportConnection;
   /**
+   * The caller's own level on a board, or null when they have no send there with a
+   * trusted grade and picked none. Never taken from another board.
+   * Requires authentication.
+   */
+  myBoardLevel?: Maybe<BoardLevel>;
+  /**
    * Recorded board configurations for the current user keyed by controller serial.
    * Used as a fallback when boardsBySerialNumbers returns nothing for a serial,
    * and to detect connect-time config mismatches. Requires authentication.
@@ -13326,7 +13526,7 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
-   * Used to render the smart-playlist cards on the library page.
+   * RECOMMENDED_* counts are for boardUuid, or left out when it can't be used. sizeId (one of its sizes) and angle only count with it.
    * Requires authentication.
    */
   mySmartPlaylistCounts: Array<SmartPlaylistCount>;
@@ -13862,6 +14062,13 @@ export type Query = {
   videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
+  /**
+   * What is being climbed on one of the climber's boards, for Home. Climbs they sent
+   * are left out, their projects stay. Both lists are empty when the board can't be used.
+   * The full lists are smartPlaylist RECOMMENDED_TRENDING and RECOMMENDED_FRESH.
+   * Requires authentication.
+   */
+  weekOnBoard: WeekOnBoard;
 };
 
 /** Root query type for all read operations. */
@@ -14500,6 +14707,17 @@ export type QueryGymMembersArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryGymNoticeArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymNoticeReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryGymOwnershipLookupArgs = {
   input: GymOwnershipLookupInput;
 };
@@ -14598,6 +14816,12 @@ export type QueryMyAppBugReportsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyBoardLevelArgs = {
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryMyBoardSerialConfigsArgs = {
   serialNumbers: Array<Scalars['String']['input']>;
 };
@@ -14632,6 +14856,13 @@ export type QueryMyGymsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyPinnedPlaylistsArgs = {
   input: GetMyPinnedPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMySmartPlaylistCountsArgs = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -15251,6 +15482,11 @@ export type QueryUserVideosArgs = {
 export type QueryVoteSummaryArgs = {
   entityId: Scalars['String']['input'];
   entityType: SocialEntityType;
+};
+
+/** Root query type for all read operations. */
+export type QueryWeekOnBoardArgs = {
+  input: WeekOnBoardInput;
 };
 
 /** Union of possible queue events. */
@@ -16451,6 +16687,10 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** Every video on the session's logs that the viewer may watch, including the ones past the 3 in videos. */
+  videoCount: Scalars['Int']['output'];
+  /** The newest videos on the session's logs that the viewer may watch, at most 3, newest first. Empty for a viewer who can't watch videos. */
+  videos: Array<ClimbVideo>;
   /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
@@ -17526,11 +17766,15 @@ export type SmartPlaylistResult = {
   __typename?: 'SmartPlaylistResult';
   /** Page of climbs with full data */
   climbs: Array<Climb>;
-  /** Whether more pages are available */
+  /** Whether more pages are available. Read this, not totalCount, to know when to stop. */
   hasMore: Scalars['Boolean']['output'];
   /** Playlist metadata */
   meta: SmartPlaylistMeta;
-  /** Total number of climbs. Under a view, the climbs that match its filters. */
+  /** RECOMMENDED_TRENDING and RECOMMENDED_FRESH: why each climb is here, in the order of climbs. Null on every other list. */
+  reasons?: Maybe<Array<WeekOnBoardReason>>;
+  /** RECOMMENDED_TRENDING and RECOMMENDED_FRESH: how far the list had to look. Null on every other list. */
+  step?: Maybe<WeekOnBoardStep>;
+  /** Total number of climbs. Under a view, the climbs that match its filters. For a RECOMMENDED_ list this can be more than the pages hold: they stop once 500 climbs are passed. */
   totalCount: Scalars['Int']['output'];
   /** Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages). */
   unfilteredCount?: Maybe<Scalars['Int']['output']>;
@@ -17557,8 +17801,15 @@ export type SmartPlaylistResult = {
  * excluding ones they've already sent):
  * - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
- * - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
- * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
+ * - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+ *   board (myBoardLevel) and one grade up; without, near their hardest send anywhere
+ * - RECOMMENDED_TRENDING: climbs with at least twice their usual climbers lately
+ * - RECOMMENDED_FRESH: set in the last 30 days, with 3 ascents or by a setter the
+ *   user follows, most ascents first
+ *
+ * The last two are weekOnBoard's full lists. They leave out only climbs the user
+ * sent, not their projects, and with a boardUuid they start at the user's level
+ * there. RECOMMENDED_TRENDING is never in mySmartPlaylistCounts.
  */
 export type SmartPlaylistType =
   | 'CLIMB_LATER'
@@ -17570,7 +17821,8 @@ export type SmartPlaylistType =
   | 'RECOMMENDED_AT_LEVEL'
   | 'RECOMMENDED_CROWD_FAVORITES'
   | 'RECOMMENDED_FRESH'
-  | 'RECOMMENDED_HIDDEN_GEMS';
+  | 'RECOMMENDED_HIDDEN_GEMS'
+  | 'RECOMMENDED_TRENDING';
 
 export type SocialEntityType =
   | 'board'
@@ -19774,6 +20026,115 @@ export type WallMatchKind =
   /** Same layout and size, different hold sets. */
   | 'SETS_DIFFER';
 
+export type WeekOnBoard = {
+  __typename?: 'WeekOnBoard';
+  /** The climber's own level on the board. Null when they have none there. */
+  level?: Maybe<BoardLevel>;
+  /** Climbs set in the last 30 days, most ascents first */
+  new: WeekOnBoardList;
+  /** Climbs with at least twice their usual climbers, set more than 30 days ago */
+  trending: WeekOnBoardList;
+};
+
+export type WeekOnBoardClimb = {
+  __typename?: 'WeekOnBoardClimb';
+  /** Hydrated at topAngle */
+  climb: Climb;
+  reason: WeekOnBoardReason;
+};
+
+export type WeekOnBoardCountKind =
+  /** Ascents in every app. One climber can be several, so never call them climbers. */
+  | 'ASCENTS'
+  /** Climbers who logged it in Boardsesh, sends and tries */
+  | 'CLIMBERS';
+
+export type WeekOnBoardGradeSource =
+  /** The grade in the board's own catalogue, which its climbers' votes can have moved */
+  | 'CATALOGUE'
+  /** The crowd grade, from enough climbers to go by */
+  | 'CROWD'
+  /** The grade it was set with: nobody has an ascent at that angle yet */
+  | 'SETTER';
+
+export type WeekOnBoardGrades = {
+  __typename?: 'WeekOnBoardGrades';
+  /** Highest difficulty id */
+  maxGrade: Scalars['Int']['output'];
+  /** Lowest difficulty id */
+  minGrade: Scalars['Int']['output'];
+};
+
+/** Input for weekOnBoard. */
+export type WeekOnBoardInput = {
+  /** The angle they climb it at. Only a MoonBoard's lists depend on it. */
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  /** A board the climber owns or follows. Any type but a spray wall. */
+  boardUuid: Scalars['ID']['input'];
+  /** Climbs per list, 1 to 20 */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** One of the board's sizes, when they browse it at another one */
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type WeekOnBoardList = {
+  __typename?: 'WeekOnBoardList';
+  climbs: Array<WeekOnBoardClimb>;
+  /** The grades the list was cut to: the climber's level, on Trending with one V grade up. Null when it holds every grade. */
+  grades?: Maybe<WeekOnBoardGrades>;
+  /** Null when no step found 3 climbs, or when the board has no counts yet. climbs is empty then. */
+  step?: Maybe<WeekOnBoardStep>;
+  /** All climbs on the list. The playlist pages through the first 500 or so of them. New can count a climb hidden in the last hour until its page is read. */
+  totalCount: Scalars['Int']['output'];
+};
+
+/** Why a climb is on Trending or New. */
+export type WeekOnBoardReason = {
+  __typename?: 'WeekOnBoardReason';
+  climbUuid: Scalars['ID']['output'];
+  /** In the 7 or 28 days of the list's step. On New, all its ascents so far. */
+  count: Scalars['Int']['output'];
+  countKind: WeekOnBoardCountKind;
+  /** When it was first climbed, at any angle */
+  firstAscentAt?: Maybe<Scalars['String']['output']>;
+  /** How many climbers they follow logged it, at any time. Only logs they may see. */
+  followedClimberCount: Scalars['Int']['output'];
+  /** Up to 3 of those, latest log first */
+  followedClimbers: Array<ClimbVideoClimber>;
+  /** Difficulty id. Null when nobody has graded it. */
+  grade?: Maybe<Scalars['Int']['output']>;
+  gradeSource?: Maybe<WeekOnBoardGradeSource>;
+  /** True on New, false on Trending. */
+  isNew: Scalars['Boolean']['output'];
+  /** Set by somebody the climber follows. Such a climb is on New before it has 3 ascents. */
+  isSetterFollowed: Scalars['Boolean']['output'];
+  /** How many of count sent it */
+  sends: Scalars['Int']['output'];
+  /** Null for a climb outside their grades, on a list with every grade. */
+  tag?: Maybe<WeekOnBoardTag>;
+  /** The angle most of them climbed it at. The grade is the one at this angle. */
+  topAngle: Scalars['Int']['output'];
+  /** What is usual for the climb over that many days. Null on New. */
+  usualCount?: Maybe<Scalars['Float']['output']>;
+};
+
+/** How far a list had to look to find 3 climbs. New starts at MONTH_AT_LEVEL. */
+export type WeekOnBoardStep =
+  /** The same, at every grade. Also where a climber without a level on the board starts. */
+  | 'MONTH_ALL_GRADES'
+  /** The last 28 days (New: set in the last 30 days), at the climber's level */
+  | 'MONTH_AT_LEVEL'
+  /** The last 7 days, at the climber's level */
+  | 'WEEK_AT_LEVEL';
+
+export type WeekOnBoardTag =
+  /** At the V grade of their hardest send, above their range. Trending has 2 of these at most. */
+  | 'AT_YOUR_BEST'
+  | 'A_STEP_UP'
+  | 'IN_YOUR_RANGE'
+  /** They logged it and never sent it. This goes before the tags about its grade. */
+  | 'YOUR_PROJECT';
+
 /**
  * Bounding box defining a board region for filtering climbs.
  * Coordinates are in the same grid space as board placements
@@ -20218,6 +20579,7 @@ export type GetCrewFeedQuery = {
           occurredAt: string;
           session: {
             __typename?: 'SessionFeedItem';
+            videoCount: number;
             sessionId: string;
             sessionType: string;
             sessionName?: string | null;
@@ -20239,6 +20601,49 @@ export type GetCrewFeedQuery = {
             commentCount: number;
             socialEntityType: SocialEntityType;
             socialEntityId: string;
+            videos: Array<{
+              __typename?: 'ClimbVideo';
+              largePosterUrl?: string | null;
+              id: string;
+              boardName: string;
+              climbUuid: string;
+              climbName?: string | null;
+              logUuid?: string | null;
+              layoutId?: number | null;
+              difficulty?: string | null;
+              angle: number;
+              isMirror: boolean;
+              state: ClimbVideoState;
+              failure?: ClimbVideoFailure | null;
+              isMine: boolean;
+              postedAt: string;
+              durationMs?: number | null;
+              width?: number | null;
+              height?: number | null;
+              hasAudio?: boolean | null;
+              posterUrl?: string | null;
+              removedReason?: ClimbVideoRemovedReason | null;
+              removedUntil?: string | null;
+              appeal?: ClimbVideoAppeal | null;
+              namesLostBoard: boolean;
+              likeCount: number;
+              viewerLiked: boolean;
+              commentCount: number;
+              climber: {
+                __typename?: 'ClimbVideoClimber';
+                id: string;
+                displayName?: string | null;
+                avatarUrl?: string | null;
+              };
+              board?: {
+                __typename?: 'ClimbVideoBoard';
+                uuid: string;
+                name: string;
+                gymUuid?: string | null;
+                gymName?: string | null;
+                seenBy?: ClimbVideoBoardViewers | null;
+              } | null;
+            }>;
             participants: Array<{
               __typename?: 'SessionFeedParticipant';
               userId: string;
@@ -25870,6 +26275,17 @@ export type GetSessionWorkoutHeadlinesQuery = {
   }>;
 };
 
+export type GetMySmartPlaylistCountsForBoardQueryVariables = Exact<{
+  boardUuid: Scalars['String']['input'];
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  angle?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type GetMySmartPlaylistCountsForBoardQuery = {
+  __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+};
+
 export type FollowUserMutationVariables = Exact<{
   input: FollowInput;
 }>;
@@ -26896,6 +27312,268 @@ export type GetUserDataExportDownloadQuery = {
   };
 };
 
+export type GetWeekOnBoardQueryVariables = Exact<{
+  input: WeekOnBoardInput;
+}>;
+
+export type GetWeekOnBoardQuery = {
+  __typename?: 'Query';
+  weekOnBoard: {
+    __typename?: 'WeekOnBoard';
+    level?: {
+      __typename?: 'BoardLevel';
+      boardType: string;
+      layoutId: number;
+      minGrade: number;
+      maxGrade: number;
+      source: BoardLevelSource;
+      bestGrade?: number | null;
+    } | null;
+    trending: {
+      __typename?: 'WeekOnBoardList';
+      step?: WeekOnBoardStep | null;
+      totalCount: number;
+      grades?: { __typename?: 'WeekOnBoardGrades'; minGrade: number; maxGrade: number } | null;
+      climbs: Array<{
+        __typename?: 'WeekOnBoardClimb';
+        reason: {
+          __typename?: 'WeekOnBoardReason';
+          climbUuid: string;
+          isNew: boolean;
+          countKind: WeekOnBoardCountKind;
+          count: number;
+          usualCount?: number | null;
+          sends: number;
+          firstAscentAt?: string | null;
+          topAngle: number;
+          grade?: number | null;
+          gradeSource?: WeekOnBoardGradeSource | null;
+          tag?: WeekOnBoardTag | null;
+          isSetterFollowed: boolean;
+          followedClimberCount: number;
+          followedClimbers: Array<{
+            __typename?: 'ClimbVideoClimber';
+            id: string;
+            displayName?: string | null;
+            avatarUrl?: string | null;
+          }>;
+        };
+        climb: {
+          __typename?: 'Climb';
+          uuid: string;
+          layoutId?: number | null;
+          boardType?: string | null;
+          setter_username: string;
+          name: string;
+          description?: string | null;
+          frames: string;
+          framesCount?: number | null;
+          framesPace?: number | null;
+          controllerRouteUuid?: string | null;
+          angle: number;
+          statsAngle?: number | null;
+          ascensionist_count: number;
+          difficulty: string;
+          quality_average: string;
+          stars: number;
+          difficulty_error: string;
+          benchmark_difficulty?: string | null;
+          boardseshDifficulty?: number | null;
+          boardseshConfidence?: string | null;
+          compatibleSizeIds?: Array<number> | null;
+          characteristics?: Array<string> | null;
+          is_no_match?: boolean | null;
+        };
+      }>;
+    };
+    new: {
+      __typename?: 'WeekOnBoardList';
+      step?: WeekOnBoardStep | null;
+      totalCount: number;
+      grades?: { __typename?: 'WeekOnBoardGrades'; minGrade: number; maxGrade: number } | null;
+      climbs: Array<{
+        __typename?: 'WeekOnBoardClimb';
+        reason: {
+          __typename?: 'WeekOnBoardReason';
+          climbUuid: string;
+          isNew: boolean;
+          countKind: WeekOnBoardCountKind;
+          count: number;
+          usualCount?: number | null;
+          sends: number;
+          firstAscentAt?: string | null;
+          topAngle: number;
+          grade?: number | null;
+          gradeSource?: WeekOnBoardGradeSource | null;
+          tag?: WeekOnBoardTag | null;
+          isSetterFollowed: boolean;
+          followedClimberCount: number;
+          followedClimbers: Array<{
+            __typename?: 'ClimbVideoClimber';
+            id: string;
+            displayName?: string | null;
+            avatarUrl?: string | null;
+          }>;
+        };
+        climb: {
+          __typename?: 'Climb';
+          uuid: string;
+          layoutId?: number | null;
+          boardType?: string | null;
+          setter_username: string;
+          name: string;
+          description?: string | null;
+          frames: string;
+          framesCount?: number | null;
+          framesPace?: number | null;
+          controllerRouteUuid?: string | null;
+          angle: number;
+          statsAngle?: number | null;
+          ascensionist_count: number;
+          difficulty: string;
+          quality_average: string;
+          stars: number;
+          difficulty_error: string;
+          benchmark_difficulty?: string | null;
+          boardseshDifficulty?: number | null;
+          boardseshConfidence?: string | null;
+          compatibleSizeIds?: Array<number> | null;
+          characteristics?: Array<string> | null;
+          is_no_match?: boolean | null;
+        };
+      }>;
+    };
+  };
+};
+
+export type WeekOnBoardListFieldsFragment = {
+  __typename?: 'WeekOnBoardList';
+  step?: WeekOnBoardStep | null;
+  totalCount: number;
+  grades?: { __typename?: 'WeekOnBoardGrades'; minGrade: number; maxGrade: number } | null;
+  climbs: Array<{
+    __typename?: 'WeekOnBoardClimb';
+    reason: {
+      __typename?: 'WeekOnBoardReason';
+      climbUuid: string;
+      isNew: boolean;
+      countKind: WeekOnBoardCountKind;
+      count: number;
+      usualCount?: number | null;
+      sends: number;
+      firstAscentAt?: string | null;
+      topAngle: number;
+      grade?: number | null;
+      gradeSource?: WeekOnBoardGradeSource | null;
+      tag?: WeekOnBoardTag | null;
+      isSetterFollowed: boolean;
+      followedClimberCount: number;
+      followedClimbers: Array<{
+        __typename?: 'ClimbVideoClimber';
+        id: string;
+        displayName?: string | null;
+        avatarUrl?: string | null;
+      }>;
+    };
+    climb: {
+      __typename?: 'Climb';
+      uuid: string;
+      layoutId?: number | null;
+      boardType?: string | null;
+      setter_username: string;
+      name: string;
+      description?: string | null;
+      frames: string;
+      framesCount?: number | null;
+      framesPace?: number | null;
+      controllerRouteUuid?: string | null;
+      angle: number;
+      statsAngle?: number | null;
+      ascensionist_count: number;
+      difficulty: string;
+      quality_average: string;
+      stars: number;
+      difficulty_error: string;
+      benchmark_difficulty?: string | null;
+      boardseshDifficulty?: number | null;
+      boardseshConfidence?: string | null;
+      compatibleSizeIds?: Array<number> | null;
+      characteristics?: Array<string> | null;
+      is_no_match?: boolean | null;
+    };
+  }>;
+};
+
+export type GetWeekOnBoardPlaylistQueryVariables = Exact<{
+  input: GetSmartPlaylistInput;
+}>;
+
+export type GetWeekOnBoardPlaylistQuery = {
+  __typename?: 'Query';
+  smartPlaylist: {
+    __typename?: 'SmartPlaylistResult';
+    step?: WeekOnBoardStep | null;
+    totalCount: number;
+    hasMore: boolean;
+    meta: {
+      __typename?: 'SmartPlaylistMeta';
+      type: SmartPlaylistType;
+      userId: string;
+      userName: string;
+      userAvatar?: string | null;
+      climbCount: number;
+    };
+    reasons?: Array<{
+      __typename?: 'WeekOnBoardReason';
+      climbUuid: string;
+      isNew: boolean;
+      countKind: WeekOnBoardCountKind;
+      count: number;
+      usualCount?: number | null;
+      sends: number;
+      firstAscentAt?: string | null;
+      topAngle: number;
+      grade?: number | null;
+      gradeSource?: WeekOnBoardGradeSource | null;
+      tag?: WeekOnBoardTag | null;
+      isSetterFollowed: boolean;
+      followedClimberCount: number;
+      followedClimbers: Array<{
+        __typename?: 'ClimbVideoClimber';
+        id: string;
+        displayName?: string | null;
+        avatarUrl?: string | null;
+      }>;
+    }> | null;
+    climbs: Array<{
+      __typename?: 'Climb';
+      uuid: string;
+      layoutId?: number | null;
+      boardType?: string | null;
+      setter_username: string;
+      name: string;
+      description?: string | null;
+      frames: string;
+      framesCount?: number | null;
+      framesPace?: number | null;
+      controllerRouteUuid?: string | null;
+      angle: number;
+      statsAngle?: number | null;
+      ascensionist_count: number;
+      difficulty: string;
+      quality_average: string;
+      stars: number;
+      difficulty_error: string;
+      benchmark_difficulty?: string | null;
+      boardseshDifficulty?: number | null;
+      boardseshConfidence?: string | null;
+      compatibleSizeIds?: Array<number> | null;
+      characteristics?: Array<string> | null;
+      is_no_match?: boolean | null;
+    }>;
+  };
+};
+
 export const SessionFeedItemFieldsFragmentDoc = {
   kind: 'Document',
   definitions: [
@@ -27601,6 +28279,109 @@ export const UserDataExportStatusFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<UserDataExportStatusFieldsFragment, unknown>;
+export const WeekOnBoardListFieldsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'WeekOnBoardListFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'WeekOnBoardList' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'step' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'grades' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'minGrade' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'maxGrade' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbs' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'reason' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isNew' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'countKind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'usualCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'firstAscentAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'topAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'grade' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'gradeSource' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'tag' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isSetterFollowed' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'followedClimberCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'followedClimbers' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climb' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'setter_username' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'benchmark_difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<WeekOnBoardListFieldsFragment, unknown>;
 export const GetAuthenticatedUserIdDocument = {
   kind: 'Document',
   definitions: [
@@ -28023,6 +28804,18 @@ export const GetCrewFeedDocument = {
                                 kind: 'SelectionSet',
                                 selections: [
                                   { kind: 'FragmentSpread', name: { kind: 'Name', value: 'SessionFeedItemFields' } },
+                                  {
+                                    kind: 'Field',
+                                    name: { kind: 'Name', value: 'videos' },
+                                    selectionSet: {
+                                      kind: 'SelectionSet',
+                                      selections: [
+                                        { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                                        { kind: 'Field', name: { kind: 'Name', value: 'largePosterUrl' } },
+                                      ],
+                                    },
+                                  },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'videoCount' } },
                                 ],
                               },
                             },
@@ -28252,6 +29045,67 @@ export const GetCrewFeedDocument = {
           },
           { kind: 'Field', name: { kind: 'Name', value: 'socialEntityType' } },
           { kind: 'Field', name: { kind: 'Name', value: 'socialEntityId' } },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
         ],
       },
     },
@@ -42643,6 +43497,66 @@ export const GetSessionWorkoutHeadlinesDocument = {
     },
   ],
 } as unknown as DocumentNode<GetSessionWorkoutHeadlinesQuery, GetSessionWorkoutHeadlinesQueryVariables>;
+export const GetMySmartPlaylistCountsForBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMySmartPlaylistCountsForBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sizeId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMySmartPlaylistCountsForBoardQuery, GetMySmartPlaylistCountsForBoardQueryVariables>;
 export const FollowUserDocument = {
   kind: 'Document',
   definitions: [
@@ -45107,3 +46021,294 @@ export const GetUserDataExportDownloadDocument = {
     },
   ],
 } as unknown as DocumentNode<GetUserDataExportDownloadQuery, GetUserDataExportDownloadQueryVariables>;
+export const GetWeekOnBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetWeekOnBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'WeekOnBoardInput' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'weekOnBoard' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'level' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'minGrade' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'maxGrade' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'source' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'bestGrade' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'trending' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'WeekOnBoardListFields' } }],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'new' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'WeekOnBoardListFields' } }],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'WeekOnBoardListFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'WeekOnBoardList' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'step' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'grades' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'minGrade' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'maxGrade' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbs' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'reason' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isNew' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'countKind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'usualCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'firstAscentAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'topAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'grade' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'gradeSource' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'tag' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isSetterFollowed' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'followedClimberCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'followedClimbers' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climb' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'setter_username' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'benchmark_difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetWeekOnBoardQuery, GetWeekOnBoardQueryVariables>;
+export const GetWeekOnBoardPlaylistDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetWeekOnBoardPlaylist' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'GetSmartPlaylistInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'smartPlaylist' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'meta' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userAvatar' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'step' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'reasons' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isNew' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'countKind' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'usualCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'firstAscentAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'topAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'grade' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'gradeSource' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'tag' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isSetterFollowed' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'followedClimberCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'followedClimbers' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climbs' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'setter_username' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'benchmark_difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetWeekOnBoardPlaylistQuery, GetWeekOnBoardPlaylistQueryVariables>;

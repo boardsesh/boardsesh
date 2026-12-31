@@ -1,7 +1,9 @@
+import { checkTypeScript } from './typescript-tasks';
+
 /**
  * Typecheck tasks for shared packages that compile on their own: no codegen
- * and no build output from another package. Each runs the package's own
- * `tsc --noEmit`, and the root `typecheck` aggregate depends on every one.
+ * and no build output from another package. Each checks the package's
+ * tsconfig with --noEmit, and the root `typecheck` aggregate depends on every one.
  * A package that needs a prerequisite keeps its own entry in vite.config.ts.
  */
 const SELF_CONTAINED_SHARED_PACKAGES = [
@@ -30,6 +32,6 @@ export const selfContainedTypecheckTaskNames: SelfContainedTypecheckTask[] = SEL
 export const selfContainedTypecheckTasks = Object.fromEntries(
   SELF_CONTAINED_SHARED_PACKAGES.map((packageName) => [
     `typecheck:${packageName}`,
-    { command: `pnpm --filter @boardsesh/${packageName} run typecheck` },
+    { command: checkTypeScript(`shared/${packageName}`) },
   ]),
 ) as Record<SelfContainedTypecheckTask, { command: string }>;

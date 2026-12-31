@@ -68,7 +68,7 @@ export type FollowedAuthorLists = {
  * does.
  */
 export async function resolveFollowedAuthorLists(
-  db: DbInstance,
+  db: Pick<DbInstance, 'select'>,
   followerId: string,
   boardType: string,
 ): Promise<FollowedAuthorLists> {

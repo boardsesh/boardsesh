@@ -92,6 +92,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Followers and following, rows and list totals | Yes | `social/follows.ts` |
 | Search for people | Yes | `social/search.ts` |
 | Search for people and setters | Yes, setter names of their account included | `social/search-users-and-setters.ts` |
+| Trending and New on a board (`weekOnBoard` and their playlists) | Yes: the climb stays, not marked as by a setter you follow. Climbers you follow who logged it: shared rule | `services/week-on-board/list-sql.ts`, `followed-climbers.ts` |
 | Setter page and setter avatars | Yes: the climbs stay, no account is named | `getSetterAccounts` in `social/setter-follows.ts` |
 | A climb's `userId` | Yes: null | `climbs/climb-author.ts` |
 | New climbs on a layout, listed and live | Yes: the climb stays, under its setter name | `social/new-climb-subscriptions.ts`, `social/new-climb-feed-subscription.ts` |
@@ -108,6 +109,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Comment counts on logs, gyms, proposals and videos | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
 | Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes, also for an editor or viewer of the list. Their role stays, so lifting the block opens it again | Shared rule (`privacy/playlists.ts`) |
+| A gym's notice, and reporting it | Yes, except for whoever can edit the gym: it reads as if there were none | `readNotice` in `social/gym-notices/read.ts`, `isBlockedBetween` in `report.ts` |
 | Saving gym picks | Yes: a pick its editor cannot see because of a block stays, for the climbers who can | `readPicksBehindBlock` in `social/gym-picks-read.ts` |
 | Grade and quality proposals | Yes: the proposal counts, its author is unnamed | Shared rule in `proposals/enrichment.ts` |
 | Activity feed, trending, following and global ascents, session cards | Yes | Shared rule |
@@ -162,4 +164,5 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | `user-blocks-comment-counts.test.ts` | Every comment count against the thread behind it, and replies under a hidden comment |
 | `user-blocks-board-access.test.ts` | An invite and a share link at the same moment as a block, and blocking again |
 | `user-blocks-places.test.ts` | Sessions, boards, gyms, moderators |
+| `gym-notices.test.ts` | A gym's notice from both sides, and for a colleague of whoever wrote it |
 | `gym-picks.test.ts` | A pick kept through a save by a staff member in a block with its author |

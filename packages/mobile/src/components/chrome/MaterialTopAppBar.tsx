@@ -6,7 +6,7 @@ import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 
 type MaterialTopAppBarProps = {
-  /** The bar row: the leading avatar, a `MaterialAppBarTitle` (or a title-menu) and the actions. */
+  /** The bar row: the leading avatar, a `MaterialAppBarTitle` and the actions. */
   children: ReactNode;
   /** Rows drawn under the bar inside the same band (Profile's tabs, the Climbs search row). */
   below?: ReactNode;

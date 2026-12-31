@@ -178,6 +178,8 @@ describe('HomeCustomizeSheet', () => {
       `${SECTION_KEY}.projectBeta`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.week`,
+      `${SECTION_KEY}.boardWeek`,
+      `${SECTION_KEY}.gym`,
       `${SECTION_KEY}.projects`,
       'climbLater.title',
       `${SECTION_KEY}.newBenchmarks`,
@@ -239,11 +241,11 @@ describe('HomeCustomizeSheet', () => {
   it('moves a section one listed row, over the ones the sheet leaves out, and reports it by section id', () => {
     renderSheet();
     act(() => {
-      fireEvent.click(screen.getByTestId('section-layout-move-up-projects'));
+      fireEvent.click(screen.getByTestId('section-layout-move-up-gym'));
     });
-    // Past the week on your board and your gym, which have no row yet.
-    expect(switchLabels().slice(3, 5)).toEqual([`${SECTION_KEY}.projects`, `${SECTION_KEY}.week`]);
-    expect(analytics.trackSettingChanged.mock.calls).toEqual([['homeScreen', 'moveUp', 'projects']]);
+    // Past the week on your board, the row above it.
+    expect(switchLabels().slice(4, 6)).toEqual([`${SECTION_KEY}.gym`, `${SECTION_KEY}.boardWeek`]);
+    expect(analytics.trackSettingChanged.mock.calls).toEqual([['homeScreen', 'moveUp', 'gym']]);
   });
 
   it('switches a section and Restore defaults brings back the default Home', () => {

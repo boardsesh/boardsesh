@@ -43,7 +43,7 @@ jobs:
           cache: false
       - run: vp install --frozen-lockfile
       - run: vp test run --project scripts scripts/__tests__/apple- --reporter=agent
-      - run: vp exec tsc --noEmit -p scripts/tsconfig.json
+      - run: vp exec tsrs --noEmit -p scripts/tsconfig.json
 
   monitor:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')

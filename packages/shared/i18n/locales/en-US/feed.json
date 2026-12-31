@@ -11,6 +11,8 @@
         "keepClimbing": "Keep climbing",
         "startWithCrew": "Start a session with crew",
         "withClimber": "with {{name}}",
+        "climbingHere_one": "{{count}} climbing here now",
+        "climbingHere_other": "{{count}} climbing here now",
         "switchHint": "Opens your boards to switch",
         "findTitle": "Find your board",
         "findBody": "Pick the board you climb on to see climbs, beta and your crew."
@@ -23,16 +25,6 @@
       "searchAction": "Find climbers",
       "emptyTitle": "No sessions yet",
       "emptyBody": "Follow climbers to fill this with sessions and daily sends.",
-      "sessionsTitle": "Recent sessions",
-      "boardEmptyTitle": "Quiet on {{board}} right now",
-      "boardEmptyBody": "Be the first to log a session, or see what everyone else is climbing.",
-      "boardEmptyCta": "Browse everyone",
-      "scope": {
-        "myCrew": "My crew",
-        "everyone": "Everyone",
-        "findGym": "Find a gym near you",
-        "hint": "Switches whose climbs you see"
-      },
       "sections": {
         "week": {
           "title": "This week",
@@ -58,6 +50,38 @@
           "lastWorkoutOn": "Last workout · {{day}}",
           "lastWorkoutSends_one": "{{count}} send",
           "lastWorkoutSends_other": "{{count}} sends"
+        },
+        "boardWeek": {
+          "title": "This week on your {{board}}",
+          "trending": "Trending",
+          "new": "New",
+          "seeAll": "See all",
+          "seeAllList": "See all {{list}} climbs",
+          "newFromFollowed": "New from a setter you follow",
+          "ascents_one": "{{count}} ascent",
+          "ascents_other": "{{count}} ascents",
+          "climbers_one": "{{count}} climber",
+          "climbers_other": "{{count}} climbers",
+          "ascentsWeek_one": "{{count}} ascent this week",
+          "ascentsWeek_other": "{{count}} ascents this week",
+          "climbersWeek_one": "{{count}} climber this week",
+          "climbersWeek_other": "{{count}} climbers this week",
+          "ascentsMonth_one": "{{count}} ascent this month",
+          "ascentsMonth_other": "{{count}} ascents this month",
+          "climbersMonth_one": "{{count}} climber this month",
+          "climbersMonth_other": "{{count}} climbers this month",
+          "usual": "usually {{usual}}",
+          "setterFollowed": "by a setter you follow",
+          "followedUnnamed_one": "{{count}} climber you follow tried it",
+          "followedUnnamed_other": "{{count}} climbers you follow tried it",
+          "followedTried_one": "{{names}} tried it",
+          "followedTried_other": "{{names}} tried it",
+          "tags": {
+            "yourProject": "Your project",
+            "inRange": "In your range",
+            "stepUp": "A step up",
+            "atBest": "At your best"
+          }
         },
         "projects": {
           "title": "Back to your projects",
@@ -104,10 +128,6 @@
           "title": "At your level",
           "all": "All playlists"
         },
-        "empty": {
-          "title": "Your Home is empty",
-          "body": "Turn sections back on to see your board, your session or your crew."
-        },
         "beta": {
           "title": "Fresh beta",
           "titleNamed": "Fresh beta on your {{board}}",
@@ -122,15 +142,39 @@
           "unknownClimb": "Unknown climb",
           "openClimb": "Open {{climb}}",
           "watchAll": "Watch all"
+        },
+        "gym": {
+          "title": "At {{gym}}",
+          "picks": "Gym picks",
+          "seeComp": "See the comp",
+          "seeCompNamed": "See the comp: {{comp}}",
+          "today": {
+            "title": "Climbed here today",
+            "climbers_one": "{{count}} climber",
+            "climbers_other": "{{count}} climbers",
+            "two": "{{first}} and {{second}}",
+            "oneAndOthers_one": "{{first}} and {{count}} other",
+            "oneAndOthers_other": "{{first}} and {{count}} others",
+            "twoAndOthers_one": "{{first}}, {{second}} and {{count}} other",
+            "twoAndOthers_other": "{{first}}, {{second}} and {{count}} others"
+          }
         }
+      },
+      "rings": {
+        "live": "{{name}}, climbing now, join",
+        "liveOwn": "{{name}}, climbing with you now, open session",
+        "newVideos_one": "{{name}}, {{count}} new video, play",
+        "newVideos_other": "{{name}}, {{count}} new videos, play",
+        "seen": "{{name}}, nothing new, play their videos again"
+      },
+      "tiles": {
+        "topProject": "Top project",
+        "newBeta": "New beta",
+        "newBetaPill": "New"
       }
     },
     "liveSessions": {
-      "title": "Your crew now",
-      "liveCount_one": "{{count}} live",
-      "liveCount_other": "{{count}} live",
       "live": "Live",
-      "quiet": "Quiet",
       "names": {
         "two": "{{first}} and {{second}}",
         "you": "You",
@@ -138,10 +182,6 @@
         "justYou": "Just you so far",
         "someone": "A climber"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Board you follow",
-      "onClimb": "On {{climb}}",
-      "onClimbGrade": "On {{climb}} · {{grade}}",
       "sends_one": "{{count}} send",
       "sends_other": "{{count}} sends",
       "elapsed": {
@@ -152,24 +192,8 @@
       },
       "actions": {
         "join": "Join",
-        "open": "Open",
-        "invite": "Invite"
+        "open": "Open"
       },
-      "start": {
-        "title": "Start a session",
-        "body": "People who follow you can see it here and join.",
-        "cta": "Start a session",
-        "bleTitle": "You're on {{board}}",
-        "bleBody": "Start a session so your crew can join."
-      },
-      "find": {
-        "title": "Bring your crew",
-        "body": "Follow climbers and their live sessions land here.",
-        "cta": "Find climbers"
-      },
-      "error": "Couldn't load who's climbing.",
-      "offline": "No signal. Sessions show up again when you're back online.",
-      "offlineMode": "Offline mode is on. Sessions show up again when you turn it off.",
       "board": {
         "header": "Climbing here now",
         "more_one": "{{count}} more",
@@ -184,11 +208,8 @@
         "namesOthers_other": "{{name}} and {{count}} others",
         "youOthers_one": "You and {{count}} other",
         "youOthers_other": "You and {{count}} others",
-        "liveOn": "live on {{board}}",
         "liveNow": "live now",
-        "quietOn": "quiet on {{board}}",
         "quietNow": "quiet now",
-        "boardAngle": "{{board}} at {{angle}} degrees",
         "started": "started {{elapsed}} ago",
         "minutes_one": "{{count}} minute",
         "minutes_other": "{{count}} minutes",
@@ -196,7 +217,6 @@
         "hours_other": "{{count}} hours",
         "hardest": "hardest {{grade}}",
         "hint": "Opens the session",
-        "invite": "Invite climbers to your session",
         "justStarted": "just started"
       }
     }
@@ -286,6 +306,7 @@
     "flashesCount_one": "{{count}} flash",
     "flashesCount_other": "{{count}} flashes",
     "hardestGrade": "{{grade}} hardest",
+    "hardestInLine": "Hardest {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "Send",
@@ -299,7 +320,12 @@
     "attempts_one": "{{count}} try",
     "attempts_other": "{{count}} tries",
     "openHint": "Opens the session",
-    "openHardestClimb": "Open {{climb}}"
+    "openHardestClimb": "Open {{climb}}",
+    "playVideoBy": "Play {{climber}}'s video of {{climb}}",
+    "playYourVideo": "Play your video of {{climb}}",
+    "playVideo": "Play the video of {{climb}}",
+    "moreVideos_one": "+{{count}} more video",
+    "moreVideos_other": "+{{count}} more videos"
   },
   "socialActions": {
     "upvoteWithCount_one": "Like, {{count}} like",

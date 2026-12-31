@@ -759,6 +759,17 @@
       "kept": "已保留",
       "removeTitle": "移除这条评论？",
       "removeBody": "所有人都不会再看到它，也无法恢复。下面的回复会保留，我们不会通知任何人。"
+    },
+    "notices": {
+      "title": "被举报的岩馆公告",
+      "empty": "没有等待审核的公告",
+      "live": "当前显示中",
+      "over": "已不再显示",
+      "postedBy": "由 {{name}} 发布",
+      "opensGym": "打开岩馆",
+      "opensProfile": "打开个人资料",
+      "removeTitle": "移除这条公告？",
+      "removeBody": "{{gym}} 的岩友会立即看不到它。我们不会通知岩馆。"
     }
   },
   "comments": {
@@ -1341,6 +1352,15 @@
     "undoTrim": "撤销剪辑"
   },
   "wizard": {
+    "home": {
+      "title": "你的导入",
+      "carryOn": "继续",
+      "ready_one": "{{count}} 次完攀可以发布",
+      "ready_other": "{{count}} 次完攀可以发布",
+      "see": "查看导入",
+      "openHint": "打开导入",
+      "hide": "隐藏这次导入"
+    },
     "pick": {
       "lead": "选择这次训练的视频，我们会把每个视频放到你记录的线路上。",
       "private": "视频仍保存在“照片”中。在你发布之前，只有你能看到。",

@@ -759,6 +759,17 @@
       "kept": "Kept",
       "removeTitle": "Remove this comment?",
       "removeBody": "It goes for everyone, for good. Replies to it stay, and nobody is told."
+    },
+    "notices": {
+      "title": "Reported gym notices",
+      "empty": "No notices waiting",
+      "live": "Up now",
+      "over": "Not up any more",
+      "postedBy": "Posted by {{name}}",
+      "opensGym": "Opens the gym",
+      "opensProfile": "Opens the profile",
+      "removeTitle": "Remove this notice?",
+      "removeBody": "Climbers at {{gym}} stop seeing it right away. We don’t tell the gym."
     }
   },
   "comments": {
@@ -1341,6 +1352,15 @@
     "undoTrim": "Undo trim"
   },
   "wizard": {
+    "home": {
+      "title": "Your import",
+      "carryOn": "Carry on",
+      "ready_one": "{{count}} send ready to post",
+      "ready_other": "{{count}} sends ready to post",
+      "see": "See the import",
+      "openHint": "Opens the import",
+      "hide": "Hide this import"
+    },
     "pick": {
       "lead": "Pick the videos from your session. We put each one on the climb you logged.",
       "private": "Your videos stay in Photos. Only you can see them until you post one.",

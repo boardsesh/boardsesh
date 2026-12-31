@@ -16,6 +16,7 @@
     "@types/node": "24.19.5",
     "devvit": "0.15.8",
     "esbuild": "0.28.2",
+    "tsrs": "7.1.0",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
   },

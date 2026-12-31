@@ -104,6 +104,23 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { gymPicks: [] } },
     reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
   },
+  GetGym: {
+    response: { data: { gym: null } },
+    reason:
+      'Home asks which kind of gym the board is at; the recorded set predates its gym section, hidden without one',
+  },
+  GetGymPicksForHome: {
+    response: { data: { gymPicks: [] } },
+    reason: 'the recorded gyms predate staff picks and the gym section on Home hides the shelf when empty',
+  },
+  GymNotice: {
+    response: { data: { gymNotice: null } },
+    reason: 'the recorded gyms predate notices from their staff, and Home hides the card without one',
+  },
+  GetGymToday: {
+    response: { data: { gymToday: { climberCount: 0, sendCount: 0, windowHours: 24, climbers: [] } } },
+    reason: 'the captures hold no gym counts of one day, and Home hides the row when nobody climbed',
+  },
   LogExtras: {
     response: { data: { logExtras: [] } },
     reason:
@@ -112,6 +129,18 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
   GetNewBenchmarksForMe: {
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
+  },
+  GetWeekOnBoard: {
+    response: {
+      data: {
+        weekOnBoard: {
+          level: null,
+          trending: { step: null, grades: null, totalCount: 0, climbs: [] },
+          new: { step: null, grades: null, totalCount: 0, climbs: [] },
+        },
+      },
+    },
+    reason: 'the lists change daily and are newer than the recorded set; Home draws no section for two empty ones',
   },
   GetMyDraftClimbCount: {
     response: { data: { myDraftClimbCount: 0 } },

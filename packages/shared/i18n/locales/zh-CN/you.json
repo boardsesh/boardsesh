@@ -58,7 +58,8 @@
       "loadError": "无法加载攀爬者",
       "retry": "重试",
       "instagramLink": "Instagram",
-      "instagramOpenError": "无法打开 Instagram"
+      "instagramOpenError": "无法打开 Instagram",
+      "findGym": "寻找附近的岩馆"
     },
     "profile": {
       "title": "个人主页",

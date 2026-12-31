@@ -105,8 +105,13 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
   'Query.smartPlaylist':
     'the seeded tick is a send with no quality rating, so no smart list selects it; the visibility of its refs is pinned by spray-wall-api.test.ts',
+  'Query.weekOnBoard':
+    'spray walls have no trending or new list: the board resolver refuses a spray board, and week-on-board-trending.test.ts pins the empty answer on one with rising climbs',
   'Query.profileBenchmarks':
     "spray walls are left out by board type (`ne(board_type, 'spray')` on the sends, and the spray list is always empty) and a spray wall never has an official mark, so the owner gets no setup and no example climb; profile-benchmarks.test.ts pins the spray scope and setup",
+  'Query.mySmartPlaylistCounts':
+    'list types and counts, never a climb; a spray wall is no recommendation target, so its boardUuid gives no recommendation counts at all; board-level-lists.test.ts pins that, and that no board the caller cannot open is counted or replaced by another',
+  'Query.myBoardLevel': "the caller's own grade range on a board type and layout; no climb or wall metadata",
   'Query.newBenchmarksForMe':
     "spray walls are left out by board type (`ne(board_type, 'spray')` on the caller's boards) and a spray wall never has an official mark, so the owner gets []; new-benchmarks-for-me.test.ts pins which marks reach a shelf",
   'Query.playlistSetters':
@@ -173,6 +178,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'counts and climbers, never a climb or a wall. gym-today.test.ts pins that a private or unlisted board at the gym adds nothing.',
   'Query.gymPickOptions':
     'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
+  'Query.gymNotice':
+    "a gym's own short text and its dates. It reads no board, wall or climb row, and the seed posts no notice. gym-notices.test.ts pins who may read it.",
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
 
   // --- moderation queue -------------------------------------------------------

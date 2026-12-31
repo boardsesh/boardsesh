@@ -759,6 +759,17 @@
       "kept": "Gardé",
       "removeTitle": "Retirer ce commentaire ?",
       "removeBody": "Il disparaît pour tout le monde, définitivement. Les réponses restent et personne n’est prévenu."
+    },
+    "notices": {
+      "title": "Annonces de salles signalées",
+      "empty": "Aucune annonce en attente",
+      "live": "En ligne maintenant",
+      "over": "N’est plus en ligne",
+      "postedBy": "Publiée par {{name}}",
+      "opensGym": "Ouvre la salle",
+      "opensProfile": "Ouvre le profil",
+      "removeTitle": "Retirer cette annonce ?",
+      "removeBody": "Elle disparaît tout de suite pour tout le monde à {{gym}}. La salle n’est pas prévenue."
     }
   },
   "comments": {
@@ -1341,6 +1352,15 @@
     "undoTrim": "Annuler la découpe"
   },
   "wizard": {
+    "home": {
+      "title": "Ton import",
+      "carryOn": "Continuer",
+      "ready_one": "{{count}} croix prête à publier",
+      "ready_other": "{{count}} croix prêtes à publier",
+      "see": "Voir l’import",
+      "openHint": "Ouvre l’import",
+      "hide": "Masquer cet import"
+    },
     "pick": {
       "lead": "Choisis les vidéos de ta séance. On place chacune sur le bloc que tu as noté.",
       "private": "Tes vidéos restent dans Photos. Toi seul·e les vois tant que tu n’en publies pas.",

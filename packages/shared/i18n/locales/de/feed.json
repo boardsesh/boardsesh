@@ -11,6 +11,8 @@
         "keepClimbing": "Weiterklettern",
         "startWithCrew": "Starte eine Session mit deiner Crew",
         "withClimber": "mit {{name}}",
+        "climbingHere_one": "{{count}} klettert gerade hier",
+        "climbingHere_other": "{{count}} klettern gerade hier",
         "switchHint": "Öffnet deine Boards zum Wechseln",
         "findTitle": "Finde dein Board",
         "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
@@ -23,16 +25,6 @@
       "searchAction": "Kletterer*innen finden",
       "emptyTitle": "Noch keine Sessions",
       "emptyBody": "Folg ein paar Kletterer*innen, dann füllt sich das hier mit Sessions und Begehungen.",
-      "sessionsTitle": "Letzte Sessions",
-      "boardEmptyTitle": "Auf {{board}} ist gerade Ruhe",
-      "boardEmptyBody": "Trag als Erste*r eine Session ein oder schau, was alle anderen klettern.",
-      "boardEmptyCta": "Alle ansehen",
-      "scope": {
-        "myCrew": "Meine Crew",
-        "everyone": "Alle",
-        "findGym": "Halle in deiner Nähe finden",
-        "hint": "Legt fest, wessen Boulder du siehst"
-      },
       "sections": {
         "week": {
           "title": "Diese Woche",
@@ -58,6 +50,38 @@
           "lastWorkoutOn": "Letztes Workout · {{day}}",
           "lastWorkoutSends_one": "{{count}} Begehung",
           "lastWorkoutSends_other": "{{count}} Begehungen"
+        },
+        "boardWeek": {
+          "title": "Diese Woche auf deinem {{board}}",
+          "trending": "Im Trend",
+          "new": "Neu",
+          "seeAll": "Alle ansehen",
+          "seeAllList": "Alle ansehen: {{list}}",
+          "newFromFollowed": "Neu von einer*m Routenbauer*in, der*dem du folgst",
+          "ascents_one": "{{count}} Begehung",
+          "ascents_other": "{{count}} Begehungen",
+          "climbers_one": "{{count}} Kletterer*in",
+          "climbers_other": "{{count}} Kletterer*innen",
+          "ascentsWeek_one": "{{count}} Begehung diese Woche",
+          "ascentsWeek_other": "{{count}} Begehungen diese Woche",
+          "climbersWeek_one": "{{count}} Kletterer*in diese Woche",
+          "climbersWeek_other": "{{count}} Kletterer*innen diese Woche",
+          "ascentsMonth_one": "{{count}} Begehung diesen Monat",
+          "ascentsMonth_other": "{{count}} Begehungen diesen Monat",
+          "climbersMonth_one": "{{count}} Kletterer*in diesen Monat",
+          "climbersMonth_other": "{{count}} Kletterer*innen diesen Monat",
+          "usual": "sonst {{usual}}",
+          "setterFollowed": "von einer*m Routenbauer*in, der*dem du folgst",
+          "followedUnnamed_one": "{{count}} Person, der du folgst, hat ihn probiert",
+          "followedUnnamed_other": "{{count}} Personen, denen du folgst, haben ihn probiert",
+          "followedTried_one": "{{names}} hat ihn probiert",
+          "followedTried_other": "{{names}} haben ihn probiert",
+          "tags": {
+            "yourProject": "Dein Projekt",
+            "inRange": "In deinem Bereich",
+            "stepUp": "Eine Stufe höher",
+            "atBest": "An deinem Maximum"
+          }
         },
         "projects": {
           "title": "Zurück zu deinen Projekten",
@@ -104,10 +128,6 @@
           "title": "Auf deinem Level",
           "all": "Alle Playlists"
         },
-        "empty": {
-          "title": "Dein Start ist leer",
-          "body": "Schalte Abschnitte wieder ein, um dein Board, deine Session oder deine Crew zu sehen."
-        },
         "beta": {
           "title": "Frische Beta",
           "titleNamed": "Frische Beta auf deinem {{board}}",
@@ -122,15 +142,39 @@
           "unknownClimb": "Unbekannter Boulder",
           "openClimb": "{{climb}} öffnen",
           "watchAll": "Alle ansehen"
+        },
+        "gym": {
+          "title": "Bei {{gym}}",
+          "picks": "Auswahl der Halle",
+          "seeComp": "Wettkampf ansehen",
+          "seeCompNamed": "Wettkampf ansehen: {{comp}}",
+          "today": {
+            "title": "Heute hier geklettert",
+            "climbers_one": "{{count}} Person",
+            "climbers_other": "{{count}} Personen",
+            "two": "{{first}} und {{second}}",
+            "oneAndOthers_one": "{{first}} und {{count}} weitere Person",
+            "oneAndOthers_other": "{{first}} und {{count}} weitere",
+            "twoAndOthers_one": "{{first}}, {{second}} und {{count}} weitere Person",
+            "twoAndOthers_other": "{{first}}, {{second}} und {{count}} weitere"
+          }
         }
+      },
+      "rings": {
+        "live": "{{name}}, klettert gerade, beitreten",
+        "liveOwn": "{{name}}, klettert gerade mit dir, Session öffnen",
+        "newVideos_one": "{{name}}, {{count}} neues Video, abspielen",
+        "newVideos_other": "{{name}}, {{count}} neue Videos, abspielen",
+        "seen": "{{name}}, nichts Neues, Videos noch mal ansehen"
+      },
+      "tiles": {
+        "topProject": "Top-Projekt",
+        "newBeta": "Neue Beta",
+        "newBetaPill": "Neu"
       }
     },
     "liveSessions": {
-      "title": "Deine Crew jetzt",
-      "liveCount_one": "{{count}} live",
-      "liveCount_other": "{{count}} live",
       "live": "Live",
-      "quiet": "Ruhig",
       "names": {
         "two": "{{first}} und {{second}}",
         "you": "Du",
@@ -138,10 +182,6 @@
         "justYou": "Bisher nur du",
         "someone": "Jemand"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Board, dem du folgst",
-      "onClimb": "An {{climb}}",
-      "onClimbGrade": "An {{climb}} · {{grade}}",
       "sends_one": "{{count}} Begehung",
       "sends_other": "{{count}} Begehungen",
       "elapsed": {
@@ -152,24 +192,8 @@
       },
       "actions": {
         "join": "Beitreten",
-        "open": "Öffnen",
-        "invite": "Einladen"
+        "open": "Öffnen"
       },
-      "start": {
-        "title": "Starte eine Session",
-        "body": "Wer dir folgt, sieht sie hier und kann beitreten.",
-        "cta": "Session starten",
-        "bleTitle": "Du bist an {{board}}",
-        "bleBody": "Starte eine Session, damit deine Crew beitreten kann."
-      },
-      "find": {
-        "title": "Hol deine Crew dazu",
-        "body": "Folg Kletterer*innen und ihre Live-Sessions landen hier.",
-        "cta": "Kletterer*innen finden"
-      },
-      "error": "Konnte nicht laden, wer gerade klettert.",
-      "offline": "Kein Netz. Sessions tauchen wieder auf, sobald du online bist.",
-      "offlineMode": "Offline-Modus ist an. Sessions tauchen wieder auf, sobald du ihn ausschaltest.",
       "board": {
         "header": "Gerade hier am Klettern",
         "more_one": "{{count}} weitere",
@@ -184,11 +208,8 @@
         "namesOthers_other": "{{name}} und {{count}} weitere Personen",
         "youOthers_one": "Du und {{count}} weitere Person",
         "youOthers_other": "Du und {{count}} weitere Personen",
-        "liveOn": "live an {{board}}",
         "liveNow": "gerade live",
-        "quietOn": "ruhig an {{board}}",
         "quietNow": "gerade ruhig",
-        "boardAngle": "{{board}} bei {{angle}} Grad",
         "started": "vor {{elapsed}} gestartet",
         "minutes_one": "{{count}} Minute",
         "minutes_other": "{{count}} Minuten",
@@ -196,7 +217,6 @@
         "hours_other": "{{count}} Stunden",
         "hardest": "schwerste Begehung {{grade}}",
         "hint": "Öffnet die Session",
-        "invite": "Kletterer*innen zu deiner Session einladen",
         "justStarted": "gerade gestartet"
       }
     }
@@ -286,6 +306,7 @@
     "flashesCount_one": "{{count}} Flash",
     "flashesCount_other": "{{count}} Flashes",
     "hardestGrade": "{{grade}} schwerster",
+    "hardestInLine": "Schwerster: {{grade}}",
     "status": {
       "flash": "Geflasht",
       "send": "Getoppt",
@@ -299,7 +320,12 @@
     "attempts_one": "{{count}} Versuch",
     "attempts_other": "{{count}} Versuche",
     "openHint": "Öffnet die Session",
-    "openHardestClimb": "{{climb}} öffnen"
+    "openHardestClimb": "{{climb}} öffnen",
+    "playVideoBy": "Video von {{climber}} zu {{climb}} abspielen",
+    "playYourVideo": "Dein Video zu {{climb}} abspielen",
+    "playVideo": "Video zu {{climb}} abspielen",
+    "moreVideos_one": "+{{count}} weiteres Video",
+    "moreVideos_other": "+{{count}} weitere Videos"
   },
   "socialActions": {
     "upvoteWithCount_one": "Liken, {{count}} Like",

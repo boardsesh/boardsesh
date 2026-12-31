@@ -2,11 +2,14 @@ import { ReadableColumn } from '../../src/components/ReadableColumn';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import { ActivityIndicator } from '../../src/components/ActivityIndicator';
+import { Button } from '../../src/components/Button';
+import { useOpenGymFinder } from '../../src/lib/gym-map/use-full-screen-gym-map';
+import { useScopedRouter as useRouter } from '../../src/lib/routing/scoped-navigation';
 import { OfflineState } from '../../src/components/OfflineState';
 import { SearchField } from '../../src/components/SearchField';
 import { useEndReachedWhileFocused } from '../../src/hooks/use-end-reached-while-focused';
@@ -31,6 +34,10 @@ export default function ClimberSearchScreen() {
   const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const paddingBottom = insets.bottom + spacing[4];
+
+  const handleFindGym = useOpenGymFinder(useRouter());
+  // The board picker opens this screen too, and has its own way to the gym map.
+  const offersGymFinder = !usePathname().startsWith('/boards');
 
   const inputRef = useRef<TextInputInstance>(null);
   const { data: currentProfile } = useProfile();
@@ -142,6 +149,11 @@ export default function ClimberSearchScreen() {
             autoFocus
           />
         </View>
+        {offersGymFinder && showHint ? (
+          <View style={styles.findGym}>
+            <Button title={t('mobile.social.findGym')} icon="location" variant="text" onPress={handleFindGym} />
+          </View>
+        ) : null}
 
         <FlashList
           data={visiblePeople}
@@ -173,6 +185,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[2],
     paddingBottom: spacing[2],
+  },
+  findGym: {
+    alignItems: 'center',
+    paddingHorizontal: spacing[4],
   },
   footer: {
     paddingVertical: spacing[5],

@@ -1,4 +1,5 @@
 import type { BetaLinksGqlRow } from '../beta-video-url';
+import type { ClimbVideo } from '../generated/types';
 
 // Activity feed types
 
@@ -344,6 +345,10 @@ export type SessionFeedItem = {
   hardestGrade?: string | null;
   hardestSend?: SessionFeedTickHighlight | null;
   featuredBeta?: SessionFeedBetaHighlight | null;
+  // At most 3, newest first. The server always sends these two, but only the
+  // crew feed's query asks for them, and a page the phone kept can predate them.
+  videos?: ClimbVideo[];
+  videoCount?: number;
   socialEntityType: 'session' | 'tick';
   socialEntityId: string;
   firstTickAt: string;

@@ -1,5 +1,6 @@
 import { useNativeRootHeader } from '../../../src/hooks/use-native-root-header';
 import { NativeTabletContent } from '../../../src/components/navigation/NativeTabletContent';
+import { HIDDEN_HEADER_TITLE_STYLE } from '../../../src/components/chrome/hidden-header-title';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useStackScreenOptions } from '../../../src/hooks/use-stack-screen-options';
@@ -17,14 +18,16 @@ export default function HomeLayout() {
       <NativeTabContentInsetProbe />
       <NativeTabletContent>
         <Stack screenOptions={screenOptions}>
-          {/* UIKit titles every native root, including its signed-out empty state.
-          HomeTopChrome adds account, scope and notifications actions when mounted. */}
+          {/* The tab already names the screen, so the header draws no title, large or
+          inline. `title` stays for the back button's long-press menu. HomeTopChrome
+          adds the account, find-climbers and notifications actions when mounted. */}
           <Stack.Screen
             name="index"
             options={{
               title: t('mobile.nav.home'),
               headerShown: nativeRootHeader,
-              headerLargeTitle: nativeRootHeader,
+              headerLargeTitle: false,
+              headerTitleStyle: nativeRootHeader ? HIDDEN_HEADER_TITLE_STYLE : undefined,
               headerTransparent: nativeRootHeader,
             }}
           />

@@ -24,8 +24,15 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
   excluding ones they've already sent):
   - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
   - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
-  - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
-  - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
+  - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
+    board (myBoardLevel) and one grade up; without, near their hardest send anywhere
+  - RECOMMENDED_TRENDING: climbs with at least twice their usual climbers lately
+  - RECOMMENDED_FRESH: set in the last 30 days, with 3 ascents or by a setter the
+    user follows, most ascents first
+
+  The last two are weekOnBoard's full lists. They leave out only climbs the user
+  sent, not their projects, and with a boardUuid they start at the user's level
+  there. RECOMMENDED_TRENDING is never in mySmartPlaylistCounts.
   """
   enum SmartPlaylistType {
     FIVE_STARS
@@ -37,6 +44,7 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     RECOMMENDED_CROWD_FAVORITES
     RECOMMENDED_HIDDEN_GEMS
     RECOMMENDED_AT_LEVEL
+    RECOMMENDED_TRENDING
     RECOMMENDED_FRESH
   }
 
@@ -64,12 +72,16 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     meta: SmartPlaylistMeta!
     "Page of climbs with full data"
     climbs: [Climb!]!
-    "Total number of climbs. Under a view, the climbs that match its filters."
+    "Total number of climbs. Under a view, the climbs that match its filters. For a RECOMMENDED_ list this can be more than the pages hold: they stop once 500 climbs are passed."
     totalCount: Int!
     "Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages)."
     unfilteredCount: Int
-    "Whether more pages are available"
+    "Whether more pages are available. Read this, not totalCount, to know when to stop."
     hasMore: Boolean!
+    "RECOMMENDED_TRENDING and RECOMMENDED_FRESH: how far the list had to look. Null on every other list."
+    step: WeekOnBoardStep
+    "RECOMMENDED_TRENDING and RECOMMENDED_FRESH: why each climb is here, in the order of climbs. Null on every other list."
+    reasons: [WeekOnBoardReason!]
   }
 
   """
@@ -82,7 +94,7 @@ export const smartPlaylistsTypeDefs = /* GraphQL */ `
     userId: ID!
     "Filter to a board type (optional)"
     boardName: String
-    "Recommendation: the specific owned board (uuid) to recommend for"
+    "Recommendation: the board (uuid) to recommend for, one the user owns or follows"
     boardUuid: String
     "Recommendation board-size override (the size the user is browsing)"
     sizeId: Int

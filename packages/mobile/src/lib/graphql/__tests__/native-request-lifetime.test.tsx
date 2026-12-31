@@ -66,7 +66,7 @@ import { CLIMB_LOST_HOLDS_QUERY_KEY, useClimbLostHolds } from '../hooks/use-clim
 import { useBoardLiveSessions, useFollowedLiveSessions } from '../hooks/use-live-sessions';
 import { useSessionDetail, useSessionOwnerUserId, useSessionPreview } from '../hooks/use-session-detail';
 import { useUserClimbs } from '../hooks/use-social';
-import { boardLiveSessionsQueryKey, followedLiveSessionsQueryKey } from '../query-keys';
+import { boardLiveSessionsQueryKey, FOLLOWED_LIVE_SESSIONS_QUERY_KEY } from '../query-keys';
 
 const server = createHeldGraphQLServer();
 
@@ -130,9 +130,9 @@ const READS: ReadCase[] = [
   {
     name: 'followed live sessions',
     operationName: 'FollowedLiveSessions',
-    queryKey: followedLiveSessionsQueryKey(null),
+    queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
     data: { followedLiveSessions: [] },
-    mount: () => useFollowedLiveSessions(null, true),
+    mount: () => useFollowedLiveSessions(true),
   },
   {
     name: 'board live sessions',

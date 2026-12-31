@@ -23,7 +23,8 @@ import {
 } from '../../../db/queries/followed-authors-local';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
-import { CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../query-keys';
+import { CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY, LIVE_SESSIONS_QUERY_KEY } from '../query-keys';
+import { CREW_VIDEO_RINGS_KEY } from '../../climb-videos/video-lists';
 import { isOfflineEngineEnabled } from '../../offline-engine';
 import { isLaunchReloadPossible } from '../../launch-reload-window';
 import { updateUserFollowCaches } from './user-follow-cache';
@@ -42,6 +43,10 @@ export const AUTHOR_QUERY_KEYS = [
   'followedAuthors',
   ...FOLLOWING_CATALOGUE_QUERY_KEYS,
   ...AUTHOR_FEED_QUERY_KEYS,
+  // The crew rings on Home are for the climbers you follow. Only after a follow: the server picks who is in them, so
+  // the first sync of the authors on this phone has nothing to add.
+  LIVE_SESSIONS_QUERY_KEY[0],
+  CREW_VIDEO_RINGS_KEY,
 ] as const;
 // One local database has one active owner. A newer load (including an account
 // switch) supersedes older loads across hook instances. Real-SQLite race tests

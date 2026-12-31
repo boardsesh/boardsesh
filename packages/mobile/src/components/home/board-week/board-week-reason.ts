@@ -1,0 +1,85 @@
+import type { TFunction } from 'i18next';
+import type { WeekOnBoardClimbResult, WeekOnBoardListResult } from '@boardsesh/graphql/operations/week-on-board';
+
+type Reason = WeekOnBoardClimbResult['reason'];
+type Step = WeekOnBoardListResult['step'];
+type Translate = TFunction<'feed'>;
+
+const NAMES_SHOWN = 3;
+
+/**
+ * How often the climb was climbed. `countKind` says what was counted: our climbers, or ascents from
+ * every app, which one climber can be several of. Trending counts over the list's step, New counts
+ * everything since the climb was set.
+ */
+function countWords({ isNew, countKind, count, isSetterFollowed }: Reason, step: Step, t: Translate): string {
+  const isAscents = countKind === 'ASCENTS';
+  if (isNew) {
+    if (count === 0 && isSetterFollowed) {
+      return t('mobile.home.sections.boardWeek.newFromFollowed');
+    }
+    return isAscents
+      ? t('mobile.home.sections.boardWeek.ascents', { count })
+      : t('mobile.home.sections.boardWeek.climbers', { count });
+  }
+  if (step === 'WEEK_AT_LEVEL') {
+    return isAscents
+      ? t('mobile.home.sections.boardWeek.ascentsWeek', { count })
+      : t('mobile.home.sections.boardWeek.climbersWeek', { count });
+  }
+  return isAscents
+    ? t('mobile.home.sections.boardWeek.ascentsMonth', { count })
+    : t('mobile.home.sections.boardWeek.climbersMonth', { count });
+}
+
+/** Who the climber follows that logged it. Three by name, the rest in a number. */
+function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Translate): string | null {
+  if (followedClimberCount <= 0) {
+    return null;
+  }
+  const names = followedClimbers
+    .map(({ displayName }) => displayName?.trim())
+    .filter((name): name is string => !!name)
+    .slice(0, NAMES_SHOWN);
+  if (names.length === 0) {
+    return t('mobile.home.sections.boardWeek.followedUnnamed', { count: followedClimberCount });
+  }
+  const others = followedClimberCount - names.length;
+  const listed = others > 0 ? `${names.join(', ')} +${others}` : names.join(', ');
+  return t('mobile.home.sections.boardWeek.followedTried', { count: followedClimberCount, names: listed });
+}
+
+/** The lines under a climb's name: its grade and why it is on the list, then who tried it. */
+export function boardWeekReasonLines(grade: string | null, reason: Reason, step: Step, t: Translate): string[] {
+  const usual = reason.usualCount == null ? 0 : Math.round(reason.usualCount);
+  const counts = countWords(reason, step, t);
+  const first = [
+    grade,
+    counts,
+    !reason.isNew && usual > 0 ? t('mobile.home.sections.boardWeek.usual', { usual }) : null,
+    // A new climb with no ascents already says so in its count.
+    reason.isNew && reason.isSetterFollowed && reason.count > 0
+      ? t('mobile.home.sections.boardWeek.setterFollowed')
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const followed = followedWords(reason, t);
+  return followed ? [first, followed] : [first];
+}
+
+export function boardWeekTagLabel(tag: Reason['tag'], t: Translate): string | null {
+  switch (tag) {
+    case 'YOUR_PROJECT':
+      return t('mobile.home.sections.boardWeek.tags.yourProject');
+    case 'IN_YOUR_RANGE':
+      return t('mobile.home.sections.boardWeek.tags.inRange');
+    case 'A_STEP_UP':
+      return t('mobile.home.sections.boardWeek.tags.stepUp');
+    case 'AT_YOUR_BEST':
+      return t('mobile.home.sections.boardWeek.tags.atBest');
+    default:
+      // No tag, or one a newer server added.
+      return null;
+  }
+}

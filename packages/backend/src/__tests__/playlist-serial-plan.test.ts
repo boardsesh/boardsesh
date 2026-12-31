@@ -134,7 +134,7 @@ describe('countRecommendationClimbRefs', () => {
   it('opens one guarded transaction and runs the count inside it', async () => {
     state.rowsFor = () => [{ count: 12 }];
 
-    const count = await countRecommendationClimbRefs('RECOMMENDED_CROWD_FAVORITES', KILTER_TARGET, 'user-123');
+    const count = await countRecommendationClimbRefs('RECOMMENDED_CROWD_FAVORITES', KILTER_TARGET, 'user-123', null);
 
     expect(count).toBe(12);
     expect(state.transactions).toBe(1);
@@ -151,6 +151,7 @@ describe('countRecommendationClimbRefs', () => {
       'RECOMMENDED_CROWD_FAVORITES',
       KILTER_TARGET,
       'user-123',
+      null,
       fakeTx as unknown as SerialPlanDb,
     );
 
@@ -162,22 +163,19 @@ describe('countRecommendationClimbRefs', () => {
 });
 
 describe('selectRecommendationClimbRefs', () => {
-  it('covers the AT_LEVEL grade-band query and the ranked page with one guard', async () => {
-    // The newest BOARDSESH-AK event failed inside buildRecommendationRefsSql,
-    // reached through this path — the grade band runs first, so both have to
-    // sit inside the same guarded transaction.
-    state.rowsFor = (renderedSql) =>
-      /max_difficulty/.test(renderedSql)
-        ? [{ board_type: 'kilter', max_difficulty: 20 }]
-        : [{ climb_uuid: 'climb-1', board_type: 'kilter' }];
+  it('runs the ranked page inside one guarded transaction', async () => {
+    // The newest BOARDSESH-AK event failed inside buildRecommendationRefsSql. The
+    // grade band is read before it, by the caller: mySmartPlaylistCounts below pins
+    // that one to the same transaction.
+    const band = { minDifficultyId: 15, maxDifficultyId: 22 };
+    state.rowsFor = () => [{ climb_uuid: 'climb-1', board_type: 'kilter' }];
 
-    const refs = await selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', KILTER_TARGET, 'user-123', 0, 20);
+    const refs = await selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', KILTER_TARGET, 'user-123', band, 0, 20);
 
     expect(refs).toEqual([{ climbUuid: 'climb-1', boardType: 'kilter' }]);
     expect(state.transactions).toBe(1);
     expect(guardCount()).toBe(1);
     expect(state.executed[0]).toMatch(GUARD_PATTERN);
-    expect(state.executed[1]).toMatch(/max_difficulty/);
     expect(state.executeHandles.every((handle) => handle === 'tx')).toBe(true);
   });
 
@@ -188,6 +186,7 @@ describe('selectRecommendationClimbRefs', () => {
       'RECOMMENDED_CROWD_FAVORITES',
       KILTER_TARGET,
       'user-123',
+      null,
       0,
       20,
       fakeTx as unknown as SerialPlanDb,
@@ -265,9 +264,11 @@ describe('mySmartPlaylistCounts', () => {
     expect(guardCount()).toBe(1);
     expect(state.executed[0]).toMatch(GUARD_PATTERN);
     expect(state.executed[1]).toMatch(/WITH base/i);
+    expect(state.executed[2]).toMatch(/max_difficulty/);
     expect(state.executed[1]).toContain('"board_climbs"."setter_username"');
     expect(state.executeHandles.every((handle) => handle === 'tx')).toBe(true);
-    expect(state.selectHandles).toEqual(['tx', 'tx']); // linked setters and registered board
+    // Linked setters, the registered board, and the setters they follow, by account and by name, for Fresh.
+    expect(state.selectHandles).toEqual(['tx', 'tx', 'tx', 'tx']);
   });
 });
 

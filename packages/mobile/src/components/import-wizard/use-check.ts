@@ -31,10 +31,10 @@ import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { hapticSelection } from '../../lib/haptics';
 import { trackVideoImport } from '../../lib/track-video-import';
+import { useWaitingClips } from '../attempts/use-waiting-clips';
 import { useCheckContext } from './use-check-context';
 import { useLeftoverTurns } from './use-leftover-turns';
 import { useRefusalWords } from './use-refusal-words';
-import { useWaitingClips } from './use-waiting-clips';
 
 type Options = {
   archive: Archive;

@@ -1,21 +1,13 @@
 /// <reference types="node" />
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The root `typecheck` aggregate deliberately depends on `build:X` instead of
-// `typecheck:X` for nine packages: both run tsc over the same tsconfig, so
-// listing both compiled each package twice (51 CPU-seconds of duplicate work
-// per CI run). Emit-mode tsc reports a superset of `--noEmit` diagnostics, so
-// nothing is lost — WHILE the premise holds.
-//
-// The premise is invisible from vite.config.ts, and its failure is silent: if
-// one of these packages switches `build` to a bundler, or gains a
-// tsconfig.build.json that excludes tests, the aggregate stops type-checking it
-// and nothing goes red. Coverage just evaporates. A comment cannot fail, so
-// this test is the guard.
+// A plain compiler build already checks every file in its project, including
+// tests. Keep that coverage when the CI compiler or a package script changes.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /**
@@ -34,28 +26,73 @@ const BUILD_COVERS_TYPECHECK = [
   ['moonboard-sync', 'packages/moonboard-sync'],
   ['quantum-sync', 'packages/quantum-sync'],
   ['sync-runtime', 'packages/sync-runtime'],
+  ['scheduler', 'packages/scheduler'],
 ] as const;
 
 function readJson(path: string): Record<string, unknown> {
   return JSON.parse(readFileSync(resolve(REPO_ROOT, path), 'utf8'));
 }
 
-describe('typecheck aggregate: build:X may only stand in for typecheck:X while both run the same tsc', () => {
-  it.each(BUILD_COVERS_TYPECHECK)('%s builds with plain tsc, not a bundler', (_name, packageDir) => {
-    const scripts = readJson(`${packageDir}/package.json`).scripts as Record<string, string> | undefined;
-    const build = scripts?.build ?? '';
+type TaskPlan = Record<string, { dependsOn?: string[]; steps: { program: string; args: string[] }[] }>;
 
-    // `tsc` (optionally with flags) and nothing else. A bundler emits JS without
-    // ever type-checking, which is exactly the silent-coverage-loss case.
-    expect(build, `${packageDir} build script must be tsc for the typecheck aggregate to cover it`).toMatch(
-      /^tsc(\s|$)/,
-    );
-    for (const bundler of ['tsup', 'esbuild', 'bun build', 'rollup', 'swc', 'babel']) {
-      expect(
-        build,
-        `${packageDir} build switched to ${bundler} — restore typecheck:${_name} in vite.config.ts`,
-      ).not.toContain(bundler);
+function typecheckPlan(githubActions: boolean): TaskPlan {
+  const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_ACTIONS: String(githubActions) };
+  delete env.BOARDSESH_TSRS;
+  const output = execFileSync('vp', ['run', '--dry-run', '--json', 'typecheck'], {
+    cwd: REPO_ROOT,
+    env,
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  return (JSON.parse(output) as { plan: TaskPlan }).plan;
+}
+
+describe('CI compiler selection', () => {
+  it('preserves the local task graph, flags and package lifecycle steps', { timeout: 45_000 }, () => {
+    const local = typecheckPlan(false);
+    const ci = typecheckPlan(true);
+    expect(Object.keys(ci).sort()).toEqual(Object.keys(local).sort());
+    for (const [name, task] of Object.entries(local)) {
+      expect(ci[name].dependsOn, name).toEqual(task.dependsOn);
+      if (name === 'typecheck:without-backend') {
+        expect(ci[name].steps.map((step) => basename(step.program))).toEqual(['true']);
+        continue;
+      }
+      if (name === 'build:web' || !/^(typecheck|build):/.test(name)) {
+        continue;
+      }
+
+      const [first] = task.steps;
+      const compiler = ci[name].steps.at(-1)!;
+      expect(basename(compiler.program), name).toMatch(/^tsrs(?:\.cmd)?$/);
+      if (basename(first.program).match(/^tsc(?:\.cmd)?$/)) {
+        expect(compiler.args, name).toEqual(first.args);
+        continue;
+      }
+
+      const isDocs = name === 'typecheck:docs';
+      const directory = isDocs ? 'packages/docs' : first.args[1];
+      const script = name.startsWith('build:') ? 'build' : 'typecheck';
+      const scripts = readJson(`${directory}/package.json`).scripts as Record<string, string>;
+      const flags = script === 'build' ? [] : ['--noEmit'];
+      expect(scripts[script], name).toBe(['tsc', ...flags].join(' '));
+      expect(compiler.args, name).toEqual([...flags, '-p', directory]);
+      expect(scripts[`post${script}`], name).toBeUndefined();
+      if (isDocs) {
+        expect(scripts.pretypecheck).toContain('fumadocs-mdx');
+        expect(ci[name].steps[0].args).toEqual(['--filter', '@boardsesh/docs', 'run', 'pretypecheck']);
+      } else {
+        expect(scripts[`pre${script}`], name).toBeUndefined();
+      }
     }
+  });
+});
+
+describe('build tasks covering the typecheck aggregate', () => {
+  it.each(BUILD_COVERS_TYPECHECK)('%s builds and checks the same project', (_name, packageDir) => {
+    const scripts = readJson(`${packageDir}/package.json`).scripts as Record<string, string>;
+    expect(scripts.build).toBe('tsc');
+    expect(scripts.typecheck).toBe('tsc --noEmit');
   });
 
   it.each(BUILD_COVERS_TYPECHECK)('%s has no tsconfig.build.json narrowing what build sees', (_name, packageDir) => {
@@ -94,7 +131,7 @@ describe('typecheck aggregate: build:X may only stand in for typecheck:X while b
   });
 });
 
-describe('CI splits the typecheck aggregate in two so the backend tsc never overlaps next build (#9436)', () => {
+describe('CI splits the typecheck aggregate so the backend build never overlaps next build (#9436)', () => {
   const config = readFileSync(resolve(REPO_ROOT, 'vite.config.ts'), 'utf8');
   const taskSource = (name: string) =>
     config.match(new RegExp(`^ {6}'?${name}'?: \\{\\n[\\s\\S]*?^ {6}\\},$`, 'm'))?.[0] ?? '';

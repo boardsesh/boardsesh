@@ -9,6 +9,7 @@ import { myPinnedPlaylists } from './pinned';
 import { userPublicPlaylists } from './user-public-playlists';
 import { smartPlaylist, mySmartPlaylistCounts } from './smart-playlists';
 import { newBenchmarksForMe } from './new-benchmarks';
+import { weekOnBoard } from './week-on-board';
 
 export const playlistQueries = {
   userPlaylists,
@@ -27,4 +28,5 @@ export const playlistQueries = {
   smartPlaylist,
   mySmartPlaylistCounts,
   newBenchmarksForMe,
+  weekOnBoard,
 };

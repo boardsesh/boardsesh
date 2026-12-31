@@ -11,6 +11,7 @@ import { RevertGymClaimInputSchema } from '../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { emailClaimantAfterCommit, sendClaimDeniedNotice } from './gym-claims';
+import { takeDownNotice } from './gym-notices/take-down';
 import { requireAdmin } from './roles';
 
 /** `extensions.code` on every refusal, so the admin panel can branch without reading the message. */
@@ -231,6 +232,9 @@ export const socialGymClaimRevertMutations = {
         // After the gym row lock, like every other ownership event.
         createdAt: sql`clock_timestamp()`,
       });
+
+      // Nobody shows it while the gym is unclaimed, and the next owner must not inherit it.
+      await takeDownNotice(tx, eq(dbSchema.gymNotices.gymId, gym.id), { by: performedBy, reason: 'admin' });
 
       emailClaimantAfterCommit(tx, lockedClaim, sendGymClaimRevokedEmail);
 

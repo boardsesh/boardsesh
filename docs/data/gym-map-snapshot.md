@@ -205,7 +205,7 @@ are the claim flow.
 In the app, the full-screen map (`app/gym-map/`) is iOS only for now
 (`packages/mobile/src/lib/gym-map/use-full-screen-gym-map.ts`): Android's map
 markers in expo-maps take neither a colour nor a hue, so every pin would be
-default red. On iOS, Home's Find a gym and My gyms open `/gym-map` directly,
+default red. On iOS, Find a gym near you (on the find-climbers screen) and My gyms open `/gym-map` directly,
 and `/gyms` links redirect there. Android and Expo web keep the old finder
 (`app/gyms/index.tsx`), and a `/gym-map` link there redirects to it. A backend
 without the snapshot file (404) falls back to the `searchGyms` query for the

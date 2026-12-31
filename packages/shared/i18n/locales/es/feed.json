@@ -11,6 +11,8 @@
         "keepClimbing": "Sigue escalando",
         "startWithCrew": "Empieza una sesión con tu grupo",
         "withClimber": "con {{name}}",
+        "climbingHere_one": "{{count}} escalando aquí ahora",
+        "climbingHere_other": "{{count}} escalando aquí ahora",
         "switchHint": "Abre tus plafones para cambiar",
         "findTitle": "Encuentra tu plafón",
         "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu grupo."
@@ -23,16 +25,6 @@
       "searchAction": "Buscar escaladores",
       "emptyTitle": "Aún no hay actividad",
       "emptyBody": "Sigue a escaladores y equipadores para llenar esto.",
-      "sessionsTitle": "Sesiones recientes",
-      "boardEmptyTitle": "Tranquilo en {{board}} ahora mismo",
-      "boardEmptyBody": "Sé el primero en registrar una sesión, o mira qué está escalando el resto.",
-      "boardEmptyCta": "Ver a todos",
-      "scope": {
-        "myCrew": "Mi crew",
-        "everyone": "Todos",
-        "findGym": "Busca un rocódromo cerca",
-        "hint": "Cambia de quién ves las vías"
-      },
       "sections": {
         "week": {
           "title": "Esta semana",
@@ -58,6 +50,38 @@
           "lastWorkoutOn": "Último entrenamiento · {{day}}",
           "lastWorkoutSends_one": "{{count}} encadene",
           "lastWorkoutSends_other": "{{count}} encadenes"
+        },
+        "boardWeek": {
+          "title": "Esta semana en tu {{board}}",
+          "trending": "En alza",
+          "new": "Nuevos",
+          "seeAll": "Ver todo",
+          "seeAllList": "Ver todos los bloques: {{list}}",
+          "newFromFollowed": "Nuevo, de un equipador al que sigues",
+          "ascents_one": "{{count}} ascenso",
+          "ascents_other": "{{count}} ascensos",
+          "climbers_one": "{{count}} escalador",
+          "climbers_other": "{{count}} escaladores",
+          "ascentsWeek_one": "{{count}} ascenso esta semana",
+          "ascentsWeek_other": "{{count}} ascensos esta semana",
+          "climbersWeek_one": "{{count}} escalador esta semana",
+          "climbersWeek_other": "{{count}} escaladores esta semana",
+          "ascentsMonth_one": "{{count}} ascenso este mes",
+          "ascentsMonth_other": "{{count}} ascensos este mes",
+          "climbersMonth_one": "{{count}} escalador este mes",
+          "climbersMonth_other": "{{count}} escaladores este mes",
+          "usual": "lo normal: {{usual}}",
+          "setterFollowed": "de un equipador al que sigues",
+          "followedUnnamed_one": "Lo ha probado {{count}} escalador al que sigues",
+          "followedUnnamed_other": "Lo han probado {{count}} escaladores a los que sigues",
+          "followedTried_one": "{{names}} lo ha probado",
+          "followedTried_other": "{{names}} lo han probado",
+          "tags": {
+            "yourProject": "Tu proyecto",
+            "inRange": "De tu nivel",
+            "stepUp": "Un paso más",
+            "atBest": "A tu máximo"
+          }
         },
         "projects": {
           "title": "Vuelve a tus proyectos",
@@ -104,10 +128,6 @@
           "title": "A tu nivel",
           "all": "Todas las playlists"
         },
-        "empty": {
-          "title": "Tu Inicio está vacío",
-          "body": "Vuelve a activar secciones para ver tu plafón, tu sesión o tu crew."
-        },
         "beta": {
           "title": "Beta reciente",
           "titleNamed": "Beta reciente en tu {{board}}",
@@ -122,15 +142,39 @@
           "unknownClimb": "Bloque desconocido",
           "openClimb": "Abrir {{climb}}",
           "watchAll": "Ver todos"
+        },
+        "gym": {
+          "title": "En {{gym}}",
+          "picks": "Elegidas por el rocódromo",
+          "seeComp": "Ver la competi",
+          "seeCompNamed": "Ver la competi: {{comp}}",
+          "today": {
+            "title": "Han escalado hoy aquí",
+            "climbers_one": "{{count}} persona",
+            "climbers_other": "{{count}} personas",
+            "two": "{{first}} y {{second}}",
+            "oneAndOthers_one": "{{first}} y {{count}} persona más",
+            "oneAndOthers_other": "{{first}} y {{count}} personas más",
+            "twoAndOthers_one": "{{first}}, {{second}} y {{count}} persona más",
+            "twoAndOthers_other": "{{first}}, {{second}} y {{count}} personas más"
+          }
         }
+      },
+      "rings": {
+        "live": "{{name}}, escalando ahora, unirse",
+        "liveOwn": "{{name}}, escalando contigo ahora, abrir la sesión",
+        "newVideos_one": "{{name}}, {{count}} vídeo nuevo, reproducir",
+        "newVideos_other": "{{name}}, {{count}} vídeos nuevos, reproducir",
+        "seen": "{{name}}, nada nuevo, volver a ver sus vídeos"
+      },
+      "tiles": {
+        "topProject": "Proyecto principal",
+        "newBeta": "Beta nueva",
+        "newBetaPill": "Nueva"
       }
     },
     "liveSessions": {
-      "title": "Tu crew ahora",
-      "liveCount_one": "{{count}} en directo",
-      "liveCount_other": "{{count}} en directo",
       "live": "En directo",
-      "quiet": "Tranquila",
       "names": {
         "two": "{{first}} y {{second}}",
         "you": "Tú",
@@ -138,10 +182,6 @@
         "justYou": "De momento solo tú",
         "someone": "Alguien"
       },
-      "boardLine": "{{board}} · {{angle}}°",
-      "boardYouFollow": "Plafón que sigues",
-      "onClimb": "En {{climb}}",
-      "onClimbGrade": "En {{climb}} · {{grade}}",
       "sends_one": "{{count}} encadene",
       "sends_other": "{{count}} encadenes",
       "elapsed": {
@@ -152,24 +192,8 @@
       },
       "actions": {
         "join": "Unirse",
-        "open": "Abrir",
-        "invite": "Invitar"
+        "open": "Abrir"
       },
-      "start": {
-        "title": "Empieza una sesión",
-        "body": "Quien te sigue puede verla aquí y unirse.",
-        "cta": "Empezar sesión",
-        "bleTitle": "Estás en {{board}}",
-        "bleBody": "Empieza una sesión para que tu crew pueda unirse."
-      },
-      "find": {
-        "title": "Trae a tu crew",
-        "body": "Sigue a escaladores y sus sesiones en directo aparecerán aquí.",
-        "cta": "Buscar escaladores"
-      },
-      "error": "No se pudo cargar quién está escalando.",
-      "offline": "Sin conexión. Las sesiones vuelven a aparecer cuando recuperes la conexión.",
-      "offlineMode": "El modo sin conexión está activado. Las sesiones vuelven a aparecer cuando lo desactives.",
       "board": {
         "header": "Escalando aquí ahora",
         "more_one": "{{count}} más",
@@ -184,11 +208,8 @@
         "namesOthers_other": "{{name}} y {{count}} más",
         "youOthers_one": "Tú y {{count}} más",
         "youOthers_other": "Tú y {{count}} más",
-        "liveOn": "en directo en {{board}}",
         "liveNow": "en directo",
-        "quietOn": "tranquila en {{board}}",
         "quietNow": "tranquila ahora",
-        "boardAngle": "{{board}} a {{angle}} grados",
         "started": "empezó hace {{elapsed}}",
         "minutes_one": "{{count}} minuto",
         "minutes_other": "{{count}} minutos",
@@ -196,7 +217,6 @@
         "hours_other": "{{count}} horas",
         "hardest": "grado máximo {{grade}}",
         "hint": "Abre la sesión",
-        "invite": "Invitar escaladores a tu sesión",
         "justStarted": "recién empezada"
       }
     }
@@ -286,6 +306,7 @@
     "flashesCount_one": "{{count}} flash",
     "flashesCount_other": "{{count}} flashes",
     "hardestGrade": "{{grade}} más difícil",
+    "hardestInLine": "Más difícil: {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "Encadene",
@@ -299,7 +320,12 @@
     "attempts_one": "{{count}} intento",
     "attempts_other": "{{count}} intentos",
     "openHint": "Abre la sesión",
-    "openHardestClimb": "Abrir {{climb}}"
+    "openHardestClimb": "Abrir {{climb}}",
+    "playVideoBy": "Reproducir el vídeo de {{climber}} en {{climb}}",
+    "playYourVideo": "Reproducir tu vídeo de {{climb}}",
+    "playVideo": "Reproducir el vídeo de {{climb}}",
+    "moreVideos_one": "+{{count}} vídeo más",
+    "moreVideos_other": "+{{count}} vídeos más"
   },
   "socialActions": {
     "upvoteWithCount_one": "Me gusta, {{count}} me gusta",

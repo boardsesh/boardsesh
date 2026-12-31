@@ -759,6 +759,17 @@
       "kept": "Behalten",
       "removeTitle": "Diesen Kommentar entfernen?",
       "removeBody": "Er verschwindet für alle und kommt nicht zurück. Antworten darauf bleiben, und niemand erfährt davon."
+    },
+    "notices": {
+      "title": "Gemeldete Aushänge",
+      "empty": "Keine Aushänge warten",
+      "live": "Hängt gerade",
+      "over": "Hängt nicht mehr",
+      "postedBy": "Gepostet von {{name}}",
+      "opensGym": "Öffnet die Halle",
+      "opensProfile": "Öffnet das Profil",
+      "removeTitle": "Diesen Aushang entfernen?",
+      "removeBody": "Bei {{gym}} sieht ihn dann sofort niemand mehr. Die Halle erfährt davon nichts."
     }
   },
   "comments": {
@@ -1341,6 +1352,15 @@
     "undoTrim": "Schnitt aufheben"
   },
   "wizard": {
+    "home": {
+      "title": "Dein Import",
+      "carryOn": "Weitermachen",
+      "ready_one": "{{count}} Begehung bereit zum Posten",
+      "ready_other": "{{count}} Begehungen bereit zum Posten",
+      "see": "Import ansehen",
+      "openHint": "Öffnet den Import",
+      "hide": "Diesen Import ausblenden"
+    },
     "pick": {
       "lead": "Wähle die Videos deiner Session. Wir ordnen jedes dem Boulder zu, den du eingetragen hast.",
       "private": "Deine Videos bleiben in Fotos. Nur du siehst sie, bis du eins postest.",

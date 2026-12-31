@@ -759,6 +759,17 @@
       "kept": "Se quedó",
       "removeTitle": "¿Quitar este comentario?",
       "removeBody": "Desaparece para todo el mundo y no vuelve. Las respuestas se quedan y no avisamos a nadie."
+    },
+    "notices": {
+      "title": "Avisos de rocódromos denunciados",
+      "empty": "No hay avisos pendientes",
+      "live": "Publicado ahora",
+      "over": "Ya no está publicado",
+      "postedBy": "Publicado por {{name}}",
+      "opensGym": "Abre el rocódromo",
+      "opensProfile": "Abre el perfil",
+      "removeTitle": "¿Quitar este aviso?",
+      "removeBody": "Dejará de verse en {{gym}} al momento. No avisamos al rocódromo."
     }
   },
   "comments": {
@@ -1341,6 +1352,15 @@
     "undoTrim": "Deshacer recorte"
   },
   "wizard": {
+    "home": {
+      "title": "Tu importación",
+      "carryOn": "Continuar",
+      "ready_one": "{{count}} encadene listo para publicar",
+      "ready_other": "{{count}} encadenes listos para publicar",
+      "see": "Ver la importación",
+      "openHint": "Abre la importación",
+      "hide": "Ocultar esta importación"
+    },
     "pick": {
       "lead": "Elige los vídeos de tu sesión. Ponemos cada uno en el bloque que registraste.",
       "private": "Tus vídeos se quedan en Fotos. Solo tú los ves hasta que publiques uno.",

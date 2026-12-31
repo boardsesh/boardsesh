@@ -1,4 +1,5 @@
 import { gql } from 'graphql-request';
+import { CLIMB_VIDEO_FIELDS } from './climb-videos';
 import type {
   ActivityFeedInput,
   ActivityFeedResult,
@@ -212,6 +213,7 @@ export const CREW_CLIMB_FIELDS = gql`
   }
 `;
 
+/** Only this feed shows videos on its session cards, so the shared fields above leave them out. */
 export const GET_CREW_FEED = gql`
   query GetCrewFeed($input: CrewFeedInput) {
     crewFeed(input: $input) {
@@ -222,6 +224,11 @@ export const GET_CREW_FEED = gql`
           occurredAt
           session {
             ...SessionFeedItemFields
+            videos {
+              ...ClimbVideoFields
+              largePosterUrl
+            }
+            videoCount
           }
         }
         ... on CrewClimbItem {
@@ -246,6 +253,7 @@ export const GET_CREW_FEED = gql`
   }
   ${SESSION_FEED_ITEM_FIELDS}
   ${CREW_CLIMB_FIELDS}
+  ${CLIMB_VIDEO_FIELDS}
 `;
 
 export const GET_SESSION_DETAIL_WITH_ARTWORK = gql`

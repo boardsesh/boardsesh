@@ -58,7 +58,8 @@
       "loadError": "Impossible de charger les grimpeurs",
       "retry": "Réessaie",
       "instagramLink": "Instagram",
-      "instagramOpenError": "Impossible d'ouvrir Instagram"
+      "instagramOpenError": "Impossible d'ouvrir Instagram",
+      "findGym": "Trouver une salle près de toi"
     },
     "profile": {
       "title": "Profil",

@@ -63,6 +63,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'CommentReports',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  // Climbers they follow with new videos (Home), only for who may watch videos.
+  'CrewVideoRings',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
   // reads wait for its first focus. No capture flow focuses Discover: store shots are view
   // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.
@@ -97,7 +99,6 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Friends' boards and Whose board?: only the board picker and the add-a-board wizard ask.
   'GetFriendsBoards',
   'GetGroupedNotifications',
-  'GetGym',
   // The gym page: only a pasted gym link asks by slug, and no capture flow opens the page.
   'GetGymBySlug',
   'GetGymComps', // Gym comps (gym-comps flag, off in every capture).
@@ -197,6 +198,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetVideoBoards',
   // The full-screen gym map's place card (/gym-map); no capture flow opens it.
   'GymBoardSetups',
+  // The admins' queue of reported gym notices, and the gym page with its composer; no capture flow opens either.
+  'GymNoticeReports',
+  'GymPageNotice',
   // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.
   'GymPickOptions',
   'GymPicksForEditor',

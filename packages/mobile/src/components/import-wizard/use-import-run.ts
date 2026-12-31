@@ -6,9 +6,6 @@ import { runItems, type RunItem } from '../../lib/attempts/import-wizard/run-ite
 import { idsOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import type { Archive } from '../../lib/attempts/use-archive';
 
-export const useImportRun = () =>
-  useSyncExternalStore(importPipeline.subscribe, importPipeline.snapshot, () => null as ImportRun | null);
-
 /** Why the check of how videos end stands still. The last import has it after a restart too, when it has no run. */
 export const useCheckHold = () =>
   useSyncExternalStore(

@@ -1,12 +1,16 @@
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { refreshHomeGym } from '../../components/home/gym/refresh-home-gym';
+import { ringsWerePulled } from '../../components/home/use-rings-room';
+import { usePullRefresh } from '../../hooks/use-pull-refresh';
 import { refreshFreshBeta } from '../../lib/climb-videos/refresh-fresh-beta';
-import { refreshVideoCounts } from '../../lib/climb-videos/video-lists';
+import { refreshCrewRings, refreshVideoCounts } from '../../lib/climb-videos/video-lists';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
   NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
   SESSION_SUMMARY_QUERY_KEY,
+  WEEK_ON_BOARD_QUERY_KEY,
 } from '../../lib/graphql/query-keys';
 import type { HomeSectionLayout } from './use-home-layout';
 
@@ -35,21 +39,20 @@ export function useHomeRefresh({
   // The board card in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
-  const projectBetaVisible = sectionLayout.visible.projectBeta;
+  // The project tile in Jump back in marks new beta too.
+  const videoCountsVisible = sectionLayout.visible.projectBeta || sectionLayout.visible.jumpBackIn;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
-  // The spinner follows the feed's refetch while the feed shows, as it always
-  // has. Without the feed it follows the sections' own refetches.
-  const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
-  // Which pull is the latest, so an earlier one settling can't drop the spinner
-  // while a later one is still out.
-  const latestRefreshRef = useRef(0);
-  const handleRefresh = useCallback(() => {
+  const boardWeekVisible = sectionLayout.visible.boardWeek;
+  const gymVisible = sectionLayout.visible.gym;
+  const refresh = useCallback(() => {
     // Only what is on screen. Each section subscribes to its own query, so the
     // screen refreshes it by key.
     const sectionRefetches: Promise<void>[] = [];
     if (ringsVisible) {
+      ringsWerePulled();
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
+      sectionRefetches.push(refreshCrewRings(queryClient));
     }
     if (sessionCardVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SESSION_SUMMARY_QUERY_KEY] }));
@@ -57,7 +60,7 @@ export function useHomeRefresh({
     if (playlistsVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
     }
-    if (projectBetaVisible) {
+    if (videoCountsVisible) {
       sectionRefetches.push(refreshVideoCounts(queryClient));
     }
     if (betaVisible) {
@@ -66,32 +69,34 @@ export function useHomeRefresh({
     if (newBenchmarksVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
     }
-    if (sectionRefetches.length > 0) {
-      latestRefreshRef.current += 1;
-      const refresh = latestRefreshRef.current;
-      setSectionsRefreshing(true);
-      void Promise.allSettled(sectionRefetches).then(() => {
-        if (latestRefreshRef.current === refresh) {
-          setSectionsRefreshing(false);
-        }
-      });
+    if (boardWeekVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [WEEK_ON_BOARD_QUERY_KEY] }));
     }
+    if (gymVisible) {
+      sectionRefetches.push(refreshHomeGym(queryClient));
+    }
+    // Without a connection a query waits for one, and the spinner should not wait with it.
+    const isOnline = onlineManager.isOnline();
     if (!feedVisible) {
-      return;
+      return isOnline ? Promise.all(sectionRefetches) : undefined;
     }
     void sessionVoteSummaries.refetch();
     void tickVoteSummaries.refetch();
-    if (isAuthenticated) {
-      void feed.refetch();
+    if (!isAuthenticated) {
+      return undefined;
     }
+    const refetch = feed.refetch();
+    return isOnline ? refetch : undefined;
   }, [
     queryClient,
     ringsVisible,
     sessionCardVisible,
     playlistsVisible,
-    projectBetaVisible,
+    videoCountsVisible,
     betaVisible,
     newBenchmarksVisible,
+    boardWeekVisible,
+    gymVisible,
     feedVisible,
     feed,
     isAuthenticated,
@@ -99,5 +104,7 @@ export function useHomeRefresh({
     tickVoteSummaries,
   ]);
 
-  return { handleRefresh, sectionsRefreshing };
+  // The feed asks again on its own too, for new links to its videos. Only a pull shows the spinner: while the
+  // feed shows until that is in, and else until the sections are.
+  return usePullRefresh(refresh);
 }

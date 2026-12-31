@@ -9,9 +9,11 @@ import { sessionTypeDefs } from './session';
 import { boardConfigTypeDefs } from './board-config';
 import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
+import { boardLevelTypeDefs } from './board-level';
 import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
+import { crewFeedTypeDefs } from './crew-feed';
 import { climbLogsTypeDefs } from './climb-logs';
 import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
@@ -46,6 +48,7 @@ import { climbVideoWatchesTypeDefs } from './climb-video-watches';
 import { climberReportsTypeDefs } from './climber-reports';
 import { betaLinkReportsTypeDefs } from './beta-link-reports';
 import { commentReportsTypeDefs } from './comment-reports';
+import { gymNoticesTypeDefs } from './gym-notices';
 import { reportNoticesTypeDefs } from './report-notices';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
@@ -72,6 +75,7 @@ import { cncPacksTypeDefs } from './cnc-packs';
 import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
 import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
+import { weekOnBoardTypeDefs } from './week-on-board';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
 import { userBlocksTypeDefs } from './user-blocks';
@@ -97,8 +101,10 @@ export const typeDefs = [
   boardConfigTypeDefs,
   userTypeDefs,
   favoritesTypeDefs,
+  boardLevelTypeDefs,
   climbLaterTypeDefs,
   ticksTypeDefs,
+  crewFeedTypeDefs,
   activityFeedTypeDefs,
   climbLogsTypeDefs,
   profileStatsTypeDefs,
@@ -160,6 +166,7 @@ export const typeDefs = [
   connectedAppsTypeDefs,
   directoryReportsTypeDefs,
   newBenchmarksTypeDefs,
+  weekOnBoardTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
   userBlocksTypeDefs,
@@ -168,6 +175,7 @@ export const typeDefs = [
   compEntriesTypeDefs,
   gymPicksTypeDefs,
   gymTodayTypeDefs,
+  gymNoticesTypeDefs,
   boardSetupSourceTypeDefs,
   contributionsTypeDefs,
 ];

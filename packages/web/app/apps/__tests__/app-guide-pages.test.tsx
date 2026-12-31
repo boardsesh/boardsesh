@@ -124,12 +124,11 @@ describe('app guide pages before hydration', () => {
     expect(heroImage?.getAttribute('alt')?.length).toBeGreaterThan(20);
 
     // A real table: row headers, a verdict on every row, headers that resolve, sources that resolve.
+    const verdictPattern = /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/;
     const rows = markup.querySelectorAll('table tbody tr');
     expect(rows.length).toBeGreaterThanOrEqual(7);
     for (const row of rows) {
-      expect(row.querySelector('th[scope="row"]')?.textContent).toMatch(
-        /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/,
-      );
+      expect(row.querySelector('th[scope="row"]')?.textContent).toMatch(verdictPattern);
       for (const cell of row.querySelectorAll('td')) {
         const ids = cell.getAttribute('headers')?.split(' ') ?? [];
         expect(ids).toHaveLength(2);
@@ -137,9 +136,7 @@ describe('app guide pages before hydration', () => {
       }
       // The verdict chip is the link to the row's sources.
       const chip = row.querySelector('th a[href^="#sources-"]');
-      expect(chip?.textContent).toMatch(
-        /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/,
-      );
+      expect(chip?.textContent).toMatch(verdictPattern);
       expect(chip?.getAttribute('aria-label')).toMatch(/^.+\. See sources for .+$/);
       expect(chip?.getAttribute('aria-label')).not.toContain('—');
     }
@@ -198,7 +195,10 @@ describe('app guide pages before hydration', () => {
     const shared = markup.querySelector('#compare-row-price')?.closest('tr');
     expect(shared?.querySelector('th')?.textContent).toContain('Boardsesh and Crux do it best');
     expect(shared?.querySelector('td[data-product="crux"]')?.hasAttribute('data-shared-win')).toBe(true);
-    expect(shared?.querySelector('td[data-product="stokt"]')?.hasAttribute('data-shared-win')).toBe(false);
+    const stoktPrice = shared?.querySelector('td[data-product="stokt"]');
+    expect(stoktPrice?.hasAttribute('data-shared-win')).toBe(false);
+    expect(stoktPrice?.textContent).toContain('Home $3.99/month or $36/year. Home Plus $19.99/month or $200/year');
+    expect(markup.querySelector('#sources-price + ul a[href="https://www.getstokt.com/home-walls"]')).toBeTruthy();
     expect(markup.querySelector('#other-apps li h3')).toBeTruthy();
     expect(markup.querySelector('a[href="https://docs.boardsesh.com/en/help/spray-walls"]')).toBeTruthy();
   });
@@ -242,13 +242,13 @@ describe('app guide pages before hydration', () => {
   it('cites the US rating snapshot and renders English badges for a French request', async () => {
     const markup = await parsePage(await BoardPage(routeProps('kilter')));
     const ratingSource = markup.querySelector('p a[href="https://apps.apple.com/us/app/boardsesh/id6761350784"]');
-    expect(ratingSource?.textContent).toBe('4.7 out of 5 from 72 App Store ratings in 17 countries');
+    expect(ratingSource?.textContent).toBe('4.8 out of 5 from 88 App Store ratings in 18 countries');
     const line = ratingSource?.closest('p');
     const playLink = Array.from(line?.querySelectorAll('a') ?? []).find((link) =>
       link.getAttribute('href')?.startsWith('https://play.google.com/store/apps/details?id=com.boardsesh.app'),
     );
-    expect(playLink?.textContent).toBe('4.6 from 38 Google Play ratings');
-    expect(line?.textContent).toContain('Checked Nov 24, 2026');
+    expect(playLink?.textContent).toBe('4.6 from 43 Google Play ratings');
+    expect(line?.textContent).toContain('Checked Dec 24, 2026');
     // The closing band repeats the same line.
     expect(
       markup.querySelectorAll('a[href="https://apps.apple.com/us/app/boardsesh/id6761350784"]').length,
@@ -271,7 +271,7 @@ describe('app guide pages before hydration', () => {
     // Floored to the unit and marked "+": 3,249 climbers is "3,200+", 205,800 climbs "205,000+".
     expect(numbers?.textContent).toContain('3,200+');
     expect(numbers?.textContent).toContain('205,000+');
-    expect(numbers?.textContent).toContain('out of 5 from 38 Google Play ratings');
+    expect(numbers?.textContent).toContain('out of 5 from 43 Google Play ratings');
     cachedCommunityStats.mockResolvedValueOnce({ climbersLast30Days: 3249, litLast30Days: 205800 });
     const board = await parsePage(await BoardPage(routeProps('kilter')));
     expect(board.textContent).toMatch(/in the last 30 days, about 3,200 climbers used Boardsesh/i);

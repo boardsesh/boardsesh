@@ -5,24 +5,27 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { findOnlyConnectedPeer } from '@boardsesh/queue-runtime';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
+import { useIsOffline } from '../../../hooks/use-is-offline';
 import { track } from '../../../lib/analytics';
 import { useActivateBoard } from '../../../lib/boards/use-activate-board';
 import { useBoardShortcutNavigation } from '../../../lib/boards/use-board-shortcut-navigation';
 import { reportError } from '../../../lib/error-reporting';
 import { useSessionSummary } from '../../../lib/graphql/hooks';
 import { useHomeBoard } from '../../../lib/graphql/hooks/use-home-board';
+import { useFollowedLiveSessions } from '../../../lib/graphql/hooks/use-live-sessions';
 import { hapticLight } from '../../../lib/haptics';
 import { useQueueLiveStats, useQueueSessionControls } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
+import { useOpenLiveSession } from '../../live-sessions/use-open-live-session';
 import type { HomeBoardCardViewProps } from './HomeBoardCardView';
-import { homeBoardSummary, withKnownPlace, type HomeBoardCardState } from './home-board-card-model';
+import { climbingHere, homeBoardSummary, withKnownPlace, type HomeBoardCardState } from './home-board-card-model';
 
 type HomeBoardCardModel = { board: UserBoard | null } & Omit<HomeBoardCardViewProps, 'thumbnail'>;
 
 const stayHere = () => {};
 
 /** The home board (`useHomeBoard`, which every board-bound section reads), the running session and the taps. */
-export function useHomeBoardCard(): HomeBoardCardModel {
+export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
   const router = useRouter();
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
@@ -50,6 +53,16 @@ export function useHomeBoardCard(): HomeBoardCardModel {
     : null;
   const hasSession = sessionId !== null;
 
+  // Only looks at what the crew rings asked for. Without them, or without a signal, that would be old news.
+  const { data: liveSessions } = useFollowedLiveSessions(false);
+  const isOffline = useIsOffline();
+  const showsHere = crewIsAsked && !isOffline && !hasSession;
+  const here = useMemo(
+    () => (showsHere && board && liveSessions ? climbingHere(liveSessions, board.uuid) : null),
+    [showsHere, board, liveSessions],
+  );
+  const hereCount = here?.count ?? 0;
+
   const state = useMemo<HomeBoardCardState>(() => {
     if (hasFailed) {
       return { kind: 'failed' };
@@ -59,10 +72,11 @@ export function useHomeBoardCard(): HomeBoardCardModel {
         kind: 'board',
         summary: homeBoardSummary(board),
         session: hasSession ? { sends, partnerName } : null,
+        climbingHere: hereCount,
       };
     }
     return { kind: isResolving ? 'loading' : 'noBoard' };
-  }, [board, hasFailed, hasSession, isResolving, partnerName, sends]);
+  }, [board, hasFailed, hasSession, isResolving, partnerName, sends, hereCount]);
 
   // The home board can be worked out from the climber's boards before they picked one. Climbs and
   // the Session tab only know a picked board, so it is picked first. It is theirs already: nothing
@@ -137,6 +151,13 @@ export function useHomeBoardCard(): HomeBoardCardModel {
     router.navigate('/(tabs)/record');
   }, [router]);
 
+  const openLiveSession = useOpenLiveSession();
+  const onJoinHere = useCallback(() => {
+    if (here) {
+      openLiveSession(here.session, { surface: 'home_board_card', climbing_count: here.count });
+    }
+  }, [here, openLiveSession]);
+
   return {
     board,
     state,
@@ -145,6 +166,7 @@ export function useHomeBoardCard(): HomeBoardCardModel {
     onFindBoard: openBoardSwitcher,
     onStartSession,
     onOpenSession,
+    onJoinHere,
     onRetry: retryBoard,
   };
 }

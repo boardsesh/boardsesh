@@ -13,6 +13,7 @@ const app = vi.hoisted(() => ({
   keepImporting: vi.fn(),
   letGo: vi.fn(),
   platform: { OS: 'android' },
+  follow: vi.fn(() => () => {}),
 }));
 vi.mock('react-native', () => ({
   Platform: app.platform,
@@ -33,6 +34,7 @@ vi.mock('../../session-log-names', () => ({ readSessionLogNames: app.readNames }
 vi.mock('../../use-archive', () => ({ useArchive: () => app.archive }));
 vi.mock('../count-ends', () => ({ countImportEnds: () => () => {} }));
 vi.mock('../pipeline', () => ({ importPipeline: { resume: app.resume } }));
+vi.mock('../../follow-new-imports', () => ({ followNewImports: app.follow }));
 
 import { bridgeFor, subscribeBridge } from '../bridge';
 import { ImportPipelineRuntime } from '../ImportPipelineRuntime';
@@ -109,4 +111,9 @@ it('asks for nothing on an iPhone', () => {
   draw();
   expect(app.resume).toHaveBeenCalledOnce();
   expect(app.keepImporting).not.toHaveBeenCalled();
+});
+
+it('follows new imports, so the card on Home comes back with the next one', () => {
+  draw();
+  expect(app.follow).toHaveBeenCalledExactlyOnceWith(archive);
 });

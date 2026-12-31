@@ -3,6 +3,8 @@ import { createElement, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CardActionRowProps } from '../../../CardActionRow';
+import type { LiveCardModel } from '../../../live-sessions/live-session-model';
+import { liveSession } from '../../__tests__/crew-rings-fixture';
 
 const KILTER = {
   uuid: 'board-1',
@@ -25,6 +27,9 @@ const phone = vi.hoisted(() => ({
   liveStats: null as { sessionId: string; totalSends: number } | null,
   sessionUsers: [] as { id: string; userId: string | null; username: string; connectionState?: string }[],
   summarySends: undefined as number | undefined,
+  isOffline: false,
+  liveSessions: undefined as LiveCardModel[] | undefined,
+  asksLive: vi.fn(),
 }));
 const taps = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -54,6 +59,7 @@ vi.mock('../../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../../providers/queue-provider', () => ({
   useQueueSessionControls: () => ({ sessionId: phone.sessionId, participantId: 'my-seat' }),
+  useQueueSessionId: () => ({ sessionId: phone.sessionId }),
   useQueueLiveStats: () => ({ liveStats: phone.liveStats, sessionUsers: phone.sessionUsers }),
 }));
 vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: taps.toast }) }));
@@ -89,6 +95,16 @@ vi.mock('../../../../lib/boards/use-activate-board', () => ({
       options.navigate();
     }
   },
+}));
+vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => phone.isOffline }));
+vi.mock('../../../../lib/graphql/hooks/use-live-sessions', () => ({
+  useFollowedLiveSessions: (enabled: boolean) => {
+    phone.asksLive(enabled);
+    return { data: phone.liveSessions };
+  },
+}));
+vi.mock('../../../../lib/routing/scoped-navigation', () => ({
+  useScopedRouter: () => ({ navigate: taps.navigate, push: taps.push }),
 }));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: taps.haptic }));
@@ -135,7 +151,8 @@ vi.mock('../../../CardActionRow', () => ({
     ),
 }));
 
-const { HomeBoardCard } = await import('../HomeBoardCard');
+const { HomeBoardCard: Card } = await import('../HomeBoardCard');
+const HomeBoardCard = ({ crewIsAsked = true }: { crewIsAsked?: boolean }) => createElement(Card, { crewIsAsked });
 
 const buttons = () => screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'));
 const summary = () => screen.getByTestId('home-board-switch').getAttribute('aria-label');
@@ -156,6 +173,8 @@ beforeEach(() => {
   phone.liveStats = null;
   phone.sessionUsers = [];
   phone.summarySends = undefined;
+  phone.isOffline = false;
+  phone.liveSessions = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -250,6 +269,63 @@ describe('on a board', () => {
       ['Start Session Prompt Tapped', { surface: 'home_board_card', variant: 'home_board_card' }],
       ['Home Section Tapped', { section: 'jumpBackIn', target: 'start' }],
     ]);
+  });
+});
+
+describe('climbers on this board', () => {
+  const here = (id: string, count: number, changes: Partial<LiveCardModel> = {}) =>
+    liveSession(id, ['maya'], {
+      boardUuid: 'board-1',
+      participantCount: count,
+      reasons: ['FOLLOWED_BOARD'],
+      ...changes,
+    });
+  const line = () => screen.queryByTestId('home-board-climbing-here');
+
+  it('counts them over its sessions, asks for nothing itself, and joins the biggest one', async () => {
+    phone.liveSessions = [
+      here('small', 1),
+      here('big', 3),
+      here('quiet', 0),
+      here('other', 5, { boardUuid: 'board-2' }),
+    ];
+    render(createElement(HomeBoardCard));
+    expect(line()?.textContent).toBe('mobile.home.boardCard.climbingHere:4');
+    expect(phone.asksLive.mock.calls.every(([enabled]) => enabled === false)).toBe(true);
+    await tap('home-board-climbing-here');
+    expect(taps.push.mock.calls).toEqual([
+      [{ pathname: '/join/[sessionId]', params: { sessionId: 'big', source: 'home_rail' } }],
+    ]);
+    expect(taps.track.mock.calls).toEqual([
+      [
+        'Live Session Card Tapped',
+        {
+          surface: 'home_board_card',
+          climbing_count: 4,
+          reason: 'FOLLOWED_BOARD',
+          viewerIsMember: false,
+          participantCount: 3,
+        },
+      ],
+    ]);
+  });
+
+  it.each([
+    ['nobody is there', () => (phone.liveSessions = [here('quiet', 0)])],
+    ['they are in a session on this phone', () => (phone.sessionId = 'session-1')],
+    ['they are in it on another phone', () => (phone.liveSessions = [here('mine', 2, { viewerIsMember: true })])],
+    ['there is no signal', () => (phone.isOffline = true)],
+  ])('says nothing when %s', (_why, change) => {
+    phone.liveSessions = [here('big', 3)];
+    change();
+    render(createElement(HomeBoardCard));
+    expect(line()).toBeNull();
+  });
+
+  it('says nothing while the crew rings are off, as nobody keeps the answer fresh', () => {
+    phone.liveSessions = [here('big', 3)];
+    render(createElement(HomeBoardCard, { crewIsAsked: false }));
+    expect(line()).toBeNull();
   });
 });
 

@@ -4,6 +4,13 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-31
+
+### New
+
+- See what is new on your board, right on Home ([#9658](https://github.com/boardsesh/boardsesh/pull/9658))
+- Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow ([#9651](https://github.com/boardsesh/boardsesh/pull/9651))
+
 ## 2026-12-30
 
 ### App update
@@ -12,6 +19,21 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See what's on at your gym, right on Home: the lists your gym picked, who climbed today and the next comp. ([#9652](https://github.com/boardsesh/boardsesh/pull/9652))
+- Home starts with your crew: the title and the crew filter are gone, and the feed always shows the climbers you follow. ([#9619](https://github.com/boardsesh/boardsesh/pull/9619))
+- Your top project's tile on Home now tells you when there's new beta. ([#9653](https://github.com/boardsesh/boardsesh/pull/9653))
+  Watch all its new videos and the mark goes away.
+- See who in your crew is climbing right now, at the top of Home ([#9646](https://github.com/boardsesh/boardsesh/pull/9646))
+  Tap a friend's ring to join their session or watch their new videos
+  The board card says how many climbers are in a session on your board
+- See your crew's beta videos right on their session cards in Home ([#9638](https://github.com/boardsesh/boardsesh/pull/9638))
+  Tap one to play it, then swipe for the rest
+  Home no longer jumps when the feed refreshes by itself
+- Your top project, Climb later, climbs at your level and your videos, one tap from Home. ([#9642](https://github.com/boardsesh/boardsesh/pull/9642))
+- Home shows the videos you're importing. Carry on where you left off, then post your sends. ([#9635](https://github.com/boardsesh/boardsesh/pull/9635))
+- See new beta for your projects right on Home. ([#9628](https://github.com/boardsesh/boardsesh/pull/9628))
+  When someone posts a video of a climb you haven't sent yet, watch it in one tap.
+- Beta videos on Home are bigger, with the grade, climber and likes under each one. ([#9621](https://github.com/boardsesh/boardsesh/pull/9621))
 - Home now starts with the board you're on and one Climb button. ([#9623](https://github.com/boardsesh/boardsesh/pull/9623))
 - Import a whole session: videos that match your logbook file themselves. ([#9607](https://github.com/boardsesh/boardsesh/pull/9607))
   Answer one question at a time for the rest, with Undo.
