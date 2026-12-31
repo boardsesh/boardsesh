@@ -6,6 +6,8 @@ import { expect, it, vi } from 'vitest';
 import { weekList, weekRow } from './board-week-fixture';
 
 const request = vi.hoisted(() => vi.fn());
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
 vi.mock('../../../lib/graphql/hooks/use-home-board', () => {
