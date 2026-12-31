@@ -1261,7 +1261,7 @@ export const APP_GUIDE_REGISTRY = {
   'spray-wall-apps': {
     id: 'spray-wall-apps',
     hasByline: true,
-    heroSourceIds: ['crux-home', 'stokt-pricing', 'stokt-appstore', 'bs-features'],
+    heroSourceIds: ['crux-home', 'stokt-faq', 'bs-features'],
     pickIf: ['p1', 'p2', 'p3', 'p4', 'p5'],
     keepIf: ['k1', 'k2', 'k3'],
     tiles: [
@@ -1275,7 +1275,7 @@ export const APP_GUIDE_REGISTRY = {
       },
       {
         id: 'free',
-        sourceIds: ['bs-spray', 'stokt-faq', 'retro-appstore'],
+        sourceIds: ['bs-spray', 'stokt-pricing', 'stokt-faq'],
       },
     ],
     competitors: ['stokt', 'crux', 'retroFlash'],
@@ -1285,37 +1285,21 @@ export const APP_GUIDE_REGISTRY = {
         verdict: 'boardsesh',
         winners: [],
         sharedWith: ['crux'],
-        sourceIds: [
-          'bs-spray',
-          'stokt-faq',
-          'stokt-reset',
-          'stokt-appstore',
-          'retro-appstore',
-          'retro-play',
-          'crux-home',
-        ],
+        sourceIds: ['bs-spray', 'stokt-pricing', 'stokt-faq', 'retro-appstore', 'retro-play', 'crux-home'],
         pendingCells: [],
       },
       {
         id: 'gym-price',
         verdict: 'boardsesh',
         winners: [],
-        sourceIds: ['bs-spray', 'stokt-add-wall', 'stokt-faq', 'retro-appstore', 'crux-site'],
+        sourceIds: ['bs-spray', 'stokt-gyms', 'stokt-faq', 'retro-appstore', 'crux-site'],
         pendingCells: [],
       },
       {
         id: 'setup',
         verdict: 'competitor',
         winners: ['stokt'],
-        sourceIds: [
-          'bs-spray',
-          'stokt-appstore',
-          'stokt-pricing',
-          'retro-appstore',
-          'crux-scan',
-          'stokt-add-wall',
-          'stokt-faq',
-        ],
+        sourceIds: ['bs-spray', 'stokt-add-wall', 'stokt-reset', 'stokt-faq', 'retro-appstore', 'crux-scan'],
         pendingCells: [],
       },
       {
@@ -1445,7 +1429,7 @@ export const APP_GUIDE_REGISTRY = {
       },
       {
         id: 'stokt-alt',
-        sourceIds: [],
+        sourceIds: ['bs-spray', 'crux-home', 'stokt-faq', 'stokt-pricing'],
       },
       {
         id: 'one-app',
@@ -1488,17 +1472,22 @@ export const APP_GUIDE_REGISTRY = {
       {
         id: 'stokt-faq',
         url: 'https://www.getstokt.com/faqs',
-        checkedAt: '2026-12-24',
+        checkedAt: '2026-12-31',
       },
       {
         id: 'stokt-reset',
         url: 'https://www.getstokt.com/reset-wall',
-        checkedAt: '2026-11-24',
+        checkedAt: '2026-12-31',
       },
       {
         id: 'stokt-pricing',
-        url: 'https://www.getstokt.com/add-your-wall',
-        checkedAt: '2026-12-24',
+        url: 'https://www.getstokt.com/home-walls',
+        checkedAt: '2026-12-31',
+      },
+      {
+        id: 'stokt-gyms',
+        url: 'https://www.getstokt.com/gyms',
+        checkedAt: '2026-12-31',
       },
       {
         id: 'stokt-features',
@@ -1578,7 +1567,7 @@ export const APP_GUIDE_REGISTRY = {
       {
         id: 'stokt-add-wall',
         url: 'https://www.getstokt.com/add-your-wall',
-        checkedAt: '2026-12-24',
+        checkedAt: '2026-12-31',
       },
       {
         id: 'wled',
@@ -1592,7 +1581,7 @@ export const APP_GUIDE_REGISTRY = {
       },
     ],
     claims: [],
-    updatedAt: '2026-12-24',
+    updatedAt: '2026-12-31',
   },
 } as const satisfies AppGuideRegistry;
 

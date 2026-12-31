@@ -124,12 +124,11 @@ describe('app guide pages before hydration', () => {
     expect(heroImage?.getAttribute('alt')?.length).toBeGreaterThan(20);
 
     // A real table: row headers, a verdict on every row, headers that resolve, sources that resolve.
+    const verdictPattern = /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/;
     const rows = markup.querySelectorAll('table tbody tr');
     expect(rows.length).toBeGreaterThanOrEqual(7);
     for (const row of rows) {
-      expect(row.querySelector('th[scope="row"]')?.textContent).toMatch(
-        /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/,
-      );
+      expect(row.querySelector('th[scope="row"]')?.textContent).toMatch(verdictPattern);
       for (const cell of row.querySelectorAll('td')) {
         const ids = cell.getAttribute('headers')?.split(' ') ?? [];
         expect(ids).toHaveLength(2);
@@ -137,9 +136,7 @@ describe('app guide pages before hydration', () => {
       }
       // The verdict chip is the link to the row's sources.
       const chip = row.querySelector('th a[href^="#sources-"]');
-      expect(chip?.textContent).toMatch(
-        /does it better|do it best|Only in Boardsesh|Same in both|doesn't list it|don't list it/,
-      );
+      expect(chip?.textContent).toMatch(verdictPattern);
       expect(chip?.getAttribute('aria-label')).toMatch(/^.+\. See sources for .+$/);
       expect(chip?.getAttribute('aria-label')).not.toContain('—');
     }
@@ -198,7 +195,10 @@ describe('app guide pages before hydration', () => {
     const shared = markup.querySelector('#compare-row-price')?.closest('tr');
     expect(shared?.querySelector('th')?.textContent).toContain('Boardsesh and Crux do it best');
     expect(shared?.querySelector('td[data-product="crux"]')?.hasAttribute('data-shared-win')).toBe(true);
-    expect(shared?.querySelector('td[data-product="stokt"]')?.hasAttribute('data-shared-win')).toBe(false);
+    const stoktPrice = shared?.querySelector('td[data-product="stokt"]');
+    expect(stoktPrice?.hasAttribute('data-shared-win')).toBe(false);
+    expect(stoktPrice?.textContent).toContain('Home $3.99/month or $36/year. Home Plus $19.99/month or $200/year');
+    expect(markup.querySelector('#sources-price + ul a[href="https://www.getstokt.com/home-walls"]')).toBeTruthy();
     expect(markup.querySelector('#other-apps li h3')).toBeTruthy();
     expect(markup.querySelector('a[href="https://docs.boardsesh.com/en/help/spray-walls"]')).toBeTruthy();
   });
