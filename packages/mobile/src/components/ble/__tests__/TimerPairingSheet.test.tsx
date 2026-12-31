@@ -128,6 +128,7 @@ vi.mock('../../Text', () => ({ Text: ({ children }: ChildrenProps) => createElem
 vi.mock('../../Icon', () => ({ Icon: () => createElement('span', { 'data-icon': 'true' }) }));
 
 import { TimerPairingSheet } from '../TimerPairingSheet';
+import { SCAN_ORDER_SETTLE_MS } from '../use-steady-scan-order';
 import { RogueTimerContext, type RogueTimerPairingScanStarter } from '../../../providers/rogue-timer-context';
 
 const device = (id: string, name: string, rssi = -50): DiscoveredDevice => ({ deviceId: id, name, rssi });
@@ -270,6 +271,18 @@ describe('TimerPairingSheet', () => {
 
     act(() => (rows[0] as HTMLButtonElement).click());
     expect(onSelect).toHaveBeenCalledWith('Rogue Home Timer');
+  });
+
+  it('keeps the rows in place once drawn, however the signals move (#9475)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { container } = await renderSheet();
+    const names = () => [...container.querySelectorAll('[data-row]')].map((row) => row.getAttribute('data-row'));
+    act(() => scan.state.onUpdate?.([device('a', 'Rogue Home Timer', -40), device('b', 'Rogue Echo Gym Timer', -70)]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SCAN_ORDER_SETTLE_MS);
+    });
+    act(() => scan.state.onUpdate?.([device('a', 'Rogue Home Timer', -80), device('b', 'Rogue Echo Gym Timer', -45)]));
+    expect(names()).toEqual(['Rogue Home Timer', 'Rogue Echo Gym Timer']);
   });
 
   it('shows the empty state when the scan stops with no timers', async () => {
