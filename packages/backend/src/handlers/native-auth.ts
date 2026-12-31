@@ -1,6 +1,6 @@
 import { isNativeAuthInfrastructureFailure } from './native-auth-errors';
 import { checkPasswordEmail, UnverifiedAccountEmail, verificationRequired } from '../auth/account-email/native';
-import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import { accountEmailRequiredFor } from '@boardsesh/db/queries/account-email';
 import {
   captureRegistrationContext,
   insertPreEnforcementPasswordIdentity,
@@ -1136,8 +1136,7 @@ export async function handleNativeAuthRegister(
       return captureRegistrationContext(transaction);
     });
     const prepared = await prepareCurrentStorePasswordRegistration(database, validation.registration);
-    // Mirror web: unverified when the verification gate is on, verified otherwise.
-    const emailVerificationEnabled = accountEmailRequired() || process.env.EMAIL_VERIFICATION_ENABLED === 'true';
+    const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
 
     const origin = signedInNow();
     const result = await database.transaction(async (tx) => {
@@ -1153,7 +1152,7 @@ export async function handleNativeAuthRegister(
         return inserted;
       }
       const { identity } = inserted;
-      if (accountEmailRequired()) {
+      if (accountEmailRequiredFor(identity.createdAt)) {
         await revalidateRegistrationContext(tx, context);
         return { outcome: 'verify' as const, userId: identity.userId };
       }
@@ -1243,7 +1242,7 @@ async function handleReservedNativeRegistration(
         return inserted;
       }
       const { identity } = inserted;
-      if (accountEmailRequired()) {
+      if (accountEmailRequiredFor(identity.createdAt)) {
         await revalidateIdentityAuthority(transaction, receipt);
         return { outcome: 'verify' as const, userId: identity.userId };
       }

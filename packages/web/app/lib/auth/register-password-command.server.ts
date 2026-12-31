@@ -1,4 +1,4 @@
-import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import { accountEmailRequiredFor } from '@boardsesh/db/queries/account-email';
 import { requestVerificationDelivery } from './verification-delivery.server';
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -46,7 +46,7 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
       }
       return passwordCommandUnavailableResponse();
     }
-    if (accountEmailRequired()) {
+    if (accountEmailRequiredFor(new Date(reply.createdAt))) {
       if (!reply.requiresVerification) {
         return passwordCommandUnavailableResponse();
       }

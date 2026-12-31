@@ -1,5 +1,11 @@
 import { ACCOUNT_EMAIL_CANDIDATE_LIMIT, resolveAccountEmail } from '@boardsesh/auth-protocol/account-email';
-import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailCandidates,
+  accountEmailProof,
+  accountEmailProofsEnabled,
+  accountEmailRequiredFor,
+  accountEmailSignupFrom,
+} from '@boardsesh/db/queries/account-email';
 import { authSubjectCutoffs, userCredentials, users } from '@boardsesh/db/schema/auth';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { CurrentStoreTransaction } from './foundation-context';
@@ -15,6 +21,30 @@ export interface WebPasswordCandidate {
   readonly passwordHash: string | null;
   readonly generation: number;
   readonly deleted: boolean;
+}
+
+/** Both password commands decide under the selected account's lock. A first
+ * provider proof always retires the earlier password, even before the cutoff. */
+export async function webPasswordEmailDecision(
+  transaction: CurrentStoreTransaction,
+  selected: WebPasswordCandidate,
+  emailVerificationEnabled: boolean,
+) {
+  const proof = accountEmailProofsEnabled()
+    ? await accountEmailProof(transaction, selected.userId, selected.email)
+    : null;
+  if (proof?.requiresPasswordReset) {
+    return null;
+  }
+  const needsProof = accountEmailRequiredFor(selected.createdAt);
+  const signupRequiredFrom = accountEmailSignupFrom();
+  return {
+    userId: selected.userId,
+    required: needsProof || emailVerificationEnabled,
+    verified: needsProof ? !!proof : selected.emailVerified !== null,
+    ...(needsProof ? { policy: 'address-v1' as const } : {}),
+    ...(signupRequiredFrom === undefined ? {} : { signupRequiredFrom }),
+  };
 }
 
 export async function currentStoreWebPasswordSnapshot(

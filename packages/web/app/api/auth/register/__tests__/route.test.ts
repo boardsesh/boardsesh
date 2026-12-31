@@ -4,12 +4,6 @@ import { NextRequest } from 'next/server';
 vi.mock('server-only', () => ({}));
 const deliveryUrl = 'http://127.0.0.1:54321/api/internal/auth/current-store/account-email/v1/deliver';
 
-// EMAIL_VERIFICATION_ENABLED is a module-level constant — must be set before
-// the route module is imported and evaluated.
-vi.hoisted(() => {
-  process.env.EMAIL_VERIFICATION_ENABLED = 'true';
-});
-
 const mockCheckRateLimit = vi.fn();
 const mockGetClientIp = vi.fn();
 vi.mock('@/app/lib/auth/rate-limiter', () => ({
@@ -45,44 +39,23 @@ vi.mock('@boardsesh/db/queries/account-email', async () => {
   };
 });
 
-const mockProfileValues = vi.fn();
-const mockUserValues = vi.fn();
-const mockTokenValues = vi.fn();
-const { mockUserProfilesTable, mockUsersTable, mockVerificationTokensTable } = vi.hoisted(() => ({
-  mockUserProfilesTable: { userId: 'user_profiles.userId' },
-  mockUsersTable: { id: 'users.id', email: 'users.email' },
-  mockVerificationTokensTable: { identifier: 'verification_tokens.identifier' },
+const { mockProfileValues, mockUserValues, mockTokenValues } = vi.hoisted(() => ({
+  mockProfileValues: vi.fn(),
+  mockUserValues: vi.fn(),
+  mockTokenValues: vi.fn(),
 }));
-const mockTransaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) => {
-  await fn({
-    insert: (table: unknown) => ({
-      values: (record: Record<string, unknown>) => {
-        if (table === mockUserProfilesTable) {
-          mockProfileValues(record);
-        }
-        if (table === mockUsersTable) {
-          mockUserValues(record);
-        }
-        if (table === mockVerificationTokensTable) {
-          mockTokenValues(record);
-        }
-        return Promise.resolve(undefined);
-      },
-    }),
-  });
-});
+// Each table supplies its own insert().values() spy. Preserve the transaction result.
+const mockTransaction = vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({ insert: (table: unknown) => table }));
 
 vi.mock('@/app/lib/db/db', () => ({
-  getDb: () => ({
-    transaction: (fn: (tx: unknown) => Promise<void>) => mockTransaction(fn),
-  }),
+  getDb: () => ({ transaction: mockTransaction }),
 }));
 
 vi.mock('@/app/lib/db/schema', () => ({
-  users: mockUsersTable,
-  userCredentials: { userId: 'user_credentials.userId' },
-  userProfiles: mockUserProfilesTable,
-  verificationTokens: mockVerificationTokensTable,
+  users: { values: mockUserValues },
+  userCredentials: { values: vi.fn() },
+  userProfiles: { values: mockProfileValues },
+  verificationTokens: { values: mockTokenValues },
 }));
 
 import type { StoredAccount } from '@/app/test-utils/account-email-lookup';
@@ -118,11 +91,13 @@ describe('POST /api/auth/register', () => {
     lookup.stored = []; // no existing user
     mockSendVerificationEmail.mockResolvedValue(undefined);
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'true');
     vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://127.0.0.1:54321');
     vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'dedicated-delivery-secret-at-least-32');
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -189,6 +164,40 @@ describe('POST /api/auth/register', () => {
     expect(deliver).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['new@example.com', false],
+    ['new@example.com', true],
+    ['new@example.invalid', true],
+  ] as const)('checks %s after the address lock (cutoff active=%s)', async (email, active) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'false');
+    const cutoff = new Date('2026-12-31T07:00:00Z');
+    vi.stubEnv('ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM', cutoff.toISOString());
+    vi.useFakeTimers({ toFake: ['Date'] }).setSystemTime(cutoff.getTime() - 1);
+    vi.mocked(lockAccountEmailKey).mockImplementationOnce(async () => {
+      if (active) {
+        vi.setSystemTime(cutoff);
+      }
+    });
+    const deliver = vi.fn().mockResolvedValue(Response.json({ status: 'sent' }));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(createRequest({ email, password: 'password123', createdAt: 0 }));
+    expect(lockAccountEmailKey).toHaveBeenCalledOnce();
+    expect(mockTokenValues).not.toHaveBeenCalled();
+    if (email.endsWith('.invalid')) {
+      expect(response.status).toBe(400);
+      expect(mockUserValues).not.toHaveBeenCalled();
+      expect(deliver).not.toHaveBeenCalled();
+      return;
+    }
+    expect(await response.json()).toMatchObject({ requiresVerification: active });
+    expect(mockUserValues.mock.calls[0][0]).toMatchObject({
+      createdAt: new Date(),
+      emailVerified: active ? null : new Date(),
+    });
+    expect(deliver).toHaveBeenCalledTimes(active ? 1 : 0);
+  });
+
   // Sign-in compares an unknown address against a cost-12 stand-in. A new
   // account hashed at any other cost would make its wrong-password answer take a
   // different time from an unknown address, and reveal that it exists.
@@ -201,14 +210,10 @@ describe('POST /api/auth/register', () => {
 
   it.each(['0', '1'])('creates a public account with privacy controls enabled=%s', async (flag) => {
     vi.stubEnv('BOARDSESH_PRIVACY_ENABLED', flag);
-    try {
-      const response = await POST(createRequest({ email: 'rollout@example.com', password: 'password123' }));
-      expect(response.status).toBe(201);
-      // Only the user id: the column defaults make the account public.
-      expect(mockProfileValues).toHaveBeenCalledWith({ userId: expect.any(String) });
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const response = await POST(createRequest({ email: 'rollout@example.com', password: 'password123' }));
+    expect(response.status).toBe(201);
+    // Only the user id: the column defaults make the account public.
+    expect(mockProfileValues).toHaveBeenCalledWith({ userId: expect.any(String) });
   });
 
   it.each(['climber@example.invalid', 'x'.repeat(310) + '@example.com'])(
@@ -351,8 +356,9 @@ describe('backend-staging registration public adapter', () => {
     expect(mockSendVerificationEmail).not.toHaveBeenCalled();
   });
 
-  it('fails closed when staged registration disagrees on verification policy', async () => {
-    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+  it.each(['required', 'optional'])('fails closed on a staged policy mismatch in %s mode', async (mode) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+    vi.stubEnv('ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM', created(false).createdAt);
     const fetchMock = backend(created(false), 201);
     const response = await POST(createRequest({ email: 'x', password: 'x' }));
     expect(response.status).toBe(503);

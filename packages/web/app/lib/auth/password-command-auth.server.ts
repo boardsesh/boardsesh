@@ -1,5 +1,5 @@
 import 'server-only';
-import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import { accountEmailRequired, accountEmailSignupFrom } from '@boardsesh/db/queries/account-email';
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import {
@@ -32,6 +32,24 @@ const UNKEYED_WARNING_INTERVAL_MS = 60_000;
 
 function isCredentialsProvider(provider: Provider): boolean {
   return ((provider.options as { id?: string } | undefined)?.id ?? provider.id) === 'credentials';
+}
+
+/** The backend knows the matched account's age. Refuse an older writer that
+ * cannot attest to the same signup cutoff, even for an apparent exemption. */
+function acceptsVerificationPolicy({ required, policy, signupRequiredFrom }: AuthenticatedReply['verification']) {
+  if (accountEmailRequired()) {
+    return required && policy === 'address-v1';
+  }
+  const from = accountEmailSignupFrom();
+  if (from === undefined) {
+    return true;
+  }
+  // When the backend moves to full enforcement first, it no longer has a
+  // cutoff. Its address-bound verdict is sufficient, but an exemption is not.
+  if (required) {
+    return policy === 'address-v1' && (signupRequiredFrom === undefined || from === signupRequiredFrom);
+  }
+  return from === signupRequiredFrom;
 }
 
 /**
@@ -176,10 +194,7 @@ export function createPasswordCommandAuthRequest(
           retryAfterSeconds = reply.retryAfterSeconds;
           return null;
         }
-        if (
-          reply.outcome !== 'authenticated' ||
-          (accountEmailRequired() && (!reply.verification.required || reply.verification.policy !== 'address-v1'))
-        ) {
+        if (reply.outcome !== 'authenticated' || !acceptsVerificationPolicy(reply.verification)) {
           return rejectUnavailable();
         }
         if (webSession && !issuedAsAsked(reply)) {

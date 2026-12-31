@@ -10,7 +10,11 @@ import { compare, hash } from 'bcryptjs';
 import { eq, sql } from 'drizzle-orm';
 import { ABSENT_PASSWORD_HASH, PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
 import type { DbInstance } from '@boardsesh/db/client';
-import { accountEmailCandidates, accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailCandidates,
+  accountEmailRequiredFor,
+  accountEmailSignupRequired,
+} from '@boardsesh/db/queries/account-email';
 import { canVerifyAccountEmail } from '@boardsesh/email';
 import { authSubjectCutoffs, users, userCredentials, userProfiles } from '@boardsesh/db/schema/auth';
 import { normalizeAccountEmail } from '../normalize-email';
@@ -165,7 +169,7 @@ export function parseCurrentStorePasswordRegistration(
   if (!parsedEmail.ok) {
     return parsedEmail;
   }
-  if (accountEmailRequired() && !canVerifyAccountEmail(parsedEmail.email)) {
+  if (accountEmailSignupRequired() && !canVerifyAccountEmail(parsedEmail.email)) {
     return { ok: false, error: 'Invalid email address' };
   }
   if (typeof password !== 'string' || password.length === 0) {
@@ -236,12 +240,18 @@ export async function insertCurrentStorePasswordIdentity(
   // callers omit it and retain the existing server-generated ID behavior.
   const userId = reservedUserId ?? crypto.randomUUID();
   const createdAt = new Date();
+  // The cutoff can pass during bcrypt or while waiting on the address lock.
+  // Classify the actual creation time, the same instant later logins use.
+  const requiresProof = accountEmailRequiredFor(createdAt);
+  if (requiresProof && !canVerifyAccountEmail(email)) {
+    throw new Error('Registration email cannot receive verification');
+  }
   const user = {
     id: userId,
     createdAt,
     email,
     name: name ?? email.split('@')[0],
-    emailVerified: emailVerificationEnabled ? null : new Date(createdAt.getTime()),
+    emailVerified: requiresProof || emailVerificationEnabled ? null : new Date(createdAt.getTime()),
   };
   if (receipt) {
     await revalidateIdentityAuthority(transaction, receipt);

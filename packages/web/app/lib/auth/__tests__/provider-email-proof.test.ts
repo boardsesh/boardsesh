@@ -10,8 +10,8 @@ const database = vi.hoisted(() => ({
   getUser: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
-vi.mock('@boardsesh/db/queries/account-email', () => ({
-  accountEmailProofsEnabled: () => ['required', 'drain'].includes(process.env.ACCOUNT_EMAIL_VERIFICATION ?? ''),
+vi.mock('@boardsesh/db/queries/account-email', async () => ({
+  ...(await import('@boardsesh/db/queries/account-email-policy')),
   lockAccountEmailKey: database.lock,
   registrationEmailHolders: database.holders,
   recordAccountEmailProof: database.record,
@@ -135,10 +135,11 @@ describe('legacy web provider callbacks', () => {
     await expect(options.adapter!.linkAccount!({ ...link, providerAccountId: 'other' })).rejects.toThrow('Missing');
     expect(database.insert).not.toHaveBeenCalled();
   });
-  it.each(['required', 'drain'])(
+  it.each(['required', 'drain', 'optional'])(
     'checks the final linked subject before marking a returning owner in %s',
     async (mode) => {
       vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+      vi.stubEnv('ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM', '2020-01-01T00:00:00Z');
       const options = withProviderEmailProof(base);
       await options.callbacks!.signIn!({ user, account, profile });
       await options.callbacks!.jwt!({ user, account, profile, token: {} });

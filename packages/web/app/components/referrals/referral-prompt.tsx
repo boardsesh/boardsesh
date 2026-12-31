@@ -21,7 +21,7 @@ export default function ReferralPrompt({ settings = false }: { settings?: boolea
   if (
     status !== 'authenticated' ||
     !session?.user.id ||
-    (!settings && /^\/(?:auth|admin|oauth|settings)(?:\/|$)/.test(strippedPath))
+    (!settings && /^\/(?:auth|api\/links\/auth|admin|oauth|settings)(?:\/|$)/.test(strippedPath))
   ) {
     return null;
   }

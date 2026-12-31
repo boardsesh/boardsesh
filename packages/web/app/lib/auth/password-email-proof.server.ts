@@ -2,6 +2,8 @@ import 'server-only';
 import { eq } from 'drizzle-orm';
 import {
   accountEmailRequired,
+  accountEmailRequiredFor,
+  accountEmailSignupFrom,
   accountEmailProof,
   lockAccountEmailSnapshot,
   type AccountEmailRow,
@@ -30,15 +32,23 @@ export function checkPasswordOwner(snapshot: Pick<AccountEmailRow, 'id' | 'email
   });
 }
 
-export async function passwordEmailAdmission(user: { id: string; email?: string | null }) {
+export async function passwordEmailAdmission(user: {
+  id: string;
+  email?: string | null;
+  passwordAccountCreatedAt?: Date;
+  confirmed?: boolean;
+}) {
   if (!user.email) {
     return false;
   }
-  if (accountEmailRequired()) {
-    if (!('confirmed' in user) || typeof user.confirmed !== 'boolean') {
+  if (accountEmailRequired() || accountEmailSignupFrom() !== undefined) {
+    // Both fields come from authorize's password match, never the form.
+    if (!user.passwordAccountCreatedAt || typeof user.confirmed !== 'boolean') {
       return false;
     }
-    return user.confirmed ? true : verificationRequestUrl();
+    if (accountEmailRequiredFor(user.passwordAccountCreatedAt)) {
+      return user.confirmed ? true : verificationRequestUrl();
+    }
   }
   // By the ID authorize proved. The same text may name several legacy accounts.
   const db = getDb();

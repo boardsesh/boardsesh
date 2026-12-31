@@ -15,6 +15,10 @@ Share `https://www.boardsesh.com/r/<name>` by default. When `short-share-links` 
 
 The new climber can confirm, change or clear the proposed referrer. Only approved Instagram creators appear in search. Enter a friend's exact link name or reopen their link to recover a missed referral. Settings lets an unassigned account add a referrer for 24 hours from account creation. The first successful assignment is final. The server stores credit independently of analytics. Analytics opt-out never stops a deliberate claim.
 
+The website defers the referral prompt on sign-in, email verification and
+first-password pages, including links under `/api/links/auth/`. The invitation
+stays available on the next regular page while the account is eligible.
+
 ## Goals and privacy
 
 Signup uses the account creation timestamp. Activation requires a confirmed climb display by the controlling climber or a native attempt, send or flash within seven days. Retention requires another qualifying event at least 24 hours later and within 28 days of signup. The server checks activity time, including late uploads. It flags ambiguous dates for review. Unconfirmed local displays cannot be counted.

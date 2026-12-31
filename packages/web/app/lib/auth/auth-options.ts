@@ -261,7 +261,7 @@ providers.push(
           return null;
         }
         return {
-          ...(confirmed !== undefined ? { confirmed } : {}),
+          ...(confirmed !== undefined ? { confirmed, passwordAccountCreatedAt: account.createdAt } : {}),
           id: account.id,
           email: account.email,
           name: account.name,

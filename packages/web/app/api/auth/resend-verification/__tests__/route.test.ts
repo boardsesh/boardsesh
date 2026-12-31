@@ -113,6 +113,20 @@ describe('POST /api/auth/resend-verification', () => {
     expect(mockSendVerificationEmail).toHaveBeenCalledOnce();
   });
 
+  it.each(['legacy', 'backend-staging'])('delegates the signup date check on %s resends', async (mode) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
+    vi.stubEnv('ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM', '2020-01-01T00:00:00Z');
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'false');
+    const deliver = vi.fn().mockResolvedValue(Response.json({ status: 'sent' }));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(createRequest({ email: 'test@example.com' }));
+    expect(response.status).toBe(200);
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(deliveryUrl, expect.anything());
+    expect(findAccountsByEmail).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
   it.each(['legacy', 'backend-staging'])('uses required verification delivery even in %s mode', async (mode) => {
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);

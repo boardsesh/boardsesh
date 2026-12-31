@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { ACCOUNT_EMAIL_CANDIDATE_LIMIT, resolveAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import type { AccountEmailRow } from '@boardsesh/db/queries/account-email';
+import * as accountEmailPolicy from '@boardsesh/db/queries/account-email-policy';
 
 export type StoredAccount = Pick<AccountEmailRow, 'id' | 'email'> & Partial<AccountEmailRow>;
 
@@ -39,10 +40,7 @@ export function fakeAccountEmailLookup(stored: () => readonly StoredAccount[]) {
     return resolveAccountEmail(typedEmail, rows);
   });
   return {
-    accountEmailOptional: () => process.env.ACCOUNT_EMAIL_VERIFICATION === 'optional',
-    accountEmailProofsEnabled: () =>
-      ['required', 'optional', 'drain'].includes(process.env.ACCOUNT_EMAIL_VERIFICATION ?? ''),
-    accountEmailRequired: () => process.env.ACCOUNT_EMAIL_VERIFICATION === 'required',
+    ...accountEmailPolicy,
     findAccountsByEmail,
     lockAccountEmailSnapshot: vi.fn(async (_transaction: unknown, snapshot: Pick<AccountEmailRow, 'id' | 'email'>) =>
       stored().some((account) => account.id === snapshot.id && account.email === snapshot.email),

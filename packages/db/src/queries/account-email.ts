@@ -106,6 +106,7 @@ export async function lockAccountEmailSnapshot(
     .for('update');
   return current?.email === snapshot.email;
 }
+export * from './account-email-policy';
 export * from './account-email-proof';
 
 /**

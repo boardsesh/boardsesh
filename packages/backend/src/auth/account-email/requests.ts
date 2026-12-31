@@ -5,6 +5,7 @@ import type { AccountEmailReply } from '@boardsesh/auth-protocol/account-email-c
 import type { DbInstance } from '@boardsesh/db/client';
 import {
   accountEmailOptional,
+  accountEmailRequiredFor,
   findAccountHoldersByEmail,
   lockAccountEmailKey,
   recordAccountEmailProof,
@@ -65,6 +66,14 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
       return reply(input.purpose === 'verify' && input.userId === undefined ? 'sent' : 'invalid');
     }
     if (input.purpose === 'verify') {
+      // Anonymous resend must not replace a voluntary user's signed-in request.
+      if (
+        input.userId === undefined &&
+        accountEmailOptional() &&
+        (!owner.version || !accountEmailRequiredFor(owner.createdAt))
+      ) {
+        return reply('sent');
+      }
       if (owner.proofAt) {
         return reply(input.userId === undefined ? 'sent' : 'confirmed');
       }
@@ -73,9 +82,12 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
         return reply(input.userId === undefined ? 'sent' : 'invalid');
       }
     } else {
-      // During voluntary verification only a signed-in owner may correct an
-      // unverified address. A proof may have arrived during password validation.
-      if (accountEmailOptional() && (!input.actorId || owner.proofAt !== null)) {
+      // Before global enforcement only unverified addresses can change. Only
+      // someone blocked from signing in can correct an address without a session.
+      if (
+        accountEmailOptional() &&
+        (owner.proofAt !== null || (!input.actorId && !accountEmailRequiredFor(owner.createdAt)))
+      ) {
         return reply('invalid');
       }
       if (owner.requiresPasswordReset || (input.actorId ? input.actorId !== userId : owner.proofAt !== null)) {
