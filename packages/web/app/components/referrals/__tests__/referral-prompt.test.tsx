@@ -8,7 +8,8 @@ import '../referral-invitation';
 import ReferralPrompt from '../referral-prompt';
 
 const request = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+let pathname = '/';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('@/app/components/providers/session-provider', () => ({
   useBrowserSession: () => ({ data: { user: { id: 'climber' } }, status: 'authenticated' }),
 }));
@@ -31,6 +32,7 @@ function click(name: string) {
 }
 
 beforeEach(() => {
+  pathname = '/';
   request.mockReset().mockResolvedValueOnce(eligibility(true));
   document.cookie = 'bse_ref=crimpcrew; Path=/';
 });
@@ -40,6 +42,24 @@ afterEach(() => {
 });
 
 describe('referral on first use', { timeout: 15000 }, () => {
+  it.each([
+    '/api/links/auth/verify-email',
+    '/api/links/auth/confirm-email',
+    '/api/links/auth/confirm-first-password',
+    '/es/api/links/auth/confirm-email',
+    '/auth/confirm-first-password',
+  ])('leaves %s unobstructed and keeps the referral for the next page', async (path) => {
+    pathname = path;
+    mount();
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(readInvitation()).toBe('crimpcrew');
+    pathname = '/';
+    mount();
+    expect(await screen.findByDisplayValue('crimpcrew', {}, { timeout: 5000 })).toBeTruthy();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
   it('prefills a link but only submits on confirmation and clears it on success', async () => {
     mount();
     expect(await screen.findByDisplayValue('crimpcrew', {}, { timeout: 5000 })).toBeTruthy();
