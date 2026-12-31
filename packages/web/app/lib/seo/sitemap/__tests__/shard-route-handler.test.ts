@@ -6,6 +6,7 @@ import type { SitemapItem } from '../entries';
 import { expandAllLocales } from '../entries';
 import { playlistRowsToItems } from '../playlist-entries';
 import { CLIMB_URLS_PER_SHARD, MAX_ITEMS_PER_SHARD, MAX_SHARD_BYTES, renderUrlset } from '../sitemap-xml';
+import { expectedAppGuideDates, latestAppGuideDate } from './app-guide-editorial-dates.fixture';
 
 vi.mock('server-only', () => ({}));
 // Authorization is exercised separately in privacy-filter.test.ts.
@@ -278,7 +279,7 @@ describe('buildSitemapIndexXml', () => {
     expect(xml).toContain('<sitemapindex');
     expect(xml).toContain('https://www.boardsesh.com/sitemaps/static.xml');
     expect(xml).toContain(
-      '<loc>https://www.boardsesh.com/sitemaps/app-guides.xml</loc>\n    <lastmod>2026-11-24T00:00:00.000Z</lastmod>',
+      `<loc>https://www.boardsesh.com/sitemaps/app-guides.xml</loc>\n    <lastmod>${latestAppGuideDate}</lastmod>`,
     );
     expect(xml).toContain('https://www.boardsesh.com/sitemaps/boards.xml');
     expect(xml).toContain('https://www.boardsesh.com/sitemaps/playlists.xml');
@@ -557,10 +558,9 @@ describe('locale expansion is observable in the rendered shard', () => {
     expect(locations.sort()).toEqual(paths.map((path) => `https://www.boardsesh.com${path}`).sort());
     expect(xml).not.toContain('#');
     expect(xml).not.toContain('xhtml:link');
-    expect(xml.match(/<lastmod>2026-11-24T00:00:00.000Z<\/lastmod>/g)).toHaveLength(6);
-    expect(xml).toContain(
-      '<loc>https://www.boardsesh.com/compare/spray-wall-apps</loc>\n    <lastmod>2026-11-24T00:00:00.000Z</lastmod>',
-    );
+    for (const { path, lastmod } of expectedAppGuideDates) {
+      expect(xml).toContain(`<loc>https://www.boardsesh.com${path}</loc>\n    <lastmod>${lastmod}</lastmod>`);
+    }
   });
 
   it('emits one URL per item with no alternates block, not one per locale', async () => {
