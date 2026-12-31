@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-31T04:24:47.514Z",
+  "generatedAt": "2026-12-31T04:44:43.574Z",
   "entries": [
+    {
+      "prNumber": 9669,
+      "category": "fixed",
+      "title": "Changing the angle in Climbs now updates your session too, so reconnecting keeps the angle you picked.",
+      "mergedAt": "2026-12-31T04:42:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9669"
+    },
     {
       "prNumber": 9672,
       "category": "fixed",

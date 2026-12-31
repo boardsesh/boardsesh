@@ -24,6 +24,7 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Changing the angle in Climbs now updates your session too, so reconnecting keeps the angle you picked. ([#9669](https://github.com/boardsesh/boardsesh/pull/9669))
 - The first climb stays below the filter chips when you open Climbs on iPhone. ([#9672](https://github.com/boardsesh/boardsesh/pull/9672))
 - MoonBoard climbs with recorded sends no longer show Project just because that angle has no grade. ([#9671](https://github.com/boardsesh/boardsesh/pull/9671))
 - Home now uses the same familiar French across your shortcuts. ([#9665](https://github.com/boardsesh/boardsesh/pull/9665))
