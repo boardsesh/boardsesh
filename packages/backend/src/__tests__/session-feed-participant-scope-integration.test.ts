@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
-import type { SessionFeedItem } from '@boardsesh/shared-schema';
+import type { ConnectionContext, SessionFeedItem } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 
@@ -41,7 +41,10 @@ let boardId: number;
 type SessionFeedResult = { sessions: SessionFeedItem[] };
 
 const callFeed = (input: Record<string, unknown>) =>
-  sessionFeedQueries.sessionGroupedFeed(null, { input }) as Promise<SessionFeedResult>;
+  sessionFeedQueries.sessionGroupedFeed(null, { input }, {
+    isAuthenticated: true,
+    userId: VIEWER_USER_ID,
+  } as ConnectionContext) as Promise<SessionFeedResult>;
 
 const insertUser = async (id: string) => {
   await db.execute(sql`
@@ -87,8 +90,8 @@ const insertTick = async (params: {
   climbedAt: string;
 }) => {
   await db.execute(sql`
-    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, board_id, climb_uuid, angle, status, attempt_count, difficulty, climbed_at, session_id)
-    VALUES (${params.uuid}, ${params.userId}, 'kilter', ${boardId}, ${CLIMB_UUID}, 40, ${params.status}, ${params.attemptCount}, ${params.difficulty}, ${params.climbedAt}, ${SESSION_ID})
+    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, board_id, climb_uuid, angle, status, attempt_count, difficulty, climbed_at, session_id, comment)
+    VALUES (${params.uuid}, ${params.userId}, 'kilter', ${boardId}, ${CLIMB_UUID}, 40, ${params.status}, ${params.attemptCount}, ${params.difficulty}, ${params.climbedAt}, ${SESSION_ID}, 'Great day')
   `);
 };
 

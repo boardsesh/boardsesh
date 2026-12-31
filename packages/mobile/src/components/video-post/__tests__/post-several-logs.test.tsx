@@ -28,14 +28,17 @@ const openBoth = () => openAll([clip('a'), clip('b')]);
 const openOne = () => openAll([clip('a')]);
 const inQuestion = () => batch(phone.add.mock.calls.length - 1).selected;
 
-describe('who can watch', () => {
-  it('is asked for each video by its own log', async () => {
+describe('the visibility of the attached logs', () => {
+  it('shows the notice and each log audience before the batch is approved', async () => {
     phone.audiences = { 'log-a': 'only_me', 'log-b': 'followers' };
     await openBoth();
     expect(await question('Post 2')).toEqual([
-      'Only you can watch: Mountain a',
-      'Only your followers can watch: Mountain b',
+      'Only you see the log: Mountain a',
+      'Only your followers see the log: Mountain b',
     ]);
+    expect(phone.choose.mock.lastCall?.[0].message).toContain(
+      'Beta videos on public climbs are public, even on a private account.',
+    );
   });
 
   it('is said once for videos with the same people', async () => {
@@ -46,7 +49,7 @@ describe('who can watch', () => {
   it('is not claimed for a log that nobody has answered about, whatever it was before', async () => {
     phone.audiences = {};
     await openOne();
-    expect(await question('Post')).toEqual(['Whoever can see your log can watch: Mountain a']);
+    expect(await question('Post')).toEqual(['Check who sees the log: Mountain a']);
     await tap('Post');
     expect(inQuestion()[0].log.audience).toBe('unknown');
   });
@@ -62,7 +65,7 @@ describe('who can watch', () => {
     const { now } = await openBoth();
     phone.audiences = { 'log-a': 'only_me', 'log-b': 'public' };
     await now();
-    expect(await question('Post 2')).toEqual(['Only you can watch: Mountain a', 'Everyone can watch: Mountain b']);
+    expect(await question('Post 2')).toEqual(['Only you see the log: Mountain a', 'Everyone can watch: Mountain b']);
     await tap('Post 2');
     expect(inQuestion().map(({ log }) => log.audience)).toEqual(['only_me', 'public']);
   });

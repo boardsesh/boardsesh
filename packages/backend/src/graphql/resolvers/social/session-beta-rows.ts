@@ -3,11 +3,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import { rowsFromResult } from '@boardsesh/db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { BetaLinksGqlRow } from '@boardsesh/shared-schema';
-import { dbRead } from '../../../db/client';
+import { videoLogAttributionCondition } from '@boardsesh/db/queries';
+import { db } from '../../../db/client';
 import { normalizeBetaThumbnailUrl } from '../../../lib/beta-link-thumbnails';
 import { visibleBoardIdentityIds } from '../../../services/privacy';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
-import { betaPrivacyCondition } from '../shared/beta-privacy';
+import { betaLogReadable, betaPrivacyCondition } from '../shared/beta-privacy';
 
 type BetaLinkRow = {
   climbUuid: string;
@@ -82,8 +83,8 @@ export async function blankHiddenBetaBoards<T extends { boardId: number | null }
  * for the climbs. `board_beta_links_tick_uuid_unique` means at most one clip per
  * tick. Keeps the is_listed + KayaClimb gates, and `betaPrivacyCondition` like
  * every other list of beta: a session page the viewer may open doesn't open the
- * clips of an author, a log or a climb they may not see. Nor does a log its private
- * climber showed to everybody: the clip on it has an audience of its own.
+ * clips of a climb they may not see. A public video does not give access
+ * to a restricted log.
  *
  * Returns a Map keyed by `tickUuid`, so each tick reads an O(1) entry. The
  * carousel attributes each clip to the participant who logged that tick.
@@ -101,7 +102,8 @@ export async function fetchBetaLinksByTick(
     return map;
   }
 
-  const betaRows = await dbRead
+  // An audience change must take effect before a replica catches up.
+  const betaRows = await db
     .select({
       climbUuid: dbSchema.boardBetaLinks.climbUuid,
       link: dbSchema.boardBetaLinks.link,
@@ -122,6 +124,7 @@ export async function fetchBetaLinksByTick(
         // kayaclimb.com (and any subdomain), which aren't shareable video beta.
         sql`${dbSchema.boardBetaLinks.link} !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'`,
         betaPrivacyCondition(viewerUserId),
+        betaLogReadable(viewerUserId),
       ),
     )
     .orderBy(desc(dbSchema.boardBetaLinks.createdAt));
@@ -146,10 +149,8 @@ export async function fetchBetaLinksByTick(
  * The clips that can stand for a tick `t`, as `bl`. A clip this viewer shouldn't
  * see never competes, so the next one stands in for it.
  *
- * `betaPrivacyCondition` asks about the log a clip is attached to. A guessed clip
- * has none, so the last line asks about the log it would be shown with. That is a
- * line of its own, not a part of the match above it, so that the match stays cheap
- * to test and PostgreSQL is free to do it before it asks about privacy.
+ * Check the video and the log independently, including a guessed match. The
+ * viewer must also be allowed to identify the log's author on this wall.
  */
 export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
   return sql`
@@ -163,6 +164,7 @@ export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
         bl.tick_uuid = t.uuid
         OR (
           bl.tick_uuid IS NULL
+          AND bl.board_id IS NULL
           AND bl.created_by_user_id = t.user_id
           AND (bl.angle IS NULL OR bl.angle = t.angle)
         )
@@ -170,7 +172,8 @@ export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
       AND bl.is_listed IS TRUE
       AND bl.link !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'
       AND ${betaPrivacyCondition(viewerUserId, alias(dbSchema.boardBetaLinks, 'bl'))}
-      AND (bl.tick_uuid IS NOT NULL OR ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))})
+      AND ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}
+      AND ${videoLogAttributionCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}
   `;
 }
 

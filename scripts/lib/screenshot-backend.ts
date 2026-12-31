@@ -17,6 +17,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { bindFixtureAssetUrls } from './screenshot-fixture-assets';
+import { PROFILE_CHARTS_OPERATION, replayProfileCharts } from './screenshot-profile-charts';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import {
   createServer,
@@ -532,6 +533,12 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
   for (const entry of manifest.graphql) {
     graphqlIndex.set(`${entry.operationName}\n${entry.variablesHash}`, entry);
   }
+  const readFixture = (file: string): GraphqlFixtureFile => {
+    if (!isFixtureFileWithinDirectory(fixturesDir, file)) {
+      throw new Error('Invalid fixture path');
+    }
+    return JSON.parse(readFileSync(join(fixturesDir, file), 'utf8')) as GraphqlFixtureFile;
+  };
   const staticIndex = new Map<string, StaticManifestEntry>();
   for (const entry of manifest.static) {
     staticIndex.set(entry.query ? `${entry.path}?${entry.query}` : entry.path, entry);
@@ -1084,10 +1091,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         if (entry.operationName !== 'SearchClimbsCount' || entry.documentHash !== documentHash) {
           continue;
         }
-        if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
-          throw new Error('Invalid count fixture path');
-        }
-        const fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
+        const fixture = readFixture(entry.file);
         const scope = countVariablesScope(fixture.variables);
         if (scope === null) {
           continue;
@@ -1143,12 +1147,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       (left, right) => Number(right.documentHash === documentHash) - Number(left.documentHash === documentHash),
     );
     for (const entry of entries) {
-      if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
-        continue;
-      }
       let fixture: GraphqlFixtureFile;
       try {
-        fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
+        fixture = readFixture(entry.file);
       } catch {
         // A file lost since startup is reported by its direct request.
         continue;
@@ -1290,12 +1291,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
             : ['JoinSession', 'QueueUpdates'];
         const recordedFixtures = manifest.graphql
           .filter((item) => fixtureOperations.includes(item.operationName))
-          .map((item) => {
-            if (!isFixtureFileWithinDirectory(fixturesDir, item.file)) {
-              throw new Error('Invalid fixture path');
-            }
-            return JSON.parse(readFileSync(join(fixturesDir, item.file), 'utf8')) as GraphqlFixtureFile;
-          });
+          .map((item) => readFixture(item.file));
         const crewFixtures = recordedFixtures.filter(
           (fixture) =>
             fixture.variables &&
@@ -1334,7 +1330,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         const legacyEntry = graphqlIndex.get(`${operationName}\n${legacyKey.variablesHash}`);
         if (legacyEntry && isFixtureFileWithinDirectory(fixturesDir, legacyEntry.file)) {
           try {
-            const fixture = JSON.parse(readFileSync(join(fixturesDir, legacyEntry.file), 'utf8')) as GraphqlFixtureFile;
+            const fixture = readFixture(legacyEntry.file);
             if (!fixture.query.includes('expectedBoardPath') && replayCompatibleFixtureResponse(query, fixture)) {
               entry = legacyEntry;
             }
@@ -1360,7 +1356,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         const legacyEntry = graphqlIndex.get(`${operationName}\n${legacyKey.variablesHash}`);
         if (legacyEntry && isFixtureFileWithinDirectory(fixturesDir, legacyEntry.file)) {
           try {
-            const fixture = JSON.parse(readFileSync(join(fixturesDir, legacyEntry.file), 'utf8')) as GraphqlFixtureFile;
+            const fixture = readFixture(legacyEntry.file);
             // Only replay the exact additive opt-in over the unchanged recorded
             // snapshot. Recording keys/hashes and real board UUIDs stay intact.
             if (!fixture.query.includes('includeAurora') && replayCompatibleFixtureResponse(query, fixture)) {
@@ -1396,10 +1392,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     if (!entry && (manifest.flow === 'app-store-campaign' || cppReplayScope) && operationName === 'JoinSession') {
       for (const candidate of manifest.graphql.filter((item) => item.operationName === 'JoinSession')) {
         try {
-          if (!isFixtureFileWithinDirectory(fixturesDir, candidate.file)) {
-            throw new Error('Invalid fixture path');
-          }
-          const fixture = JSON.parse(readFileSync(join(fixturesDir, candidate.file), 'utf8')) as GraphqlFixtureFile;
+          const fixture = readFixture(candidate.file);
           campaignResponse = replayCampaignSessionResponse(query, parsedBody.variables, fixture);
           if (campaignResponse) {
             entry = candidate;
@@ -1411,17 +1404,29 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         }
       }
     }
+    const hit = (serializedResponse: string): void => {
+      hits += 1;
+      const batch = { composed: null, uncoveredCount: 0, uncoveredIds: [] };
+      emit({ event: 'hit', kind: 'graphql', operationName, hash12, ...batch });
+      sendResponse(serializedResponse);
+    };
     if (!entry) {
-      // EXACT KEY FIRST, always: a batch that was recorded verbatim replays its
-      // own recorded bytes. Only a batch nobody recorded as a whole is composed
-      // out of the recorded ones — see `BATCHED_OPERATIONS` for why membership,
-      // not the exact id list, is the stable key for these.
+      // Exact recordings always win over derived responses and defaults.
       if (replayComposedBatch(sendResponse, operationName, key.documentHash, query, hash12, parsedBody.variables)) {
         return;
       }
-      // A declared default answers only an operation the set holds NOTHING for.
-      // Once it has a fixture, an unrecorded variables set is a real miss.
+      // Once the operation has a recording, an unrecorded variables set is a real miss.
       const hasRecordedFixture = manifest.graphql.some((recorded) => recorded.operationName === operationName);
+      if (!hasRecordedFixture && operationName === PROFILE_CHARTS_OPERATION) {
+        try {
+          const charts = replayProfileCharts(query, parsedBody.variables, manifest, readFixture, sha256Hex);
+          if (charts) {
+            return hit(JSON.stringify(charts));
+          }
+        } catch {
+          return missGraphql(operationName, 'unreadable-fixture');
+        }
+      }
       const replayDefault = hasRecordedFixture ? null : replayDefaultResponse(operationName);
       if (replayDefault) {
         emit({ event: 'default', operationName, hash12 });
@@ -1444,17 +1449,12 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     let serializedResponse = replayResponseCache.get(responseCacheKey);
     if (serializedResponse === undefined) {
       try {
-        const fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
+        const fixture = readFixture(entry.file);
         // A compatibility adapter can read same-set evidence on demand.
         const evidenceForOperation = (operationName: string): GraphqlFixtureFile[] =>
           manifest.graphql
             .filter((recorded) => recorded.operationName === operationName)
-            .map((recorded) => {
-              if (!isFixtureFileWithinDirectory(fixturesDir, recorded.file)) {
-                throw new Error('Invalid fixture path');
-              }
-              return JSON.parse(readFileSync(join(fixturesDir, recorded.file), 'utf8')) as GraphqlFixtureFile;
-            });
+            .map((recorded) => readFixture(recorded.file));
         const compatibility =
           campaignResponse ??
           (entry.documentHash !== key.documentHash
@@ -1493,9 +1493,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       }
       replayResponseCache.set(responseCacheKey, serializedResponse);
     }
-    hits += 1;
-    emit({ event: 'hit', kind: 'graphql', operationName, hash12, composed: null, uncoveredCount: 0, uncoveredIds: [] });
-    sendResponse(serializedResponse);
+    hit(serializedResponse);
   };
 
   const handleGraphql = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {

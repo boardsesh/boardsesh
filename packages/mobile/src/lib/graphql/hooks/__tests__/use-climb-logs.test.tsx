@@ -149,12 +149,12 @@ describe('useClimbLogs', () => {
     expect('excludeFollowed' in input).toBe(false);
   });
 
-  it('answers a signed-out reader, who has no account id to wait for', async () => {
-    mocks.viewerId = undefined;
+  it('never sends the signed-out request, even if an id lingers during sign-out', () => {
+    mocks.viewerId = 'viewer';
     const { client, wrapper } = createHarness();
     const { result } = renderHook(() => useClimbLogs(listArgs({ isAuthenticated: false })), { wrapper });
-
-    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(mocks.request).not.toHaveBeenCalled();
     expect(client.getQueryCache().getAll()[0].queryKey).not.toContain('viewer');
   });
 

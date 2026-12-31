@@ -149,7 +149,7 @@ export function tickPrivacyCondition(
 }
 
 /**
- * A tick a session's own surfaces (its detail, summary and feed card) may count
+ * A tick a session's own surfaces (its detail and summary) may count
  * and list: one the viewer may read (`tickPrivacyCondition`), or one a fellow
  * member of its session logged while in it (`sessionCoMemberTickCondition`,
  * #6582), shown with its climb, grade, attempts and result. The climb rule

@@ -53,6 +53,14 @@ function renderForm(props: Partial<React.ComponentProps<typeof AttachBetaLinkFor
 }
 
 describe('AttachBetaLinkForm — showStepsGuide', () => {
+  it.each([true, false])(
+    'shows the public link notice before submitting with the guide set to %s',
+    (showStepsGuide) => {
+      renderForm({ showStepsGuide });
+      expect(screen.getByText(/betaVideos.publicNotice/)).toBeTruthy();
+    },
+  );
+
   it('renders the three numbered step titles when showStepsGuide is true', () => {
     renderForm({ showStepsGuide: true });
 

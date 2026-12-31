@@ -107,6 +107,7 @@ export const SaveTickInputSchema = z
     setIds: z.string().min(1).optional(),
     boardUuid: UUIDSchema.optional(),
     boardId: z.number().int().positive().optional().nullable(),
+    confirmPublicBeta: z.boolean().nullish(),
     videoUrl: z.string().max(500).regex(BETA_VIDEO_URL_REGEX, BETA_VIDEO_URL_VALIDATION_MESSAGE).optional().nullable(),
   })
   .refine((data) => isBoardAngleSupported(data.boardType, data.angle), {
@@ -150,6 +151,7 @@ export const AttachBetaLinkInputSchema = z
     // supplied and disagree, the resolver throws BETA_LINK_TICK_MISMATCH.
     angle: z.number().int().min(-5).max(90).optional().nullable(),
     tickUuid: UUIDSchema.optional().nullable(),
+    confirmPublicBeta: z.boolean().nullish(),
     isOwnVideo: z.boolean().optional().nullable(),
   })
   .refine((data) => isBoardAngleSupported(data.boardType, data.angle), {
@@ -232,6 +234,7 @@ const MAX_SETTER_FILTER_ENTRIES = 20;
 const SetterUsernameSchema = z.string().min(1).max(SETTER_USERNAME_MAX_LENGTH);
 
 export const AscentFeedInputSchema = z.object({
+  groupItemOffset: z.number().int().nonnegative().max(1000000).optional(),
   limit: z.number().int().min(1).max(50).optional().default(20),
   offset: z.number().int().min(0).optional().default(0),
   boardType: BoardNameSchema.optional(),
@@ -329,6 +332,22 @@ export const UpdateTickInputSchema = z
  * bucketed in JavaScript), so no `pg_timezone_names` check is needed.
  */
 export const ProfileSummaryInputSchema = z.object({
+  charts: z
+    .object({
+      timeframe: z.enum(['all', 'lastYear', 'lastMonth', 'lastWeek', 'today', 'custom']),
+      gradeFormat: z.enum(['v-grade', 'font', 'both']),
+      comparisonMode: z.enum(['trailing', 'yearOverYear']),
+      fromDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullish(),
+      toDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullish(),
+      angle: z.number().int().min(0).max(90).nullish(),
+    })
+    .nullish(),
   period: z.enum(['month', 'year', 'allTime']),
   month: z
     .string()

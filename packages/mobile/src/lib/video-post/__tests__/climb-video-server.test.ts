@@ -49,6 +49,15 @@ const serverError = (code: string, extensions = {}) =>
 beforeEach(() => vi.clearAllMocks());
 
 describe('asking to post', () => {
+  it('only confirms public posting for a video approved after the notice', async () => {
+    requests.postClimbVideo.mockResolvedValue(upload);
+    await climbVideoServer.post({ ...post, confirmPublicBeta: true });
+    expect(requests.postClimbVideo.mock.calls[0][0].confirmPublicBeta).toBe(true);
+    await climbVideoServer.post(post);
+    expect(requests.postClimbVideo.mock.calls[1][0].confirmPublicBeta).toBeUndefined();
+    expect(explainTrouble(serverError('PUBLIC_BETA_CONFIRMATION_REQUIRED'))).toMatchObject({ kind: 'refused' });
+  });
+
   it('sends the same words every time, and nothing about the phone', async () => {
     requests.postClimbVideo.mockResolvedValue(upload);
     await climbVideoServer.post(post);

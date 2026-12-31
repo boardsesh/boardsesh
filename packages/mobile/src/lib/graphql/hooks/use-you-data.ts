@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import {
-  GET_USER_TICKS,
+  GET_PROFILE_CHARTS,
   GET_USER_TICK_COUNTS_BY_BOARD,
   GET_USER_PROFILE_STATS,
   GET_USER_CLIMB_PERCENTILE,
@@ -11,7 +11,8 @@ import {
   GET_USER_ASCENT_CAPTION_MATCHES,
   GET_ACTIVITY_FEED,
   GET_SESSION_GROUPED_FEED,
-  type GetUserTicksQueryResponse,
+  type GetProfileChartsQueryResponse,
+  type ProfileSummaryInput,
   type GetUserTickCountsByBoardQueryResponse,
   type GetUserProfileStatsQueryResponse,
   type GetUserClimbPercentileQueryResponse,
@@ -23,20 +24,20 @@ import {
   type GetActivityFeedQueryResponse,
   type GetSessionGroupedFeedQueryResponse,
 } from '@boardsesh/graphql/operations';
-import { BOARD_TYPES, type LogbookEntry } from '@boardsesh/profile-stats';
+import { useAuthGeneration } from '../../../hooks/use-auth-generation';
+import { isAuthCredentialGenerationCurrent } from '../../auth-store';
 import type { ActivityFeedInput } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
+import { usePrivacyCredentialScope } from '../../../hooks/use-privacy-scoped-state';
 import { useSessionArtworkRequest } from './use-session-artwork-request';
 
 const PROFILE_STALE_TIME_MS = 30 * 1000;
 const FEED_PAGE_SIZE = 20;
 
 /**
- * Freshness policy for the three You-page reads (the logbook fan-out, profile
- * stats and percentile). One open costs 8 `userTicks` walks of the climber's
- * whole logbook plus 24 profile-stats aggregates, so these refetch only when
- * something says the data changed — never on a timer shorter than 30 minutes,
- * and never just because the app came back to the foreground.
+ * The You-page aggregate charts, profile stats and percentile refetch when
+ * something says the data changed, never just because the app came back
+ * to the foreground.
  *
  * What says it changed: a tick save/edit/delete (board-react's tick hooks) and a
  * synced or drained `boardsesh_ticks` row (TABLE_INVALIDATE_KEYS) invalidate
@@ -58,41 +59,28 @@ export type YouPageQueryOptions = {
   onScreen?: boolean;
 };
 
-// Normalise a `userTicks` row into the @boardsesh/profile-stats LogbookEntry
-// shape (snake_case `climbed_at`, `tries`), matching web's ticksQuery mapper.
-function toLogbookEntry(tick: GetUserTicksQueryResponse['userTicks'][number], boardType: string): LogbookEntry {
-  return {
-    climbed_at: tick.climbedAt,
-    difficulty: tick.difficulty,
-    effectiveDifficulty: tick.effectiveDifficulty ?? null,
-    tries: tick.attemptCount,
-    angle: tick.angle,
-    status: tick.status,
-    layoutId: tick.layoutId,
-    boardType,
-    climbUuid: tick.climbUuid,
-    boardDisplayName: tick.boardDisplayName,
-  };
-}
-
-/**
- * All of a user's ticks across every supported board, keyed by board type —
- * the input `deriveProfileViewModel` expects. Shares the `['userTicks', userId]`
- * key prefix that `useSaveTick`/`useUpdateTick`/`useDeleteTick` invalidate.
- */
-export function useAllBoardsTicks(userId: string | undefined, options?: YouPageQueryOptions) {
+/** Keep the tick invalidation prefix, but never reuse a pre-migration raw logbook. */
+export function useProfileCharts(
+  userId: string | undefined,
+  input: ProfileSummaryInput,
+  options?: YouPageQueryOptions,
+) {
+  const generation = useAuthGeneration();
   return useQuery({
-    queryKey: ['userTicks', userId],
-    queryFn: async () => {
-      const client = getHttpClient();
-      const collected: Record<string, LogbookEntry[]> = {};
-      await Promise.all(
-        BOARD_TYPES.map(async (boardType) => {
-          const response = await client.request<GetUserTicksQueryResponse>(GET_USER_TICKS, { userId, boardType });
-          collected[boardType] = response.userTicks.map((tick) => toLogbookEntry(tick, boardType));
-        }),
-      );
-      return collected;
+    queryKey: ['userTicks', userId, 'charts', generation, input],
+    queryFn: async ({ signal }) => {
+      const response = await getHttpClient().request<GetProfileChartsQueryResponse>({
+        document: GET_PROFILE_CHARTS,
+        variables: { userId, input },
+        signal,
+      });
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        throw new Error('Profile account changed');
+      }
+      if (!response.profileSummary.charts) {
+        throw new Error('Missing profile charts');
+      }
+      return response.profileSummary.charts;
     },
     enabled: !!userId && options?.onScreen !== false,
     staleTime: YOU_PAGE_STALE_TIME_MS,
@@ -101,10 +89,8 @@ export function useAllBoardsTicks(userId: string | undefined, options?: YouPageQ
 }
 
 /**
- * Per-board-type tick counts for a user, as a single grouped aggregate — the
- * input the home-board inference needs (which board type has the most ticks)
- * without pulling every tick per board. One request instead of `useAllBoardsTicks`'
- * 6-7. Returns a `Record<boardType, count>` for O(1) lookups.
+ * Per-board-type counts for home-board inference. A single aggregate read
+ * returns a Record<boardType, count> for O(1) lookups.
  */
 export function useUserTickCountsByBoard(userId: string | undefined) {
   return useQuery({
@@ -171,8 +157,9 @@ export function useUserAscentsFeed(
 ) {
   const withSessions = options?.withSessions === true;
   const request = useSessionArtworkRequest();
+  const viewerScope = usePrivacyCredentialScope();
   return useInfiniteQuery({
-    queryKey: ['userAscentsFeed', userId, input, withSessions],
+    queryKey: ['userAscentsFeed', userId, input, withSessions, viewerScope],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       request<LogbookAscentsFeedResponse>(withSessions ? GET_USER_ASCENTS_FEED_WITH_SESSIONS : GET_USER_ASCENTS_FEED, {
@@ -188,7 +175,8 @@ export function useUserAscentsFeed(
     // Sessions on: a filter, sort or search change keeps the last results up
     // until the new ones land, instead of blanking the list. Same climber only.
     placeholderData: withSessions
-      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      ? (previousData, previousQuery) =>
+          previousQuery?.queryKey[1] === userId && previousQuery?.queryKey[4] === viewerScope ? previousData : undefined
       : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });
@@ -208,26 +196,35 @@ export function useUserGroupedAscentsFeed(
 ) {
   const withSessions = options?.withSessions === true;
   const request = useSessionArtworkRequest();
+  const viewerScope = usePrivacyCredentialScope();
   return useInfiniteQuery({
-    queryKey: ['userGroupedAscentsFeed', userId, input, withSessions],
-    initialPageParam: 0,
+    queryKey: ['userGroupedAscentsFeed', userId, input, withSessions, viewerScope],
+    initialPageParam: 0 as number | { offset: number; groupItemOffset: number },
     queryFn: ({ pageParam }) =>
       request<LogbookGroupedAscentsFeedResponse>(
         withSessions ? GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS : GET_USER_GROUPED_ASCENTS_FEED,
         {
           userId,
           // Spread caller input first so the paginator's limit/offset always win.
-          input: { ...input, limit: FEED_PAGE_SIZE, offset: pageParam },
+          input: {
+            ...input,
+            limit: FEED_PAGE_SIZE,
+            ...(typeof pageParam === 'number' ? { offset: pageParam } : pageParam),
+          },
         },
       ),
     // Same pageParam arithmetic as the flat feed: group-strips must not shift
     // the server offset (see the note on useUserAscentsFeed).
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
-      lastPage.userGroupedAscentsFeed.hasMore ? lastPageParam + FEED_PAGE_SIZE : undefined,
+      lastPage.userGroupedAscentsFeed.hasMore
+        ? (lastPage.userGroupedAscentsFeed.nextGroupPage ??
+          (typeof lastPageParam === 'number' ? lastPageParam : lastPageParam.offset) + FEED_PAGE_SIZE)
+        : undefined,
     // Sessions on: a filter, sort or search change keeps the last results up
     // until the new ones land, instead of blanking the list. Same climber only.
     placeholderData: withSessions
-      ? (previousData, previousQuery) => (previousQuery?.queryKey[1] === userId ? previousData : undefined)
+      ? (previousData, previousQuery) =>
+          previousQuery?.queryKey[1] === userId && previousQuery?.queryKey[4] === viewerScope ? previousData : undefined
       : undefined,
     enabled: !!userId && (options?.enabled ?? true),
   });

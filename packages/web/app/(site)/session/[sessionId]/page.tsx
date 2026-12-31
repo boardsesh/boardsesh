@@ -2,7 +2,6 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { GraphQLClient } from 'graphql-request';
 import { getGraphQLHttpUrl } from '@/app/lib/graphql/client';
-import { GET_SESSION_DETAIL, type GetSessionDetailQueryResponse } from '@boardsesh/graphql/operations/activity-feed';
 import {
   GET_SESSION_WORKOUTS,
   type GetSessionWorkoutsQueryResponse,
@@ -15,39 +14,15 @@ import { buildSessionOgImageUrl, buildSessionRecapShareCopy } from '@/app/lib/se
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import { getLocale } from '@/app/lib/i18n/get-locale';
 import I18nProvider from '@/app/components/providers/i18n-provider';
-import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS, isDeadlineError } from '@/app/lib/ssr-fetch-deadline';
+import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
 
 type Props = {
   params: Promise<{ sessionId: string }>;
 };
 
-const fetchSessionDetail = React.cache(async (sessionId: string) => {
-  const url = getGraphQLHttpUrl();
-  const client = new GraphQLClient(url, {
-    headers: webClientIdentityHeaders(),
-    signal: AbortSignal.timeout(SSR_AUTHENTICATED_FETCH_TIMEOUT_MS),
-  });
-  try {
-    const data = await client.request<GetSessionDetailQueryResponse>(GET_SESSION_DETAIL, {
-      sessionId,
-    });
-    return data.sessionDetail;
-  } catch (err) {
-    // A slow backend must not render the indexable share page as "not found".
-    if (isDeadlineError(err)) {
-      throw err;
-    }
-    console.error('[SessionDetailPage] Failed to fetch session:', sessionId, err);
-    return null;
-  }
-});
-
-/**
- * The workouts followed in the session (#6903), signed out like the detail
- * fetch: the resolver applies the session's access rules. Best effort: a
- * failure renders the page without the workout, never as "not found".
- */
+// Keep the activity read in the browser so visitors do not share the web
+// server's guest quota. Workouts can still render with the page.
 const fetchSessionWorkouts = React.cache(async (sessionId: string): Promise<SessionWorkoutResult[]> => {
   if (sessionId.startsWith('daily:')) {
     return [];
@@ -123,18 +98,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SessionDetailPage({ params }: Props) {
   const { sessionId: rawSessionId } = await params;
   const sessionId = decodeURIComponent(rawSessionId);
-  const [session, workouts, locale] = await Promise.all([
-    fetchSessionDetail(sessionId),
-    fetchSessionWorkouts(sessionId),
-    getLocale(),
-  ]);
+  const [workouts, locale] = await Promise.all([fetchSessionWorkouts(sessionId), getLocale()]);
 
   // `climbs` is seeded alongside `session` because StaticClimbRow's ClimbTitle
   // reads that namespace on the server. Without it the share page's first HTML
   // carries raw `card.title.*` keys until the lazy catalog fetch lands.
   return (
     <I18nProvider locale={locale} namespaces={['session', 'climbs']}>
-      <SessionDetailContent session={session} sessionId={sessionId} workouts={workouts} />
+      <SessionDetailContent session={null} sessionId={sessionId} workouts={workouts} />
     </I18nProvider>
   );
 }

@@ -54,11 +54,10 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
 });
 import type { z } from 'zod';
 import { getMyClimbOpinion, matchesOwnerClimb, ownerClimbAliases, ownerTickOpinions } from './climb-opinion-reads';
-import { logbookBoardJoin, logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
+import { logbookClimbJoinVisibility } from './logbook-visibility';
 
 import {
   GetTicksInputSchema,
-  BoardNameSchema,
   AscentFeedInputSchema,
   UserLoggedSettersInputSchema,
   isCalendarDayBound,
@@ -66,9 +65,10 @@ import {
 import { escapeLikePattern } from '../../../utils/like-pattern';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
 import { fetchUserBetaClimbKeys } from './user-beta-climb-keys';
-import { selectedFieldNames, isFieldSelected } from '../shared/selected-fields';
 import { logSlowRead } from '../shared/slow-read-log';
-import type { GraphQLResolveInfo } from 'graphql';
+import { userTicks } from './legacy-user-ticks';
+import { historyCondition } from './guest-preview';
+import { userTicksPage } from './user-ticks-page';
 
 // Benchmark resolution shared by the flat and grouped ascent feeds: a climb
 // counts as benchmark when the stats row says so or the tick itself was
@@ -250,6 +250,7 @@ type AscentFeedRow = {
 
 export const tickQueries = {
   getMyClimbOpinion,
+  userTicksPage,
   /**
    * Get ticks for the authenticated user with optional filtering by climb UUIDs
    */
@@ -368,129 +369,7 @@ export const tickQueries = {
     });
   },
 
-  /**
-   * Get ticks for a specific user (public query, no authentication required)
-   */
-  userTicks: async (
-    _: unknown,
-    { userId, boardType }: { userId: string; boardType: string },
-    ctx?: ConnectionContext,
-    info?: GraphQLResolveInfo,
-  ): Promise<unknown[]> => {
-    validateInput(BoardNameSchema, boardType, 'boardType');
-    // Skip unused 1:1 joins. The grade and rating lookups alone account for a
-    // third of buffers on a heavy logbook. Direct callers still get every field.
-    const selected = selectedFieldNames(info);
-    const needsGrades =
-      isFieldSelected(selected, 'boardseshDifficulty') || isFieldSelected(selected, 'boardseshConfidence');
-    const needsRatings = isFieldSelected(selected, 'effectiveQuality');
-    const needsBoard = isFieldSelected(selected, 'boardDisplayName');
-    const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
-
-    const conditions = [
-      // Aurora twins, private ticks and private spray walls: the logbook rules
-      // `profileSummary` counts with too (logbook-visibility.ts).
-      ...logbookTickRowConditions(userId, viewerUserId),
-      eq(dbSchema.boardseshTicks.boardType, boardType),
-    ];
-
-    // Keep raw difficulty for optimistic writes and consensus fallback for charts.
-    // Parallel hash joins on a whole logbook can exhaust Postgres DSM (#4528).
-    const results = await withSerialPlan(db, (transactionDb) => {
-      const query = transactionDb
-        .select({
-          tick: dbSchema.boardseshTicks,
-          layoutId: dbSchema.boardClimbs.layoutId,
-          boardDisplayName: needsBoard ? dbSchema.userBoards.name : sql<null>`NULL`,
-          effectiveDifficulty: sql<
-            number | null
-          >`COALESCE(${dbSchema.boardseshTicks.difficulty}, ${consensusDifficultyExpr})`,
-          boardseshDifficulty: needsGrades ? boardseshDifficultyExpr : sql<null>`NULL`,
-          boardseshConfidence: needsGrades ? boardseshConfidenceExpr : sql<null>`NULL`,
-          effectiveQuality: needsRatings ? effectiveQualityExpr : sql<null>`NULL`,
-        })
-        .from(dbSchema.boardseshTicks)
-        // Resolve dedup-merged climbs to their canonical UUID before joining
-        // board_climbs / board_climb_stats — both live on the canonical. See the
-        // `ticks` resolver for the COALESCE-fallback rationale.
-        .leftJoin(
-          dbSchema.boardClimbAliases,
-          and(
-            eq(dbSchema.boardseshTicks.climbUuid, dbSchema.boardClimbAliases.aliasUuid),
-            eq(dbSchema.boardClimbAliases.boardType, boardType),
-          ),
-        )
-        .leftJoin(
-          dbSchema.boardClimbs,
-          and(
-            sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
-            eq(dbSchema.boardClimbs.boardType, boardType),
-            logbookClimbJoinVisibility(viewerUserId),
-          ),
-        )
-        .leftJoin(
-          dbSchema.boardClimbStats,
-          and(
-            sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbStats.climbUuid}`,
-            eq(dbSchema.boardseshTicks.boardType, dbSchema.boardClimbStats.boardType),
-            eq(dbSchema.boardseshTicks.angle, dbSchema.boardClimbStats.angle),
-          ),
-        )
-        .$dynamic();
-      if (needsBoard) {
-        query.leftJoin(dbSchema.userBoards, logbookBoardJoin(viewerUserId));
-      }
-      if (needsGrades) {
-        query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
-      }
-      // Synced-rating fallback for quality — see boardClimbRatingsJoinCondition.
-      if (needsRatings) {
-        query.leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition);
-      }
-      return query.where(and(...conditions)).orderBy(desc(dbSchema.boardseshTicks.climbedAt));
-    });
-
-    return results.map(
-      ({
-        tick,
-        layoutId,
-        effectiveDifficulty,
-        boardseshDifficulty,
-        boardseshConfidence,
-        effectiveQuality,
-        boardDisplayName,
-      }) => ({
-        uuid: tick.uuid,
-        userId: tick.userId,
-        boardType: tick.boardType,
-        climbUuid: tick.climbUuid,
-        climbRevision: tick.climbRevision,
-        angle: tick.angle,
-        isMirror: tick.isMirror,
-        status: tick.status,
-        attemptCount: tick.attemptCount,
-        quality: tick.quality,
-        effectiveQuality: effectiveQuality != null ? Number(effectiveQuality) : null,
-        difficulty: tick.difficulty,
-        effectiveDifficulty,
-        boardseshDifficulty: boardseshDifficulty == null ? null : Number(boardseshDifficulty),
-        boardseshConfidence: toConfidenceTier(boardseshConfidence),
-        isBenchmark: tick.isBenchmark,
-        comment: tick.comment,
-        climbedAt: tick.climbedAt,
-        createdAt: tick.createdAt,
-        updatedAt: tick.updatedAt,
-        // A session id is its invite link, and a tick is not an invitation:
-        // only the tick's own climber gets it back from a public logbook.
-        sessionId: viewerUserId !== null && tick.userId === viewerUserId ? tick.sessionId : null,
-        auroraType: tick.auroraType,
-        auroraId: tick.auroraId,
-        auroraSyncedAt: tick.auroraSyncedAt,
-        layoutId,
-        boardDisplayName,
-      }),
-    );
-  },
+  userTicks,
 
   /**
    * Per-board-type tick counts for a user, as ONE grouped aggregate.
@@ -582,6 +461,7 @@ export const tickQueries = {
     // WHERE conditions shared with userGroupedAscentsFeed — one definition of
     // what every filter means (see buildAscentTickConditions at module scope).
     const tickConditions = buildAscentTickConditions(validatedInput, userId);
+    tickConditions.push(historyCondition(userId, ctx?.isAuthenticated ? (ctx.userId ?? null) : null));
 
     // Base query with JOINs (shared by count and data queries)
     const baseQuery = db
@@ -601,7 +481,7 @@ export const tickQueries = {
         // whether the row may name the wall (the climber always sees their own).
         boardIdentityVisible: boardIdentityVisibleCondition(
           dbSchema.boardseshTicks.boardId,
-          ctx?.userId,
+          ctx?.isAuthenticated ? ctx.userId : null,
           dbSchema.boardseshTicks.userId,
         ),
         // The board the tick was logged against, for renderBoard's first rung.
@@ -658,7 +538,10 @@ export const tickQueries = {
       .leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
 
     // Full conditions including climb name filter (requires JOIN)
-    const allConditions = [...tickConditions, ...buildAscentClimbConditions(validatedInput, ctx?.userId)];
+    const allConditions = [
+      ...tickConditions,
+      ...buildAscentClimbConditions(validatedInput, ctx?.isAuthenticated ? ctx.userId : null),
+    ];
 
     // Get total count
     const countQuery = db
@@ -770,7 +653,7 @@ export const tickQueries = {
         userId,
         Array.from(new Set(results.map(({ tick }) => tick.climbUuid))),
         results.map(({ tick }) => tick.uuid),
-        ctx?.userId,
+        ctx?.isAuthenticated ? ctx.userId : null,
       ),
       fetchOwnerBoards([userId]),
     ]);
@@ -911,7 +794,8 @@ export const tickQueries = {
       .where(
         and(
           ...buildAscentTickConditions(feedScope, userId),
-          ...buildAscentClimbConditions(feedScope, ctx?.userId),
+          historyCondition(userId, ctx?.isAuthenticated ? (ctx.userId ?? null) : null),
+          ...buildAscentClimbConditions(feedScope, ctx?.isAuthenticated ? ctx.userId : null),
           isNotNull(setterUsername),
           ne(setterUsername, ''),
           search ? ilike(setterUsername, `%${escapeLikePattern(search)}%`) : undefined,
@@ -999,6 +883,7 @@ export const tickQueries = {
     ctx?: ConnectionContext,
   ): Promise<{
     groups: unknown[];
+    nextGroupPage?: { offset: number; groupItemOffset: number } | null;
     totalCount: number;
     hasMore: boolean;
   }> => {
@@ -1011,7 +896,8 @@ export const tickQueries = {
     const limit = validatedInput.limit ?? 20;
     const offset = validatedInput.offset ?? 0;
     const tickConditions = buildAscentTickConditions(validatedInput, userId);
-    const climbConditions = buildAscentClimbConditions(validatedInput, ctx?.userId);
+    tickConditions.push(historyCondition(userId, ctx?.isAuthenticated ? (ctx.userId ?? null) : null));
+    const climbConditions = buildAscentClimbConditions(validatedInput, ctx?.isAuthenticated ? ctx.userId : null);
     const groupFilterConditions = [...tickConditions, ...climbConditions];
 
     // boardsesh_ticks.climbed_at is `timestamp without time zone` holding the
@@ -1068,7 +954,11 @@ export const tickQueries = {
         latestClimbedAt: filteredGroupsBase.latestClimbedAt,
       })
       .from(filteredGroupsBase)
-      .orderBy(sql`${filteredGroupsBase.latestClimbedAt} desc`)
+      .orderBy(
+        desc(filteredGroupsBase.latestClimbedAt),
+        asc(filteredGroupsBase.climbUuid),
+        desc(filteredGroupsBase.day),
+      )
       .limit(limit)
       .offset(offset);
 
@@ -1081,22 +971,18 @@ export const tickQueries = {
       return { groups: [], totalCount, hasMore: false };
     }
 
-    // 3) Fetch every tick belonging to this page of groups in a single query.
-    //    We narrow by climbUuid + a date window first, then refilter by the
-    //    exact (climbUuid, day) tuples in JS — Drizzle has no clean tuple-IN
-    //    helper, and pages are small (≤ limit groups) so the over-fetch is
-    //    bounded.
+    // Groups may contain thousands of entries. Order exact group keys first
+    // so the next page can resume inside the final group without reading it all.
     const climbUuidsInPage = Array.from(new Set(pageGroups.map((g) => g.climbUuid)));
-    const daysInPage = pageGroups.map((g) => g.day).sort();
-    const minDay = daysInPage[0];
-    const maxDay = daysInPage[daysInPage.length - 1];
-    const pageKeySet = new Set(pageGroups.map((g) => `${g.climbUuid}-${g.day}`));
-
-    // Use timestamp range instead of to_char() in WHERE so Postgres can use
-    // the (user_id, climbed_at) btree index for the date window filter.
-    const minTimestamp = `${minDay}T00:00:00`;
-    const maxTimestamp = `${maxDay}T23:59:59.999999`;
-
+    const keys = pageGroups.map((group) =>
+      and(eq(dbSchema.boardseshTicks.climbUuid, group.climbUuid), eq(dayExpr, group.day))!,
+    );
+    const groupOrder = sql`CASE ${sql.join(
+      keys.map((key, index) => sql`WHEN ${key} THEN ${index}::int`),
+      sql` `,
+    )} END`;
+    const skip = validatedInput.groupItemOffset ?? 0;
+    const rowLimit = 100;
     const tickRows = await db
       .select({
         tick: dbSchema.boardseshTicks,
@@ -1115,7 +1001,7 @@ export const tickQueries = {
         // whether the row may name the wall (the climber always sees their own).
         boardIdentityVisible: boardIdentityVisibleCondition(
           dbSchema.boardseshTicks.boardId,
-          ctx?.userId,
+          ctx?.isAuthenticated ? ctx.userId : null,
           dbSchema.boardseshTicks.userId,
         ),
         // The board the tick was logged against, for renderBoard's first rung.
@@ -1173,15 +1059,11 @@ export const tickQueries = {
       // Boardsesh grade at each tick's OWN angle (aliases resolved above). LEFT
       // JOIN keeps ungraded ticks; grade fields come back NULL (safe fallback).
       .leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN)
-      .where(
-        and(
-          ...groupFilterConditions,
-          inArray(dbSchema.boardseshTicks.climbUuid, climbUuidsInPage),
-          gte(dbSchema.boardseshTicks.climbedAt, minTimestamp),
-          lte(dbSchema.boardseshTicks.climbedAt, maxTimestamp),
-        ),
-      )
-      .orderBy(desc(dbSchema.boardseshTicks.climbedAt));
+      .where(and(...groupFilterConditions, or(...keys)))
+      .orderBy(groupOrder, desc(dbSchema.boardseshTicks.climbedAt), desc(dbSchema.boardseshTicks.id))
+      .offset(skip)
+      .limit(rowLimit + 1);
+    const overflow = tickRows.length > rowLimit ? tickRows.pop() : undefined;
 
     type AscentItem = {
       uuid: string;
@@ -1249,7 +1131,7 @@ export const tickQueries = {
         userId,
         climbUuidsInPage,
         tickRows.map(({ tick }) => tick.uuid),
-        ctx?.userId,
+        ctx?.isAuthenticated ? ctx.userId : null,
       ),
       fetchOwnerBoards([userId]),
     ]);
@@ -1283,11 +1165,6 @@ export const tickQueries = {
       day,
     } of tickRows) {
       const key = `${tick.climbUuid}-${day}`;
-      // Skip ticks that fell inside the date window but belong to a different group.
-      if (!pageKeySet.has(key)) {
-        continue;
-      }
-
       const isNoMatch = resolveClimbNoMatch(tick.boardType, climbCharacteristics, climbDescription);
 
       // Wall geometry, not board identity — see the flat feed for why this is
@@ -1406,10 +1283,20 @@ export const tickQueries = {
     const totalCountResult = await totalCountPromise;
     const totalCount = Number(totalCountResult[0]?.count ?? 0);
 
+    const last = groups.at(-1);
+    const split = overflow && last?.key === `${overflow.tick.climbUuid}-${overflow.day}`;
+    const nextGroupPage =
+      overflow && last
+        ? {
+            offset: offset + groups.length - (split ? 1 : 0),
+            groupItemOffset: split ? last.items.length + (groups.length === 1 ? skip : 0) : 0,
+          }
+        : null;
     return {
       groups,
       totalCount,
-      hasMore: offset + groups.length < totalCount,
+      nextGroupPage,
+      hasMore: !!nextGroupPage || offset + groups.length < totalCount,
     };
   },
 

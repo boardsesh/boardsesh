@@ -29,7 +29,7 @@ import type {
 } from './types';
 
 export type DeriveProfileViewModelInput = {
-  /** Ticks keyed by board type, as returned by per-board `userTicks` queries. */
+  /** Visible tick facts keyed by board type. */
   allBoardsTicks: Record<string, LogbookEntry[]>;
   /** `'all'` or a board type to scope every chart to one board. */
   selectedBoard: string;
@@ -66,13 +66,9 @@ export type ProfileViewModel = {
 };
 
 /**
- * Pure orchestration behind mobile's `useYouProfileData`. Given the raw
- * per-board ticks plus the active board / timeframe / grade-format filters,
- * derives every chart's renderer-agnostic data plus the hardest send/flash
- * highlights. Color resolution happens at the component layer. Web's
- * `useProfileData` does its own orchestration (calls the individual raw
- * builders directly via a local color-adapter) rather than going through this
- * function — see the web/mobile split noted on each raw builder.
+ * Compute the chart series once for both Progress and the web profile.
+ * buildProgressCharts projects the wire response and keeps filteredLogbook
+ * server-side. The clients supply the colors.
  */
 export function deriveProfileViewModel(input: DeriveProfileViewModelInput): ProfileViewModel {
   const { allBoardsTicks, selectedBoard, timeframe, fromDate, toDate, gradeFormat, profileStats, comparisonMode, now } =

@@ -92,3 +92,4 @@ export {
 } from './week-summary';
 export { deriveProjects, type ClimbProject, type ProjectTickEntry } from './projects';
 export * from './summary';
+export { buildProgressCharts } from './progress-charts';

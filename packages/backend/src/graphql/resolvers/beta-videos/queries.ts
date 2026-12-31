@@ -1,10 +1,12 @@
 import { alias } from 'drizzle-orm/pg-core';
 import { betaPrivacyCondition } from '../shared/beta-privacy';
-import { canViewUserActivity, visibleBoardIdentityIds } from '../../../services/privacy';
+import { canViewUserActivity } from '../../../services/privacy';
+import { isBlockedBetween } from '../../../services/block-checks';
+import { withVisibleBetaBoards } from './visible-links';
 import { GraphQLError } from 'graphql';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { publicBetaEnabled, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { eq, and, desc, isNotNull, like, or, sql } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { fetchInstagramMeta, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
@@ -204,30 +206,6 @@ function makeLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promis
       next();
     }
   };
-}
-
-/**
- * A beta link follows its author; the board it was filmed on is named only to
- * people who may see that board, and to the beta's author. One query per page.
- */
-async function withVisibleBetaBoards<T extends { boardId: number | null }>(
-  items: readonly T[],
-  viewerId: string | null | undefined,
-  authorOf: (item: T) => string | null = () => null,
-): Promise<T[]> {
-  const visible = await visibleBoardIdentityIds(
-    items.map((item) => item.boardId),
-    viewerId,
-  );
-  return items.map((item) => {
-    if (item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)) {
-      return item;
-    }
-    return {
-      ...item,
-      boardId: null,
-    };
-  });
 }
 
 async function enrichRowSafe(row: Row): Promise<BetaLinkResult | null> {
@@ -739,7 +717,8 @@ export const betaLinkQueries = {
     { userId, limit, offset }: { userId: string; limit?: number | null; offset?: number | null },
     ctx: ConnectionContext,
   ): Promise<RecentBetaLinkResult[]> => {
-    if (!(await canViewUserActivity(ctx?.userId, userId))) {
+    const seesActivity = await canViewUserActivity(ctx?.userId, userId);
+    if (!seesActivity && (!publicBetaEnabled() || (await isBlockedBetween(ctx?.userId, userId)))) {
       return [];
     }
     const cappedLimit = Math.min(Math.max(limit ?? USER_BETA_LINKS_DEFAULT_LIMIT, 1), USER_BETA_LINKS_MAX_LIMIT);
@@ -757,7 +736,7 @@ export const betaLinkQueries = {
       .from(dbSchema.userProfiles)
       .where(eq(dbSchema.userProfiles.userId, userId))
       .limit(1);
-    const igHandle = extractInstagramHandle(profileRows[0]?.instagramUrl ?? null);
+    const igHandle = seesActivity ? extractInstagramHandle(profileRows[0]?.instagramUrl ?? null) : null;
 
     const rows = await db
       .select({

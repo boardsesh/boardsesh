@@ -220,8 +220,6 @@ describe('profile page route', () => {
     });
     profilePageTestState.fetchProfileStatsDataMock.mockResolvedValue({
       initialProfileStats: null,
-      initialAllBoardsTicks: {},
-      initialLogbook: [],
     });
 
     await pageModule.default({

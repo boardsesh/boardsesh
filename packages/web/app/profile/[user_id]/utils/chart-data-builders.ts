@@ -50,7 +50,10 @@ export function buildAggregatedStackedBars(
   fromDate?: string,
   toDate?: string,
 ): { bars: CssBarChartBar[]; legendEntries: LayoutLegendEntry[] } | null {
-  const raw = buildAggregatedStackedBarsRaw(allBoardsTicks, timeframe, gradeFormat, fromDate, toDate);
+  return colorStackedBars(buildAggregatedStackedBarsRaw(allBoardsTicks, timeframe, gradeFormat, fromDate, toDate));
+}
+
+export function colorStackedBars(raw: ReturnType<typeof buildAggregatedStackedBarsRaw>) {
   if (!raw) {
     return null;
   }
@@ -81,7 +84,10 @@ export function buildWeeklyBars(
   toDate?: string,
   gradeFormat: GradeDisplayFormat = 'v-grade',
 ): CssBarChartBar[] | null {
-  const raw = buildWeeklyBarsRaw(filteredLogbook, fromDate, toDate, gradeFormat);
+  return colorWeeklyBars(buildWeeklyBarsRaw(filteredLogbook, fromDate, toDate, gradeFormat));
+}
+
+export function colorWeeklyBars(raw: ReturnType<typeof buildWeeklyBarsRaw>) {
   if (!raw) {
     return null;
   }
@@ -99,7 +105,7 @@ export function buildWeeklyBars(
 
 // ── Flash vs Redpoint grouped bars ──────────────────────────────────
 
-function colorGroupedBars(raw: ReturnType<typeof buildFlashRedpointBarsRaw>): GroupedBar[] | null {
+export function colorGroupedBars(raw: ReturnType<typeof buildFlashRedpointBarsRaw>): GroupedBar[] | null {
   if (!raw) {
     return null;
   }
@@ -155,7 +161,10 @@ export function buildVPointsTimeline(
   fromDate?: string,
   toDate?: string,
 ): VPointsTimelineData | null {
-  const raw = buildVPointsTimelineRaw(allBoardsTicks, timeframe, fromDate, toDate);
+  return colorVPointsTimeline(buildVPointsTimelineRaw(allBoardsTicks, timeframe, fromDate, toDate));
+}
+
+export function colorVPointsTimeline(raw: ReturnType<typeof buildVPointsTimelineRaw>) {
   if (!raw) {
     return null;
   }

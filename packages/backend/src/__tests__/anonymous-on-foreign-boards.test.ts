@@ -667,7 +667,7 @@ describe('approved members of an identified restricted board', () => {
     }
   });
 
-  it('preserves private crew hardest-send fields and highlights without releasing explicit private ticks', async () => {
+  it('keeps private crew board fields but only shows authorized discovery highlights', async () => {
     await setPreference(true);
     await db.update(dbSchema.userProfiles).set({ isPrivate: true }).where(eq(dbSchema.userProfiles.userId, CLIMBER));
     try {
@@ -703,7 +703,7 @@ describe('approved members of an identified restricted board', () => {
         (
           await sessionFeedQueries.sessionGroupedFeed(null, { input: { boardUuid: board.uuid } }, context)
         ).sessions.find((session) => session.sessionId === sessionId);
-      expect((await card())?.hardestSend).toMatchObject({ userId: CLIMBER, comment: null });
+      expect((await card())?.hardestSend?.userId).not.toBe(CLIMBER);
       const sessionTickUuid = `anon-boards-session-tick-${sessionId}-0`;
       await db.insert(dbSchema.boardBetaLinks).values({
         boardType: 'kilter',
@@ -731,7 +731,7 @@ describe('approved members of an identified restricted board', () => {
       await db
         .insert(dbSchema.contentPrivacy)
         .values({ entityType: 'tick', entityId: sessionTickUuid, ownerId: CLIMBER, audience: 'only_me' });
-      expect((await card())?.hardestSend).toBeNull();
+      expect((await card())?.hardestSend?.userId).not.toBe(CLIMBER);
       expect((await card())?.featuredBeta).toBeNull();
       expect(retained.hardestSend?.tickUuid).toBeTruthy();
       if (retained.hardestSend?.tickUuid !== sessionTickUuid) {

@@ -1,4 +1,5 @@
 import { and, count, eq, gt, isNotNull, ne, type SQL } from 'drizzle-orm';
+import { requirePublicBetaNotice } from '../shared/beta-publication';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoUpload } from '@boardsesh/shared-schema/generated';
@@ -59,10 +60,13 @@ async function requireRoom(database: Pick<typeof db, 'select'>, userId: string, 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
 async function reserveVideo(
   clip: PostedClip,
-  { boardUuid, wallSizeId, tickUuid: namedLog }: PostedOn,
+  { boardUuid, wallSizeId, tickUuid: namedLog, confirmPublicBeta }: PostedOn,
   userId: string,
   ctx: ConnectionContext,
 ): Promise<HostedBetaRow | undefined> {
+  // Even a retry can request fresh signed upload URLs. Never let an old
+  // upload complete after the author was promised a narrower audience.
+  requirePublicBetaNotice(confirmPublicBeta);
   const known = await findVideo(db, clip.id);
   if (known) {
     return known;
@@ -204,10 +208,12 @@ export const climbVideoMutations = {
     if (await isPostingStopped(ctx.userId)) {
       throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
     }
-    // Apart from the rest, which has to be the same every time. A video keeps the board, the
-    // wall size and the log it was first posted with, whatever a phone that resumes says.
-    const { boardUuid, wallSizeId, tickUuid, ...clip } = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, { boardUuid, wallSizeId, tickUuid }, ctx.userId, ctx);
+    // Retries keep the board, wall size and log from the first upload.
+    const { boardUuid, wallSizeId, tickUuid, confirmPublicBeta, ...clip } = validateInput(
+      PostClimbVideoInputSchema,
+      input,
+    );
+    const video = await reserveVideo(clip, { boardUuid, wallSizeId, tickUuid, confirmPublicBeta }, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip);
     }
@@ -247,8 +253,7 @@ export const climbVideoMutations = {
     return describeOwnVideo(userId, isOwn, ctx);
   },
 
-  // It can open a video to more people, those who may read that log, and that is for its
-  // climber to do whenever they like. The log decides, so the video's own say goes.
+  // Reassigning a video never changes the audience of the chosen log.
   setClimbVideoLog: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     const { id, tickUuid } = validateInput(ClimbVideoLogSchema, args);

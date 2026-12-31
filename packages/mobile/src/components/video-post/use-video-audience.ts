@@ -16,7 +16,7 @@ const LOOK_AGAIN_MS = 10_000;
 export function useVideoAudience(videoId: string | null): VideoAudience {
   const { data: account } = usePrivacySettings();
   const { data: answer } = useContentAudience('beta', videoId ?? undefined, (last) =>
-    last?.canEdit === false ? LOOK_AGAIN_MS : false,
+    last?.canEdit === false && last.audience !== 'public' ? LOOK_AGAIN_MS : false,
   );
   if (account && !account.enabled) {
     return 'public';
@@ -24,8 +24,8 @@ export function useVideoAudience(videoId: string | null): VideoAudience {
   if (!answer) {
     return 'unknown';
   }
-  // Their own video, so the only thing they can't change is what isn't there.
-  return answer.canEdit ? answer.audience : 'no-log';
+  // Published beta is always public once the rollout is complete and has no audience editor.
+  return answer.canEdit || answer.audience === 'public' ? answer.audience : 'no-log';
 }
 
 /** It went to another log. Until the server says who that is for, nothing here does. */

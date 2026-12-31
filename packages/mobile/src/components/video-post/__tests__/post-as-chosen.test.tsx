@@ -194,7 +194,7 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, privacyRevision: 4 };
     again();
     await settled();
-    expect([row(), post().disabled]).toEqual([expect.stringContaining(' · Only your followers can watch'), true]);
+    expect([row(), post().disabled]).toEqual([expect.stringContaining(' · Only your followers see the log'), true]);
     expect(screen.getByText(SETTINGS_CHANGED)).toBeTruthy();
   });
 
@@ -203,7 +203,7 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
     again();
     await settled();
-    expect([post().disabled, row()]).toEqual([false, expect.stringContaining(' · Only your followers can watch')]);
+    expect([post().disabled, row()]).toEqual([false, expect.stringContaining(' · Only your followers see the log')]);
   });
 });
 

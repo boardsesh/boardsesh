@@ -267,9 +267,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     ticks(input: GetTicksInput!): [Tick!]!
 
     """
-    Get public ticks for any user by their ID.
+    Legacy chart read. Use profileSummary for charts or userTicksPage for history.
     """
-    userTicks(userId: ID!, boardType: String!): [Tick!]!
+    userTicks(userId: ID!, boardType: String!): [Tick!]! @deprecated(reason: "Use userTicksPage or profileSummary")
 
     """
     Per-board-type tick counts for a user, as a single grouped aggregate.
@@ -533,9 +533,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     followingClimbAscents(input: FollowingClimbAscentsInput!): FollowingClimbAscentsResult!
 
     """
-    Everyone's logs on a specific climb, one page at a time. Public. Newest
-    first. A spray climb the caller cannot see answers like a climb nobody
-    logged.
+    Signed-in readers see relevant logs on a climb, newest first. Guests
+    get an empty page without a count. A private wall the caller cannot
+    access answers like a climb nobody logged.
     """
     climbLogs(input: ClimbLogsInput!): ClimbLogsResult!
 

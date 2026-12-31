@@ -19,7 +19,7 @@ import { SessionsTab } from '../../../src/components/you/SessionsTab';
 import { LogbookTab } from '../../../src/components/you/LogbookTab';
 import { ProfileClimbsTab } from '../../../src/components/you/ProfileClimbsTab';
 import { trackProfileTabSwitch } from '../../../src/components/you/track-profile-tab-switch';
-import { PublicProfileSummaryScreen } from '../../../src/components/profile/PublicProfileSummaryScreen';
+import { PrivateProfile, PublicProfileSummaryScreen } from '../../../src/components/profile/PublicProfileSummaryScreen';
 import { useProfile, usePublicProfile, useYouProfileData } from '../../../src/lib/graphql/hooks';
 import { useProfileSummaryChoice } from '../../../src/lib/profile-summary/use-profile-summary-choice';
 import { useIsBlocked } from '../../../src/lib/user-blocks/use-blocked-users';
@@ -51,10 +51,8 @@ function PublicProfileScreen() {
   const currentUserId = currentProfile?.id;
   const isSelf = !!currentUserId && currentUserId === userId;
 
-  const { t: tSettings } = useTranslation('settings');
   const publicProfile = usePublicProfile(userId);
   const profilePrivacy = useProfilePrivacy(userId);
-  const youData = useYouProfileData(userId);
 
   const [activeSection, setActiveSection] = useState<ProfileSection>('progress');
 
@@ -72,6 +70,8 @@ function PublicProfileScreen() {
     share: profileShare,
   });
   const isBlocked = useIsBlocked(userId);
+  const showActivity = profile && profile.canViewActivity !== false && !isBlocked && !profilePrivacy.isLoading;
+  const youData = useYouProfileData(showActivity ? userId : undefined);
 
   // Drive the native stack header (back chevron + title). Set once the name
   // resolves so a long display name folds into the compact bar on iOS.
@@ -138,7 +138,11 @@ function PublicProfileScreen() {
     }
 
     // Somebody they blocked looks private here until we know, and a private profile offers Follow.
-    if (publicProfile.isPending || (profile?.canViewActivity === false && isBlocked === undefined)) {
+    if (
+      publicProfile.isPending ||
+      profilePrivacy.isLoading ||
+      (profile?.canViewActivity === false && isBlocked === undefined)
+    ) {
       return (
         <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
           <ActivityIndicator size="large" />
@@ -179,12 +183,7 @@ function PublicProfileScreen() {
     }
 
     if (profile.canViewActivity === false) {
-      return (
-        <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
-          <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={currentUserId} />
-          <Text style={styles.stateBody}>{tSettings('privacy.privateProfile')}</Text>
-        </View>
-      );
+      return <PrivateProfile profile={profile} viewerId={currentUserId} showPublicVideos />;
     }
 
     return (

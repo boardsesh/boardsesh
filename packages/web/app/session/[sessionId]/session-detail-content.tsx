@@ -5,6 +5,7 @@ import IosShare from '@mui/icons-material/IosShare';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { usePublicShare } from '@/app/hooks/use-public-share-url';
 import Box from '@mui/material/Box';
+import { SessionDetailStatus } from './session-detail-status';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
 import Chip from '@mui/material/Chip';
@@ -317,12 +318,11 @@ export default function SessionDetailContent({
   const deleteTick = useDeleteTick();
   const { showMessage } = useSnackbar();
 
-  const { session: hookSession } = useSessionDetail({
+  const { session, isLoading, isError, retry } = useSessionDetail({
     sessionId: sessionIdProp ?? initialSession?.sessionId,
     initialData: initialSession,
   });
 
-  const session = hookSession;
   const workoutResults = useSessionWorkouts({
     sessionId: sessionIdProp ?? initialSession?.sessionId,
     initialData: initialWorkouts,
@@ -509,17 +509,7 @@ export default function SessionDetailContent({
   const noopLoadMore = useCallback(() => {}, []);
 
   if (!session) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-          <IconButton component={LocaleLink} href="/">
-            <ArrowBackOutlined />
-          </IconButton>
-          <Typography variant="h6">{t('detail.notFound.title')}</Typography>
-        </Box>
-        <Typography color="text.secondary">{t('detail.notFound.subtitle')}</Typography>
-      </Box>
-    );
+    return <SessionDetailStatus isLoading={isLoading} isError={isError} retry={() => void retry()} />;
   }
 
   return (

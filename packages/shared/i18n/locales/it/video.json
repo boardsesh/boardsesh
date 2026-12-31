@@ -274,7 +274,9 @@
   "post": {
     "post": "Pubblica",
     "everyone": "Lo vedono tutti",
-    "followers": "Lo vedono solo i tuoi follower",
+    "publicNotice": "I video di beta sui blocchi pubblici sono pubblici anche con un account privato. La visibilità della registrazione resta invariata.",
+    "privateLog": "Solo tu vedi la registrazione",
+    "followers": "Solo i tuoi follower vedono la registrazione",
     "people": "Controlla che chi si riconosce sia d’accordo.",
     "tooLongWithBoard": "Con il pannello prima supera i 60 secondi, troppo per un reel. Accorcia un po’ il video.",
     "trim": "Taglia",
@@ -507,7 +509,8 @@
     "byAccess": "Chi ha accesso",
     "byMaybe": "Forse tutti",
     "spokenSize": "{{width}} per {{height}}",
-    "sizeGone": "Questo blocco non entra in questa misura. Scegline un’altra."
+    "sizeGone": "Questo blocco non entra in questa misura. Scegline un’altra.",
+    "publicBoard": "Il video può mostrare i nomi del pannello e della palestra. Qui puoi cambiarli o nasconderli."
   },
   "pager": {
     "next": "Video successivo",
@@ -552,6 +555,7 @@
     "deleteAll": "Elimina tutti i confronti",
     "deleteAllTitle": "Eliminare tutti i confronti?",
     "deleteAllBody": "Spariscono anche i movimenti che hai allineato. I video nelle tue foto restano.",
+    "publicNotice": "I video di beta sui blocchi pubblici sono pubblici anche con un account privato. La visibilità della registrazione resta invariata. Vale anche per i post precedenti. Elimina le beta che non vuoi condividere pubblicamente o chiedi aiuto a legal@boardsesh.com.",
     "watching": "Video guardati",
     "watched": "Ricorda cosa ho guardato",
     "watchedWhy": "Così possiamo mostrarti video che non hai ancora visto. Nessun altro può vedere cosa hai guardato.",
@@ -619,7 +623,7 @@
   "rules": {
     "title": "Prima di pubblicare",
     "agree": "Accetta",
-    "public": "I video e i commenti sono pubblici, a meno che il tuo account o la Spraywall siano privati.",
+    "public": "I video di beta pubblicati sono pubblici anche con un account privato. Restano le restrizioni della Spraywall e la visibilità delle registrazioni e dei commenti.",
     "share": "Chi può vedere il tuo video può condividerlo accanto a uno dei suoi.",
     "people": "Chiedi a tutti quelli che si riconoscono. Per i bambini, chiedi a un genitore.",
     "reports": "Chiunque può segnalare un video o un commento. Rimuoviamo quelli che violano le regole.",
@@ -895,11 +899,11 @@
   "sendBatch": {
     "choose": "Scegli le chiusure da pubblicare",
     "empty": "Al momento non ci sono chiusure da pubblicare da questo telefono.",
-    "confirm": "Controlla che chi si riconosce sia d’accordo. La condivisione su Instagram è separata. Se pubblichi ora, potresti usare i dati mobili.",
+    "confirm": "I video di beta sui blocchi pubblici sono pubblici anche con un account privato. La visibilità della registrazione resta invariata. Controlla che chi si riconosce sia d’accordo. La condivisione su Instagram è separata. Se pubblichi ora, potresti usare i dati mobili.",
     "postOnWifi": "Pubblica con il Wi-Fi",
     "skipped": "Questo non è stato pubblicato. Forse è già sul blocco.",
     "whoWall": "Lo vede chi può vedere questa Spraywall",
-    "whoLog": "Lo vede chi può vedere la tua registrazione",
+    "whoLog": "Controlla chi vede la registrazione",
     "whoClimbers": "Si potrà vedere sul blocco",
     "logChanged": "La sua registrazione o le tue impostazioni di privacy sono cambiate. Riguarda questo video.",
     "title_one": "Pubblicare {{count}} video?",
@@ -1072,7 +1076,7 @@
     "fitting": "Qui ci sono solo le registrazioni con la stessa inclinazione e lo stesso verso.",
     "noneFit": "Nessuna delle tue registrazioni ha questa inclinazione e questo verso.",
     "mixed": "Per metterli su una registrazione, scegli video con la stessa inclinazione e lo stesso verso.",
-    "fits": "Lo metteremo sulla registrazione giusta. Se non ce n’è una, le tue impostazioni di privacy decidono chi può vederlo.",
+    "fits": "Collegheremo il video a una registrazione corrispondente senza cambiarne la visibilità.",
     "cameFrom": "Va sulla registrazione da cui arrivi.",
     "beingSaved": "Salvataggio in corso",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1267,7 @@
     "empty": "Ancora nessun video",
     "emptyBody": "Importa i video dalle tue foto o filmali su un blocco. Li vedi solo tu finché non ne pubblichi uno.",
     "logAndBoard": "Registrazione e pannello",
-    "whoWatches": "Chi può vederlo",
+    "whoWatches": "Chi può vedere questa registrazione",
     "wholeClip": "Mostra tutta l’immagine"
   },
   "crop": {

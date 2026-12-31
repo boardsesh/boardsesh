@@ -19,6 +19,7 @@ type SavedTarget = Pick<VideoPostTarget, 'climb' | 'layoutId' | 'isBenchmark' | 
 
 /** One of their own archive, as they approved it. All that posting it takes is in here or still on the phone. */
 export type SavedSend = {
+  confirmPublicBeta?: true;
   attempt: Omit<Attempt, 'libraryItem'>;
   waitForWifi: boolean;
   /** Tells the video in their photos from another one. */
@@ -88,6 +89,7 @@ export function savedSend(
   const { climb, layoutId, isBenchmark, isHidden } = target;
   const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
   return {
+    confirmPublicBeta: true,
     attempt: savedAttempt(attempt),
     waitForWifi,
     ...(source && { source }),
@@ -146,6 +148,11 @@ function parseLog(stored: unknown): SavedSend['log'] | null {
 }
 
 function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
+  // An old pre-upload draft was approved before the public posting notice.
+  // Leave it on the device for its author to review instead of automatically sending it.
+  if (fields(stored)?.confirmPublicBeta !== true) {
+    return null;
+  }
   const { attempt, source, boardUuid, wallSizeId, log: savedLog } = fields(stored) ?? {};
   const { link, version, isKept, isCopyOld, checkFinishBeforePost, local, cloud } = fields(attempt) ?? {};
   const log = parseLog(savedLog);
@@ -155,6 +162,7 @@ function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
   }
   try {
     return {
+      confirmPublicBeta: true,
       waitForWifi,
       attempt: {
         ...readClip(attempt),

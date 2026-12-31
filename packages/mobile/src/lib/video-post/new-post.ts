@@ -12,6 +12,8 @@ export const newVideoPost = (input: NewPost, kept: Kept): VideoPost => ({
   wallSizeId: input.wallSizeId,
   logUuid: input.logUuid,
   isBoundToLog: input.isBoundToLog,
+  // Both current posting flows show the public audience before the user taps Post.
+  confirmPublicBeta: true,
   edit: input.edit,
   clipMs: input.clipMs,
   isCut: input.isCut,

@@ -16,7 +16,7 @@ import {
  * `profileSummary` against real rows: one climber's logbook with a twin Aurora
  * import, a climb hidden again by its setter, someone else's draft, a climb the
  * community hid and a private spray wall, read by the climber, by another
- * climber and anonymously. The summary must count exactly what `userTicks`
+ * climber and anonymously. The summary must count exactly what `userTicksPage`
  * shows each reader, because the Profile draws both side by side.
  */
 
@@ -107,14 +107,10 @@ beforeAll(async () => {
   await insertTick('ps-t-spray', OWNER, SPRAY, { boardType: 'spray', angle: 30, difficulty: 16 });
 });
 
-/** Every row `userTicks` gives this reader, across the boards the climber logged on. */
+/** All fixture rows fit on one page. */
 async function userTicksCount(viewerId: string | null): Promise<number> {
-  const perBoard = await Promise.all(
-    ['kilter', 'tension', 'spray'].map((boardType) =>
-      tickQueries.userTicks(undefined, { userId: OWNER, boardType }, viewerContext(viewerId)),
-    ),
-  );
-  return perBoard.reduce((total, rows) => total + rows.length, 0);
+  const page = await tickQueries.userTicksPage(undefined, { userId: OWNER }, viewerContext(viewerId));
+  return page.items.length;
 }
 
 describe('profileSummary visibility', () => {
@@ -131,7 +127,7 @@ describe('profileSummary visibility', () => {
   it.each([
     ['another climber', FRIEND],
     ['an anonymous reader', null],
-  ])('shows %s only what userTicks shows them', async (_label, viewerId) => {
+  ])('shows %s only what userTicksPage shows them', async (_label, viewerId) => {
     const summary = await profileSummaryFor(OWNER, ALL_TIME, viewerId);
     // Not the redrafted climb, not the setter's draft, not the private wall.
     expect(summary.totals).toMatchObject({ ticks: 4, sends: 3, hasImportedTicks: null });

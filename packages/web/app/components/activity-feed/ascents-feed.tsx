@@ -2,6 +2,9 @@
 
 import React, { useMemo } from 'react';
 import { useLogbookDeleteMessage } from '@/app/hooks/use-logbook-delete-message';
+import MuiButton from '@mui/material/Button';
+import { useSessionUserId, useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import LocaleLink from '@/app/components/i18n/locale-link';
 import { useTranslation } from 'react-i18next';
 import MuiCard from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -278,13 +281,16 @@ const GroupedFeedItem: React.FC<{
 export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10, isOwnProfile = false }) => {
   const { t } = useTranslation('feed');
   const deleteTick = useDeleteTick();
+  const viewerId = useSessionUserId();
+  const { token, isLoading: authLoading } = useWsAuthToken();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } = useInfiniteQuery({
-    queryKey: ['ascentsFeed', userId, pageSize],
+    queryKey: ['ascentsFeed', userId, pageSize, viewerId],
+    enabled: !authLoading && (!viewerId || !!token),
     queryFn: async ({ pageParam }) => {
-      const client = createGraphQLHttpClient(null);
+      const client = createGraphQLHttpClient(token);
       const variables: GetUserGroupedAscentsFeedQueryVariables = {
         userId,
-        input: { limit: pageSize, offset: pageParam },
+        input: { limit: pageSize, ...pageParam },
       };
       const response = await client.request<GetUserGroupedAscentsFeedQueryResponse>(
         GET_USER_GROUPED_ASCENTS_FEED,
@@ -292,17 +298,36 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
       );
       return response.userGroupedAscentsFeed;
     },
-    initialPageParam: 0,
+    initialPageParam: { offset: 0, groupItemOffset: 0 },
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
       if (!lastPage.hasMore) {
         return undefined;
       }
-      return lastPageParam + lastPage.groups.length;
+      return lastPage.nextGroupPage ?? { offset: lastPageParam.offset + lastPage.groups.length, groupItemOffset: 0 };
     },
     staleTime: 60 * 1000,
   });
 
-  const groups: GroupedAscentFeedItem[] = useMemo(() => data?.pages.flatMap((p) => p.groups) ?? [], [data]);
+  const groups = useMemo(() => {
+    const merged = new Map<string, GroupedAscentFeedItem>();
+    for (const group of data?.pages.flatMap((page) => page.groups) ?? []) {
+      const previous = merged.get(group.key);
+      if (!previous) {
+        merged.set(group.key, group);
+        continue;
+      }
+      merged.set(group.key, {
+        ...previous,
+        items: [...previous.items, ...group.items],
+        sendCount: previous.sendCount + group.sendCount,
+        flashCount: previous.flashCount + group.flashCount,
+        attemptCount: previous.attemptCount + group.attemptCount,
+        bestQuality: Math.max(previous.bestQuality ?? 0, group.bestQuality ?? 0) || null,
+        latestComment: previous.latestComment ?? group.latestComment,
+      });
+    }
+    return [...merged.values()];
+  }, [data]);
 
   const { sentinelRef } = useInfiniteScroll({
     onLoadMore: fetchNextPage,
@@ -310,7 +335,7 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
     isFetching: isFetchingNextPage,
   });
 
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return (
       <div className={styles.loading}>
         <CircularProgress />
@@ -340,6 +365,11 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
         ))}
       </Box>
 
+      {data?.pages.at(-1)?.requiresSignIn && (
+        <MuiButton component={LocaleLink} href={`/auth/login?callbackUrl=${encodeURIComponent('/profile/' + userId)}`}>
+          {t('olderLogsSignIn')}
+        </MuiButton>
+      )}
       <Box ref={sentinelRef} sx={{ display: 'flex', justifyContent: 'center', py: 2, minHeight: 20 }}>
         {isFetchingNextPage && <CircularProgress size={24} />}
       </Box>

@@ -386,6 +386,7 @@
       }
     },
     "climberLogs": {
+      "signIn": "Sign in to see climbers",
       "title": "Climbers",
       "climberCount_one": "{{formattedCount}} climber",
       "climberCount_other": "{{formattedCount}} climbers",
@@ -401,7 +402,7 @@
       "likeCount_other": "{{count}} likes",
       "quiet": "Nobody's said how it climbs yet.",
       "likeYouHeading": "Climb like you",
-      "likeYouEmpty": "No one here has sent the same climbs as you yet.",
+      "likeYouEmpty": "No climbers here share 50 sends with you yet.",
       "notesHeading": "Notes",
       "seeAll": "See all climbers",
       "seeAllCount_one": "See {{formattedCount}} climber",
@@ -417,10 +418,10 @@
       "openLogA11y": "{{name}}, {{result}}. Opens the log and its comments.",
       "unknownClimber": "Climber",
       "everyone": {
-        "title": "Everyone else",
+        "title": "Climbers",
         "sortHint": "Newest first",
         "sharedHint": "Most shared sends first",
-        "empty": "No one else has logged this yet.",
+        "empty": "No logs to show here yet.",
         "loadMore": "Show more logs",
         "loadMoreError": "Couldn't load more logs."
       },
@@ -488,6 +489,7 @@
       "cardLabelWithUser": "Beta video by @{{username}}",
       "cardLabel": "Beta video",
       "openError": "Couldn't open this link",
+      "publicNotice": "The link will be public, even on a private account. Your log keeps its own audience.",
       "urlInvalid": "Needs to be an Instagram or TikTok URL",
       "shareTargetTitle": "Attach your beta",
       "shareTargetPrompt": "Tap the climb you sent it on",

@@ -11,6 +11,7 @@ import {
 import { db } from '../../../../db/client';
 import { parseBoardSetIds } from '../../shared/render-board';
 import { logbookClimbJoinVisibility, logbookTickRowConditions } from '../logbook-visibility';
+import { historyCondition } from '../guest-preview';
 import { dayPrecision } from '../profile-summary/tick-facts';
 
 /**
@@ -108,6 +109,7 @@ export function benchmarkSendsQuery(
       uuid: ticks.uuid,
       boardType: ticks.boardType,
       climbUuid: canonicalClimbUuid.as('canonical_climb_uuid'),
+      showIndividual: sql<boolean>`${historyCondition(userId, viewerUserId)}`,
       angle: ticks.angle,
       status: ticks.status,
       climbedAt: ticks.climbedAt,
@@ -133,7 +135,7 @@ export async function selectBenchmarkSends(
   userId: string,
   viewerUserId: string | null,
   boardType: string | null,
-): Promise<BenchmarkSendFact[]> {
+): Promise<(BenchmarkSendFact & { showIndividual: boolean })[]> {
   // No list, so nothing to match: a spray wall's sends are never read at all.
   if (boardType === 'spray') {
     return [];
@@ -152,6 +154,7 @@ export async function selectBenchmarkSends(
       ? [
           {
             uuid: row.uuid,
+            showIndividual: row.showIndividual === true,
             boardType: row.boardType,
             climbUuid: row.climbUuid,
             angle: row.angle,

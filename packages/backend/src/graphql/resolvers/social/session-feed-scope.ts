@@ -1,6 +1,8 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 export type SessionFeedFilterOptions = {
+  /** SQL over the t alias. Used before choosing a highlight or counting a participant. */
+  cardTick: SQL;
   boardIdFilter: number | null;
   snapshotAt?: string;
   // Single-climber scope ("your sessions" surfaces): aggregates count only this

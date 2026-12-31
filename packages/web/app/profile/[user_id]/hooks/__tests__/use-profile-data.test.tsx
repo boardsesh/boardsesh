@@ -7,7 +7,7 @@ import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack
 import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { useGradeFormat } from '@/app/hooks/use-grade-format';
-import { GET_USER_CLIMB_PERCENTILE, GET_USER_PROFILE_STATS, GET_USER_TICKS } from '@boardsesh/graphql/operations';
+import { GET_USER_CLIMB_PERCENTILE, GET_USER_PROFILE_STATS, GET_PROFILE_CHARTS } from '@boardsesh/graphql/operations';
 import { browserSessionGuard, isSessionSuperseded } from '@/app/lib/auth/session-guard';
 import { useProfileData } from '../use-profile-data';
 
@@ -66,14 +66,27 @@ describe('useProfileData', () => {
       formatGrade: vi.fn((difficulty: string | null | undefined) => difficulty ?? null),
       getGradeColor: vi.fn(() => undefined),
     });
-    mockRequest.mockResolvedValue({ userClimbPercentile: null });
+    mockRequest.mockResolvedValue({
+      userClimbPercentile: null,
+      profileSummary: { charts: { layoutNames: [], activityCount: 0 } },
+    });
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async () => Response.json({})),
     );
   });
 
-  it('adds explicit send and flash status metadata to hardest grade highlights', () => {
+  it('adds explicit send and flash status metadata to hardest grade highlights', async () => {
+    mockRequest.mockResolvedValueOnce({
+      profileSummary: {
+        charts: {
+          layoutNames: [],
+          activityCount: 3,
+          hardestSend: { label: 'V6', difficulty: 22 },
+          hardestFlash: { label: 'V5', difficulty: 20 },
+        },
+      },
+    });
     const { result } = renderProfileDataHook(() =>
       useProfileData('user-1', {
         initialProfile: {
@@ -96,52 +109,18 @@ describe('useProfileData', () => {
           percentile: 75,
           totalActiveUsers: 20,
         },
-        initialAllBoardsTicks: {
-          kilter: [
-            {
-              climbed_at: '2025-01-01T12:00:00Z',
-              difficulty: 22,
-              tries: 3,
-              angle: 40,
-              status: 'send',
-              layoutId: 1,
-              boardType: 'kilter',
-              climbUuid: 'send-climb',
-            },
-            {
-              climbed_at: '2025-01-02T12:00:00Z',
-              difficulty: 20,
-              tries: 1,
-              angle: 40,
-              status: 'flash',
-              layoutId: 1,
-              boardType: 'kilter',
-              climbUuid: 'flash-climb',
-            },
-            {
-              climbed_at: '2025-01-03T12:00:00Z',
-              difficulty: 24,
-              tries: 2,
-              angle: 40,
-              status: 'attempt',
-              layoutId: 1,
-              boardType: 'kilter',
-              climbUuid: 'attempt-climb',
-            },
-          ],
-        },
-        initialLogbook: [],
         initialIsOwnProfile: true,
       }),
     );
 
     expect(result.current.loading).toBe(false);
+    await waitFor(() => expect(result.current.activityCount).toBe(3));
     expect(result.current.hardestSend).toMatchObject({ label: 'V6', status: 'send' });
     expect(result.current.hardestFlash).toMatchObject({ label: 'V5', status: 'flash' });
     expect(result.current.percentile).toMatchObject({ percentile: 75, totalActiveUsers: 20 });
   });
 
-  it('fetches missing profile, ticks, stats, and percentile data on mount', async () => {
+  it('fetches missing profile, charts, stats, and percentile data on mount', async () => {
     vi.mocked(fetch).mockImplementation(async () =>
       Response.json({
         id: 'user-1',
@@ -157,24 +136,17 @@ describe('useProfileData', () => {
     );
 
     mockRequest.mockImplementation(async (request: { document: unknown; variables?: Record<string, unknown> }) => {
-      const { document: query, variables } = request;
-      if (query === GET_USER_TICKS && variables?.boardType === 'kilter') {
+      const { document: query } = request;
+      if (query === GET_PROFILE_CHARTS) {
         return {
-          userTicks: [
-            {
-              climbedAt: '2025-01-01T12:00:00Z',
-              difficulty: 22,
-              attemptCount: 2,
-              angle: 40,
-              status: 'send',
-              layoutId: 1,
-              climbUuid: 'fetched-send',
+          profileSummary: {
+            charts: {
+              layoutNames: [],
+              activityCount: 1,
+              hardestSend: { label: 'V6', difficulty: 22 },
             },
-          ],
+          },
         };
-      }
-      if (query === GET_USER_TICKS) {
-        return { userTicks: [] };
       }
       if (query === GET_USER_PROFILE_STATS) {
         return {
@@ -211,7 +183,21 @@ describe('useProfileData', () => {
     expect(result.current.percentile).toMatchObject({ percentile: 90, totalActiveUsers: 10 });
   });
 
-  it('recomputes hardest grades when filtering to a single board', async () => {
+  it('requests the selected board and keeps the two chart scopes separate', async () => {
+    mockRequest.mockImplementation(async ({ variables }) => {
+      const kilter = variables.input.boardType === 'kilter';
+      const hardestSend = kilter ? { label: 'V6', difficulty: 22 } : { label: 'V8', difficulty: 25 };
+      return {
+        profileSummary: {
+          charts: {
+            layoutNames: [],
+            activityCount: kilter ? 1 : 2,
+            hardestSend,
+            hardestFlash: kilter ? null : hardestSend,
+          },
+        },
+      };
+    });
     const { result } = renderProfileDataHook(() =>
       useProfileData('user-1', {
         initialProfile: {
@@ -234,37 +220,11 @@ describe('useProfileData', () => {
           percentile: 80,
           totalActiveUsers: 20,
         },
-        initialAllBoardsTicks: {
-          kilter: [
-            {
-              climbed_at: '2025-01-01T12:00:00Z',
-              difficulty: 22,
-              tries: 3,
-              angle: 40,
-              status: 'send',
-              layoutId: 1,
-              boardType: 'kilter',
-              climbUuid: 'kilter-send',
-            },
-          ],
-          tension: [
-            {
-              climbed_at: '2025-01-02T12:00:00Z',
-              difficulty: 24,
-              tries: 1,
-              angle: 40,
-              status: 'flash',
-              layoutId: 9,
-              boardType: 'tension',
-              climbUuid: 'tension-flash',
-            },
-          ],
-        },
-        initialLogbook: [],
         initialIsOwnProfile: true,
       }),
     );
 
+    await waitFor(() => expect(result.current.activityCount).toBe(2));
     expect(result.current.hardestSend).toMatchObject({ label: 'V8', status: 'send' });
     expect(result.current.hardestFlash).toMatchObject({ label: 'V8', status: 'flash' });
 
@@ -272,11 +232,12 @@ describe('useProfileData', () => {
       result.current.setSelectedBoard('kilter');
     });
 
+    await waitFor(() => expect(result.current.activityCount).toBe(1));
     expect(result.current.hardestSend).toMatchObject({ label: 'V6', status: 'send' });
     expect(result.current.hardestFlash).toBeNull();
   });
 
-  it('treats SSR-seeded initial data as fresh and does not refetch on mount', async () => {
+  it('loads just scoped charts when SSR has seeded totals and percentile', async () => {
     renderProfileDataHook(() =>
       useProfileData('user-1', {
         initialProfile: {
@@ -292,8 +253,6 @@ describe('useProfileData', () => {
         },
         initialProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
         initialPercentile: { totalDistinctClimbs: 0, percentile: 0, totalActiveUsers: 0 },
-        initialAllBoardsTicks: { kilter: [] },
-        initialLogbook: [],
         initialIsOwnProfile: true,
       }),
     );
@@ -305,9 +264,13 @@ describe('useProfileData', () => {
     });
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(mockRequest).not.toHaveBeenCalledWith(GET_USER_PROFILE_STATS, { userId: 'user-1' });
-    expect(mockRequest).not.toHaveBeenCalledWith(GET_USER_CLIMB_PERCENTILE, { userId: 'user-1' });
-    expect(mockRequest).not.toHaveBeenCalledWith(GET_USER_TICKS, { userId: 'user-1', boardType: 'kilter' });
+    expect(mockRequest).toHaveBeenCalledOnce();
+    expect(mockRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        document: GET_PROFILE_CHARTS,
+        variables: { userId: 'user-1', input: expect.objectContaining({ boardType: null }) },
+      }),
+    );
   });
 
   it('flags notFound when the profile endpoint returns 404', async () => {
@@ -346,10 +309,6 @@ describe('useProfileData', () => {
           layoutStats: [],
         },
         initialPercentile,
-        initialAllBoardsTicks: {
-          kilter: [],
-        },
-        initialLogbook: [],
         initialIsOwnProfile: true,
       }),
     );
@@ -374,15 +333,13 @@ describe('useProfileData', () => {
           },
           initialProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
           initialPercentile: null,
-          initialAllBoardsTicks: { kilter: [] },
-          initialLogbook: [],
           initialIsOwnProfile: true,
         }),
       { isRestoring: true },
     );
 
     expect(result.current.loading).toBe(false);
-    expect(result.current.loadingAggregated).toBe(false);
+    expect(result.current.loadingAggregated).toBe(true);
     expect(result.current.loadingProfileStats).toBe(false);
   });
 
@@ -401,8 +358,6 @@ describe('useProfileData', () => {
       },
       initialProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
       initialPercentile: null,
-      initialAllBoardsTicks: { kilter: [] },
-      initialLogbook: [],
     };
 
     const ownView = renderProfileDataHook(() => useProfileData('user-1', { ...ssrSeed, initialIsOwnProfile: true }));
@@ -414,7 +369,7 @@ describe('useProfileData', () => {
     expect(persistedOwnKeys).toEqual(
       expect.arrayContaining([
         ['userProfile', 'user-1'],
-        ['userTicks', 'user-1'],
+        ['userTicks', 'user-1', 'charts', 'user-1', expect.any(Object)],
         ['userProfileStats', 'user-1'],
         ['userClimbPercentile', 'user-1'],
       ]),
@@ -435,11 +390,11 @@ describe('useProfileData', () => {
     expect(persistedOtherKeys).toEqual([]);
   });
 
-  it('logs ticks/stats/percentile query failures to the console', async () => {
+  it('logs charts/stats/percentile query failures to the console', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockRequest.mockImplementation(async (request: { document: unknown }) => {
       const query = request.document;
-      if (query === GET_USER_TICKS) {
+      if (query === GET_PROFILE_CHARTS) {
         throw new Error('ticks boom');
       }
       if (query === GET_USER_PROFILE_STATS) {
@@ -468,7 +423,7 @@ describe('useProfileData', () => {
 
     await waitFor(() => {
       const messages = consoleErrorSpy.mock.calls.map((args) => String(args[0]));
-      expect(messages.some((m) => m.includes('all boards ticks'))).toBe(true);
+      expect(messages.some((m) => m.includes('profile charts'))).toBe(true);
       expect(messages.some((m) => m.includes('profile stats'))).toBe(true);
       expect(messages.some((m) => m.includes('climb percentile'))).toBe(true);
     });

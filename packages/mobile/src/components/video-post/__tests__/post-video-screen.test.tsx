@@ -312,12 +312,15 @@ describe('Post', () => {
   it.each([
     ['a private account', { isPrivate: true }, {}, 'Everyone can watch'],
     ['a spray wall', {}, { boardName: 'spray' }, 'Anyone who can see this wall can watch'],
-    ['an account that has not answered', null, {}, 'Whoever can see your log can watch'],
+    ['an account that has not answered', null, {}, 'Check who sees the log'],
   ])('says who it is for on %s', async (_what, account, climb, line) => {
     phone.account = account ? { enabled: true, isPrivate: false, ...account } : undefined;
     open({ climb: { ...draft().target.climb, ...climb } });
     await tap('Next');
     expect(screen.getByTestId('details-watchers').textContent).toContain(line);
+    expect(screen.getByTestId('details-post').closest('footer')?.textContent).toContain(
+      'Beta videos on public climbs are public, even on a private account. Your log keeps its own audience.',
+    );
   });
 
   it('posts what is on the screen, once, and closes without waiting for the queue', async () => {

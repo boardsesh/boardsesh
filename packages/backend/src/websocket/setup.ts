@@ -5,6 +5,7 @@ import { useServer, type Extra as WsExtra } from 'graphql-ws/use/ws';
 import type { Context as GqlWsContext, SubscribePayload } from 'graphql-ws';
 import { GraphQLError } from 'graphql';
 import { schema } from '../graphql/index';
+import { executeSocketActivity } from '../graphql/activity-execution';
 import { createContext, removeContext, getContext } from '../graphql/context';
 import { OperationTooLongError, parseOperation, validateOperation } from '../graphql/query-validation';
 import { logRefusedRequest } from '../graphql/refused-request-log';
@@ -282,9 +283,8 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     {
       schema,
       validate: validateOperation,
-      // onConnect is called ONCE when client connects and sends ConnectionInit
+      execute: executeSocketActivity,
       onConnect: withMaskedThrow(async (ctx: ServerContext) => {
-        // Extract and validate auth token
         const token = extractAuthToken(
           ctx.connectionParams as Record<string, unknown> | undefined,
           ctx.extra.request?.url,

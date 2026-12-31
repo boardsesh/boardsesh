@@ -107,7 +107,13 @@ beforeEach(async () => {
   await db
     .insert(schema.boardSessions)
     .values({ id: SESSION, boardPath: 'kilter/1/10/1,20/40', createdByUserId: PARTNER, isPublic: true });
-  const log = { boardType: 'kilter', angle: 40, status: 'send' as const, sessionId: SESSION };
+  const log = {
+    comment: 'A session note',
+    boardType: 'kilter',
+    angle: 40,
+    status: 'send' as const,
+    sessionId: SESSION,
+  };
   await db.insert(boardseshTicks).values([
     { ...log, uuid: LOG, userId: AUTHOR, climbUuid: CLIMB, difficulty: 20, climbedAt: '2026-10-01 10:00:00' },
     {
@@ -218,10 +224,13 @@ describe('the clips of a day', () => {
   it.each(CASES)('%s', async (_name, { hide, seenBy, authorHiddenFrom = [] }) => {
     await hide();
     await expectSight(DAY, (person) => {
+      // Anonymous visitors can open the day directly within the profile preview,
+      // but cannot page through the author's daily cards.
       if (authorHiddenFrom.includes(person)) {
         return NOTHING;
       }
-      return seenBy.includes(person) ? BOTH : ONLY_THE_STAND_IN;
+      const sight = seenBy.includes(person) ? BOTH : ONLY_THE_STAND_IN;
+      return person === SIGNED_OUT ? { ...sight, card: null } : sight;
     });
   });
 });

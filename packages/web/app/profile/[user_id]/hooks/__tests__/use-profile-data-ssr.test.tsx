@@ -15,7 +15,6 @@ vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: vi.fn() })
 function ProfileProbe() {
   useProfileData('climber', {
     initialProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
-    initialAllBoardsTicks: { kilter: [] },
     initialPercentile: null,
   });
   return null;

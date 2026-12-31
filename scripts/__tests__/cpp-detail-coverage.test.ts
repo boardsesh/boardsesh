@@ -20,12 +20,14 @@ import {
   resolveCppDetailReads,
   withCppDetailCoverage,
 } from '../lib/cpp-detail-coverage';
+import { moonAscentId, moonLogbookResponse } from './fixtures/cpp-moon-logbook';
 import { readCppPage, type CppTarget } from '../lib/screenshot-cpp';
 import { readScreenshotFixtureManifest } from '../lib/screenshot-backend';
 import { prepareCppCampaignFixtures } from '../prepare-ios-campaign-fixtures';
 import { mergeFixtureSets, graphqlFixtureContentHash } from '../screenshot-fixtures-merge';
 import {
   graphqlFixtureKey,
+  normalizeDocument,
   finalizeRecordingFrozenNow,
   pseudonymiseResponse,
   type GraphqlFixtureFile,
@@ -52,63 +54,6 @@ afterEach(async () => {
   );
   directories.splice(0).forEach((directory) => rmSync(directory, { recursive: true, force: true }));
 });
-
-const moonAscentId = 'a4aae9ee-67d3-4a4f-aa5b-a467966ea274';
-function moonLogbookResponse(attempts = true) {
-  const item = {
-    uuid: moonAscentId,
-    climbUuid: '62f43f16-9ac8-59d7-8803-794268fec151',
-    climbName: 'MOON GIRL',
-    boardType: 'moonboard',
-    boardId: 1426893,
-    boardDisplayName: 'MoonBoard 2024',
-    layoutId: 3,
-    renderBoard: { layoutId: 3, sizeId: 1, setIds: [5, 6, 7, 8, 9, 10] },
-    angle: 40,
-    isMirror: false,
-    status: 'attempt',
-    attemptCount: 1,
-    difficulty: null,
-    comment: 'Original genuine note',
-    frames: 'p16r42p48r42p108r43',
-    climbedAt: '2026-10-11 09:15:56.92',
-  };
-  const groups = [
-    {
-      key: `${item.climbUuid}-2026-10-11`,
-      climbUuid: item.climbUuid,
-      climbName: item.climbName,
-      boardType: item.boardType,
-      layoutId: item.layoutId,
-      angle: item.angle,
-      flashCount: 0,
-      sendCount: 0,
-      attemptCount: 1,
-      items: [item],
-    },
-  ];
-  if (!attempts) {
-    groups.push({
-      ...groups[0],
-      key: 'another-climb-2026-08-25',
-      climbUuid: '597462c7-a684-5b65-a989-6b2f718d32c9',
-      climbName: 'An easy problem',
-      sendCount: 1,
-      attemptCount: 0,
-      items: [
-        {
-          ...item,
-          uuid: 'e1981968-540b-4cfc-a355-b937666ec8f9',
-          climbUuid: '597462c7-a684-5b65-a989-6b2f718d32c9',
-          climbName: 'An easy problem',
-          status: 'send',
-          comment: 'Unrelated note',
-        },
-      ],
-    });
-  }
-  return { userGroupedAscentsFeed: { groups, totalCount: groups.length, hasMore: false } };
-}
 
 function sample(target: CppTarget = 'tension', emptySpray = false) {
   const page = readCppPage(target);
@@ -1719,6 +1664,50 @@ describe('CPP genuine detail recording and candidate preparation', () => {
 });
 
 describe('MoonBoard exact native Attempts preparation', () => {
+  function retainedPages() {
+    const source = sample('moonboard');
+    const request = resolveCppLogbookRead(source.manifest, source.fixtures)!;
+    const original = source.fixtures.find((entry) => entry.operationName === request.operationName)!;
+    const attempts = source.append(request.query, request.variables, { data: moonLogbookResponse() });
+    function recordQuery(fixture: GraphqlFixtureFile, query: string) {
+      const entry = source.manifest.graphql.find(
+        (row) => row.operationName === fixture.operationName && row.variablesHash === fixture.variablesHash,
+      )!;
+      fixture.query = query;
+      fixture.documentHash = graphqlFixtureKey(fixture, sha256).documentHash;
+      entry.documentHash = fixture.documentHash;
+      return entry;
+    }
+    const legacy = normalizeDocument(request.query)
+      .replace(' nextGroupPage { offset groupItemOffset }', '')
+      .replace(' requiresSignIn', '');
+    recordQuery(original, legacy);
+    const entry = recordQuery(attempts, legacy);
+    return { ...source, attempts, entry, recordQuery };
+  }
+
+  it('proves the original Attempts scene on retained pages without changing the recording', () => {
+    const { manifest, fixtures } = retainedPages();
+    const before = structuredClone({ manifest, fixtures });
+    expect(assertCppLogbookAttemptsReady(manifest, fixtures)).toMatchObject({ ascentId: moonAscentId });
+    expect({ manifest, fixtures }).toEqual(before);
+  });
+
+  it.each(['manifest', 'fixture', 'selection', 'scene'])('rejects a changed retained page %s', (change) => {
+    const { manifest, fixtures, attempts, entry, recordQuery } = retainedPages();
+    if (change === 'manifest') {
+      entry.documentHash = sha256('unrelated');
+    } else if (change === 'fixture') {
+      attempts.documentHash = sha256('unrelated');
+    } else if (change === 'selection') {
+      recordQuery(attempts, attempts.query.replace('totalCount', 'aliased: totalCount'));
+    } else {
+      const body = attempts.response as { data: ReturnType<typeof moonLogbookResponse> };
+      body.data.userGroupedAscentsFeed.groups[0].items[0].climbName = 'Changed';
+    }
+    expect(() => assertCppLogbookAttemptsReady(manifest, fixtures)).toThrow('MoonBoard logbook');
+  });
+
   it('records one genuine filtered page, preserves every original byte and leaves the selected scene untouched', async () => {
     const api = await upstream();
     const source = sample('moonboard');

@@ -1,4 +1,5 @@
-import { climbKeyOf } from '@boardsesh/profile-stats';
+import type { GraphQLResolveInfo } from 'graphql';
+import { buildProgressCharts, climbKeyOf } from '@boardsesh/profile-stats';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type {
   ProfileSummary as ProfileSummaryResponse,
@@ -6,6 +7,7 @@ import type {
 } from '@boardsesh/shared-schema/generated';
 import { ProfileSummaryInputSchema } from '../../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
+import { isFieldSelected, selectedFieldNames } from '../../shared/selected-fields';
 import { featuredSends } from './featured-sends';
 import { toProfileSummaryResponse } from './response';
 import { summarizeProfileFacts } from './summarize';
@@ -38,6 +40,7 @@ export const profileSummaryQueries = {
     _: unknown,
     { userId, input }: QueryProfileSummaryArgs,
     ctx?: ConnectionContext,
+    info?: GraphQLResolveInfo,
   ): Promise<ProfileSummaryResponse> => {
     // A real request always carries a context; direct calls in tests pass none.
     if (ctx) {
@@ -48,20 +51,44 @@ export const profileSummaryQueries = {
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
     const isOwner = viewerUserId !== null && viewerUserId === userId;
 
-    const rows = userId.trim() === '' ? [] : await selectProfileTickFacts(userId, viewerUserId);
-    const facts = rows.map((row) => row.fact);
+    const fields = selectedFieldNames(info);
+    const chartInput = isFieldSelected(fields, 'charts') ? scope.charts : null;
+    const rows =
+      userId.trim() === '' ? [] : await selectProfileTickFacts(userId, viewerUserId, undefined, !!chartInput);
+    const charts = chartInput ? buildProgressCharts(rows, { ...scope, charts: chartInput }) : null;
+    // The common Progress read needs neither board artwork nor a second walk
+    // through every tick for the monthly and yearly recaps.
+    const chartsOnly = fields !== null && [...fields].every((name) => name === 'charts' || name === '__typename');
+    const facts = chartsOnly ? [] : rows.map((row) => row.fact);
     const summary = summarizeProfileFacts(facts, scope, isOwner);
 
-    const hiddenClimbKeys = new Set(rows.filter((row) => row.climbIsHidden).map((row) => climbKeyOf(row.fact)));
-    const featured = featuredSends(summary, facts, hiddenClimbKeys);
+    // Apply the preview before ranking and filters, even when an older send
+    // of the same climb had a higher grade, or was the climber's only flash.
+    const individualRows = chartsOnly ? [] : rows.filter((row) => row.showIndividual);
+    const hiddenClimbKeys = new Set(
+      individualRows.filter((row) => row.climbIsHidden).map((row) => climbKeyOf(row.fact)),
+    );
+    const restricted = individualRows.length !== facts.length;
+    const featured = featuredSends(
+      summary,
+      individualRows.map(({ fact }) => fact),
+      hiddenClimbKeys,
+      restricted,
+    );
+    if ((!viewerUserId || restricted) && summary.recap) {
+      summary.recap = { ...summary.recap, sessions: [] };
+    }
     const shown = [
       ...featured.topSends,
       ...(featured.recapTopSend ? [featured.recapTopSend] : []),
       ...featured.yearTopSends,
     ];
-    const art = await loadTopSendArt(userId, shown, rows);
+    const art = await loadTopSendArt(userId, shown, individualRows);
     // The owner's alone, and about the whole account: never the scope's own totals.
-    const imported = isOwner ? await hasImportedTicks(userId) : null;
-    return toProfileSummaryResponse(summary, { isOwner, hasImportedTicks: imported, featured, art });
+    const imported = isOwner && !chartsOnly ? await hasImportedTicks(userId) : null;
+    return {
+      ...toProfileSummaryResponse(summary, { isOwner, hasImportedTicks: imported, featured, art }),
+      charts,
+    };
   },
 };

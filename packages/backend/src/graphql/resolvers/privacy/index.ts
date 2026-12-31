@@ -18,6 +18,7 @@ import {
   requirePrivacyControls,
   resourceAccess,
 } from '../../../services/privacy';
+import { isPublicBeta, requireEditableAudience } from '../shared/beta-publication';
 import { audienceInForce } from '../../../services/content-audience';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { lockReachableAccount } from '../../../services/user-blocks';
@@ -235,9 +236,7 @@ export const privacyQueries = {
     asked: { entityType: PrivacyContentType | 'climb'; entityId: string },
     ctx: ConnectionContext,
   ) => {
-    // A published climb is public to everyone, so a climb has no audience to
-    // read or edit. The answer is the same for any uuid, so it discloses nothing.
-    if (asked.entityType === 'climb') {
+    if (asked.entityType === 'climb' || isPublicBeta(asked.entityType)) {
       return { audience: 'public', isExplicit: false, canEdit: false };
     }
     const viewerId = actor(ctx);
@@ -437,6 +436,7 @@ export const privacyMutations = {
   setContentAudience: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     const userId = await privacyActor(ctx);
     const publication = validateInput(publicationSchema, input, 'input');
+    requireEditableAudience(publication.entityType);
     if (publication.entityType === 'session') {
       throw new GraphQLError('Use session resource privacy settings', { extensions: { code: 'BAD_USER_INPUT' } });
     }

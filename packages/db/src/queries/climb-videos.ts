@@ -8,6 +8,11 @@ import { notBlockedCondition, ownedOrPublicClimbCondition } from './privacy';
 
 type ViewerId = string | null | undefined;
 
+// "notice" starts the announcement and requires informed posting on current
+// clients. Only "public" opens previously restricted posts, after notice.
+export const publicBetaEnabled = () => process.env.BOARDSESH_PUBLIC_BETA === 'public';
+export const publicBetaNotice = () => publicBetaEnabled() || process.env.BOARDSESH_PUBLIC_BETA === 'notice';
+
 const isOwn = (viewerId: ViewerId) => sql`COALESCE(${videos.userId} = ${viewerId ?? null}, false)`;
 
 // For good, whatever an admin decided. They were told that they won't see it again.
@@ -43,7 +48,7 @@ const onClimbSeenBy = (viewerId: ViewerId, also: SQL) => sql`EXISTS (SELECT 1 FR
  *
  * | The video | Who may watch |
  * |---|---|
- * | on a climb that is published, listed and not hidden | whoever its log is for, or the climber's activity when it is on none (`climbVideoAudienceCondition`) |
+ * | on a climb that is published, listed and not hidden | everyone after the public posting rollout, subject to blocks and moderation |
  * | on a private spray wall | also has to be able to see the wall, its own climber too |
  * | hidden or taken down, or on a climb that is a draft, unlisted, hidden or withdrawn | its climber |
  * | reported by this viewer | not this viewer |
@@ -57,8 +62,11 @@ const onClimbSeenBy = (viewerId: ViewerId, also: SQL) => sql`EXISTS (SELECT 1 FR
  * joins: Drizzle leaves the table name off the columns of a plain select.
  */
 export function climbVideoWatchableCondition(viewerId: ViewerId): SQL<boolean> {
+  const audience = publicBetaEnabled()
+    ? notBlockedCondition(videos.userId, viewerId)
+    : climbVideoAudienceCondition(viewerId);
   const isOpenToOthers = sql`(${videos.awaitingSince} IS NULL AND ${videos.hiddenAt} IS NULL
-    AND NOT ${reportedBy(viewerId)} AND ${climbVideoAudienceCondition(viewerId)} AND ${isOnOpenClimb()})`;
+    AND NOT ${reportedBy(viewerId)} AND ${audience} AND ${isOnOpenClimb()})`;
   return sql<boolean>`(${isPostedWithFiles}
     AND ${onClimbSeenBy(viewerId, sql`(${isOwn(viewerId)} OR ${isOpenToOthers})`)})`;
 }

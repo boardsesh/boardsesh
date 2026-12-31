@@ -113,6 +113,7 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
           link: trimmed,
           angle: angle ?? undefined,
           tickUuid: tickUuid ?? undefined,
+          confirmPublicBeta: true,
         },
       };
       await client.request<AttachBetaLinkMutationResponse>(ATTACH_BETA_LINK, variables);
@@ -190,7 +191,11 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
       value={url}
       onChange={(e) => setUrl(e.target.value)}
       error={!!validationError}
-      helperText={validationError ?? helperText ?? t('betaVideos.defaultHelper')}
+      helperText={
+        <>
+          {validationError ?? helperText ?? t('betaVideos.defaultHelper')} {t('betaVideos.publicNotice')}
+        </>
+      }
       onKeyDown={(e) => {
         if (e.key === 'Enter' && canSubmit) {
           e.preventDefault();

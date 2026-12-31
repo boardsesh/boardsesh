@@ -1,5 +1,41 @@
 export const ticksTypeDefs = /* GraphQL */ `
+  "Public projection of a log entry. Never carries account sync or provider metadata."
+  type LogbookTick {
+    uuid: ID!
+    boardType: String!
+    climbUuid: String!
+    climbedAt: String!
+    status: TickStatus!
+    angle: Int!
+    isMirror: Boolean!
+    attemptCount: Int!
+    quality: Int
+    difficulty: Int
+    comment: String!
+    boardDisplayName: String
+  }
+  type UserTicksPage {
+    items: [LogbookTick!]!
+    nextCursor: String
+    requiresSignIn: Boolean!
+  }
+  extend type AscentFeedResult {
+    requiresSignIn: Boolean!
+  }
+  extend type GroupedAscentFeedResult {
+    requiresSignIn: Boolean!
+    "Position when the 100-entry ceiling splits a grouped page."
+    nextGroupPage: LogbookGroupPage
+  }
+  type LogbookGroupPage {
+    offset: Int!
+    groupItemOffset: Int!
+  }
+  extend input AscentFeedInput {
+    groupItemOffset: Int
+  }
   extend type Query {
+    userTicksPage(userId: ID!, boardType: String, first: Int = 50, after: String): UserTicksPage!
     "The signed-in climber's current votes. Null when the feature is off."
     getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
     "Whether the signed-in climber should use synced opinions, even when the current page is empty."
@@ -189,6 +225,8 @@ export const ticksTypeDefs = /* GraphQL */ `
     boardId: Int
     "Optional Instagram or TikTok video URL to attach as beta for the climb"
     videoUrl: String
+    "The author was told the published video is public even on a private account. Does not change the log."
+    confirmPublicBeta: Boolean
   }
 
   """
@@ -253,6 +291,8 @@ export const ticksTypeDefs = /* GraphQL */ `
   Input for attaching an Instagram or TikTok video as beta for a climb.
   """
   input AttachBetaLinkInput {
+    "The author was told the published video is public even on a private account. Does not change the log."
+    confirmPublicBeta: Boolean
     privacy: PrivacyPublicationInput
     "Board type"
     boardType: String!

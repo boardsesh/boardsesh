@@ -1,3 +1,4 @@
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const sessionFeedTestState = vi.hoisted(() => {
@@ -40,6 +41,7 @@ const sessionFeedTestState = vi.hoisted(() => {
       })
       .join('');
   };
+  const isJitGuard = (query: unknown) => guardText(query).includes('SET LOCAL jit');
   const isSerialPlanGuard = (query: unknown) => guardText(query).includes('max_parallel_workers_per_gather');
 
   return {
@@ -48,6 +50,7 @@ const sessionFeedTestState = vi.hoisted(() => {
     selectFromMock,
     selectMock,
     guardMock,
+    isJitGuard,
     isSerialPlanGuard,
   };
 });
@@ -56,6 +59,9 @@ vi.mock('../db/client', () => {
   const transaction = (callback: (tx: unknown) => unknown) =>
     callback({
       execute: (statement: unknown) => {
+        if (sessionFeedTestState.isJitGuard(statement)) {
+          return Promise.resolve([]);
+        }
         if (sessionFeedTestState.isSerialPlanGuard(statement)) {
           sessionFeedTestState.guardMock(statement);
           return Promise.resolve([]);
@@ -194,12 +200,16 @@ describe('sessionGroupedFeed user filtering', () => {
   });
 
   it('scopes party-session aggregates to the participant, keeping participants[] whole-session', async () => {
-    const result = await sessionGroupedFeed(null, {
-      input: {
-        userId: 'user-1',
-        limit: 20,
+    const result = await sessionGroupedFeed(
+      null,
+      {
+        input: {
+          userId: 'user-1',
+          limit: 20,
+        },
       },
-    });
+      { isAuthenticated: true, userId: 'user-1' } as ConnectionContext,
+    );
 
     const mainQueryText = sqlToText(sessionFeedTestState.executeMock.mock.calls[0][0]);
     const participantsQueryText = sqlToText(sessionFeedTestState.executeMock.mock.calls[1][0]);

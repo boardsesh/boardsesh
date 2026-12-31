@@ -66,7 +66,7 @@ export function buildVideosHome(t: SettingsTranslate, state: VideosHomeState): M
   }
   const offerFooter = offer?.compares ? t('video:settings.offerFooter') : t('video:settings.offerAddVideoFooter');
   const sections: (MoreSection | null)[] = [
-    videos.length > 0 ? { key: 'videos', rows: videos } : null,
+    videos.length > 0 ? { key: 'videos', rows: videos, footer: t('video:settings.publicNotice') } : null,
     album,
     buttons.length > 0 ? { key: 'buttons', footer: offer ? offerFooter : undefined, rows: buttons } : null,
     watching && buildWatchingSection(t, watching),

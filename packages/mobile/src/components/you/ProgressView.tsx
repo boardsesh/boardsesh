@@ -35,7 +35,7 @@ export type ProgressViewData = Pick<
   | 'aggregatedFlashRedpointBars'
   | 'aggregatedStackedBars'
   | 'comparisonMode'
-  | 'filteredLogbook'
+  | 'activityCount'
   | 'hardestFlash'
   | 'hardestSend'
   | 'hasActiveFilters'
@@ -133,7 +133,8 @@ export const ProgressView = memo(function ProgressView({
   const totalsKnown = data.totalsStatus === 'ready';
   const hasSends = totalsKnown && data.statisticsSummary.totalAscents > 0;
   const knownNoSends = totalsKnown && data.statisticsSummary.totalAscents === 0;
-  const hasActivity = data.filteredLogbook.length > 0;
+  const hasActivity = (data.activityCount ?? 0) > 0;
+  const empty = data.activityCount === 0;
 
   const toggleBoards = useCallback(() => {
     // Removing expanded rows while retaining their old scroll offset lands the
@@ -176,7 +177,7 @@ export const ProgressView = memo(function ProgressView({
     if (layouts.length > collapsedBoardCount) {
       result.push({ kind: 'expand' });
     }
-    if (knownNoSends && !hasActivity) {
+    if (knownNoSends && empty) {
       result.push({ kind: 'empty' });
     }
     if (recordTipVisible) {
@@ -193,7 +194,7 @@ export const ProgressView = memo(function ProgressView({
       if (data.periodComparison) {
         result.push({ kind: 'comparison' });
       }
-      if (!hasActivity) {
+      if (empty) {
         result.push({ kind: 'filtered-empty' });
       }
       if (data.activityHeatmap) {
@@ -223,6 +224,7 @@ export const ProgressView = memo(function ProgressView({
     data,
     boardsExpanded,
     collapsedBoardCount,
+    empty,
     hasActivity,
     hasSends,
     knownNoSends,

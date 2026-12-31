@@ -138,6 +138,7 @@ async function open(changes: Partial<VideoPostTarget> = {}, tickUuid: string | n
   await settled();
 }
 const sent = () => screen.getByRole('status').textContent;
+const publicBoard = 'Your video can show the board and gym names. You can change or hide them here.';
 /** What the row says about the board. */
 const row = () => screen.queryByTestId('details-board')?.getAttribute('aria-label')?.replace('Board, ', '') ?? null;
 const change = async () => {
@@ -168,7 +169,7 @@ afterEach(cleanup);
 describe('the board that a new video names', () => {
   it('is the one of the log it started from', async () => {
     await open({ isFromLog: true });
-    expect([sent(), row()]).toEqual(['log', 'Board log · Blochaus']);
+    expect([sent(), row()]).toEqual(['log', `Board log · Blochaus, ${publicBoard}`]);
   });
 
   it('is asked for with the log, however old that is, and is picked for them', async () => {
@@ -178,7 +179,7 @@ describe('the board that a new video names', () => {
     });
     await open({ isFromLog: true }, 'tick-1');
     expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], 'tick-1']]);
-    expect([sent(), row()]).toEqual(['back-then', 'Board back-then · Blochaus']);
+    expect([sent(), row()]).toEqual(['back-then', `Board back-then · Blochaus, ${publicBoard}`]);
   });
 
   it('is asked for without the log when it did not start at one', async () => {
@@ -308,6 +309,7 @@ describe('picking another', () => {
     await tap('Don’t show a board', 'radio');
     // An answer of its own, and none that is still open.
     expect([sent(), row()]).toEqual(['no board', 'Kilter Board']);
+    expect(document.body.textContent).not.toContain(publicBoard);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
   });
 

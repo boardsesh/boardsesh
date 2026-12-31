@@ -40,7 +40,7 @@ beforeEach(() => {
 
 it('names the log that the attempt is filed under, and says who can watch before the yes', async () => {
   await review(['steep']);
-  expect(row()).toContain(' · Only your followers can watch');
+  expect(row()).toContain(' · Only your followers see the log');
   const { log: approved, board } = await approve();
   expect(approved).toMatchObject({ uuid: 'steep', audience: 'followers', target: { climb: { angle: 55 } } });
   expect(await approved.settle(board?.uuid ?? null)).toMatchObject({ uuid: 'steep' });
@@ -81,7 +81,7 @@ it('opens again with everything they chose', async () => {
   phone.logbook = [log('today', 3)];
   await review(undefined, chosen);
   expect(row()).toContain('New log');
-  expect(row()).toContain(' · Only you can watch');
+  expect(row()).toContain(' · Only you see the log');
   const { settle: _first, ...first } = chosen.log;
   const { settle: _second, ...second } = (await approve()).log;
   expect(second).toEqual(first);
@@ -97,7 +97,7 @@ it('asks who can see a new log again when the settings changed since', async () 
   phone.account = { ...OPEN, privacyRevision: 4 };
   await review(undefined, chosen);
   // Nothing says "everyone" for somebody who said nobody.
-  expect([row(), button().disabled]).toEqual([expect.stringContaining(' · Only you can watch'), true]);
+  expect([row(), button().disabled]).toEqual([expect.stringContaining(' · Only you see the log'), true]);
   await change();
   await tap('Followers');
   expect(button().disabled).toBe(false);
@@ -110,7 +110,7 @@ it.each([
 ])('never leaves the log to the server: it waits for the logbook (%s)', async (listFailed, words) => {
   Object.assign(phone, { logbook: [], fetched: new Set(), listFailed });
   const { again } = await review();
-  expect([row(), button().disabled]).toEqual([`${words} · 40° · Whoever can see your log can watch`, true]);
+  expect([row(), button().disabled]).toEqual([`${words} · 40° · Check who sees the log`, true]);
   Object.assign(phone, { logbook: [log('today', 3)], fetched: new Set(['abc']), listFailed: false });
   again();
   await settled();

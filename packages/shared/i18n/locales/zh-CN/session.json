@@ -386,6 +386,7 @@
       }
     },
     "climberLogs": {
+      "signIn": "登录后查看攀岩者",
       "title": "攀岩者",
       "climberCount_one": "{{formattedCount}} 位攀岩者",
       "climberCount_other": "{{formattedCount}} 位攀岩者",
@@ -401,7 +402,7 @@
       "likeCount_other": "{{count}} 个赞",
       "quiet": "还没有人说过这条线路爬起来怎么样。",
       "likeYouHeading": "和你爬得像",
-      "likeYouEmpty": "这里还没有人和你完攀过相同的线路。",
+      "likeYouEmpty": "这里还没有与你共同完攀 50 条线路的攀岩者。",
       "notesHeading": "笔记",
       "seeAll": "查看所有攀岩者",
       "seeAllCount_one": "查看 {{formattedCount}} 位攀岩者",
@@ -417,10 +418,10 @@
       "openLogA11y": "{{name}}，{{result}}。打开这条记录及其评论。",
       "unknownClimber": "攀岩者",
       "everyone": {
-        "title": "其他人",
+        "title": "攀岩者",
         "sortHint": "最新优先",
         "sharedHint": "共同完攀最多优先",
-        "empty": "还没有其他人记录过此线路。",
+        "empty": "这里暂无可显示的记录。",
         "loadMore": "显示更多记录",
         "loadMoreError": "无法加载更多记录。"
       },
@@ -488,6 +489,7 @@
       "cardLabelWithUser": "@{{username}} 的 Beta 视频",
       "cardLabel": "Beta 视频",
       "openError": "无法打开此链接",
+      "publicNotice": "即使你的账户是私密账户，此链接也将公开。日志的可见范围不变。",
       "urlInvalid": "需要 Instagram 或 TikTok 链接",
       "shareTargetTitle": "附上你的 Beta",
       "shareTargetPrompt": "点选你完攀的线路",

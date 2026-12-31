@@ -152,6 +152,30 @@ export function buildAggregatedStackedBars(
 
 // ── Weekly stacked bars ─────────────────────────────────────────────
 
+// Multi-board history is ordered within each board, so use both timestamp
+// extrema. Build backwards to bound work even for widely separated imports.
+function recentWeekKeys(entries: LogbookEntry[], limit: number): string[] {
+  let oldest = Infinity;
+  let newest = -Infinity;
+  for (const entry of entries) {
+    const ms = tickTimeMs(entry.climbed_at);
+    if (ms < oldest) {
+      oldest = ms;
+    }
+    if (ms > newest) {
+      newest = ms;
+    }
+  }
+  const first = dayjs(oldest).startOf('isoWeek');
+  let cursor = dayjs(newest).startOf('isoWeek');
+  const keys: string[] = [];
+  while (keys.length < limit && first.isSameOrBefore(cursor)) {
+    keys.push(`${cursor.isoWeekYear()}-W${cursor.isoWeek()}`);
+    cursor = cursor.subtract(1, 'week');
+  }
+  return keys.reverse();
+}
+
 export function buildWeeklyBars(
   filteredLogbook: LogbookEntry[],
   fromDate?: string,
@@ -180,36 +204,7 @@ export function buildWeeklyBars(
     return null;
   }
 
-  const DEFAULT_MAX_WEEKS = 52;
-  const allWeekKeys: string[] = [];
-  // `entries` is per-board tick arrays concatenated in BOARD_TYPES order
-  // (derive-view-model `Object.values(...).flat()`), each newest-first, so the
-  // combined array is NOT globally sorted. Derive the range from the true
-  // min/max timestamps rather than the array endpoints — otherwise multi-board
-  // logbooks can yield first > last (empty week loop → null chart). A single
-  // reduce pass avoids spread limits on huge logbooks.
-  let oldestMs = tickTimeMs(entries[0].climbed_at);
-  let newestMs = oldestMs;
-  for (const entry of entries) {
-    const ms = tickTimeMs(entry.climbed_at);
-    if (ms < oldestMs) {
-      oldestMs = ms;
-    }
-    if (ms > newestMs) {
-      newestMs = ms;
-    }
-  }
-  // `dayjs(ms)` is in local time (matching `parseTickTime`), so the isoWeek
-  // bounds line up with the per-entry week keys computed below.
-  const first = dayjs(oldestMs).startOf('isoWeek');
-  const last = dayjs(newestMs).endOf('isoWeek');
-  let current = first;
-  while (current.isBefore(last) || current.isSame(last)) {
-    allWeekKeys.push(`${current.isoWeekYear()}-W${current.isoWeek()}`);
-    current = current.add(1, 'week');
-  }
-  const weekKeys = allWeekKeys.length > DEFAULT_MAX_WEEKS ? allWeekKeys.slice(-DEFAULT_MAX_WEEKS) : allWeekKeys;
-
+  const weekKeys = recentWeekKeys(entries, 52);
   const weeklyData: Record<string, Record<string, number>> = {};
   entries.forEach((entry) => {
     const gradeId = gradeIdForEntry(entry);
@@ -371,27 +366,14 @@ export function buildVPointsTimeline(
     return null;
   }
 
-  // Collect all entries to find the overall time range
-  const allEntries = activeLayouts.flatMap((lk) => entriesByLayout[lk]);
-  const sorted = [...allEntries].sort((a, b) => tickTimeMs(a.climbed_at) - tickTimeMs(b.climbed_at));
-
-  // Build full week key range
-  const allWeekKeys: string[] = [];
-  const first = parseTickTime(sorted[0].climbed_at).startOf('isoWeek');
-  const last = parseTickTime(sorted[sorted.length - 1].climbed_at).endOf('isoWeek');
-  let current = first;
-  while (current.isBefore(last) || current.isSame(last, 'day')) {
-    allWeekKeys.push(`${current.isoWeekYear()}-W${current.isoWeek()}`);
-    current = current.add(1, 'week');
-  }
-
-  if (allWeekKeys.length === 0) {
+  const cappedKeys = recentWeekKeys(
+    activeLayouts.flatMap((lk) => entriesByLayout[lk]),
+    104,
+  );
+  if (cappedKeys.length === 0) {
     return null;
   }
-
-  // Cap at 104 weeks
-  const cappedKeys = allWeekKeys.length > 104 ? allWeekKeys.slice(-104) : allWeekKeys;
-  const skippedKeys = allWeekKeys.length > 104 ? allWeekKeys.slice(0, -104) : [];
+  const displayedWeeks = new Set(cappedKeys);
 
   // Per-layout: sum points per week.
   // V-Points always use V-grade mapping regardless of display format.
@@ -432,8 +414,10 @@ export function buildVPointsTimeline(
 
     // Base from skipped weeks
     let cumulative = 0;
-    for (const wk of skippedKeys) {
-      cumulative += weekPoints[wk] || 0;
+    for (const [wk, points] of Object.entries(weekPoints)) {
+      if (!displayedWeeks.has(wk)) {
+        cumulative += points;
+      }
     }
 
     const data = cappedKeys.map((wk) => {

@@ -52,7 +52,10 @@ export type {
  * of the wall and the log are no part of that, and go along only when there is one. A board and a size never go together. A log of null is for a post that must not reach
  * a server that knows of no logs.
  */
-export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
+export type PostClimbVideoInput = ServerAnswer<
+  Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid' | 'confirmPublicBeta'>
+> & {
+  confirmPublicBeta?: boolean;
   boardUuid?: string;
   wallSizeId?: number;
   tickUuid?: string | null;

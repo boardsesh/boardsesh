@@ -36,7 +36,7 @@ import { resetAllRateLimits } from '../utils/rate-limiter';
 // set it: a private account, a followers-only tick on it, or an author who has
 // since deleted their account changes nothing. A draft is its owner's alone,
 // by uuid too. An unlisted climb is out of the lists but still opens by uuid.
-// The first-ascent name is a tick rule: the earliest send this viewer may read.
+// First-ascent credit follows the earliest send this viewer may discover.
 // Who set a published, listed climb is public with it (#6418): its account id,
 // and the account behind its setter name, go to everyone. What a private
 // account keeps private is its activity.
@@ -235,8 +235,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
       setterUsername: 'matrix-ownerless-setter',
     });
 
-    // The first send is a private account's, explicitly followers-only; the
-    // second is a public account's.
+    // A followers-only flash precedes a public send with a note.
     await db.insert(schema.boardseshTicks).values([
       {
         uuid: 'matrix-followers-only-tick',
@@ -254,6 +253,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
         climbUuid: TICKED_PUBLISHED,
         angle: ANGLE,
         status: 'send',
+        comment: 'High left foot',
         climbedAt: '2026-01-02T10:00:00Z',
       },
     ]);
@@ -463,7 +463,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
     }
   });
 
-  it('credits the first ascent to the earliest send the viewer may read, and dates that send', async () => {
+  it('credits and dates the first send the viewer may discover', async () => {
     const firstAscent = async (ctx: ConnectionContext) => {
       const [row] = await climbQueries.climbStatsForAngles(
         undefined,
@@ -588,7 +588,6 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
 
   it("keeps an unlisted climb's logs out of both ascent feeds, and on its own page", async () => {
     await db.insert(schema.userFollows).values({ followerId: FOLLOWER, followingId: PUBLIC_SENDER });
-    // Newest of everything, so a leak would sit at the top of either feed.
     const now = new Date().toISOString();
     await db.insert(schema.boardseshTicks).values([
       {
@@ -599,6 +598,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
         angle: ANGLE,
         status: 'send',
         climbedAt: now,
+        comment: 'Reachy finish',
       },
       {
         uuid: 'matrix-listed-tick',
@@ -608,6 +608,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
         angle: ANGLE,
         status: 'send',
         climbedAt: now,
+        comment: 'Reachy finish',
       },
     ]);
     const feedClimbs = async (items: Promise<unknown>) =>
@@ -626,14 +627,13 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
     expect(following).toContain(PRIVATE_PUBLISHED);
     expect(following).not.toContain(UNLISTED);
 
-    // The climb's own page opens by its link, and so do its logs.
     for (const ctx of [ctxFor(STRANGER), anonymous]) {
       const logs = await climbLogsQueries.climbLogs(
         undefined,
         { input: { boardType: BOARD, climbUuid: UNLISTED } },
         ctx,
       );
-      expect(logs.items.map((item) => item.uuid)).toContain('matrix-unlisted-tick');
+      expect(logs.items.map((item) => item.uuid)).toEqual(ctx.isAuthenticated ? ['matrix-unlisted-tick'] : []);
     }
   });
 

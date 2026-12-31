@@ -81,8 +81,8 @@ function Opened({ toWatch, generation, onClose }: OpenedProps) {
  * is asked, also again after another account signed in. Whatever keeps it from this climber says the same thing.
  */
 function ColdOpenedVideo({ id, onClose }: { id: string; onClose: () => void }) {
-  const { isAuthenticated, isLoading } = useAuth();
-  const cold = useColdVideo(id, isAuthenticated && !isLoading);
+  const { isLoading } = useAuth();
+  const cold = useColdVideo(id, !isLoading);
   const row = cold.kind === 'found' ? cold.row : null;
   const toWatch = useMemo<VideoToWatch | null>(() => (row ? { video: shownRow(row) } : null), [row]);
   if (cold.kind === 'unavailable') {

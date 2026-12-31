@@ -140,6 +140,7 @@ const Milliseconds = z.number().int().nonnegative();
 
 export const PostClimbVideoInputSchema = ClipSchema.extend({
   id: ClimbVideoIdSchema,
+  confirmPublicBeta: z.boolean().nullish(),
   trimStartMs: Milliseconds.nullish().transform((start) => start ?? 0),
   trimEndMs: Milliseconds.nullish().transform((end) => end ?? null),
   muted: z.boolean(),
@@ -228,7 +229,6 @@ export const ClimbVideoWatchesSchema = z
   .transform((watches) => watches.flatMap((watch) => ClimbVideoWatchSchema.safeParse(watch).data ?? []));
 
 type PostClimbVideoInput = z.infer<typeof PostClimbVideoInputSchema>;
-/** What makes it the same video when the phone asks again. The board, the wall size and the log are none of that. */
-export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'wallSizeId' | 'tickUuid'>;
-/** What the climber can change later. */
-export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'wallSizeId' | 'tickUuid'>;
+// A retry keeps the original board, size, and log. Confirmation is checked on every request.
+export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'wallSizeId' | 'tickUuid' | 'confirmPublicBeta'>;
+export type PostedClip = Omit<PostClimbVideoInput, keyof PostedOn>;

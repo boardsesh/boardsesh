@@ -1,10 +1,4 @@
-/**
- * Real-DB coverage for #6582 (owner decision, 2026-10-19): sessions are for
- * friends, so a fellow member of a session (its host, or anyone who joined it)
- * sees everyone else in it by name on that session's own surfaces, private
- * accounts and "Stay anonymous on boards I don't own" included. Nothing changes
- * for anyone outside the session, or on the board's own surfaces.
- */
+// Session participants can identify one another on session screens only (#6582).
 import { randomUUID } from 'node:crypto';
 import { buildSchema, graphql, isObjectType } from 'graphql';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -217,9 +211,10 @@ function expectNamed(surfaces: Awaited<ReturnType<typeof sessionSurfaces>>, note
   });
   expect(stats?.participants).toContainEqual(expect.objectContaining({ userId: CLIMBER }));
   expect(summary?.participants).toContainEqual(expect.objectContaining({ userId: CLIMBER, displayName: CLIMBER_NAME }));
-  expect(card?.ownerUserId).toBe(CLIMBER);
-  expect(card?.participants).toContainEqual(expect.objectContaining({ userId: CLIMBER, displayName: CLIMBER_NAME }));
-  expect(card?.hardestSend).toMatchObject({ userId: CLIMBER, comment: notesReadable ? `${CLIMBER} note` : null });
+  // Membership does not release private sends or undo board anonymity on a feed.
+  expect(JSON.stringify(card)).not.toContain(CLIMBER_NAME);
+  expect(card?.hardestSend?.userId).not.toBe(CLIMBER);
+  expect(card?.participants.some((person) => person.userId === CLIMBER)).toBe(false);
 }
 
 function expectUnnamed(surfaces: Awaited<ReturnType<typeof sessionSurfaces>>): void {
@@ -276,7 +271,7 @@ describe('a fellow member of the session', () => {
     { account: 'a private account', settings: { isPrivate: true }, notesReadable: false },
     { account: 'an anonymous-on-foreign-boards climber', settings: { anonymous: true }, notesReadable: true },
     { account: 'a private, anonymous climber', settings: { isPrivate: true, anonymous: true }, notesReadable: false },
-  ])('sees $account by name on every surface of the session', async ({ settings, notesReadable }) => {
+  ])('sees $account by name inside the session only', async ({ settings, notesReadable }) => {
     await setAccount(CLIMBER, settings);
     const sessionId = await hostSession();
     await join(sessionId);
@@ -321,11 +316,11 @@ describe('a fellow member of the session', () => {
     expect(detail?.ticks[0]).toMatchObject({ userId: CLIMBER, comment: null, betaLinks: [] });
     const summary = await generateSessionSummary(sessionId, MEMBER);
     expect(summary?.participants).toEqual([expect.objectContaining({ userId: CLIMBER, attempts: 1, sends: 1 })]);
-    // The Only me send is the session's hardest, so the card shows none.
+    // No send on this card is individually readable.
     const card = (
       await sessionFeedQueries.sessionGroupedFeed(null, { input: { boardUuid: gymBoard.uuid } }, viewer(MEMBER))
     ).sessions.find((session) => session.sessionId === sessionId);
-    expect(card?.hardestSend).toBeNull();
+    expect(card).toBeUndefined();
     expect(JSON.stringify({ detail, summary, card })).not.toContain(`${CLIMBER} note`);
 
     // A climber whose ticks the member may read keeps the note and the clip there.
@@ -368,7 +363,7 @@ describe('a fellow member of the session', () => {
     const card = (
       await sessionFeedQueries.sessionGroupedFeed(null, { input: { boardUuid: gymBoard.uuid } }, viewer(MEMBER))
     ).sessions.find((session) => session.sessionId === sessionId);
-    expect(card?.hardestSend).toBeNull();
+    expect(card?.hardestSend?.userId).toBe(MEMBER);
 
     const forHost = await sessionFeedQueries.sessionDetail(null, { sessionId }, viewer(CLIMBER));
     expect(forHost?.ticks.filter((tick) => tick.userId === MEMBER).map((tick) => tick.uuid)).toEqual([memberInSession]);

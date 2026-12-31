@@ -766,6 +766,7 @@ export type AscentFeedInput = {
   flashOnly?: InputMaybe<Scalars['Boolean']['input']>;
   /** Optional start of the date range, inclusive. Either a calendar day (YYYY-MM-DD, from that UTC day's midnight) or an ISO 8601 instant with Z or an offset (from exactly that instant). */
   fromDate?: InputMaybe<Scalars['String']['input']>;
+  groupItemOffset?: InputMaybe<Scalars['Int']['input']>;
   /** Optional layout filters within the selected board type */
   layoutIds?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Maximum number of items to return */
@@ -897,6 +898,7 @@ export type AscentFeedResult = {
   hasMore: Scalars['Boolean']['output'];
   /** List of ascent feed items */
   items: Array<AscentFeedItem>;
+  requiresSignIn: Scalars['Boolean']['output'];
   /** Summaries of the sessions this page's items carry, newest last tick first. */
   sessions: Array<LogbookSession>;
   /** Total count for pagination */
@@ -911,6 +913,8 @@ export type AttachBetaLinkInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /**
    * The caller says this is a video of their own climbing. Without a tickUuid it
    * then goes on their send of the climb, when they have exactly one that is
@@ -2192,7 +2196,7 @@ export type ClimbLaterEntry = {
   savedUuids: Array<Scalars['String']['output']>;
 };
 
-/** One climber's log on a climb, as the public per-climb list returns it. */
+/** One climber's log on a climb, as the signed-in per-climb list returns it. */
 export type ClimbLogItem = {
   __typename?: 'ClimbLogItem';
   /** Board angle */
@@ -2242,7 +2246,7 @@ export type ClimbLogItem = {
   uuid: Scalars['ID']['output'];
 };
 
-/** Input for one page of everyone's logs on a climb. */
+/** Input for one page of relevant logs on a climb. */
 export type ClimbLogsInput = {
   /** Only logs at this angle. Omit for every angle. */
   angle?: InputMaybe<Scalars['Int']['input']>;
@@ -2252,12 +2256,12 @@ export type ClimbLogsInput = {
   climbUuid: Scalars['String']['input'];
   /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
-  /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
+  /** Drop the caller's own logs and logs by people they follow. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
-  /** One row per climber: their newest log that passes the filters above. */
+  /** One row per other climber, their newest eligible log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
   /**
-   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * Climbers with at least 50 distinct sends in common with the caller on
    * this board, most shared sends first, one row each. One page and no cursor.
    * Empty when signed out and on spray walls.
    */
@@ -6106,6 +6110,9 @@ export type GroupedAscentFeedResult = {
   groups: Array<GroupedAscentFeedItem>;
   /** Whether more groups are available */
   hasMore: Scalars['Boolean']['output'];
+  /** Position when the 100-entry ceiling splits a grouped page. */
+  nextGroupPage?: Maybe<LogbookGroupPage>;
+  requiresSignIn: Scalars['Boolean']['output'];
   /** Summaries of the sessions this page's group items carry, newest last tick first. */
   sessions: Array<LogbookSession>;
   /** Total count */
@@ -7694,8 +7701,8 @@ export type LocationSyncEntityType = 'BOARD' | 'GYM';
 export type LogExtras = {
   __typename?: 'LogExtras';
   /**
-   * Who can read the log and watch its videos, with the climber's default when the log has
-   * no audience of its own. Null for everybody but its own climber.
+   * Who can read the log, with the climber's default when it has no audience of its own.
+   * This does not restrict public beta. Null for everybody but its own climber.
    */
   audience?: Maybe<PrivacyAudience>;
   /** Comments and replies on the log and its videos that this viewer can read. */
@@ -7748,6 +7755,12 @@ export type LogbookArrivalGradeCount = {
   count: Scalars['Int']['output'];
   /** Difficulty id on the brand's scale. The app maps it to a grade name. */
   difficulty: Scalars['Int']['output'];
+};
+
+export type LogbookGroupPage = {
+  __typename?: 'LogbookGroupPage';
+  groupItemOffset: Scalars['Int']['output'];
+  offset: Scalars['Int']['output'];
 };
 
 /** Why a climber is offered a logbook import. The first rule that matches wins, in this order. */
@@ -7871,6 +7884,23 @@ export type LogbookSession = {
   viewerCanShareArtwork: Scalars['Boolean']['output'];
   /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
   wallLabels: Array<Scalars['String']['output']>;
+};
+
+/** Public projection of a log entry. Never carries account sync or provider metadata. */
+export type LogbookTick = {
+  __typename?: 'LogbookTick';
+  angle: Scalars['Int']['output'];
+  attemptCount: Scalars['Int']['output'];
+  boardDisplayName?: Maybe<Scalars['String']['output']>;
+  boardType: Scalars['String']['output'];
+  climbUuid: Scalars['String']['output'];
+  climbedAt: Scalars['String']['output'];
+  comment: Scalars['String']['output'];
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  quality?: Maybe<Scalars['Int']['output']>;
+  status: TickStatus;
+  uuid: Scalars['ID']['output'];
 };
 
 /** A setter of climbs the user has logged. */
@@ -11937,6 +11967,8 @@ export type PostClimbVideoInput = {
   /** Size of the file the phone will send. */
   bytes: Scalars['Int']['input'];
   climbUuid: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /** The picture for the cover. Null lets the server choose. */
   coverAtMs?: InputMaybe<Scalars['Int']['input']>;
   /** Made by the phone: a lower-case UUID. The same id with the same input is the same video. */
@@ -12192,6 +12224,128 @@ export type ProfileBoardCount = {
   ticks: Scalars['Int']['output'];
 };
 
+export type ProfileChartBar = {
+  __typename?: 'ProfileChartBar';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  segments: Array<ProfileChartSegment>;
+};
+
+export type ProfileChartComparison = {
+  __typename?: 'ProfileChartComparison';
+  current: ProfileChartPeriod;
+  mode: ProfileChartComparisonMode;
+  previous: ProfileChartPeriod;
+  sendsDelta: Scalars['Int']['output'];
+  sendsPercentChange?: Maybe<Scalars['Float']['output']>;
+};
+
+export type ProfileChartComparisonMode = 'trailing' | 'yearOverYear';
+
+export type ProfileChartDay = {
+  __typename?: 'ProfileChartDay';
+  count: Scalars['Int']['output'];
+  date: Scalars['String']['output'];
+};
+
+export type ProfileChartGrade = {
+  __typename?: 'ProfileChartGrade';
+  difficulty: Scalars['Int']['output'];
+  label: Scalars['String']['output'];
+};
+
+export type ProfileChartHeatmap = {
+  __typename?: 'ProfileChartHeatmap';
+  days: Array<ProfileChartDay>;
+  endDate: Scalars['String']['output'];
+  maxCount: Scalars['Int']['output'];
+  startDate: Scalars['String']['output'];
+  weeks: Scalars['Int']['output'];
+};
+
+export type ProfileChartInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  comparisonMode: ProfileChartComparisonMode;
+  fromDate?: InputMaybe<Scalars['String']['input']>;
+  /** v-grade, font or both */
+  gradeFormat: Scalars['String']['input'];
+  /** all, lastYear, lastMonth, lastWeek, today or custom */
+  timeframe: Scalars['String']['input'];
+  toDate?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ProfileChartKey = {
+  __typename?: 'ProfileChartKey';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+};
+
+export type ProfileChartPeriod = {
+  __typename?: 'ProfileChartPeriod';
+  endDate: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+  startDate: Scalars['String']['output'];
+};
+
+export type ProfileChartPoints = {
+  __typename?: 'ProfileChartPoints';
+  series: Array<ProfileChartSeries>;
+  totalPoints: Scalars['Int']['output'];
+  weekLabels: Array<Scalars['String']['output']>;
+};
+
+export type ProfileChartSegment = {
+  __typename?: 'ProfileChartSegment';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  value: Scalars['Int']['output'];
+};
+
+export type ProfileChartSendBar = {
+  __typename?: 'ProfileChartSendBar';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  values: Array<ProfileChartSendValue>;
+};
+
+export type ProfileChartSendType = 'flash' | 'redpoint';
+
+export type ProfileChartSendValue = {
+  __typename?: 'ProfileChartSendValue';
+  key: ProfileChartSendType;
+  label: Scalars['String']['output'];
+  value: Scalars['Int']['output'];
+};
+
+export type ProfileChartSeries = {
+  __typename?: 'ProfileChartSeries';
+  data: Array<Scalars['Int']['output']>;
+  displayName: Scalars['String']['output'];
+  layoutKey: Scalars['String']['output'];
+};
+
+export type ProfileChartStack = {
+  __typename?: 'ProfileChartStack';
+  bars: Array<ProfileChartBar>;
+  legend: Array<ProfileChartKey>;
+};
+
+/** Aggregates for the Progress and Statistics charts. No log entries or climb identifiers. */
+export type ProfileCharts = {
+  __typename?: 'ProfileCharts';
+  activityCount: Scalars['Int']['output'];
+  activityHeatmap?: Maybe<ProfileChartHeatmap>;
+  aggregatedFlashRedpointBars?: Maybe<Array<ProfileChartSendBar>>;
+  aggregatedStackedBars?: Maybe<ProfileChartStack>;
+  hardestFlash?: Maybe<ProfileChartGrade>;
+  hardestSend?: Maybe<ProfileChartGrade>;
+  layoutNames: Array<ProfileChartKey>;
+  overviewBars?: Maybe<Array<ProfileChartBar>>;
+  periodComparison?: Maybe<ProfileChartComparison>;
+  vPointsTimeline?: Maybe<ProfileChartPoints>;
+  weeklyBars?: Maybe<Array<ProfileChartBar>>;
+};
+
 /** How many weeks of the weekly series had any tick, attempts included. */
 export type ProfileConsistency = {
   __typename?: 'ProfileConsistency';
@@ -12340,6 +12494,8 @@ export type ProfileSummary = {
   angles: Array<ProfileAngleCount>;
   /** Every board and layout in the resolved period, whichever is chosen. */
   boards: Array<ProfileBoardCount>;
+  /** Available when input.charts is supplied. Chart dates follow its timeframe independently of the recap period. */
+  charts?: Maybe<ProfileCharts>;
   consistency: ProfileConsistency;
   /** The month the calendar and the recap describe (YYYY-MM). */
   focusMonth?: Maybe<Scalars['String']['output']>;
@@ -12368,6 +12524,8 @@ export type ProfileSummary = {
 export type ProfileSummaryInput = {
   /** One board type. Missing means every board. */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Optional Progress chart controls, using the summary board, layout and time zone. */
+  charts?: InputMaybe<ProfileChartInput>;
   /** One layout of boardType. Ignored without boardType. */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** YYYY-MM, read when period is month. Missing means the viewer's current local month. */
@@ -13079,9 +13237,9 @@ export type Query = {
    */
   climbLaterClearPreview: ClimbLaterClearPreview;
   /**
-   * Everyone's logs on a specific climb, one page at a time. Public. Newest
-   * first. A spray climb the caller cannot see answers like a climb nobody
-   * logged.
+   * Signed-in readers see relevant logs on a climb, newest first. Guests
+   * get an empty page without a count. A private wall the caller cannot
+   * access answers like a climb nobody logged.
    */
   climbLogs: ClimbLogsResult;
   /** Whether the signed-in climber should use synced opinions, even when the current page is empty. */
@@ -14098,8 +14256,12 @@ export type Query = {
    * board type (avoids one userTicks request per board on cold load).
    */
   userTickCountsByBoard: Array<BoardTickCount>;
-  /** Get public ticks for any user by their ID. */
+  /**
+   * Legacy chart read. Use profileSummary for charts or userTicksPage for history.
+   * @deprecated Use userTicksPage or profileSummary
+   */
   userTicks: Array<Tick>;
+  userTicksPage: UserTicksPage;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
   /**
@@ -15522,6 +15684,14 @@ export type QueryUserTicksArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryUserTicksPageArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryUserVideosArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
@@ -16349,6 +16519,8 @@ export type SaveTickInput = {
   climbedAt: Scalars['String']['input'];
   /** Comment about the climb */
   comment: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /** Difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the grade vote, false to keep it. */
@@ -16627,6 +16799,10 @@ export type SessionDetail = {
   notes?: Maybe<Scalars['String']['output']>;
   ownerUserId?: Maybe<Scalars['ID']['output']>;
   participants: Array<SessionFeedParticipant>;
+  /** The hardest successful grade and hardest overall grade, omitting duplicates. */
+  previewGrades: Array<SessionPreviewGrade>;
+  /** Display names from the visible roster, with a blank space reserved for each unnamed climber. */
+  previewNames: Array<Maybe<Scalars['String']['output']>>;
   sessionId: Scalars['ID']['output'];
   sessionName?: Maybe<Scalars['String']['output']>;
   sessionType: Scalars['String']['output'];
@@ -16964,6 +17140,16 @@ export type SessionParticipant = {
   sends: Scalars['Int']['output'];
   /** User ID */
   userId?: Maybe<Scalars['String']['output']>;
+};
+
+/** Grade-only session highlights for the share card, with no log identifiers. */
+export type SessionPreviewGrade = {
+  __typename?: 'SessionPreviewGrade';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  difficulty: Scalars['Int']['output'];
+  difficultyName?: Maybe<Scalars['String']['output']>;
+  status: Scalars['String']['output'];
 };
 
 /**
@@ -19981,6 +20167,13 @@ export type UserSearchResult = {
   user: PublicUserProfile;
 };
 
+export type UserTicksPage = {
+  __typename?: 'UserTicksPage';
+  items: Array<LogbookTick>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  requiresSignIn: Scalars['Boolean']['output'];
+};
+
 export type VerifyPartnerDeveloperEmailInput = {
   /** The app owner whose current account email is marked as verified. */
   developerUserId: Scalars['ID']['input'];
@@ -20844,12 +21037,14 @@ export type ResolversTypes = ResolversObject<{
   LogExtras: ResolverTypeWrapper<LogExtras>;
   LogbookArrival: ResolverTypeWrapper<LogbookArrival>;
   LogbookArrivalGradeCount: ResolverTypeWrapper<LogbookArrivalGradeCount>;
+  LogbookGroupPage: ResolverTypeWrapper<LogbookGroupPage>;
   LogbookImportAudience: LogbookImportAudience;
   LogbookImportOffer: ResolverTypeWrapper<LogbookImportOffer>;
   LogbookImportOfferEvent: LogbookImportOfferEvent;
   LogbookImportState: LogbookImportState;
   LogbookImportStatus: ResolverTypeWrapper<LogbookImportStatus>;
   LogbookSession: ResolverTypeWrapper<LogbookSession>;
+  LogbookTick: ResolverTypeWrapper<LogbookTick>;
   LoggedSetter: ResolverTypeWrapper<LoggedSetter>;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: ResolverTypeWrapper<MergeGymsResult>;
@@ -20943,6 +21138,23 @@ export type ResolversTypes = ResolversObject<{
   ProfileBenchmarks: ResolverTypeWrapper<ProfileBenchmarks>;
   ProfileBenchmarksInput: ProfileBenchmarksInput;
   ProfileBoardCount: ResolverTypeWrapper<ProfileBoardCount>;
+  ProfileChartBar: ResolverTypeWrapper<ProfileChartBar>;
+  ProfileChartComparison: ResolverTypeWrapper<ProfileChartComparison>;
+  ProfileChartComparisonMode: ProfileChartComparisonMode;
+  ProfileChartDay: ResolverTypeWrapper<ProfileChartDay>;
+  ProfileChartGrade: ResolverTypeWrapper<ProfileChartGrade>;
+  ProfileChartHeatmap: ResolverTypeWrapper<ProfileChartHeatmap>;
+  ProfileChartInput: ProfileChartInput;
+  ProfileChartKey: ResolverTypeWrapper<ProfileChartKey>;
+  ProfileChartPeriod: ResolverTypeWrapper<ProfileChartPeriod>;
+  ProfileChartPoints: ResolverTypeWrapper<ProfileChartPoints>;
+  ProfileChartSegment: ResolverTypeWrapper<ProfileChartSegment>;
+  ProfileChartSendBar: ResolverTypeWrapper<ProfileChartSendBar>;
+  ProfileChartSendType: ProfileChartSendType;
+  ProfileChartSendValue: ResolverTypeWrapper<ProfileChartSendValue>;
+  ProfileChartSeries: ResolverTypeWrapper<ProfileChartSeries>;
+  ProfileChartStack: ResolverTypeWrapper<ProfileChartStack>;
+  ProfileCharts: ResolverTypeWrapper<ProfileCharts>;
   ProfileConsistency: ResolverTypeWrapper<ProfileConsistency>;
   ProfileGradePyramidRow: ResolverTypeWrapper<ProfileGradePyramidRow>;
   ProfileGradeRef: ResolverTypeWrapper<ProfileGradeRef>;
@@ -21097,6 +21309,7 @@ export type ResolversTypes = ResolversObject<{
   SessionInviteState: SessionInviteState;
   SessionNameChanged: ResolverTypeWrapper<SessionNameChanged>;
   SessionParticipant: ResolverTypeWrapper<SessionParticipant>;
+  SessionPreviewGrade: ResolverTypeWrapper<SessionPreviewGrade>;
   SessionRestCadence: ResolverTypeWrapper<SessionRestCadence>;
   SessionRestCadenceAction: SessionRestCadenceAction;
   SessionRestCadenceAnchor: SessionRestCadenceAnchor;
@@ -21272,6 +21485,7 @@ export type ResolversTypes = ResolversObject<{
   UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: ResolverTypeWrapper<UserSearchConnection>;
   UserSearchResult: ResolverTypeWrapper<UserSearchResult>;
+  UserTicksPage: ResolverTypeWrapper<UserTicksPage>;
   VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
@@ -21723,9 +21937,11 @@ export type ResolversParentTypes = ResolversObject<{
   LogExtras: LogExtras;
   LogbookArrival: LogbookArrival;
   LogbookArrivalGradeCount: LogbookArrivalGradeCount;
+  LogbookGroupPage: LogbookGroupPage;
   LogbookImportOffer: LogbookImportOffer;
   LogbookImportStatus: LogbookImportStatus;
   LogbookSession: LogbookSession;
+  LogbookTick: LogbookTick;
   LoggedSetter: LoggedSetter;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: MergeGymsResult;
@@ -21807,6 +22023,21 @@ export type ResolversParentTypes = ResolversObject<{
   ProfileBenchmarks: ProfileBenchmarks;
   ProfileBenchmarksInput: ProfileBenchmarksInput;
   ProfileBoardCount: ProfileBoardCount;
+  ProfileChartBar: ProfileChartBar;
+  ProfileChartComparison: ProfileChartComparison;
+  ProfileChartDay: ProfileChartDay;
+  ProfileChartGrade: ProfileChartGrade;
+  ProfileChartHeatmap: ProfileChartHeatmap;
+  ProfileChartInput: ProfileChartInput;
+  ProfileChartKey: ProfileChartKey;
+  ProfileChartPeriod: ProfileChartPeriod;
+  ProfileChartPoints: ProfileChartPoints;
+  ProfileChartSegment: ProfileChartSegment;
+  ProfileChartSendBar: ProfileChartSendBar;
+  ProfileChartSendValue: ProfileChartSendValue;
+  ProfileChartSeries: ProfileChartSeries;
+  ProfileChartStack: ProfileChartStack;
+  ProfileCharts: ProfileCharts;
   ProfileConsistency: ProfileConsistency;
   ProfileGradePyramidRow: ProfileGradePyramidRow;
   ProfileGradeRef: ProfileGradeRef;
@@ -21947,6 +22178,7 @@ export type ResolversParentTypes = ResolversObject<{
   SessionInvitePreview: SessionInvitePreview;
   SessionNameChanged: SessionNameChanged;
   SessionParticipant: SessionParticipant;
+  SessionPreviewGrade: SessionPreviewGrade;
   SessionRestCadence: SessionRestCadence;
   SessionRestCadenceChanged: SessionRestCadenceChanged;
   SessionRestCadenceConfigInput: SessionRestCadenceConfigInput;
@@ -22094,6 +22326,7 @@ export type ResolversParentTypes = ResolversObject<{
   UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: UserSearchConnection;
   UserSearchResult: UserSearchResult;
+  UserTicksPage: UserTicksPage;
   VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
@@ -22674,6 +22907,7 @@ export type AscentFeedResultResolvers<
 > = ResolversObject<{
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['AscentFeedItem']>, ParentType, ContextType>;
+  requiresSignIn?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -25327,6 +25561,8 @@ export type GroupedAscentFeedResultResolvers<
 > = ResolversObject<{
   groups?: Resolver<Array<ResolversTypes['GroupedAscentFeedItem']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  nextGroupPage?: Resolver<Maybe<ResolversTypes['LogbookGroupPage']>, ParentType, ContextType>;
+  requiresSignIn?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -26358,6 +26594,15 @@ export type LogbookArrivalGradeCountResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type LogbookGroupPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookGroupPage'] = ResolversParentTypes['LogbookGroupPage'],
+> = ResolversObject<{
+  groupItemOffset?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  offset?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type LogbookImportOfferResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LogbookImportOffer'] = ResolversParentTypes['LogbookImportOffer'],
@@ -26407,6 +26652,25 @@ export type LogbookSessionResolvers<
   viewerCanEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   viewerCanShareArtwork?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   wallLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookTickResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookTick'] = ResolversParentTypes['LogbookTick'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  attemptCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  comment?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -28907,6 +29171,154 @@ export type ProfileBoardCountResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProfileChartBarResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartBar'] = ResolversParentTypes['ProfileChartBar'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  segments?: Resolver<Array<ResolversTypes['ProfileChartSegment']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartComparisonResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartComparison'] = ResolversParentTypes['ProfileChartComparison'],
+> = ResolversObject<{
+  current?: Resolver<ResolversTypes['ProfileChartPeriod'], ParentType, ContextType>;
+  mode?: Resolver<ResolversTypes['ProfileChartComparisonMode'], ParentType, ContextType>;
+  previous?: Resolver<ResolversTypes['ProfileChartPeriod'], ParentType, ContextType>;
+  sendsDelta?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sendsPercentChange?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartDayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartDay'] = ResolversParentTypes['ProfileChartDay'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartGradeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartGrade'] = ResolversParentTypes['ProfileChartGrade'],
+> = ResolversObject<{
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartHeatmapResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartHeatmap'] = ResolversParentTypes['ProfileChartHeatmap'],
+> = ResolversObject<{
+  days?: Resolver<Array<ResolversTypes['ProfileChartDay']>, ParentType, ContextType>;
+  endDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  maxCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  weeks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartKeyResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartKey'] = ResolversParentTypes['ProfileChartKey'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartPeriodResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartPeriod'] = ResolversParentTypes['ProfileChartPeriod'],
+> = ResolversObject<{
+  endDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartPointsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartPoints'] = ResolversParentTypes['ProfileChartPoints'],
+> = ResolversObject<{
+  series?: Resolver<Array<ResolversTypes['ProfileChartSeries']>, ParentType, ContextType>;
+  totalPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  weekLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartSegmentResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartSegment'] = ResolversParentTypes['ProfileChartSegment'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  value?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartSendBarResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartSendBar'] = ResolversParentTypes['ProfileChartSendBar'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  values?: Resolver<Array<ResolversTypes['ProfileChartSendValue']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartSendValueResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartSendValue'] = ResolversParentTypes['ProfileChartSendValue'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['ProfileChartSendType'], ParentType, ContextType>;
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  value?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartSeriesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartSeries'] = ResolversParentTypes['ProfileChartSeries'],
+> = ResolversObject<{
+  data?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartStackResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileChartStack'] = ResolversParentTypes['ProfileChartStack'],
+> = ResolversObject<{
+  bars?: Resolver<Array<ResolversTypes['ProfileChartBar']>, ParentType, ContextType>;
+  legend?: Resolver<Array<ResolversTypes['ProfileChartKey']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileChartsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileCharts'] = ResolversParentTypes['ProfileCharts'],
+> = ResolversObject<{
+  activityCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  activityHeatmap?: Resolver<Maybe<ResolversTypes['ProfileChartHeatmap']>, ParentType, ContextType>;
+  aggregatedFlashRedpointBars?: Resolver<Maybe<Array<ResolversTypes['ProfileChartSendBar']>>, ParentType, ContextType>;
+  aggregatedStackedBars?: Resolver<Maybe<ResolversTypes['ProfileChartStack']>, ParentType, ContextType>;
+  hardestFlash?: Resolver<Maybe<ResolversTypes['ProfileChartGrade']>, ParentType, ContextType>;
+  hardestSend?: Resolver<Maybe<ResolversTypes['ProfileChartGrade']>, ParentType, ContextType>;
+  layoutNames?: Resolver<Array<ResolversTypes['ProfileChartKey']>, ParentType, ContextType>;
+  overviewBars?: Resolver<Maybe<Array<ResolversTypes['ProfileChartBar']>>, ParentType, ContextType>;
+  periodComparison?: Resolver<Maybe<ResolversTypes['ProfileChartComparison']>, ParentType, ContextType>;
+  vPointsTimeline?: Resolver<Maybe<ResolversTypes['ProfileChartPoints']>, ParentType, ContextType>;
+  weeklyBars?: Resolver<Maybe<Array<ResolversTypes['ProfileChartBar']>>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ProfileConsistencyResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileConsistency'] = ResolversParentTypes['ProfileConsistency'],
@@ -29039,6 +29451,7 @@ export type ProfileSummaryResolvers<
 > = ResolversObject<{
   angles?: Resolver<Array<ResolversTypes['ProfileAngleCount']>, ParentType, ContextType>;
   boards?: Resolver<Array<ResolversTypes['ProfileBoardCount']>, ParentType, ContextType>;
+  charts?: Resolver<Maybe<ResolversTypes['ProfileCharts']>, ParentType, ContextType>;
   consistency?: Resolver<ResolversTypes['ProfileConsistency'], ParentType, ContextType>;
   focusMonth?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   gradePyramid?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
@@ -30851,6 +31264,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryUserTicksArgs, 'boardType' | 'userId'>
   >;
+  userTicksPage?: Resolver<
+    ResolversTypes['UserTicksPage'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryUserTicksPageArgs, 'first' | 'userId'>
+  >;
   userVideos?: Resolver<
     Array<ResolversTypes['ClimbVideo']>,
     ParentType,
@@ -31322,6 +31741,8 @@ export type SessionDetailResolvers<
   notes?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerUserId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   participants?: Resolver<Array<ResolversTypes['SessionFeedParticipant']>, ParentType, ContextType>;
+  previewGrades?: Resolver<Array<ResolversTypes['SessionPreviewGrade']>, ParentType, ContextType>;
+  previewNames?: Resolver<Array<Maybe<ResolversTypes['String']>>, ParentType, ContextType>;
   sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   sessionName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sessionType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -31604,6 +32025,18 @@ export type SessionParticipantResolvers<
   flashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   userId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SessionPreviewGradeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SessionPreviewGrade'] = ResolversParentTypes['SessionPreviewGrade'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  difficultyName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -32862,6 +33295,16 @@ export type UserSearchResultResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type UserTicksPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['UserTicksPage'] = ResolversParentTypes['UserTicksPage'],
+> = ResolversObject<{
+  items?: Resolver<Array<ResolversTypes['LogbookTick']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  requiresSignIn?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type VoteSummaryResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['VoteSummary'] = ResolversParentTypes['VoteSummary'],
@@ -33268,9 +33711,11 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LogExtras?: LogExtrasResolvers<ContextType>;
   LogbookArrival?: LogbookArrivalResolvers<ContextType>;
   LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
+  LogbookGroupPage?: LogbookGroupPageResolvers<ContextType>;
   LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;
   LogbookImportStatus?: LogbookImportStatusResolvers<ContextType>;
   LogbookSession?: LogbookSessionResolvers<ContextType>;
+  LogbookTick?: LogbookTickResolvers<ContextType>;
   LoggedSetter?: LoggedSetterResolvers<ContextType>;
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
@@ -33326,6 +33771,20 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ProfileBenchmarkTotals?: ProfileBenchmarkTotalsResolvers<ContextType>;
   ProfileBenchmarks?: ProfileBenchmarksResolvers<ContextType>;
   ProfileBoardCount?: ProfileBoardCountResolvers<ContextType>;
+  ProfileChartBar?: ProfileChartBarResolvers<ContextType>;
+  ProfileChartComparison?: ProfileChartComparisonResolvers<ContextType>;
+  ProfileChartDay?: ProfileChartDayResolvers<ContextType>;
+  ProfileChartGrade?: ProfileChartGradeResolvers<ContextType>;
+  ProfileChartHeatmap?: ProfileChartHeatmapResolvers<ContextType>;
+  ProfileChartKey?: ProfileChartKeyResolvers<ContextType>;
+  ProfileChartPeriod?: ProfileChartPeriodResolvers<ContextType>;
+  ProfileChartPoints?: ProfileChartPointsResolvers<ContextType>;
+  ProfileChartSegment?: ProfileChartSegmentResolvers<ContextType>;
+  ProfileChartSendBar?: ProfileChartSendBarResolvers<ContextType>;
+  ProfileChartSendValue?: ProfileChartSendValueResolvers<ContextType>;
+  ProfileChartSeries?: ProfileChartSeriesResolvers<ContextType>;
+  ProfileChartStack?: ProfileChartStackResolvers<ContextType>;
+  ProfileCharts?: ProfileChartsResolvers<ContextType>;
   ProfileConsistency?: ProfileConsistencyResolvers<ContextType>;
   ProfileGradePyramidRow?: ProfileGradePyramidRowResolvers<ContextType>;
   ProfileGradeRef?: ProfileGradeRefResolvers<ContextType>;
@@ -33414,6 +33873,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionInvitePreview?: SessionInvitePreviewResolvers<ContextType>;
   SessionNameChanged?: SessionNameChangedResolvers<ContextType>;
   SessionParticipant?: SessionParticipantResolvers<ContextType>;
+  SessionPreviewGrade?: SessionPreviewGradeResolvers<ContextType>;
   SessionRestCadence?: SessionRestCadenceResolvers<ContextType>;
   SessionRestCadenceChanged?: SessionRestCadenceChangedResolvers<ContextType>;
   SessionRosterSnapshot?: SessionRosterSnapshotResolvers<ContextType>;
@@ -33500,6 +33960,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   UserProfile?: UserProfileResolvers<ContextType>;
   UserSearchConnection?: UserSearchConnectionResolvers<ContextType>;
   UserSearchResult?: UserSearchResultResolvers<ContextType>;
+  UserTicksPage?: UserTicksPageResolvers<ContextType>;
   VoteSummary?: VoteSummaryResolvers<ContextType>;
   WallConfirmedClimb?: WallConfirmedClimbResolvers<ContextType>;
   WallDisconnected?: WallDisconnectedResolvers<ContextType>;

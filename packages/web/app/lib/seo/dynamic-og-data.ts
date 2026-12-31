@@ -40,14 +40,6 @@ export type ProfileOgSummary = {
   version: string;
 };
 
-type HardestSendRead = {
-  climbUuid: string;
-  climbName: string;
-  boardType: string;
-  difficulty: number | null;
-  consensusDifficulty: number | null;
-};
-
 export const getProfileOgSummary = cache(async (userId: string): Promise<ProfileOgSummary | null> => {
   const publicProfile = await getWebProfile(userId);
   // A private account stops here, before any activity is read.
@@ -55,20 +47,9 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
     return null;
   }
 
-  // The card's own reads: `userProfileStats` takes a tick's grade from the
-  // consensus when the climber logged none, and `userAscentsFeed` applies tick
-  // privacy, spray visibility and the community-hidden filter.
-  const [userProfileStats, { userAscentsFeed }] = await Promise.all([
-    getAnonymousProfileStats(userId),
-    executeGraphQLInternal<{ userAscentsFeed: { items: HardestSendRead[] } }>(
-      `query ProfilePreviewActivity($userId: ID!, $input: AscentFeedInput) {
-        userAscentsFeed(userId: $userId, input: $input) {
-          items { climbUuid climbName boardType difficulty consensusDifficulty }
-        }
-      }`,
-      { userId, input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true } },
-    ),
-  ]);
+  // An indexable card uses aggregate facts. The browser loads the preview
+  // with the visitor's own verified network identity.
+  const userProfileStats = await getAnonymousProfileStats(userId);
 
   const sendsByBoard = new Map<string, number>();
   for (const layout of userProfileStats.layoutStats) {
@@ -79,21 +60,10 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
   }
   const sentBoardTypes = [...sendsByBoard].sort((first, second) => second[1] - first[1]).map(([board]) => board);
 
-  const hardest = userAscentsFeed.items[0] ?? null;
-  // The logged grade, falling back to consensus only when nothing was logged:
-  // the same rule the card's hero uses.
-  let hardestDifficulty: number | null = null;
-  if (hardest) {
-    hardestDifficulty =
-      hardest.difficulty ?? (hardest.consensusDifficulty === null ? null : Math.round(hardest.consensusDifficulty));
-  }
-
   return {
     displayName: publicProfile.displayName?.trim() || null,
     topBoardType: sentBoardTypes[0] ?? null,
-    hardestSend: hardest
-      ? { climbName: hardest.climbName, grade: formatCardGrade(hardest.boardType, hardestDifficulty) }
-      : null,
+    hardestSend: null,
     sentClimbCount: userProfileStats.totalDistinctClimbs,
     sentBoardTypes,
     version: buildOgContentVersion(
@@ -108,8 +78,8 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
           gradeCounts,
         })),
       },
-      hardest?.climbUuid ?? null,
-      hardestDifficulty,
+      null,
+      null,
     ),
   };
 });
@@ -288,8 +258,9 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
       lastTickAt: string;
       boardTypes: string[];
       gradeDistribution: Array<{ grade: string; flash: number; send: number }>;
-      participants: Array<{ displayName: string | null }>;
-      ticks: SessionTickRead[];
+      previewNames: Array<string | null>;
+      tickCount: number;
+      previewGrades: SessionTickRead[];
     } | null;
     session?: {
       name: string | null;
@@ -302,8 +273,8 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
     sessionDetail(sessionId: $sessionId) {
       sessionName totalSends totalFlashes durationMinutes lastTickAt boardTypes
       gradeDistribution { grade flash send }
-      participants { displayName }
-      ticks { boardType angle status difficulty difficultyName }
+      previewNames tickCount
+      previewGrades { boardType angle status difficulty difficultyName }
     }
     session(sessionId: $sessionId) @skip(if: $daily) { name startedAt boardPath users { userId username isLeader } }
   }`,
@@ -313,7 +284,7 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
     return empty;
   }
   const participantNames = sessionDetail
-    ? sessionDetail.participants.flatMap((participant) => (participant.displayName ? [participant.displayName] : []))
+    ? sessionDetail.previewNames.flatMap((name) => (name ? [name] : []))
     : (session?.users ?? []).flatMap((participant) => (participant.userId ? [participant.username] : []));
   const gradeRows = (sessionDetail?.gradeDistribution ?? []).flatMap((row) => {
     const grade = BOULDER_GRADES.find(
@@ -325,7 +296,7 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
   });
   // The anonymous projection blanks `userId` for a climber who stays unnamed.
   const nameableUsers = (session?.users ?? []).filter((user) => user.userId && user.username.trim());
-  const ticks = sessionDetail?.ticks ?? [];
+  const ticks = sessionDetail?.previewGrades ?? [];
   // The board is a nicety on the invite's words. A failed lookup costs the board,
   // never the session: it must not turn a real session into "not found".
   const liveBoard = session ? await resolveLiveBoard(session.boardPath).catch(() => null) : null;
@@ -336,7 +307,7 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
     sessionName: sessionDetail?.sessionName || session?.name || empty.sessionName,
     leaderName: session?.users.find((participant) => participant.userId && participant.isLeader)?.username ?? null,
     participantNames,
-    participantCount: Math.max(sessionDetail?.participants.length ?? 0, session?.users.length ?? 0),
+    participantCount: Math.max(sessionDetail?.previewNames.length ?? 0, session?.users.length ?? 0),
     totalSends: sessionDetail?.totalSends ?? 0,
     gradeRows,
     boardLabel: sessionDetail?.boardTypes.map(formatBoardDisplayName).join(', ') || null,
@@ -344,11 +315,11 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
     isLive: !!session,
     inviteName: (nameableUsers.find((user) => user.isLeader) ?? nameableUsers[0])?.username.trim() ?? null,
     liveBoard,
-    tickCount: ticks.length,
+    tickCount: sessionDetail?.tickCount ?? 0,
     totalFlashes: sessionDetail?.totalFlashes ?? 0,
     durationMinutes: sessionDetail?.durationMinutes ?? null,
-    recapParticipants: (sessionDetail?.participants ?? []).map((participant) => ({
-      name: participant.displayName?.trim() || null,
+    recapParticipants: (sessionDetail?.previewNames ?? []).map((name) => ({
+      name: name?.trim() || null,
     })),
     boardTypes: sessionDetail?.boardTypes ?? [],
     hardestSend: pickHardestTick(ticks.filter((tick) => SEND_STATUSES.has(tick.status))),

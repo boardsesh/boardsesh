@@ -1,3 +1,5 @@
+import { discoveryTickCondition } from '../shared/discovery-ticks';
+import { guestPreviewCondition } from '../ticks/guest-preview';
 import { dailyCardTickSql, openableSessionSql } from '../shared/daily-card-visibility';
 import { commentPrivacyCondition, sessionTickVisibleCondition, tickPrivacyCondition } from '../shared/activity-privacy';
 import { alias } from 'drizzle-orm/pg-core';
@@ -10,7 +12,7 @@ import {
 import { eq, and, desc, sql, count as drizzleCount, isNull, inArray, notExists, type SQL } from 'drizzle-orm';
 import { db, dbRead } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { sessionCoMemberTickCondition, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition, sprayTickVisibleSql } from '../shared/spray-tick-visibility';
 import { getGradeLabel, toConfidenceTier, withSerialPlan } from '@boardsesh/db/queries';
 import { rowsFromResult } from '@boardsesh/db/client';
@@ -31,7 +33,7 @@ import type {
   SessionDetailTick,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
-import type { GraphQLResolveInfo } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import { logger } from '../../../utils/logger';
 import {
   betaCandidateJoinSql,
@@ -47,7 +49,6 @@ import {
   canViewBoardTickOverride,
   sessionAnonymousUserIds,
   sessionParticipantId,
-  sessionsCoMemberIds,
   sessionVisibleUserIds,
 } from '../../../services/board-session-privacy';
 import { buildGradeDistributionFromTicks, computeSessionAggregates } from './session-feed-utils';
@@ -118,7 +119,7 @@ export async function getSessionFeed(
     requireAuthenticated(ctx);
   }
   const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
-  if (userId && !(await canViewActivityIdentity(userId, viewerUserId))) {
+  if (userId && (!viewerUserId || !(await canViewActivityIdentity(userId, viewerUserId)))) {
     return { sessions: [], cursor: null, hasMore: false };
   }
   if (validatedInput.boardUuid && !(await canAccessResource('board', validatedInput.boardUuid, viewerUserId))) {
@@ -126,6 +127,11 @@ export async function getSessionFeed(
   }
 
   const offset = !pagination && validatedInput.cursor ? (decodeOffsetCursor(validatedInput.cursor) ?? 0) : 0;
+
+  const discoveryPage = !pagination && !userId;
+  if (discoveryPage && offset > 1000) {
+    throw new GraphQLError('Discovery offset exceeds 1000', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
 
   // Board filter — scope to the EXACT board (user_boards.id), not the board
   // type + layout. A layout is shared by 1,000+ gyms, so the old type+layout
@@ -146,15 +152,19 @@ export async function getSessionFeed(
     }
   }
 
+  const cardTicks = alias(dbSchema.boardseshTicks, 't');
+  const cardTick = userId
+    ? tickPrivacyCondition(viewerUserId, cardTicks)
+    : await discoveryTickCondition(viewerUserId, cardTicks);
   let sessionRows;
   try {
     const tickScope = tickScopeFilter(boardIdFilter, pagination?.snapshotAt);
-    const readableTick = sql`AND ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}`;
+    const readableTick = sql`AND ${cardTick}`;
     // Session cards: sessions the viewer may open. A per-user feed counts only
     // that climber's readable logs; the social feeds keep whole-session totals.
     const sessionCardFilter = sql`
         AND ${openableSessionSql('t', viewerUserId)}
-        ${userId ? readableTick : sql``}
+        ${readableTick}
         ${tickScope}
       `;
     // Per-user scope: a single userId ("your sessions") counts only that
@@ -204,7 +214,7 @@ export async function getSessionFeed(
             AND bcs.angle = t.angle
           -- Logs outside any session the viewer can open, each one its author's
           -- to show: a log in somebody else's restricted session lands here too.
-          WHERE ${dailyCardTickSql('t', viewerUserId)}
+          WHERE ${dailyCardTickSql('t', viewerUserId)} ${readableTick}
             ${tickScope}
         ),
         daily_base AS (
@@ -355,8 +365,9 @@ export async function getSessionFeed(
     // feed — and with daily highlights adds a second pass plus a window
     // function. That is exactly the parallel-hash shape that exhausts /dev/shm,
     // on an unauthenticated endpoint with no rate limit (#4105).
-    sessionRows = await withSerialPlan(dbRead, (tx) =>
-      tx.execute(sql`
+    sessionRows = await withSerialPlan(db, async (tx) => {
+      await tx.execute(sql`SET LOCAL jit = off`);
+      return tx.execute(sql`
         WITH
         ${eligibleUsersCte}
         ${eligibleSessionsCte}
@@ -393,7 +404,7 @@ export async function getSessionFeed(
           LEFT JOIN (
             SELECT entity_id, COUNT(*) AS comment_count
             FROM comments
-            WHERE entity_type = 'session' AND deleted_at IS NULL AND ${commentPrivacyCondition(ctx?.userId)}
+            WHERE entity_type = 'session' AND deleted_at IS NULL AND ${commentPrivacyCondition(viewerUserId)}
             GROUP BY entity_id
           ) cc ON cc.entity_id = sb.session_id
         ),
@@ -405,8 +416,8 @@ export async function getSessionFeed(
         ORDER BY session_last_tick DESC, session_id COLLATE "C" DESC
         OFFSET ${offset}
         LIMIT ${limit + 1}
-      `),
-    );
+      `);
+    });
   } catch (err) {
     logger.error('[sessionGroupedFeed] The query failed'); // mask-error.ts reports the error itself.
     throw err;
@@ -414,12 +425,12 @@ export async function getSessionFeed(
 
   const rows = rowsFromResult<SessionFeedRow>(sessionRows);
 
-  const hasMore = rows.length > limit;
+  const hasMore = rows.length > limit && (!discoveryPage || offset + limit <= 1000);
   const resolveResultRows = () => {
     if (pagination) {
       return pagination.selectRows(rows);
     }
-    if (hasMore) {
+    if (rows.length > limit) {
       return rows.slice(0, limit);
     }
     return rows;
@@ -439,6 +450,7 @@ export async function getSessionFeed(
     .filter((row) => row.session_type === 'daily_highlight' && !!row.highlight_tick_uuid)
     .map((row) => row.highlight_tick_uuid as string);
   const filterOptions: SessionFeedFilterOptions = {
+    cardTick,
     boardIdFilter,
     userIdFilter: userId,
     snapshotAt: pagination?.snapshotAt,
@@ -451,7 +463,7 @@ export async function getSessionFeed(
     dailyGradeDistMap,
     metaMap,
     boardTypesMap,
-    { highlights: hardestSendMap, coMemberVisible: hardestSendCoMemberSessions },
+    hardestSendMap,
     dailyHardestSendMap,
     featuredBetaMap,
     cardVideoMap,
@@ -463,7 +475,7 @@ export async function getSessionFeed(
     fetchSessionMetaBatch(sessionIds),
     fetchBoardTypesBatch(sessionIds, filterOptions),
     fetchHardestSendsBatch(sessionIds, filterOptions, viewerUserId),
-    fetchTickHighlightsByUuid(dailyHighlightTickUuids, viewerUserId, pagination?.snapshotAt),
+    fetchTickHighlightsByUuid(dailyHighlightTickUuids, viewerUserId, cardTick, pagination?.snapshotAt),
     fetchFeaturedBetaBatch(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId),
     withVideos ? findCardVideos(sessionIds, dailyHighlightKeys, filterOptions, viewerUserId) : NO_CARD_VIDEOS,
   ]);
@@ -491,32 +503,12 @@ export async function getSessionFeed(
           onBoard: { boardId: boardIdFilter, sessionId: row.session_type === 'party' ? row.session_id : undefined },
         }))
       : [];
-  // A fellow member of a card's session sees everyone in it by name (#6582),
-  // on every feed, gym mode included. One statement for the page; daily cards
-  // name no session.
-  const coMemberRows = resultRows.map((row) => ({
-    sessionId: row.session_id,
-    userIds:
-      row.session_type === 'party'
-        ? [
-            metaMap.get(row.session_id)?.ownerUserId,
-            ...(participantMap.get(row.session_id) ?? []).map((participant) => participant.userId),
-            hardestSendMap.get(row.session_id)?.userId,
-            featuredBetaMap.get(row.session_id)?.tick.userId,
-            ...(cardVideoMap.get(row.session_id) ?? []).map((video) => video.climberId),
-          ]
-        : [],
-  }));
-  const [anonymousOnBoardRows, visibleOnBoardRows, coMemberIdRows] = await Promise.all([
+  const [anonymousOnBoardRows, visibleOnBoardRows] = await Promise.all([
     anonymousOnBoardUserIdsByBoard(boardFacingRows, viewerUserId),
     visibleActivityUserIdsByBoard(boardFacingRows, viewerUserId),
-    sessionsCoMemberIds(coMemberRows, viewerUserId),
   ]);
-
-  const isCoMember = (rowIndex: number, userId: string | null | undefined) =>
-    !!userId && coMemberIdRows[rowIndex].has(userId);
-  const isNamedOnBoard = (rowIndex: number, userId: string | null | undefined) =>
-    !!userId && (!anonymousOnBoardRows[rowIndex]?.has(userId) || isCoMember(rowIndex, userId));
+  const isNamedOnBoard = (index: number, userId: string | null | undefined) =>
+    !!userId && !anonymousOnBoardRows[index]?.has(userId);
   const namedCardVideos = new Map(
     resultRows.map((row, rowIndex) => [
       row.session_id,
@@ -534,11 +526,9 @@ export async function getSessionFeed(
   const sessions: SessionFeedItem[] = await Promise.all(
     resultRows.map(async (row, rowIndex) => {
       const highlight = highlightTotals.get(row.highlight_tick_uuid ?? '');
-      const coMember = (userId: string | null | undefined) => isCoMember(rowIndex, userId);
       const namedOnBoard = (userId: string | null | undefined) => isNamedOnBoard(rowIndex, userId);
       const boardMemberNames = (userId: string | null | undefined) =>
         !!userId && !!visibleOnBoardRows[rowIndex]?.has(userId);
-      const memberNames = (userId: string | null | undefined) => boardMemberNames(userId) || coMember(userId);
       const isDailyHighlight = row.session_type === 'daily_highlight';
       const participants = isDailyHighlight
         ? (dailyParticipantMap.get(row.session_id) ?? [])
@@ -571,12 +561,6 @@ export async function getSessionFeed(
         !!hardestSend &&
         boardMemberNames(hardestSend.userId) &&
         (await canViewBoardTickOverride(hardestSend.userId, hardestSend.uuid, viewerUserId));
-      // A fellow member's send from their time in the session, without its note
-      // unless the viewer may read that too. The flag comes with the replica's
-      // ranking and only places the tick in the session's time and boards; the
-      // membership itself is the primary's answer (`coMember`).
-      const hardestCoMemberSend =
-        !isDailyHighlight && hardestSendCoMemberSessions.has(row.session_id) && coMember(hardestSend?.userId);
       const featuredTickReadable =
         !!featuredBeta &&
         (await canViewActivityIdentity(featuredBeta.tick.userId, viewerUserId, {
@@ -589,11 +573,7 @@ export async function getSessionFeed(
       const durationMinutes = Math.round((lastTime - firstTime) / 60000) || null;
 
       const resolveHardestSend2 = () => {
-        if (
-          hardestSend &&
-          namedOnBoard(hardestSend.userId) &&
-          (hardestMemberIdentity || hardestTickReadable || hardestCoMemberSend)
-        ) {
+        if (hardestSend && namedOnBoard(hardestSend.userId) && (hardestMemberIdentity || hardestTickReadable)) {
           if (hardestTickReadable) {
             return hardestSend;
           }
@@ -609,7 +589,7 @@ export async function getSessionFeed(
       if (
         candidateOwnerUserId &&
         namedOnBoard(candidateOwnerUserId) &&
-        (memberNames(candidateOwnerUserId) || (await canViewActivityIdentity(candidateOwnerUserId, viewerUserId)))
+        (boardMemberNames(candidateOwnerUserId) || (await canViewActivityIdentity(candidateOwnerUserId, viewerUserId)))
       ) {
         visibleOwnerUserId = candidateOwnerUserId;
       }
@@ -625,7 +605,8 @@ export async function getSessionFeed(
           await Promise.all(
             participants.map(async (participant) =>
               namedOnBoard(participant.userId) &&
-              (memberNames(participant.userId) || (await canViewActivityIdentity(participant.userId, viewerUserId)))
+              (boardMemberNames(participant.userId) ||
+                (await canViewActivityIdentity(participant.userId, viewerUserId)))
                 ? participant
                 : null,
             ),
@@ -702,7 +683,7 @@ export const sessionFeedQueries = {
       if (dailySession.boardId == null && !(await canViewActivityIdentity(dailySession.userId, viewerUserId))) {
         return null;
       }
-    } else if (!aggregateOnly && !(await canAccessResource('session', sessionId, ctx?.userId))) {
+    } else if (!aggregateOnly && !(await canAccessResource('session', sessionId, viewerUserId))) {
       return null;
     }
 
@@ -715,6 +696,7 @@ export const sessionFeedQueries = {
     const tickWhere = dailySession
       ? and(
           eq(dbSchema.boardseshTicks.userId, dailySession.userId),
+          viewerUserId ? undefined : guestPreviewCondition(dailySession.userId),
           sql`${dbSchema.boardseshTicks.climbedAt}::date = ${dailySession.day}::date`,
           dailySession.boardId != null ? eq(dbSchema.boardseshTicks.boardId, dailySession.boardId) : undefined,
           dailyCardTickSql('boardsesh_ticks', viewerUserId),
@@ -724,7 +706,7 @@ export const sessionFeedQueries = {
     // Fetch ticks for this session
     // Public daily graphics can be copied to third parties. Read their counts
     // and identities on the primary so a withdrawn tick cannot survive replica lag.
-    const detailReadDb = dailySession && (dailySession.boardId != null || !viewerUserId) ? db : dbRead;
+    const detailReadDb = db;
     const tickRows = await detailReadDb
       .select({
         tick: dbSchema.boardseshTicks,
@@ -882,13 +864,13 @@ export const sessionFeedQueries = {
       : await db
           .select({
             uuid: dbSchema.boardseshTicks.uuid,
-            noteReadable: sql<boolean>`${tickPrivacyCondition(ctx?.userId)}`,
+            noteReadable: sql<boolean>`${tickPrivacyCondition(viewerUserId)}`,
           })
           .from(dbSchema.boardseshTicks)
           .where(
             and(
               inArray(dbSchema.boardseshTicks.uuid, tickUuids),
-              dailySession ? tickPrivacyCondition(ctx?.userId) : sessionTickVisibleCondition(viewerUserId),
+              dailySession ? tickPrivacyCondition(viewerUserId) : sessionTickVisibleCondition(viewerUserId),
             ),
           );
     const readableTickIds = new Set(readableTickRows.map((row) => row.uuid));
@@ -1007,7 +989,7 @@ export const sessionFeedQueries = {
             AND t.climb_uuid = c.climb_uuid
             AND t.board_type = c.board_type
             AND t.angle = c.angle::int
-          WHERE t.status IN ('flash', 'send') AND ${tickPrivacyCondition(ctx?.userId, alias(dbSchema.boardseshTicks, 't'))}
+          WHERE t.status IN ('flash', 'send') AND ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}
             ${boardDailyAttemptScope}
           GROUP BY t.user_id, t.climb_uuid, t.board_type, t.angle
         ),
@@ -1029,7 +1011,7 @@ export const sessionFeedQueries = {
             AND t.climb_uuid = ls.climb_uuid
             AND t.board_type = ls.board_type
             AND t.angle = ls.angle
-          WHERE t.climbed_at >= COALESCE(ls.last_success_at, '1970-01-01'::timestamp) AND ${tickPrivacyCondition(ctx?.userId, alias(dbSchema.boardseshTicks, 't'))}
+          WHERE t.climbed_at >= COALESCE(ls.last_success_at, '1970-01-01'::timestamp) AND ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}
             ${boardDailyAttemptScope}
           GROUP BY t.user_id, t.climb_uuid, t.board_type, t.angle
         )
@@ -1111,7 +1093,7 @@ export const sessionFeedQueries = {
               sql`${dbSchema.comments.entityType} = 'session'`,
               eq(dbSchema.comments.entityId, sessionId),
               isNull(dbSchema.comments.deletedAt),
-              commentPrivacyCondition(ctx?.userId),
+              commentPrivacyCondition(viewerUserId),
             ),
           );
 
@@ -1323,22 +1305,31 @@ async function fetchDailyDetailParticipants(
 // Batched enrichment functions for feed (3 queries instead of 3×N)
 // ============================================
 
+// A feed card can involve several independent privacy checks. Avoid paying
+// PostgreSQL JIT compilation costs on every short, bounded batch.
+function readCardBatch(statement: SQL) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL jit = off`);
+    return tx.execute(statement);
+  });
+}
+
 /**
  * Fetch participants for multiple sessions in a single query.
  * Returns a Map from sessionId to participants array.
  */
 async function fetchParticipantsBatch(
   sessionIds: string[],
-  { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionFeedParticipant[]>> {
   if (sessionIds.length === 0) {
     return new Map();
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     SELECT
       t.session_id,
       t.user_id AS "userId",
@@ -1358,7 +1349,6 @@ async function fetchParticipantsBatch(
       sql`, `,
     )})`}
       ${batchTickFilter}
-      AND ${sessionTickVisibleCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))}
       AND ${sprayTickVisibleSql('t', viewerUserId)}
     GROUP BY t.session_id, t.user_id, up.display_name, u.name, up.avatar_url, u.image
     ORDER BY sends DESC
@@ -1434,16 +1424,16 @@ function foldGradeDistributionRows(rows: GradeDistributionRow[]): Map<string, Se
  */
 async function fetchGradeDistributionBatch(
   sessionIds: string[],
-  { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
 ): Promise<Map<string, SessionGradeDistributionItem[]>> {
   if (sessionIds.length === 0) {
     return new Map();
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     SELECT
       t.session_id,
       t.board_type,
@@ -1515,16 +1505,16 @@ async function fetchSessionMetaBatch(
  */
 async function fetchBoardTypesBatch(
   sessionIds: string[],
-  { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
 ): Promise<Map<string, string[]>> {
   if (sessionIds.length === 0) {
     return new Map();
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     SELECT
       t.session_id,
       ARRAY_AGG(DISTINCT t.board_type) AS board_types
@@ -1552,13 +1542,13 @@ async function fetchBoardTypesBatch(
 
 async function fetchDailyParticipantsBatch(
   keys: DailyHighlightKey[],
-  { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionFeedParticipant[]>> {
   if (keys.length === 0) {
     return new Map();
   }
-  const dailyRows = await dbRead.execute(sql`
+  const dailyRows = await readCardBatch(sql`
     WITH daily_keys(session_id, user_id, day) AS (VALUES ${sql.join(
       keys.map((key) => sql`(${key.sessionId}, ${key.userId}, ${key.day}::date)`),
       sql`, `,
@@ -1574,7 +1564,7 @@ async function fetchDailyParticipantsBatch(
     JOIN boardsesh_ticks t ON t.user_id = daily_keys.user_id AND t.climbed_at::date = daily_keys.day
     LEFT JOIN users u ON u.id = t.user_id
     LEFT JOIN user_profiles up ON up.user_id = t.user_id
-    WHERE ${dailyCardTickSql('t', viewerUserId)}
+    WHERE ${dailyCardTickSql('t', viewerUserId)} AND ${cardTick}
       AND ${sprayTickVisibleSql('t', viewerUserId)} ${tickScopeFilter(boardIdFilter, snapshotAt)}
     GROUP BY daily_keys.session_id, t.user_id, up.display_name, u.name, up.avatar_url, u.image
   `);
@@ -1706,13 +1696,14 @@ function tickHighlightSelectSql(groupIdExpression: SQL = sql`NULL::text`) {
 async function fetchTickHighlightsByUuid(
   tickUuids: string[],
   viewerUserId: string | null | undefined,
+  cardTick: SQL,
   snapshotAt?: string,
 ): Promise<Map<string, SessionFeedTickHighlight>> {
   if (tickUuids.length === 0) {
     return new Map();
   }
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     SELECT
       ${tickHighlightSelectSql()}
     FROM boardsesh_ticks t
@@ -1746,7 +1737,7 @@ async function fetchTickHighlightsByUuid(
     -- Callers choose these uuids with the wall rule already applied. Repeated
     -- here so a uuid that reaches this function some other way cannot be
     -- hydrated into a row the viewer may not see.
-    AND ${sprayTickVisibleSql('t', viewerUserId)}
+    AND ${cardTick} AND ${sprayTickVisibleSql('t', viewerUserId)}
   `);
 
   const rows = rowsFromResult<TickHighlightRow>(result);
@@ -1756,18 +1747,17 @@ async function fetchTickHighlightsByUuid(
 
 async function fetchHardestSendsBatch(
   sessionIds: string[],
-  { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
-): Promise<{ highlights: Map<string, SessionFeedTickHighlight>; coMemberVisible: Set<string> }> {
-  const coMemberVisible = new Set<string>();
+): Promise<Map<string, SessionFeedTickHighlight>> {
   if (sessionIds.length === 0) {
-    return { highlights: new Map(), coMemberVisible };
+    return new Map();
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     WITH ranked AS (
       SELECT
         t.uuid,
@@ -1796,9 +1786,7 @@ async function fetchHardestSendsBatch(
         AND ${sprayTickVisibleSql('t', viewerUserId)}
     )
     SELECT
-      ${tickHighlightSelectSql(sql`ranked.session_id`)},
-      -- Whether a fellow member of the session may see this send (#6582).
-      ${sessionCoMemberTickCondition(alias(dbSchema.boardseshTicks, 't'), viewerUserId)} AS "coMemberVisible"
+      ${tickHighlightSelectSql(sql`ranked.session_id`)}
     FROM ranked
     INNER JOIN boardsesh_ticks t ON t.uuid = ranked.uuid
     LEFT JOIN board_climb_aliases bca ON bca.board_type = t.board_type AND bca.alias_uuid = t.climb_uuid
@@ -1826,7 +1814,7 @@ async function fetchHardestSendsBatch(
     WHERE ranked.rank = 1
   `);
 
-  const rows = rowsFromResult<TickHighlightRow & { coMemberVisible: boolean }>(result);
+  const rows = rowsFromResult<TickHighlightRow>(result);
   const ownerBoardsByUserId = await fetchOwnerBoards(rows.map((row) => row.userId));
   const highlights = new Map<string, SessionFeedTickHighlight>();
   for (const row of rows) {
@@ -1834,30 +1822,27 @@ async function fetchHardestSendsBatch(
       continue;
     }
     highlights.set(row.group_id, mapTickHighlightRow(row, ownerBoardsByUserId.get(row.userId) ?? []));
-    if (row.coMemberVisible) {
-      coMemberVisible.add(row.group_id);
-    }
   }
-  return { highlights, coMemberVisible };
+  return highlights;
 }
 
 async function fetchDailyGradeDistributionBatch(
   dailyHighlightKeys: DailyHighlightKey[],
-  { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<Map<string, SessionGradeDistributionItem[]>> {
   if (dailyHighlightKeys.length === 0) {
     return new Map();
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
 
   const valuesSql = sql.join(
     dailyHighlightKeys.map((key) => sql`(${key.sessionId}, ${key.userId}, ${key.day}::date)`),
     sql`, `,
   );
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     WITH keys(session_id, user_id, day) AS (
       VALUES ${valuesSql}
     )
@@ -1908,6 +1893,7 @@ async function fetchFeaturedBetaBatch(
   const tickHighlights = await fetchTickHighlightsByUuid(
     [...new Set(betaRows.map((row) => row.tickUuid))],
     viewerUserId,
+    filterOptions.cardTick,
     filterOptions.snapshotAt,
   );
   const map = new Map<string, SessionFeedBetaHighlight>();
@@ -1923,17 +1909,17 @@ async function fetchFeaturedBetaBatch(
 
 async function fetchSessionFeaturedBetaRows(
   sessionIds: string[],
-  { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<FeaturedBetaRow[]> {
   if (sessionIds.length === 0) {
     return [];
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
   const batchUserFilter = userIdFilter !== null ? sql`AND t.user_id = ${userIdFilter}` : sql``;
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     WITH ranked AS (
       SELECT
         t.session_id AS "groupId",
@@ -1976,20 +1962,20 @@ async function fetchSessionFeaturedBetaRows(
 
 async function fetchDailyFeaturedBetaRows(
   dailyHighlightKeys: DailyHighlightKey[],
-  { boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerUserId: string | null | undefined,
 ): Promise<FeaturedBetaRow[]> {
   if (dailyHighlightKeys.length === 0) {
     return [];
   }
 
-  const batchTickFilter = tickScopeFilter(boardIdFilter, snapshotAt);
+  const batchTickFilter = sql`AND ${cardTick} ${tickScopeFilter(boardIdFilter, snapshotAt)}`;
   const valuesSql = sql.join(
     dailyHighlightKeys.map((key) => sql`(${key.sessionId}, ${key.userId}, ${key.day}::date)`),
     sql`, `,
   );
 
-  const result = await dbRead.execute(sql`
+  const result = await readCardBatch(sql`
     WITH keys(session_id, user_id, day) AS (
       VALUES ${valuesSql}
     ),

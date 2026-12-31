@@ -69,7 +69,10 @@ import { VideoScreen } from '../VideoScreen.web';
 const ID = '0a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9';
 const MINUTE = 60_000;
 const closed = vi.fn();
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+const settled = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
 const player = () => document.querySelector('video');
 
 async function open(id: string | undefined) {
@@ -120,13 +123,12 @@ describe('a video link in the browser', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('sends a signed-out visitor to sign in, and back to this video after', async () => {
+  it('lets a signed-out visitor watch a published video', async () => {
     web.auth = { isAuthenticated: false, isLoading: false };
     await open(ID);
-    expect(screen.getByTestId('redirect').getAttribute('href')).toBe(
-      `/auth/login?next=${encodeURIComponent(`/video?id=${ID}`)}`,
-    );
-    expect([web.videoAsked, web.linksAsked]).toEqual([[], 0]);
+    expect(screen.queryByTestId('redirect')).toBeNull();
+    expect(player()?.getAttribute('src')).toBe('https://videos/one.mp4');
+    expect([web.videoAsked, web.linksAsked]).toEqual([[ID], 1]);
   });
 
   it.each([

@@ -280,20 +280,26 @@ export function replayCompatibleFixtureResponse(
   if (controllerRouteAdaptation) {
     return controllerRouteAdaptation;
   }
+  const requested = normalizeDocument(requestQuery);
+  const recordedQuery = normalizeDocument(fixture.query);
   if (operationName === 'GetTicks') {
-    return tickReplay.replayTicksWithoutOpinions(
-      normalizeDocument(requestQuery),
-      normalizeDocument(fixture.query),
-      fixture.response,
+    return tickReplay.replayTicksWithoutOpinions(requested, recordedQuery, fixture.response);
+  }
+  if (operationName === 'GetUserAscentsFeed' || operationName === 'GetUserGroupedAscentsFeed') {
+    const page = tickReplay.replayLogbookPage(operationName, requested, (legacy) =>
+      legacy === recordedQuery ? { response: fixture.response } : replayTicksWithoutCharacteristics(legacy, fixture),
     );
+    if (page) {
+      return page;
+    }
   }
   if (
     operationName === 'SearchClimbs' ||
     operationName === 'GetSmartPlaylist' ||
     operationName === 'GetPlaylistClimbs'
   ) {
-    const adapted = tickReplay.replayClimbListGrades(operationName, normalizeDocument(requestQuery), (legacy) =>
-      legacy === normalizeDocument(fixture.query)
+    const adapted = tickReplay.replayClimbListGrades(operationName, requested, (legacy) =>
+      legacy === recordedQuery
         ? { response: fixture.response }
         : replayCompatibleFixtureResponse(legacy, fixture, evidence),
     );
@@ -305,8 +311,7 @@ export function replayCompatibleFixtureResponse(
     return replayUnreleasedStravaAvailability(requestQuery, fixture);
   }
   if (operationName === 'GetUserTicks') {
-    const recorded = normalizeDocument(fixture.query);
-    return tickReplay.replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
+    return tickReplay.replayUserTicksWithoutGrades(requested, recordedQuery, fixture.response);
   }
   if (operationName === 'GetSession') {
     return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
@@ -315,12 +320,11 @@ export function replayCompatibleFixtureResponse(
     return replaySessionStatusWithBoard(requestQuery, fixture, evidence);
   }
   if (operationName === 'JoinSession') {
-    const guarded = normalizeDocument(requestQuery);
     const declaration = ', $expectedBoardPath: String';
     const argument = ', expectedBoardPath: $expectedBoardPath';
-    if (guarded.split(declaration).length === 2 && guarded.split(argument).length === 2) {
-      const legacy = guarded.replace(declaration, '').replace(argument, '');
-      if (legacy === normalizeDocument(fixture.query)) {
+    if (requested.split(declaration).length === 2 && requested.split(argument).length === 2) {
+      const legacy = requested.replace(declaration, '').replace(argument, '');
+      if (legacy === recordedQuery) {
         return { response: fixture.response };
       }
       return replayCompatibleFixtureResponse(legacy, fixture, evidence);
@@ -343,21 +347,20 @@ export function replayCompatibleFixtureResponse(
     }
   }
   if (PRESENCE_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
-    let normalized = normalizeDocument(requestQuery);
-    const recorded = normalizeDocument(fixture.query);
+    let normalized = requested;
     const capabilities = [{ declaration: ', $boardUuid: ID', argument: ', boardUuid: $boardUuid' }];
     if (AURORA_HISTORY_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
       capabilities.push({ declaration: ', $includeAurora: Boolean', argument: ', includeAurora: $includeAurora' });
     }
     for (const { declaration, argument } of capabilities) {
-      if (!recorded.includes(declaration) && normalized.includes(declaration)) {
+      if (!recordedQuery.includes(declaration) && normalized.includes(declaration)) {
         if (normalized.split(declaration).length !== 2 || normalized.split(argument).length !== 2) {
           return null;
         }
         normalized = normalized.replace(declaration, '').replace(argument, '');
       }
     }
-    if (normalized !== recorded) {
+    if (normalized !== recordedQuery) {
       return null;
     }
     // The replay backend selects an entry by the unchanged variables hash first.
@@ -378,10 +381,10 @@ export function replayCompatibleFixtureResponse(
   }
   const replayAddedField = addedFieldReplay.addedFieldReplays.get(operationName ?? '');
   if (replayAddedField) {
-    return replayAddedField(normalizeDocument(requestQuery), normalizeDocument(fixture.query), fixture.response);
+    return replayAddedField(requested, recordedQuery, fixture.response);
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
-    return replayTicksWithoutCharacteristics(requestQuery, fixture);
+    return replayTicksWithoutCharacteristics(requested, fixture);
   }
   if (!['GetBoard', 'GetMyBoards'].includes(operationName ?? '')) {
     return null;
@@ -788,11 +791,7 @@ function replaySmartPlaylistWithoutUnfilteredCount(
   };
 }
 
-function replayTicksWithoutCharacteristics(
-  requestQuery: string,
-  fixture: GraphqlFixtureFile,
-): { response: unknown } | null {
-  const normalized = normalizeDocument(requestQuery);
+function replayTicksWithoutCharacteristics(normalized: string, fixture: GraphqlFixtureFile) {
   const pieces = normalized.split(TICK_CHARACTERISTICS_SELECTION);
   // Every tick selects the field, so a bare `isNoMatch` left over means some
   // other change, and the response walk below would answer a field nobody asked for.

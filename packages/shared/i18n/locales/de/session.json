@@ -386,6 +386,7 @@
       }
     },
     "climberLogs": {
+      "signIn": "Anmelden, um Kletterer*innen zu sehen",
       "title": "Kletterer*innen",
       "climberCount_one": "{{formattedCount}} Kletterer*in",
       "climberCount_other": "{{formattedCount}} Kletterer*innen",
@@ -401,7 +402,7 @@
       "likeCount_other": "{{count}} Likes",
       "quiet": "Noch niemand hat geschrieben, wie er sich klettert.",
       "likeYouHeading": "Klettern wie du",
-      "likeYouEmpty": "Hier hat noch niemand dieselben Boulder getoppt wie du.",
+      "likeYouEmpty": "Hier hat noch niemand 50 Boulder mit dir gemeinsam getoppt.",
       "notesHeading": "Notizen",
       "seeAll": "Alle Kletterer*innen ansehen",
       "seeAllCount_one": "{{formattedCount}} Kletterer*in ansehen",
@@ -417,10 +418,10 @@
       "openLogA11y": "{{name}}, {{result}}. Öffnet den Eintrag und die Kommentare.",
       "unknownClimber": "Kletterer*in",
       "everyone": {
-        "title": "Alle anderen",
+        "title": "Kletterer*innen",
         "sortHint": "Neueste zuerst",
         "sharedHint": "Meiste gemeinsame Begehungen zuerst",
-        "empty": "Sonst hat diesen Boulder bisher niemand eingetragen.",
+        "empty": "Hier gibt es noch keine Einträge zu sehen.",
         "loadMore": "Mehr Einträge ansehen",
         "loadMoreError": "Weitere Einträge konnten nicht geladen werden."
       },
@@ -488,6 +489,7 @@
       "cardLabelWithUser": "Beta-Video von @{{username}}",
       "cardLabel": "Beta-Video",
       "openError": "Dieser Link konnte nicht geöffnet werden",
+      "publicNotice": "Der Link wird auch bei einem privaten Konto öffentlich. Wer deinen Eintrag sehen kann, bleibt gleich.",
       "urlInvalid": "Muss ein Instagram- oder TikTok-Link sein",
       "shareTargetTitle": "Häng deine Beta an",
       "shareTargetPrompt": "Tipp den Boulder an, den du damit getoppt hast",

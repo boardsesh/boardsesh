@@ -13,6 +13,7 @@ const profileState = vi.hoisted(() => ({
   isPrivate: undefined as boolean | undefined,
   isBlocked: false,
   setOptions: vi.fn(),
+  useYouProfileData: vi.fn(),
 }));
 const segment = vi.hoisted(() => ({ onSelect: null as null | ((key: string) => void) }));
 const logbookTab = vi.hoisted(() => ({
@@ -36,14 +37,14 @@ vi.mock('../../../src/components/ShareIconButton', () => ({ ShareIconButton: () 
 vi.mock('../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profileState.currentUserId ? { id: profileState.currentUserId } : undefined }),
   usePublicProfile: () => ({
-    data: { id: 'climber-1', displayName: 'Alex', canViewActivity: true },
+    data: { id: 'climber-1', displayName: 'Alex', canViewActivity: !profileState.isPrivate },
     isPending: false,
     isError: false,
     status: 'success',
     fetchStatus: 'idle',
     refetch: vi.fn(),
   }),
-  useYouProfileData: () => ({}),
+  useYouProfileData: profileState.useYouProfileData,
 }));
 vi.mock('../../../src/hooks/use-offline-query-state', () => ({
   useOfflineQueryState: () => ({ isBlocked: false, reason: undefined }),
@@ -92,6 +93,8 @@ vi.mock('../../../src/lib/profile-summary/use-profile-summary-choice', () => ({
 }));
 vi.mock('../../../src/components/profile/PublicProfileSummaryScreen', () => ({
   PublicProfileSummaryScreen: () => null,
+  PrivateProfile: ({ showPublicVideos }: { showPublicVideos: boolean }) =>
+    createElement('p', null, showPublicVideos ? 'public videos' : 'private'),
 }));
 
 import PublicProfileScreen from '../[userId]/index';
@@ -118,6 +121,17 @@ describe('PublicProfileScreen Logbook', () => {
     profileState.isPrivate = true;
     view.rerender(createElement(PublicProfileScreen));
     expect(profileState.setOptions).toHaveBeenLastCalledWith(expect.objectContaining({ headerRight: undefined }));
+  });
+
+  it('shows public beta without asking for private progress or mounting the logbook', () => {
+    profileState.isPrivate = true;
+    const view = render(createElement(PublicProfileScreen));
+    expect(view.getByText('public videos')).toBeTruthy();
+    expect(profileState.useYouProfileData).toHaveBeenLastCalledWith(undefined);
+    expect(logbookTab.mounts).toEqual([]);
+    profileState.isBlocked = true;
+    view.rerender(createElement(PublicProfileScreen));
+    expect(view.queryByText('public videos')).toBeNull();
   });
 
   it('remounts the Logbook as your own once your profile loads', () => {

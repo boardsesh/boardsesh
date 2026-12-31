@@ -1,3 +1,4 @@
+import { previewNames, previewGrades } from './social/session-preview';
 import { referralQueries, referralMutations } from './referrals';
 import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
@@ -159,7 +160,7 @@ import { compQueries, compMutations, compSubscriptions } from './comps';
 export const resolvers = {
   // Scalar types
   JSON: GraphQLJSON,
-  SessionDetail: { artworkScope: sessionArtworkScope },
+  SessionDetail: { artworkScope: sessionArtworkScope, previewNames, previewGrades },
 
   // Root operation types
   Query: {

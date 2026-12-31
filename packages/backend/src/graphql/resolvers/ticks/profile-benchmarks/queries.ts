@@ -72,6 +72,20 @@ export const profileBenchmarksQueries = {
       period: periodOf(validated),
       timeZone: validated.timeZone,
     });
+    // A named first send, unlike a completion count, is a logbook event.
+    // Each setup has only its earliest tick per canonical climb and angle.
+    if (result.period) {
+      result.period.examples = result.period.examples.filter((example) =>
+        sends.some(
+          (send) =>
+            send.showIndividual &&
+            send.boardType === example.boardType &&
+            send.climbUuid === example.climbUuid &&
+            send.angle === example.angle &&
+            send.climbedAt === example.climbedAt,
+        ),
+      );
+    }
     return toProfileBenchmarksResponse(userId, result, lists, walls);
   },
 };

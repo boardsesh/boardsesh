@@ -1,7 +1,7 @@
 /**
  * Postgres DSM guard for the public `userTicks` read (#4528, Sentry BOARDSESH-AK).
  *
- * `userTicks` selects a climber's ENTIRE logbook with no LIMIT and fans it out
+ * `userTicks` selects the legacy chart rows and fans it out
  * through five LEFT JOINs, two of them against the big catalog tables
  * (`board_climbs`, `board_climb_stats`). Production plans that as a parallel
  * hash join, and enough concurrent profile loads exhaust Postgres's dynamic
@@ -16,7 +16,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { parse, type FieldNode, type GraphQLResolveInfo, type OperationDefinitionNode } from 'graphql';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { SQL } from 'drizzle-orm';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
 
@@ -33,24 +35,18 @@ const { fakeDb, state } = vi.hoisted(() => {
     selectHandles: [] as string[],
     transactions: 0,
     selectRows: [] as unknown[],
+    requestedLimit: 0,
   };
 
   const makeSelectBuilder = (handle: string) => {
     const builder: Record<string, unknown> = {};
-    for (const method of [
-      'from',
-      'innerJoin',
-      'leftJoin',
-      'where',
-      'groupBy',
-      'having',
-      'orderBy',
-      'limit',
-      'as',
-      '$dynamic',
-    ]) {
+    for (const method of ['from', 'innerJoin', 'leftJoin', 'where', 'groupBy', 'having', 'orderBy', 'as', '$dynamic']) {
       builder[method] = () => builder;
     }
+    builder.limit = (limit: number) => {
+      state.requestedLimit = limit;
+      return builder;
+    };
     // Deliberate: drizzle's query builder is awaitable, so the fake has to be a
     // real thenable for `await tx.select()...` to resolve like a genuine query.
     // oxlint-disable-next-line no-thenable
@@ -129,13 +125,15 @@ beforeEach(() => {
   state.selectHandles.length = 0;
   state.transactions = 0;
   state.selectRows = [];
+  state.requestedLimit = 0;
 });
 
 describe('userTicks serial-plan guard', () => {
+  const reader = { isAuthenticated: true, userId: 'reader' } as ConnectionContext;
   it('runs SET LOCAL and the logbook select on the same transaction handle', async () => {
     state.selectRows = [TICK_ROW];
 
-    const ticks = (await tickQueries.userTicks(null, { userId: 'user-123', boardType: 'kilter' })) as Array<{
+    const ticks = (await tickQueries.userTicks(null, { userId: 'user-123', boardType: 'kilter' }, reader)) as Array<{
       uuid: string;
       layoutId: number;
     }>;
@@ -154,13 +152,58 @@ describe('userTicks serial-plan guard', () => {
   });
 
   it('still opens exactly one guarded transaction for an empty logbook', async () => {
-    const ticks = await tickQueries.userTicks(null, { userId: 'user-123', boardType: 'kilter' });
+    const ticks = await tickQueries.userTicks(null, { userId: 'user-123', boardType: 'kilter' }, reader);
 
     expect(ticks).toEqual([]);
     expect(state.transactions).toBe(1);
     expect(state.executed).toHaveLength(1);
     expect(state.executed[0]).toMatch(GUARD_PATTERN);
     expect(state.selectHandles).toEqual(['tx']);
+  });
+
+  it.each([
+    { owner: false, limit: 2500 },
+    { owner: true, limit: 20000 },
+  ])('reads one row past the $limit cap and never returns a truncated chart', async ({ owner, limit }) => {
+    const args = { userId: TICK_ROW.tick.userId, boardType: 'kilter' };
+    const ctx = owner ? { ...reader, userId: args.userId } : reader;
+    state.selectRows = Array.from({ length: limit }, () => TICK_ROW);
+    expect(await tickQueries.userTicks(null, args, ctx)).toHaveLength(limit);
+    expect(state.requestedLimit).toBe(limit + 1);
+    state.selectRows.push(TICK_ROW);
+    await expect(tickQueries.userTicks(null, args, ctx)).rejects.toMatchObject({
+      extensions: { code: 'UPDATE_REQUIRED' },
+    });
+  });
+
+  it('withholds provider metadata and rejects aliased sync timestamps before the select', async () => {
+    const args = { userId: TICK_ROW.tick.userId, boardType: 'kilter' };
+    for (const field of ['createdAt', 'updatedAt']) {
+      const operation = parse(`{ userTicks { alias: ${field} } }`).definitions[0] as OperationDefinitionNode;
+      const info = { fieldNodes: [operation.selectionSet.selections[0] as FieldNode] } as unknown as GraphQLResolveInfo;
+      await expect(tickQueries.userTicks(null, args, reader, info)).rejects.toMatchObject({
+        extensions: { code: 'UPDATE_REQUIRED' },
+      });
+    }
+    expect(state.transactions).toBe(0);
+    const metadata = {
+      auroraType: 'kilter',
+      auroraId: 'remote',
+      auroraSyncedAt: TICK_ROW.tick.climbedAt,
+      climbRevision: 'revision',
+      sessionId: 'invite',
+    };
+    state.selectRows = [{ ...TICK_ROW, tick: { ...TICK_ROW.tick, ...metadata } }];
+    expect(await tickQueries.userTicks(null, args, reader)).toMatchObject([
+      {
+        auroraType: null,
+        auroraId: null,
+        auroraSyncedAt: null,
+        climbRevision: null,
+        sessionId: null,
+      },
+    ]);
+    expect(await tickQueries.userTicks(null, args, { ...reader, userId: args.userId })).toMatchObject([metadata]);
   });
 
   it('rejects an unknown board type before opening a transaction', async () => {

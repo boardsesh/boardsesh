@@ -10,7 +10,6 @@ import type {
 import StatsSummary from '../components/stats-summary';
 import BoardStatsSection from '../components/board-stats-section';
 import { useProfileData } from '../hooks/use-profile-data';
-import type { LogbookEntry } from '../utils/profile-constants';
 import { StatsFilterBridgeInjector } from '@/app/components/stats-filter-bridge/stats-filter-bridge-context';
 import StatsFilterDrawer from '@/app/components/stats-filter-drawer/stats-filter-drawer';
 import styles from '../profile-page.module.css';
@@ -19,8 +18,6 @@ type AnalyticsContentProps = {
   userId: string;
   initialProfileStats?: GetUserProfileStatsQueryResponse['userProfileStats'] | null;
   initialPercentile?: GetUserClimbPercentileQueryResponse['userClimbPercentile'] | null;
-  initialAllBoardsTicks?: Record<string, LogbookEntry[]>;
-  initialLogbook?: LogbookEntry[];
   initialIsOwnProfile?: boolean;
 };
 
@@ -28,8 +25,6 @@ export default function AnalyticsContent({
   userId,
   initialProfileStats,
   initialPercentile,
-  initialAllBoardsTicks,
-  initialLogbook,
   initialIsOwnProfile,
 }: AnalyticsContentProps) {
   const { t } = useTranslation('profile');
@@ -37,7 +32,7 @@ export default function AnalyticsContent({
     isOwnProfile,
     selectedBoard,
     setSelectedBoard,
-    filteredLogbook,
+    activityCount,
     unifiedTimeframe,
     setUnifiedTimeframe,
     fromDate,
@@ -57,8 +52,6 @@ export default function AnalyticsContent({
   } = useProfileData(userId, {
     initialProfileStats: initialProfileStats ?? undefined,
     initialPercentile,
-    initialAllBoardsTicks,
-    initialLogbook,
     initialIsOwnProfile,
   });
 
@@ -107,7 +100,7 @@ export default function AnalyticsContent({
         <BoardStatsSection
           selectedBoard={selectedBoard}
           loading={loadingAggregated}
-          filteredLogbook={filteredLogbook}
+          activityCount={activityCount}
           isOwnProfile={isOwnProfile}
         />
       </Box>

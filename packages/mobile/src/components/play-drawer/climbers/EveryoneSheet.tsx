@@ -1,9 +1,8 @@
-// Everybody who logged this climb, opened from the Climbers card's "See all 216
+// Relevant logs on this climb, opened from the Climbers card's "See all 216
 // climbers" row. The card holds a handful (it lives in the play drawer's plain
 // ScrollView); this sheet holds the rest in a virtualised list.
 //
-// It opens on everybody, every time: the chips narrow the list, and all of them
-// start off.
+// Each opening starts with all qualifying logs and no filters selected.
 //
 // Driven by a controlled `visible` prop and mounted INSIDE PlayDrawer, so the
 // ModalSheet coordinator presents it above the `/play` modal. A log's thread
@@ -48,7 +47,11 @@ type EveryoneSheetProps = {
   leaveClimb: (push: () => void) => void;
 };
 
-export function EveryoneSheet({
+export function EveryoneSheet(props: EveryoneSheetProps) {
+  return props.isAuthenticated ? <SignedInClimbersSheet {...props} /> : null;
+}
+
+function SignedInClimbersSheet({
   visible,
   climb,
   boardName,
@@ -150,10 +153,8 @@ export function EveryoneSheet({
     [openThread, openProfile],
   );
   const renderSocial = useCallback(
-    (entry: ClimberEntry) => (
-      <ClimberLogSocial log={entry.log} onOpenThread={openThread} onSignIn={isAuthenticated ? undefined : signIn} />
-    ),
-    [openThread, isAuthenticated, signIn],
+    (entry: ClimberEntry) => <ClimberLogSocial log={entry.log} onOpenThread={openThread} />,
+    [openThread],
   );
   const { followsKnown } = logs;
   const renderFollow = useCallback(

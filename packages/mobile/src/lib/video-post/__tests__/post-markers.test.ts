@@ -175,6 +175,19 @@ describe('what is written down while a send is made ready', () => {
 });
 
 describe('after the app was closed', () => {
+  it('keeps older drafts visible without automatically approving a public upload', () => {
+    const approved = savedSend(send());
+    const older = { ...approved, confirmPublicBeta: undefined };
+    start().add([job(older).all, job({ ...older, waitForWifi: true }).all, job(approved).all]);
+    const jobs = start();
+    expect(shown(jobs)).toEqual([
+      ['failed', false],
+      ['failed', false],
+      ['preparing', false],
+    ]);
+    expect(jobs.leftovers().map(({ send }) => send.confirmPublicBeta)).toEqual([true]);
+  });
+
   it('leaves Wi-Fi jobs visible but unable to upload in an older app', () => {
     const ordinary = savedSend(send());
     start().add([job(ordinary).all, job({ ...ordinary, waitForWifi: true }).all]);

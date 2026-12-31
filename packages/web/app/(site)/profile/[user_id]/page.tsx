@@ -7,7 +7,6 @@ import ProfilePageContent from '@/app/profile/[user_id]/profile-page-content';
 import ProfileJsonLd from '@/app/profile/[user_id]/profile-json-ld';
 import { getProfileData } from '@/app/profile/[user_id]/server-profile-data';
 import { fetchProfileStatsData } from '@/app/profile/[user_id]/server-profile-stats';
-import { getUserBetaLinks } from '@/app/lib/server-user-beta-links';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { createNoIndexMetadata, createPageMetadata } from '@/app/lib/seo/metadata';
 import { getProfileOgSummary, type ProfileOgSummary } from '@/app/lib/seo/dynamic-og-data';
@@ -131,9 +130,8 @@ export default async function ProfilePage({ params }: PageProps) {
   }
 
   const canViewActivity = initialProfile.canViewActivity !== false;
-  const [statsData, initialUserBeta, locale] = await Promise.all([
+  const [statsData, locale] = await Promise.all([
     canViewActivity ? fetchProfileStatsData(user_id) : undefined,
-    canViewActivity ? getUserBetaLinks(user_id) : undefined,
     getLocale(),
   ]);
 
@@ -153,10 +151,7 @@ export default async function ProfilePage({ params }: PageProps) {
         initialProfile={initialProfile}
         initialProfileStats={statsData?.initialProfileStats}
         initialPercentile={statsData?.initialPercentile}
-        initialAllBoardsTicks={statsData?.initialAllBoardsTicks}
-        initialLogbook={statsData?.initialLogbook}
         initialIsOwnProfile={viewerUserId === user_id}
-        initialUserBeta={initialUserBeta}
       />
     </I18nProvider>
   );

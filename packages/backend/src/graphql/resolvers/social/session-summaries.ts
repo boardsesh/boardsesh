@@ -1,6 +1,6 @@
 import { and, count, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { GraphQLResolveInfo } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import * as dbSchema from '@boardsesh/db/schema';
 import { getGradeLabel, sessionCoMemberCondition } from '@boardsesh/db/queries';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
@@ -8,14 +8,11 @@ import type { ConnectionContext, LogbookSession } from '@boardsesh/shared-schema
 import { db } from '../../../db/client';
 import { boardIdentityVisibleCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 import { AscentFeedInputSchema } from '../../../validation/schemas';
-import {
-  commentPrivacyCondition,
-  listedSessionCondition,
-  sessionTickVisibleCondition,
-} from '../shared/activity-privacy';
+import { commentPrivacyCondition, listedSessionCondition, tickPrivacyCondition } from '../shared/activity-privacy';
 import { isFieldSelected, selectedFieldNames, selectedFieldNamesAt } from '../shared/selected-fields';
 import { sprayTickVisibleSql } from '../shared/spray-tick-visibility';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
+import { hasOlderActivity } from '../ticks/guest-preview';
 import { buildAscentClimbConditions, buildAscentTickConditions, tickQueries } from '../ticks/queries';
 
 /*
@@ -345,7 +342,7 @@ function aggregateClimberTicks(sessionIds: string[], climberUserId: string, view
 /**
  * 4. Climbers in each session with a tick the viewer may see there: the
  *    candidate set the session card's participant list starts from
- *    (`sessionTickVisibleCondition` plus the spray wall rule). A count only;
+ *    (`tickPrivacyCondition` plus the spray wall rule). A count only;
  *    no crew tick reaches any total.
  */
 function countVisibleParticipants(sessionIds: string[], viewerUserId: string | null) {
@@ -356,7 +353,7 @@ function countVisibleParticipants(sessionIds: string[], viewerUserId: string | n
     .where(
       and(
         inArray(participantTick.sessionId, sessionIds),
-        sessionTickVisibleCondition(viewerUserId, participantTick),
+        tickPrivacyCondition(viewerUserId, participantTick),
         sprayTickVisibleSql('t', viewerUserId),
       ),
     )
@@ -388,8 +385,15 @@ export const logbookSessionFeedQueries = {
     ctx?: ConnectionContext,
     info?: GraphQLResolveInfo,
   ) => {
-    const page = await tickQueries.userAscentsFeed(parent, args, ctx);
-    if (!wantsSessions(info, ['items'])) {
+    const result = await tickQueries.userAscentsFeed(parent, args, ctx);
+    const viewer = sessionViewerId(ctx);
+    const requiresSignIn =
+      !viewer &&
+      !result.hasMore &&
+      isFieldSelected(selectedFieldNames(info), 'requiresSignIn') &&
+      (await hasOlderActivity(args.userId));
+    const page = { ...result, requiresSignIn };
+    if (!viewer || !wantsSessions(info, ['items'])) {
       return { ...page, sessions: [] };
     }
     const pageSessions = await loadLogbookPageSessions({
@@ -410,8 +414,19 @@ export const logbookSessionFeedQueries = {
     ctx?: ConnectionContext,
     info?: GraphQLResolveInfo,
   ) => {
-    const page = await tickQueries.userGroupedAscentsFeed(parent, args, ctx);
-    if (!wantsSessions(info, ['groups', 'items'])) {
+    const result = await tickQueries.userGroupedAscentsFeed(parent, args, ctx);
+    if (result.nextGroupPage && !isFieldSelected(selectedFieldNames(info), 'nextGroupPage')) {
+      // A client advancing by group count would silently skip the rest of a split group.
+      throw new GraphQLError('Update to continue this logbook', { extensions: { code: 'UPDATE_REQUIRED' } });
+    }
+    const viewer = sessionViewerId(ctx);
+    const requiresSignIn =
+      !viewer &&
+      !result.hasMore &&
+      isFieldSelected(selectedFieldNames(info), 'requiresSignIn') &&
+      (await hasOlderActivity(args.userId));
+    const page = { ...result, requiresSignIn };
+    if (!viewer || !wantsSessions(info, ['groups', 'items'])) {
       return { ...page, sessions: [] };
     }
     const groups = page.groups as GroupWithItems[];

@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { revokeWebPrivacySnapshots } from '@/app/lib/privacy-client';
-import { BOARD_TYPES } from '../../utils/profile-constants';
 import { useProfileData } from '../use-profile-data';
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -38,20 +37,6 @@ const allowedSeed = {
     layoutStats: [{ layoutKey: 'kilter-1', boardType: 'kilter', layoutId: 1, distinctClimbCount: 1, gradeCounts: [] }],
   },
   initialPercentile: { percentile: 90, totalDistinctClimbs: 1, totalActiveUsers: 100 },
-  initialAllBoardsTicks: {
-    kilter: [
-      {
-        climbUuid: 'previously-visible',
-        boardType: 'kilter',
-        climbed_at: '2026-01-01T12:00:00Z',
-        difficulty: 22,
-        angle: 40,
-        tries: 1,
-        layoutId: 1,
-        status: 'send',
-      },
-    ],
-  },
 } satisfies ProfileSeed;
 const deniedSeed = { initialProfile: privateProfile };
 
@@ -64,7 +49,7 @@ beforeEach(() => {
   request.mockResolvedValue({
     userProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
     userClimbPercentile: null,
-    userTicks: [],
+    profileSummary: { charts: { activityCount: 0, layoutNames: [] } },
   });
 });
 
@@ -102,12 +87,12 @@ it('skips inaccessible activity and resumes fetching when the server grants acce
     vi.mocked(fetch).mockResolvedValueOnce(Response.json(allowedProfile));
     rerender(allowedSeed);
     expect(result.current.profile?.canViewActivity).toBe(false);
-    expect(result.current.filteredLogbook).toEqual([]);
+    expect(result.current.activityCount ?? 0).toBe(0);
     expect(request).not.toHaveBeenCalled();
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(result.current.profile?.canViewActivity).toBe(true);
-    expect(result.current.filteredLogbook).toEqual([]);
+    expect(result.current.activityCount ?? 0).toBe(0);
   } finally {
     unmount();
     client.clear();
@@ -116,9 +101,11 @@ it('skips inaccessible activity and resumes fetching when the server grants acce
 
 it.each(['remount', 'server refresh'])('masks a warm overview immediately on denial via %s', async (transition) => {
   const client = new QueryClient();
+  request.mockResolvedValueOnce({ profileSummary: { charts: { activityCount: 1, layoutNames: [] } } });
   let hook = mountProfile(client, allowedSeed);
   try {
-    expect(hook.result.current.filteredLogbook).toHaveLength(1);
+    await waitFor(() => expect(hook.result.current.activityCount).toBe(1));
+    request.mockClear();
     expect(hook.result.current.percentile?.percentile).toBe(90);
     if (transition === 'remount') {
       hook.unmount();
@@ -130,8 +117,8 @@ it.each(['remount', 'server refresh'])('masks a warm overview immediately on den
 
     for (const render of hook.renders) {
       expect(render.profile?.canViewActivity).toBe(false);
-      expect(render.allBoardsTicks).toEqual({});
-      expect(render.filteredLogbook).toEqual([]);
+      expect(render.overviewBars).toBeNull();
+      expect(render.activityCount ?? 0).toBe(0);
       expect(render.layoutStats).toEqual([]);
       expect(render.statisticsSummary.totalAscents).toBe(0);
       expect(render.hardestSend).toBeNull();
@@ -143,8 +130,8 @@ it.each(['remount', 'server refresh'])('masks a warm overview immediately on den
     }
 
     act(() => hook.result.current.setProfile(allowedProfile));
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2));
-    expect(hook.result.current.filteredLogbook).toEqual([]);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(hook.result.current.activityCount ?? 0).toBe(0);
   } finally {
     hook.unmount();
     client.clear();
@@ -172,7 +159,7 @@ it.each(['original', 'cloned'])('keeps revoked activity hidden when remounting t
   try {
     await act(() => revokeWebPrivacySnapshots(client));
     await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(false));
-    expect(hook.result.current.filteredLogbook).toEqual([]);
+    expect(hook.result.current.activityCount ?? 0).toBe(0);
     expect(hook.result.current.layoutStats).toEqual([]);
     expect(hook.result.current.percentile).toBeNull();
     hook.unmount();
@@ -183,7 +170,7 @@ it.each(['original', 'cloned'])('keeps revoked activity hidden when remounting t
     await waitFor(() => expect(client.isFetching()).toBe(0));
     for (const render of hook.renders) {
       expect(render.profile?.canViewActivity).toBe(false);
-      expect(render.filteredLogbook).toEqual([]);
+      expect(render.activityCount ?? 0).toBe(0);
       expect(render.layoutStats).toEqual([]);
       expect(render.percentile).toBeNull();
     }
@@ -195,15 +182,17 @@ it.each(['original', 'cloned'])('keeps revoked activity hidden when remounting t
   }
 });
 
-it('keeps refreshing individually public ticks on the separate statistics page', async () => {
+it('keeps refreshing aggregate charts on the separate statistics page', async () => {
   const client = new QueryClient();
   client.setQueryData(['userProfile', 'climber'], privateProfile);
+  request.mockResolvedValueOnce({ profileSummary: { charts: { activityCount: 1, layoutNames: [] } } });
   const hook = mountProfile(client, { ...allowedSeed, initialProfile: undefined, initialPercentile: null });
   try {
-    expect(hook.result.current.filteredLogbook).toHaveLength(1);
+    await waitFor(() => expect(hook.result.current.activityCount).toBe(1));
+    request.mockClear();
     await act(() => client.invalidateQueries({ queryKey: ['userTicks', 'climber'] }));
-    expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length);
-    await waitFor(() => expect(hook.result.current.filteredLogbook).toEqual([]));
+    expect(request).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(hook.result.current.activityCount).toBe(0));
   } finally {
     hook.unmount();
     client.clear();
@@ -220,18 +209,18 @@ it.each(['warm grant', 'stale denial'])('checks a replayed denial against a %s a
       updatedAt: Date.now() - (prior === 'warm grant' ? 0 : 60_000),
     },
   );
-  client.setQueryData(['userTicks', 'climber'], allowedSeed.initialAllBoardsTicks);
+  client.setQueryData(['userTicks', 'climber'], { activityCount: 1, layoutNames: [] });
   vi.mocked(fetch).mockReturnValueOnce(check.promise);
   const hook = mountProfile(client, deniedSeed);
   try {
     expect(hook.result.current.profile?.canViewActivity).toBe(false);
-    expect(hook.result.current.filteredLogbook).toEqual([]);
+    expect(hook.result.current.activityCount ?? 0).toBe(0);
     expect(request).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledOnce();
     check.resolve(Response.json(allowedProfile));
     await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(true));
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2));
-    expect(hook.result.current.filteredLogbook).toEqual([]);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(hook.result.current.activityCount ?? 0).toBe(0);
   } finally {
     hook.unmount();
     client.clear();
@@ -249,11 +238,11 @@ it('does not repopulate revoked statistics from an old history entry', async () 
     hook = mountProfile(client, { ...allowedSeed, initialProfile: undefined });
     await waitFor(() => expect(client.isFetching()).toBe(0));
     for (const render of hook.renders) {
-      expect(render.filteredLogbook).toEqual([]);
+      expect(render.activityCount ?? 0).toBe(0);
       expect(render.percentile).toBeNull();
       expect(render.layoutStats).toEqual([]);
     }
-    expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2);
+    expect(request).toHaveBeenCalledTimes(3);
   } finally {
     hook.unmount();
     client.clear();
@@ -280,7 +269,7 @@ it('never restores follower-only activity from an old public profile after unfol
     expect(hook.result.current.profile?.isFollowedByMe).toBe(false);
     for (const render of hook.renders) {
       expect(render.profile?.isFollowedByMe).not.toBe(true);
-      expect(render.filteredLogbook).toEqual([]);
+      expect(render.activityCount ?? 0).toBe(0);
       expect(render.canSeedActivity).toBe(false);
     }
   } finally {
@@ -296,14 +285,14 @@ it.each([allowedSeed, deniedSeed])(
     client.setQueryData(['userProfile', 'climber'], structuredClone(allowedProfile), {
       updatedAt: Date.now() - 60_000,
     });
-    client.setQueryData(['userTicks', 'climber'], allowedSeed.initialAllBoardsTicks);
+    client.setQueryData(['userTicks', 'climber'], { activityCount: 1, layoutNames: [] });
     const hook = mountProfile(client, seed);
     try {
       await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(false));
       await waitFor(() => expect(client.isFetching()).toBe(0));
       expect(fetch).toHaveBeenCalledOnce();
       expect(request).not.toHaveBeenCalled();
-      expect(hook.renders.every((render) => render.filteredLogbook.length === 0)).toBe(true);
+      expect(hook.renders.every((render) => render.activityCount == null || render.activityCount === 0)).toBe(true);
     } finally {
       hook.unmount();
       client.clear();
@@ -323,7 +312,7 @@ it('ignores a replayed overview even when only its beta snapshot was cleared', a
   try {
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(hook.renders.every((render) => !render.canSeedActivity)).toBe(true);
-    expect(hook.renders.every((render) => render.filteredLogbook.length === 0)).toBe(true);
+    expect(hook.renders.every((render) => render.activityCount == null || render.activityCount === 0)).toBe(true);
   } finally {
     hook.unmount();
     client.clear();

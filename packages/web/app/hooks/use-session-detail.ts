@@ -1,7 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { useWsAuthToken } from './use-ws-auth-token';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSessionUserId, useWsAuthToken } from './use-ws-auth-token';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import { GET_SESSION_DETAIL, type GetSessionDetailQueryResponse } from '@boardsesh/graphql/operations/activity-feed';
 import type { SessionDetail } from '@boardsesh/shared-schema';
@@ -15,8 +15,11 @@ type UseSessionDetailOptions = {
 };
 
 export function useSessionDetail({ sessionId, initialData, enabled = true }: UseSessionDetailOptions) {
-  const { token, isAuthenticated } = useWsAuthToken();
-  const queryKey = SESSION_DETAIL_QUERY_KEY(sessionId ?? '');
+  const { token, isAuthenticated, isLoading: authLoading } = useWsAuthToken();
+  const viewer = useSessionUserId();
+  const queryClient = useQueryClient();
+  const tokenMissing = !!viewer && !(isAuthenticated && token);
+  const queryKey = [...SESSION_DETAIL_QUERY_KEY(sessionId ?? ''), viewer];
 
   const query = useQuery<SessionDetail | null>({
     queryKey,
@@ -27,7 +30,7 @@ export function useSessionDetail({ sessionId, initialData, enabled = true }: Use
       });
       return data.sessionDetail;
     },
-    enabled: enabled && !!sessionId && isAuthenticated && !!token,
+    enabled: enabled && !!sessionId && !authLoading && !tokenMissing && (!!viewer || !initialData),
     staleTime: 30_000,
     // Live updates arrive via SessionStatsUpdated cache patches, so a
     // window-focus refetch would only race the WS feed and reintroduce flicker.
@@ -35,7 +38,7 @@ export function useSessionDetail({ sessionId, initialData, enabled = true }: Use
     // The server-rendered copy is the signed-out projection, so it is stale
     // from the start: a signed-in viewer refetches as soon as their token is in,
     // and a fellow member of the session then sees everyone in it by name. The
-    // query stays disabled for a signed-out viewer, who keeps the copy.
+    // guest stays on any provided public copy or loads it directly.
     ...(initialData
       ? {
           initialData,
@@ -44,9 +47,18 @@ export function useSessionDetail({ sessionId, initialData, enabled = true }: Use
       : {}),
   });
 
+  if (enabled && tokenMissing) {
+    return {
+      session: initialData ?? null,
+      isLoading: authLoading,
+      retry: () => queryClient.invalidateQueries({ queryKey: ['wsAuthToken'] }),
+      isError: !authLoading,
+    };
+  }
   return {
     session: enabled ? (query.data ?? null) : (initialData ?? null),
-    isLoading: query.isLoading,
+    isLoading: query.isLoading || (authLoading && !initialData),
+    retry: query.refetch,
     isError: query.isError,
   };
 }

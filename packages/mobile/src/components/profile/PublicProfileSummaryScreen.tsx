@@ -12,6 +12,7 @@ import { spacing } from '../../theme/tokens';
 import { HIDDEN_HEADER_TITLE_STYLE } from '../chrome/hidden-header-title';
 import { EmptyState } from '../EmptyState';
 import { ReadableColumn } from '../ReadableColumn';
+import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
 import { PublicProfileHeaderBlock } from '../you/PublicProfileHeaderBlock';
 import { useProfileHeaderActions } from './ProfileHeaderActions';
 import { ProfileScreen } from './ProfileScreen';
@@ -33,7 +34,7 @@ export function PublicProfileSummaryScreen({ userId }: { userId: string | undefi
   const headerSheet = usePublicProfileHeader(userId, viewerId);
 
   const renderPrivate = useCallback(
-    (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} />,
+    (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} showPublicVideos />,
     [viewerId],
   );
   const skeleton = <ProfileSummarySkeleton topInset={0} nativeRootHeader={nativeRootHeader} />;
@@ -103,10 +104,17 @@ type PrivateProfileProps = {
    */
   topInset?: number;
   nativeRootHeader?: boolean;
+  showPublicVideos?: boolean;
 };
 
 /** Their name and Request to follow, over the lock: a private profile can still be asked for. */
-export function PrivateProfile({ profile, viewerId, topInset = 0, nativeRootHeader = false }: PrivateProfileProps) {
+export function PrivateProfile({
+  profile,
+  viewerId,
+  topInset = 0,
+  nativeRootHeader = false,
+  showPublicVideos = false,
+}: PrivateProfileProps) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   return (
@@ -118,6 +126,9 @@ export function PrivateProfile({ profile, viewerId, topInset = 0, nativeRootHead
     >
       <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={viewerId} />
       <EmptyState size="section" icon="lock" title={t('privacy.privateAccount')} body={t('privacy.privateProfile')} />
+      {showPublicVideos && profile.isPrivate && (
+        <ProfileBetaShelf key={JSON.stringify([profile.id, viewerId])} userId={profile.id} restrictedProfile />
+      )}
     </ScrollView>
   );
 }

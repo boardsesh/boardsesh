@@ -148,6 +148,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
           </>
         }
         paddingBottom={paddingBottom}
+        requiresSignIn={logbookFeed.requiresSignIn}
         handleRetry={logbookFeed.handleRetry}
         handleRefresh={logbookFeed.handleRefresh}
         handleEndReached={logbookFeed.handleEndReached}
@@ -177,6 +178,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
       isFiltered={isFiltered}
       listRows={logbookFeed.listRows}
       renderItem={renderItem}
+      requiresSignIn={logbookFeed.requiresSignIn}
       handleRetry={logbookFeed.handleRetry}
       handleRefresh={logbookFeed.handleRefresh}
       handleEndReached={logbookFeed.handleEndReached}

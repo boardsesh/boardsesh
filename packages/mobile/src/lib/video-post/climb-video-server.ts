@@ -80,6 +80,7 @@ export const climbVideoServer: PostEngineIO['server'] = {
         isMirror: climb.isMirror,
         bytes,
         ...toPostInput(edit, clipMs),
+        ...(post.confirmPublicBeta && { confirmPublicBeta: true }),
         ...whereItWas(post),
         // Null leaves it to the server which log, and still makes one that knows of none say so.
         ...(logUuid !== null || isBoundToLog ? { tickUuid: logUuid } : null),
@@ -124,6 +125,7 @@ export function explainTrouble(error: unknown): Trouble {
     return { kind: 'refused', reason: 'internal' };
   }
   const isRefused =
+    hasGraphqlErrorCode(error, 'PUBLIC_BETA_CONFIRMATION_REQUIRED') ||
     hasGraphqlErrorCode(error, 'CLIMB_VIDEO_UNAVAILABLE') ||
     isGraphqlValidationFailedError(error) ||
     isPermanentRejection(error);

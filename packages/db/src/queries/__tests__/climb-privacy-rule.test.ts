@@ -25,7 +25,7 @@ void describe('climbDraftVisibilityCondition', () => {
     const rendered = dialect.sqlToQuery(climbDraftVisibilityCondition(climb, 'viewer-1'));
     assert.equal(
       rendered.sql,
-      '("board_climbs"."is_draft" IS NOT TRUE OR COALESCE("board_climbs"."user_id" = $1, false))',
+      '("board_climbs"."is_draft" IS NOT TRUE OR false OR COALESCE("board_climbs"."user_id" = $1, false))',
     );
     assert.deepEqual(rendered.params, ['viewer-1']);
   });
@@ -47,17 +47,18 @@ void describe('climbDraftVisibilityCondition', () => {
 void describe('climbReferenceReadableCondition', () => {
   const dialect = new PgDialect();
 
-  void it('applies the draft rule, and nothing else, to a row keyed by a climb reference', () => {
-    const rendered = dialect.sqlToQuery(
+  void it('allows spray drafts and the viewer’s own catalogue drafts on a readable reference', () => {
+    const { sql: rendered, params } = dialect.sqlToQuery(
       climbReferenceReadableCondition(
         { boardType: boardClimbStats.boardType, climbUuid: boardClimbStats.climbUuid },
         'viewer-1',
       ),
-    ).sql;
+    );
+    assert.equal(params.at(-1), 'viewer-1');
     assert.match(rendered, /^EXISTS \(SELECT 1 FROM board_climbs privacy_reference_climb/);
     assert.match(
       rendered,
-      /privacy_reference_climb\.is_draft IS NOT TRUE OR COALESCE\(privacy_reference_climb\.user_id = \$1, false\)/,
+      /privacy_reference_climb\.is_draft IS NOT TRUE OR COALESCE\(privacy_reference_climb\.board_type = 'spray', false\) OR COALESCE\(privacy_reference_climb\.user_id = \$\d+, false\)/,
     );
     assert.doesNotMatch(rendered, /content_privacy|user_profiles|user_follows/);
   });
@@ -83,7 +84,7 @@ void describe('ownedOrPublicClimbCondition', () => {
     const rendered = dialect.sqlToQuery(ownedOrPublicClimbCondition(climb, 'viewer-1'));
     assert.equal(
       rendered.sql,
-      '(("board_climbs"."is_draft" IS NOT TRUE AND "board_climbs"."is_listed" IS TRUE) OR COALESCE("board_climbs"."user_id" = $1, false))',
+      '(("board_climbs"."is_draft" IS NOT TRUE AND "board_climbs"."is_listed" IS TRUE) OR false OR COALESCE("board_climbs"."user_id" = $1, false))',
     );
     assert.deepEqual(rendered.params, ['viewer-1']);
   });
@@ -113,7 +114,10 @@ void describe('privateSafeFirstAscentName', () => {
     // The tick's visibility is a WHERE filter ahead of ORDER BY … LIMIT 1, not a
     // CASE over the single earliest row.
     const sendQuery = rendered.slice(rendered.indexOf('FROM boardsesh_ticks privacy_fa_tick'));
-    assert.ok(sendQuery.indexOf('content_privacy') < sendQuery.indexOf('ORDER BY privacy_fa_tick.climbed_at ASC'));
+    const beforePick = sendQuery.slice(0, sendQuery.indexOf('ORDER BY privacy_fa_tick.climbed_at ASC'));
+    assert.match(beforePick, /content_privacy/);
+    assert.match(beforePick, /privacy_fa_tick\.user_id = \$\d+ or EXISTS \(SELECT 1 FROM user_follows/i);
+    assert.match(beforePick, /privacy_fa_profile\.is_private IS NOT TRUE AND privacy_fa_tick\.comment ~ '\\S'/);
     assert.doesNotMatch(rendered, /THEN COALESCE\(privacy_fa_profile\.display_name, privacy_fa_user\.name\) ELSE NULL/);
     // The stored credit is still distrusted for a climb that has, or once had, a Boardsesh author.
     assert.match(rendered, /privacy_fa_owned\.user_id IS NOT NULL OR privacy_fa_owned\.is_boardsesh_authored/);

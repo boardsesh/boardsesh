@@ -7,9 +7,9 @@ export type ClimbLogsInput = {
   sendsOnly?: boolean | null;
   /** Signed-in callers only: drops their own logs and logs by people they follow. */
   excludeFollowed?: boolean | null;
-  /** One row per climber: their newest log that passes the other filters. */
+  /** One row per other climber: their newest log that passes the other filters. */
   latestPerClimber?: boolean | null;
-  /** Signed-in callers only: climbers who share sends with them, most first. No paging. */
+  /** Signed-in callers only: climbers who share at least 50 sends with them, most first. No paging. */
   likeMe?: boolean | null;
   limit?: number | null;
   cursor?: string | null;

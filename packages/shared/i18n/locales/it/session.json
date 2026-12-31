@@ -386,6 +386,7 @@
       }
     },
     "climberLogs": {
+      "signIn": "Accedi per vedere i climber",
       "title": "Climber",
       "climberCount_one": "{{formattedCount}} climber",
       "climberCount_other": "{{formattedCount}} climber",
@@ -401,7 +402,7 @@
       "likeCount_other": "{{count}} mi piace",
       "quiet": "Nessuno ha ancora detto com'è da scalare.",
       "likeYouHeading": "Scalano come te",
-      "likeYouEmpty": "Qui nessuno ha ancora chiuso gli stessi blocchi che hai chiuso tu.",
+      "likeYouEmpty": "Qui nessuno ha ancora 50 blocchi chiusi in comune con te.",
       "notesHeading": "Note",
       "seeAll": "Vedi tutti i climber",
       "seeAllCount_one": "Vedi {{formattedCount}} climber",
@@ -417,10 +418,10 @@
       "openLogA11y": "{{name}}, {{result}}. Apre la salita e i commenti.",
       "unknownClimber": "Climber",
       "everyone": {
-        "title": "Tutti gli altri",
+        "title": "Climber",
         "sortHint": "Prima le più recenti",
         "sharedHint": "Prima chi ha più blocchi chiusi in comune",
-        "empty": "Nessun altro l'ha ancora registrato.",
+        "empty": "Non ci sono ancora salite da mostrare qui.",
         "loadMore": "Mostra altre salite",
         "loadMoreError": "Impossibile caricare altre salite."
       },
@@ -488,6 +489,7 @@
       "cardLabelWithUser": "Video della beta di @{{username}}",
       "cardLabel": "Video della beta",
       "openError": "Impossibile aprire questo link",
+      "publicNotice": "Il link sarà pubblico anche con un account privato. La visibilità della registrazione resta invariata.",
       "urlInvalid": "Deve essere un link Instagram o TikTok",
       "shareTargetTitle": "Allega la tua beta",
       "shareTargetPrompt": "Tocca il blocco che hai chiuso",

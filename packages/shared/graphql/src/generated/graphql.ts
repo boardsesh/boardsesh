@@ -763,6 +763,7 @@ export type AscentFeedInput = {
   flashOnly?: InputMaybe<Scalars['Boolean']['input']>;
   /** Optional start of the date range, inclusive. Either a calendar day (YYYY-MM-DD, from that UTC day's midnight) or an ISO 8601 instant with Z or an offset (from exactly that instant). */
   fromDate?: InputMaybe<Scalars['String']['input']>;
+  groupItemOffset?: InputMaybe<Scalars['Int']['input']>;
   /** Optional layout filters within the selected board type */
   layoutIds?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Maximum number of items to return */
@@ -894,6 +895,7 @@ export type AscentFeedResult = {
   hasMore: Scalars['Boolean']['output'];
   /** List of ascent feed items */
   items: Array<AscentFeedItem>;
+  requiresSignIn: Scalars['Boolean']['output'];
   /** Summaries of the sessions this page's items carry, newest last tick first. */
   sessions: Array<LogbookSession>;
   /** Total count for pagination */
@@ -908,6 +910,8 @@ export type AttachBetaLinkInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /**
    * The caller says this is a video of their own climbing. Without a tickUuid it
    * then goes on their send of the climb, when they have exactly one that is
@@ -2189,7 +2193,7 @@ export type ClimbLaterEntry = {
   savedUuids: Array<Scalars['String']['output']>;
 };
 
-/** One climber's log on a climb, as the public per-climb list returns it. */
+/** One climber's log on a climb, as the signed-in per-climb list returns it. */
 export type ClimbLogItem = {
   __typename?: 'ClimbLogItem';
   /** Board angle */
@@ -2239,7 +2243,7 @@ export type ClimbLogItem = {
   uuid: Scalars['ID']['output'];
 };
 
-/** Input for one page of everyone's logs on a climb. */
+/** Input for one page of relevant logs on a climb. */
 export type ClimbLogsInput = {
   /** Only logs at this angle. Omit for every angle. */
   angle?: InputMaybe<Scalars['Int']['input']>;
@@ -2249,12 +2253,12 @@ export type ClimbLogsInput = {
   climbUuid: Scalars['String']['input'];
   /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
-  /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
+  /** Drop the caller's own logs and logs by people they follow. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
-  /** One row per climber: their newest log that passes the filters above. */
+  /** One row per other climber, their newest eligible log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
   /**
-   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * Climbers with at least 50 distinct sends in common with the caller on
    * this board, most shared sends first, one row each. One page and no cursor.
    * Empty when signed out and on spray walls.
    */
@@ -6103,6 +6107,9 @@ export type GroupedAscentFeedResult = {
   groups: Array<GroupedAscentFeedItem>;
   /** Whether more groups are available */
   hasMore: Scalars['Boolean']['output'];
+  /** Position when the 100-entry ceiling splits a grouped page. */
+  nextGroupPage?: Maybe<LogbookGroupPage>;
+  requiresSignIn: Scalars['Boolean']['output'];
   /** Summaries of the sessions this page's group items carry, newest last tick first. */
   sessions: Array<LogbookSession>;
   /** Total count */
@@ -7691,8 +7698,8 @@ export type LocationSyncEntityType = 'BOARD' | 'GYM';
 export type LogExtras = {
   __typename?: 'LogExtras';
   /**
-   * Who can read the log and watch its videos, with the climber's default when the log has
-   * no audience of its own. Null for everybody but its own climber.
+   * Who can read the log, with the climber's default when it has no audience of its own.
+   * This does not restrict public beta. Null for everybody but its own climber.
    */
   audience?: Maybe<PrivacyAudience>;
   /** Comments and replies on the log and its videos that this viewer can read. */
@@ -7745,6 +7752,12 @@ export type LogbookArrivalGradeCount = {
   count: Scalars['Int']['output'];
   /** Difficulty id on the brand's scale. The app maps it to a grade name. */
   difficulty: Scalars['Int']['output'];
+};
+
+export type LogbookGroupPage = {
+  __typename?: 'LogbookGroupPage';
+  groupItemOffset: Scalars['Int']['output'];
+  offset: Scalars['Int']['output'];
 };
 
 /** Why a climber is offered a logbook import. The first rule that matches wins, in this order. */
@@ -7868,6 +7881,23 @@ export type LogbookSession = {
   viewerCanShareArtwork: Scalars['Boolean']['output'];
   /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
   wallLabels: Array<Scalars['String']['output']>;
+};
+
+/** Public projection of a log entry. Never carries account sync or provider metadata. */
+export type LogbookTick = {
+  __typename?: 'LogbookTick';
+  angle: Scalars['Int']['output'];
+  attemptCount: Scalars['Int']['output'];
+  boardDisplayName?: Maybe<Scalars['String']['output']>;
+  boardType: Scalars['String']['output'];
+  climbUuid: Scalars['String']['output'];
+  climbedAt: Scalars['String']['output'];
+  comment: Scalars['String']['output'];
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  quality?: Maybe<Scalars['Int']['output']>;
+  status: TickStatus;
+  uuid: Scalars['ID']['output'];
 };
 
 /** A setter of climbs the user has logged. */
@@ -11934,6 +11964,8 @@ export type PostClimbVideoInput = {
   /** Size of the file the phone will send. */
   bytes: Scalars['Int']['input'];
   climbUuid: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /** The picture for the cover. Null lets the server choose. */
   coverAtMs?: InputMaybe<Scalars['Int']['input']>;
   /** Made by the phone: a lower-case UUID. The same id with the same input is the same video. */
@@ -12189,6 +12221,128 @@ export type ProfileBoardCount = {
   ticks: Scalars['Int']['output'];
 };
 
+export type ProfileChartBar = {
+  __typename?: 'ProfileChartBar';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  segments: Array<ProfileChartSegment>;
+};
+
+export type ProfileChartComparison = {
+  __typename?: 'ProfileChartComparison';
+  current: ProfileChartPeriod;
+  mode: ProfileChartComparisonMode;
+  previous: ProfileChartPeriod;
+  sendsDelta: Scalars['Int']['output'];
+  sendsPercentChange?: Maybe<Scalars['Float']['output']>;
+};
+
+export type ProfileChartComparisonMode = 'trailing' | 'yearOverYear';
+
+export type ProfileChartDay = {
+  __typename?: 'ProfileChartDay';
+  count: Scalars['Int']['output'];
+  date: Scalars['String']['output'];
+};
+
+export type ProfileChartGrade = {
+  __typename?: 'ProfileChartGrade';
+  difficulty: Scalars['Int']['output'];
+  label: Scalars['String']['output'];
+};
+
+export type ProfileChartHeatmap = {
+  __typename?: 'ProfileChartHeatmap';
+  days: Array<ProfileChartDay>;
+  endDate: Scalars['String']['output'];
+  maxCount: Scalars['Int']['output'];
+  startDate: Scalars['String']['output'];
+  weeks: Scalars['Int']['output'];
+};
+
+export type ProfileChartInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  comparisonMode: ProfileChartComparisonMode;
+  fromDate?: InputMaybe<Scalars['String']['input']>;
+  /** v-grade, font or both */
+  gradeFormat: Scalars['String']['input'];
+  /** all, lastYear, lastMonth, lastWeek, today or custom */
+  timeframe: Scalars['String']['input'];
+  toDate?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ProfileChartKey = {
+  __typename?: 'ProfileChartKey';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+};
+
+export type ProfileChartPeriod = {
+  __typename?: 'ProfileChartPeriod';
+  endDate: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+  startDate: Scalars['String']['output'];
+};
+
+export type ProfileChartPoints = {
+  __typename?: 'ProfileChartPoints';
+  series: Array<ProfileChartSeries>;
+  totalPoints: Scalars['Int']['output'];
+  weekLabels: Array<Scalars['String']['output']>;
+};
+
+export type ProfileChartSegment = {
+  __typename?: 'ProfileChartSegment';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  value: Scalars['Int']['output'];
+};
+
+export type ProfileChartSendBar = {
+  __typename?: 'ProfileChartSendBar';
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  values: Array<ProfileChartSendValue>;
+};
+
+export type ProfileChartSendType = 'flash' | 'redpoint';
+
+export type ProfileChartSendValue = {
+  __typename?: 'ProfileChartSendValue';
+  key: ProfileChartSendType;
+  label: Scalars['String']['output'];
+  value: Scalars['Int']['output'];
+};
+
+export type ProfileChartSeries = {
+  __typename?: 'ProfileChartSeries';
+  data: Array<Scalars['Int']['output']>;
+  displayName: Scalars['String']['output'];
+  layoutKey: Scalars['String']['output'];
+};
+
+export type ProfileChartStack = {
+  __typename?: 'ProfileChartStack';
+  bars: Array<ProfileChartBar>;
+  legend: Array<ProfileChartKey>;
+};
+
+/** Aggregates for the Progress and Statistics charts. No log entries or climb identifiers. */
+export type ProfileCharts = {
+  __typename?: 'ProfileCharts';
+  activityCount: Scalars['Int']['output'];
+  activityHeatmap?: Maybe<ProfileChartHeatmap>;
+  aggregatedFlashRedpointBars?: Maybe<Array<ProfileChartSendBar>>;
+  aggregatedStackedBars?: Maybe<ProfileChartStack>;
+  hardestFlash?: Maybe<ProfileChartGrade>;
+  hardestSend?: Maybe<ProfileChartGrade>;
+  layoutNames: Array<ProfileChartKey>;
+  overviewBars?: Maybe<Array<ProfileChartBar>>;
+  periodComparison?: Maybe<ProfileChartComparison>;
+  vPointsTimeline?: Maybe<ProfileChartPoints>;
+  weeklyBars?: Maybe<Array<ProfileChartBar>>;
+};
+
 /** How many weeks of the weekly series had any tick, attempts included. */
 export type ProfileConsistency = {
   __typename?: 'ProfileConsistency';
@@ -12337,6 +12491,8 @@ export type ProfileSummary = {
   angles: Array<ProfileAngleCount>;
   /** Every board and layout in the resolved period, whichever is chosen. */
   boards: Array<ProfileBoardCount>;
+  /** Available when input.charts is supplied. Chart dates follow its timeframe independently of the recap period. */
+  charts?: Maybe<ProfileCharts>;
   consistency: ProfileConsistency;
   /** The month the calendar and the recap describe (YYYY-MM). */
   focusMonth?: Maybe<Scalars['String']['output']>;
@@ -12365,6 +12521,8 @@ export type ProfileSummary = {
 export type ProfileSummaryInput = {
   /** One board type. Missing means every board. */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Optional Progress chart controls, using the summary board, layout and time zone. */
+  charts?: InputMaybe<ProfileChartInput>;
   /** One layout of boardType. Ignored without boardType. */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** YYYY-MM, read when period is month. Missing means the viewer's current local month. */
@@ -13076,9 +13234,9 @@ export type Query = {
    */
   climbLaterClearPreview: ClimbLaterClearPreview;
   /**
-   * Everyone's logs on a specific climb, one page at a time. Public. Newest
-   * first. A spray climb the caller cannot see answers like a climb nobody
-   * logged.
+   * Signed-in readers see relevant logs on a climb, newest first. Guests
+   * get an empty page without a count. A private wall the caller cannot
+   * access answers like a climb nobody logged.
    */
   climbLogs: ClimbLogsResult;
   /** Whether the signed-in climber should use synced opinions, even when the current page is empty. */
@@ -14095,8 +14253,12 @@ export type Query = {
    * board type (avoids one userTicks request per board on cold load).
    */
   userTickCountsByBoard: Array<BoardTickCount>;
-  /** Get public ticks for any user by their ID. */
+  /**
+   * Legacy chart read. Use profileSummary for charts or userTicksPage for history.
+   * @deprecated Use userTicksPage or profileSummary
+   */
   userTicks: Array<Tick>;
+  userTicksPage: UserTicksPage;
   /** A climber's videos in the same order. 50 at a time, at most 100. */
   userVideos: Array<ClimbVideo>;
   /**
@@ -15519,6 +15681,14 @@ export type QueryUserTicksArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryUserTicksPageArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryUserVideosArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
@@ -16346,6 +16516,8 @@ export type SaveTickInput = {
   climbedAt: Scalars['String']['input'];
   /** Comment about the climb */
   comment: Scalars['String']['input'];
+  /** The author was told the published video is public even on a private account. Does not change the log. */
+  confirmPublicBeta?: InputMaybe<Scalars['Boolean']['input']>;
   /** Difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
   /** True to set or explicitly clear the grade vote, false to keep it. */
@@ -16624,6 +16796,10 @@ export type SessionDetail = {
   notes?: Maybe<Scalars['String']['output']>;
   ownerUserId?: Maybe<Scalars['ID']['output']>;
   participants: Array<SessionFeedParticipant>;
+  /** The hardest successful grade and hardest overall grade, omitting duplicates. */
+  previewGrades: Array<SessionPreviewGrade>;
+  /** Display names from the visible roster, with a blank space reserved for each unnamed climber. */
+  previewNames: Array<Maybe<Scalars['String']['output']>>;
   sessionId: Scalars['ID']['output'];
   sessionName?: Maybe<Scalars['String']['output']>;
   sessionType: Scalars['String']['output'];
@@ -16961,6 +17137,16 @@ export type SessionParticipant = {
   sends: Scalars['Int']['output'];
   /** User ID */
   userId?: Maybe<Scalars['String']['output']>;
+};
+
+/** Grade-only session highlights for the share card, with no log identifiers. */
+export type SessionPreviewGrade = {
+  __typename?: 'SessionPreviewGrade';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  difficulty: Scalars['Int']['output'];
+  difficultyName?: Maybe<Scalars['String']['output']>;
+  status: Scalars['String']['output'];
 };
 
 /**
@@ -19976,6 +20162,13 @@ export type UserSearchResult = {
   recentAscentCount: Scalars['Int']['output'];
   /** The matching user profile */
   user: PublicUserProfile;
+};
+
+export type UserTicksPage = {
+  __typename?: 'UserTicksPage';
+  items: Array<LogbookTick>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  requiresSignIn: Scalars['Boolean']['output'];
 };
 
 export type VerifyPartnerDeveloperEmailInput = {
@@ -23698,6 +23891,7 @@ export type GetUserAscentsFeedWithSessionsQuery = {
     __typename?: 'AscentFeedResult';
     totalCount: number;
     hasMore: boolean;
+    requiresSignIn: boolean;
     items: Array<{
       __typename?: 'AscentFeedItem';
       uuid: string;
@@ -23774,6 +23968,8 @@ export type GetUserGroupedAscentsFeedWithSessionsQuery = {
     __typename?: 'GroupedAscentFeedResult';
     totalCount: number;
     hasMore: boolean;
+    requiresSignIn: boolean;
+    nextGroupPage?: { __typename?: 'LogbookGroupPage'; offset: number; groupItemOffset: number } | null;
     groups: Array<{
       __typename?: 'GroupedAscentFeedItem';
       key: string;
@@ -25637,6 +25833,92 @@ export type CreateProfileRecapShareLinkMutation = {
   createProfileRecapShareLink: { __typename?: 'ProfileRecapShareLink'; url: string; expiresAt: string };
 };
 
+export type ProfileChartBarsFragment = {
+  __typename?: 'ProfileChartBar';
+  key: string;
+  label: string;
+  segments: Array<{ __typename?: 'ProfileChartSegment'; key: string; label: string; value: number }>;
+};
+
+export type GetProfileChartsQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  input: ProfileSummaryInput;
+}>;
+
+export type GetProfileChartsQuery = {
+  __typename?: 'Query';
+  profileSummary: {
+    __typename?: 'ProfileSummary';
+    charts?: {
+      __typename?: 'ProfileCharts';
+      activityCount: number;
+      layoutNames: Array<{ __typename?: 'ProfileChartKey'; key: string; label: string }>;
+      weeklyBars?: Array<{
+        __typename?: 'ProfileChartBar';
+        key: string;
+        label: string;
+        segments: Array<{ __typename?: 'ProfileChartSegment'; key: string; label: string; value: number }>;
+      }> | null;
+      overviewBars?: Array<{
+        __typename?: 'ProfileChartBar';
+        key: string;
+        label: string;
+        segments: Array<{ __typename?: 'ProfileChartSegment'; key: string; label: string; value: number }>;
+      }> | null;
+      aggregatedStackedBars?: {
+        __typename?: 'ProfileChartStack';
+        bars: Array<{
+          __typename?: 'ProfileChartBar';
+          key: string;
+          label: string;
+          segments: Array<{ __typename?: 'ProfileChartSegment'; key: string; label: string; value: number }>;
+        }>;
+        legend: Array<{ __typename?: 'ProfileChartKey'; key: string; label: string }>;
+      } | null;
+      aggregatedFlashRedpointBars?: Array<{
+        __typename?: 'ProfileChartSendBar';
+        key: string;
+        label: string;
+        values: Array<{
+          __typename?: 'ProfileChartSendValue';
+          key: ProfileChartSendType;
+          label: string;
+          value: number;
+        }>;
+      }> | null;
+      vPointsTimeline?: {
+        __typename?: 'ProfileChartPoints';
+        weekLabels: Array<string>;
+        totalPoints: number;
+        series: Array<{
+          __typename?: 'ProfileChartSeries';
+          layoutKey: string;
+          displayName: string;
+          data: Array<number>;
+        }>;
+      } | null;
+      activityHeatmap?: {
+        __typename?: 'ProfileChartHeatmap';
+        weeks: number;
+        startDate: string;
+        endDate: string;
+        maxCount: number;
+        days: Array<{ __typename?: 'ProfileChartDay'; date: string; count: number }>;
+      } | null;
+      hardestSend?: { __typename?: 'ProfileChartGrade'; label: string; difficulty: number } | null;
+      hardestFlash?: { __typename?: 'ProfileChartGrade'; label: string; difficulty: number } | null;
+      periodComparison?: {
+        __typename?: 'ProfileChartComparison';
+        mode: ProfileChartComparisonMode;
+        sendsDelta: number;
+        sendsPercentChange?: number | null;
+        current: { __typename?: 'ProfileChartPeriod'; sends: number; startDate: string; endDate: string };
+        previous: { __typename?: 'ProfileChartPeriod'; sends: number; startDate: string; endDate: string };
+      } | null;
+    } | null;
+  };
+};
+
 export type GetClimbProposalsQueryVariables = Exact<{
   input: GetClimbProposalsInput;
 }>;
@@ -27020,6 +27302,37 @@ export type GetUserTicksQuery = {
   }>;
 };
 
+export type GetUserTicksPageQueryVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetUserTicksPageQuery = {
+  __typename?: 'Query';
+  userTicksPage: {
+    __typename?: 'UserTicksPage';
+    nextCursor?: string | null;
+    requiresSignIn: boolean;
+    items: Array<{
+      __typename?: 'LogbookTick';
+      uuid: string;
+      boardType: string;
+      climbUuid: string;
+      climbedAt: string;
+      status: TickStatus;
+      angle: number;
+      isMirror: boolean;
+      attemptCount: number;
+      quality?: number | null;
+      difficulty?: number | null;
+      comment: string;
+      boardDisplayName?: string | null;
+    }>;
+  };
+};
+
 export type GetUserTickCountsByBoardQueryVariables = Exact<{
   userId: Scalars['ID']['input'];
 }>;
@@ -27067,6 +27380,7 @@ export type GetUserAscentsFeedQuery = {
     __typename?: 'AscentFeedResult';
     totalCount: number;
     hasMore: boolean;
+    requiresSignIn: boolean;
     items: Array<{
       __typename?: 'AscentFeedItem';
       uuid: string;
@@ -27168,6 +27482,8 @@ export type GetUserGroupedAscentsFeedQuery = {
     __typename?: 'GroupedAscentFeedResult';
     totalCount: number;
     hasMore: boolean;
+    requiresSignIn: boolean;
+    nextGroupPage?: { __typename?: 'LogbookGroupPage'; offset: number; groupItemOffset: number } | null;
     groups: Array<{
       __typename?: 'GroupedAscentFeedItem';
       key: string;
@@ -28336,6 +28652,35 @@ export const ProfileTopSendFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<ProfileTopSendFieldsFragment, unknown>;
+export const ProfileChartBarsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileChartBars' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileChartBar' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'segments' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'value' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ProfileChartBarsFragment, unknown>;
 export const SprayDetectionFieldsFragmentDoc = {
   kind: 'Document',
   definitions: [
@@ -37238,6 +37583,7 @@ export const GetUserAscentsFeedWithSessionsDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },
@@ -37286,6 +37632,17 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
             selectionSet: {
               kind: 'SelectionSet',
               selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'nextGroupPage' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'offset' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'groupItemOffset' } },
+                    ],
+                  },
+                },
                 {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'groups' },
@@ -37408,6 +37765,7 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },
@@ -42239,6 +42597,276 @@ export const CreateProfileRecapShareLinkDocument = {
     },
   ],
 } as unknown as DocumentNode<CreateProfileRecapShareLinkMutation, CreateProfileRecapShareLinkMutationVariables>;
+export const GetProfileChartsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetProfileCharts' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileSummaryInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'profileSummary' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'charts' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'activityCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'layoutNames' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'weeklyBars' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileChartBars' } }],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'overviewBars' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileChartBars' } }],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'aggregatedStackedBars' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'bars' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileChartBars' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'legend' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'aggregatedFlashRedpointBars' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'values' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'value' } },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'vPointsTimeline' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'weekLabels' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'series' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'layoutKey' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'data' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'totalPoints' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'activityHeatmap' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'weeks' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'startDate' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'endDate' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'maxCount' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'days' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'date' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'hardestSend' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'hardestFlash' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'periodComparison' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'mode' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'current' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'startDate' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'endDate' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'previous' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'startDate' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'endDate' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'sendsDelta' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'sendsPercentChange' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ProfileChartBars' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ProfileChartBar' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'segments' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'key' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'label' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'value' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetProfileChartsQuery, GetProfileChartsQueryVariables>;
 export const GetClimbProposalsDocument = {
   kind: 'Document',
   definitions: [
@@ -45480,6 +46108,97 @@ export const GetUserTicksDocument = {
     },
   ],
 } as unknown as DocumentNode<GetUserTicksQuery, GetUserTicksQueryVariables>;
+export const GetUserTicksPageDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetUserTicksPage' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'userTicksPage' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardDisplayName' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetUserTicksPageQuery, GetUserTicksPageQueryVariables>;
 export const GetUserTickCountsByBoardDocument = {
   kind: 'Document',
   definitions: [
@@ -45692,6 +46411,7 @@ export const GetUserAscentsFeedDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },
@@ -45868,6 +46588,17 @@ export const GetUserGroupedAscentsFeedDocument = {
               selections: [
                 {
                   kind: 'Field',
+                  name: { kind: 'Name', value: 'nextGroupPage' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'offset' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'groupItemOffset' } },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
                   name: { kind: 'Name', value: 'groups' },
                   selectionSet: {
                     kind: 'SelectionSet',
@@ -45957,6 +46688,7 @@ export const GetUserGroupedAscentsFeedDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },

@@ -34,7 +34,7 @@ describe('a video of a climb they logged', () => {
 
   it('goes on the log they came from, at the angle and the way round of that log', async () => {
     await open(2.5, { logUuids: ['steep'] });
-    expect(row()).toBe('Sent in 4 · Dec 12 · Only your followers can watch');
+    expect(row()).toBe('Sent in 4 · Dec 12 · Only your followers see the log');
     await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true, climb: { angle: 55, isMirror: true } }]);
   });
@@ -51,7 +51,7 @@ describe('a video of a climb they logged', () => {
     await tap('Sent in 4 · 55°', 'radio');
     // The sheet also asks who can watch, so it stays until they are done.
     expect(screen.getByRole('dialog').textContent).toContain('who can see steep');
-    expect(row()).toMatch(/ · 55° · Only your followers can watch$/);
+    expect(row()).toMatch(/ · 55° · Only your followers see the log$/);
     await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true }]);
   });
@@ -69,7 +69,7 @@ describe('a video of a climb they logged', () => {
   it('waits for a log that is still being saved: the server doesn’t know its name', async () => {
     phone.logbook = [log('temp-1', 0.1)];
     const { again } = await open(0.2);
-    expect(row()).toBe('Sent in 4 · Still being saved · 40° · Whoever can see your log can watch');
+    expect(row()).toBe('Sent in 4 · Still being saved · 40° · Check who sees the log');
     expect(post().disabled).toBe(true);
     phone.logbook = [log('saved', 0.1)];
     phone.audiences = { saved: 'public' };
@@ -84,7 +84,7 @@ describe('a video of a climb they logged', () => {
     Object.assign(phone, { logbook: [], fetched: new Set() });
     await open(2.5);
     expect(row()).toBe(
-      'We’ll put it on the log that fits. Without one, your privacy settings decide who can watch. · Whoever can see your log can watch',
+      'We’ll attach the video to a matching log without changing who can see it. · Check who sees the log',
     );
     await tapPost();
     expect([phone.posts, phone.saves]).toMatchObject([[{ logUuid: null }], []]);

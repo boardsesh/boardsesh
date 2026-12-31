@@ -68,6 +68,9 @@ export function BetaUrlField({ value, invalid, placeholder, onChangeText, onSubm
           },
         ]}
       />
+      <Text variant="footnote" color={systemColors.secondaryLabel}>
+        {t('mobile.betaVideos.publicNotice')}
+      </Text>
       {invalid && (
         <Text variant="footnote" color={brandColors.error}>
           {t('mobile.betaVideos.urlInvalid')}

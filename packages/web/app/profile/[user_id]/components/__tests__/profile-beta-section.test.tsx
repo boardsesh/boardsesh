@@ -92,11 +92,12 @@ function makeRow(overrides: {
   };
 }
 
-function renderSection(initialBeta: RecentBetaLinkRow[], userId = 'user-1') {
+function renderSection(rows: RecentBetaLinkRow[], userId = 'user-1') {
+  mockRequest.mockResolvedValue({ userBetaLinks: rows });
   const client = createTestQueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <ProfileBetaSection userId={userId} initialBeta={initialBeta} />
+      <ProfileBetaSection userId={userId} />
     </QueryClientProvider>,
   );
 }
@@ -131,13 +132,33 @@ describe('ProfileBetaSection', () => {
     await waitFor(() => expect(mockRequest).toHaveBeenCalledOnce());
   });
 
+  it('waits for a fresh restricted-profile decision even with cached follower and public links', async () => {
+    const client = createTestQueryClient();
+    for (const restricted of [true, false]) {
+      client.setQueryData(
+        ['userBetaLinks', 'user-1', null, restricted],
+        [makeRow({ link: 'https://example.org/stale' })],
+      );
+    }
+    mockRequest.mockResolvedValue({ userBetaLinks: [] });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfileBetaSection userId="user-1" restrictedProfile />
+      </QueryClientProvider>,
+    );
+    expect(boardseshBetaListSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(mockRequest).toHaveBeenCalledOnce();
+    expect(boardseshBetaListSpy).not.toHaveBeenCalled();
+  });
+
   it('renders nothing when the user has no beta rows', () => {
     const { container } = renderSection([]);
     expect(container.firstChild).toBeNull();
     expect(boardseshBetaListSpy).not.toHaveBeenCalled();
   });
 
-  it('maps rows into BetaLink shapes and tags analytics with source=profile', () => {
+  it('maps rows into BetaLink shapes and tags analytics with source=profile', async () => {
     const rows = [
       makeRow({ link: 'https://instagram.com/p/aaa', climbUuid: 'c1', climbName: 'Crimpy Mantle' }),
       makeRow({ link: 'https://www.tiktok.com/@u/video/123', climbUuid: 'c2', climbName: null }),
@@ -145,7 +166,7 @@ describe('ProfileBetaSection', () => {
 
     renderSection(rows);
 
-    expect(boardseshBetaListSpy).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(boardseshBetaListSpy).toHaveBeenCalledTimes(1));
     const props = boardseshBetaListSpy.mock.calls[0][0] as {
       links: BetaLink[];
       isLoading: boolean;
@@ -162,16 +183,16 @@ describe('ProfileBetaSection', () => {
     expect(props.getClimbName?.(props.links[1])).toBeNull();
   });
 
-  it('uses initialData without firing a GraphQL request on first render', async () => {
+  it('requests beta from the browser using the current viewer', async () => {
     renderSection([makeRow({ link: 'https://instagram.com/p/aaa', climbName: 'Boulder X' })]);
 
     await waitFor(() => {
       expect(screen.getByTestId('boardsesh-beta-list')).toBeTruthy();
     });
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockRequest).toHaveBeenCalledOnce();
   });
 
-  it('keeps the first climb label and destination when legacy rows repeat a post', () => {
+  it('keeps the first climb label and destination when legacy rows repeat a post', async () => {
     renderSection([
       makeRow({
         link: 'https://www.instagram.com/p/Dcr9yaNoG6z/',
@@ -189,6 +210,7 @@ describe('ProfileBetaSection', () => {
         foreignUsername: 'filmer',
       }),
     ]);
+    await screen.findByTestId('boardsesh-beta-list');
     const props = boardseshBetaListSpy.mock.lastCall?.[0] as {
       links: BetaLink[];
       getClimbName: (link: BetaLink) => string | null;
@@ -202,9 +224,6 @@ describe('ProfileBetaSection', () => {
   });
 
   it('keys the query by userId so different profiles do not share cache state', async () => {
-    // Render two sections with different userIds. The mock returns the same
-    // initialData, so we just verify both render independently and neither
-    // fires a network request (initialData wins on first paint).
     const rows = [makeRow({ link: 'https://instagram.com/p/aaa', climbName: 'A' })];
     const { unmount } = renderSection(rows, 'user-a');
     unmount();
@@ -213,6 +232,6 @@ describe('ProfileBetaSection', () => {
     await waitFor(() => {
       expect(screen.getByTestId('boardsesh-beta-list')).toBeTruthy();
     });
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockRequest.mock.calls.map(([request]) => request.variables.userId)).toEqual(['user-a', 'user-b']);
   });
 });

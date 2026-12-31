@@ -36,6 +36,7 @@ const boardScopeTestState = vi.hoisted(() => {
       })
       .join('');
   };
+  const isJitGuard = (query: unknown) => guardText(query).includes('SET LOCAL jit');
   const isSerialPlanGuard = (query: unknown) => guardText(query).includes('max_parallel_workers_per_gather');
   // dbRead.select() is used twice per board-scoped call:
   //   1. board lookup:  .select({id}).from(userBoards).where(...).limit(1).then()
@@ -51,13 +52,16 @@ const boardScopeTestState = vi.hoisted(() => {
     return { from: () => ({ where: () => whereResult }) };
   });
 
-  return { executeMock, selectMock, selectQueue, guardMock, isSerialPlanGuard };
+  return { executeMock, selectMock, selectQueue, guardMock, isJitGuard, isSerialPlanGuard };
 });
 
 vi.mock('../db/client', () => {
   const transaction = (callback: (tx: unknown) => unknown) =>
     callback({
       execute: (statement: unknown) => {
+        if (boardScopeTestState.isJitGuard(statement)) {
+          return Promise.resolve([]);
+        }
         if (boardScopeTestState.isSerialPlanGuard(statement)) {
           boardScopeTestState.guardMock(statement);
           return Promise.resolve([]);

@@ -220,6 +220,9 @@ export function useLogbookFeed({
   return {
     /** The running feed's status flags and paging (data differs per feed; read the rows). */
     feed,
+    requiresSignIn: groupedMode
+      ? groupedFeed.data?.pages.at(-1)?.userGroupedAscentsFeed.requiresSignIn
+      : flatFeed.data?.pages.at(-1)?.userAscentsFeed.requiresSignIn,
     offline,
     /** The flat feed's entry total for the sheet; null on the date feed, whose total counts groups. */
     matchCount,

@@ -274,7 +274,9 @@
   "post": {
     "post": "Post",
     "everyone": "Everyone can watch",
-    "followers": "Only your followers can watch",
+    "publicNotice": "Beta videos on public climbs are public, even on a private account. Your log keeps its own audience.",
+    "privateLog": "Only you see the log",
+    "followers": "Only your followers see the log",
     "people": "Check anyone you can recognise is fine with it.",
     "tooLongWithBoard": "With the board first it’s over 60 seconds, too long for Reels. Trim the video a little.",
     "trim": "Trim",
@@ -507,7 +509,8 @@
     "byAccess": "Climbers with access",
     "byMaybe": "Maybe everyone",
     "spokenSize": "{{width}} by {{height}}",
-    "sizeGone": "This climb doesn’t fit that size. Pick another one."
+    "sizeGone": "This climb doesn’t fit that size. Pick another one.",
+    "publicBoard": "Your video can show the board and gym names. You can change or hide them here."
   },
   "pager": {
     "next": "Next video",
@@ -552,6 +555,7 @@
     "deleteAll": "Delete all comparisons",
     "deleteAllTitle": "Delete all comparisons?",
     "deleteAllBody": "The moves you lined up go with them. The videos in your photos stay.",
+    "publicNotice": "Beta videos on public climbs are public, even on a private account. Your log keeps its own audience. This includes earlier posts. Remove any beta you don’t want to share publicly or contact legal@boardsesh.com for help.",
     "watching": "Watching",
     "watched": "Remember what I watched",
     "watchedWhy": "So we can show you videos you haven’t seen yet. Nobody else can see what you watched.",
@@ -619,7 +623,7 @@
   "rules": {
     "title": "Before you post",
     "agree": "Agree",
-    "public": "Videos and comments are public, unless your account or the Spraywall is private.",
+    "public": "Posted beta videos are public, even on private accounts. Wall restrictions and the privacy settings on logs and comments still apply.",
     "share": "Climbers who can watch your video can share it next to one of theirs.",
     "people": "Ask everyone you can recognise. For kids, ask a parent.",
     "reports": "Climbers can report a video or a comment. We take down ones that break the rules.",
@@ -895,11 +899,11 @@
   "sendBatch": {
     "choose": "Choose sends to post",
     "empty": "No sends are available to post from this phone right now.",
-    "confirm": "Check anyone you can recognise is fine with it. Instagram stays separate. Posting now may use mobile data.",
+    "confirm": "Beta videos on public climbs are public, even on a private account. Your log keeps its own audience. Check anyone you can recognise is fine with it. Instagram stays separate. Posting now may use mobile data.",
     "postOnWifi": "Post on Wi-Fi",
     "skipped": "This one didn’t post. It may be on the climb already.",
     "whoWall": "Anyone who can see this wall can watch",
-    "whoLog": "Whoever can see your log can watch",
+    "whoLog": "Check who sees the log",
     "whoClimbers": "Climbers can watch",
     "logChanged": "Its log or your privacy settings changed. Check this video again.",
     "title_one": "Post {{count}} video?",
@@ -1072,7 +1076,7 @@
     "fitting": "Only logs at the same angle and direction are here.",
     "noneFit": "None of your logs has this angle and direction.",
     "mixed": "To put them on a log, select videos at the same angle and direction.",
-    "fits": "We’ll put it on the log that fits. Without one, your privacy settings decide who can watch.",
+    "fits": "We’ll attach the video to a matching log without changing who can see it.",
     "cameFrom": "It goes on the log you came from.",
     "beingSaved": "Still being saved",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1267,7 @@
     "empty": "No videos yet",
     "emptyBody": "Import videos from your photos, or record them on a climb. Only you see them until you post one.",
     "logAndBoard": "Log and board",
-    "whoWatches": "Who can watch",
+    "whoWatches": "Who can see this log",
     "wholeClip": "Show the whole video"
   },
   "crop": {

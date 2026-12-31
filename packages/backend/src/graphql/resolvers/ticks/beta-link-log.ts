@@ -119,7 +119,7 @@ const { boardseshTicks: ticks, boardBetaLinks, boardClimbAliases, contentPrivacy
 /**
  * The one send this climber has of the climb, at any angle, for a link of their own that came without a log. Null when there are
  * none or several, because nobody can tell which it is of. Null too when that send has a link, or when fewer people
- * may see it than the link: a link on a log is only for whoever sees the log.
+ * may see the log than the link. Only its author can explicitly choose a restricted log.
  */
 async function findOnlySend(
   tx: DbTransaction,

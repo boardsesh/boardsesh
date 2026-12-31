@@ -25,6 +25,7 @@ vi.mock('@/app/lib/graphql/client', () => ({
 
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
   useWsAuthToken: vi.fn(),
+  useSessionUserId: () => null,
 }));
 
 vi.mock('@boardsesh/graphql/operations', () => ({

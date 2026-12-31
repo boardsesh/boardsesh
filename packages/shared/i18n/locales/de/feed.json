@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "Anmelden, um ältere Einträge zu sehen",
   "crewLoadMore": "Mehr Aktivitäten anzeigen",
   "activityFeed": {
     "signInPrompt": "Melde dich an für einen Feed von den Kletterer*innen, denen du folgst."
@@ -234,6 +235,7 @@
     "urlPlaceholder": "Instagram- oder TikTok-URL",
     "urlLabel": "URL des Beta-Videos",
     "urlLabelForClimb": "URL des Beta-Videos für {{name}}",
+    "publicNotice": "Der Link wird auch bei einem privaten Konto öffentlich. Wer deinen Eintrag sehen kann, bleibt gleich.",
     "defaultHelper": "Füg die URL eines öffentlichen Instagram-Reels, -Posts oder TikToks ein, damit andere deine Beta sehen.",
     "cancel": "Abbrechen",
     "copyAndOpenInstagram": "Kopieren & Instagram öffnen",

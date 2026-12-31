@@ -9,13 +9,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 /**
  * `climbLogs` against the real worker Postgres (#5968).
  *
- * This reader is PUBLIC and takes a caller-supplied climb uuid, so the thing
- * that matters most is whether a log on a private spray wall reaches somebody
- * who cannot see the wall. That, the keyset paging and the one-row-per-climber
- * pick are all SQL, so they are asserted against SQL. Every privacy case runs
- * on both query paths (plain and `latestPerClimber`): they are two statements,
- * and one of them carrying the predicate says nothing about the other.
- *
+ * Run the wall privacy checks on both the plain and ranked queries.
  * Every case goes through the executable schema with the shipped document.
  */
 
@@ -80,6 +74,7 @@ type Filters = Omit<ClimbLogsInput, 'boardType' | 'climbUuid'>;
 
 /** What "nothing to show" looks like, whatever the reason. */
 const EMPTY_ANSWER: Answer = { items: [], cursor: null, hasMore: false, climberCount: 0 };
+const GUEST = { ...EMPTY_ANSWER, climberCount: null };
 
 const ctxFor = (userId: string | null): ConnectionContext =>
   ({
@@ -140,7 +135,7 @@ async function insertTick(overrides: TickOverrides = {}): Promise<string> {
     quality: null,
     difficulty: null,
     isBenchmark: false,
-    comment: '',
+    comment: 'Nice climb',
     climbedAt: '2026-05-01T18:00:00.000Z',
     ...overrides,
   };
@@ -228,7 +223,7 @@ describe('ordering and paging', () => {
     const tiedSecond = await insertTick({ userId: DEE, climbedAt: onDay(2) });
     const newest = await insertTick({ userId: EVE, climbedAt: onDay(3) });
 
-    const answer = await ask(null);
+    const answer = await ask(VIEWER);
 
     // The later insert has the larger id, and comes first within the tie.
     expect(answer.items.map((item) => item.uuid)).toEqual([newest, tiedSecond, tiedFirst, oldest]);
@@ -241,7 +236,7 @@ describe('ordering and paging', () => {
       uuids.push(await insertTick({ climbedAt: onDay(day) }));
     }
 
-    const pages = await askAllPages(null, { limit: 2 });
+    const pages = await askAllPages(VIEWER, { limit: 2 });
 
     expect(pages.map((page) => page.items.length)).toEqual([2, 2, 1]);
     expect(pages.map((page) => page.hasMore)).toEqual([true, true, false]);
@@ -255,7 +250,7 @@ describe('ordering and paging', () => {
       uuids.push(await insertTick({ climbedAt: onDay(1) }));
     }
 
-    const pages = await askAllPages(null, { limit: 2 });
+    const pages = await askAllPages(VIEWER, { limit: 2 });
 
     expect(pages.flatMap((page) => page.items.map((item) => item.uuid))).toEqual([...uuids].reverse());
   });
@@ -264,7 +259,7 @@ describe('ordering and paging', () => {
     await insertTick({ climbedAt: onDay(1) });
     await insertTick({ climbedAt: onDay(2) });
 
-    expect(await ask(null, { limit: 2 })).toMatchObject({ hasMore: false, cursor: null });
+    expect(await ask(VIEWER, { limit: 2 })).toMatchObject({ hasMore: false, cursor: null });
   });
 
   it('rejects an empty cursor instead of starting again at page one', async () => {
@@ -297,10 +292,10 @@ describe('filters', () => {
     const at40 = await insertTick({ angle: 40, climbedAt: onDay(1) });
     await insertTick({ angle: 45, climbedAt: onDay(2) });
 
-    expect((await ask(null, { angle: 40 })).items.map((item) => item.uuid)).toEqual([at40]);
-    expect(await ask(null, { angle: 70 })).toEqual(EMPTY_ANSWER);
+    expect((await ask(VIEWER, { angle: 40 })).items.map((item) => item.uuid)).toEqual([at40]);
+    expect(await ask(VIEWER, { angle: 70 })).toEqual(EMPTY_ANSWER);
     // Not an angle any board has. Still an empty page, not a validation error.
-    expect(await ask(null, { angle: -5 })).toEqual(EMPTY_ANSWER);
+    expect(await ask(VIEWER, { angle: -5 })).toEqual(EMPTY_ANSWER);
   });
 
   it('drops attempts with sendsOnly', async () => {
@@ -308,7 +303,7 @@ describe('filters', () => {
     const flash = await insertTick({ userId: CAL, status: 'flash', attemptCount: 1, climbedAt: onDay(2) });
     await insertTick({ userId: DEE, status: 'attempt', climbedAt: onDay(3) });
 
-    expect((await ask(null, { sendsOnly: true })).items.map((item) => item.uuid)).toEqual([flash, send]);
+    expect((await ask(VIEWER, { sendsOnly: true })).items.map((item) => item.uuid)).toEqual([flash, send]);
   });
 
   it('drops logs with no note, an empty note or only whitespace with withNotes', async () => {
@@ -318,7 +313,7 @@ describe('filters', () => {
     const noNote = await insertTick({ userId: EVE });
     await db.execute(sql`UPDATE boardsesh_ticks SET comment = NULL WHERE uuid = ${noNote}`);
 
-    expect((await ask(null, { withNotes: true })).items.map((item) => item.uuid)).toEqual([noted]);
+    expect((await ask(VIEWER, { withNotes: true })).items.map((item) => item.uuid)).toEqual([noted]);
   });
 
   it("drops the caller's own logs and logs by people they follow with excludeFollowed", async () => {
@@ -332,11 +327,11 @@ describe('filters', () => {
     expect(answer.items.map((item) => item.userId)).toEqual([CAL, DEE]);
   });
 
-  it('ignores excludeFollowed for a signed-out caller', async () => {
+  it('withholds logs and counts from guests even with filters', async () => {
     await insertTick({ userId: VIEWER, climbedAt: onDay(2) });
     await insertTick({ userId: BEA, climbedAt: onDay(1) });
 
-    expect((await ask(null, { excludeFollowed: true })).items.map((item) => item.userId)).toEqual([VIEWER, BEA]);
+    expect(await ask(null, { excludeFollowed: true })).toEqual(GUEST);
   });
 
   it('does not trust a user id on a context that is not authenticated', async () => {
@@ -355,7 +350,7 @@ describe('filters', () => {
     );
 
     expect(errors).toEqual([]);
-    expect((answer as Answer).items.map((item) => item.userId)).toEqual([VIEWER, BEA]);
+    expect(answer).toEqual(GUEST);
   });
 });
 
@@ -367,15 +362,15 @@ describe('one row per climber', () => {
     await insertTick({ userId: DEE, climbedAt: onDay(1) });
     const deeNewest = await insertTick({ userId: DEE, climbedAt: onDay(2) });
 
-    const answer = await ask(null, { latestPerClimber: true });
+    const answer = await ask(VIEWER, { latestPerClimber: true });
 
     expect(answer.items.map((item) => item.uuid)).toEqual([beaNewest, calOnly, deeNewest]);
   });
 
   it('picks the newest log that passes the filters, not the newest log', async () => {
-    const send = await insertTick({ userId: BEA, status: 'send', angle: 40, climbedAt: onDay(1) });
-    await insertTick({ userId: BEA, status: 'attempt', angle: 40, climbedAt: onDay(2) });
-    const at45 = await insertTick({ userId: BEA, status: 'attempt', angle: 45, climbedAt: onDay(3) });
+    const send = await insertTick({ userId: BEA, comment: '', status: 'send', angle: 40, climbedAt: onDay(1) });
+    await insertTick({ userId: BEA, comment: '', status: 'attempt', angle: 40, climbedAt: onDay(2) });
+    const at45 = await insertTick({ userId: BEA, comment: '', status: 'attempt', angle: 45, climbedAt: onDay(3) });
     const noted = await insertTick({
       userId: BEA,
       status: 'attempt',
@@ -385,7 +380,7 @@ describe('one row per climber', () => {
     });
 
     const pick = async (filters: Filters) =>
-      (await ask(null, { latestPerClimber: true, ...filters })).items.map((item) => item.uuid);
+      (await ask(VIEWER, { latestPerClimber: true, ...filters })).items.map((item) => item.uuid);
 
     expect(await pick({})).toEqual([at45]);
     expect(await pick({ sendsOnly: true })).toEqual([send]);
@@ -394,13 +389,13 @@ describe('one row per climber', () => {
   });
 
   it('pages five climbers two at a time without repeating one', async () => {
-    const climbers = [BEA, CAL, DEE, EVE, VIEWER];
+    const climbers = [BEA, CAL, DEE, EVE, STRANGER];
     for (const [index, userId] of climbers.entries()) {
       await insertTick({ userId, climbedAt: onDay(index + 1) });
       await insertTick({ userId, climbedAt: onDay(index + 11) });
     }
 
-    const pages = await askAllPages(null, { latestPerClimber: true, limit: 2 });
+    const pages = await askAllPages(VIEWER, { latestPerClimber: true, limit: 2 });
 
     expect(pages.map((page) => page.items.length)).toEqual([2, 2, 1]);
     expect(pages.flatMap((page) => page.items.map((item) => item.userId))).toEqual([...climbers].reverse());
@@ -415,12 +410,12 @@ describe('one row per climber', () => {
     await insertTick({ userId: DEE, climbedAt: onDay(2) });
     await insertTick({ userId: EVE, climbedAt: onDay(1) });
 
-    const first = await ask(null, { latestPerClimber: true, limit: 2 });
+    const first = await ask(VIEWER, { latestPerClimber: true, limit: 2 });
     expect(first.items.map((item) => item.userId)).toEqual([BEA, CAL]);
     // Bea, already shown, logs again. So does Dee, who has not been shown yet.
     await insertTick({ userId: BEA, climbedAt: onDay(10) });
     await insertTick({ userId: DEE, climbedAt: onDay(11) });
-    const second = await ask(null, { latestPerClimber: true, limit: 2, cursor: first.cursor });
+    const second = await ask(VIEWER, { latestPerClimber: true, limit: 2, cursor: first.cursor });
 
     expect(second.items.map((item) => item.userId)).toEqual([EVE]);
   });
@@ -454,7 +449,7 @@ describe("Aurora's own duplicate rows", () => {
     await insertTick({ ...twin, auroraId: 'cl-aur-2' });
     await insertTick({ ...twin, auroraId: 'cl-aur-1' });
 
-    expect((await ask(null)).items).toHaveLength(1);
+    expect((await ask(VIEWER)).items).toHaveLength(1);
   });
 
   it('keeps the climber when the row the window would rank first is the dropped twin', async () => {
@@ -463,7 +458,7 @@ describe("Aurora's own duplicate rows", () => {
     const kept = await insertTick({ ...twin, auroraId: 'cl-aur-1' });
     await insertTick({ ...twin, auroraId: 'cl-aur-2' });
 
-    const answer = await ask(null, { latestPerClimber: true });
+    const answer = await ask(VIEWER, { latestPerClimber: true });
 
     expect(answer.items.map((item) => item.uuid)).toEqual([kept]);
   });
@@ -478,7 +473,7 @@ describe("Aurora's own duplicate rows", () => {
     });
     await insertTick({ ...twin, auroraId: 'cl-aur-2' });
 
-    expect((await ask(null)).items.map((item) => item.uuid)).toEqual([kept]);
+    expect((await ask(VIEWER)).items.map((item) => item.uuid)).toEqual([kept]);
   });
 
   it('keeps both rows when only the larger aurora id was edited here', async () => {
@@ -491,21 +486,21 @@ describe("Aurora's own duplicate rows", () => {
       updatedAt: '2026-05-02T09:00:00.000Z',
     });
 
-    expect((await ask(null)).items).toHaveLength(2);
+    expect((await ask(VIEWER)).items).toHaveLength(2);
   });
 
   it('keeps an attempt beside a send at the same instant, even once the smaller id is edited', async () => {
     await insertTick({ ...twin, auroraId: 'cl-aur-1', status: 'attempt', updatedAt: '2026-05-02T09:00:00.000Z' });
     await insertTick({ ...twin, auroraId: 'cl-aur-2' });
 
-    expect((await ask(null)).items).toHaveLength(2);
+    expect((await ask(VIEWER)).items).toHaveLength(2);
   });
 
   it('keeps two rows that each carry their own Kilter link', async () => {
     await insertTick({ ...twin, auroraId: 'cl-aur-1', kilterId: 'cl-kilter-1' });
     await insertTick({ ...twin, auroraId: 'cl-aur-2', kilterId: 'cl-kilter-2' });
 
-    expect((await ask(null)).items).toHaveLength(2);
+    expect((await ask(VIEWER)).items).toHaveLength(2);
   });
 
   it('keeps two Aurora sends by one climber that are not the same ascent', async () => {
@@ -513,7 +508,7 @@ describe("Aurora's own duplicate rows", () => {
     await insertTick({ ...twin, auroraId: 'cl-aur-2', climbedAt: '2026-05-01T18:00:01.000Z' });
     await insertTick({ ...twin, auroraId: 'cl-aur-3', angle: 45 });
 
-    expect((await ask(null)).items).toHaveLength(3);
+    expect((await ask(VIEWER)).items).toHaveLength(3);
   });
 
   it('collapses a four-copy group to its smallest aurora id, among other climbers', async () => {
@@ -523,7 +518,7 @@ describe("Aurora's own duplicate rows", () => {
       await insertTick({ ...twin, auroraId });
     }
 
-    const answer = await ask(null);
+    const answer = await ask(VIEWER);
 
     expect(answer.items).toHaveLength(2);
     expect(answer.items.map((item) => item.uuid)).toContain(kept);
@@ -547,7 +542,7 @@ describe('the fields on a row', () => {
       await insertTick({ quality: null });
       await insertRating();
 
-      expect((await ask(null, filters)).items[0]).toMatchObject({ quality: null, effectiveQuality: 4 });
+      expect((await ask(VIEWER, filters)).items[0]).toMatchObject({ quality: null, effectiveQuality: 4 });
     },
   );
 
@@ -555,20 +550,20 @@ describe('the fields on a row', () => {
     await insertTick({ quality: null });
     await insertRating({ kilterDetachedAt: new Date() });
 
-    expect((await ask(null)).items[0]).toMatchObject({ quality: null, effectiveQuality: null });
+    expect((await ask(VIEWER)).items[0]).toMatchObject({ quality: null, effectiveQuality: null });
   });
 
   it('gives an attempt no stars, even at an angle the climber rated', async () => {
     await insertTick({ status: 'attempt', quality: null });
     await insertRating();
 
-    expect((await ask(null)).items[0].effectiveQuality).toBeNull();
+    expect((await ask(VIEWER)).items[0].effectiveQuality).toBeNull();
   });
 
   it('returns the personal grade, the tries, the angle and the note as logged', async () => {
     await insertTick({ difficulty: 22, attemptCount: 5, angle: 45, comment: 'match the pinch' });
 
-    expect((await ask(null)).items[0]).toMatchObject({
+    expect((await ask(VIEWER)).items[0]).toMatchObject({
       userId: BEA,
       climbUuid: CLIMB_UUID,
       difficulty: 22,
@@ -582,24 +577,24 @@ describe('the fields on a row', () => {
   it('prefers the profile name and avatar, then the account ones, then nothing', async () => {
     await insertTick();
 
-    expect((await ask(null)).items[0]).toMatchObject({ userDisplayName: `Climber ${BEA}`, userAvatarUrl: null });
+    expect((await ask(VIEWER)).items[0]).toMatchObject({ userDisplayName: `Climber ${BEA}`, userAvatarUrl: null });
 
     await db.execute(sql`UPDATE users SET image = 'https://example.com/account.png' WHERE id = ${BEA}`);
-    expect((await ask(null)).items[0].userAvatarUrl).toBe('https://example.com/account.png');
+    expect((await ask(VIEWER)).items[0].userAvatarUrl).toBe('https://example.com/account.png');
 
     await db.insert(dbSchema.userProfiles).values({
       userId: BEA,
       displayName: 'Bea the crimper',
       avatarUrl: 'https://example.com/profile.png',
     });
-    expect((await ask(null)).items[0]).toMatchObject({
+    expect((await ask(VIEWER)).items[0]).toMatchObject({
       userDisplayName: 'Bea the crimper',
       userAvatarUrl: 'https://example.com/profile.png',
     });
 
     await db.execute(sql`UPDATE users SET name = NULL, image = NULL WHERE id = ${BEA}`);
     await db.execute(sql`DELETE FROM user_profiles WHERE user_id = ${BEA}`);
-    expect((await ask(null)).items[0]).toMatchObject({ userDisplayName: null, userAvatarUrl: null });
+    expect((await ask(VIEWER)).items[0]).toMatchObject({ userDisplayName: null, userAvatarUrl: null });
   });
 });
 
@@ -612,7 +607,7 @@ describe('the climb revision on a row', () => {
   }`;
   type RevisionItem = { uuid: string; climbRevision: number | null; climbCurrentRevision: number | null };
 
-  async function askRevisions(input: Partial<ClimbLogsInput> = {}, viewer: string | null = null) {
+  async function askRevisions(input: Partial<ClimbLogsInput> = {}, viewer: string | null = VIEWER) {
     const result = await execute({
       schema,
       document: parse(REVISION_DOCUMENT),
@@ -660,15 +655,15 @@ describe('which climb', () => {
   it('gives the empty answer for a climb nobody has logged and for an unknown uuid', async () => {
     await insertTick();
 
-    expect(await ask(null, {}, { climbUuid: UNLOGGED_CLIMB_UUID })).toEqual(EMPTY_ANSWER);
-    expect(await ask(null, {}, { climbUuid: 'cl-no-such-climb' })).toEqual(EMPTY_ANSWER);
+    expect(await ask(VIEWER, {}, { climbUuid: UNLOGGED_CLIMB_UUID })).toEqual(EMPTY_ANSWER);
+    expect(await ask(VIEWER, {}, { climbUuid: 'cl-no-such-climb' })).toEqual(EMPTY_ANSWER);
   });
 
   it('does not match the same uuid under another board type', async () => {
     await insertTick();
 
-    expect(await ask(null, {}, { boardType: 'tension' })).toEqual(EMPTY_ANSWER);
-    expect(await ask(null, { latestPerClimber: true }, { boardType: 'tension' })).toEqual(EMPTY_ANSWER);
+    expect(await ask(VIEWER, {}, { boardType: 'tension' })).toEqual(EMPTY_ANSWER);
+    expect(await ask(VIEWER, { latestPerClimber: true }, { boardType: 'tension' })).toEqual(EMPTY_ANSWER);
   });
 });
 
@@ -680,13 +675,14 @@ describe.each([
   const askWall = (viewer: string | null, climbUuid: string, boardType = 'spray') =>
     ask(viewer, { latestPerClimber }, { boardType, climbUuid });
   const notes = (answer: Answer) => answer.items.map((item) => item.comment);
+  const allNotes = [OWNER_NOTE, MEMBER_NOTE];
 
   it('hides a PRIVATE wall from a signed-out caller', async () => {
     const { climbUuid } = await seedWall({ isPublic: false });
 
     const answer = await askWall(null, climbUuid);
 
-    expect(answer).toEqual(EMPTY_ANSWER);
+    expect(answer).toEqual(GUEST);
     // The SAME answer a climb nobody logged gives, so the wall's existence
     // cannot be read off the shape of the response.
     expect(answer).toEqual(await ask(null, { latestPerClimber }, { climbUuid: UNLOGGED_CLIMB_UUID }));
@@ -721,25 +717,25 @@ describe.each([
   it("shows a PRIVATE wall to its owner and to a member of the wall's gym", async () => {
     const { climbUuid } = await seedWall({ isPublic: false, inGym: true });
 
-    expect(notes(await askWall(WALL_OWNER, climbUuid))).toEqual([OWNER_NOTE, MEMBER_NOTE]);
-    expect(notes(await askWall(GYM_MEMBER, climbUuid))).toEqual([OWNER_NOTE, MEMBER_NOTE]);
+    expect(notes(await askWall(WALL_OWNER, climbUuid))).toEqual(latestPerClimber ? [MEMBER_NOTE] : allNotes);
+    expect(notes(await askWall(GYM_MEMBER, climbUuid))).toEqual(latestPerClimber ? [OWNER_NOTE] : allNotes);
   });
 
-  it('shows a PUBLIC wall to everybody, signed in or not', async () => {
+  it('shows the logs of a PUBLIC wall to signed-in readers only', async () => {
     const { climbUuid } = await seedWall({ isPublic: true });
 
-    expect(notes(await askWall(STRANGER, climbUuid))).toEqual([OWNER_NOTE, MEMBER_NOTE]);
-    expect(notes(await askWall(null, climbUuid))).toEqual([OWNER_NOTE, MEMBER_NOTE]);
+    expect(notes(await askWall(STRANGER, climbUuid))).toEqual(allNotes);
+    expect(await askWall(null, climbUuid)).toEqual(GUEST);
   });
 
   it('shows a wall an admin has hidden to its owner only, even though it is public', async () => {
     const { wallUuid, climbUuid } = await seedWall({ isPublic: true, inGym: true });
     await db.execute(sql`UPDATE spray_walls SET hidden_at = now() WHERE board_uuid = ${wallUuid}`);
 
-    expect(notes(await askWall(WALL_OWNER, climbUuid))).toEqual([OWNER_NOTE, MEMBER_NOTE]);
+    expect(notes(await askWall(WALL_OWNER, climbUuid))).toEqual(latestPerClimber ? [MEMBER_NOTE] : allNotes);
     expect(await askWall(GYM_MEMBER, climbUuid)).toEqual(EMPTY_ANSWER);
     expect(await askWall(STRANGER, climbUuid)).toEqual(EMPTY_ANSWER);
-    expect(await askWall(null, climbUuid)).toEqual(EMPTY_ANSWER);
+    expect(await askWall(null, climbUuid)).toEqual(GUEST);
   });
 
   it('shows a deleted wall to nobody, its owner included', async () => {
@@ -747,7 +743,7 @@ describe.each([
     await db.execute(sql`UPDATE spray_walls SET deleted_at = now() WHERE board_uuid = ${wallUuid}`);
 
     expect(await askWall(WALL_OWNER, climbUuid)).toEqual(EMPTY_ANSWER);
-    expect(await askWall(null, climbUuid)).toEqual(EMPTY_ANSWER);
+    expect(await askWall(null, climbUuid)).toEqual(GUEST);
   });
 
   it('hides a spray log whose climb row is gone, which has no wall left to check', async () => {
@@ -755,7 +751,7 @@ describe.each([
     await db.execute(sql`DELETE FROM board_climbs WHERE uuid = ${climbUuid}`);
 
     expect(await askWall(WALL_OWNER, climbUuid)).toEqual(EMPTY_ANSWER);
-    expect(await askWall(null, climbUuid)).toEqual(EMPTY_ANSWER);
+    expect(await askWall(null, climbUuid)).toEqual(GUEST);
   });
 
   it('does not answer for the spray climb under another board type', async () => {
@@ -782,13 +778,13 @@ describe("Aurora's own duplicate rows, with the twin lookup limited to Aurora-pu
     await insertTick({ ...pulled, auroraId: 'cl-aur-1' });
     await insertTick({ ...pulled, origin: 'native', auroraId: null });
 
-    expect((await ask(null)).items).toHaveLength(2);
+    expect((await ask(VIEWER)).items).toHaveLength(2);
   });
 
   it('keeps both rows when the Aurora-pull ids are json-import surrogates', async () => {
     await insertTick({ ...pulled, auroraId: 'json-import-cl-2' });
     await insertTick({ ...pulled, auroraId: 'json-import-cl-1' });
 
-    expect((await ask(null)).items).toHaveLength(2);
+    expect((await ask(VIEWER)).items).toHaveLength(2);
   });
 });

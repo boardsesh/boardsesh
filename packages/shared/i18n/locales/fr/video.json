@@ -274,7 +274,9 @@
   "post": {
     "post": "Publier",
     "everyone": "Visible par tous",
-    "followers": "Visible par tes abonnés seulement",
+    "publicNotice": "Les vidéos de méthode sur les blocs publics sont publiques, même avec un compte privé. Ton entrée garde sa visibilité.",
+    "privateLog": "Toi seul vois cette entrée",
+    "followers": "Seuls tes abonnés voient cette entrée",
     "people": "Vérifie que les personnes reconnaissables sont d’accord.",
     "tooLongWithBoard": "Avec la board au début, ça dépasse 60 secondes, trop long pour un reel. Raccourcis un peu la vidéo.",
     "trim": "Couper",
@@ -507,7 +509,8 @@
     "byAccess": "Grimpeurs avec accès",
     "byMaybe": "Peut-être tous",
     "spokenSize": "{{width}} sur {{height}}",
-    "sizeGone": "Ce bloc ne tient pas sur cette taille. Choisis-en une autre."
+    "sizeGone": "Ce bloc ne tient pas sur cette taille. Choisis-en une autre.",
+    "publicBoard": "Ta vidéo peut afficher le nom de la board et de la salle. Tu peux les changer ou les masquer ici."
   },
   "pager": {
     "next": "Vidéo suivante",
@@ -552,6 +555,7 @@
     "deleteAll": "Supprimer toutes les comparaisons",
     "deleteAllTitle": "Supprimer toutes les comparaisons ?",
     "deleteAllBody": "Les mouvements que tu as calés disparaissent avec. Les vidéos de tes photos restent.",
+    "publicNotice": "Les vidéos de méthode sur les blocs publics sont publiques, même avec un compte privé. Ton entrée garde sa visibilité. Cela inclut les anciennes publications. Supprime les méthodes que tu ne veux pas partager publiquement ou demande de l’aide à legal@boardsesh.com.",
     "watching": "Vidéos regardées",
     "watched": "Retenir ce que j’ai regardé",
     "watchedWhy": "Pour te montrer des vidéos que tu n’as pas encore vues. Personne d’autre ne peut voir ce que tu as regardé.",
@@ -619,7 +623,7 @@
   "rules": {
     "title": "Avant de publier",
     "agree": "Accepter",
-    "public": "Les vidéos et les commentaires sont publics, sauf si ton compte ou le Spraywall est privé.",
+    "public": "Les vidéos de méthode publiées sont publiques, même avec un compte privé. Les restrictions du Spraywall et la visibilité des entrées et des commentaires restent en place.",
     "share": "Les personnes qui peuvent voir ta vidéo peuvent la partager à côté d’une des leurs.",
     "people": "Demande à toutes les personnes reconnaissables. Pour un enfant, demande à un parent.",
     "reports": "Tout le monde peut signaler une vidéo ou un commentaire. Nous retirons ce qui enfreint les règles.",
@@ -895,11 +899,11 @@
   "sendBatch": {
     "choose": "Choisir les croix à publier",
     "empty": "Aucune croix à publier depuis ce téléphone pour le moment.",
-    "confirm": "Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé. Si tu publies maintenant, tu risques d’utiliser tes données mobiles.",
+    "confirm": "Les vidéos de méthode sur les blocs publics sont publiques, même avec un compte privé. Ton entrée garde sa visibilité. Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé. Si tu publies maintenant, tu risques d’utiliser tes données mobiles.",
     "postOnWifi": "Publier en Wi-Fi",
     "skipped": "Celle-ci n’a pas été publiée. Elle est peut-être déjà sur le bloc.",
     "whoWall": "Visible par ceux qui voient ce Spraywall",
-    "whoLog": "Visible par ceux qui voient ton entrée",
+    "whoLog": "Vérifie qui voit cette entrée",
     "whoClimbers": "Visible sur le bloc",
     "logChanged": "Son entrée ou tes réglages de confidentialité ont changé. Regarde cette vidéo à nouveau.",
     "title_one": "Publier {{count}} vidéo ?",
@@ -1072,7 +1076,7 @@
     "fitting": "Seules les entrées au même angle et dans le même sens sont ici.",
     "noneFit": "Aucune de tes entrées n’a cet angle et ce sens.",
     "mixed": "Pour les mettre sur une entrée, choisis des vidéos au même angle et dans le même sens.",
-    "fits": "On la mettra sur l’entrée qui correspond. S’il n’y en a pas, tes réglages de confidentialité décident qui peut la voir.",
+    "fits": "Nous associerons la vidéo à une entrée qui correspond sans changer sa visibilité.",
     "cameFrom": "Elle va sur l’entrée d’où tu viens.",
     "beingSaved": "Enregistrement en cours",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1267,7 @@
     "empty": "Pas encore de vidéos",
     "emptyBody": "Importe des vidéos depuis tes photos ou filme-les sur un bloc. Toi seul·e les vois tant que tu n’en publies pas.",
     "logAndBoard": "Entrée et board",
-    "whoWatches": "Qui peut la voir",
+    "whoWatches": "Qui peut voir cette entrée",
     "wholeClip": "Montrer toute l’image"
   },
   "crop": {

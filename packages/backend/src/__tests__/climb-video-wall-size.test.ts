@@ -85,6 +85,17 @@ describe('posting a video with a wall size', () => {
     await expect(stored(video.id)).resolves.toBeUndefined();
   });
 
+  it('keeps the original wall size and requires public confirmation on a resumed upload', async () => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', 'public');
+    const video = input({ wallSizeId: HOME, confirmPublicBeta: true });
+    await post(video);
+    await expect(post({ ...video, confirmPublicBeta: false })).rejects.toMatchObject({
+      extensions: { code: 'PUBLIC_BETA_CONFIRMATION_REQUIRED' },
+    });
+    await expect(post({ ...video, wallSizeId: SQUARE })).resolves.toMatchObject({ state: 'UPLOADING' });
+    await expect(stored(video.id)).resolves.toEqual({ boardId: null, sizeId: HOME });
+  });
+
   it('resumes with another size, and keeps the first', async () => {
     const video = input({ wallSizeId: HOME });
     await post(video);

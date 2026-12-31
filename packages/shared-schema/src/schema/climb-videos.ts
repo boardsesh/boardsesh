@@ -1,6 +1,6 @@
 /**
  * Beta videos posted to a climb (docs/operations/hosted-beta.md). Everyone who
- * may see the climb may watch them, unless the climber's account is private.
+ * may see the climb may watch a published video. Its log has a separate audience.
  */
 export const climbVideosTypeDefs = /* GraphQL */ `
   enum ClimbVideoState {
@@ -47,6 +47,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
   part that is kept can be 60 seconds, measured generously as 61.
   """
   input PostClimbVideoInput {
+    "The author was told the published video is public even on a private account. Does not change the log."
+    confirmPublicBeta: Boolean
     "Made by the phone: a lower-case UUID. The same id with the same input is the same video."
     id: ID!
     boardName: String!

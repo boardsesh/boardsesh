@@ -65,6 +65,8 @@ export type VideoPost = {
   logUuid: string | null;
   /** That log is not for everyone, or this phone couldn't tell, so the video only goes to a server that keeps the two together. */
   isBoundToLog: boolean;
+  /** Absent on posts queued before the public video notice. Never infer this on a retry. */
+  confirmPublicBeta?: true;
   edit: VideoEdit;
   /** How long the picked clip is. */
   clipMs: number;

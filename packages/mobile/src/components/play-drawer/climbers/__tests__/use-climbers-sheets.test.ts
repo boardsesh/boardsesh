@@ -5,8 +5,10 @@ import type { Climb } from '@boardsesh/shared-schema';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock('../../../../lib/analytics', () => ({ track: analytics.track }));
-vi.mock('../../../../hooks/use-privacy-scoped-state', async () => ({
-  usePrivacyScopedState: (await import('react')).useState,
+const credentials = vi.hoisted(() => ({ generation: 0 }));
+vi.mock('../../../../lib/privacy/privacy-cache', () => ({
+  getCredentialGeneration: () => credentials.generation,
+  subscribeToCredentialChanges: () => () => {},
 }));
 
 import { useClimbersSheets } from '../use-climbers-sheets';
@@ -41,6 +43,26 @@ describe('useClimbersSheets', () => {
     rerender({ displayedClimb: nextClimb });
     expect(result.current.everyoneOpen).toBe(false);
     rerender({ displayedClimb: climb });
+    expect(result.current.everyoneOpen).toBe(false);
+  });
+
+  it('closes the list and thread on account changes and accepts taps from the new account only', () => {
+    const { result, rerender } = renderSheets();
+    const previous = result.current.cardActions;
+    act(() => {
+      previous.onSeeAll();
+      previous.onOpenThread(serverLog('Mika'), 'card', 'climb-1');
+    });
+    expect(result.current.everyoneOpen).toBe(true);
+    expect(result.current.thread).not.toBeNull();
+
+    credentials.generation++;
+    rerender({ displayedClimb: climb });
+    act(() => previous.onSeeAll());
+    expect(result.current).toMatchObject({ everyoneOpen: false, thread: null, hasOpenSheet: false });
+    act(() => result.current.cardActions.onSeeAll());
+    expect(result.current.everyoneOpen).toBe(true);
+    act(() => result.current.closeEveryone());
     expect(result.current.everyoneOpen).toBe(false);
   });
 

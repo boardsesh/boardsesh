@@ -20,8 +20,8 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
 vi.mock('@shopify/flash-list', () => ({
-  FlashList: (props: Record<string, unknown> & { refreshControl: ReactNode }) => {
-    return createElement('div', { 'data-testid': 'list' }, props.refreshControl);
+  FlashList: (props: Record<string, unknown> & { refreshControl: ReactNode; ListFooterComponent: ReactNode }) => {
+    return createElement('div', { 'data-testid': 'list' }, props.refreshControl, props.ListFooterComponent);
   },
 }));
 vi.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
@@ -36,6 +36,7 @@ vi.mock('../../../ActivityIndicator', () => ({ ActivityIndicator: () => null }))
 vi.mock('../../../ReadableColumn', () => ({
   ReadableColumn: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
+vi.mock('../../LogbookView', () => ({ SignInForHistory: () => createElement('div', { 'data-testid': 'sign-in' }) }));
 vi.mock('../../LogbookScreenView', () => ({ logbookScreenOptions: () => ({}) }));
 vi.mock('../../LogbookLoadState', () => ({
   logbookShowsPlacard: ({ feed }: { feed: { isPending: boolean; isError: boolean } }) => feed.isPending || feed.isError,
@@ -50,7 +51,7 @@ import { LogbookSessionsScreenView } from '../LogbookSessionsScreenView';
 const IDLE: LogbookFeedState = { isPending: false, isError: false, isRefetching: false, isFetchingNextPage: false };
 const ONLINE = { isBlocked: false, isOffline: false, reason: null } as unknown as OfflineQueryState;
 
-function renderView(feed: LogbookFeedState) {
+function renderView(feed: LogbookFeedState, requiresSignIn = false) {
   return render(
     <LogbookSessionsScreenView
       title="Logbook"
@@ -59,6 +60,7 @@ function renderView(feed: LogbookFeedState) {
       viewerIsOwner
       offline={ONLINE}
       feed={feed}
+      requiresSignIn={requiresSignIn}
       isFiltered
       rows={[]}
       stickyHeaderIndices={[]}
@@ -74,6 +76,11 @@ function renderView(feed: LogbookFeedState) {
 }
 
 describe('LogbookSessionsScreenView', () => {
+  it('offers sign-in at the end of a guest preview', () => {
+    renderView(IDLE, true);
+    expect(screen.getByTestId('sign-in')).toBeTruthy();
+  });
+
   it.each([
     ['loading', { ...IDLE, isPending: true }],
     ['failed', { ...IDLE, isError: true }],

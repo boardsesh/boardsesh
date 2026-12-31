@@ -5,7 +5,6 @@ const controls = vi.hoisted(() => ({
   session: vi.fn(),
   profile: vi.fn(),
   stats: vi.fn(),
-  beta: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
@@ -15,7 +14,6 @@ vi.mock('@/app/lib/auth/admitted-session.server', () => ({
 vi.mock('@/app/lib/auth/server-auth', () => ({ getServerAuthToken: controls.token }));
 vi.mock('../server-profile-data', () => ({ getProfileData: controls.profile }));
 vi.mock('../server-profile-stats', () => ({ fetchProfileStatsData: controls.stats }));
-vi.mock('@/app/lib/server-user-beta-links', () => ({ getUserBetaLinks: controls.beta }));
 vi.mock('@/app/lib/seo/dynamic-og-data', () => ({ getProfileOgSummary: vi.fn() }));
 vi.mock('../profile-page-content', () => ({ default: () => null }));
 vi.mock('../statistics/analytics-content', () => ({ default: () => null }));
@@ -56,7 +54,6 @@ beforeEach(() => {
     initialAllBoardsTicks: { kilter: [ownerSeedMarkers[2]] },
     initialLogbook: [ownerSeedMarkers[2]],
   });
-  controls.beta.mockResolvedValue([{ betaLink: ownerSeedMarkers[3] }]);
 });
 
 describe('profile-family server props', () => {
@@ -64,10 +61,12 @@ describe('profile-family server props', () => {
     const profile = await ProfilePage({ params: params() });
     const statistics = await ProfileStatisticsPage({ params: params() });
     const sessions = await ProfileSessionsPage({ params: params() });
-    for (const marker of ownerSeedMarkers) {
+    for (const marker of ownerSeedMarkers.slice(0, 2)) {
       expect(JSON.stringify(profile)).toContain(marker);
     }
-    expect(JSON.stringify(statistics)).toContain('OWNER_LOGBOOK');
+    expect(JSON.stringify(profile)).not.toContain('OWNER_LOGBOOK');
+    expect(JSON.stringify(profile)).not.toContain('initialUserBeta');
+    expect(JSON.stringify(statistics)).not.toContain('OWNER_LOGBOOK');
     expect(JSON.stringify(statistics)).toContain('"initialIsOwnProfile":true');
     expect(JSON.stringify(sessions)).toContain('"isAuthenticatedSSR":true');
     expect(controls.profile).toHaveBeenCalledWith('profile-owner', 'profile-owner', {
@@ -75,7 +74,6 @@ describe('profile-family server props', () => {
       includeBoardMappings: true,
     });
     expect(controls.stats).toHaveBeenCalledTimes(2);
-    expect(controls.beta).toHaveBeenCalledTimes(1);
   });
 
   it('skips activity and beta reads when the viewer can only see the profile card', async () => {
@@ -83,7 +81,6 @@ describe('profile-family server props', () => {
     controls.profile.mockResolvedValue({ ...ownerProfile, isPrivate: true, canViewActivity: false });
     const profile = await ProfilePage({ params: params() });
     expect(controls.stats).not.toHaveBeenCalled();
-    expect(controls.beta).not.toHaveBeenCalled();
     expect(JSON.stringify(profile)).toContain('"canViewActivity":false');
     for (const marker of ownerSeedMarkers) {
       expect(JSON.stringify(profile)).not.toContain(marker);
@@ -98,6 +95,5 @@ describe('profile-family server props', () => {
     }
     expect(controls.profile).not.toHaveBeenCalled();
     expect(controls.stats).not.toHaveBeenCalled();
-    expect(controls.beta).not.toHaveBeenCalled();
   });
 });

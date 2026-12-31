@@ -19,7 +19,7 @@ import BoardseshBetaList from '@/app/components/beta-videos/boardsesh-beta-list'
 
 type ProfileBetaSectionProps = {
   userId: string;
-  initialBeta?: RecentBetaLinkRow[];
+  restrictedProfile?: boolean;
 };
 
 const USER_BETA_LIMIT = 50;
@@ -29,14 +29,17 @@ type UserBetaResponse = {
   userBetaLinks: RecentBetaLinkRow[];
 };
 
-export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaSectionProps) {
+export default function ProfileBetaSection({ userId, restrictedProfile = false }: ProfileBetaSectionProps) {
   const { t } = useTranslation('profile');
-  const { status } = useBrowserSession();
+  const { data: session, status } = useBrowserSession();
   const { token } = useWsAuthToken();
 
-  const { data: rows = [] } = useQuery<RecentBetaLinkRow[]>({
-    queryKey: ['userBetaLinks', userId],
-    enabled: status === 'unauthenticated' || (status === 'authenticated' && !!token),
+  const ready = status === 'unauthenticated' || (status === 'authenticated' && !!token);
+  const query = useQuery<RecentBetaLinkRow[]>({
+    // A follower may see imported links matched through a private Instagram
+    // handle. Never reuse that shelf on the restricted view.
+    queryKey: ['userBetaLinks', userId, session?.user?.id ?? null, restrictedProfile],
+    enabled: ready,
     queryFn: async ({ signal }) => {
       const client = createGraphQLHttpClient(token);
       const result = await client.request<UserBetaResponse>({
@@ -46,15 +49,17 @@ export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaS
       });
       return result.userBetaLinks;
     },
-    initialData: initialBeta,
-    staleTime: USER_BETA_STALE_TIME_MS,
+    staleTime: restrictedProfile ? 0 : USER_BETA_STALE_TIME_MS,
   });
+  // A blocked profile may also look private. Wait for a fresh server decision.
+  const canShowRows = ready && (!restrictedProfile || (query.isFetchedAfterMount && query.isSuccess));
+  const rows = canShowRows ? query.data : undefined;
 
   const { links, climbNameByLink, climbHrefByLink } = useMemo(() => {
     const mapped: BetaLink[] = [];
     const nameByLink = new Map<string, string | null>();
     const hrefByLink = new Map<string, string | null>();
-    for (const row of rows) {
+    for (const row of rows ?? []) {
       const link = mapBetaLinkRow(row.betaLink);
       mapped.push(link);
       // Keep the newest row's climb metadata when legacy rows repeat a URL.

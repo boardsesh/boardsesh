@@ -1,4 +1,5 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { userActivityVisibilityCondition } from '@boardsesh/db/queries';
 import { boardBetaLinks as links, userProfiles, type HostedBetaRow } from '@boardsesh/db/schema';
 import {
   extractInstagramHandle,
@@ -7,7 +8,7 @@ import {
   normalizeBetaVideoUrl,
 } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { betaPrivacyCondition } from '../shared/beta-privacy';
+import { betaLogReadable, betaPrivacyCondition } from '../shared/beta-privacy';
 import { isKnownGone } from '../beta-videos/link-meta';
 
 type VideoOnClimb = Pick<HostedBetaRow, 'userId' | 'boardName' | 'climbUuid'>;
@@ -48,9 +49,11 @@ export async function linksOfVideos(videos: HostedBetaRow[], viewerId: string | 
       climbUuid: links.climbUuid,
       link: links.link,
       thumbnail: links.thumbnail,
-      tickUuid: links.tickUuid,
+      tickUuid: sql<string | null>`CASE WHEN ${betaLogReadable(viewerId)} THEN ${links.tickUuid} END`,
       foreignUsername: links.foreignUsername,
-      instagramUrl: userProfiles.instagramUrl,
+      // Publishing a video doesn't publish the Instagram handle on a private profile.
+      instagramUrl: sql<string | null>`CASE WHEN ${userActivityVisibilityCondition(links.createdByUserId, viewerId)}
+        THEN ${userProfiles.instagramUrl} END`,
     })
     .from(links)
     .leftJoin(userProfiles, eq(userProfiles.userId, links.createdByUserId))

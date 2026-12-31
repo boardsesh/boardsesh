@@ -5,9 +5,9 @@ import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import {
-  GET_USER_TICKS,
-  type GetUserTicksQueryVariables,
-  type GetUserTicksQueryResponse,
+  GET_PROFILE_CHARTS,
+  type GetProfileChartsQueryResponse,
+  type ProfileSummaryInput,
   GET_USER_PROFILE_STATS,
   type GetUserProfileStatsQueryVariables,
   type GetUserProfileStatsQueryResponse,
@@ -17,24 +17,16 @@ import {
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { useGradeFormat } from '@/app/hooks/use-grade-format';
-import {
-  type UserProfile,
-  type LogbookEntry,
-  type UnifiedTimeframeType,
-  BOARD_TYPES,
-  getDifficultyMapping,
-  buildLayoutNameLookup,
-} from '../utils/profile-constants';
+import { type UserProfile, type UnifiedTimeframeType } from '../utils/profile-constants';
 import { getGradeColor, getGradeTextColor } from '@/app/lib/grade-colors';
 import { isAbortError } from '@/app/lib/is-abort-error';
 import { PERSIST_MAX_AGE_MS } from '@/app/lib/react-query-idb-persister';
 import {
-  filterLogbookByTimeframe,
-  buildAggregatedStackedBars,
-  buildWeeklyBars,
-  buildAggregatedFlashRedpointBars,
+  colorStackedBars,
+  colorWeeklyBars,
+  colorGroupedBars,
   buildStatisticsSummary,
-  buildVPointsTimeline,
+  colorVPointsTimeline,
 } from '../utils/chart-data-builders';
 import { guardedFetch, isSessionSuperseded, shouldRetryQuery } from '@/app/lib/auth/session-guard';
 
@@ -42,13 +34,17 @@ type InitialData = {
   initialProfile?: UserProfile;
   initialProfileStats?: GetUserProfileStatsQueryResponse['userProfileStats'];
   initialPercentile?: GetUserClimbPercentileQueryResponse['userClimbPercentile'] | null;
-  initialAllBoardsTicks?: Record<string, LogbookEntry[]>;
-  initialLogbook?: LogbookEntry[];
   initialIsOwnProfile?: boolean;
   initialNotFound?: boolean;
 };
 
-type BoardTicks = Record<string, LogbookEntry[]>;
+function gradeHighlight(grade: { label: string } | null | undefined, status: 'send' | 'flash') {
+  if (!grade) {
+    return null;
+  }
+  const color = getGradeColor(grade.label) ?? 'var(--neutral-200)';
+  return { label: grade.label, color, textColor: getGradeTextColor(color), status };
+}
 
 // Brief freshness window so consumers with SSR-seeded `initialData` (tagged
 // with `initialDataUpdatedAt: Date.now()`) don't fire a redundant network
@@ -208,42 +204,37 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // The other three queries don't surface a snackbar (the page still renders
   // partial data), but their failures shouldn't be silent in logs/Sentry.
 
-  const ticksInitial = activitySeed?.initialAllBoardsTicks;
-  const ticksQuery = useQuery<BoardTicks>({
-    queryKey: ['userTicks', userId],
+  const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
+  const chartInput: ProfileSummaryInput = {
+    period: 'allTime',
+    boardType: selectedBoard === 'all' ? null : selectedBoard,
+    timeZone,
+    charts: {
+      comparisonMode: 'trailing',
+      timeframe: unifiedTimeframe,
+      gradeFormat,
+      fromDate: fromDate || null,
+      toDate: toDate || null,
+    },
+  };
+  const chartsQuery = useQuery({
+    // Preserve the invalidation prefix while keeping old raw-tick caches and
+    // every viewer, zone and chart scope in separate entries.
+    queryKey: ['userTicks', userId, 'charts', session?.user?.id ?? null, chartInput],
     enabled: activityEnabled,
     queryFn: async ({ signal }) => {
-      const client = createGraphQLHttpClient(token);
-      const collected: BoardTicks = {};
-      await Promise.all(
-        BOARD_TYPES.map(async (boardType) => {
-          const variables: GetUserTicksQueryVariables = { userId, boardType };
-          const response = await client.request<GetUserTicksQueryResponse>({
-            document: GET_USER_TICKS,
-            variables,
-            signal,
-          });
-          collected[boardType] = response.userTicks.map((tick) => ({
-            climbed_at: tick.climbedAt,
-            difficulty: tick.difficulty,
-            effectiveDifficulty: tick.effectiveDifficulty ?? null,
-            tries: tick.attemptCount,
-            angle: tick.angle,
-            status: tick.status,
-            layoutId: tick.layoutId,
-            boardType,
-            climbUuid: tick.climbUuid,
-            boardDisplayName: tick.boardDisplayName,
-          }));
-        }),
-      );
-      return collected;
+      const response = await createGraphQLHttpClient(token).request<GetProfileChartsQueryResponse>({
+        document: GET_PROFILE_CHARTS,
+        variables: { userId, input: chartInput },
+        signal,
+      });
+      if (!response.profileSummary.charts) {
+        throw new Error('Missing profile charts');
+      }
+      return response.profileSummary.charts;
     },
     staleTime: PROFILE_STALE_TIME_MS,
     gcTime: PROFILE_GC_TIME_MS,
-    refetchOnMount: ticksInitial ? true : 'always',
-    initialData: ticksInitial,
-    initialDataUpdatedAt: ticksInitial ? Date.now() : undefined,
     meta: { persist: isOwnProfile },
   });
 
@@ -296,12 +287,12 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   });
 
   useEffect(() => {
-    const err = ticksQuery.error;
+    const err = chartsQuery.error;
     if (!err || isAbortError(err)) {
       return;
     }
-    console.error('Error fetching all boards ticks:', err);
-  }, [ticksQuery.error]);
+    console.error('Error fetching profile charts:', err);
+  }, [chartsQuery.error]);
 
   useEffect(() => {
     const err = profileStatsQuery.error;
@@ -337,10 +328,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
 
   const profileStats = activityVisible ? (profileStatsQuery.data ?? null) : null;
   const percentile = activityVisible ? (percentileQuery.data ?? null) : null;
-  const allBoardsTicks = useMemo<BoardTicks>(
-    () => (activityVisible ? (ticksQuery.data ?? {}) : {}),
-    [activityVisible, ticksQuery.data],
-  );
+  const charts = activityVisible ? chartsQuery.data : undefined;
 
   const setProfile = useCallback(
     (next: UserProfile) => {
@@ -356,90 +344,18 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // data to render — if SSR seeded `initialData` we want to render immediately
   // even while the persister is still hydrating from IDB in the background.
   const loading = !notFound && !profile && (maskGrant || isRestoring || profileQuery.isPending);
-  const loadingAggregated = activityVisible && !ticksQuery.data && (isRestoring || ticksQuery.isPending);
+  const loadingAggregated = activityVisible && !chartsQuery.data && (isRestoring || chartsQuery.isPending);
   const loadingProfileStats = activityVisible && !profileStats && (isRestoring || profileStatsQuery.isPending);
 
-  // Filter allBoardsTicks by selected board
-  const filteredBoardsTicks = useMemo<BoardTicks>(() => {
-    if (selectedBoard === 'all') {
-      return allBoardsTicks;
-    }
-    return { [selectedBoard]: allBoardsTicks[selectedBoard] || [] };
-  }, [allBoardsTicks, selectedBoard]);
-
-  // Flat logbook from filtered boards, with timeframe applied
-  const filteredLogbook = useMemo(() => {
-    const flat = Object.values(filteredBoardsTicks).flat();
-    return filterLogbookByTimeframe(flat, unifiedTimeframe, fromDate, toDate);
-  }, [filteredBoardsTicks, unifiedTimeframe, fromDate, toDate]);
-
-  const aggregatedStackedBars = useMemo(
-    () => buildAggregatedStackedBars(filteredBoardsTicks, unifiedTimeframe, gradeFormat, fromDate, toDate),
-    [filteredBoardsTicks, unifiedTimeframe, gradeFormat, fromDate, toDate],
-  );
-
-  const weeklyBars = useMemo(
-    () => buildWeeklyBars(filteredLogbook, undefined, undefined, gradeFormat),
-    [filteredLogbook, gradeFormat],
-  );
-
-  const aggregatedFlashRedpointBars = useMemo(
-    () => buildAggregatedFlashRedpointBars(filteredBoardsTicks, unifiedTimeframe, gradeFormat, fromDate, toDate),
-    [filteredBoardsTicks, unifiedTimeframe, gradeFormat, fromDate, toDate],
-  );
-
   const statisticsSummary = useMemo(
-    // Wall names (spray walls) come from the tick data: the profile-stats
-    // aggregate itself only carries layout ids, and it is lifetime/unfiltered,
-    // so the lookup spans every board, not just the selected one.
-    () => buildStatisticsSummary(profileStats, gradeFormat, buildLayoutNameLookup(allBoardsTicks)),
-    [profileStats, gradeFormat, allBoardsTicks],
+    () =>
+      buildStatisticsSummary(
+        profileStats,
+        gradeFormat,
+        new Map(charts?.layoutNames.map(({ key, label }) => [key, label])),
+      ),
+    [profileStats, gradeFormat, charts],
   );
-
-  const vPointsTimeline = useMemo(
-    () => buildVPointsTimeline(filteredBoardsTicks, unifiedTimeframe, fromDate, toDate),
-    [filteredBoardsTicks, unifiedTimeframe, fromDate, toDate],
-  );
-
-  // Compute hardest send and hardest flash from filtered ticks
-  const { hardestSend, hardestFlash } = useMemo(() => {
-    let maxSendDifficulty = -1;
-    let maxFlashDifficulty = -1;
-    let hardestSendBoard: string | null = null;
-    let hardestFlashBoard: string | null = null;
-
-    for (const [boardType, ticks] of Object.entries(filteredBoardsTicks)) {
-      for (const tick of ticks) {
-        // Prefer the server-coalesced consensus value; fall back to the raw
-        // override when absent (test fixtures, transient optimistic writes).
-        const grade = tick.effectiveDifficulty ?? tick.difficulty;
-        if (grade == null) {
-          continue;
-        }
-        if ((tick.status === 'send' || tick.status === 'flash') && grade > maxSendDifficulty) {
-          maxSendDifficulty = grade;
-          hardestSendBoard = boardType;
-        }
-        if (tick.status === 'flash' && grade > maxFlashDifficulty) {
-          maxFlashDifficulty = grade;
-          hardestFlashBoard = boardType;
-        }
-      }
-    }
-
-    // Labelled on the hardest tick's board: MoonBoard's 6A reads V2.
-    const makeHighlight = (difficulty: number, status: 'send' | 'flash', boardType: string | null) => {
-      const label = getDifficultyMapping(gradeFormat, boardType)[difficulty] ?? `${difficulty}`;
-      const color = getGradeColor(label) ?? 'var(--neutral-200)';
-      const textColor = getGradeTextColor(color);
-      return { label, color, textColor, status };
-    };
-
-    return {
-      hardestSend: maxSendDifficulty >= 0 ? makeHighlight(maxSendDifficulty, 'send', hardestSendBoard) : null,
-      hardestFlash: maxFlashDifficulty >= 0 ? makeHighlight(maxFlashDifficulty, 'flash', hardestFlashBoard) : null,
-    };
-  }, [filteredBoardsTicks, gradeFormat]);
 
   return {
     // Profile state
@@ -463,24 +379,24 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     setToDate,
 
     // Board stats
-    allBoardsTicks,
-    filteredLogbook,
-    weeklyBars,
+    activityCount: charts?.activityCount ?? null,
+    weeklyBars: colorWeeklyBars(charts?.weeklyBars ?? null),
+    overviewBars: colorWeeklyBars(charts?.overviewBars ?? null),
 
     // Aggregated stats
     loadingAggregated,
-    aggregatedStackedBars,
-    aggregatedFlashRedpointBars,
+    aggregatedStackedBars: colorStackedBars(charts?.aggregatedStackedBars ?? null),
+    aggregatedFlashRedpointBars: colorGroupedBars(charts?.aggregatedFlashRedpointBars ?? null),
 
     // Profile stats summary
     loadingProfileStats,
     layoutStats: profileStats?.layoutStats ?? [],
     statisticsSummary,
-    hardestSend,
-    hardestFlash,
+    hardestSend: gradeHighlight(charts?.hardestSend, 'send'),
+    hardestFlash: gradeHighlight(charts?.hardestFlash, 'flash'),
 
     // V-Points timeline
-    vPointsTimeline,
+    vPointsTimeline: colorVPointsTimeline(charts?.vPointsTimeline ?? null),
 
     // Percentile ranking
     percentile,

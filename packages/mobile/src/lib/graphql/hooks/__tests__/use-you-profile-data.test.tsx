@@ -2,8 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-// useYouProfileData composes three React Query hooks + the pure
-// deriveProfileViewModel. These tests cover its *filter-state* logic
+// useYouProfileData composes three aggregate queries. Test the filter controls
 // (board/timeframe selectors + hasActiveFilters + the loading gate), so the
 // data hooks are stubbed to a settled, empty shape and the view model runs on
 // no ticks. Mock at the module boundary so no real query / network / grade
@@ -11,7 +10,7 @@ import { renderHook, act } from '@testing-library/react';
 const settledQuery = { data: undefined, isPending: false, isRefetching: false, refetch: vi.fn() };
 
 vi.mock('../use-you-data', () => ({
-  useAllBoardsTicks: vi.fn(() => ({ ...settledQuery, data: {} })),
+  useProfileCharts: vi.fn(() => ({ ...settledQuery, data: { layoutNames: [] } })),
   useUserProfileStats: vi.fn(() => ({ ...settledQuery, data: null })),
   useUserClimbPercentile: vi.fn(() => ({ ...settledQuery, data: null })),
 }));

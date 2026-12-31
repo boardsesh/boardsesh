@@ -35,8 +35,8 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     isOwnProfile: false,
     selectedBoard: 'all',
     setSelectedBoard: vi.fn(),
-    allBoardsTicks: {},
-    filteredLogbook: [],
+    overviewBars: null,
+    activityCount: 0,
     unifiedTimeframe: 'all' as const,
     setUnifiedTimeframe: vi.fn(),
     fromDate: '',
@@ -74,16 +74,7 @@ describe('AnalyticsContent', () => {
   it('passes weekly bars into StatsSummary and not BoardStatsSection', () => {
     mockUseProfileData.mockReturnValue(
       mockProfileDataReturn({
-        filteredLogbook: [
-          {
-            climbed_at: new Date().toISOString(),
-            difficulty: 10,
-            tries: 1,
-            angle: 40,
-            status: 'send',
-            climbUuid: 'climb-1',
-          },
-        ],
+        activityCount: 1,
         weeklyBars: [{ key: '2026-W1', label: 'W1', segments: [{ value: 2, color: '#ccc', label: 'V3' }] }],
       }),
     );

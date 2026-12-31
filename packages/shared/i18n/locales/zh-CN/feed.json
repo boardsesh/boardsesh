@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "登录以查看更早的记录",
   "crewLoadMore": "查看更多动态",
   "activityFeed": {
     "signInPrompt": "登录后，查看你关注的攀岩者的专属动态。"
@@ -234,6 +235,7 @@
     "urlPlaceholder": "Instagram 或 TikTok 链接",
     "urlLabel": "Beta 视频链接",
     "urlLabelForClimb": "{{name}} 的 Beta 视频链接",
+    "publicNotice": "即使你的账户是私密账户，此链接也将公开。日志的可见范围不变。",
     "defaultHelper": "粘贴公开的 Instagram 短视频、帖子或 TikTok 链接，让其他人看看你的 Beta。",
     "cancel": "取消",
     "copyAndOpenInstagram": "复制并打开 Instagram",

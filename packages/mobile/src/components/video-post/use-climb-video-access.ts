@@ -19,9 +19,8 @@ const NO_ACCESS: ClimbVideoAccess = {
 const STALE_AFTER_MS = 5 * 60_000;
 
 /**
- * What this climber may do with climb videos on this phone. Nothing, and without asking the server,
- * for anyone who isn't signed in or has an app from before the video player. Until the server answers it is
- * what the server said last time, so it also holds without a signal.
+ * Signed-out viewers can watch public beta. Only signed-in viewers may keep an
+ * account-scoped answer for posting when the app starts offline.
  */
 export function useClimbVideoAccess(): ClimbVideoAccess & {
   /** Nobody knows yet: the very first answer is still on its way. */
@@ -31,20 +30,26 @@ export function useClimbVideoAccess(): ClimbVideoAccess & {
 } {
   const { isAuthenticated, isLoading: isSigningIn } = useAuth();
   const generation = useAuthGeneration();
-  const enabled = canCompareVideos && isAuthenticated && !isSigningIn;
-  const { userId } = useStoredUserId(enabled);
+  const enabled = canCompareVideos && !isSigningIn;
+  const { userId } = useStoredUserId(enabled && isAuthenticated);
   const { data, isLoading } = useQuery({
     queryKey: videoAccessKey(generation),
     queryFn: climbVideoAccess,
     enabled,
     staleTime: STALE_AFTER_MS,
   });
-  const kept = useMemo(() => (enabled && userId ? readKeptAccess(userId) : null), [enabled, userId]);
+  const kept = useMemo(
+    () => (enabled && isAuthenticated && userId ? readKeptAccess(userId) : null),
+    [enabled, isAuthenticated, userId],
+  );
   useEffect(() => {
-    if (data && userId) {
+    if (isAuthenticated && data && userId) {
       keepAccess(userId, data);
     }
-  }, [data, userId]);
+  }, [isAuthenticated, data, userId]);
   const known = enabled ? (data ?? kept) : null;
-  return { ...(known ?? NO_ACCESS), isAsking: known === null && isLoading, isKnown: !enabled || known !== null };
+  const access = isAuthenticated
+    ? known
+    : { ...NO_ACCESS, canWatch: known?.canWatch === true, commentsOpen: known?.commentsOpen === true };
+  return { ...(access ?? NO_ACCESS), isAsking: known === null && isLoading, isKnown: !enabled || known !== null };
 }

@@ -15,6 +15,7 @@ export function ContentAudienceControl({
   onAudienceSaved,
   disabled = false,
   defaultExpanded,
+  confirmPublishing = false,
 }: {
   entityType: PrivacyContentType;
   entityId: string;
@@ -23,6 +24,8 @@ export function ContentAudienceControl({
   disabled?: boolean;
   /** For a host that shows it on demand, so the options are there at once. */
   defaultExpanded?: boolean;
+  /** Require a separate confirmation when opening an existing log from the video composer. */
+  confirmPublishing?: boolean;
 }) {
   const { t } = useTranslation('settings');
   const { brandColors } = useTheme();
@@ -41,7 +44,7 @@ export function ContentAudienceControl({
       <AudiencePicker
         audience={saved.audience}
         options={SOCIAL_AUDIENCES}
-        confirmPublic={settings.isPrivate}
+        confirmPublic={settings.isPrivate || confirmPublishing}
         disabled={disabled || effectiveOffline || update.isPending}
         defaultExpanded={defaultExpanded}
         onChange={(audience) => {

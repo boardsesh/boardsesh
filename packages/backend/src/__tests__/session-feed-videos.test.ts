@@ -97,7 +97,7 @@ describe('the videos on a session card', () => {
     await expect(world.onCard(one, viewer(stranger))).resolves.toEqual({ ids: [single.id], count: 1 });
     const newest = { ids: [clips[1], clips[3], clips[0]], count: 5 };
     await expect(world.onCard(five, viewer(stranger))).resolves.toEqual(newest);
-    await expect(world.onCard(five, signedOut())).resolves.toEqual(newest);
+    await expect(world.onCard(five, signedOut(), {})).resolves.toEqual(newest);
   });
 
   it('count for the whole session, and for one climber where the feed is theirs', async () => {
@@ -248,11 +248,11 @@ it('says nothing about a climber who goes unnamed on the card', async () => {
     (await world.cards(board, viewer(userId))).filter(({ sessionType }) => sessionType === 'daily_highlight');
   await expect(dailyCards(stranger)).resolves.toMatchObject([{ participants: [], videos: [], videoCount: 0 }]);
   await expect(dailyCards(owner)).resolves.toMatchObject([{ videoCount: 1 }]);
-  // Whoever climbed in that session with them sees their name, and so the videos.
+  // Co-members may see the other climber on the session screen, never on a board card.
   await db.insert(schema.boardSessionParticipants).values({ sessionId: session, userId: member });
   await db.insert(schema.boardSessionParticipants).values({ sessionId: session, userId: owner });
   await world.addLog(world.on, { userId: member, sessionId: session, climbedAt: `${DAY} 10:30:00` });
-  await expect(world.onCard(session, viewer(member), board)).resolves.toMatchObject({ count: 5 });
+  await expect(world.onCard(session, viewer(member), board)).resolves.toEqual({ ids: [named.id], count: 1 });
   // The feed of one climber follows their account alone.
   await expect(world.onCard(session, viewer(stranger))).resolves.toMatchObject({ count: 4 });
 });
@@ -295,7 +295,7 @@ describe('a query', () => {
       '',
     ).replace(CLIMB_VIDEO_FIELDS, '');
     for (const [query, userId, variables] of [
-      [GET_SESSION_GROUPED_FEED, null, { input }],
+      [GET_SESSION_GROUPED_FEED, null, { input: {} }],
       [GET_SESSION_GROUPED_FEED, owner, { input }],
       [crewWithoutVideos, follower, {}],
     ] as const) {
@@ -308,11 +308,11 @@ describe('a query', () => {
   it('that selects either field gets it', async () => {
     const world = await sessionWorld();
     const { id } = await world.addClip(await world.addSession());
-    const { owner, follower } = world.people;
+    const { follower } = world.people;
     const crew = await count(GET_CREW_FEED, follower, {});
     expect(crew).toMatchObject({ asked: [true, true], answer: expect.stringContaining(id) });
     const onlyCount = `query Q($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) { sessions { videoCount } } }`;
-    const { answer } = await count(onlyCount, null, { input: { userId: owner } });
+    const { answer } = await count(onlyCount, null, { input: {} });
     expect(answer).toBe('{"sessionGroupedFeed":{"sessions":[{"videoCount":1}]}}');
   });
 });

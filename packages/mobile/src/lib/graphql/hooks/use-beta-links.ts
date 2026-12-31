@@ -30,7 +30,9 @@ export function useBetaLinks(boardType: string, climbUuid: string, enabled = tru
 
 type AttachInput = AttachBetaLinkMutationVariables['input'];
 const attachBetaLink = (input: AttachInput) =>
-  getHttpClient().request<AttachBetaLinkMutationResponse, AttachBetaLinkMutationVariables>(ATTACH_BETA_LINK, { input });
+  getHttpClient().request<AttachBetaLinkMutationResponse, AttachBetaLinkMutationVariables>(ATTACH_BETA_LINK, {
+    input: { ...input, confirmPublicBeta: true },
+  });
 
 /** An attempt, a log that has a link already or is on another climb, and one that is still on this phone only. */
 const LOG_WONT_TAKE_IT = [

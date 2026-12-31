@@ -9,7 +9,7 @@ or a climb. The entity is `climb_video`, and its `entityId` is the id of the vid
 
 ## One conversation with the log
 
-A video sits on a log, and the two have the same likes and the same comments
+A video and its log show the same likes and comments to viewers with access to both
 ([#9295](https://github.com/boardsesh/boardsesh/issues/9295)). So do several videos on one log. Every like and every
 comment stays where it was written, on the log or on one of the videos. They are put together when somebody reads them,
 in `services/hosted-beta/log-thread.ts` and nowhere else. A list, a number or a check that needs them asks `threadsOf`.
@@ -18,9 +18,9 @@ They belong together when the video is on that log (`tick_uuid`), both are the s
 that. **On a wall where the climber [goes unnamed](privacy.md) others see two conversations**, because a comment on the video can hold
 the name that the log leaves out. Only the climber sees one there.
 
-- **The audience is the log's, for both.** Whoever can't read the log can't watch the video. `threadsOf` asks for
-  both ends all the same, for each viewer. One that is closed to somebody gives the same answer as one that never was: an
-  empty list, zeros, "Content not available".
+- **The video and log are authorized separately.** Published beta can be public even when the log is restricted.
+  `threadsOf` joins comments and likes only for viewers who can read both and may know the author. Otherwise
+  each readable thread shows only its own content and counts. A closed thread looks like a missing thread.
 - **A video that is hidden, taken down, not ready or reported by the viewer** has no part in it for them. The log
   goes on with its own likes and comments. So does it for whoever watching is off for.
 - **A like counts once for each climber**, also when they liked both ends before. Tapping again takes all of them back,
@@ -49,8 +49,7 @@ are changed by one at a time (`holdLikeCounts`), or `vote_counts` misses one.
 `logExtras(tickUuids)` answers the likes, the comments and the videos of up to 100 logs, in as many queries as
 for one. A log that the viewer can't read is left out. `videoCount` is for its climber every video they posted there, whatever became of
 it and also with watching off, and for others the ones they can watch. For its climber it counts what `deleteTick` would
-take: when Aurora gave us one send twice, also the videos on the log that the logbook hides. `audience` is who can read the log and
-watch its videos, with the climber's default worked in, and null for everybody but its climber.
+take: when Aurora gave us one send twice, also the videos on the log that the logbook hides. `audience` describes who can read the log. Only its climber receives this value. The video has [separate visibility](../operations/hosted-beta.md#public-beta-and-private-logs).
 
 ## The switch
 

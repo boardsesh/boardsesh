@@ -32,7 +32,6 @@ import { describe, expect, it } from 'vitest';
 import { Kind, buildSchema, parse, validate, type DocumentNode, type GraphQLSchema } from 'graphql';
 import { typeDefs } from '@boardsesh/shared-schema';
 import { listSyncPullDocuments } from '@boardsesh/offline-sync';
-import { BOARD_TYPES } from '@boardsesh/profile-stats';
 
 import * as mobileOperations from '../operations';
 import { SHARED_OPERATION_MODULES } from './helpers/shared-operation-modules';
@@ -56,6 +55,7 @@ import {
   type ScreenshotFixtureManifest,
 } from '../../../../../../scripts/lib/screenshot-fixtures';
 import { fixtureSnapshotDirectory } from '../../../../../../scripts/lib/screenshot-fixture-snapshot';
+import { PROFILE_CHARTS_OPERATION, replayProfileCharts } from '../../../../../../scripts/lib/screenshot-profile-charts';
 import { checkSelectionCoverage } from './fixture-selection-coverage';
 import { containsAuroraDisplay, QUERIES_NO_CAPTURE_SENDS, RETIRED_OPERATIONS } from './screenshot-unsent-queries';
 
@@ -679,10 +679,6 @@ describe('native smoke request coverage', () => {
   });
 
   const requests: Array<[string, Record<string, unknown>]> = [
-    ...BOARD_TYPES.map((boardType): [string, Record<string, unknown>] => [
-      'GetUserTicks',
-      { userId: manifest.accountUserId, boardType },
-    ]),
     ['GetUserAscentsFeed', { userId: manifest.accountUserId, input: { statusMode: 'attempt', limit: 50, offset: 0 } }],
     ['ResolveBoardForUuid', { boardUuid: 'dcb443be-aaea-4637-8bf8-b20cbe031192' }],
     ['RecordBoardOpened', { input: { boardUuid: 'dcb443be-aaea-4637-8bf8-b20cbe031192' } }],
@@ -856,7 +852,7 @@ describe('recorded id lists', () => {
 });
 
 // ---------------------------------------------------------------------------
-// (d3) Every query is recorded, answered by a default, or declared unsent
+// (d3) Every query is recorded, derived, defaulted or declared unsent
 // ---------------------------------------------------------------------------
 
 /** `query`, `mutation` or `subscription`, read off the parsed document. */
@@ -872,22 +868,8 @@ const registeredQueryNames = [...registry.entries()]
   .filter(([, documents]) => documents.some((registered) => operationKind(registered.document) === 'query'))
   .map(([operationName]) => operationName);
 
-/**
- * The PR-time half of the replay miss gate.
- *
- * A replay capture fails on any query the pinned set cannot answer, but it runs
- * on a simulator after a native deploy — days after the PR that added the
- * query. Nothing static knows which screen sends which query (a hook three
- * imports away from a visited route is as live as one inside it), so this does
- * the cheapest sound thing instead: every query the app can send has to be in
- * exactly one of three places, and adding a query is what forces the choice.
- *
- *  - RECORDED: the pinned set holds a fixture for it.
- *  - DEFAULTED: `REPLAY_DEFAULT_RESPONSES` declares its answer.
- *  - UNSENT: `QUERIES_NO_CAPTURE_SENDS` says no captured screen sends it.
- *
- * Mutations and passive subscriptions are out of scope; the replay backend has their rules.
- */
+// A capture runs after deploy. Catch missing recordings here, including any
+// derived answer whose source data or selected fields have drifted.
 describe('queries the capture flows can reach', () => {
   const recorded = new Set(manifest.graphql.map((entry) => entry.operationName));
   const defaulted = new Set(Object.keys(REPLAY_DEFAULT_RESPONSES));
@@ -907,16 +889,31 @@ describe('queries the capture flows can reach', () => {
   });
 
   it('places every query the app can send', () => {
-    const unplaced = registeredQueryNames
-      .filter((name) => !recorded.has(name) && !defaulted.has(name) && !declaredUnsent.has(name))
-      .sort();
+    const charts = { timeframe: 'all', gradeFormat: 'v-grade', comparisonMode: 'trailing' };
+    const input = { period: 'allTime', boardType: null, timeZone: 'UTC', charts };
+    const variables = { userId: manifest.accountUserId, input };
+    const chartDocuments = registry.get(PROFILE_CHARTS_OPERATION) ?? [];
+    expect([...recorded, ...defaulted, ...declaredUnsent]).not.toContain(PROFILE_CHARTS_OPERATION);
+    expect(chartDocuments.length).toBeGreaterThan(0);
+    const sourceCount = manifest.graphql
+      .filter((entry) => entry.operationName === 'GetUserTicks')
+      .map((entry) => readFixture(entry.file))
+      .filter((row) => (row.variables as { userId: string }).userId === manifest.accountUserId)
+      .reduce((sum, row) => sum + (row.response as { data: { userTicks: unknown[] } }).data.userTicks.length, 0);
+    expect(sourceCount).toBeGreaterThan(0);
+    for (const { document } of chartDocuments) {
+      const result = replayProfileCharts(document, variables, manifest, readFixture, sha256Hex);
+      expect(result?.data.profileSummary.charts.activityCount).toBe(sourceCount);
+      expect(checkSelectionCoverage(schema, parse(document), result?.data, variables)).toEqual([]);
+    }
+    const covered = new Set([...recorded, ...defaulted, ...declaredUnsent, PROFILE_CHARTS_OPERATION]);
+    const unplaced = registeredQueryNames.filter((name) => !covered.has(name)).sort();
     expect(
       unplaced,
-      'These queries are new to the screenshot capture. For each one, decide: does a screen the capture flows visit ' +
-        '(packages/mobile/.maestro) send it? If NOT, add it to QUERIES_NO_CAPTURE_SENDS in ' +
-        'screenshot-unsent-queries.ts. If it DOES and its answer for the screenshots account never depends on ' +
-        'recorded data, add it to REPLAY_DEFAULT_RESPONSES in scripts/lib/screenshot-replay-defaults.ts. Otherwise the set ' +
-        'needs it recorded — see "When to re-record" in docs/qa/mobile-screenshot-fixtures.md.',
+      'For uncaptured screens, add the query to QUERIES_NO_CAPTURE_SENDS in screenshot-unsent-queries.ts. ' +
+        'For captured screens (packages/mobile/.maestro), use REPLAY_DEFAULT_RESPONSES only for answers independent ' +
+        'of recorded data. Otherwise record the query or prove its complete replay from same-set evidence. ' +
+        'See "When to re-record" in docs/qa/mobile-screenshot-fixtures.md.',
     ).toEqual([]);
   });
 

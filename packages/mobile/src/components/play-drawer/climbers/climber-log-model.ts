@@ -2,8 +2,8 @@
 // climbers' logs on one climb, one row per climber. No React and no I/O.
 //
 // Three rules hold it together:
-//   1. Everybody is in the list. Following somebody, or sharing sends with them,
-//      is a mark on their row, never a reason to be in it or above somebody else.
+//   1. The server decides which logs qualify. The app marks followed climbers
+//      and shared sends on the rows the reader receives.
 //   2. Nobody is listed twice, and the viewer's own log is never listed: it has
 //      its own card above.
 //   3. Counts come from the server, never from how many rows have loaded.
@@ -103,13 +103,8 @@ export function indexSharedSends(likeMe: readonly ClimberLog[] | undefined): Map
   return byUser;
 }
 
-/**
- * How many OTHER climbers logged this. The server counts everybody, the viewer
- * too when they have a log; nobody is their own company, and their row is never
- * in this list. Their log is on the first page unless 20 climbers have logged it
- * since, and there one more or less is not news. Null when the server gave no
- * count (it failed, or it is an older one).
- */
+// Current servers exclude the caller before the pick and count. Some older
+// releases include them, so subtract one if they are in the first page.
 export function countOtherClimbers(firstPage: ClimbLogsPage | undefined, viewerId: string | undefined): number | null {
   if (firstPage?.climberCount == null) {
     return null;
