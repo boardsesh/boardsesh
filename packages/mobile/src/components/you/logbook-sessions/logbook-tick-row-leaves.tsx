@@ -28,7 +28,7 @@ export function LogbookTickGradeProvider({ value, children }: { value: LogbookTi
   return <LogbookTickGradeContext.Provider value={value}>{children}</LogbookTickGradeContext.Provider>;
 }
 
-function useLogbookTickGrade(): LogbookTickRowGrade {
+export function useLogbookTickGrade(): LogbookTickRowGrade {
   const grade = useContext(LogbookTickGradeContext);
   if (!grade) {
     throw new Error('Logbook tick row leaves need a LogbookTickGradeProvider');

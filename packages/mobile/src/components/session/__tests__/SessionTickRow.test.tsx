@@ -7,7 +7,9 @@ vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/c
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatProjectGrade } from '@boardsesh/play-view';
 import type { Climb, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
+import type { ClimbRowGradeLeafProps } from '../../ClimbListItemContent';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
 import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 import { climbMenuTestState } from '../../../../test/climb-menu-stub';
@@ -20,7 +22,8 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@boardsesh/play-view', () => ({ getGradeTextColor: () => '#fff' }));
+const liveStats = vi.hoisted(() => ({ hasCanonical: false, ascensionistCount: 0, difficulty: 'V5' }));
+vi.mock('@boardsesh/board-react', () => ({ useEffectiveClimbStats: () => liveStats }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
@@ -101,20 +104,29 @@ vi.mock('../../../theme/animations', () => ({
 }));
 vi.mock('../../ClimbListItemContent', () => ({
   ClimbGradeView: ({ label, isProject }: { label: string; isProject: boolean }) => (
-    <span>{isProject ? 'project' : label}</span>
+    <span data-testid="tick-grade">{isProject ? formatProjectGrade('Project', label) : label}</span>
   ),
   LiveClimbSubtitle: ({ showCommunityGrade, setAtAngle }: { showCommunityGrade: boolean; setAtAngle: number | null }) =>
     showCommunityGrade || setAtAngle != null ? <span>viewer grade</span> : <span>live sends</span>,
-  ClimbListItemContent: (props: {
-    leaves?: { Grade: ComponentType; Subtitle: ComponentType<{ showCommunityGrade: boolean; setAtAngle: number }> };
-    primarySubtitleOverride?: string | null;
-  }) => {
+  ClimbListItemContent: (
+    props: {
+      leaves?: {
+        Grade: ComponentType<ClimbRowGradeLeafProps>;
+        Subtitle: ComponentType<{ showCommunityGrade: boolean; setAtAngle: number }>;
+      };
+      primarySubtitleOverride?: string | null;
+    } & Pick<ClimbRowGradeLeafProps, 'climb' | 'boardName' | 'layoutId' | 'angle'>,
+  ) => {
     mockClimbListItemContent(props);
     const Grade = props.leaves?.Grade;
     const Subtitle = props.leaves?.Subtitle;
     return (
       <div data-testid="climb-content">
-        {Grade ? <Grade /> : <span>live V5</span>}
+        {Grade ? (
+          <Grade {...props} setAtAngle={null} reserveSetAngleLine={false} hasComputedDetailLine={false} />
+        ) : (
+          <span>live V5</span>
+        )}
         {props.primarySubtitleOverride === undefined && Subtitle ? (
           <Subtitle showCommunityGrade setAtAngle={30} />
         ) : null}
@@ -157,8 +169,8 @@ vi.mock('../../../theme/tokens', () => ({
   borderRadius: { sm: 4 },
 }));
 vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
-  renderBoardToPlaylistConfig: () => ({
-    boardName: 'kilter',
+  renderBoardToPlaylistConfig: (boardName: string) => ({
+    boardName,
     layoutId: 1,
     sizeId: 1,
     setIds: [1],
@@ -172,7 +184,7 @@ vi.mock('../../../lib/session-tick-mapping', () => ({
           name: 'Test Climb',
           frames: 'some-frames',
           difficulty: 'V4',
-          ascensionist_count: 10,
+          ascensionist_count: 0,
           quality_average: '3.5',
           setter_username: 'setter',
           benchmark_difficulty: null,
@@ -225,6 +237,8 @@ function participant(displayName: string): SessionFeedParticipant {
 }
 
 beforeEach(() => {
+  liveStats.hasCanonical = false;
+  liveStats.ascensionistCount = 0;
   viewer.id = 'somebody';
   getClimbActions.mockClear();
   climbMenuTestState.commands = [];
@@ -364,7 +378,7 @@ describe('SessionTickRow — Climb later', () => {
 describe.each(['Session', 'Session detail'])('%s grade', (surface) => {
   function row(entry: SessionDetailTick) {
     return surface === 'Session' ? (
-      <SessionHistoryRow tick={entry} status="send" onPress={vi.fn()} />
+      <SessionHistoryRow tick={entry} status={entry.status === 'attempt' ? 'attempt' : 'send'} onPress={vi.fn()} />
     ) : (
       <SessionTickRow tick={entry} isMultiUser onPress={vi.fn()} />
     );
@@ -402,9 +416,29 @@ describe.each(['Session', 'Session detail'])('%s grade', (surface) => {
       boardseshDifficulty: 22,
       boardseshConfidence: 'high',
     });
-    const { getByText, rerender } = render(row(entry));
+    const { getByText, getByTestId, rerender } = render(row(entry));
     expect(getByText('V6')).toBeDefined();
     rerender(row({ ...entry, boardseshConfidence: 'setter_only' }));
-    expect(getByText('project')).toBeDefined();
+    expect(getByTestId('tick-grade').textContent).toBe('');
+  });
+
+  it('marks a graded Spraywall attempt only while the live count confirms zero sends', () => {
+    const entry = tick({ boardType: 'spray', status: 'attempt', difficulty: 22, difficultyName: '7a/V6' });
+    const { getByTestId, rerender } = render(row(entry));
+    expect(getByTestId('tick-grade').textContent).toBe('V6');
+    liveStats.hasCanonical = true;
+    rerender(row({ ...entry }));
+    expect(getByTestId('tick-grade').textContent).toBe('Project · V6');
+    liveStats.ascensionistCount = 1;
+    rerender(row({ ...entry }));
+    expect(getByTestId('tick-grade').textContent).toBe('V6');
+  });
+
+  it('leaves a sent MoonBoard climb without a grade or project label', () => {
+    liveStats.hasCanonical = true;
+    liveStats.ascensionistCount = 2;
+    const entry = tick({ boardType: 'moonboard', angle: 25, difficulty: null, difficultyName: null });
+    const { getByTestId } = render(row(entry));
+    expect(getByTestId('tick-grade').textContent).toBe('');
   });
 });
