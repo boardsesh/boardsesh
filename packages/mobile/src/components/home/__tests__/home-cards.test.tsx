@@ -110,7 +110,41 @@ vi.mock('../../PressableSurface', () => ({
   }) =>
     createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, children),
 }));
-vi.mock('../../playlist/PlaylistPreviewSquare', () => ({ PlaylistPreviewSquare: () => null }));
+vi.mock('../../ShelfHeader', () => ({ SHELF_HEADER_CONTENT_GAP: 8, SHELF_SECTION_GAP: 28, ShelfHeader: () => null }));
+vi.mock('../../playlist/PlaylistShelf', () => ({
+  PlaylistShelf: <Item,>(shelf: {
+    title: string;
+    items: readonly Item[];
+    renderItem: (row: { item: Item; index: number }) => ReactNode;
+    keyExtractor: (item: Item) => string;
+    actionLabel: string;
+    onActionPress: () => void;
+    actionTestID: string;
+  }) =>
+    createElement(
+      'section',
+      null,
+      createElement('h2', null, shelf.title),
+      createElement('button', { onClick: shelf.onActionPress, 'data-testid': shelf.actionTestID }, shelf.actionLabel),
+      ...shelf.items.map((item, index) =>
+        createElement('div', { key: shelf.keyExtractor(item) }, shelf.renderItem({ item, index })),
+      ),
+    ),
+}));
+vi.mock('../../playlist/DiscoverPlaylistCard', () => ({
+  DiscoverSmartPlaylistCard: (card: {
+    smartType: string;
+    name: string;
+    mutedDetail: string | null;
+    onOpen: (smartType: string) => void;
+    testID: string;
+  }) =>
+    createElement('button', {
+      onClick: () => card.onOpen(card.smartType),
+      'aria-label': [card.name, card.mutedDetail].filter(Boolean).join(', '),
+      'data-testid': card.testID,
+    }),
+}));
 vi.mock('../../session-screen/in-session/SessionTimer', () => ({
   SessionTimer: ({ startedAt }: { startedAt: string | null }) =>
     startedAt ? createElement('time', { 'data-testid': 'session-timer' }, startedAt) : null,
@@ -244,6 +278,12 @@ describe('HomeSessionSection', () => {
 });
 
 describe('HomePlaylistsSection', () => {
+  it('leads with a list that has no quick tile, so the first cover repeats nothing', () => {
+    render(createElement(HomePlaylistsSection));
+    const covers = screen.getAllByTestId(/^home-playlists-(?!all)/).map((cover) => cover.getAttribute('data-testid'));
+    expect(covers).toEqual(['home-playlists-hidden-gems', 'home-playlists-fresh', 'home-playlists-at-your-level']);
+  });
+
   it('lists At your level, Hidden gems and Fresh without counts while they are unknown', () => {
     render(createElement(HomePlaylistsSection));
     expect(screen.getByTestId('home-playlists-at-your-level').getAttribute('aria-label')).toBe(

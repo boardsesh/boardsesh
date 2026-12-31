@@ -19,6 +19,8 @@ type FeedSocialRowProps = {
   onSignIn?: () => void;
   /** Compact spacing for inline (per-tick) placement. */
   compact?: boolean;
+  /** See `FeedSocialRowView`. */
+  isLabelled?: boolean;
 };
 
 /** Vote + comment row for a feed entity (session card or tick row). */
@@ -31,6 +33,7 @@ export function FeedSocialRow({
   onOpenComments,
   onSignIn,
   compact = false,
+  isLabelled,
 }: FeedSocialRowProps) {
   const { voted, count, toggle, isPending } = useOptimisticVote(entityId, upvotes, userVote, entityType);
   const onVote = () => {
@@ -53,6 +56,7 @@ export function FeedSocialRow({
       onVote={onVote}
       onOpenComments={onOpenComments ? () => onOpenComments(entityId) : undefined}
       compact={compact}
+      isLabelled={isLabelled}
     />
   );
 }

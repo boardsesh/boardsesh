@@ -193,6 +193,9 @@ vi.mock('../../../components/home/HomeBetaSection', () => ({
     return createElement('div', { 'data-testid': 'section-beta' });
   },
 }));
+vi.mock('../../../components/home/HomeSectionPlaces', () => ({
+  HomeSectionPlaces: () => createElement('div', { 'data-testid': 'section-places' }),
+}));
 vi.mock('../../../components/home/HomeCrewRingsSection', () => ({
   HomeCrewRingsSection: () => createElement('div', { 'data-testid': 'section-rings' }),
 }));

@@ -167,12 +167,13 @@ const SmartListArt = memo(function SmartListArt({ preset }: { preset: ReturnType
   ) : null;
 });
 
+/** The app's teal, so the tile stands in the row of covers as one of them. */
 const VideosArt = memo(function VideosArt() {
-  const { systemColors } = useTheme();
-  const artStyle = useMemo(() => [styles.videosArt, { backgroundColor: systemColors.fill }], [systemColors.fill]);
+  const { brandColors } = useTheme();
+  const artStyle = useMemo(() => [styles.videosArt, { backgroundColor: brandColors.accent }], [brandColors.accent]);
   return (
     <View style={artStyle}>
-      <Icon name="video.fill" size={20} color={systemColors.label} />
+      <Icon name="video.fill" size={24} color={brandColors.onAccent} />
     </View>
   );
 });

@@ -1,15 +1,16 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { hapticLight } from '../../../lib/haptics';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, spacing } from '../../../theme/tokens';
 import { Avatar } from '../../Avatar';
-import { Card } from '../../Card';
-import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
+import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { ClimbedToday } from './climbed-here-today';
 
-const FACE_SIZE = 32;
+const FACE_SIZE = 36;
 /** The ring that parts a face from the one under it. */
 const FACE_RING = 2;
 /** From here the words don't fit beside the faces. */
@@ -32,7 +33,7 @@ function useClimberWords({ climberCount, names: [first, second], others }: Climb
   return { count, who: who() };
 }
 
-/** Who climbed at the gym in the last 24 hours. A tap opens the gym. */
+/** Who climbed at the gym in the last 24 hours, on the page itself: a line about people, not another card. A tap opens the gym. */
 export const ClimbedHereToday = memo(function ClimbedHereToday({
   today,
   onOpen,
@@ -46,9 +47,15 @@ export const ClimbedHereToday = memo(function ClimbedHereToday({
   const { fontScale } = useWindowDimensions();
   const { count, who } = useClimberWords(today);
   const title = t('mobile.home.sections.gym.today.title');
+  const handlePress = useCallback(() => {
+    hapticLight();
+    onOpen();
+  }, [onOpen]);
   return (
-    <Card
-      onPress={onOpen}
+    <PressableSurface
+      onPress={handlePress}
+      feedback="opacity"
+      accessibilityRole="button"
       accessibilityLabel={[title, count, ...(who === count ? [] : [who])].join(', ')}
       accessibilityHint={boards('mobile.gyms.seeGym')}
     >
@@ -59,7 +66,7 @@ export const ClimbedHereToday = memo(function ClimbedHereToday({
               {today.faces.map(({ id, name, avatarUrl }, index) => (
                 <View
                   key={id}
-                  style={[styles.face, { borderColor: systemColors.secondaryBackground }, index > 0 && styles.over]}
+                  style={[styles.face, { borderColor: systemColors.background }, index > 0 && styles.over]}
                 >
                   <Avatar uri={avatarUrl} name={name} size={FACE_SIZE} fallback="monogram" />
                 </View>
@@ -73,14 +80,14 @@ export const ClimbedHereToday = memo(function ClimbedHereToday({
             </Text>
           </View>
         </View>
-        <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+        <NavigationChevron />
       </View>
-    </Card>
+    </PressableSurface>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   content: { flex: 1, gap: spacing[3] },
   beside: { flexDirection: 'row', alignItems: 'center' },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },

@@ -15,6 +15,8 @@ export type FeedSocialRowViewProps = {
   /** Left out, the comment button is not drawn. */
   onOpenComments?: () => void;
   compact?: boolean;
+  /** "Like · 9" in place of a number alone, on a card that has the room. */
+  isLabelled?: boolean;
 };
 
 /** Vote + comment row for a feed entity (session card or tick row). */
@@ -26,8 +28,10 @@ export function FeedSocialRowView({
   onVote,
   onOpenComments,
   compact = false,
+  isLabelled = false,
 }: FeedSocialRowViewProps) {
   const { t } = useTranslation('feed');
+  const { t: tCommon } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
 
   const iconSize = compact ? 16 : 18;
@@ -36,8 +40,17 @@ export function FeedSocialRowView({
     : t('socialActions.upvoteWithCount', { count });
   const commentsAccessibilityLabel = t('socialActions.openCommentsWithCount', { count: commentCount });
 
+  const wordsFor = (label: string, amount: number) => {
+    if (!isLabelled) {
+      return amount > 0 ? String(amount) : null;
+    }
+    return amount > 0 ? `${label} · ${amount}` : label;
+  };
+  const voteWords = wordsFor(tCommon('vote.like'), count);
+  const commentWords = wordsFor(t('feedCommentButton.commentsTitle'), commentCount);
+
   return (
-    <View style={[styles.row, compact && styles.rowCompact]}>
+    <View style={[styles.row, compact && styles.rowCompact, isLabelled && styles.rowLabelled]}>
       <PressableSurface
         style={[styles.button, compact && styles.buttonCompact]}
         onPress={onVote}
@@ -52,11 +65,11 @@ export function FeedSocialRowView({
           size={iconSize}
           color={voted ? brandColors.error : systemColors.secondaryLabel}
         />
-        {count > 0 && (
+        {voteWords ? (
           <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {count}
+            {voteWords}
           </Text>
-        )}
+        ) : null}
       </PressableSurface>
       {onOpenComments && (
         <PressableSurface
@@ -67,11 +80,11 @@ export function FeedSocialRowView({
           feedback="opacity"
         >
           <Icon name="comment" size={iconSize} color={systemColors.secondaryLabel} />
-          {commentCount > 0 && (
+          {commentWords ? (
             <Text variant="footnote" color={systemColors.secondaryLabel}>
-              {commentCount}
+              {commentWords}
             </Text>
-          )}
+          ) : null}
         </PressableSurface>
       )}
     </View>
@@ -83,6 +96,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
+  },
+  // Two long labels at a large text size go on two lines.
+  rowLabelled: {
+    flexWrap: 'wrap',
   },
   rowCompact: {
     gap: spacing[1],

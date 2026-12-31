@@ -56,7 +56,7 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ fontScale: phone.fontScale, width: 402, height: 874 }),
 }));
 vi.mock('../../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, textStyles: { footnote: { fontSize: 13 } } }),
+  useTheme: () => ({ systemColors: {}, brandColors: {}, textStyles: { footnote: { fontSize: 13 } } }),
 }));
 vi.mock('../../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: phone.isAuthenticated, isLoading: false }),

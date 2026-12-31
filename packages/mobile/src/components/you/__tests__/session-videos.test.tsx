@@ -72,6 +72,7 @@ vi.mock('../../climb-later/ClimbLaterBookmarkView', () => ({
     </div>
   ),
 }));
+vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-testid={`icon-${name}`} /> }));
 vi.mock('../../Card', () => ({ Card: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock(
@@ -253,13 +254,13 @@ describe("a session's card with videos", () => {
     expect(pressed).not.toHaveBeenCalled();
   });
 
-  it('says the hardest grade of the session on its line, where a cut never reaches it', () => {
+  it('says the hardest grade of the session among its totals, whole, with videos and without', () => {
     const { rerender } = render(card(withVideos(THREE, 3, { hardestGrade: '7a/V6' })));
-    const line = screen.getByText('Hardest V3');
-    expect(line.hasAttribute('data-lines')).toBe(false);
-    // The hardest send says it itself.
+    const hardest = () => screen.getByText('Hardest').previousElementSibling;
+    expect(hardest()?.textContent).toBe('V3');
+    expect(hardest()?.hasAttribute('data-lines')).toBe(false);
     rerender(card(session({ hardestGrade: '7a/V6' })));
-    expect(screen.queryByText('Hardest V3')).toBeNull();
+    expect(hardest()?.textContent).toBe('V3');
   });
 
   it('says whose it is when it is theirs, or when nobody knows the name', () => {

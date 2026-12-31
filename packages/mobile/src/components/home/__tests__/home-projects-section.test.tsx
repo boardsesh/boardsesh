@@ -74,13 +74,26 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
 }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ onPress, testID }: { onPress: () => void; testID?: string }) =>
+    createElement('button', { onClick: onPress, 'data-testid': testID }),
+}));
 vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   insetGroupedRowStyles: { row: {}, text: {} },
 }));
 vi.mock('../HomeSectionFrame', () => ({
-  HomeSectionFrame: ({ title, testID, children }: { title: string; testID: string; children?: ReactNode }) =>
-    createElement('section', { 'data-testid': testID, 'aria-label': title }, children),
+  HomeSectionFrame: ({
+    title,
+    testID,
+    trailing,
+    children,
+  }: {
+    title: string;
+    testID: string;
+    trailing?: ReactNode;
+    children?: ReactNode;
+  }) => createElement('section', { 'data-testid': testID, 'aria-label': title }, trailing, children),
 }));
 vi.mock('../../ArtRow', () => ({
   ArtRow: ({
@@ -100,20 +113,6 @@ vi.mock('../../ArtRow', () => ({
       createElement('span', { 'data-testid': `${testID}-title` }, title),
       createElement('span', { 'data-testid': `${testID}-subtitle` }, subtitle),
     ),
-}));
-vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    testID,
-  }: {
-    children?: ReactNode;
-    onPress: () => void;
-    accessibilityLabel?: string;
-    testID?: string;
-  }) =>
-    createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, children),
 }));
 
 import { HomeProjectsSection } from '../HomeProjectsSection';

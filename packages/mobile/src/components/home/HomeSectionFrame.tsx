@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
+import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
 import { spacing } from '../../theme/tokens';
 
 /**
- * A Home card under its shelf header, spaced like the crew rings so the
- * sections read as one column whatever order the climber picks.
- *
- * Not a `ShelfSection` yet: its 28pt between shelves would leave these sections
- * 8pt further apart than the crew rings and Fresh beta, which keep 20pt until they
- * move to the shelf header too.
+ * A Home card or list under its shelf header, inset to the page's gutter. As far
+ * from the next section as a `ShelfSection`, which is for a shelf that runs from
+ * edge to edge.
  */
 export function HomeSectionFrame({
   title,
@@ -36,7 +33,7 @@ export function HomeSectionFrame({
 
 const styles = StyleSheet.create({
   section: {
-    paddingBottom: spacing[5],
+    paddingBottom: SHELF_SECTION_GAP,
   },
   body: {
     paddingTop: SHELF_HEADER_CONTENT_GAP,

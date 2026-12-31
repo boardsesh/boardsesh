@@ -18,7 +18,15 @@ const KILTER = {
 };
 const HOME_WALL = { ...KILTER, uuid: 'board-2', name: "Marco's wall", gymName: null, sizeId: 17, angle: 35 };
 
+type ViewStubProps = {
+  children?: ReactNode;
+  testID?: string;
+  accessibilityLabel?: string;
+  onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
+};
+
 const phone = vi.hoisted(() => ({
+  layOut: (_height: number): void => {},
   homeBoard: null as object | null,
   myBoards: [] as object[],
   bind: 'saves' as 'saves' | 'is refused' | 'throws',
@@ -52,8 +60,17 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: () => undefined },
-  View: (props: { children?: ReactNode; testID?: string; accessibilityLabel?: string }) =>
-    createElement('div', { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel }, props.children),
+  useWindowDimensions: () => ({ width: 402, fontScale: 1 }),
+  View: ({ onLayout, ...props }: ViewStubProps) => {
+    if (onLayout) {
+      phone.layOut = (height) => onLayout({ nativeEvent: { layout: { height } } });
+    }
+    return createElement(
+      'div',
+      { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel },
+      props.children,
+    );
+  },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('../../../../providers/theme-provider', () => ({
@@ -115,8 +132,10 @@ vi.mock('../../../boards/BoardThumbnail', () => ({
     createElement('img', { alt: '', 'data-testid': 'thumbnail', 'data-board': board.uuid }),
 }));
 vi.mock('../../../Card', () => ({
-  Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  Card: ({ children, style }: { children?: ReactNode; style?: { height?: number } }) =>
+    createElement('div', { 'data-height': style?.height }, children),
 }));
+vi.mock('react-native-mmkv', () => ({ createMMKV: () => new Map() }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
@@ -399,6 +418,27 @@ describe('without a board', () => {
     render(createElement(HomeBoardCard));
     expect(screen.getByTestId('home-board-loading')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the place as tall as the card was last time, without the climbers who were there', () => {
+    const placeHeight = () => {
+      cleanup();
+      phone.homeBoard = null;
+      phone.isResolving = true;
+      render(createElement(HomeBoardCard));
+      return screen.getByTestId('home-board-loading').parentElement?.getAttribute('data-height');
+    };
+    expect(placeHeight()).toBe('234');
+    phone.layOut(999);
+    cleanup();
+    phone.homeBoard = KILTER;
+    render(createElement(HomeBoardCard));
+    phone.layOut(261);
+    cleanup();
+    phone.liveSessions = [liveSession('big', ['kim'], { boardUuid: 'board-1' })];
+    render(createElement(HomeBoardCard));
+    phone.layOut(305);
+    expect(placeHeight()).toBe('261');
   });
 
   it('says Find your board once to a screen reader', () => {

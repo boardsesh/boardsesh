@@ -22,6 +22,7 @@ export type ShelfHeaderAction = {
   onPress: () => void;
   /** Defaults to `label`. "See all" alone doesn't say what it opens. */
   accessibilityLabel?: string;
+  testID?: string;
 };
 
 /** Makes the caption a link to the page it names ("Chosen by the {gym} team." opens the gym). */
@@ -70,6 +71,7 @@ export function ShelfHeader({ title, caption, captionAction, action, trailing, t
             label={action.label}
             onPress={action.onPress}
             accessibilityLabel={action.accessibilityLabel}
+            testID={action.testID}
             chevron
             // Its content is 8pt below: the target leans up, away from it.
             reach="up"

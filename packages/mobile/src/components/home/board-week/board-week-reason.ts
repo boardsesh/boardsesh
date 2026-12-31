@@ -52,13 +52,14 @@ function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Tr
   return t('mobile.home.sections.boardWeek.followedLogged', { count: followedClimberCount, names: listed });
 }
 
-/** The lines under a climb's name: its grade and why it is on the list, then who logged it. */
-export function boardWeekReasonLines(grade: string | null, reason: Reason, step: Step, t: Translate): string[] {
+/**
+ * Why a climb is on the list. `spoken` is all of it: the count, and who logged it. `short` is the one line a card
+ * has room for: the climbers they follow by name when there are any, or else the count.
+ */
+export function boardWeekReason(reason: Reason, step: Step, t: Translate): { short: string; spoken: string[] } {
   const usual = reason.usualCount == null ? 0 : Math.round(reason.usualCount);
-  const counts = countWords(reason, step, t);
-  const first = [
-    grade,
-    counts,
+  const counts = [
+    countWords(reason, step, t),
     !reason.isNew && usual > 0 ? t('mobile.home.sections.boardWeek.usual', { usual }) : null,
     // A new climb with no ascents already says so in its count.
     reason.isNew && reason.isSetterFollowed && reason.count > 0
@@ -68,7 +69,7 @@ export function boardWeekReasonLines(grade: string | null, reason: Reason, step:
     .filter(Boolean)
     .join(' · ');
   const followed = followedWords(reason, t);
-  return followed ? [first, followed] : [first];
+  return { short: followed ?? counts, spoken: followed ? [counts, followed] : [counts] };
 }
 
 export function boardWeekTagLabel(tag: Reason['tag'], t: Translate): string | null {

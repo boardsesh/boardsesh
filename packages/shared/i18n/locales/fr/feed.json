@@ -306,7 +306,6 @@
     "flashesCount_one": "{{count}} flash",
     "flashesCount_other": "{{count}} flashs",
     "hardestGrade": "{{grade}} plus dur",
-    "hardestInLine": "Plus dur : {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "Enchaîné",

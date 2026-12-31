@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     maxWidth: '100%',
     minHeight: 48,
     gap: spacing[2],

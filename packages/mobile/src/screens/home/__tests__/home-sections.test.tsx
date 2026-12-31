@@ -60,14 +60,16 @@ describe('Home sections', () => {
     );
   });
 
-  it('holds the cards back until Home is first opened', () => {
+  it('has boxes for the cards, and no feed or Customize yet, until Home is first opened', () => {
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
     focus.hasBeenFocused = false;
     const { rerender } = render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('');
+    expect(sectionOrder()).toEqual('places');
+    expect(screen.queryByTestId('home-customize')).toBeNull();
     focus.hasBeenFocused = true;
     rerender(createElement(HomeScreen));
     expect(sectionOrder()).toEqual('jumpBackIn projectBeta week');
+    expect(screen.getByTestId('home-customize')).toBeTruthy();
   });
 
   it('keeps Jump back in with everything else off, and Customize opens the sheet from there', () => {

@@ -57,10 +57,6 @@ vi.mock('../../Card', () => ({
   Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../StatusPill', () => ({
-  StatusPill: ({ label, wraps, testID }: { label: string; wraps?: boolean; testID?: string }) =>
-    createElement('span', { 'data-testid': testID, 'data-wraps': wraps }, label),
-}));
 vi.mock('../../Text', () => ({
   Text: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('p', { 'data-testid': testID }, children),
@@ -142,7 +138,7 @@ describe('HomeWeekCard', () => {
     expect(screen.queryByTestId('home-week-record')).toBeNull();
   });
 
-  it('puts the run under the totals at large text, whole', () => {
+  it('puts the run under the title at large text, whole', () => {
     text.fontScale = 1.35;
     render(
       createElement(HomeWeekCard, {
@@ -151,7 +147,7 @@ describe('HomeWeekCard', () => {
     );
     expect(screen.getByTestId('home-week-headline').getAttribute('data-direction')).toBeNull();
     expect(screen.getByTestId('home-week-totals')).toBeTruthy();
-    expect(screen.getByTestId('home-week-running').getAttribute('data-wraps')).toBe('true');
+    expect(screen.getByTestId('home-week-running').textContent).toContain('{"count":2}');
   });
 
   it('reads a week with nothing logged yet as a start, keeping the run', () => {

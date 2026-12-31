@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 import { useScopedRouter as useRouter } from '../lib/routing/scoped-navigation';
 import { useTranslation } from 'react-i18next';
-import { Avatar } from './Avatar';
+import { Avatar, type AvatarFallback } from './Avatar';
 import { PressableSurface } from './PressableSurface';
 import { hapticLight } from '../lib/haptics';
 
@@ -14,6 +14,8 @@ type PressableAvatarProps = {
   uri?: string | null;
   name?: string | null;
   size?: number;
+  /** What shows with no photo. Defaults to `initials`. */
+  fallback?: AvatarFallback;
   /**
    * Opens the profile some other way. For an avatar on a sheet: a route pushed
    * while the sheet is up lands under it, so the owner closes the sheet first.
@@ -41,6 +43,7 @@ export const PressableAvatar = memo(function PressableAvatar({
   uri,
   name,
   size = 40,
+  fallback,
   onOpenProfile,
   accessibilityLabel,
   testID,
@@ -61,7 +64,16 @@ export const PressableAvatar = memo(function PressableAvatar({
   }, [router, userId, onOpenProfile]);
 
   if (!userId) {
-    return <Avatar testID={testID} uri={uri} name={name} size={size} accessibilityLabel={accessibilityLabel} />;
+    return (
+      <Avatar
+        testID={testID}
+        uri={uri}
+        name={name}
+        size={size}
+        fallback={fallback}
+        accessibilityLabel={accessibilityLabel}
+      />
+    );
   }
 
   // Pad small avatars up to a 44pt target without enlarging the visible art.
@@ -79,7 +91,7 @@ export const PressableAvatar = memo(function PressableAvatar({
         accessibilityLabel ?? t('mobile.avatar.viewProfile', { name: name ?? t('mobile.avatar.thisClimber') })
       }
     >
-      <Avatar uri={uri} name={name} size={size} />
+      <Avatar uri={uri} name={name} size={size} fallback={fallback} />
     </PressableSurface>
   );
 });

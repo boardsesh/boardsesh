@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
-import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
+import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { useVideoFeed } from '../climb-videos/use-video-feed';
 import { openVideo } from '../video-player/open-video';
@@ -190,7 +190,7 @@ function StateRow({
 
 const styles = StyleSheet.create({
   section: {
-    paddingBottom: spacing[5],
+    paddingBottom: SHELF_SECTION_GAP,
   },
   body: {
     paddingTop: SHELF_HEADER_CONTENT_GAP,

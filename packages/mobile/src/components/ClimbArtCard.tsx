@@ -1,8 +1,9 @@
 import type { BoardName } from '@boardsesh/shared-schema';
 import { memo, type ComponentProps, type ComponentType } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
-import { spacing } from '../theme/tokens';
+import { borderRadius, spacing } from '../theme/tokens';
+import { artCardRenderWidth } from './climb-list-thumbnail-metrics';
 import type { ClimbListThumbnail } from './ClimbListThumbnail';
 import { PressableSurface } from './PressableSurface';
 import { ProfileGradePill } from './profile/ProfileGradePill';
@@ -35,7 +36,7 @@ export type ClimbArtCardProps = {
   gradeLabel: string | null;
   /** The chip's fill, when the grade shown is not the climb's own label. */
   gradeColor?: string;
-  /** Beside the grade. */
+  /** Beside the grade, on its line: short, such as "40°". Anything longer goes in `detail`. */
   meta?: string;
   /** Text of its own under the grade. It wraps and is never cut. */
   detail?: string;
@@ -78,7 +79,8 @@ export const ClimbArtCard = memo(function ClimbArtCard({
       style={{ width: art.width }}
       testID={testID}
     >
-      <View style={{ width: art.width, height: art.height }}>
+      {/* Boards are of every shape: one frame for all of them, so a shelf's art starts and ends level. */}
+      <View style={[styles.art, art, { backgroundColor: systemColors.tertiaryFill }]}>
         {boardName && layoutId !== null ? (
           <Thumbnail
             climbUuid={artKey}
@@ -89,10 +91,9 @@ export const ClimbArtCard = memo(function ClimbArtCard({
             setIds={setIds}
             mirrored={mirrored}
             size={art}
+            renderWidth={artCardRenderWidth(art.width, PixelRatio.get())}
           />
-        ) : (
-          <View style={[{ width: art.width, height: art.height }, { backgroundColor: systemColors.tertiaryFill }]} />
-        )}
+        ) : null}
       </View>
       <Text variant="subheadline" emphasized numberOfLines={1} maxFontSizeMultiplier={1.5} style={styles.name}>
         {name}
@@ -119,6 +120,7 @@ export const ClimbArtCard = memo(function ClimbArtCard({
 });
 
 const styles = StyleSheet.create({
+  art: { borderRadius: borderRadius.md, overflow: 'hidden' },
   name: { marginTop: spacing[2] },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: 2 },
   meta: { flexShrink: 1 },

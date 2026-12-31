@@ -30,7 +30,7 @@ import type { ProjectBeta } from './project-beta';
 import { useBetaWatched, useProjectBeta } from './use-project-beta';
 
 const PROJECTS_SHOWN = 3;
-const FEATURED_WIDTH = 150;
+const FEATURED_WIDTH = 170;
 const PLAY_SIZE = 48;
 const DOT_SIZE = 8;
 /** From here the words don't fit beside the still. */
@@ -165,7 +165,7 @@ const FeaturedProject = memo(function FeaturedProject({
             hitSlop={12}
             testID="home-project-beta-climb"
           >
-            <Text variant="headline" color={systemColors.label} numberOfLines={3}>
+            <Text variant="title3" emphasized color={systemColors.label} numberOfLines={3}>
               {name}
             </Text>
           </PressableSurface>
@@ -194,11 +194,11 @@ const FeaturedProject = memo(function FeaturedProject({
               title={t('mobile.home.sections.projectBeta.watch')}
               accessibilityLabel={t('mobile.home.sections.projectBeta.watchClimb', { climb: name })}
               variant="tonal"
-              size="small"
               minHeight={44}
               icon="play.fill"
               onPress={watch}
               ignoreContainerSafeArea
+              style={styles.watchButton}
             />
           </View>
         </View>
@@ -269,8 +269,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   words: { flex: 1, minWidth: 0, gap: spacing[2] },
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: borderRadius.full },
   newVideos: { flexShrink: 1 },
-  watch: { marginTop: 'auto', alignItems: 'flex-end' },
+  watch: { marginTop: 'auto' },
+  watchButton: { width: '100%' },
 });

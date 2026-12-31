@@ -49,6 +49,7 @@ export function useHomeHeader({
         }
         onCustomize={handleOpenCustomize}
         heading={heading}
+        isPlaced={hasBeenFocused}
       />
     ),
     [topSectionIds, hasBeenFocused, boardReady, betaBoard, handleOpenCustomize, heading],

@@ -8,19 +8,22 @@ export function HomeHeaderView({
   sections,
   onCustomize,
   heading,
+  isPlaced = true,
 }: {
   notices?: ReactNode;
   sections?: ReactNode;
   onCustomize: () => void;
   heading?: string;
+  /** False until the sections are in: what is under them would only be pushed down. */
+  isPlaced?: boolean;
 }) {
   return (
     <View style={styles.header}>
       {notices}
       {sections}
-      <HomeCustomizeButton onPress={onCustomize} />
-      {heading ? (
-        <Text variant="title3" accessibilityRole="header" style={styles.feedHeading}>
+      {isPlaced ? <HomeCustomizeButton onPress={onCustomize} /> : null}
+      {isPlaced && heading ? (
+        <Text variant="title2" emphasized accessibilityRole="header" style={styles.feedHeading}>
           {heading}
         </Text>
       ) : null}
