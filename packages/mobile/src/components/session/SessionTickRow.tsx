@@ -1,9 +1,6 @@
 import type { SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
-import { useGradeFormat } from '../../hooks/use-grade-format';
-import { clampDifficultyId, getBoulderGradeById, resolveCrowdDifficultyId } from '../../lib/boardsesh-grade-display';
 import { isClimbLaterViewer } from '../../lib/climb-later/climb-later-session';
 import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
 import { hapticSelection } from '../../lib/haptics';
@@ -13,10 +10,9 @@ import { tickToClimb } from '../../lib/tick-to-climb';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { ClimbActionsPressable } from '../climb-actions/ClimbActionsPressable';
 import { useRowBookmark } from '../climb-later/ClimbLaterBookmark';
-import { ClimbListItemContent } from '../ClimbListItemContent';
 import { PressableAvatar } from '../PressableAvatar';
-import { gradeBadgeColor } from '../you/profile-chart-colors';
 import { SessionTickRowView, formatAttemptText } from './SessionTickRowView';
+import { SessionTickClimbContent, useSessionTickGrade } from './SessionTickClimbContent';
 
 type SessionTickRowProps = {
   tick: SessionDetailTick;
@@ -33,8 +29,7 @@ export const SessionTickRow = memo(function SessionTickRow({
   onPress,
 }: SessionTickRowProps) {
   const { t } = useTranslation(['session', 'climbs']);
-  const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
-  const boardseshActive = useBoardseshGradesActive();
+  const grade = useSessionTickGrade(tick);
   const { getClimbActions } = useDrawerHost();
 
   const attemptText = formatAttemptText(tick, t);
@@ -79,30 +74,14 @@ export const SessionTickRow = memo(function SessionTickRow({
   // this per-row call is O(1) after the first lookup for the board.
   const boardConfig = renderBoardToPlaylistConfig(tick.boardType, tick.layoutId, tick.renderBoard);
 
-  // The logger's OWN grade (`tick.difficulty`) wins; only an ungraded tick falls
-  // back to the crowd grade — the Boardsesh grade when the app-wide toggle is on
-  // and it's trusted, otherwise nothing (session ticks carry no consensus grade).
-  const crowdDifficulty = tick.difficulty == null ? resolveCrowdDifficultyId(tick, boardseshActive) : null;
-  const effectiveDifficulty = tick.difficulty ?? crowdDifficulty;
-  const gradeLabel =
-    formatGradeByDifficultyId(effectiveDifficulty, tick.boardType) ??
-    formatGrade(tick.difficultyName, tick.boardType) ??
-    tick.difficultyName;
-  const gradeColorName =
-    tick.difficultyName ??
-    (crowdDifficulty != null
-      ? (getBoulderGradeById(clampDifficultyId(crowdDifficulty), tick.boardType)?.difficulty_name ?? null)
-      : null);
-  const gradeColor = gradeLabel ? gradeBadgeColor(gradeColorName ?? gradeLabel) : undefined;
-
   return (
     <SessionTickRowView
       tick={tick}
       isMultiUser={isMultiUser}
       participant={participant}
       onPress={handlePress}
-      gradeLabel={gradeLabel}
-      gradeColor={gradeColor}
+      gradeLabel={grade.gradeLabel}
+      gradeColor={grade.gradeColor}
       bookmark={bookmark}
       avatar={
         <PressableAvatar
@@ -125,7 +104,7 @@ export const SessionTickRow = memo(function SessionTickRow({
       )}
       climbContent={
         climb && boardConfig ? (
-          <ClimbListItemContent
+          <SessionTickClimbContent
             climb={climb}
             boardName={boardConfig.boardName}
             layoutId={boardConfig.layoutId}
@@ -133,7 +112,7 @@ export const SessionTickRow = memo(function SessionTickRow({
             setIds={boardConfig.setIds.join(',')}
             angle={tick.angle}
             subtitleDetailParts={detailParts}
-            showAscentStatus={false}
+            grade={grade}
             primarySubtitleOverride={isMultiUser ? (participant?.displayName ?? null) : null}
           />
         ) : undefined

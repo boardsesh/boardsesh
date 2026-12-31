@@ -295,7 +295,7 @@ type ClimbListItemContentProps = {
    * The leaf components to mount. Omitted, the live ones. Must be a stable
    * object: a new one remounts every leaf.
    */
-  leaves?: ClimbRowLeaves;
+  leaves?: Partial<ClimbRowLeaves>;
 };
 
 /**
