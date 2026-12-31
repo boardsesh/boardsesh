@@ -6,7 +6,6 @@ import { boardClimbAliases, boardClimbs } from '../../schema/boards/unified';
 import { unavailableCatalogClimbCondition } from '../climbs/withdrawn-catalog-climbs';
 import { contentVisibilityCondition, publicClimbCondition } from '../privacy';
 import { rowsOf } from '../util/rows';
-import { setSerialPlan } from '../util/serial-plan';
 
 /**
  * Which climbs are rising on their board (docs/data/trending.md): more
@@ -106,6 +105,9 @@ function inList(column: SQL, values: readonly string[]): SQL {
  * `appCountBoards` are the boards whose app counts are on record without a hole
  * from the start of the baseline until today. The rest use our logs alone: with
  * half a baseline, half the board looks like it came out of nowhere.
+ *
+ * Run it in a transaction with parallel plans off and a statement timeout
+ * (`boundedRead` in the job).
  */
 export async function findRisingClimbs(
   db: Db,
@@ -240,8 +242,5 @@ export async function findRisingClimbs(
     WHERE climbers >= ${MIN_RATIO} * (expected + 0.5)
       AND climbers - expected >= ${MIN_EXTRA_CLIMBERS}`;
 
-  return db.transaction(async (transaction) => {
-    await setSerialPlan(transaction);
-    return rowsOf<RisingClimbRow>(await transaction.execute(statement));
-  });
+  return rowsOf<RisingClimbRow>(await db.execute(statement));
 }

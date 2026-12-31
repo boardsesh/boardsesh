@@ -2,7 +2,6 @@ import { and, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardClimbStatsHistory } from '../../schema/boards/unified';
 import { rowsOf } from '../util/rows';
-import { setSerialPlan } from '../util/serial-plan';
 
 /** The weekly `board_climb_stats_history` snapshots that backfill `board_climb_ascent_days`. */
 
@@ -68,54 +67,51 @@ export function splitIdRange({ firstId, lastId }: HistoryIdRange, size: bigint):
   return ranges;
 }
 
-/**
- * The weekly snapshots taken since `since` (`YYYY-MM-DD`), oldest first, for
- * all the boards asked for. The table holds millions of rows since then, so it
- * is read in id ranges; `onRange` hears about each one before it is read.
- */
-export async function listHistorySnapshots(
-  db: Db,
-  boardTypes: readonly string[],
-  since: string,
-  onRange: (index: number, total: number) => void = () => {},
-): Promise<HistorySnapshot[]> {
+/** The history written since `since` (`YYYY-MM-DD`), cut into ranges to list one at a time. */
+export async function historyRangesSince(db: Db, since: string): Promise<HistoryIdRange[]> {
   const firstId = await firstHistoryIdSince(db, since);
   const [newest] = await db
     .select({ id: sql<string | null>`max(${boardClimbStatsHistory.id})::text` })
     .from(boardClimbStatsHistory);
-  if (firstId === null || !newest?.id) {
-    return [];
-  }
+  return firstId === null || !newest?.id
+    ? []
+    : splitIdRange({ firstId: firstId.toString(), lastId: newest.id }, LISTING_RANGE_IDS);
+}
+
+/** The parts of the weekly snapshots of `boardTypes`, taken since `since`, that lie in `range`. */
+export function snapshotsInRange(
+  db: Db,
+  boardTypes: readonly string[],
+  since: string,
+  range: HistoryIdRange,
+): Promise<HistorySnapshot[]> {
   const day = sql<string>`${boardClimbStatsHistory.createdAt}::date::text`;
+  return db
+    .select({
+      boardType: boardClimbStatsHistory.boardType,
+      day,
+      firstId: sql<string>`min(${boardClimbStatsHistory.id})::text`,
+      lastId: sql<string>`max(${boardClimbStatsHistory.id})::text`,
+    })
+    .from(boardClimbStatsHistory)
+    .where(
+      and(
+        gte(boardClimbStatsHistory.id, BigInt(range.firstId)),
+        lte(boardClimbStatsHistory.id, BigInt(range.lastId)),
+        inArray(boardClimbStatsHistory.boardType, [...boardTypes]),
+        gte(boardClimbStatsHistory.createdAt, since),
+      ),
+    )
+    .groupBy(boardClimbStatsHistory.boardType, day);
+}
+
+/** Whole snapshots from the parts of consecutive ranges, oldest first per board. */
+export function joinSnapshotParts(parts: readonly HistorySnapshot[]): HistorySnapshot[] {
   const snapshots = new Map<string, HistorySnapshot>();
-  const ranges = splitIdRange({ firstId: firstId.toString(), lastId: newest.id }, LISTING_RANGE_IDS);
-  for (const [index, range] of ranges.entries()) {
-    onRange(index, ranges.length);
-    const found = await db.transaction(async (transaction) => {
-      await setSerialPlan(transaction);
-      return transaction
-        .select({
-          boardType: boardClimbStatsHistory.boardType,
-          day,
-          firstId: sql<string>`min(${boardClimbStatsHistory.id})::text`,
-          lastId: sql<string>`max(${boardClimbStatsHistory.id})::text`,
-        })
-        .from(boardClimbStatsHistory)
-        .where(
-          and(
-            gte(boardClimbStatsHistory.id, BigInt(range.firstId)),
-            lte(boardClimbStatsHistory.id, BigInt(range.lastId)),
-            inArray(boardClimbStatsHistory.boardType, [...boardTypes]),
-            gte(boardClimbStatsHistory.createdAt, since),
-          ),
-        )
-        .groupBy(boardClimbStatsHistory.boardType, day);
-    });
-    for (const part of found) {
-      const key = `${part.boardType}:${part.day}`;
-      // Ranges are read in id order, so an earlier part holds the first id.
-      snapshots.set(key, { ...part, firstId: snapshots.get(key)?.firstId ?? part.firstId });
-    }
+  for (const part of parts) {
+    const key = `${part.boardType}:${part.day}`;
+    // Ranges come in id order, so an earlier part holds the first id.
+    snapshots.set(key, { ...part, firstId: snapshots.get(key)?.firstId ?? part.firstId });
   }
   return [...snapshots.values()].sort(
     (left, right) => left.boardType.localeCompare(right.boardType) || left.day.localeCompare(right.day),

@@ -42,18 +42,15 @@ function changedStatsCondition(boardType: string, since: string | null): SQL {
       ${since === null ? sql`` : sql`AND updated_at >= ${since}::timestamp - ${WATERMARK_SLACK}::interval`}`;
 }
 
-/** The changed rows of {@link currentCounts} cut into ranges of about `size` rows. One range on a quiet night. */
-export async function changedClimbRanges(
-  db: Db,
-  boardType: string,
-  since: string | null,
-  size: number,
-): Promise<ClimbRange[]> {
+export const WHOLE_BOARD: ClimbRange = { after: null, through: null };
+
+/** The board cut into ranges of about `size` stats rows, never inside a climb. */
+export async function statsClimbRanges(db: Db, boardType: string, size: number): Promise<ClimbRange[]> {
   const bounds = rowsOf<{ climb_uuid: string }>(
     await db.execute(sql`
       SELECT climb_uuid FROM (
         SELECT climb_uuid, row_number() OVER (ORDER BY climb_uuid) AS position
-        FROM ${boardClimbStats} WHERE ${changedStatsCondition(boardType, since)}
+        FROM ${boardClimbStats} WHERE board_type = ${boardType}
       ) numbered
       WHERE position % ${size}::int = 0 ORDER BY climb_uuid`),
   ).map((row) => row.climb_uuid);

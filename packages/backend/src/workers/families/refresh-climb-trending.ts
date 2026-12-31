@@ -18,14 +18,15 @@ export const refreshClimbTrendingFamily: BackgroundJobFamilyModule<z.infer<typeo
     // A normal night should take under a minute. The first run also folds about
     // 14 weekly snapshots per app board into board_climb_ascent_days, in several
     // hundred short batches. One that runs out of time goes on where it stopped.
-    expireInSeconds: 7200,
+    expireInSeconds: 3600,
     retryLimit: 2,
     retryDelay: 300,
     retryBackoff: true,
     retryDelayMax: 900,
     deadlineSeconds: 72_000,
     // No heartbeat lands while a write batch is open. Batches are at most 25,000
-    // history ids or 2,000 stats rows, and a statement in one fails after 200 s.
+    // history ids, 2,000 stats rows on a first run, or one night's changes, and a
+    // statement in one fails after 200 s. Reads get 300 s each.
     heartbeatSeconds: 300,
   },
   payload,

@@ -7,22 +7,25 @@
  * a whole snapshot never is one. Finished batches stay, and an unfinished
  * backfill goes on at the newest day it recorded.
  */
-import { sql } from 'drizzle-orm';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { boardClimbTrendingRuns } from '../schema/app/climb-trending';
 import {
-  changedClimbRanges,
   currentCounts,
   discardAscentDay,
   foldAscentCounts,
+  historyRangesSince,
+  joinSnapshotParts,
   lastRecordedDay,
-  listHistorySnapshots,
   pruneAscentDays,
   snapshotCounts,
+  snapshotsInRange,
   splitIdRange,
+  statsClimbRanges,
   statsHighWaterMark,
+  WHOLE_BOARD,
   type HistorySnapshot,
 } from '../queries/climb-trending';
+import { boundedRead, boundedWrite } from './bounded-statements';
 import type { JobDatabase, JobRunOptions } from './types';
 
 /**
@@ -34,11 +37,10 @@ export const SYNCED_WITHIN_DAYS = 3;
 
 /** History ids per write batch. Neighbours in the history are neighbours in the record, so this reads few pages. */
 const SNAPSHOT_BATCH_IDS = BigInt(25_000);
-/** Stats rows per write batch. These come in climb order, so each can cost a few pages of its own. */
+/** Stats rows per write batch of a first run. These come in climb order, so each can cost a few pages of its own. */
 const CURRENT_BATCH_ROWS = 2_000;
-const DELETE_BATCH_ROWS = 5_000;
-/** Far above any batch and inside the 300 s heartbeat, so a stuck statement fails while the attempt can still report it. */
-const BATCH_STATEMENT_TIMEOUT = sql`SET LOCAL statement_timeout = '200s'`;
+/** Every delete reads past the old rows that stay, so many small ones cost more than a few large ones. */
+const DELETE_BATCH_ROWS = 50_000;
 
 export type AscentRecording = Required<Pick<JobRunOptions, 'db' | 'signal' | 'transact' | 'log'>> & { today: string };
 
@@ -54,17 +56,13 @@ export function daysBefore(day: string, days: number): string {
 
 /** Commit one batch and log what it did and how long it took. */
 async function writeBatch(
-  { signal, transact, log }: AscentRecording,
+  recording: AscentRecording,
   label: string,
   write: (transaction: JobDatabase) => Promise<number>,
 ): Promise<number> {
-  signal.throwIfAborted();
   const startedAt = Date.now();
-  const rows = await transact(async (transaction) => {
-    await transaction.execute(BATCH_STATEMENT_TIMEOUT);
-    return write(transaction);
-  });
-  log.info(`[trending]   ${label}: ${rows} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+  const rows = await boundedWrite(recording, write);
+  recording.log.info(`[trending]   ${label}: ${rows} rows in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
   return rows;
 }
 
@@ -122,16 +120,28 @@ async function backfill(
   return recorded;
 }
 
-/** Fold the counts that changed since `since` as today's, and move the board's mark with the last batch. */
+/**
+ * Fold the counts that changed since `since` as today's, and move the board's
+ * mark with the last batch.
+ *
+ * After the first run this is one batch, on purpose. A day on record counts as
+ * a finished day: half of one left by a failed night would give the climbs it
+ * missed one day's allowance for two days of ascents (`foldAscentCounts`), and
+ * hide a pause from `daily_since`. The first run may split its day, because
+ * `backfill` removes an unfinished one.
+ */
 async function recordToday(recording: AscentRecording, board: BoardName, since: string | null): Promise<number> {
-  const { db, today } = recording;
-  const through = await statsHighWaterMark(db, board);
+  const { today } = recording;
+  const through = await boundedRead(recording, (db) => statsHighWaterMark(db, board));
   if (through === null) {
     return 0;
   }
-  const previousDay = since === null ? null : await lastRecordedDay(db, board, today);
+  const previousDay = since === null ? null : await boundedRead(recording, (db) => lastRecordedDay(db, board, today));
   const unbroken = previousDay !== null && previousDay >= daysBefore(today, SYNCED_WITHIN_DAYS);
-  const ranges = await changedClimbRanges(db, board, since, CURRENT_BATCH_ROWS);
+  const ranges =
+    since === null
+      ? await boundedRead(recording, (db) => statsClimbRanges(db, board, CURRENT_BATCH_ROWS))
+      : [WHOLE_BOARD];
   let recorded = 0;
   for (const [part, range] of ranges.entries()) {
     recorded += await writeBatch(
@@ -166,10 +176,11 @@ export async function recordAscents(
   readThrough: ReadonlyMap<string, string | null>,
   oldestDay: string,
 ): Promise<Map<BoardName, number>> {
-  const { db, signal, log, today } = recording;
+  const { log, today } = recording;
   const resumeDays = new Map<BoardName, string | null>();
   for (const board of boards.filter((candidate) => !readThrough.get(candidate))) {
-    resumeDays.set(board, await lastRecordedDay(db, board, daysBefore(today, -1)));
+    const tomorrow = daysBefore(today, -1);
+    resumeDays.set(board, await boundedRead(recording, (db) => lastRecordedDay(db, board, tomorrow)));
   }
   let snapshots: HistorySnapshot[] = [];
   if (resumeDays.size > 0) {
@@ -177,10 +188,13 @@ export async function recordAscents(
     const startDays = [...resumeDays.values()].map((day) => (day !== null && day > oldestDay ? day : oldestDay));
     const [firstDay] = startDays.sort();
     log.info(`[trending] backfill of ${unbuilt.join(', ')}: looking for weekly snapshots since ${firstDay}`);
-    snapshots = await listHistorySnapshots(db, unbuilt, firstDay, (index, total) => {
-      signal.throwIfAborted();
-      log.info(`[trending]   reading the weekly history, part ${index + 1} of ${total}`);
-    });
+    const ranges = await boundedRead(recording, (db) => historyRangesSince(db, firstDay));
+    const parts: HistorySnapshot[] = [];
+    for (const [index, range] of ranges.entries()) {
+      log.info(`[trending]   reading the weekly history, part ${index + 1} of ${ranges.length}`);
+      parts.push(...(await boundedRead(recording, (db) => snapshotsInRange(db, unbuilt, firstDay, range))));
+    }
+    snapshots = joinSnapshotParts(parts);
   }
 
   const recorded = new Map<BoardName, number>();

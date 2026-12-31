@@ -29,6 +29,7 @@ import {
   type RisingClimb,
   type RisingClimbRow,
 } from '../queries/climb-trending';
+import { boundedRead, boundedWrite } from './bounded-statements';
 import { daysBefore, pruneOldDays, recordAscents, SYNCED_WITHIN_DAYS, utcDay } from './climb-trending-ascents';
 import { defaultTransact, type JobDatabase, type JobRunOptions } from './types';
 
@@ -164,15 +165,18 @@ export async function runRefreshClimbTrending(
   const transact = options.transact ?? defaultTransact(db);
   const today = utcDay(now);
 
-  signal.throwIfAborted();
+  const reading = { db, signal };
   const syncedSince = daysBefore(today, SYNCED_WITHIN_DAYS);
   const synced = new Set<BoardName>();
   for (const board of boards) {
-    if (APP_COUNT_BOARDS.has(board) && (await hasUpstreamCountsSince(db, board, syncedSince))) {
+    if (
+      APP_COUNT_BOARDS.has(board) &&
+      (await boundedRead(reading, (reader) => hasUpstreamCountsSince(reader, board, syncedSince)))
+    ) {
       synced.add(board);
     }
   }
-  const runs = await db.select().from(boardClimbTrendingRuns);
+  const runs = await boundedRead(reading, (reader) => reader.select().from(boardClimbTrendingRuns));
   const readThrough = new Map(runs.map((run) => [run.boardType, run.statsUpdatedThrough]));
   const oldestDay = daysBefore(today, TRENDING_REACH_DAYS + SNAPSHOT_SLACK_DAYS);
   const recording = { db, signal, transact, log, today };
@@ -190,7 +194,8 @@ export async function runRefreshClimbTrending(
     const startedAt = Date.now();
     const appCountBoards: BoardName[] = [];
     for (const board of synced) {
-      const gap = await longestRecordGap(db, board, daysBefore(today, window.days + window.baselineDays), today);
+      const baselineStart = daysBefore(today, window.days + window.baselineDays);
+      const gap = await boundedRead(reading, (reader) => longestRecordGap(reader, board, baselineStart, today));
       if (gap !== null && gap <= MAX_RECORD_GAP_DAYS) {
         appCountBoards.push(board);
       } else {
@@ -200,7 +205,9 @@ export async function runRefreshClimbTrending(
         );
       }
     }
-    rising.push(...(await findRisingClimbs(db, boards, window, today, appCountBoards)));
+    rising.push(
+      ...(await boundedRead(reading, (reader) => findRisingClimbs(reader, boards, window, today, appCountBoards))),
+    );
     log.info(`[trending] ${window.days}-day window computed in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
   }
 
@@ -214,7 +221,7 @@ export async function runRefreshClimbTrending(
       log.warn(`[trending] ${board}: breaker tripped, keeping the previous rows (${trips.join('; ')})`);
     } else {
       const rows = boardRising.map(({ activeClimbs: _activeClimbs, ...row }): RisingClimb => row);
-      stored = await transact((transaction) => storeRising(transaction, board, rows, now));
+      stored = await boundedWrite(recording, (transaction) => storeRising(transaction, board, rows, now));
     }
     const result: ClimbTrendingBoardResult = {
       board,

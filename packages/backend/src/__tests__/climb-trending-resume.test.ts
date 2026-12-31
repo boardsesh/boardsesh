@@ -6,7 +6,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, expect, it } from 'vite-plus/test';
 import type { JobTransact } from '@boardsesh/db/jobs';
-import { currentCounts, foldAscentCounts } from '@boardsesh/db/queries';
+import { currentCounts, foldAscentCounts, WHOLE_BOARD } from '@boardsesh/db/queries';
 import { db } from '../db/client';
 import {
   LAYOUT,
@@ -147,12 +147,7 @@ it('looks a climb up by its key when the table has no statistics yet', async () 
       return [];
     },
   } as unknown as Parameters<typeof foldAscentCounts>[0];
-  await foldAscentCounts(
-    explaining,
-    'tension',
-    '2026-10-28',
-    currentCounts('tension', null, { after: null, through: null }),
-  );
+  await foldAscentCounts(explaining, 'tension', '2026-10-28', currentCounts('tension', null, WHOLE_BOARD));
   const lookups = plan.filter((line) => /board_climb_ascent_days (earlier|known)/.test(line));
   expect(lookups.length).toBeGreaterThanOrEqual(2);
   expect(lookups.filter((line) => line.includes('board_day_idx'))).toEqual([]);

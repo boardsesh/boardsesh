@@ -129,7 +129,11 @@ Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switch
 4. Compute each window for all boards in one read.
 5. For each board type, write the difference with the stored rows in one transaction with `computed_at`.
 
-**Write batches are small.** No heartbeat lands while a write batch is open ([background-workers.md](../backend/background-workers.md)), so a batch covers at most 25,000 history ids, 2,000 stats rows or 5,000 deletes, and a statement in one is cancelled after 200 s. A finished batch stays. An unfinished backfill goes on at the newest day on record: the days before it are complete, and folding that day again writes only what is missing.
+**Write batches are small.** No heartbeat lands while a write batch is open ([background-workers.md](../backend/background-workers.md)), so a batch covers at most 25,000 history ids, 2,000 stats rows of a first run or 50,000 deletes, and a statement in one is cancelled after 200 s. A finished batch stays. An unfinished backfill goes on at the newest day on record: the days before it are complete, and folding that day again writes only what is missing.
+
+**A night's own counts are one batch per board,** committed with `stats_updated_through` (about 22,000 rows). Do not split it: a day on record counts as a finished one, so half a day left by a failed night would give the climbs it missed one day's allowance for two days of ascents. The first run may split its day because the backfill removes an unfinished one.
+
+**Reads are limited too.** Each has 300 s, and the job stops waiting when the attempt is lost. The worker runs one batch job at a time and its heartbeat lands during a read, so without the limit a hung read would hold up the 07:15 snapshot export until the 1 hour lease ends.
 
 A second run on the same day writes nothing but the run marks. The job loads only the rising rows; everything else stays in Postgres.
 
@@ -177,9 +181,9 @@ Check a change to either on a freshly truncated table, not only on a full one.
    Expect several hundred batches. How long they take in production is not known yet: multiply the seconds on the first lines. A batch over 60 s, or no new line for 10 minutes, is a problem.
 5. Set `CLIMB_TRENDING_SCHEDULE=on` on the backend and redeploy it. App rows are ready after 7 nightly runs.
 
-**When it stops halfway,** nothing is lost. An attempt has 2 hours and pg-boss tries 3 times; each attempt logs `going on with the backfill at <day>`. If the run ends as `failed`, enqueue it again and it goes on from there. Do not empty the tables first.
+**When it stops halfway,** nothing is lost. An attempt has 1 hour and pg-boss tries 3 times; each attempt logs `going on with the backfill at <day>`. If the run ends as `failed`, enqueue it again and it goes on from there. Do not empty the tables first.
 
-`[trending] stopped: …` gives the reason when the job itself failed. `SQLSTATE 42501` is a missing grant: run the migrator with `batch=<login>` in `MIGRATION_WORKER_ROLES`. `57014` is a statement over 200 s. A missing grant fails in seconds with `ATTEMPT_FAILED`. `ATTEMPT_EXPIRED` is something else: a write batch longer than the 300 s heartbeat, a dead worker, or the 2 hours used up.
+`[trending] stopped: …` gives the reason when the job itself failed. `SQLSTATE 42501` is a missing grant: run the migrator with `batch=<login>` in `MIGRATION_WORKER_ROLES`. `57014` is a statement over its limit (200 s for a write, 300 s for a read). A missing grant fails in seconds with `ATTEMPT_FAILED`. `ATTEMPT_EXPIRED` is something else: a write batch longer than the 300 s heartbeat, a dead worker, or the hour used up.
 
 ### After that
 
