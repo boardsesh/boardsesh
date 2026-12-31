@@ -196,6 +196,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
     enableDynamicSizing,
     activeIndex,
     contentSizedOnAndroid,
+    scrollsWhenTall: scrollable && Boolean(header || footer),
     fillsDetent,
   });
   // Dev-only observers for #3922 — they feed a log line, never layout.
@@ -280,13 +281,13 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // scrollable sheet sizes to its content and anything past the detent is
   // clipped and unreachable instead of scrolling.
   //
-  // On Android's content-fitting path the column takes a `maxHeight`, not `flex: 1`,
+  // On the content-fitting path the column takes a `maxHeight` (Android, and iOS with a scroll), not `flex: 1`,
   // so the body can't `flex: 1` into it — it takes its content height at rest
   // (this is what closes the void) and `flexShrink: 1` so it shrinks and scrolls
   // once a keyboard-up long note pushes the column into that ceiling.
   const resolveBodyStyle = () => {
     if (hasChrome) {
-      if (contentSizedOnAndroid) {
+      if (columnStyle.maxHeight !== undefined) {
         return styles.contentShrink;
       }
       return styles.content;
@@ -319,11 +320,10 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
     },
     [observeContentLayout, hasChrome, onColumnLayout],
   );
-  const bodyLayout = handleBodyLayout;
   // A focused field that opts in (the tick note) is scrolled clear of the pinned
   // footer once the keyboard shrinks the body (#5665). See sheet-scroll-into-view.
   const { scrollIntoView, scrollProps } = useSheetScrollIntoViewHost({
-    onBodyLayout: bodyLayout,
+    onBodyLayout: handleBodyLayout,
     lastDetentIndex,
     activeIndex,
     snapToIndex: snapWithoutHaptic,
@@ -353,7 +353,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
       );
     }
     return (
-      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
+      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={handleBodyLayout}>
         {children}
       </View>
     );

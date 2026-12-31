@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SHEET_DETENT_LARGE } from './sheet-snap-points';
 
 // The wrapper's drag-indicator padding plus a little slack. The bound errs SHORT
 // on purpose — a few spare points below a pinned footer beat a clipped footer
@@ -46,6 +47,10 @@ type SheetColumnStyleOptions = {
    * host — so the sheet sizes to the form yet a keyboard-up long note still
    * scrolls under the pinned footer instead of clipping (#4720). */
   contentSizedOnAndroid?: boolean;
+  /** With `enableDynamicSizing` on iOS: the body scrolls under a header or over a footer. The native side gives
+   * content taller than the screen all the height it asks for, which puts the header off the top, so the column
+   * stops at the large detent and the body scrolls in what is left. */
+  scrollsWhenTall?: boolean;
   /** Nothing is pinned to the sheet's bottom edge (a header-only sheet, such
    * as Customize Home). The bound below exists to keep a pinned footer on
    * screen, and it errs short and only follows settled detents, so a list in
@@ -80,6 +85,7 @@ export function useSheetColumnStyle(
     enableDynamicSizing = false,
     activeIndex = 0,
     contentSizedOnAndroid = false,
+    scrollsWhenTall = false,
     fillsDetent = false,
   }: SheetColumnStyleOptions = {},
 ): ViewStyle {
@@ -91,13 +97,25 @@ export function useSheetColumnStyle(
         ? { maxHeight: Math.round(windowHeight - insets.top - ANDROID_SHEET_HANDLE_HEIGHT) }
         : fillStyle;
     }
+    if (Platform.OS === 'ios' && enableDynamicSizing && scrollsWhenTall) {
+      return { maxHeight: iosDetentColumnHeight(SHEET_DETENT_LARGE, windowHeight, insets.top) ?? undefined };
+    }
     if (Platform.OS !== 'ios' || enableDynamicSizing || fillsDetent || !snapPoints || snapPoints.length === 0) {
       return fillStyle;
     }
     const index = Math.min(Math.max(activeIndex, 0), snapPoints.length - 1);
     const height = iosDetentColumnHeight(snapPoints[index], windowHeight, insets.top);
     return height == null ? fillStyle : { height };
-  }, [snapPoints, enableDynamicSizing, activeIndex, windowHeight, insets.top, contentSizedOnAndroid, fillsDetent]);
+  }, [
+    snapPoints,
+    enableDynamicSizing,
+    activeIndex,
+    windowHeight,
+    insets.top,
+    contentSizedOnAndroid,
+    scrollsWhenTall,
+    fillsDetent,
+  ]);
 }
 
 /** Estimate available space for a snap point without applying a fixed column style. */

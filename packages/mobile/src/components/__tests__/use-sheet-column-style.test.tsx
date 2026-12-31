@@ -105,6 +105,14 @@ describe('useSheetColumnStyle', () => {
     expect(result.current).toEqual({ maxHeight: 752 });
   });
 
+  it('stops an iOS sheet that fits its content at the large detent, when its body can scroll', () => {
+    const { result: scrolls } = renderHook(() =>
+      useSheetColumnStyle(undefined, { enableDynamicSizing: true, scrollsWhenTall: true }),
+    );
+    const { result: plain } = renderHook(() => useSheetColumnStyle(undefined, { enableDynamicSizing: true }));
+    expect([scrolls.current, plain.current]).toEqual([{ maxHeight: 678 }, FILL]);
+  });
+
   it('ignores contentSizedOnAndroid on iOS (detents still win there)', () => {
     const { result } = renderHook(() => useSheetColumnStyle(['90%'], { contentSizedOnAndroid: true }));
     // round(776 × 0.9) − 20 = 678, exactly as without the flag.
