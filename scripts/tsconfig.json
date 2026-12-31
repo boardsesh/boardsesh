@@ -107,6 +107,7 @@
     "mobile-ota-preview-candidates.test.ts",
     "mobile-ota-preview-base-context.test.ts",
     "mobile-ota-preview-refresh.ts",
+    "mobile-ota-preview-refresh-inputs.ts",
     "mobile-ota-preview-refresh.test.ts",
     "mobile-ota-preview-refresh-capacity.test.ts",
     "mobile-ota-preview-refresh-stacks.test.ts",

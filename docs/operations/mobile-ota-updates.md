@@ -3612,9 +3612,9 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   Native changes and base advances also reset. Historical dual-base records reset once during migration.
   The gate scans the PR diff for
   fingerprint paths (`packages/mobile/app.config.ts`, `fingerprint.config.js`, `eas.json`,
-  `assets/icon.png`, `assets/splash-icon.png`, `assets/adaptive-icon.png`, `plugins/`, `modules/`,
-  `locales/`, `targets/`, `ios/`, `android/`, `packages/mobile/package.json`, `patches/`, the root
-  manifest and lockfile — every repo-local source
+  `assets/icon.png`, `assets/splash-icon.png`, `assets/adaptive-icon.png`,
+  `assets/monochrome-icon.png`, `plugins/`, `modules/`, `locales/`, `targets/`, `ios/`, `android/`,
+  `packages/mobile/package.json`, `patches/`, the root manifest and lockfile — every repo-local source
   `vp exec expo-updates fingerprint:generate --platform <p> --debug` lists) and emits
   a native-change signal. Every publishing run also compares the pinned main SHA and the PR's base
   ref/SHA against the latest per-PR deployment's versioned `otaPreviewBases` payload. That deployment
@@ -3759,12 +3759,13 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   The inputs are the gate's native-fingerprint paths (root `package.json`, `pnpm-lock.yaml`,
   `pnpm-workspace.yaml`, `patches/`, and under `packages/mobile/`: `app.config.ts`, `package.json`,
   `fingerprint.config.js`, `eas.json`, `assets/icon.png`, `assets/splash-icon.png`,
-  `assets/adaptive-icon.png`, `plugins/`, `modules/`, `locales/`, `targets/`, `ios/`, `android/`),
+  `assets/adaptive-icon.png`, `assets/monochrome-icon.png`, `plugins/`, `modules/`, `locales/`,
+  `targets/`, `ios/`, `android/`),
   plus `packages/mobile/react-native.config.js`, `main`'s copy of `mobile-ota-preview.yml`, whose
   env is part of the resolved app config, and `scripts/lib/eoas.ts`, because a candidate whose eoas
   pin differs from `main`'s is skipped as `server-upgrade`. `ios/` counts for iOS only;
-  `android/` and `assets/adaptive-icon.png` count for Android only; everything else, including
-  `targets/` (the whole dir is hashed on both platforms, #7215), counts for both. The test
+  `android/`, `assets/adaptive-icon.png` and `assets/monochrome-icon.png` count for Android only;
+  everything else, including `targets/` (the whole dir is hashed on both platforms, #7215), counts for both. The test
   pins this list against the `fingerprint:generate --debug` sources; re-capture them after adding
   an icon, a plugin input or a native target. The planner compares git object ids, read for every SHA in one
   GraphQL query, so equal ids mean equal bytes. `app.config.ts` is compared with its marketing

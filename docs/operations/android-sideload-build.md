@@ -469,6 +469,14 @@ The three PNGs under `packages/mobile/dev-assets/` are committed so local
 on purpose: `assetBundlePatterns: ['assets/**']` would otherwise pull them into
 every production OTA bundle.
 
+The themed-icon layer (`packages/mobile/assets/monochrome-icon.png`, Android 13+)
+is shared by both variants, because Android reads only its alpha. It is a mask of
+`adaptive-icon.png`, not new art. Regenerate it when the brand mark changes:
+
+```
+vp exec tsx scripts/mobile-make-monochrome-icon.ts
+```
+
 **No signing secrets.** Debug builds self-sign with the deterministic Expo
 template `debug.keystore`, so the signature is stable run-to-run and a newer dev
 APK upgrades the previous `com.boardsesh.app.dev` install in place. The workflow
