@@ -109,6 +109,22 @@ describe('live spray wall sheet actions', () => {
     expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/boards/spray/holds?wallUuid=wall-1');
   });
 
+  it('clears the QR link when an iOS swipe closes and dismisses in the same callback', async () => {
+    const { dismiss, finish } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    act(() => result.current.openShare(wall.uuid));
+    await act(async () => finish({ status: 'dismissed' }));
+    expect(result.current.shareVisible).toBe(true);
+
+    act(() => {
+      result.current.closeShare();
+      result.current.clearShareSnapshot();
+    });
+
+    expect(result.current.shareVisible).toBe(false);
+    expect(result.current.shareSnapshot).toBeNull();
+  });
+
   it('opens a stable share snapshot after dismissal and retains it through closing', async () => {
     const { dismiss, finish } = deferredDismiss();
     const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));

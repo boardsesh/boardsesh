@@ -188,9 +188,16 @@ The Queue's Tick target stays pinned through dismissal, with a new native host p
 request-guarded callbacks. iPad layout-only queue folding waits until Tick finishes, preserving
 its note through rotation. The `/play` side panel uses a Tick host inside the player route.
 
+**Native sheet resolution.** Metro selects the `expo-source` export for
+`@expo/ui/community/bottom-sheet` on iOS and Android. Both sheet fixes below live in
+`src/community/bottom-sheet`. The default compiled entry lacks them (#9062).
+The sheet and its context come from source together. The SwiftUI and Compose hosts
+still come from `build/` so they share contexts with other Expo controls.
+`metro-sheet-resolution.test.ts` follows those imports with the installed Metro resolver.
+
 **How a dismiss "settles."** The coordinator needs to know when a dismiss animation has
 really finished before it starts the next transition. On **iOS** that's the accurate native
-signal: our `@expo/ui` patch (`patches/@expo%2Fui@57.0.11.patch` — the version is baked into the
+signal: our `@expo/ui` patch (`patches/@expo__ui@58.2.0.patch` — the version is baked into the
 filename, so it moves on every bump) forwards SwiftUI's
 post-animation `.sheet(onDismiss:)` out of the community wrapper as `onFullyDismissed`, which
 `useManagedSheet` routes into `coordinator.notifyFullyDismissed`. So a surface that renders the
