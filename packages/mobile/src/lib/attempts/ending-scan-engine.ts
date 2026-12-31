@@ -25,7 +25,7 @@ import type { EndingScanRun, ScanAsker, ScanRunStatus, StartOptions } from './en
 import type { ReviewClip } from './review';
 import { beginReadingTurn, readVideos, reportReadingTurn, VisionStops, type ActiveTurn as Active } from './scan-loop';
 import { isPhoneNeeded } from './scan-rests';
-import { scanRun, type ScanEnd } from './scan-run';
+import { scanRun } from './scan-run';
 import { whenPhoneIsFree } from './scan-waits';
 import { keepTrimAnswer } from './stored-endings';
 import { StoredLookup } from './stored-lookup';
@@ -105,12 +105,6 @@ export function createEndingScan() {
     return ended;
   };
 
-  const tellEnd = ({ token }: Active, end: ScanEnd) => {
-    if (token) {
-      scanRun.end(token, end);
-    }
-  };
-
   const finish = (status: Exclude<ScanRunStatus, 'running'>) => {
     const ended = letGo();
     if (!ended) {
@@ -119,7 +113,7 @@ export function createEndingScan() {
     const run = counted(status);
     show({ isRunning: false, run });
     const { checked = 0, likely = 0 } = run ?? {};
-    tellEnd(ended, { finished: status === 'done', checked, likely });
+    scanRun.end(ended.token, { finished: status === 'done', checked, likely });
   };
 
   /** Stops with the video that is being read marked as cut off, so Save and Try again know about it. */
@@ -168,8 +162,8 @@ export function createEndingScan() {
     if (!hadNothing) {
       listeners.forEach((listener) => listener());
     }
-    if (ended) {
-      tellEnd(ended, { finished: false, checked: 0, likely: 0 });
+    if (ended?.token) {
+      scanRun.end(ended.token, { finished: false, checked: 0, likely: 0 });
     }
   };
 
@@ -230,27 +224,32 @@ export function createEndingScan() {
     if (!canCheckEndings() || !archive?.current() || AppState.currentState !== 'active') {
       return;
     }
-    const retryDownloaded = () => {
-      if (asker === 'import' && retryCloud?.size && (!active || askerNow() === 'import')) {
-        const readings = retryCloudReadings(state.readings, viewOf(asker), retryCloud, videos.import?.filed);
+    const retryDownloaded = (wanted = retryCloud) => {
+      if (asker === 'import' && wanted?.size && (!active || askerNow() === 'import')) {
+        if (active?.isStarting) {
+          active.pendingCloud = new Set([...(active.pendingCloud ?? []), ...wanted]);
+        }
+        const readings = retryCloudReadings(state.readings, viewOf(asker), wanted, videos.import?.filed);
         if (readings) {
           // A quiet check can already be reading a filed clip. Its loop picks up the requested videos next.
-          active?.retry?.(retryCloud);
+          active?.retry?.(wanted);
           state = { ...state, readings };
           return true;
         }
       }
       return false;
     };
-    const retried = retryDownloaded();
     if (active) {
-      if (retried && run) {
+      if (retryDownloaded() && run) {
         active.manualRetry = true;
         state = { ...state, run: { ...run, isOwn: false } };
         report();
+      } else if (active.isStarting && active.pendingCloud?.size && run?.isQuiet) {
+        show({ run: { ...run, isQuiet: false } });
       }
       return;
     }
+    retryDownloaded();
     const before = viewOf(asker);
     if (!before.remaining.length) {
       return;
@@ -274,7 +273,7 @@ export function createEndingScan() {
     });
     active = mine;
     if (lookingUp) {
-      // A tap offers Stop while the archive is busy. A check that starts by itself stays quiet until then.
+      mine.pendingCloud = retryCloud;
       const starting = countScan(begun, 'running', before);
       show({ isRunning: true, run: { ...starting, isQuiet: isOwn || isByItself } });
       await lookingUp;
@@ -290,7 +289,8 @@ export function createEndingScan() {
         pauseAs('interrupted');
         return;
       }
-      retryDownloaded();
+      mine.manualRetry = retryDownloaded(mine.pendingCloud) || mine.manualRetry;
+      mine.pendingCloud = undefined;
       if (isBlocked?.()) {
         waitsForReview ||= asker === 'import';
         pauseAs('set-aside');
@@ -298,8 +298,7 @@ export function createEndingScan() {
       }
     }
     const { targets, done, remaining, checked } = lookingUp ? viewOf(asker, false) : before;
-    const [next] = remaining;
-    if (!next) {
+    if (!remaining.length) {
       letGo();
       show({ isRunning: false, run: null });
       return;
@@ -312,6 +311,7 @@ export function createEndingScan() {
     const ready = mine.manualRetry ? { ...begun, isOwn: false } : begun;
     const current = { ...ready, isQuiet: isQuietRun(ready, remaining, videos.import?.filed) };
     if (mustRest(asker)) {
+      const [next] = remaining;
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
       state = { ...state, readings, requested, run: current };
       finish('interrupted');

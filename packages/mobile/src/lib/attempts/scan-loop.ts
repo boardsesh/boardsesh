@@ -24,6 +24,8 @@ export type ActiveTurn = ReadingTurn & {
   isStarting: boolean;
   /** A tap asked to retry an iCloud miss during this turn, possibly while stored results were loading. */
   manualRetry?: boolean;
+  /** Check these IDs again when the archive answers. Only a stored cloud miss can promote the turn. */
+  pendingCloud?: ReadonlySet<string>;
   token: symbol | null;
   stopHearingApp: () => void;
   stopHearingWork: () => void;

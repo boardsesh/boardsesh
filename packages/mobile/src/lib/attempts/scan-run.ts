@@ -45,7 +45,8 @@ export const scanRun = {
     current = { run, now: { ...current.now, ...now } };
     tell();
   },
-  end(run: symbol, end: ScanEnd): void {
+  /** A quiet or still starting turn has no token, so it has no end to announce. */
+  end(run: symbol | null, end: ScanEnd): void {
     if (current?.run !== run) {
       return;
     }
