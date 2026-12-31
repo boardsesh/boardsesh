@@ -1192,8 +1192,9 @@ Earlier versions use the two-argument foreground service API.
 
 **Use the live import wizard for Data sync.** Every Android import that needs to copy a video requests the service
 with the app in front. A selection that can be linked in full starts no service. Film a release build with real copies.
-Confirm each service type against a working feature before declaring it. The option names below still need to be
-checked in Play Console.
+On the Android 16 Pixel, the picker showed “Preparing your selected media” before it returned to Boardsesh. That
+preparation happens before the service starts. Wait for progress in Boardsesh before pressing Home. The option names
+below still need to be checked in Play Console.
 
 1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
    there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
@@ -1204,10 +1205,10 @@ checked in Play Console.
 
 Text for **Data sync**:
 
-> The service starts when the first copy begins with Boardsesh on screen. It lets the climber lock the phone or
-> switch apps while the files arrive. With notifications enabled, Android shows progress and a tap returns to Boardsesh.
-> The climber can stop the import in the app and keep the videos already copied. The import releases the service when
-> sorting finishes, when it needs an answer before it can continue, or when it stops or fails.
+> Once the picker returns, the service starts with the first copy while Boardsesh is on screen. The climber can
+> lock the phone or switch apps while Boardsesh copies the videos. With notifications enabled, Android shows
+> progress and a tap returns to Boardsesh. The climber can stop the import and keep the videos already copied.
+> Boardsesh releases the service when the import finishes, pauses to wait for an answer, stops or fails.
 
 Record only a climber's own action. Keep climb names, other people and unrelated notifications out of the recording.
 Use a release build on Android 15 or later with notifications on. Start with
@@ -1242,9 +1243,9 @@ The [Android import](../product/attempt-archive.md#leaving-the-app-on-android) u
 with this paragraph.
 
 > Climbers tap Import videos in Your videos and choose recordings of their attempts to sort by climb. Boardsesh copies
-> videos that Android cannot link into the app, including videos that the phone has to download from cloud storage.
-> Several long videos can take minutes. Delaying the import makes the climber wait to review the attempts. If Android
-> ends the app during a copy, the climber may have to choose the remaining videos again.
+> videos that Android cannot link into the app, including cloud videos that the picker may download first.
+> Copying several long videos can take minutes. Delaying the import makes the climber wait to review the attempts.
+> If Android ends the app during a copy, the climber may have to choose the remaining videos again.
 
 1. Open **Your videos** and tap **Import videos**.
 2. Pick several long cloud-only videos and wait for copying to start.
