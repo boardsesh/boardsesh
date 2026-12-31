@@ -98,6 +98,19 @@ describe('It was an attempt', () => {
     expect(trim()).toBe('1000-11000');
   });
 
+  it('keeps what they changed on the page that Undo leaves, and asks before that is lost', async () => {
+    const { now } = await open(THREE);
+    await tap('Next');
+    await tap('It was an attempt');
+    await now([clip('a'), clip('b', { outcome: 'try' }), clip('f', FILED)]);
+    await tap('trim it');
+    await tap('Undo last answer');
+    await now(THREE);
+    expect([page(), asks()]).toEqual(['Mountain b', true]);
+    await tap('It’s my send');
+    expect([page(), trim()]).toEqual(['Mountain f', '2000-10000']);
+  });
+
   it('is gone after the next answer', async () => {
     await open(THREE);
     await tap('Next');

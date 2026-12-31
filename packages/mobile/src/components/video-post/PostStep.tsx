@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
@@ -24,6 +24,7 @@ import { PlainVideo } from '../video-compare/PlainVideo';
 import { aspectOf } from '../video-compare/stage-layout';
 import { CropView } from './CropView';
 import type { EditPlayback } from './edit-playback';
+import { LastAttempt } from './LastAttempt';
 import { PlayerStills } from './PlayerStills';
 import { PostSendView, type PostNotice } from './PostSendView';
 import type { PostMenu } from './PostTools';
@@ -50,8 +51,8 @@ type PostStepProps = {
   hasOtherChanges?: boolean;
   /** What is wrong with it, in a few words. A problem goes first. */
   look?: PostNotice | null;
-  /** Right under the bar: what they did just now, with the way back. */
-  above?: ReactNode;
+  /** They called the video before this one an attempt. Undo leaves this page, so it is told what changed here. */
+  lastAttempt?: { hasFailed: boolean; onUndo: (edit: VideoEdit, isChanged: boolean) => void } | null;
   /** It was filed as a send for them, and going on is their word that it is one. */
   isFiledForThem?: boolean;
   /** The frame of a post cuts a part of it off, and nobody has said which. */
@@ -83,7 +84,7 @@ export function PostStep({
   onBack = null,
   hasOtherChanges = false,
   look = null,
-  above,
+  lastAttempt = null,
   isFiledForThem = false,
   needsCrop,
   savedTrim,
@@ -275,7 +276,11 @@ export function PostStep({
         </PostVideo>
       }
       stills={stills}
-      above={above}
+      above={
+        lastAttempt && (
+          <LastAttempt hasFailed={lastAttempt.hasFailed} onUndo={() => lastAttempt.onUndo(read(), isChanged)} />
+        )
+      }
       notice={notice}
       onCrop={hasCrop ? openCrop : null}
       needsCrop={isCropOpen}

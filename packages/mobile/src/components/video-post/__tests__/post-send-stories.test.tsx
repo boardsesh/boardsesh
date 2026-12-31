@@ -149,6 +149,19 @@ describe('the look at a video', () => {
     resetNative();
   });
 
+  it('lets its own words grow to twice their size and no further, as the page cannot scroll', () => {
+    const largest = (line: string) => screen.getByText(line).getAttribute('data-largest');
+    show('post-send--filed');
+    expect(largest('Filed for you. Is this your send?')).toBe('2');
+    expect(screen.getByTestId('post-caption').querySelector('[data-largest="2"]')?.textContent).toMatch(/V\d+/);
+    cleanup();
+    show('post-send--needs-trim');
+    expect(largest('Drag to pick up to 60 s')).toBe('2');
+    cleanup();
+    show('post-send--unsure');
+    expect(screen.getByTestId('post-notice').querySelector('[data-largest]')?.getAttribute('data-largest')).toBe('2');
+  });
+
   it('says out loud what only a sign shows', () => {
     show('post-send--filed');
     expect(screen.getByTestId('post-caption').getAttribute('aria-label')).toMatch(/°, Filed for you$/);

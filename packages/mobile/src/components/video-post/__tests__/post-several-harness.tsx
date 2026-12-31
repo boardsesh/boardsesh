@@ -12,6 +12,7 @@ import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operat
 import type { VideoEdit } from '@boardsesh/video-edit';
 import type { ClimbVideoBoard } from '../../../lib/video-post/climb-video-requests';
 import type { ApprovedLog } from '../use-log-to-post';
+import { LastAttempt } from '../LastAttempt';
 import type { sendJobs } from '../send-jobs';
 import type { ApprovedPlace } from '../use-place-to-post';
 import { resetNative } from './fake-native';
@@ -227,7 +228,12 @@ vi.mock('../PostStep', () => ({
     Object.assign(phone, { leading: on.onBack ? 'back' : 'close', approved: !!approvedEdit });
     return (
       <section>
-        {on.above}
+        {on.lastAttempt ? (
+          <LastAttempt
+            hasFailed={on.lastAttempt.hasFailed}
+            onUndo={() => on.lastAttempt?.onUndo(latest.current, isChanged)}
+          />
+        ) : null}
         <h1>{place.target.climb.name}</h1>
         {title ? <h2>{title}</h2> : null}
         <p data-testid="trim">{`${startMs}-${endMs}`}</p>

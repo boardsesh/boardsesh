@@ -257,7 +257,6 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   };
   /** Leaving throws away something they said or changed. */
   const hasChanges = videos.some(({ id }) => edited.has(id)) || approved.some(({ isAutomatic }) => !isAutomatic);
-  const above = last && <LastAttempt hasFailed={last.undo === null} onUndo={() => void undoAttempt(last)} />;
   /** Without a yes and without a word about why. They went back from its page after they changed something there. */
   const unanswered = slots.flatMap((slot) => {
     const clip = videoOf(slot);
@@ -282,7 +281,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           onEdited={(ids) => setEdited((before) => new Set([...before, ...ids]))}
           boardPicks={boardPicks}
           onBoardPicks={setBoardPicks}
-          above={above}
+          above={last && <LastAttempt hasFailed={last.undo === null} onUndo={() => void undoAttempt(last)} />}
           onBack={lastStep ? () => backToStep(lastStep.id) : null}
           onPost={() => (unanswered.length > 0 ? openFromList(unanswered[0]) : post())}
           onClose={onClose}
@@ -298,11 +297,15 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         </PostPage>
       );
     }
-    const goBack = (left: UnfinishedSend | null, isEdited: boolean) => {
+    /** For when they come back to this page, which they leave without a yes. */
+    const keepPage = (left: UnfinishedSend | null, isEdited: boolean) => {
       keepEdited(page.id, isEdited);
       if (left && !sends.chosenFor(page.id)) {
         unfinished.current.set(page.id, left);
       }
+    };
+    const goBack = (left: UnfinishedSend | null, isEdited: boolean) => {
+      keepPage(left, isEdited);
       if (back && !isFromList) {
         goTo(back.id);
       } else {
@@ -329,7 +332,15 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}
-        above={above}
+        lastAttempt={
+          last && {
+            hasFailed: last.undo === null,
+            onUndo: (left, isEdited) => {
+              keepPage(left, isEdited);
+              void undoAttempt(last);
+            },
+          }
+        }
         onBack={back || isFromList ? goBack : null}
         onClose={onClose}
       />

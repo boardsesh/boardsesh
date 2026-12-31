@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
@@ -8,6 +8,7 @@ import { isStillApproved, sameVideo, type ApprovedSend } from '../../lib/video-p
 import { useClimbName } from '../attempts/use-climb-name';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { approvedPlace } from './approved-place';
+import { LastAttempt } from './LastAttempt';
 import { OpeningClip } from './OpeningClip';
 import type { PostNotice } from './PostSendView';
 import { PostStep } from './PostStep';
@@ -44,8 +45,11 @@ type PageProps = {
   onTakeBack: (id: string) => void;
   /** To the page before it, or the list that they opened this from. Null on the first one. */
   onBack: ((unfinished: UnfinishedSend | null, isChanged: boolean) => void) | null;
-  /** Right under the bar: what they did just now, with the way back. */
-  above?: ReactNode;
+  /** They called the video of the page before an attempt. Undo leaves this page like `onBack` does. */
+  lastAttempt: {
+    hasFailed: boolean;
+    onUndo: (unfinished: UnfinishedSend | null, isChanged: boolean) => void;
+  } | null;
   onClose: () => void;
 };
 
@@ -57,7 +61,7 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const nameOf = useClimbName();
   const { opened, ...opening } = useOpenedSend(archive, clip, sameSendTarget);
   const [paused, setPaused] = useState<UnfinishedSend | null>(null);
-  const { title, onLeaveOut, onBack, onClose, hasChanges } = page;
+  const { title, onLeaveOut, lastAttempt, onBack, onClose, hasChanges } = page;
   // The page that opens after this one asks by itself.
   const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges || !!paused, onClose });
   if (opened) {
@@ -69,7 +73,13 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
         unfinished={kept ?? page.unfinished}
         hasChanges={hasChanges || !!kept}
         onApprove={(send, edited) => page.onApprove(send, edited || !!kept)}
-        onBack={onBack && ((draft, edited) => onBack(draft, edited || !!kept))}
+        lastAttempt={
+          lastAttempt && {
+            ...lastAttempt,
+            onUndo: (left, edited) => lastAttempt.onUndo(left, edited || !!kept),
+          }
+        }
+        onBack={onBack && ((left, edited) => onBack(left, edited || !!kept))}
         onPause={setPaused}
       />
     );
@@ -83,7 +93,11 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
           : { kind: 'close', onPress: requestClose },
       }}
       about={title === null ? undefined : [nameOf(clip.climbName)]}
-      status={page.above}
+      status={
+        lastAttempt && (
+          <LastAttempt hasFailed={lastAttempt.hasFailed} onUndo={() => lastAttempt.onUndo(paused, !!paused)} />
+        )
+      }
       opening={opening}
     >
       {onLeaveOut ? (
@@ -109,7 +123,7 @@ function OpenedPage({
   onApprove,
   onTakeBack,
   onPause,
-  above,
+  lastAttempt,
   onBack,
   onClose,
 }: PageProps & OpenedSend & { onPause: (edit: UnfinishedSend) => void }) {
@@ -129,6 +143,7 @@ function OpenedPage({
   }, [isChanged, onTakeBack, attempt.id]);
   const { archive: source, video } = draft;
   const isFiledForThem = attempt.checkFinishBeforePost === true;
+  const leftWith = (edit: VideoEdit): UnfinishedSend => ({ attempt, edit, place: approvedPlace(place) });
   // They have seen it once they said yes.
   const words = useLookWords()(approved ? [] : reasons);
   // What changed in their photos is for the video to show. Anything else is about its log.
@@ -143,7 +158,12 @@ function OpenedPage({
         videoKey={attempt.id}
         approvedEdit={approved?.edit}
         look={look}
-        above={above}
+        lastAttempt={
+          lastAttempt && {
+            ...lastAttempt,
+            onUndo: (edit, isEdited) => lastAttempt.onUndo(leftWith(edit), isEdited),
+          }
+        }
         isFiledForThem={isFiledForThem}
         needsCrop={needsALook(attempt).includes('crop')}
         menu={{ onLeaveOut, onAttempt: isFiledForThem ? onAttempt : null }}
@@ -160,7 +180,7 @@ function OpenedPage({
         onOther={() => onTakeBack(attempt.id)}
         onPauseEdit={pause}
         onCropped={source.saveCrop}
-        onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
+        onBack={onBack && ((edit, isEdited) => onBack(leftWith(edit), isEdited))}
         onClose={onClose}
       />
       {place.sheet}

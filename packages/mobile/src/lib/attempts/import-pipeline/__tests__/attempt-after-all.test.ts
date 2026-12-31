@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { anIPhone, closeCheckPhone, openCheckPhone, reads } from './check-phone';
 import { lookAtFile, settle, tick } from './pipeline-phone';
 import { callAttempt } from '../attempt-after-all';
+import { filedClips } from '../filings';
 
 // "It was an attempt" on the page before Post, about a send that the import filed.
 
@@ -37,6 +38,27 @@ it('is their answer from then on, and what was filed can still be taken back', a
   expect(await world.pipeline.filedForYou()).toMatchObject([
     { id, outcome: 'try', by: { climb: 'log', label: 'user' }, refusal: null },
   ]);
+  expect(await world.pipeline.undo(id)).toEqual({ isUndone: true });
+});
+
+it('can also be taken back when the climb was theirs, and only the result was filed for them', async () => {
+  const { world, id } = await filedSend();
+  // As filing writes it down for a video whose climb they picked.
+  const filedBy = JSON.stringify({ climb: 'user', label: 'auto' });
+  await world.catalog.db.runAsync("UPDATE clips SET payload=json_set(payload,'$.filedBy',json(?)) WHERE id=?", [
+    filedBy,
+    id,
+  ]);
+  const { payload } = (await world.catalog.find(id)) ?? {};
+  await world.catalog.db.runAsync("UPDATE import_filings SET climb='user',payload=? WHERE id=?", [payload ?? '', id]);
+  expect(await world.pipeline.filedForYou()).toMatchObject([{ id, refusal: null }]);
+  await callAttempt(world.archive, id);
+  await settle();
+  expect(world.saved()).toMatchObject([{ id, outcome: 'try', filedBy: { climb: 'user', label: 'user' } }]);
+  expect(await world.pipeline.filedForYou()).toMatchObject([{ id, outcome: 'try', doubt: false, refusal: null }]);
+  // It has their answer, so no check of how it ends has a say in it.
+  const [{ run }] = await world.catalog.db.getAllAsync<{ run: string }>('SELECT run FROM import_filings', []);
+  expect(await filedClips(world.archive, run)).toEqual([]);
   expect(await world.pipeline.undo(id)).toEqual({ isUndone: true });
 });
 

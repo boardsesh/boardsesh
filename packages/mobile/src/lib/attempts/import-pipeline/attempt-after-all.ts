@@ -19,8 +19,10 @@ export async function callAttempt(archive: Archive, id: string): Promise<() => P
     for (const filing of filings) {
       const label = labelOf(filing);
       const by = readFiledBy({ climb: filing.climb, label });
+      // With their climb and their word on the result nothing of it would be filed for them, and Done would not have it.
+      const listedAs = filing.climb === 'user' ? filing.label : label;
       await db.runAsync('UPDATE import_filings SET label=?,payload=? WHERE run=? AND id=?', [
-        label,
+        listedAs,
         payload,
         filing.run,
         id,

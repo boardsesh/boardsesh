@@ -130,9 +130,20 @@ export function Box({
   );
 }
 
-type WordsProps = { children?: ReactNode; testID?: string; numberOfLines?: number; adjustsFontSizeToFit?: boolean };
-const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsProps) => (
-  <span data-testid={testID} data-lines={numberOfLines} data-shrinks={adjustsFontSizeToFit}>
+type WordsProps = {
+  children?: ReactNode;
+  testID?: string;
+  numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean;
+  maxFontSizeMultiplier?: number;
+};
+const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit, maxFontSizeMultiplier }: WordsProps) => (
+  <span
+    data-testid={testID}
+    data-lines={numberOfLines}
+    data-shrinks={adjustsFontSizeToFit}
+    data-largest={maxFontSizeMultiplier}
+  >
     {children}
   </span>
 );
