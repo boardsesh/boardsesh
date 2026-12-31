@@ -335,7 +335,7 @@ change does not add an extension-specific transport or claim that check passed.
 
 ### Climb video share links
 
-`www.boardsesh.com/video?id=<uuid>` (and `/es/video`, …) is the share link for one hosted climb video. iPhones with the app open it there, because `/video` stays claimed by the app's universal links. Everyone else gets a 307 from `packages/web/app/video/route.ts` to `<app origin>/video?id=<uuid>`. Only a lower-case UUID `id` is forwarded; a missing or malformed one goes to the app root. `/video-rules` is a separate web-only page.
+`www.boardsesh.com/video?id=<uuid>` (and `/es/video`, …) is the share link for one hosted climb video. iPhones with the app open it there, because `/video` stays claimed by the app's universal links. Everyone else watches it on www, signed in or not: `packages/web/app/(public-entity)/video/page.tsx` renders the same HTML for every id, and its island reads a lower-case UUID `id` in the browser, asks for the video and plays it on a press. A missing or malformed id gets the same "This video isn't available" as a refused one, without asking. The browser app's `/video?id=` route below is unchanged; www no longer redirects to it. `/video-rules` is a separate web-only page.
 
 ### Signed-out read-only routes (the `?next=` return)
 
@@ -359,9 +359,11 @@ reaches that route's own not-found rather than a login wall:
   drops the query when it strips a locale, so `/es/video?id=…` would lose the
   video anyway). `buildLoginHrefWithReturn` keeps `window.location.search` for
   this shape only; any other query, OAuth residue included, still gets the bare
-  login. The server refuses every video request from a signed-out caller, so
-  `VideoScreen.web.tsx` asks nothing until the visitor signs in, and they land
-  on the video after. The browser player is a plain `<video controls>` on the
+  login. The server answers a signed-out caller with whatever the watching
+  switch lets anybody watch (`docs/operations/hosted-beta.md`), and www's
+  `/video` page plays it that way without an account. The browser app still
+  asks for nothing until the visitor signs in: `VideoScreen.web.tsx` sends a
+  signed-out visitor to login, and they land on the video after. The browser player is a plain `<video controls>` on the
   video's MP4 with the climb, the climber and **Open climb**; the pager,
   comments, likes, Compare tries and posting stay on the phone. A video they
   may not watch, a malformed id and one that never existed all read "This

@@ -29,6 +29,10 @@ vi.mock('@/app/lib/i18n/server', () => ({
 }));
 
 vi.mock('@/app/lib/analytics', () => ({ track: vi.fn(), trackBeforeNavigation: vi.fn() }));
+// The climb videos' strings ship through a page-scoped provider; `t` returns keys here anyway.
+vi.mock('@/app/components/providers/i18n-provider', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 // The app module's and the board list's 30-day line: one cached read, here a
 // fixed answer.
@@ -130,6 +134,7 @@ async function renderClimbPage(tree: HandoffTree, climb = CLIMB): Promise<string
     relatedContent: Promise.resolve({
       similarClimbs: { status: 'loaded', items: [] },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     }),
     handoffPath: HANDOFF_PATHS[tree],
     tree,
@@ -383,6 +388,7 @@ describe('a cached front door', () => {
         relatedContent: Promise.resolve({
           similarClimbs: { status: 'loaded', items: [] },
           betaLinks: { status: 'loaded', items: [] },
+          hostedVideos: { status: 'loaded', count: 0 },
         }),
         handoffPath: HANDOFF_PATHS['config-tuple'],
         tree: 'config-tuple',
@@ -402,6 +408,42 @@ describe('a cached front door', () => {
     expect(parseHtml(html).querySelectorAll('[data-cta="mobile-install"] [data-store-link]')).toHaveLength(2);
   });
 
+  // Videos posted to Boardsesh have signed links, fetched in the browser after a press. What the
+  // server sends for them is a count and a button, the same whoever asked first.
+  it('renders the same climb videos section whoever populated the cache, with no link in it', async () => {
+    const videosFor = async (userAgent: string) => {
+      const page = await resolveServerTree(
+        await ClimbFrontDoor({
+          climb: CLIMB,
+          boardDetails: BOARD_DETAILS,
+          angle: 40,
+          canonicalAngle: 40,
+          angleStats: [],
+          relatedContent: Promise.resolve({
+            similarClimbs: { status: 'loaded', items: [] },
+            betaLinks: { status: 'loaded', items: [] },
+            hostedVideos: { status: 'loaded', count: 4 },
+          }),
+          handoffPath: HANDOFF_PATHS['config-tuple'],
+          tree: 'config-tuple',
+        }),
+      );
+      const html = renderToString(
+        <MarketingPreviewProvider initialBrowser={classifyMarketingBrowser(userAgent)}>
+          {page}
+        </MarketingPreviewProvider>,
+      );
+      return parseHtml(html).querySelector('[data-climb-section="beta"]')?.outerHTML;
+    };
+
+    const fromGooglebot = await videosFor(GOOGLEBOT_SMARTPHONE_UA);
+    expect(fromGooglebot).toContain('data-climb-section="hosted-videos"');
+    expect(fromGooglebot).not.toMatch(/<video|<img|poster|\.mp4|sig=/i);
+    expect(await videosFor(IPHONE_UA)).toBe(fromGooglebot);
+    expect(await videosFor(DESKTOP_UA)).toBe(fromGooglebot);
+    expect(await videosFor('')).toBe(fromGooglebot);
+  });
+
   it('renders the same app screenshots whoever populated the cache', async () => {
     const showcaseFor = async (userAgent: string) => {
       const page = await resolveServerTree(
@@ -414,6 +456,7 @@ describe('a cached front door', () => {
           relatedContent: Promise.resolve({
             similarClimbs: { status: 'loaded', items: [] },
             betaLinks: { status: 'loaded', items: [] },
+            hostedVideos: { status: 'loaded', count: 0 },
           }),
           handoffPath: HANDOFF_PATHS['config-tuple'],
           tree: 'config-tuple',

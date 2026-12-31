@@ -24,6 +24,7 @@ const content = {
     nearby: { status: 'loaded', items: [{ uuid: linked }], grade: 'V1' },
   },
   betaLinks: { status: 'loaded', items: [] },
+  hostedVideos: { status: 'loaded', count: 0 },
 } as unknown as FrontDoorRelatedContent;
 
 let recommendations: Promise<FrontDoorRelatedContent>;
@@ -182,4 +183,12 @@ it('keeps beta and unavailable sections live', () => {
   ).toBeNull();
   expect(publicClimbDependencies(uuid, { ...content, betaLinks: { status: 'unavailable' } })).toBeNull();
   expect(publicClimbDependencies(uuid, { ...content, similarClimbs: { status: 'unavailable' } })).toBeNull();
+});
+it('keeps pages that link hosted videos, or could not count them, live', () => {
+  expect(publicClimbDependencies(uuid, { ...content, hostedVideos: { status: 'loaded', count: 1 } })).toBeNull();
+  expect(publicClimbDependencies(uuid, { ...content, hostedVideos: { status: 'unavailable' } })).toBeNull();
+  expect(publicClimbDependencies(uuid, { ...content, hostedVideos: { status: 'loaded', count: 0 } })).toEqual([
+    uuid,
+    linked,
+  ]);
 });

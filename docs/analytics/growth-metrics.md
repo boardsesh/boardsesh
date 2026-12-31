@@ -1383,7 +1383,8 @@ and printed QR land), and on the `/b/{slug}` list pages a scan adds the medium:
 `spray-wall.board`, `climb-list.kiosk` ("Wall posters" above). Since #8682,
 `recap-share` (a climber's shared month, `/profile/{id}/recap/{month}`), whose links
 also carry the campaign `recap_share` unless the visitor arrived with their own
-`utm_campaign`. `help` covers the /help index and its seven sub-pages; tell them apart
+`utm_campaign`. `video-watch` is the store pair under a shared climb video
+(`/video?id=`). `help` covers the /help index and its seven sub-pages; tell them apart
 by `$pathname` on the click. `site-banner` is the iOS Smart App
 Banner, which has a campaign token and no click event (below). The link id equals
 the `placement` on the matching `App Install Click`, so clicks and installs

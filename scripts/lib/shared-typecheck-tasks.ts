@@ -19,6 +19,7 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'spray-wall-geometry',
   'video-compare',
   'video-edit',
+  'video-links',
   'long-tasks',
   'active-holds',
 ] as const;

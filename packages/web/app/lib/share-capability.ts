@@ -51,17 +51,33 @@ const CAPABILITY_NAME = new RegExp(`^(?:${PARAM_NAMES})$`, 'i');
  */
 const WALL_UUID_PATH = /((?:\/|%(?:25)*2F)spray-walls(?:\/|%(?:25)*2F))(?!\[)(?:(?!%(?:25)*2F)[^/?#&\s"'\\])+/gi;
 
+/**
+ * A signed climb video link (`packages/backend/src/services/hosted-beta/playback-links.ts`):
+ * `<worker origin>/play/<video id>/<generation>/<expires>/<signature>/<file>`, or `/review/` for a
+ * taken-down video's owner. The signature is in the PATH and opens the video's whole folder for one
+ * to two hours. www's player fetches these in the browser only, but a sampled page load records the
+ * poster and the MP4 as `resource.*` spans (name and `url.full`), and a media or fetch error can
+ * carry one. The worker's origin is backend-only configuration, so the shape is matched on any
+ * host: everything after the video id goes. The id itself opens nothing.
+ */
+const VIDEO_PLAYBACK_PATH =
+  /((?:\/|%(?:25)*2F)(?:play|review)(?:\/|%(?:25)*2F)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|%(?:25)*2F)[^?#&\s"'\\]*/gi;
+
 /** Whether the text carries a capability anywhere, raw or encoded. */
 export function carriesShareCapability(text: string): boolean {
   CAPABILITY_PAIR.lastIndex = 0;
   WALL_UUID_PATH.lastIndex = 0;
-  return CAPABILITY_PAIR.test(text) || WALL_UUID_PATH.test(text);
+  VIDEO_PLAYBACK_PATH.lastIndex = 0;
+  return CAPABILITY_PAIR.test(text) || WALL_UUID_PATH.test(text) || VIDEO_PLAYBACK_PATH.test(text);
 }
 
 /** The same text with every capability value replaced, for anything that leaves the app. */
 export function redactShareCapabilities(text: string): string {
   return redactPasswordRecoveryUrls(
-    text.replace(CAPABILITY_PAIR, '$1[redacted]').replace(WALL_UUID_PATH, '$1[redacted]'),
+    text
+      .replace(CAPABILITY_PAIR, '$1[redacted]')
+      .replace(WALL_UUID_PATH, '$1[redacted]')
+      .replace(VIDEO_PLAYBACK_PATH, '$1/[redacted]'),
   );
 }
 

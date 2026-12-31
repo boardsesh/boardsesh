@@ -1196,5 +1196,44 @@
       "heading": "Hol dir die App",
       "body": "Trag deine Begehungen an dieser Spraywall ein und schraub deine eigenen Boulder."
     }
+  },
+  "videos": {
+    "heading_one": "{{count}} Video auf Boardsesh gepostet",
+    "heading_other": "{{count}} Videos auf Boardsesh gepostet",
+    "watch_one": "Video ansehen",
+    "watch_other": "Videos ansehen",
+    "hide": "Videos ausblenden",
+    "shownOfTotal": "Die neuesten {{shown}} von {{total}} Videos.",
+    "loading": "Videos werden geladen…",
+    "empty": "Gerade gibt es hier keine Videos zum Ansehen.",
+    "failed": "Die Videos wurden nicht geladen. Prüf deine Verbindung und versuch es nochmal.",
+    "retry": "Nochmal versuchen",
+    "openInApp": "Diesen Boulder in der App öffnen",
+    "someClimber": "Jemand auf Boardsesh",
+    "play": "Video abspielen",
+    "playBy": "Video von {{name}} abspielen",
+    "by": "Video von {{name}}",
+    "bySomeClimber": "Video von jemandem auf Boardsesh",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "Video wird geladen…",
+      "failed": "Dieses Video wurde nicht geladen.",
+      "unavailable": "Dieses Video ist nicht mehr verfügbar."
+    },
+    "watchPage": {
+      "metaTitle": "Boulder-Video",
+      "metaDescription": "Sieh dir ein Boulder-Video auf Boardsesh an. Ganz ohne Konto.",
+      "heading": "Boulder-Video",
+      "loading": "Video wird geladen…",
+      "failed": "Das Video wurde nicht geladen. Prüf deine Verbindung und versuch es nochmal.",
+      "unavailable": "Dieses Video ist nicht verfügbar",
+      "unavailableBody": "Vielleicht wurde es gelöscht oder entfernt, oder es ist nur für bestimmte Leute sichtbar. Auf den Boards gibt es noch viel mehr Beta.",
+      "findBoards": "Finde dein Board",
+      "someClimb": "Ein Boulder auf Boardsesh",
+      "gradeAtAngle": "{{grade}} bei {{angle}}°",
+      "seeClimb": "Zum Boulder",
+      "installHelper": "Poste deine eigene Beta und trag jede Begehung in der kostenlosen App ein."
+    }
   }
 }

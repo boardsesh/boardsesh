@@ -22,4 +22,7 @@ export type PublicClimbRelatedContent = {
   betaStatus: PublicClimbSectionStatus;
   betaHasMore: boolean;
   betaLinks: BetaLinksGqlRow[];
+  hostedVideoStatus: PublicClimbSectionStatus;
+  /** Videos on the climb that a new account could watch. Never a link. */
+  hostedVideoCount: number;
 };

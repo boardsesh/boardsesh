@@ -7,10 +7,15 @@ import type { ConsentAccountTransport } from '../consent/consent-account-transpo
 type MarketingSessionSnapshot = {
   session: SessionContextValue;
   token: string | null;
+  /**
+   * The signed-in visitor's token could not be fetched (ws-auth kept failing). Readers that must ask as that visitor
+   * show a failure with Try again instead of waiting for ever; none of them may fall back to asking anonymously.
+   */
+  tokenFailed: boolean;
   transport?: ConsentAccountTransport;
 };
 const LOADING_SESSION: SessionContextValue = { data: null, status: 'loading', update: async () => null };
-const INITIAL_SNAPSHOT: MarketingSessionSnapshot = { session: LOADING_SESSION, token: null };
+const INITIAL_SNAPSHOT: MarketingSessionSnapshot = { session: LOADING_SESSION, token: null, tokenFailed: false };
 let snapshot = INITIAL_SNAPSHOT;
 const listeners = new Set<() => void>();
 
@@ -18,9 +23,11 @@ export function publishMarketingSession(session: SessionContextValue): void {
   const previous = snapshot.session;
   const sameOwner =
     previous.data?.user.id === session.data?.user.id && previous.data?.authSessionId === session.data?.authSessionId;
+  const keepsToken = sameOwner && session.status === 'authenticated';
   snapshot = {
     session,
-    token: sameOwner && session.status === 'authenticated' ? snapshot.token : null,
+    token: keepsToken ? snapshot.token : null,
+    tokenFailed: keepsToken ? snapshot.tokenFailed : false,
     transport: snapshot.transport,
   };
   listeners.forEach((listener) => listener());
@@ -30,6 +37,7 @@ export function publishMarketingConsentTransport(
   token: string | null,
   transport: ConsentAccountTransport,
   owner: SessionContextValue,
+  tokenFailed = false,
 ): void {
   const current = snapshot.session;
   if (
@@ -40,7 +48,7 @@ export function publishMarketingConsentTransport(
   ) {
     return;
   }
-  snapshot = { ...snapshot, token, transport };
+  snapshot = { ...snapshot, token, tokenFailed: tokenFailed && !token, transport };
   listeners.forEach((listener) => listener());
 }
 

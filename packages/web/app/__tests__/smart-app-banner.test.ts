@@ -143,7 +143,7 @@ describe('root layout Smart App Banner', () => {
     expect(banner?.get('affiliate-data')).toBe('pt=123456&ct=site-banner');
   });
 
-  it.each(['/auth/reset-password', '/auth/login', '/auth'])(
+  it.each(['/auth/reset-password', '/auth/login', '/auth', '/video'])(
     'offers the app on %s without handing it a link that needs its query string',
     async (pathname) => {
       const banner = await bannerFor({ [PATHNAME_HEADER]: pathname });
@@ -184,6 +184,8 @@ describe('root layout Smart App Banner', () => {
     const banner = await bannerFor({ [PATHNAME_HEADER]: '/authors' });
 
     expect(banner?.get('app-argument')).toBe('https://www.boardsesh.com/authors');
+    const rules = await bannerFor({ [PATHNAME_HEADER]: '/video-rules' });
+    expect(rules?.get('app-argument')).toBe('https://www.boardsesh.com/video-rules');
   });
 });
 

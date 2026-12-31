@@ -83,6 +83,7 @@ vi.mock('@/app/lib/data/front-door-data.server', () => ({
   getFrontDoorRelatedContent: vi.fn(async () => ({
     similarClimbs: { status: 'loaded', items: [] },
     betaLinks: { status: 'loaded', items: [] },
+    hostedVideos: { status: 'loaded', count: 0 },
   })),
 }));
 vi.mock('@/app/components/climb-front-door/climb-front-door', () => ({ default: () => null }));

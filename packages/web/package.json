@@ -73,6 +73,7 @@
     "@boardsesh/sync-runtime": "workspace:*",
     "@boardsesh/text-redaction": "workspace:*",
     "@boardsesh/velvet-tokens": "workspace:*",
+    "@boardsesh/video-links": "workspace:*",
     "@boardsesh/watch-pairing": "workspace:*",
     "@boardsesh/web-api-docs": "workspace:*",
     "@boardsesh/workout-summary": "workspace:*",

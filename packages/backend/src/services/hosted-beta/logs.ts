@@ -31,6 +31,7 @@ import {
 import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
+import { refreshClimbPages } from './climb-pages';
 import { workThrough } from './work-through';
 
 /**
@@ -212,14 +213,18 @@ export const closeVideo = (tx: DbTransaction, id: string, ownerId: string, audie
  * is no log of theirs on the climb of the video, and while the video waits for a friend's yes:
  * then it is for a log of the friend.
  */
-export function moveToLog(video: HostedBetaRow, userId: string, tickUuid: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
+export async function moveToLog(video: HostedBetaRow, userId: string, tickUuid: string): Promise<boolean> {
+  const isMoved = await db.transaction(async (tx) => {
     const log = await findFittingLog(tx, video, userId, { atMost: OPENNESS.everyone, uuid: tickUuid });
     return (
       log !== null &&
       putOnLog(tx, video.id, and(eq(videos.id, video.id), eq(videos.userId, userId), isNull(videos.awaitingSince)), log)
     );
   });
+  if (isMoved) {
+    void refreshClimbPages([video]);
+  }
+  return isMoved;
 }
 
 /**
@@ -349,7 +354,7 @@ async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
     return;
   }
   const audienceNow = (tx: DbTransaction) => howOpen(tx, tickUuid ? 'tick' : 'beta', tickUuid ?? id, userId);
-  await db.transaction(async (tx) => {
+  const isMoved = await db.transaction(async (tx) => {
     // Never wait here. A log that somebody is changing can do without until the next minute.
     const [stray] = tickUuid
       ? await tx
@@ -370,15 +375,21 @@ async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
     const [held] = await tx.select({ id: videos.id }).from(videos).where(isUnchanged).for('update');
     // The climber can have chosen while this looked for a log.
     if (!held || (await audienceNow(tx)) !== atMost) {
-      return;
+      return false;
     }
     if (log) {
-      await putOnLog(tx, id, eq(videos.id, id), log);
-    } else if (tickUuid) {
+      return putOnLog(tx, id, eq(videos.id, id), log);
+    }
+    if (tickUuid) {
       await keepLogAudience(tx, { id, userId, tickUuid });
       await tx.update(videos).set({ tickUuid: null }).where(eq(videos.id, id));
+      return true;
     }
+    return false;
   });
+  if (isMoved) {
+    void refreshClimbPages([clip]);
+  }
 }
 
 /**

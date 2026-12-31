@@ -101,9 +101,8 @@ export default defineConfig({
         files: ['packages/mobile/**/*.{ts,tsx}', 'packages/shared/**/*.{ts,tsx}'],
         rules: {
           'react/jsx-no-constructed-context-values': 'error',
-          // Hermes ships an incomplete Intl: RelativeTimeFormat and ListFormat
-          // are missing on device, so any use crashes mobile release builds
-          // while tests pass on Node's full Intl (see the drafts-list crash).
+          // Hermes ships an incomplete Intl: RelativeTimeFormat and ListFormat are missing on device, so any use
+          // crashes mobile release builds while tests pass on Node's full Intl (see the drafts-list crash).
           'no-restricted-properties': [
             'error',
             {
@@ -182,6 +181,7 @@ export default defineConfig({
       './packages/shared/spray-wall-geometry/vite.config.ts',
       './packages/shared/video-compare/vite.config.ts',
       './packages/shared/video-edit/vite.config.ts',
+      './packages/shared/video-links/vite.config.ts',
       './packages/shared/long-tasks/vite.config.ts',
       './packages/shared/board-look/vite.config.ts',
       './packages/shared/board-render/vite.config.ts',

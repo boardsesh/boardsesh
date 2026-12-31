@@ -9,11 +9,12 @@ import MarketingQueryProvider from './marketing-query-provider';
 import { publishMarketingConsentTransport, useMarketingSession } from './marketing-session-store';
 
 function ConsentTokenBridge() {
-  const { token } = useWsAuthToken();
+  const { token, error } = useWsAuthToken();
   const { session } = useMarketingSession();
+  const tokenFailed = error !== null && !token;
   useLayoutEffect(() => {
-    publishMarketingConsentTransport(token, consentAccountTransport, session);
-  }, [token, session]);
+    publishMarketingConsentTransport(token, consentAccountTransport, session, tokenFailed);
+  }, [token, session, tokenFailed]);
   return null;
 }
 export default function MarketingConsentSync() {
