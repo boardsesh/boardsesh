@@ -2736,7 +2736,9 @@ export type ClimbVideoBoardChoices = {
   /**
    * Boards that fit the climb, also by their size: their own, those they follow, those they opened
    * before and those of sessions they joined, the last used first. At most 50.
-   * Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
+   * Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use:
+   * the limit never leaves these out. The one that is on their video of this climb now is there
+   * whatever its size, when alsoBoardUuids has it.
    */
   boards: Array<ClimbVideoBoard>;
   /**
@@ -3006,7 +3008,7 @@ export type ClimbVideoUpload = {
 export type ClimbVideoWallSize = {
   __typename?: 'ClimbVideoWallSize';
   id: Scalars['Int']['output'];
-  /** Dimensions, and the kit or shape where the catalogue names one, such as 10×12 · Full Ride. The same in every language. */
+  /** The short name that board cards have, such as 12×14 or Full Wall, with the kit where two sizes of the layout have the same one: 10×12 · Full Ride. Not translated. */
   label: Scalars['String']['output'];
 };
 

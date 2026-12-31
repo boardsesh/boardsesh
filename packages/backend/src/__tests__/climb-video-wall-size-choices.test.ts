@@ -57,12 +57,12 @@ describe('the sizes to pick from', () => {
       boards: [],
       loggedOnUuid: null,
       wallSizes: [
-        { id: COMMERCIAL, label: '12×14 · Commercial' },
-        { id: HOME, label: '8×12 · Home' },
-        { id: SQUARE, label: '12×12 with kickboard · Square' },
-        { id: SMALL, label: '7×10 · Small' },
-        { id: NO_KICKBOARD, label: '12×12 without kickboard · Square' },
-        { id: SUPER_WIDE, label: '16×12 · Super Wide' },
+        { id: COMMERCIAL, label: '12×14' },
+        { id: HOME, label: '8×12' },
+        { id: SQUARE, label: '12×12 with kickboard' },
+        { id: SMALL, label: '7×10' },
+        { id: NO_KICKBOARD, label: '12×12 without kickboard' },
+        { id: SUPER_WIDE, label: '16×12' },
       ],
     });
   });
@@ -107,7 +107,7 @@ describe('the boards to pick from', () => {
     await mine(HOME);
     await mine(987654);
     const { boards } = await choices();
-    expect(boards.map(({ wallSize }) => wallSize)).toEqual([{ id: HOME, label: '8×12 · Home' }, null]);
+    expect(boards.map(({ wallSize }) => wallSize)).toEqual([{ id: HOME, label: '8×12' }, null]);
   });
 
   it('leave out one of a size that the climb doesn’t fit on, wherever it comes from', async () => {
@@ -154,6 +154,35 @@ describe('the boards to pick from', () => {
     await activity(await world.addBoard({ name: 'By link', isUnlisted: true }), { lastUsedAt: new Date() });
     await join(await world.addBoard({ name: 'Not told', isUnlisted: true }));
     await expect(names()).resolves.toEqual(['By link']);
+  });
+
+  it('have the board that is on their video now, whatever its size and however many they have', async () => {
+    const on = await world.addClimb({ compatibleSizeIds: [SQUARE] });
+    const current = await mine(SMALL, { name: 'Zenith' });
+    const other = await mine(SMALL, { name: 'Zero' });
+    const id = await world.addVideo({ ...on, boardId: current.id });
+    for (let index = 0; index < 50; index += 1) {
+      await activity(await world.addBoard({ name: 'Opened ' + index }), { lastUsedAt: new Date(index * 1000) });
+    }
+    const { boards } = await choices(on, [current.uuid, other.uuid]);
+    expect([boards.length, boards.at(-1)?.name]).toEqual([50, 'Zenith']);
+    // The app asks for it by name. Without that there is no video to keep it for.
+    expect((await choices(on)).boards.map(({ name }) => name)).not.toContain('Zenith');
+    // Only while they may open it, and only for their own video.
+    await db
+      .update(schema.hostedBetaVideos)
+      .set({ userId: world.people.stranger })
+      .where(eq(schema.hostedBetaVideos.id, id));
+    expect((await choices(on, [current.uuid])).boards.map(({ name }) => name)).not.toContain('Zenith');
+  });
+
+  it('have one that the app names, however many they have', async () => {
+    const named = await world.addBoard({ name: 'Zenith' });
+    for (let index = 0; index < 50; index += 1) {
+      await activity(await world.addBoard({ name: 'Opened ' + index }), { lastUsedAt: new Date(index * 1000) });
+    }
+    const { boards } = await choices(world.on, [named.uuid]);
+    expect([boards.length, boards.at(-1)?.name]).toEqual([50, 'Zenith']);
   });
 
   it('stay at 50', async () => {

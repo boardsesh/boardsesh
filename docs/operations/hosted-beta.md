@@ -177,7 +177,9 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
   screen as `tickUuid`, and none for a new log. A board the climber picked stays when they change the log.
   The list has their own boards, those they follow, opened or pinned, and those of the last 50 sessions they joined.
   An unlisted board is not in it for a session alone, because its link may never have been theirs. One of a size that
-  the climb doesn't fit on is left out (`board_climbs.compatible_size_ids`). Each board says its size (`wallSize`), so
+  the climb doesn't fit on is left out (`board_climbs.compatible_size_ids`). The list stops at 50, but never leaves
+  out the board they logged it on or one in `alsoBoardUuids`. Change board names the current board there. When that is
+  on their video of this climb, it is in the list whatever its size, as long as they can open it. Each board says its size (`wallSize`), so
   the app can group them.
 - **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
   the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
@@ -225,14 +227,27 @@ missing. The app doesn't ask for it yet. The code is `packages/backend/src/graph
   never pick one for them: only `loggedOnUuid` is a suggestion.
 - **Who sees it.** Everybody who may watch the video, as `wallSize`, because it names no gym and no wall. It is null for
   a climber who can't open the climb of their own video any more, as the name of that climb is.
-- **What doesn't touch it.** A merge of two boards moves videos with a board, and those have no size. When the row of a
-  board goes, its videos end up with neither. The export of a climber's data has neither the board nor the size, and
-  the public snapshots and the partner API have no videos. The size goes with the video when that is deleted, also
-  with the account.
+- **What it is called.** `shortSizeLabels()` in `@boardsesh/board-config`: the name that board cards have, such as
+  "Full Wall", with the kit only where two sizes of the layout read the same ("10×12 · Full Ride"). Its test prints the
+  whole catalogue. The setup pickers in the app keep the longer `setupSizeLabel()`. The names aren't translated. An app
+  that wants that can go by the id.
+
+**For the app, when it asks for a size:**
+
+1. Show the `wallSize` in the server's answer, never the size that was tapped. One that doesn't fit is dropped when the
+   video is posted, without an error.
+2. The size on a video can be missing from `wallSizes`, when the climb has changed since. Sending it again is
+   `CLIMB_VIDEO_SIZE`. So the picker needs a row for the current size that isn't in the list, and picking that row
+   sends nothing.
+
+**What doesn't touch it.** A merge of two boards moves videos with a board, and those have no size. When the row of a
+board goes, its videos end up with neither. The export of a climber's data has neither the board nor the size, and
+the public snapshots and the partner API have no videos. The size goes with the video when that is deleted, also
+with the account.
 
 **What `climbVideoBoards` costs.** The boards they opened come by `user_board_activity_user_idx` and
 `user_boards_uuid_idx`, those of sessions by `board_session_participants_user_idx`, `board_sessions_pkey` and
-`user_boards_pkey`. The logs per board are counted from `boardsesh_ticks_board_user_idx` alone, and only for a climber
+`user_boards_pkey`. Whether a named board is on their video comes by `hosted_beta_videos_owner_idx`. The logs per board are counted from `boardsesh_ticks_board_user_idx` alone, and only for a climber
 with boards of more than one size. On the replica (31 December 2026), for the climbers with the most rows: 220 pages and
 9 ms for 56 opened boards, 371 pages and 32 ms for sessions, 151 pages and 1 ms for 1,285 logs. All sessions instead of
 the last 50 took 1,091 pages, which is why there is a limit. A size on a video costs no query to read.

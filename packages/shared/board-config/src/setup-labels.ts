@@ -1,3 +1,4 @@
+import type { BoardName } from '@boardsesh/shared-schema';
 import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { getBoardLayouts, getBoardSetsForLayoutAndSize, getBoardSizesForLayoutId } from './board-catalogue-cascade';
 import { cleanLayoutName, formatSizeDimensions } from './board-labels';
@@ -35,6 +36,34 @@ export function setupSizeLabel(size: { name: string; description?: string | null
   const dimensions = formatSizeDimensions(size);
   const kit = cleanKitDescription(size.description);
   return kit ? `${dimensions} · ${kit}` : dimensions;
+}
+
+/** "8 x 10 with Tweeners" → "with Tweeners": what the kit adds to dimensions or a name shown already. */
+function kitWithoutDimensions(description: string | null | undefined): string {
+  return cleanKitDescription(description)
+    .replace(/\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?/i, '')
+    .trim();
+}
+
+/**
+ * The sizes of a layout by the short name that board rows and cards use
+ * (`boardConfigLabel`): "Full Wall", "12×14". The kit is there only where two sizes
+ * of the layout would read the same: "10×12 · Full Ride", "Ninja with Tweeners".
+ * For a size next to other text. A picker with room for the whole kit has
+ * `setupSizeLabel`. In catalogue order.
+ */
+export function shortSizeLabels(boardName: BoardName, layoutId: number): { id: number; label: string }[] {
+  const sizes = getBoardSizesForLayoutId(boardName, layoutId);
+  const names = sizes.map(formatSizeDimensions);
+  return sizes.map((size, index) => {
+    const name = names[index];
+    const isShared = names.filter((other) => other === name).length > 1;
+    const kit = isShared ? kitWithoutDimensions(size.description) : '';
+    if (!kit) {
+      return { id: size.id, label: name };
+    }
+    return { id: size.id, label: kit.startsWith('with ') ? `${name} ${kit}` : `${name} · ${kit}` };
+  });
 }
 
 /** An angle option: "40°". */

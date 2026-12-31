@@ -1,5 +1,5 @@
 import { and, count, eq, inArray } from 'drizzle-orm';
-import { getBoardSizesForLayoutId, setupSizeLabel, toBoardName } from '@boardsesh/board-config';
+import { shortSizeLabels, toBoardName } from '@boardsesh/board-config';
 import { boardClimbs, boardseshTicks as ticks, type HostedBetaRow } from '@boardsesh/db/schema';
 import type { ClimbVideoWallSize } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
@@ -12,8 +12,7 @@ export type ClimbSetup = { layoutId: number; compatibleSizeIds: number[] | null 
 /** In the order of the catalogue. None for a Spraywall, where the layout is the wall. */
 function catalogueSizes(boardType: string, layoutId: number): ClimbVideoWallSize[] {
   const boardName = toBoardName(boardType);
-  const sizes = boardName ? getBoardSizesForLayoutId(boardName, layoutId) : [];
-  return sizes.map((size) => ({ id: size.id, label: setupSizeLabel(size) }));
+  return boardName ? shortSizeLabels(boardName, layoutId) : [];
 }
 
 /** Null for a size that the catalogue doesn't have on this layout. */

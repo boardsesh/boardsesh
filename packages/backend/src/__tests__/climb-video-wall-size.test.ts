@@ -101,7 +101,7 @@ describe('changing the wall size of a video', () => {
     const id = await world.addVideo({ boardId: board.id });
     await expect(set(id, { wallSizeId: HOME })).resolves.toMatchObject({
       board: null,
-      wallSize: { id: HOME, label: '8×12 · Home' },
+      wallSize: { id: HOME, label: '8×12' },
     });
     await expect(stored(id)).resolves.toEqual({ boardId: null, sizeId: HOME });
     // As an app sends it that knows no sizes.
@@ -152,7 +152,7 @@ describe('changing the wall size of a video', () => {
 });
 
 describe('who sees the wall size', () => {
-  const home = { id: HOME, label: '8×12 · Home' };
+  const home = { id: HOME, label: '8×12' };
 
   it('is everybody who may watch, in every list and in the queue of the admins', async () => {
     const id = await world.addVideo({ sizeId: HOME, reviewSince: new Date() });

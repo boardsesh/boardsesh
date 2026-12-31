@@ -208,6 +208,29 @@ async function sessionBoards({ boardName }: ClimbTarget, layoutId: number, userI
   return joined.map(({ id }) => id);
 }
 
+/**
+ * Which of the boards that the app names is on a video of theirs on this climb now. "Change board"
+ * always names it. It reads the climber's videos on the climb, by `hosted_beta_videos_owner_idx`.
+ */
+async function boardsOnOwnVideo({ boardName, climbUuid }: ClimbTarget, named: string[], userId: string) {
+  if (named.length === 0) {
+    return [];
+  }
+  const current = await db
+    .select({ id: userBoards.id })
+    .from(videos)
+    .innerJoin(userBoards, eq(userBoards.id, videos.boardId))
+    .where(
+      and(
+        eq(videos.userId, userId),
+        eq(videos.boardName, boardName),
+        eq(videos.climbUuid, climbUuid),
+        inArray(userBoards.uuid, named),
+      ),
+    );
+  return current.map(({ id }) => id);
+}
+
 type AlsoFitting = { alsoBoardUuids: string[]; tickUuid: string | null };
 
 /** What the climber can pick from for a video of this climb. `tickUuid` is the log that the video is for. */
@@ -221,20 +244,22 @@ export async function listFittingBoards(
     return NO_BOARDS;
   }
   const { layoutId, compatibleSizeIds } = onClimb;
-  const [isTheirs, opened, inSessions, ...logged] = await Promise.all([
+  const [isTheirs, opened, inSessions, onVideo, ...logged] = await Promise.all([
     myBoardsMembershipCondition(userId),
     openedBoards(climb, layoutId, userId),
     sessionBoards(climb, layoutId, userId),
+    boardsOnOwnVideo(climb, alsoBoardUuids, userId),
     loggedOnBoard(tickUuid, climb, userId),
     loggedLatelyOn(climb, userId),
   ]);
   /** The board of that log goes first. */
   const loggedOn = logged.filter((id) => id !== null);
-  const isListed = or(
-    isTheirs,
-    inArray(userBoards.uuid, alsoBoardUuids),
-    inArray(userBoards.id, [...loggedOn, ...opened, ...inSessions]),
-  );
+  const isNamed = or(inArray(userBoards.uuid, alsoBoardUuids), inArray(userBoards.id, loggedOn));
+  const isListed = or(isTheirs, isNamed, inArray(userBoards.id, [...opened, ...inSessions]));
+  // A climb that was never measured fits on every size. What a video says already stays to pick from.
+  const fitsSize = compatibleSizeIds?.length
+    ? or(inArray(userBoards.sizeId, compatibleSizeIds), inArray(userBoards.id, onVideo))
+    : undefined;
   const lastUsedFirst = sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST, ${userBoards.name}, ${userBoards.id}`;
   const listed = await db
     .select({
@@ -255,13 +280,12 @@ export async function listFittingBoards(
         isNull(userBoards.deletedAt),
         eq(userBoards.boardType, climb.boardName),
         eq(userBoards.layoutId, layoutId),
-        // A climb that was never measured fits on every size.
-        compatibleSizeIds?.length ? inArray(userBoards.sizeId, compatibleSizeIds) : undefined,
+        fitsSize,
         resourceAccessCondition('board', userBoards.uuid, userId),
       ),
     )
-    // What they logged it on is never one of those that the limit leaves out.
-    .orderBy(...(loggedOn.length > 0 ? [desc(inArray(userBoards.id, loggedOn))] : []), lastUsedFirst)
+    // What they logged it on, and what the app names, is never one of those that the limit leaves out.
+    .orderBy(...(loggedOn.length + alsoBoardUuids.length > 0 ? [sql`(${isNamed}) DESC`] : []), lastUsedFirst)
     .limit(MAX_BOARDS);
   const found = [...listed].sort((left, right) => left.place - right.place);
   // One that they may not use any more is not among those found.

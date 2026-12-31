@@ -19,7 +19,7 @@ let named: Record<string, unknown>;
 let own: Record<string, unknown>;
 
 /** The same board to pick from: only there does it say its size. */
-const onList = <Named>(board: Named) => ({ ...board, wallSize: { id: 10, label: '12×12 with kickboard · Square' } });
+const onList = <Named>(board: Named) => ({ ...board, wallSize: { id: 10, label: '12×12 with kickboard' } });
 
 beforeEach(async () => {
   world = await climbVideoBoardWorld();

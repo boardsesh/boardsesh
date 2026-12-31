@@ -8709,7 +8709,7 @@ enum ClimbVideoBoardViewers {
 "A size of wall that a layout comes in."
 type ClimbVideoWallSize {
   id: Int!
-  "Dimensions, and the kit or shape where the catalogue names one, such as 10×12 · Full Ride. The same in every language."
+  "The short name that board cards have, such as 12×14 or Full Wall, with the kit where two sizes of the layout have the same one: 10×12 · Full Ride. Not translated."
   label: String!
 }
 
@@ -8734,7 +8734,9 @@ type ClimbVideoBoardChoices {
   """
   Boards that fit the climb, also by their size: their own, those they follow, those they opened
   before and those of sessions they joined, the last used first. At most 50.
-  Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
+  Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use:
+  the limit never leaves these out. The one that is on their video of this climb now is there
+  whatever its size, when alsoBoardUuids has it.
   """
   boards: [ClimbVideoBoard!]!
   """
