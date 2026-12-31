@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- When you sign up with a password, confirm your email to protect your logbook. Sign in with Apple or Google as usual. ([#9724](https://github.com/boardsesh/boardsesh/pull/9724))
 - Posting sends is quicker: watch the video, tap once, next ([#9679](https://github.com/boardsesh/boardsesh/pull/9679))
   Who can watch and which board are on one page before you post
   Not a send after all? Mark it as an attempt from the ⋯ menu

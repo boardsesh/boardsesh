@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-31T06:29:15.711Z",
+  "generatedAt": "2026-12-31T09:49:57.434Z",
   "entries": [
+    {
+      "prNumber": 9724,
+      "category": "new",
+      "title": "When you sign up with a password, confirm your email to protect your logbook. Sign in with Apple or Google as usual.",
+      "mergedAt": "2026-12-31T09:46:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9724"
+    },
     {
       "prNumber": 9679,
       "category": "new",
