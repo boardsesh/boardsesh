@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { invalidateTickDependents } from '@boardsesh/board-react';
 import { weekList, weekRow } from './board-week-fixture';
 
 const mocks = vi.hoisted(() => ({
   isAuthenticated: true,
+  isFocused: true,
   viewerId: 'viewer',
   // The hooks subscribe, so a test can change what they answer under a mounted section.
   listeners: new Set<() => void>(),
@@ -35,6 +37,15 @@ vi.mock('react-i18next', () => ({
     },
   }),
 }));
+vi.mock('expo-router', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    mocks.listeners.add(listener);
+    return () => mocks.listeners.delete(listener);
+  };
+  return { useIsFocused: () => useSyncExternalStore(subscribe, () => mocks.isFocused) };
+});
+vi.mock('../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: mocks.isAuthenticated }),
 }));
@@ -101,6 +112,7 @@ const change = (next: () => void) =>
 beforeEach(() => {
   client = new QueryClient();
   mocks.isAuthenticated = true;
+  mocks.isFocused = true;
   mocks.viewerId = 'viewer';
   mocks.home = { board: KILTER, isResolving: false };
   mocks.activeBoard = { data: KILTER, isError: false };
@@ -190,6 +202,32 @@ describe('This week on your board', () => {
       ['weekOnBoard', 'viewer', 'board-1', 10, 40],
       ['weekOnBoard', 'viewer', 'board-2', 6, 30],
     ]);
+  });
+
+  it('waits for the next visit to Home to ask again after ticks logged elsewhere', async () => {
+    render(section());
+    await screen.findByTestId('home-board-week-climb-t1');
+    const visit = (isFocused: boolean) => change(() => (mocks.isFocused = isFocused));
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    visit(false);
+    answer([weekRow('t2')], []);
+    invalidateTickDependents(client);
+    await settle();
+    invalidateTickDependents(client);
+    await settle();
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('home-board-week-climb-t1')).toBeTruthy();
+
+    visit(true);
+    await screen.findByTestId('home-board-week-climb-t2');
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+
+    // Nothing logged since: another visit asks for nothing.
+    visit(false);
+    visit(true);
+    await settle();
+    expect(mocks.request).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the rows up while another angle of the same board loads', async () => {
