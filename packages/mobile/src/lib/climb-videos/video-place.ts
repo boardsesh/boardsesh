@@ -1,9 +1,13 @@
 import { boardTypeLabel } from '@boardsesh/board-constants';
-import type { ClimbVideoBoard } from '../video-post/climb-video-requests';
+import { boardLayoutName } from '@boardsesh/board-config';
+import type { ClimbVideoBoard, ClimbVideoWallSize } from '../video-post/climb-video-requests';
 
 type Translate = (key: string, options?: Record<string, string>) => string;
 /** What there is to say about where a video was filmed. */
 export type VideoPlaceBoard = Pick<ClimbVideoBoard, 'name' | 'gymName'>;
+
+/** What a video says about its board: which one, or how big the wall was. Never both. */
+export type FilmedOn = { board: ClimbVideoBoard | null; wallSize: ClimbVideoWallSize | null };
 
 /** The type of board, for when its name is nobody's business: "Kilter Board", or "Spraywall". */
 export function boardTypeName(boardName: string, t: Translate): string {
@@ -40,3 +44,13 @@ export function videoPlace(board: VideoPlaceBoard | null, boardName: string, t: 
   const gym = board?.gymName?.trim();
   return !gym || name.toLowerCase().includes(gym.toLowerCase()) ? name : `${name} · ${gym}`;
 }
+
+/** Where a video was filmed that only says how big the wall was: "Kilter Homewall · 10×12". The same for everybody. */
+export const sizedWall = (boardName: string, layoutId: number | null | undefined, { label }: ClimbVideoWallSize) =>
+  `${boardLayoutName(boardName, layoutId ?? null)} · ${label}`;
+
+/** "12×14" is no word. Any other name of a size is said as it is written. */
+export const spokenSize = (label: string, t: Translate) =>
+  label.replace(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/g, (_all, width: string, height: string) =>
+    t('video:place.spokenSize', { width, height }),
+  );

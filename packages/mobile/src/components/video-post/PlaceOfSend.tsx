@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo } from 'react';
 import { filmedMsOf } from '../../lib/attempts/types';
 import type { BatchChoice } from '../../lib/video-post/batch-choice';
-import { approvedPlace } from './approved-place';
+import { approvedPlace, isSamePlace } from './approved-place';
 import { sendTarget } from './send-draft';
 import { usePlaceToPost, type PlaceToPost } from './use-place-to-post';
 
@@ -31,12 +31,11 @@ export const PlaceOfSend = memo(function PlaceOfSend({ send, isAsking, onPlace, 
   );
   useLayoutEffect(() => onPlace(attempt.id, place));
 
-  const { board, boards, isAsApproved, isSettled } = place;
+  const { boards, isAsApproved, isSettled } = place;
   const { chosenUuid } = place.log.choices;
   const isSameLog = chosenUuid === send.log.uuid || (send.log.uuid === null && chosenUuid === send.log.newUuid);
   const isBoardOpen = boards !== null && boards.chosenUuid === undefined;
-  const isSameBoard =
-    (send.board?.uuid ?? null) === (board?.uuid ?? null) && (send.isBoardOpen ?? false) === isBoardOpen;
+  const isSameBoard = isSamePlace(send, place) && (send.isBoardOpen ?? false) === isBoardOpen;
   const isOther = isSettled && !(isAsApproved && isSameBoard);
   useEffect(() => {
     if (!isOther || isAsking) {

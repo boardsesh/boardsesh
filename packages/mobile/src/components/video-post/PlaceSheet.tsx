@@ -10,7 +10,7 @@ type PlaceSheetProps = {
   log: Pick<LogToPost, 'choices'>;
   /** Who can see that log, and so who can watch. Null where they can't change it. */
   picker: LogToPost['picker'];
-  board: Pick<BoardToPost, 'boardName' | 'choices'>;
+  board: Pick<BoardToPost, 'boardName' | 'layoutId' | 'choices'>;
   visible: boolean;
   onClose: () => void;
   onFullyDismissed: () => void;
@@ -28,7 +28,7 @@ export default function PlaceSheet({
   onPresented,
 }: PlaceSheetProps) {
   const { t } = useTranslation('video');
-  const { boardName, choices } = board;
+  const { boardName, layoutId, choices } = board;
   return (
     <VideoLogSheet
       {...log.choices}
@@ -44,12 +44,7 @@ export default function PlaceSheet({
           <AudienceChoice picker={picker} disabled={false} />
         </>
       ) : null}
-      {choices ? (
-        <>
-          <SectionHeader title={t('place.which')} />
-          <BoardOptions boardName={boardName} {...choices} />
-        </>
-      ) : null}
+      {choices ? <BoardOptions boardName={boardName} layoutId={layoutId} {...choices} /> : null}
     </VideoLogSheet>
   );
 }

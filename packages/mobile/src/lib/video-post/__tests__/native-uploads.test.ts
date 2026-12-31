@@ -36,6 +36,7 @@ const post: VideoPost = {
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
   boardUuid: null,
+  wallSizeId: null,
   logUuid: null,
   isBoundToLog: false,
   edit: defaultEdit(20_000),

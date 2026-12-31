@@ -10,6 +10,7 @@ describe('a video as a card shows it', () => {
     expect(shownRow(row({ likeCount: 12, viewerLiked: true, commentCount: 3, layoutId: 8 }))).toEqual({
       id: 'video-1',
       board: null,
+      wallSize: null,
       namesLostBoard: false,
       linksElsewhere: [],
       climb: {

@@ -8,6 +8,9 @@ type Fields = Record<string, unknown>;
 export const fields = (stored: unknown): Fields | null =>
   typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Fields) : null;
 export const finite = (stored: unknown): stored is number => typeof stored === 'number' && Number.isFinite(stored);
+/** The id of a size of wall. One from an older app has none. */
+export const sizeId = (stored: unknown): number | null =>
+  Number.isSafeInteger(stored) && Number(stored) > 0 ? Number(stored) : null;
 export const text = (stored: unknown): stored is string => typeof stored === 'string' && stored !== '';
 
 /** Both end up in a file path, so neither may leave its folder. */
@@ -63,8 +66,9 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     id,
     owner,
     climb,
-    // Never a reason to give up the video: one from an older app has no such field.
+    // Neither is a reason to give up the video: one from an older app has no such fields.
     boardUuid: text(saved.boardUuid) ? saved.boardUuid : null,
+    wallSizeId: sizeId(saved.wallSizeId),
     logUuid: text(saved.logUuid) && !isBeingSaved(saved.logUuid) ? saved.logUuid : null,
     isBoundToLog: saved.isBoundToLog === true,
     edit,

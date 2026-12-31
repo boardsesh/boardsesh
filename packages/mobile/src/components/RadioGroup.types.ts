@@ -6,8 +6,11 @@
 export type RadioOption<T extends string> = {
   value: T;
   label: string;
+  /** What a screen reader says for the label, where that is no words, as "12×14". */
+  spokenLabel?: string;
   /** A second line under the label. */
   description?: string;
+  spokenDescription?: string;
   /** Dims the row and stops it taking taps. */
   disabled?: boolean;
 };

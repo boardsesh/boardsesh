@@ -101,6 +101,7 @@ function approved(attempt: Attempt): ApprovedSend {
     attempt,
     edit: defaultEdit(attempt.durationMs),
     board: null,
+    wallSize: null,
     log: {
       ...on,
       newUuid: 'new-log',

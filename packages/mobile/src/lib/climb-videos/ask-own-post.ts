@@ -1,5 +1,5 @@
 import { GET_OWN_CLIMB_VIDEO } from '@boardsesh/graphql/operations/log-extras';
-import { getHttpClient } from '../graphql/client';
+import { askWithoutWallSize } from '../video-post/ask-for-videos';
 import type { ClimbVideo } from '../video-post/climb-video-requests';
 import type { AskOwnPost } from './post-fates';
 import { logUuidRefusal } from './server-refuses';
@@ -16,7 +16,7 @@ export const askOwnPost: AskOwnPost = async (id) => {
     return undefined;
   }
   try {
-    const { climbVideoAccess, profile, climbVideo } = await getHttpClient().request<Answer>(GET_OWN_CLIMB_VIDEO, {
+    const { climbVideoAccess, profile, climbVideo } = await askWithoutWallSize<Answer>(GET_OWN_CLIMB_VIDEO, {
       id,
     });
     // Without these two it says null about every video of theirs.

@@ -9,6 +9,7 @@ const saved: VideoPost = {
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
   boardUuid: 'board-1',
+  wallSizeId: null,
   logUuid: '9f2504e0-4f89-41d3-9a0c-0305e82c3301',
   isBoundToLog: true,
   edit: defaultEdit(20_000),
@@ -67,6 +68,18 @@ describe('parseVideoPosts', () => {
     const { boardUuid: _named, ...older } = saved;
     const stored = boardUuid === 'no' ? older : { ...saved, boardUuid };
     expect(parseAll(stored)).toEqual({ posts: [{ ...saved, boardUuid: null }], unread: [] });
+  });
+
+  it('still knows how big they said the wall was', () => {
+    const sized = { ...saved, boardUuid: null, wallSizeId: 10 };
+    expect(parseAll(sized)).toEqual({ posts: [sized], unread: [] });
+  });
+
+  it.each([['no'], ['10'], [0], [1.5], [null], [{}]])('still sends one with %j for a size', (wallSizeId) => {
+    // An app from before sizes saved no such field.
+    const { wallSizeId: _said, ...older } = saved;
+    const stored = wallSizeId === 'no' ? older : { ...saved, wallSizeId };
+    expect(parseAll(stored)).toEqual({ posts: [saved], unread: [] });
   });
 
   it.each([['no'], [''], [7], [null], ['temp-1']])(

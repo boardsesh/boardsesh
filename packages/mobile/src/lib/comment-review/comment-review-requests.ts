@@ -11,6 +11,7 @@ import {
   type CommentReviewPage as SchemaCommentReviewPage,
 } from '@boardsesh/graphql/operations/comment-reports';
 import { getHttpClient } from '../graphql/client';
+import { askForVideos } from '../video-post/ask-for-videos';
 import type { ClimbVideo } from '../video-post/climb-video-requests';
 import type { ServerAnswer } from '../video-post/server-answer';
 
@@ -45,6 +46,6 @@ export async function resolveCommentReports(
 
 /** The video a comment is on. Null when it is gone, hidden or behind a block. */
 export async function commentedVideo(id: string): Promise<ClimbVideo | null> {
-  const answer = await getHttpClient().request<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
+  const answer = await askForVideos<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
   return answer.climbVideo;
 }

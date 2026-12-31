@@ -4,8 +4,9 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { useBoardBySlug } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
+import type { FilmedOn } from '../../lib/climb-videos/video-place';
 import { useVideoBoards } from '../climb-videos/use-video-boards';
-import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import type { ClimbVideoBoard, ClimbVideoWallSize } from '../../lib/video-post/climb-video-requests';
 import type { VideoPostTarget } from './video-post-target';
 
 /** The server has the last word on who sees the name. This phone only knows who surely doesn't. */
@@ -42,43 +43,50 @@ function useBoardsAtHand({ climb: { boardName }, layoutId }: VideoPostTarget): C
 export type BoardToPost = {
   /** What goes along with the video. */
   board: ClimbVideoBoard | null;
+  /** How big the wall was, when they say that instead of a board. Never a guess. */
+  wallSize: ClimbVideoWallSize | null;
   /** The board's type, which everybody sees. */
   boardName: string;
+  layoutId?: number;
   /** Whether the server has said which boards there are, and which one the log was on. */
   list: BoardChoices['list'];
-  /** What else they can pick, or null when they have no board that fits. */
+  /** What else they can pick, or null when no board of theirs fits and there is no size to say. */
   choices: BoardChoices | null;
 };
 
 /** For the sheet with their boards. */
 export type BoardChoices = {
   boards: readonly ClimbVideoBoard[];
-  /** Null is "Don't show a board". Undefined until there is an answer. */
+  /** For a climber who names no board. Null when there is nothing to choose. */
+  sizes?: readonly ClimbVideoWallSize[] | null;
+  /** Null is "Don't show a board", or a size instead of one. Undefined until there is an answer. */
   chosenUuid: string | null | undefined;
+  chosenSizeId?: number | null;
   list: 'ready' | 'loading' | 'failed';
   onPick: (uuid: string | null) => void;
+  onPickSize: (wallSizeId: number) => void;
   onAskAgain: () => void;
 };
 
-/** What they said themselves, and the log that was chosen then. A null board is "Don't show a board". */
-type Picked = { board: ClimbVideoBoard | null; tickUuid?: string | null };
+/** What they said themselves, and the log that was chosen then. With neither it is "Don't show a board". */
+type Picked = FilmedOn & { tickUuid?: string | null };
 
 /**
  * The board that a new video names: a good guess until the climber says otherwise. `tickUuid` is the log it goes on,
  * and null for a new one: the guess follows it, and what they picked stays. `before` is what they said yes to when
- * they had this video open earlier: a board, or null for none.
+ * they had this video open earlier: a board, a size, or neither.
  */
 export function useBoardToPost(
   target: VideoPostTarget,
   tickUuid: string | null,
   onPicked?: () => void,
-  before?: ClimbVideoBoard | null,
+  before?: FilmedOn,
 ): BoardToPost {
-  const { climb, isFromLog = false } = target;
+  const { climb, layoutId, isFromLog = false } = target;
   const { boardName } = climb;
   const atHand = useBoardsAtHand(target);
   /** Null until they picked. */
-  const [picked, setPicked] = useState<Picked | null>(before === undefined ? null : { board: before });
+  const [picked, setPicked] = useState<Picked | null>(before ?? null);
   const theirs = picked?.board ?? null;
   // The list of another log can be without it, unless it is asked for by name.
   const kept = theirs && picked?.tickUuid !== tickUuid ? theirs.uuid : null;
@@ -96,13 +104,39 @@ export function useBoardToPost(
   const named = (uuid: string | null | undefined) => boards.find((each) => each.uuid === uuid) ?? null;
   const board = picked ? named(theirs?.uuid) : (guesses.map(named).find((each) => each !== null) ?? null);
 
+  // The list of sizes comes with the answer. One that is not in it any more says nothing, so then it is open again.
+  // Until then the one they said is all there is of it.
+  const theirSize = picked?.wallSize ?? null;
+  const sizes = useMemo(() => {
+    const known = theirSize ? [theirSize] : null;
+    return choices ? (choices.wallSizes ?? null) : known;
+  }, [choices, theirSize]);
+  const isSizeGone = theirSize !== null && choices !== null && !sizes?.some(({ id }) => id === theirSize.id);
+  const wallSize = isSizeGone ? null : theirSize;
+
   const pick = useCallback(
     (uuid: string | null) => {
-      setPicked({ board: boards.find((each) => each.uuid === uuid) ?? null, tickUuid });
+      setPicked({ board: boards.find((each) => each.uuid === uuid) ?? null, wallSize: null, tickUuid });
       onPicked?.();
     },
     [boards, tickUuid, onPicked],
   );
+  const pickSize = useCallback(
+    (wallSizeId: number) => {
+      const size = sizes?.find(({ id }) => id === wallSizeId);
+      if (size) {
+        setPicked({ board: null, wallSize: size, tickUuid });
+        onPicked?.();
+      }
+    },
+    [sizes, tickUuid, onPicked],
+  );
+  const chosenUuid = () => {
+    if (isSizeGone) {
+      return undefined;
+    }
+    return picked ? (theirs?.uuid ?? null) : board?.uuid;
+  };
   const list = () => {
     if (choices) {
       return 'ready';
@@ -111,15 +145,20 @@ export function useBoardToPost(
   };
   return {
     board,
+    wallSize,
     boardName,
+    layoutId,
     list: list(),
     choices:
-      boards.length > 0
+      boards.length > 0 || sizes?.length
         ? {
             boards,
-            chosenUuid: picked ? (theirs?.uuid ?? null) : board?.uuid,
+            sizes,
+            chosenUuid: chosenUuid(),
+            chosenSizeId: wallSize?.id ?? null,
             list: list(),
             onPick: pick,
+            onPickSize: pickSize,
             onAskAgain: () => void askAgain(),
           }
         : null,

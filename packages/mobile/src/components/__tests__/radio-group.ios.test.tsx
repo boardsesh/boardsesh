@@ -124,6 +124,19 @@ describe('RadioGroup (iOS)', () => {
     expect(screen.getByRole('radio', { name: 'I am in it, And I did not agree to that' })).toBeTruthy();
   });
 
+  it('speaks words where the label has none', () => {
+    const size = {
+      value: 'size',
+      label: '10×12',
+      spokenLabel: '10 by 12',
+      description: 'Climbers see 10×12',
+      spokenDescription: 'Climbers see 10 by 12',
+    };
+    render(<RadioGroup options={[size]} value="size" onChange={vi.fn()} />);
+    expect(screen.getByText('10×12')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '10 by 12, Climbers see 10 by 12' })).toBeTruthy();
+  });
+
   it('leaves an option that is off alone', () => {
     const onChange = vi.fn();
     render(<RadioGroup options={REASONS} value={null} onChange={onChange} />);

@@ -491,7 +491,6 @@
     "unsure": "Se ve en tu vídeo si su rocódromo es público",
     "none": "No mostrar ningún plafón",
     "spraywall": "Spraywall",
-    "whatShows": "Los demás ven el plafón y su rocódromo si ambos son públicos.",
     "lost": "Este vídeo nombra un plafón que ya no puedes abrir. Puede que otros aún lo vean.",
     "noneFit": "Ninguno de tus plafones tiene este bloque.",
     "loading": "Cargando tus plafones",
@@ -500,7 +499,12 @@
     "notSaved": "No se ha guardado. Inténtalo de nuevo.",
     "change": "Cambiar de plafón",
     "board": "Plafón",
-    "choose": "Elegir"
+    "choose": "Elegir",
+    "yours": "Tus plafones",
+    "sizes": "Otro plafón",
+    "sees": "Los demás ven {{place}}",
+    "spokenSize": "{{width}} por {{height}}",
+    "sizeGone": "Este bloque no cabe en ese tamaño. Elige otro."
   },
   "pager": {
     "next": "Vídeo siguiente",

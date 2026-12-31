@@ -23,6 +23,7 @@ import {
   padding,
   defaultMinSize,
   alpha,
+  semantics,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { StyleSheet } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
@@ -63,9 +64,21 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
                   so a tap on it doesn't double-fire the selection. */}
               <RadioButton selected={selected} colors={radioColors} />
               <Column modifiers={disabled ? [weight(1), alpha(0.4)] : [weight(1)]}>
-                <Text style={{ typography: 'bodyLarge' }}>{option.label}</Text>
+                <Text
+                  style={{ typography: 'bodyLarge' }}
+                  modifiers={option.spokenLabel ? [semantics({ contentDescription: option.spokenLabel })] : undefined}
+                >
+                  {option.label}
+                </Text>
                 {option.description ? (
-                  <Text style={{ typography: 'bodySmall' }} modifiers={[alpha(0.6)]}>
+                  <Text
+                    style={{ typography: 'bodySmall' }}
+                    modifiers={
+                      option.spokenDescription
+                        ? [alpha(0.6), semantics({ contentDescription: option.spokenDescription })]
+                        : [alpha(0.6)]
+                    }
+                  >
                     {option.description}
                   </Text>
                 ) : null}

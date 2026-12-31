@@ -58,6 +58,7 @@ function Page({ first }: { first: Chosen }) {
     isReady: true,
     watchers: 'Everyone can watch',
     picker: null,
+    wallSize: null,
     board: BOARDS.find(({ uuid }) => uuid === chosen[id]) ?? null,
     boardName: 'kilter',
     boards: {
@@ -65,6 +66,7 @@ function Page({ first }: { first: Chosen }) {
       chosenUuid: chosen[id],
       list: 'ready',
       onPick: (uuid) => setChosen((before) => ({ ...before, [id]: uuid ?? undefined })),
+      onPickSize: () => {},
       onAskAgain: () => {},
     },
   });

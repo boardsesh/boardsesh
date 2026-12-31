@@ -6,8 +6,8 @@ import type { CrewFeedResult } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { renewOldPosters, retryPosters, type CrewFeedPage } from '../../climb-videos/crew-posters';
 import { rowsOfSession } from '../../climb-videos/session-videos';
+import { askWithoutWallSize } from '../../video-post/ask-for-videos';
 import { listening } from '../../video-post/climb-video-requests';
-import { getHttpClient } from '../client';
 import { CREW_FEED_QUERY_KEY } from '../query-keys';
 import { getDeviceTimezone } from '../../device-timezone';
 
@@ -29,7 +29,7 @@ const TIME_ZONE = getDeviceTimezone();
 async function crewFeedPage(cursor: string | null): Promise<CrewFeedPage> {
   // As for every list with videos: what is on screen hears their likes, their comments and the logs they are on.
   const hear = listening();
-  const page = await getHttpClient().request<{ crewFeed: CrewFeedResult }>(GET_CREW_FEED, {
+  const page = await askWithoutWallSize<{ crewFeed: CrewFeedResult }>(GET_CREW_FEED, {
     // groupClimbs opts this build into CrewClimbGroupItem. The server
     // withholds the member otherwise, because a client without a fragment
     // for it crashes rather than ignoring it.

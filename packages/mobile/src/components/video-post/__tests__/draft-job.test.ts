@@ -107,6 +107,7 @@ async function start({ bytes = 513 * MB, archive, size = UPRIGHT, edit: made = e
     draft,
     edit: made,
     boardUuid: 'board-1',
+    wallSizeId: null,
     logUuid: null,
     approved: null,
     settle: save,
@@ -162,6 +163,7 @@ describe('a video that goes up as it was picked', () => {
         uri: 'picked.mov',
         climb: TARGET.climb,
         boardUuid: 'board-1',
+        wallSizeId: null,
         logUuid: 'log-1',
         isBoundToLog: false,
         edit: { ...edit, layers: [] },
@@ -387,10 +389,11 @@ describe('a private video', () => {
     });
     jobs.setOwner('alex');
     const { archive } = lend();
-    const { board, log } = choice('a');
-    const approved = { attempt: { ...video('a'), id }, board, log };
+    const { board, wallSize, log } = choice('a');
+    const approved = { attempt: { ...video('a'), id }, board, wallSize, log };
     const draft = { target: log.target, video: { uri: 'mine.mov', seconds: 60, ...UPRIGHT }, bytes: 5 * MB, archive };
-    const given = { edit, boardUuid: null, logUuid: 'log-a', approved, settle: async () => ON_A_LOG, generation: 1, t };
+    const settle = async () => ON_A_LOG;
+    const given = { edit, boardUuid: null, wallSizeId: 10, logUuid: 'log-a', approved, settle, generation: 1, t };
     jobs.add([draftJob({ draft: draft as unknown as VideoDraft, ...given })]);
     await settled();
     // The token goes first. Nobody has told the jobs that they have no owner yet.

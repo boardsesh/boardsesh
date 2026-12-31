@@ -14,6 +14,7 @@ const post: VideoPost = {
   owner: 'alex',
   climb: { ...CLIMB, isMirror: true },
   boardUuid: null,
+  wallSizeId: null,
   logUuid: null,
   isBoundToLog: false,
   edit: { ...moveTrim(defaultEdit(20_000), 20_000, 'end', 12_000), muted: true },
@@ -79,6 +80,58 @@ describe('asking to post', () => {
       trimEndMs: 9000,
       muted: true,
       coverAtMs: 4000,
+    });
+  });
+
+  describe('with the size of the wall', () => {
+    const sized = { ...post, wallSizeId: 10 };
+    const unknown = (...fields: string[]) =>
+      Object.assign(new Error('refused'), {
+        response: {
+          errors: fields.map((field) => ({
+            message: `Variable "$input" got invalid value; Field "${field}" is not defined by type "PostClimbVideoInput".`,
+          })),
+        },
+      });
+    const places = () =>
+      requests.postClimbVideo.mock.calls.map(([input]) => [input.boardUuid, input.wallSizeId, input.tickUuid]);
+
+    it('says it instead of a board, and never both', async () => {
+      requests.postClimbVideo.mockResolvedValue(upload);
+      await climbVideoServer.post(sized);
+      await climbVideoServer.post({ ...sized, boardUuid: 'board-1' });
+      await climbVideoServer.post(post);
+      expect(places()).toEqual([
+        [undefined, 10, undefined],
+        ['board-1', undefined, undefined],
+        [undefined, undefined, undefined],
+      ]);
+      expect(requests.postClimbVideo.mock.calls[2][0]).not.toHaveProperty('wallSizeId');
+    });
+
+    it('posts without it to a server from before sizes, still on its log', async () => {
+      requests.postClimbVideo.mockRejectedValueOnce(unknown('wallSizeId')).mockResolvedValue(upload);
+      await climbVideoServer.post({ ...sized, logUuid: 'log-1', isBoundToLog: true });
+      expect(places()).toEqual([
+        [undefined, 10, 'log-1'],
+        [undefined, undefined, 'log-1'],
+      ]);
+    });
+
+    it('leaves out both that a server older still does not know, unless the log is what keeps it private', async () => {
+      const older = async (input: object) => {
+        const fields = ['wallSizeId', 'tickUuid'].filter((field) => field in input);
+        if (fields.length > 0) {
+          throw unknown(...fields);
+        }
+        return upload;
+      };
+      requests.postClimbVideo.mockImplementation(older);
+      await climbVideoServer.post({ ...sized, logUuid: 'log-1' });
+      expect(places().at(-1)).toEqual([undefined, undefined, undefined]);
+      await expect(climbVideoServer.post({ ...sized, logUuid: 'log-1', isBoundToLog: true })).rejects.toThrow(
+        'refused',
+      );
     });
   });
 

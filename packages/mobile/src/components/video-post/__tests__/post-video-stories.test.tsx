@@ -87,7 +87,7 @@ describe('the stories of posting a video', () => {
     ['getting', 'Getting your video from Photos'],
     ['last-one', 'Still copying your last video'],
     ['place', 'Log and board'],
-    ['place', 'Climbers see the board and its gym if both are public.'],
+    ['place', 'Your boardsKilter Fullride · Blochaus'],
     ['new-log', 'New log'],
     ['many-logs', 'Show older logs'],
     ['offline', 'Your other boards didn’t load. Check your signal.Try again'],

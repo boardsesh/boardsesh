@@ -491,7 +491,6 @@
     "unsure": "如果岩馆是公开的，就会显示在你的视频上",
     "none": "不显示训练板",
     "spraywall": "Spraywall",
-    "whatShows": "如果训练板和岩馆都是公开的，其他人就会看到它们。",
     "lost": "这个视频标注了一块你已无法打开的训练板，其他人可能仍能看到。",
     "noneFit": "你的训练板上都没有这条线路。",
     "loading": "正在加载你的训练板",
@@ -500,7 +499,12 @@
     "notSaved": "没有保存成功，请重试。",
     "change": "更换训练板",
     "board": "训练板",
-    "choose": "选择"
+    "choose": "选择",
+    "yours": "你的训练板",
+    "sizes": "其他训练板",
+    "sees": "其他人会看到 {{place}}",
+    "spokenSize": "{{width}} 乘 {{height}}",
+    "sizeGone": "这条线路不适合这个尺寸，请选择其他尺寸。"
   },
   "pager": {
     "next": "下一段视频",

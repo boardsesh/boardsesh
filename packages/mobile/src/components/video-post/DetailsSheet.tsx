@@ -52,10 +52,15 @@ export default function DetailsSheet({ kind, sends, visible, onEdited, onClose, 
         {kind === 'board' && first?.boards ? (
           <BoardOptions
             boardName={first.boardName}
+            layoutId={first.layoutId}
             {...first.boards}
             onPick={(uuid) => {
               onEdited();
               sends.forEach(({ place }) => place.boards?.onPick(uuid));
+            }}
+            onPickSize={(wallSizeId) => {
+              onEdited();
+              sends.forEach(({ place }) => place.boards?.onPickSize(wallSizeId));
             }}
           />
         ) : null}

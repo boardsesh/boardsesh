@@ -24,13 +24,13 @@ type RadioRowProps = {
 
 const RadioRow = memo(function RadioRow({ option, selected, onSelect }: RadioRowProps) {
   const { systemColors, selection } = useTheme();
-  const { label, description, disabled = false } = option;
+  const { label, spokenLabel = label, description, spokenDescription = description, disabled = false } = option;
   const choose = useCallback(() => onSelect(option), [onSelect, option]);
   return (
     <PressableSurface
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={description ? `${label}, ${description}` : label}
+      accessibilityLabel={description ? `${spokenLabel}, ${spokenDescription}` : spokenLabel}
       onPress={choose}
       disabled={disabled}
       feedback="opacity"

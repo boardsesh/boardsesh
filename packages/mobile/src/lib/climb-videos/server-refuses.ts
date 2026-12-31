@@ -35,6 +35,12 @@ export const logUuidRefusal = createServerRefusal(/Cannot query field \\?"logUui
 /** The server is from before a video named the links it stands in for. Those keep their cards then. */
 export const linksElsewhereRefusal = createServerRefusal(/Cannot query field \\?"linksElsewhere\\?"/);
 
+/**
+ * The server is from before the size of a wall. Its videos then only say which board, and there are no sizes to pick.
+ * Both fields came at once.
+ */
+export const wallSizeRefusal = createServerRefusal(/Cannot query field \\?"wallSizes?\\?"/);
+
 /** The server is from before `climbVideoBoards` took a log. It goes by the newest log of the past week then. */
 export const boardOfLogRefusal = createServerRefusal(/Unknown argument \\?"tickUuid\\?"/);
 

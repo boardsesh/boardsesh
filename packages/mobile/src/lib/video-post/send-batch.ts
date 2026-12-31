@@ -15,7 +15,7 @@ import { postedSends, sendSlot } from './posted-sends';
 import { NoSmallerCopy } from './smaller-copy';
 import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
-import type { ClimbVideoBoard } from './climb-video-requests';
+import type { ClimbVideoBoard, ClimbVideoWallSize } from './climb-video-requests';
 import { eligibleSend } from './eligible-send';
 import { isSameFile, sameVideo } from './same-video';
 
@@ -25,7 +25,10 @@ import { isSameFile, sameVideo } from './same-video';
  */
 export type ApprovedSend = ApprovedPlace & { attempt: Attempt; edit: VideoEdit };
 /** The same, for whoever only posts it: also one from before the app was closed. */
-export type SendToPost = Omit<ApprovedSend, 'board'> & { board: Pick<ClimbVideoBoard, 'uuid'> | null };
+export type SendToPost = Omit<ApprovedSend, 'board' | 'wallSize'> & {
+  board: Pick<ClimbVideoBoard, 'uuid'> | null;
+  wallSize: Pick<ClimbVideoWallSize, 'id'> | null;
+};
 export type QueuedSend = SendToPost & { on: LogOfPost; postId: string };
 
 export { eligibleSend, isSameFile, sameVideo };
@@ -219,6 +222,7 @@ async function queueEach({ archive, selected, waitForWifi, generation, signal, m
           uri: copy.uri,
           climb: on.target.climb,
           boardUuid,
+          wallSizeId: item.wallSize?.id ?? null,
           logUuid: on.uuid,
           isBoundToLog: log.audience !== 'public',
           edit: copy.edit,

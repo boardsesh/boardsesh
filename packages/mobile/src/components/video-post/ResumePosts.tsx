@@ -59,7 +59,7 @@ type ResumePostProps = { archive: Archive; leftover: Leftover; occupied: CheckPo
 function ResumePost({ archive, leftover, occupied }: ResumePostProps) {
   const { t } = useTranslation('video');
   const { id, edit, send, isWaiting } = leftover;
-  const { attempt, log, boardUuid, source } = send;
+  const { attempt, log, boardUuid, wallSizeId, source } = send;
   const generation = useAuthGeneration();
   const fetchPermission = useBatchFetchPermission();
   const { askAgain } = useBatchLogs(NONE);
@@ -82,6 +82,7 @@ function ResumePost({ archive, leftover, occupied }: ResumePostProps) {
       attempt,
       edit,
       board: boardUuid === null ? null : { uuid: boardUuid },
+      wallSize: wallSizeId === null ? null : { id: wallSizeId },
       log: { ...log, target, settle },
     };
     const [job] = sendJobs({

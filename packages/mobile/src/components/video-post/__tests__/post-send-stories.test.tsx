@@ -89,6 +89,8 @@ describe('the stories of Post', () => {
     ['approved-sends--board', 'BoardKilter Fullride · Blochaus'],
     ['approved-sends--hidden', 'BoardKilter Board'],
     ['approved-sends--home-wall', 'Climbers only see Kilter Board'],
+    ['approved-sends--size', 'BoardKilter Homewall · 10×12 · Full Ride'],
+    ['approved-sends--only-sizes', 'BoardChoose'],
     ['approved-sends--new-log', 'FlashSendAttempt'],
     ['approved-sends--new-log', 'Tries 3'],
     ['approved-sends--mixed', 'Only your followers can watch'],
@@ -103,7 +105,7 @@ describe('the stories of Post', () => {
   });
 
   it('draws every story in the files', () => {
-    expect(registry).toHaveLength(31);
+    expect(registry).toHaveLength(33);
     for (const { story } of registry) {
       const onError = vi.fn();
       render(<>{story.render({ onReady: () => {}, onError })}</>);

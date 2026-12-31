@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
-import { videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
+import { sizedWall, videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
@@ -30,7 +30,17 @@ const DetailsSheet = lazy(() => import('./DetailsSheet'));
 /** The part of a place that this page shows and changes. */
 export type PlaceOnDetails = Pick<
   PlaceToPost,
-  'log' | 'newLog' | 'problem' | 'isReady' | 'watchers' | 'picker' | 'board' | 'boardName' | 'boards'
+  | 'log'
+  | 'newLog'
+  | 'problem'
+  | 'isReady'
+  | 'watchers'
+  | 'picker'
+  | 'board'
+  | 'wallSize'
+  | 'boardName'
+  | 'layoutId'
+  | 'boards'
 >;
 
 export type SendDetail = {
@@ -144,7 +154,8 @@ export function SendDetails({
                 />
               ))}
               {boards.map((group) => {
-                const { board, boardName, boards: choices } = group[0].place;
+                const { board, wallSize, boardName, layoutId, boards: choices } = group[0].place;
+                const place = wallSize ? sizedWall(boardName, layoutId, wallSize) : videoPlace(board, boardName, t);
                 const isOpen = board === null && choices?.chosenUuid === undefined;
                 return (
                   <DetailRow
@@ -154,7 +165,7 @@ export function SendDetails({
                     about={[about(group, boards.length), board && whoSees(board, boardName, t)]
                       .filter(Boolean)
                       .join('\n')}
-                    value={isOpen ? t('place.choose') : videoPlace(board, boardName, t)}
+                    value={isOpen ? t('place.choose') : place}
                     isMissing={isOpen}
                     onPress={() => openSheet('board', group)}
                     testID="details-board"

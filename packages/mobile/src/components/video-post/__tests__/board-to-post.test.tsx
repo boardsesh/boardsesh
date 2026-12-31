@@ -83,7 +83,7 @@ const answers = (boards: ClimbVideoBoard[], loggedOnUuid: string | null = null) 
 const NEVER = () => new Promise<never>(() => {});
 
 function Page({ target, tickUuid }: { target: VideoPostTarget; tickUuid: string | null }) {
-  const { board, boardName, choices } = useBoardToPost(target, tickUuid);
+  const { board, wallSize, boardName, layoutId, choices } = useBoardToPost(target, tickUuid);
   const place: PlaceOnDetails = {
     log: { on: { kind: 'unseen' } } as PlaceOnDetails['log'],
     newLog: null,
@@ -92,7 +92,9 @@ function Page({ target, tickUuid }: { target: VideoPostTarget; tickUuid: string 
     watchers: 'Everyone can watch',
     picker: null,
     board,
+    wallSize,
     boardName,
+    layoutId,
     boards: choices,
   };
   return (
@@ -282,12 +284,19 @@ describe('picking another', () => {
     await change();
     expect(screen.getAllByRole('radio').map((each) => [each.textContent, each.title])).toEqual([
       ['Board session · Blochaus', ''],
-      ['Board crew · Blochaus', 'Climbers without access only see Kilter Board'],
-      ['Board home', 'Climbers only see Kilter Board'],
-      ['Don’t show a board', 'Climbers only see Kilter Board'],
+      ['Board crew · Blochaus', ''],
+      ['Board home', ''],
+      ['Don’t show a board', ''],
     ]);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Board session · Blochaus');
     await tap('Board crew · Blochaus', 'radio');
+    // Only the chosen one says it.
+    expect(screen.getAllByRole('radio').map(({ title }) => title)).toEqual([
+      '',
+      'Climbers without access only see Kilter Board',
+      '',
+      '',
+    ]);
     expect(row()).toBe('Board crew · Blochaus, Climbers without access only see Kilter Board');
     await tap('Board home', 'radio');
     expect([sent(), row(), screen.queryByRole('dialog')]).toEqual([

@@ -113,6 +113,15 @@ describe('what is written down while a send is made ready', () => {
     expect(text).not.toMatch(/secret|canEvict|transferPending|settle/);
   });
 
+  it('has how big they said the wall was, and an older one without that is still there', () => {
+    const jobs = start();
+    jobs.add([job(savedSend({ ...send(), wallSize: { id: 25 } })).all]);
+    expect(markers()[0].send).toMatchObject({ boardUuid: null, wallSizeId: 25 });
+    const older = (kept.get('alex') ?? '').replace('"wallSizeId":25,', '');
+    expect(older).not.toMatch(/wallSizeId/);
+    expect(parseMarkers(older)[0].send).toMatchObject({ boardUuid: null, wallSizeId: null });
+  });
+
   it('goes when they remove it, and when they sign out', () => {
     const jobs = start();
     jobs.add([job(null).all, job(null).all]);

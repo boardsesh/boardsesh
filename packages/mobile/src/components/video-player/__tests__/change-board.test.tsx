@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { board as openedOn, button, climb, held, isListOld, isPlaying, menu, open, tap } from './trust-harness';
 import { app } from './fake-app';
 import { list } from './fake-list';
-import { CREW_BOARD, HOME_WALL, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
+import { CREW_BOARD, HOME_WALL, HOMEWALL_SIZES, NAMED_BOARD, takenDown } from '../../../dev/fixtures/videos';
 import { myRow, post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow } from '../../../lib/climb-videos/shown-video';
 
@@ -219,5 +219,90 @@ describe('Change board', () => {
     await open(shownRow(myRow()), { climb, board: openedOn, review: { askForLinks: async () => null as never } });
     expect(menu()).not.toContain('Change board');
     expect(button('Close')).toBeTruthy();
+  });
+});
+
+describe('how big the wall was', () => {
+  const [size, other] = HOMEWALL_SIZES;
+  const onHomewall = (changes: object) => {
+    const video = shownRow(myRow({ board: null, ...changes }));
+    return { ...video, climb: { ...video.climb, layoutId: 8 } };
+  };
+  const SIZED = 'Kilter Homewall · 10×12 · Full Ride';
+  const offersSizes = (sizes: readonly object[] | null, ...boards: object[]) => {
+    app.server.climbVideoBoards = async () => ({ boards, loggedOnUuid: null, wallSizes: sizes });
+  };
+  const checked = () => screen.queryByRole('radio', { checked: true })?.textContent ?? null;
+
+  it('stands under the name of anybody, without a gym to open', async () => {
+    const video = shownRow(row({ board: null, wallSize: size }));
+    await open({ ...video, climb: { ...video.climb, layoutId: 8 } });
+    expect([where(), menu().includes('Change board')]).toEqual([SIZED, false]);
+    expect(within(screen.getByTestId('whose')).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('can be said by who has no board, and shows what the server kept', async () => {
+    offersSizes(HOMEWALL_SIZES);
+    app.server.setClimbVideoWallSize = async () => ({ board: null, wallSize: size });
+    await open(onHomewall({}));
+    await tap('Change board');
+    expect(radios()).toEqual([...HOMEWALL_SIZES.map(({ label }) => label), 'Don’t show a board']);
+    await tap(other.label, 'radio');
+    expect(app.sent.at(-1)).toEqual(['setClimbVideoWallSize', 'video-1', other.id]);
+    expect([screen.queryByRole('dialog'), where(), isListOld()]).toEqual([null, SIZED, true]);
+    await tap('Change board');
+    expect(checked()).toBe(size.label);
+  });
+
+  it('goes when they pick a board, and nothing is sent for the size it has', async () => {
+    offersSizes(HOMEWALL_SIZES, NAMED_BOARD);
+    app.server.setClimbVideoBoard = async () => ({ board: NAMED_BOARD, wallSize: null });
+    await open(onHomewall({ wallSize: size }));
+    await tap('Change board');
+    expect(checked()).toBe(size.label);
+    await tap(size.label, 'radio');
+    expect(app.sent.map(([name]) => name)).toEqual(['climbVideoBoards']);
+    await tap('Change board');
+    await tap(PLACE, 'radio');
+    expect([app.sent.at(-1), where()]).toEqual([['setClimbVideoBoard', 'video-1', NAMED_BOARD.uuid], PLACE]);
+  });
+
+  it('is on top when it can’t be picked any more, and is never sent again', async () => {
+    offersSizes([other]);
+    await open(onHomewall({ wallSize: size }));
+    await tap('Change board');
+    expect([radios(), checked()]).toEqual([[size.label, other.label, 'Don’t show a board'], size.label]);
+    await tap(size.label, 'radio');
+    expect([app.sent.map(([name]) => name), screen.queryByRole('dialog')]).toEqual([['climbVideoBoards'], null]);
+  });
+
+  it('says in the sheet when the climb stopped fitting, and gets the list again', async () => {
+    offersSizes([size, other]);
+    app.server.setClimbVideoWallSize = async () => {
+      throw Object.assign(new Error('no'), {
+        response: { errors: [{ message: 'no', extensions: { code: 'CLIMB_VIDEO_SIZE' } }] },
+      });
+    };
+    await open(onHomewall({}));
+    await tap('Change board');
+    offersSizes([other]);
+    await tap(size.label, 'radio');
+    expect(screen.getByRole('alert').textContent).toBe('This climb doesn’t fit that size. Pick another one.');
+    expect([radios(), checked(), app.toldSentry]).toEqual([
+      [other.label, 'Don’t show a board'],
+      'Don’t show a board',
+      [],
+    ]);
+  });
+
+  it('says that it did not save after any other refusal', async () => {
+    offersSizes([size]);
+    app.server.setClimbVideoWallSize = async () => {
+      throw new Error('Pick a board or a size, not both.');
+    };
+    await open(onHomewall({}));
+    await tap('Change board');
+    await tap(size.label, 'radio');
+    expect(screen.getByRole('alert').textContent).toBe('That didn’t save. Try again.');
   });
 });

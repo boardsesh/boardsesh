@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { spokenSize } from '../../lib/climb-videos/video-place';
 import { spacing } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
@@ -102,6 +103,7 @@ export function VideoNames({
       variant="footnote"
       color={storyColors.progress}
       numberOfLines={1}
+      accessibilityLabel={where ? spokenSize(where, t) : undefined}
       style={[overVideo.words, styles.quiet, styles.shrinks]}
     >
       {where}
