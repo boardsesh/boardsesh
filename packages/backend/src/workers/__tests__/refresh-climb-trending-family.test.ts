@@ -12,6 +12,7 @@ vi.mock('@boardsesh/db/jobs', async (importOriginal) => {
   return { ...actual, ...jobs };
 });
 
+const { logger } = await import('../../utils/logger');
 const { familiesForRole, requireFamily } = await import('../families');
 const { refreshClimbTrendingFamily } = await import('../families/refresh-climb-trending');
 
@@ -39,12 +40,8 @@ it('runs once a night, gives up before the next night, and has one queue slot', 
   expect(refreshClimbTrendingFamily.singletonKey?.({})).toBe('nightly');
 });
 
-it('reads unfenced and writes through the fence', async () => {
-  const fencedTransaction = { marker: 'fenced-transaction' };
-  const transaction = vi.fn(async (callback: (transaction: never) => Promise<unknown>) =>
-    callback(fencedTransaction as never),
-  );
-  const context: Context = {
+function contextWith(transaction: Context['transaction']): Context {
+  return {
     runId: '00000000-0000-4000-8000-000000000001',
     family: 'refresh-climb-trending',
     signal: new AbortController().signal,
@@ -53,11 +50,28 @@ it('reads unfenced and writes through the fence', async () => {
       throw new Error('enqueue not expected');
     },
     database,
-    transaction: transaction as Context['transaction'],
+    transaction,
   };
+}
+
+it('reads unfenced and writes through the fence', async () => {
+  const fencedTransaction = { marker: 'fenced-transaction' };
+  const transaction = vi.fn(async (callback: (transaction: never) => Promise<unknown>) =>
+    callback(fencedTransaction as never),
+  );
+  const context = contextWith(transaction as Context['transaction']);
   await refreshClimbTrendingFamily.execute(context, {});
   const [options] = jobs.runRefreshClimbTrending.mock.calls[0];
   expect(options).toMatchObject({ db: database, signal: context.signal });
   await expect(options.transact(async (writer: unknown) => writer)).resolves.toBe(fencedTransaction);
   expect(transaction).toHaveBeenCalledTimes(1);
+});
+
+it('logs why an attempt stopped, without the message, and lets it fail', async () => {
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+  const denied = Object.assign(new Error('permission denied for table secret'), { code: '42501' });
+  jobs.runRefreshClimbTrending.mockRejectedValueOnce(denied);
+  await expect(refreshClimbTrendingFamily.execute(contextWith(vi.fn()), {})).rejects.toBe(denied);
+  expect(warn).toHaveBeenCalledWith('[trending] stopped: Error (SQLSTATE 42501)', expect.anything());
+  warn.mockRestore();
 });

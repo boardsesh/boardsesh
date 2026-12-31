@@ -5,7 +5,8 @@
  *
  *   1. Per board whose app counts are in sync, record today's
  *      `ascensionist_count` changes in `board_climb_ascent_days`. A board's
- *      first run backfills that table from the weekly history snapshots.
+ *      first run backfills that table from the weekly history snapshots, in
+ *      short steps that survive an interrupted run (climb-trending-ascents.ts).
  *   2. Work out each window for all boards in one read.
  *   3. Per board, write the difference with what is stored.
  *
@@ -18,24 +19,17 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { AURORA_BOARDS, SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
 import { boardClimbTrending, boardClimbTrendingRuns, type BoardClimbTrending } from '../schema/app/climb-trending';
 import {
-  currentCounts,
   findRisingClimbs,
-  foldAscentCounts,
   hasUpstreamCountsSince,
-  lastRecordedDay,
-  listHistorySnapshots,
   longestRecordGap,
   MAX_RECORD_GAP_DAYS,
-  pruneAscentDays,
   risingBreakerThreshold,
-  snapshotCounts,
-  statsHighWaterMark,
   TRENDING_REACH_DAYS,
   TRENDING_WINDOWS,
-  type HistorySnapshot,
   type RisingClimb,
   type RisingClimbRow,
 } from '../queries/climb-trending';
+import { daysBefore, pruneOldDays, recordAscents, SYNCED_WITHIN_DAYS, utcDay } from './climb-trending-ascents';
 import { defaultTransact, type JobDatabase, type JobRunOptions } from './types';
 
 /** Spray walls are one climber's or one gym's own: no board-wide list. */
@@ -48,13 +42,6 @@ export const TRENDING_BOARDS = SUPPORTED_BOARDS.filter((board) => board !== 'spr
  * which would look like months of climbing in one night.
  */
 const APP_COUNT_BOARDS: ReadonlySet<string> = new Set(AURORA_BOARDS);
-
-/**
- * A board whose sync changed nothing for this long is not recorded. The hole
- * that leaves keeps the ascents that arrive together on its return from
- * reading as one good night.
- */
-const SYNCED_WITHIN_DAYS = 3;
 
 /** The oldest snapshot must fall before the longest baseline, and snapshots are a week or so apart. */
 const SNAPSHOT_SLACK_DAYS = 14;
@@ -79,57 +66,6 @@ export type ClimbTrendingBoardResult = {
   /** Too many climbs rose at once, so the board kept its rows and its old `computed_at`. */
   breakerTripped: boolean;
 };
-
-function utcDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function daysBefore(day: string, days: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - days);
-  return utcDay(date);
-}
-
-type BoardRun = Required<Pick<RefreshClimbTrendingOptions, 'db' | 'signal' | 'transact' | 'log'>> & {
-  board: BoardName;
-  today: string;
-};
-
-/** Bring `board_climb_ascent_days` up to today. Returns the rows written. */
-async function recordAscents(
-  { db, signal, transact, log, board, today }: BoardRun,
-  since: string | null,
-  snapshots: readonly HistorySnapshot[],
-): Promise<number> {
-  let recorded = 0;
-  for (const snapshot of since === null ? snapshots : []) {
-    signal.throwIfAborted();
-    const written = await transact((transaction) =>
-      foldAscentCounts(transaction, board, snapshot.day, snapshotCounts(snapshot)),
-    );
-    recorded += written;
-    log.info(`[trending]   ${board} backfilled the ${snapshot.day} snapshot: ${written} counts`);
-  }
-  signal.throwIfAborted();
-  const through = await statsHighWaterMark(db, board);
-  if (through === null) {
-    return recorded;
-  }
-  const previousDay = since === null ? null : await lastRecordedDay(db, board, today);
-  const unbroken = previousDay !== null && previousDay >= daysBefore(today, SYNCED_WITHIN_DAYS);
-  recorded += await transact(async (transaction) => {
-    const written = await foldAscentCounts(transaction, board, today, currentCounts(board, since));
-    await transaction
-      .insert(boardClimbTrendingRuns)
-      .values({ boardType: board, statsUpdatedThrough: through, dailySince: today })
-      .onConflictDoUpdate({
-        target: boardClimbTrendingRuns.boardType,
-        set: { statsUpdatedThrough: through, ...(unbroken ? {} : { dailySince: today }) },
-      });
-    return written;
-  });
-  return recorded;
-}
 
 /** The layouts and windows where more climbs rose than a real week can explain. */
 function breakerTrips(rising: readonly RisingClimbRow[]): string[] {
@@ -239,25 +175,12 @@ export async function runRefreshClimbTrending(
   const runs = await db.select().from(boardClimbTrendingRuns);
   const readThrough = new Map(runs.map((run) => [run.boardType, run.statsUpdatedThrough]));
   const oldestDay = daysBefore(today, TRENDING_REACH_DAYS + SNAPSHOT_SLACK_DAYS);
-  const unbuilt = [...synced].filter((board) => !readThrough.get(board));
-  const snapshots = unbuilt.length > 0 ? await listHistorySnapshots(db, unbuilt, oldestDay) : [];
-
-  const recorded = new Map<BoardName, number>();
-  for (const board of synced) {
-    recorded.set(
-      board,
-      await recordAscents(
-        { db, signal, transact, log, board, today },
-        readThrough.get(board) ?? null,
-        snapshots.filter((snapshot) => snapshot.boardType === board),
-      ),
-    );
-  }
+  const recording = { db, signal, transact, log, today };
+  const recorded = await recordAscents(recording, [...synced], readThrough, oldestDay);
   // Weekly: rows past every window cost disk, not correctness.
   if (new Date(`${today}T00:00:00Z`).getUTCDay() === 0) {
     for (const board of boards.filter((candidate) => APP_COUNT_BOARDS.has(candidate))) {
-      signal.throwIfAborted();
-      await transact((transaction) => pruneAscentDays(transaction, board, oldestDay));
+      await pruneOldDays(recording, board, oldestDay);
     }
   }
 

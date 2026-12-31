@@ -401,7 +401,7 @@ module. The module declares:
 | `refresh-hold-features` | `batch` | 1,200 s | 2, 300 s backoff to 900 s | 20 h | board |
 | `refresh-climb-grades` | `batch` | 1,800 s | 1, after 900 s | 20 h | `nightly` |
 | `refresh-climb-neighbors` | `batch` | 21,600 s | 2, 300 s backoff to 900 s | 22 h | board |
-| `refresh-climb-trending` | `batch` | 3,600 s | 2, 300 s backoff to 900 s | 20 h | `nightly` |
+| `refresh-climb-trending` | `batch` | 7,200 s | 2, 300 s backoff to 900 s | 20 h | `nightly` |
 | `export-board-snapshots` | `batch` | 21,600 s (heartbeat 120 s) | 1, after 300 s | 20 h (live scan: skips itself after 840 s) | mode (`nightly`, `live-scan`) |
 | `refresh-moonboard-angle-estimates` | `batch` | 1,800 s | 1, after 900 s | 6 days | `weekly` |
 | `refresh-moonboard-wide-angle-estimates` | `batch` | 7,200 s | 1, after 900 s | 6 days | `weekly` |
@@ -569,6 +569,10 @@ chunk). Its `expireInSeconds` is 7,200 s: pg-boss ends the lease at
 `started_on + expireInSeconds` no matter how often the job is touched, so the
 whole run (fit, plan and every chunk, ~24 minutes on Actions) has to fit inside
 it.
+
+The trending job (`refresh-climb-trending`) works the same way: its first run
+is several hundred short batches with a log line each, and an interrupted one
+goes on at the newest day it recorded ([trending.md](../data/trending.md)).
 
 The trade-off, accepted on purpose: while a publish is running, readers can
 see this week's surface for some climbs and last week's for others. Each

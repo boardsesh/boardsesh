@@ -131,23 +131,22 @@ export async function findRisingClimbs(
     app_angles AS (
       SELECT board_type, climb_uuid, angle,
         COALESCE(sum(gained) FILTER (WHERE in_window), 0) AS gained_now,
-        COALESCE(sum(gained) FILTER (WHERE NOT in_window), 0) AS gained_before
+        COALESCE(sum(gained) FILTER (WHERE NOT in_window), 0) AS gained_before,
+        min(day) FILTER (WHERE in_window) AS first_gain,
+        max(day) FILTER (WHERE in_window) AS last_gain
       FROM recorded GROUP BY board_type, climb_uuid, angle
     ),
-    app_days AS (
-      SELECT board_type, climb_uuid, count(DISTINCT day) AS gain_days
-      FROM recorded WHERE in_window GROUP BY board_type, climb_uuid
-    ),
+    -- The days come from app_angles, not from a second read of recorded joined
+    -- here: without table statistics that join was a nested loop over all pairs.
     app AS (
       SELECT climb.board_type, climb.layout_id, climb.uuid AS climb_uuid,
         sum(app_angles.gained_now) AS climbers_now,
         sum(app_angles.gained_before) AS climbers_before,
         max(app_angles.gained_now) AS most_on_one_angle,
-        max(app_days.gain_days) AS gain_days,
+        max(app_angles.last_gain) > min(app_angles.first_gain) AS gained_on_several_days,
         (array_agg(app_angles.angle ORDER BY app_angles.gained_now DESC, app_angles.angle))[1] AS top_angle
       FROM app_angles
       JOIN ${boardClimbs} climb ON climb.uuid = app_angles.climb_uuid AND climb.board_type = app_angles.board_type
-      LEFT JOIN app_days ON app_days.board_type = climb.board_type AND app_days.climb_uuid = climb.uuid
       WHERE ${listedClimb}
       GROUP BY climb.board_type, climb.layout_id, climb.uuid
     ),
@@ -198,7 +197,7 @@ export async function findRisingClimbs(
         -- app count too small or too bunched up to be several climbers.
         COALESCE(app.climbers_now > COALESCE(own.climbers_now, 0)
           AND app.most_on_one_angle >= ${MIN_APP_GAIN_ONE_ANGLE}
-          AND (app.climbers_now >= ${APP_GAIN_NEEDING_TWO_DAYS} OR app.gain_days >= 2), false) AS app_wins
+          AND (app.climbers_now >= ${APP_GAIN_NEEDING_TWO_DAYS} OR app.gained_on_several_days), false) AS app_wins
       FROM app FULL JOIN own USING (board_type, layout_id, climb_uuid)
     ),
     scored AS (
