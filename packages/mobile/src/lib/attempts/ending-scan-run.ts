@@ -1,5 +1,16 @@
 // One run of the check of how videos end (`ending-scan-engine.ts`), as data.
 
+import type { ScanView } from './ending-scan-readings';
+
+export type StartOptions = {
+  /** No tap came before the check, so the phone is not asked for a system card. */
+  isByItself?: boolean;
+  /** The import started it, so what it filed already can be read quietly. */
+  isOwn?: boolean;
+  /** Only the unanswered videos the climber asked to check again. */
+  retryCloud?: ReadonlySet<string>;
+};
+
 /**
  * How the run is doing. `set-aside`: the climber opened a video or did something else in the review. `interrupted`:
  * the app was left without the system keeping it running, Vision stopped, or the phone was needed for something else.
@@ -31,6 +42,34 @@ export type EndingScanRun = {
   resumedAt: number;
   updatedAt: number;
 };
+
+export function isQuietRun(
+  { asker, isOwn, isQuiet = false }: EndingScanRun,
+  remaining: readonly { id: string }[],
+  filed?: ReadonlySet<string>,
+) {
+  if (asker !== 'import' || !isOwn) {
+    return false;
+  }
+  return remaining.length ? remaining.every(({ id }) => filed?.has(id)) : isQuiet;
+}
+
+export function countScan(
+  run: EndingScanRun,
+  status: ScanRunStatus,
+  { done, targets, likely, remaining }: ScanView,
+  filed?: ReadonlySet<string>,
+): EndingScanRun {
+  return {
+    ...run,
+    status,
+    checked: done,
+    total: targets.length,
+    likely: likely.length,
+    isQuiet: isQuietRun(run, remaining, filed),
+    updatedAt: Date.now(),
+  };
+}
 
 let runs = 0;
 export function newScanRun(owner: string, asker: ScanAsker): EndingScanRun {

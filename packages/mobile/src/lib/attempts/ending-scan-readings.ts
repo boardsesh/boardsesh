@@ -50,6 +50,37 @@ export function scannable(clip: ReviewClip) {
 /** The cut this reading suggests, if it has one. */
 export const suggestedTrim = ({ hint, opening }: Pick<Reading, 'hint' | 'opening'>) => hint?.trim ?? opening;
 
+/** An answer is for the cut the climber saw. A new suggestion waits for its own tap. */
+export function answeredTrims(
+  before: Readings,
+  offered: ReadonlyMap<string, VideoTrim>,
+  answer: (before: boolean | undefined) => boolean | undefined,
+) {
+  const readings = new Map(before);
+  const changed = new Map<boolean | undefined, string[]>();
+  for (const [id, trim] of offered) {
+    const reading = readings.get(id);
+    const isTrimUsed = answer(reading?.isTrimUsed);
+    if (reading && suggestedTrim(reading) === trim && isTrimUsed !== reading.isTrimUsed) {
+      readings.set(id, { ...reading, isTrimUsed });
+      changed.set(isTrimUsed, [...(changed.get(isTrimUsed) ?? []), id]);
+    }
+  }
+  return { readings, changed };
+}
+
+/** A reading made since the lookup began is newer than the stored one. */
+export function withStoredReadings(before: Readings, stored: Readings): Readings {
+  const readings = new Map(before);
+  for (const [id, reading] of stored) {
+    const known = readings.get(id);
+    if (!known || known.sourceRevision !== reading.sourceRevision) {
+      readings.set(id, reading);
+    }
+  }
+  return readings;
+}
+
 // An edit in Photos can keep the same inbox ID. Only show results for the version we saw.
 export function currentReadings(clips: readonly ReviewClip[], readings: Readings) {
   const hints = new Map<string, Ending>();
@@ -219,6 +250,26 @@ export function pausedReading(clip: ReviewClip, state: 'interrupted' | 'cooling'
     verifiedOpening: checked.verifiedOpenings.get(clip.id),
     hint: checked.hints.get(clip.id),
   };
+}
+
+/**
+ * Check more can try a video that has arrived in Photos since the import. Keep the same warnings as a paused
+ * check. Another local miss records a fresh skip, so only another tap can try it again.
+ */
+export function retryCloudReadings(
+  readings: Readings,
+  { targets, checked }: ScanView,
+  wanted: ReadonlySet<string>,
+  filed?: ReadonlySet<string>,
+) {
+  let next: Map<string, Reading> | undefined;
+  for (const clip of targets) {
+    if (wanted.has(clip.id) && !filed?.has(clip.id) && checked.skipped.get(clip.id) === 'cloud') {
+      next ??= new Map(readings);
+      next.set(clip.id, pausedReading(clip, 'interrupted', checked));
+    }
+  }
+  return next;
 }
 
 /** What a finished read says, next to what an earlier read of the same video said (`checked`). */

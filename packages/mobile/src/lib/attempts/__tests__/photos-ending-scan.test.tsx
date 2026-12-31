@@ -3,6 +3,7 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
+import { createEndingScan } from '../ending-scan-engine';
 import { readTurns } from '../read-ending';
 import { clip, opened, phone } from './ending-phone';
 import { versionText } from './linked-phone';
@@ -292,4 +293,94 @@ it.each([
   expect(result.current?.skipReasons.size).toBe(0);
   expect(result.current?.checked).toBe(2);
   expect(native.reviewEnding).toHaveBeenCalledOnce();
+});
+
+it('checks an iCloud skip only on Check more, once per tap and only from the phone', async () => {
+  const { archive, read, openVideo, release } = phone();
+  const scan = createEndingScan();
+  const retryCloud = new Set([clip.id]);
+  const onlyInCloud = () => ({ opened: Promise.reject(new VideoLibraryError('cloud')), release });
+  openVideo.mockImplementationOnce(onlyInCloud).mockImplementationOnce(onlyInCloud);
+  native.reviewOpenEnding.mockResolvedValueOnce({});
+  try {
+    scan.look(archive, { clips: [read()] }, 'import');
+    await scan.start('import', { isOwn: true });
+    expect(scan.importView().checked.skipped.get(clip.id)).toBe('cloud');
+    await scan.start('import', { isByItself: true });
+    await scan.start('import', { retryCloud: new Set(['different']) });
+    expect(openVideo).toHaveBeenCalledOnce();
+
+    // Photos still hasn't kept it. The next automatic start must leave it alone.
+    await scan.start('import', { retryCloud });
+    await scan.start('import');
+    expect(openVideo).toHaveBeenCalledTimes(2);
+    expect(native.reviewOpenEnding).not.toHaveBeenCalled();
+
+    await scan.start('import', { retryCloud });
+    expect(scan.importView().checked.visited.has(clip.id)).toBe(true);
+    await scan.start('import', { retryCloud });
+    expect(native.reviewOpenEnding).toHaveBeenCalledExactlyOnceWith('reservation', opened.uri);
+    expect(openVideo.mock.calls).toEqual(Array(3).fill([clip.id, { network: false, original: true }]));
+    expect(release).toHaveBeenCalledTimes(3);
+  } finally {
+    scan.forget();
+  }
+});
+
+it.each(['earlier', 'same'])(
+  'honours Check more during a quiet read after a cloud miss in the %s turn',
+  async (turn) => {
+    const { archive, read, openVideo, release } = phone();
+    const scan = createEndingScan();
+    openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new VideoLibraryError('cloud')), release }));
+    native.reviewOpenEnding.mockResolvedValueOnce({});
+    try {
+      if (turn === 'earlier') {
+        scan.look(archive, { clips: [read()] }, 'import');
+        await scan.start('import', { isOwn: true });
+        expect(scan.importView().checked.skipped.get(clip.id)).toBe('cloud');
+      }
+
+      // readOwed can still be working while the wizard offers Check more.
+      const filed = { ...clip, id: 'filed' };
+      scan.look(archive, { clips: [read(), filed], filed: new Set([filed.id]) }, 'import');
+      let tap: Promise<void> | undefined;
+      let wasQuiet = false;
+      let afterTap: boolean | undefined;
+      native.reviewEnding.mockImplementationOnce(async () => {
+        wasQuiet = scan.state().run?.isQuiet === true;
+        tap = scan.start('import', { retryCloud: new Set([clip.id]) });
+        afterTap = scan.state().run?.isQuiet;
+        return {};
+      });
+      await scan.start('import', { isByItself: true, isOwn: true });
+      await tap;
+      expect(wasQuiet).toBe(true);
+      expect(afterTap).toBe(false);
+      expect(native.reviewEnding).toHaveBeenCalledOnce();
+      expect(openVideo.mock.calls).toEqual(Array(2).fill([clip.id, { network: false, original: true }]));
+      expect(native.reviewOpenEnding).toHaveBeenCalledOnce();
+      expect(scan.importView().checked.visited).toEqual(new Set([filed.id, clip.id]));
+    } finally {
+      scan.forget();
+    }
+  },
+);
+
+it.each(['access', 'answered', 'filed'])('leaves a %s video out of a cloud retry', async (reason) => {
+  const { archive, read, openVideo, release } = phone();
+  const scan = createEndingScan();
+  const issue = reason === 'access' ? 'access' : 'cloud';
+  openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new VideoLibraryError(issue)), release }));
+  try {
+    scan.look(archive, { clips: [read()] }, 'import');
+    await scan.start('import', { isOwn: true });
+    expect(scan.importView().checked.skipped.get(clip.id)).toBe(issue);
+    const clips = [reason === 'answered' ? { ...read(), outcome: 'send' as const } : read()];
+    scan.look(archive, { clips, filed: new Set(reason === 'filed' ? [clip.id] : []) }, 'import');
+    await scan.start('import', { retryCloud: new Set([clip.id]) });
+    expect(openVideo).toHaveBeenCalledOnce();
+  } finally {
+    scan.forget();
+  }
 });

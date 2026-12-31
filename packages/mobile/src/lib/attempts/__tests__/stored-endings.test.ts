@@ -101,6 +101,65 @@ beforeEach(() => {
 });
 
 describe('readings kept on the phone', () => {
+  it.each(['review', 'import'] as const)('can stop a %s check while the archive is busy', async (asker) => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const busy = Promise.withResolvers<void>();
+    void archive.run(() => busy.promise);
+    const scan = createEndingScan();
+    scan.look(archive, { clips }, asker);
+    const job = scan.start(asker);
+    const starting = scan.state();
+    const wasRunning = scan.isRunning(archive);
+    const card = scanRun.now();
+    scan.stop();
+    busy.resolve();
+    await job;
+    expect(checkedIds()).toEqual([]);
+    expect(starting).toMatchObject({
+      isRunning: true,
+      readingId: null,
+      run: { asker, status: 'running', isQuiet: false, checked: 0, total: 3 },
+    });
+    expect(card).toBeNull();
+    expect(wasRunning).toBe(true);
+    expect(scan.state().isRunning).toBe(false);
+    await scan.start(asker);
+    expect(checkedIds()).toEqual(ids);
+  });
+
+  it('offers Stop on a retry at once and ignores both taps once stopped', async () => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const scan = createEndingScan();
+    scan.look(archive, { clips: clips.slice(0, 1) }, 'import');
+    native.reviewEnding.mockResolvedValueOnce({ unavailable: 1 });
+    await scan.start('import');
+    const run = scan.state().run;
+    expect(run?.status).toBe('interrupted');
+    scan.look(archive, { clips }, 'import');
+    const retry = scan.start('import');
+    const repeated = scan.start('import');
+    const resuming = scan.state().run;
+    scan.stop();
+    await Promise.all([retry, repeated]);
+    expect(resuming).toMatchObject({ id: run?.id, status: 'running', isQuiet: false, checked: 0, total: 3 });
+    expect(scan.state().run).toMatchObject({ id: run?.id, status: 'stopped' });
+    expect(checkedIds()).toEqual([first]);
+  });
+
+  it('keeps an automatic check quiet while the archive is busy', async () => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const scan = createEndingScan();
+    scan.look(archive, { clips, filed: new Set(ids) }, 'import');
+    const job = scan.start('import', { isByItself: true, isOwn: true });
+    expect(scan.state().run?.isQuiet).toBe(true);
+    expect(scanRun.now()).toBeNull();
+    await job;
+    expect(scan.state().run).toMatchObject({ status: 'done', isQuiet: true });
+  });
+
   it('brings back every reading as it was, with nothing left to check', async () => {
     const { archive, open } = await phone();
     const before = await open();

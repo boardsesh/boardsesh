@@ -166,7 +166,9 @@ it('skips without a write, and asks again when they come back', async () => {
   expect(updateReview).not.toHaveBeenCalled();
   expect(check()).toMatchObject({ cardCount: 0, leftToCheck: 1, settled: [] });
   expect(app.setPass).toHaveBeenLastCalledWith(expect.objectContaining({ skipped: new Set(['a']) }));
-  await tap((now) => now.again());
+  await tap((now) => {
+    expect(now.again()).toEqual(new Set(['a']));
+  });
   expect(check()).toMatchObject({ cardCount: 1, position: { index: 1, total: 1 } });
   expect(app.setPass).toHaveBeenLastCalledWith(expect.objectContaining({ skipped: new Set() }));
 });
