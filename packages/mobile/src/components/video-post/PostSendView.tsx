@@ -1,132 +1,211 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { TrimHandle } from '@boardsesh/video-edit';
 import { spacing } from '../../theme/tokens';
-import { isLargeText } from '../attempts/review-metrics';
-import { InlineSheetError } from '../InlineSheetError';
-import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { InsetGroupedList } from '../InsetGroupedList';
+import { Icon } from '../Icon';
+import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
-import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
+import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
+import { storyColors } from '../story-player/story-palette';
+import { Text } from '../Text';
 import type { EditPlayback } from './edit-playback';
-import { EditPill } from './EditPill';
-import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
-import { NewLogStatus, NewLogTries, type NewLogFormProps } from './NewLogForm';
-import { PostPage } from './PostPage';
-import { SoundButton, TrimTools } from './TrimTools';
-import { useTrimTouch } from './use-trim-touch';
-import { useStepWords, type PostStepOf } from './use-step-words';
+import { PostBar } from './PostBar';
+import { PostTools, type PostMenu } from './PostTools';
+import { usePageTop } from './use-page-top';
 import type { VideoEditor } from './use-video-edit';
 
+/** One line about what is wrong, with a way to put it right when there is one. */
+export type PostNotice = { words: string; onPress: (() => void) | null };
+
 export type PostSendViewProps = {
-  climbName: string;
-  /** Grade and angle. */
-  climbLine: string | null;
-  /** Which one of several sends, or null for one. */
-  step: PostStepOf | null;
+  /** "1 of 2", or the climb of a video on its own. */
+  title: string;
+  /** Its climb with the grade and the angle. */
+  caption: string;
+  /** Which video this is, for its menu. */
+  videoKey: string;
   clipMs: number;
   editor: VideoEditor;
   playback: EditPlayback;
   video: ReactNode;
   stills: (width: number) => ReactNode;
-  /** What it goes on, who can watch because of that, and where it was. */
-  place: Omit<LogAndBoardRowProps, 'disabled'>;
-  /** How it went, for a log that is made when this is posted. */
-  newLog: NewLogFormProps | null;
-  /** The question about it is up, or it is posted and this closes. Nothing can be changed meanwhile. */
-  isPosting?: boolean;
-  problem?: string | null;
-  /** Why it needs a look before it goes up. Gives way to a problem. */
-  look?: string | null;
-  /** What to know about this video, under everything else. */
-  notes?: ReactNode;
-  /** Null when there is nothing to crop: an upright video without the pixels for a zoom. */
+  /** Right under the bar: what they did just now, with the way back. */
+  above?: ReactNode;
+  notice: PostNotice | null;
   onCrop: (() => void) | null;
-  /** The handle whose small steps are there from the start. */
-  opensOn?: TrimHandle;
-  /** Back for the second of several. */
-  leading: Pick<SheetTopBarLeading, 'kind' | 'onPress' | 'disabled'>;
-  /** Post, Next, or Post for all of them on the last one. */
-  onward: Pick<SheetTopBarTrailing, 'kind' | 'label' | 'onPress' | 'disabled'>;
+  needsCrop: boolean;
+  /** Longer than a post can be, and they haven't picked the part. */
+  needsTrim: boolean;
+  /** They tried to go on with it. */
+  isStripMarked: boolean;
+  menu: PostMenu;
+  /** It was filed as a send for them, so going on is their word that it is one. */
+  isFiledForThem: boolean;
+  /** They said so already. */
+  isAnswered: boolean;
+  leading: Pick<SheetTopBarLeading, 'kind' | 'onPress'>;
+  /** Nothing can be changed meanwhile. */
+  isBusy: boolean;
+  canGoOn: boolean;
+  onNext: () => void;
 };
 
-/** The one screen between a send on video and everybody else: trim, sound, crop, and where it goes. */
+/** One look at a video before it is posted. The video has all the room there is, and one button goes on. */
 export function PostSendView({
-  climbName,
-  climbLine,
-  step,
+  title,
+  caption,
+  videoKey,
   clipMs,
   editor,
   playback,
   video,
   stills,
-  place,
-  newLog,
-  isPosting = false,
-  problem = null,
-  look = null,
-  notes,
+  above,
+  notice,
   onCrop,
-  opensOn,
+  needsCrop,
+  needsTrim,
+  isStripMarked,
+  menu,
+  isFiledForThem,
+  isAnswered,
   leading,
-  onward,
+  isBusy,
+  canGoOn,
+  onNext,
 }: PostSendViewProps) {
   const { t } = useTranslation('video');
-  const touch = useTrimTouch(playback.isPlaying, opensOn);
-  const stepWords = useStepWords(step);
-  const { height, fontScale } = useWindowDimensions();
-  // The page scrolls with large text, so the video can have more of the screen instead of what is left of it.
-  const room = isLargeText(fontScale) ? Math.max(VIDEO_HEIGHT, Math.round(height * 0.4)) : VIDEO_HEIGHT;
-  return (
-    <PostPage
-      bar={{
-        title: climbName,
-        leading,
-        trailing: { prominent: true, loading: isPosting, ...onward },
-      }}
-      about={[climbLine, [stepWords, problem ? null : look].filter(Boolean).join(' · ')]}
-      status={
-        <ReadableColumn>
-          <View style={styles.problem}>
-            <InlineSheetError message={problem} visible scope="post" />
+  const paddingTop = usePageTop();
+  const asks = isFiledForThem && !isAnswered;
+  const words = (
+    <ReadableColumn style={styles.words}>
+      {notice ? <Notice {...notice} /> : null}
+      <View
+        style={styles.line}
+        accessible
+        accessibilityLabel={isFiledForThem ? `${caption}, ${t('sendBatch.filed')}` : caption}
+        testID="post-caption"
+      >
+        {isFiledForThem ? (
+          <View testID="post-filed">
+            <Icon name="changelog" size={14} color={storyColors.label} />
           </View>
-        </ReadableColumn>
-      }
-      isHeld={isPosting}
-    >
-      <View style={[styles.video, { flexBasis: room, minHeight: room }]} testID="post-video">
+        ) : null}
+        <Text
+          variant="subheadline"
+          emphasized
+          color={storyColors.label}
+          maxFontSizeMultiplier={LARGEST}
+          style={styles.climb}
+        >
+          {caption}
+        </Text>
+      </View>
+    </ReadableColumn>
+  );
+  return (
+    <View style={[styles.page, { paddingTop }]}>
+      <SheetTopBar title={title} leading={{ ...leading, disabled: isBusy }} />
+      {above}
+      <View style={styles.video} testID="post-video">
         {video}
       </View>
-      <TrimTools
-        clipMs={clipMs}
-        editor={editor}
-        playback={playback}
-        touch={touch}
-        stills={stills}
-        sound={<SoundButton editor={editor} />}
-      >
-        {onCrop ? <EditPill icon="crop" words={t('crop.title')} onPress={onCrop} /> : null}
-      </TrimTools>
-      <InsetGroupedList separatorInset="gutter">
-        <LogAndBoardRow {...place} disabled={isPosting} />
-        {newLog ? <NewLogStatus {...newLog} /> : null}
-        {newLog && newLog.form.status !== 'flash' ? <NewLogTries {...newLog} /> : null}
-      </InsetGroupedList>
-      {notes}
-      {step ? (
-        <InsetGroupedList separatorInset="gutter">
-          <InsetGroupedActionRow label={t('yours.leaveOut')} disabled={isPosting} onPress={step.onLeaveOut} />
-        </InsetGroupedList>
-      ) : null}
-    </PostPage>
+      {words}
+      <ReadableColumn style={styles.tools} pointerEvents={isBusy ? 'none' : 'auto'}>
+        <PostTools
+          clipMs={clipMs}
+          editor={editor}
+          playback={playback}
+          stills={stills}
+          onCrop={onCrop}
+          needsCrop={needsCrop}
+          isStripMarked={isStripMarked}
+          menu={menu}
+          menuKey={videoKey}
+        />
+        {needsTrim ? (
+          <Text
+            variant="footnote"
+            maxFontSizeMultiplier={LARGEST}
+            emphasized={isStripMarked}
+            color={isStripMarked ? storyColors.label : storyColors.secondaryLabel}
+            style={styles.centred}
+          >
+            {t('post.long')}
+          </Text>
+        ) : null}
+      </ReadableColumn>
+      <PostBar
+        page={videoKey}
+        step={JSON.stringify([asks, isStripMarked])}
+        note={
+          asks ? (
+            <Text
+              variant="footnote"
+              color={storyColors.secondaryLabel}
+              maxFontSizeMultiplier={LARGEST}
+              style={styles.question}
+            >
+              {t('sendBatch.filedAsk')}
+            </Text>
+          ) : null
+        }
+        title={asks ? t('sendBatch.mySend') : t('yours.next')}
+        onPress={onNext}
+        isDisabled={isBusy || !canGoOn}
+        testID="post-next"
+      />
+    </View>
   );
 }
 
-const VIDEO_HEIGHT = 240;
+function Notice({ words, onPress }: PostNotice) {
+  const content = (
+    <>
+      <Icon name="warning" size={16} color={storyColors.label} />
+      <Text
+        variant="subheadline"
+        color={storyColors.label}
+        maxFontSizeMultiplier={LARGEST}
+        style={styles.climb}
+        accessibilityRole="alert"
+      >
+        {words}
+      </Text>
+    </>
+  );
+  return onPress ? (
+    <PressableSurface
+      onPress={onPress}
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={words}
+      style={[styles.line, styles.target]}
+      testID="post-notice"
+    >
+      {content}
+    </PressableSurface>
+  ) : (
+    <View style={styles.line} testID="post-notice">
+      {content}
+    </View>
+  );
+}
+
+/**
+ * How far the words of this page grow. Nothing on it scrolls, so the grade is always in sight, and with a long name
+ * at the largest sizes there would be no video left above it.
+ */
+const LARGEST = 2;
 
 const styles = StyleSheet.create({
-  // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
-  video: { flexGrow: 1, flexShrink: 0 },
-  problem: { paddingHorizontal: spacing[4] },
+  page: { flex: 1, backgroundColor: storyColors.ground },
+  video: { flex: 1, paddingTop: spacing[2] },
+  words: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[1] },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1] },
+  target: { minHeight: 44 },
+  climb: { flexShrink: 1, textAlign: 'center' },
+  tools: { paddingHorizontal: spacing[3], paddingTop: spacing[3], gap: spacing[1] },
+  centred: { textAlign: 'center' },
+  question: { flex: 1, textAlign: 'center', paddingBottom: spacing[2] },
 });

@@ -3,12 +3,14 @@ import { act, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import {
+  agree,
   archive,
   barTitle,
   batch,
   clip,
-  look,
+  lists,
   onClose,
+  onward,
   open,
   page,
   phone,
@@ -54,6 +56,7 @@ it('opens the older take for approval if the newest disappeared before the edito
   expect(phone.choose).not.toHaveBeenCalled();
   expect(phone.add).not.toHaveBeenCalled();
   expect(page()).toBe('Mountain a');
+  await agree();
   await tap('Post 2');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a', 'b']);
 });
@@ -61,6 +64,7 @@ it('opens the older take for approval if the newest disappeared before the edito
 it('keeps the original first choice on the short path when the older take disappears', async () => {
   await fromReceipt([first, later, another], [{ ...later }, another]);
   expect(page()).toBeNull();
+  await tap('Post 2');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['later', 'b']);
 });
 
@@ -96,6 +100,7 @@ it('can leave out the older take when the newest is now an attempt', async () =>
   expect(phone.choose).not.toHaveBeenCalled();
   expect(page()).toBe('Mountain a');
   await tap('Leave this one out');
+  await tap('Post');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
 });
 
@@ -106,7 +111,7 @@ it('keeps a finish reminder added while the log was loading', async () => {
   await review.now([{ ...first, checkFinishBeforePost: true }, another]);
   expect(phone.choose).not.toHaveBeenCalled();
   expect(page()).toBe('Mountain a');
-  expect(look()).toBe('Check this is your send.');
+  expect(onward()).toBe('It’s my send');
 });
 
 it('withdraws a shortcut approval if a crop changes while another send is loading', async () => {
@@ -116,6 +121,7 @@ it('withdraws a shortcut approval if a crop changes while another send is loadin
   await review.now([{ ...first, crop: { focusX: 0.3, focusY: 0.5 } }, another]);
   expect(phone.choose).not.toHaveBeenCalled();
   expect(page()).toBe('Mountain a');
+  await agree();
   await tap('Post 2');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a', 'b']);
 });
@@ -124,27 +130,29 @@ it('ignores an answer about a selection that changed with the question on screen
   const answer = Promise.withResolvers<'now'>();
   phone.choose.mockReturnValueOnce(answer.promise);
   const review = await open([first, another]);
+  await tap('Post 2');
   expect(phone.choose).toHaveBeenCalledOnce();
   await review.now([{ ...first, checkFinishBeforePost: true }, another]);
   await act(async () => answer.resolve('now'));
   expect(phone.add).not.toHaveBeenCalled();
   expect(page()).toBe('Mountain a');
-  expect(look()).toBe('Check this is your send.');
+  expect(onward()).toBe('It’s my send');
+  await agree();
   await tap('Post 2');
   expect(phone.choose).toHaveBeenCalledTimes(2);
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a', 'b']);
 });
 
 it('lists a refiled send once without its earlier board or audience', async () => {
-  phone.choose.mockResolvedValueOnce('cancel');
   phone.board = NAMED_BOARD;
   const review = await open([first, another]);
-  await tap(/^Mountain b,/);
+  await tap(/^Mountain b/);
   await tap('back');
   await review.now([{ ...first, tickUuid: 'different' }, another]);
-  expect(barTitle()).toBe('2 left to post');
-  expect(result()).toContain('Mountain aNot posted yet');
-  expect(result()).toContain('Mountain bEveryone can watch · Kilter Fullride · Blochaus');
+  expect(barTitle()).toBe('2 sends');
+  expect(result()).toMatch(/^Mountain a Not posted yetMountain b Sent in 4/);
+  // Only one of them has a place, so its row needs no name.
+  expect(lists()[1]).toBe('Everyone can watchBoardKilter Fullride · Blochaus');
 });
 
 it('keeps an unsaved trim on screen when an earlier send needs review again', async () => {
@@ -153,20 +161,20 @@ it('keeps an unsaved trim on screen when an earlier send needs review again', as
   await tap('trim it');
   await review.now([{ ...first, checkFinishBeforePost: true }, manual]);
   expect([page(), trim()]).toEqual(['Mountain b', '2000-10000']);
-  await tap('Next');
+  await tap('It’s my send');
   expect(page()).toBe('Mountain a');
   expect(phone.add).not.toHaveBeenCalled();
 });
 
 it('can approve a new angle while the page is open', async () => {
-  phone.choose.mockResolvedValueOnce('cancel');
   const review = await open([first]);
-  await tap(/^Mountain a,/);
+  await tap(/^Mountain a/);
   await tap('trim it');
   await review.now([{ ...first, angle: 40 }]);
   expect(trim()).toBe('2000-10000');
+  await agree();
   await tap('Post');
-  expect(phone.choose).toHaveBeenCalledTimes(2);
+  expect(phone.choose).toHaveBeenCalledOnce();
   expect(batch().selected[0].attempt.angle).toBe(40);
   expect(batch().selected[0].edit.trim).toEqual({ startMs: 2000, endMs: 10000 });
 });
@@ -179,6 +187,7 @@ it('never restarts a check for an excluded video when its earlier crop returns',
   await tap('Leave this one out');
   phone.loading = [];
   await review.now([first, manual]);
+  await agree();
   await tap('Post');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
 });
@@ -189,6 +198,7 @@ it.each(['reminder', 'failed read'])(
     const answer = Promise.withResolvers<'now'>();
     phone.choose.mockReturnValueOnce(answer.promise);
     const review = await open([first, another]);
+    await tap('Post 2');
     const changed = { ...first, checkFinishBeforePost: true } as const;
     // An unrelated refresh can replace the snapshot while leaving the confirmation valid.
     await review.now([{ ...first }, { ...another }]);
@@ -204,13 +214,13 @@ it.each(['reminder', 'failed read'])(
       expect(onClose).not.toHaveBeenCalled();
       expect(rows).toHaveBeenCalledExactlyOnceWith(['a', 'b']);
       expect(page()).toBeNull();
-      expect(screen.queryByRole('button', { name: /^Mountain a,/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Mountain a/ })).toBeNull();
       rows.mockResolvedValueOnce([changed, another]);
       await tap('Post 2');
       expect(phone.add).not.toHaveBeenCalled();
       await review.now([changed, another]);
       expect(page()).toBe('Mountain a');
-      expect(look()).toBe('Check this is your send.');
+      expect(onward()).toBe('It’s my send');
     } finally {
       rows.mockRestore();
     }
@@ -222,8 +232,9 @@ it('keeps the list closed to edits while verifying an answer', async () => {
   const rows = vi.spyOn(archive.catalog, 'byIds').mockReturnValueOnce(pending.promise);
   try {
     await open([first, another]);
+    await tap('Post 2');
     expect(rows).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: /^Mountain a,/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Mountain a/ })).toBeNull();
     expect(phone.add).not.toHaveBeenCalled();
     await act(async () => pending.resolve([first, another]));
     expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a', 'b']);
@@ -238,10 +249,12 @@ it('opens the new crop rather than the old one after a delayed archive refresh',
   const rows = vi.spyOn(archive.catalog, 'byIds').mockResolvedValueOnce([reframed]);
   try {
     const review = await open([landscape]);
+    await tap('Post');
     expect(phone.add).not.toHaveBeenCalled();
     expect(page()).toBeNull();
     await review.now([reframed]);
     expect(page()).toBe('Mountain a');
+    await agree();
     await tap('Post');
     expect(batch().selected[0].edit.layout?.focusX).toBe(0.8);
   } finally {
@@ -254,11 +267,11 @@ it('keeps an already approved trim when the log changes after going back', async
   const right = { ...another, checkFinishBeforePost: true } as const;
   const review = await open([left, right]);
   await tap('trim it');
-  await tap('Next');
+  await tap('It’s my send');
   await tap('back');
   await review.now([{ ...left, angle: 40 }, right]);
   expect(trim()).toBe('2000-10000');
-  await tap('Next');
+  await agree();
   await tap('Post 2');
   expect(batch().selected[0].edit.trim).toEqual({ startMs: 2000, endMs: 10000 });
 });
@@ -267,6 +280,7 @@ it('allows reviewing a missing log once a failed read has refreshed', async () =
   const rows = vi.spyOn(archive.catalog, 'byIds').mockRejectedValueOnce(new Error('locked'));
   try {
     const review = await open([first]);
+    await tap('Post');
     expect(phone.add).not.toHaveBeenCalled();
     phone.gone = ['log-a'];
     await review.now([{ ...first }]);

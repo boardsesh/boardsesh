@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import type { Audience } from './audience';
-import type { LogAndBoardRowProps } from './LogAndBoardRow';
 import type { NewLogFormProps } from './NewLogForm';
 import type { VideoDraft } from './open-post-video';
 import { useBoardToPost, type BoardToPost } from './use-board-to-post';
@@ -16,7 +15,12 @@ import type { VideoPostTarget } from './video-post-target';
 const PlaceSheet = lazy(() => import('./PlaceSheet'));
 
 /** The log and the board they said yes to, for one of several sends. */
-export type ApprovedPlace = { log: ApprovedLog; board: ClimbVideoBoard | null };
+export type ApprovedPlace = {
+  log: ApprovedLog;
+  board: ClimbVideoBoard | null;
+  /** They were never asked for the board, so no board is not their answer. */
+  isBoardOpen?: true;
+};
 
 export type PlaceToPost = {
   /** The climb as it was up for the log that is chosen. */
@@ -26,8 +30,21 @@ export type PlaceToPost = {
   board: ClimbVideoBoard | null;
   /** Whether the server has answered about the boards. */
   boardList: BoardToPost['list'];
-  row: Omit<LogAndBoardRowProps, 'disabled'>;
+  /** The type of the board, which everybody sees. */
+  boardName: string;
+  /** What they can pick, or null when they have no board that fits. */
+  boards: BoardToPost['choices'];
+  /** Who can watch, in words. */
+  watchers: string;
+  /** To change that, or null where they can't. */
+  picker: LogToPost['picker'];
+  /** Opens the sheet with all of it, or null when there is nothing to change. */
+  onChange: (() => void) | null;
   newLog: NewLogFormProps | null;
+  /** What it goes on and who can watch are known. How a new log went can still be open. */
+  isSettled: boolean;
+  /** It is not settled, and only they can do something about that. */
+  needsAnswer: boolean;
   /** Everything there is to know has been said, so it can be posted. */
   isReady: boolean;
   /** What they have to do first, when that isn't on the page by itself. */
@@ -62,7 +79,12 @@ export function usePlaceToPost(
   const { pin, picker } = log;
   const approved = several?.approved ?? null;
   const [before] = useState(approved);
-  const { board, boardName, list: boardList, choices } = useBoardToPost(picked, log.existingUuid, pin, before?.board);
+  const {
+    board,
+    boardName,
+    list: boardList,
+    choices,
+  } = useBoardToPost(picked, log.existingUuid, pin, before?.isBoardOpen ? undefined : before?.board);
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked);
   const target = useMemo(
@@ -84,6 +106,9 @@ export function usePlaceToPost(
     pin();
     open(true);
   }, [pin, open]);
+  const isSettled = !log.isWaiting && !mustChoose;
+  // A board that comes in by itself is no other answer than none was.
+  const isSameBoard = !!approved?.isBoardOpen || (approved?.board?.uuid ?? null) === (board?.uuid ?? null);
   const problem = () => {
     if (log.needsGrade) {
       return t('log.needsGrade');
@@ -96,17 +121,20 @@ export function usePlaceToPost(
     log,
     board,
     boardList,
-    row: {
-      on: log.on,
-      audience: audiences[audience],
-      board: choices && { board, boardName },
-      onPress: canChange ? change : null,
-    },
+    boardName,
+    boards: choices,
+    watchers: audiences[audience],
+    picker: shownPicker,
+    onChange: canChange ? change : null,
     newLog: log.form,
+    isSettled,
+    needsAnswer:
+      !isSettled &&
+      canChange &&
+      (mustChoose || log.on.kind === 'which' || (log.on.kind === 'getting' && log.on.hasFailed)),
     isReady: !log.isWaiting && !log.needsGrade && !mustChoose,
     problem: problem(),
-    isAsApproved:
-      approved === null || (isSameLog(approved.log, log) && (approved.board?.uuid ?? null) === (board?.uuid ?? null)),
+    isAsApproved: approved === null || (isSameLog(approved.log, log) && isSameBoard),
     sheet: isMounted ? (
       <Suspense fallback={null}>
         <PlaceSheet

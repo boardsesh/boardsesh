@@ -91,6 +91,15 @@ vi.mock('../ArchiveDraft', () => ({
   default: ({ source, children }: { source: unknown; children: (source: unknown) => ReactNode }) => children(source),
 }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: ({ isHidden }: { isHidden: boolean | null }) => isHidden }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
+vi.mock('../../../lib/climb-videos/own-still', () => ({ readStill: () => new Promise(() => {}) }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../AppMenu', async () => (await import('./fake-native')).controls.AppMenu);
+vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../use-press-guard', async (original) => (await import('./fake-native')).controls.pressGuard(original));
+vi.mock('../../ChromeIconButton', async () => (await import('./fake-native')).controls.ChromeIconButton);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
@@ -107,7 +116,7 @@ import { PostNotQueued } from '../../../lib/video-post/post-engine-io';
 import { becomes, newest, players } from '../../video-compare/__tests__/fake-video';
 import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
-import { native, pins, pressBack, resetNative } from './fake-native';
+import { native, pins, pressBack, resetNative, styleOf } from './fake-native';
 import { video } from '../../../lib/video-post/__tests__/approved-send';
 
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
@@ -155,36 +164,145 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Opens a send of their library. `FILED` is one that was filed as a send for them. */
+async function openSend(changes: Partial<ReturnType<typeof video>>) {
+  const attempt = { ...video('a'), ...changes };
+  const edit = defaultEdit(attempt.durationMs);
+  const archive = { owner: 'alex', attempt, edit, current: () => true, saveCrop: () => {}, onQueued: () => {} };
+  openPostVideo({ ...draft(), archive });
+  openScreen();
+  await settled();
+}
+const FILED = { checkFinishBeforePost: true as const };
+const openFiled = () => openSend(FILED);
+
 describe('a saved send', () => {
   it.each([
-    ['asks for a look at one that only the clock says is a send', { checkFinishBeforePost: true as const }, true],
-    ['asks nothing about one that they said is a send', {}, false],
-  ])('%s', async (_, changes, isAsked) => {
-    const attempt = { ...video('a'), ...changes };
-    const archive = {
-      owner: 'alex',
-      attempt,
-      edit: defaultEdit(attempt.durationMs),
-      current: () => true,
-      saveCrop: () => {},
-      onQueued: () => {},
-    };
-    openPostVideo({ ...draft(), archive });
+    ['asks about one that was filed as a send for them', FILED, 'It’s my send'],
+    ['asks nothing about one that they said is a send', {}, 'Next'],
+  ])('%s', async (_, changes, onward) => {
+    await openSend(changes);
+    becomes('try.mov', 'readyToPlay', 19);
+    const isAsked = onward !== 'Next';
+    expect(screen.getByTestId('post-next').textContent).toBe(onward);
+    expect(screen.queryByText('Filed for you. Is this your send?') !== null).toBe(isAsked);
+    expect(screen.queryByTestId('post-filed') !== null).toBe(isAsked);
+    expect(screen.queryByRole('menuitem', { name: 'It was an attempt' }) !== null).toBe(isAsked);
+    // Post is on the page after it, so there is no way there without that tap.
+    expect(screen.queryByRole('button', { name: 'Post' })).toBeNull();
+    await tap(onward);
+    await tap('Post');
+    expect(jobsLeft()).toHaveLength(1);
+  });
+});
+
+describe('It’s my send', () => {
+  const isOff = () => screen.getByTestId('post-next').hasAttribute('disabled');
+
+  it('waits until there is something to see', async () => {
+    await openFiled();
+    expect([screen.getByTestId('post-next').textContent, isOff()]).toEqual(['It’s my send', true]);
+    becomes('try.mov', 'readyToPlay', 19);
+    expect(isOff()).toBe(false);
+  });
+
+  it('can’t be said about a video that this phone can’t show, which can still be an attempt', async () => {
+    await openFiled();
+    becomes('try.mov', 'error');
+    expect([screen.queryByText('This phone can’t play this video.') !== null, isOff()]).toEqual([true, true]);
+    expect(screen.getByRole('menuitem', { name: 'It was an attempt' })).toBeTruthy();
+  });
+});
+
+describe('a double tap', () => {
+  beforeEach(() => {
+    native.isGuarded = true;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  /** Where the thumb is, whatever button is there by now. */
+  const press = async () => {
+    fireEvent.click(screen.getByTestId(/^(post-next|details-post)$/));
+    await wait(0);
+  };
+  const twice = async () => {
+    await press();
+    await wait(100);
+    await press();
+  };
+
+  it.each([
+    ['Next', open],
+    ['It’s my send', openFiled],
+  ])('on %s goes one page on, and never posts', async (_, openIt) => {
+    await openIt();
+    becomes('try.mov', 'readyToPlay', 19);
+    await wait(1000);
+    await twice();
+    expect([bar('title'), phone.posted, jobsLeft()]).toEqual(['1 send', [], []]);
+    await wait(1000);
+    await press();
+    // One without a private video is on its way by now.
+    expect(phone.posted.length || jobsLeft().length).toBe(1);
+  });
+
+  it('does nothing on a page that has only just opened', async () => {
+    open();
+    await wait(100);
+    await press();
+    expect(bar('title')).toBe('Floats Your Boat');
+  });
+
+  it('marks the strip of a long video, and doesn’t take that minute as well', async () => {
+    openPostVideo({ ...draft(), video: { ...draft().video, seconds: 120 } });
     openScreen();
-    await settled();
-    expect(screen.getByRole('button', { name: 'Post' })).toBeTruthy();
-    expect(screen.queryByText('Check this is your send.') !== null).toBe(isAsked);
+    await wait(1000);
+    await twice();
+    expect([bar('title'), native.said]).toEqual(['Floats Your Boat', ['Drag to pick up to 60 s']]);
+    await wait(1000);
+    await twice();
+    expect([bar('title'), phone.posted]).toEqual(['1 send', []]);
+  });
+
+  it('has another button on the next page, so that a press never goes along', async () => {
+    open();
+    await wait(1000);
+    const before = screen.getByTestId('post-next');
+    await press();
+    expect([before.isConnected, screen.getByTestId('details-post') === before]).toEqual([false, false]);
   });
 });
 
 describe('Post', () => {
-  it('names the climb in the bar and its grade under it, and who can watch next to the log', () => {
+  it('names the climb in the bar and under the video, and then says who can watch', async () => {
     open();
-    expect([bar('title'), screen.getByTestId('post-about').textContent]).toEqual(['Floats Your Boat', 'V3 · 40°']);
-    expect(screen.getByTestId('post-place').textContent).toMatch(/^Your logbook · Everyone can watch/);
+    expect([bar('title'), screen.getByTestId('post-caption').textContent]).toEqual([
+      'Floats Your Boat',
+      'Floats Your Boat V3 · 40°',
+    ]);
+    await tap('Next');
+    expect([bar('title'), screen.getByTestId('details-watchers').textContent]).toEqual([
+      '1 send',
+      'Everyone can watch',
+    ]);
   });
 
-  it('has trim, sound, crop, log and board, and nothing for Instagram', () => {
+  it('keeps what they changed on the way back from the last page, and posts that', async () => {
+    open();
+    await tap('swipe down on post-end');
+    await tap('Next');
+    await tap('back');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
+    // Leaving still throws it away, so that is asked.
+    await tap('close');
+    expect([onClose.mock.calls.length, phone.questions.length]).toEqual([0, 1]);
+    await tap('Next');
+    await tap('Post');
+    expect(phone.posted).toMatchObject([{ edit: { trim: { startMs: 0, endMs: 18_500 } } }]);
+  });
+
+  it('has nothing for Instagram', () => {
     open();
     const names = screen.getAllByRole('button').map((each) => each.getAttribute('aria-label') ?? each.textContent);
     expect(names.join()).not.toMatch(/Edit|Sticker|Cover|Text|Instagram/);
@@ -195,10 +313,11 @@ describe('Post', () => {
     ['a private account', { isPrivate: true }, {}, 'Everyone can watch'],
     ['a spray wall', {}, { boardName: 'spray' }, 'Anyone who can see this wall can watch'],
     ['an account that has not answered', null, {}, 'Whoever can see your log can watch'],
-  ])('says who it is for on %s', (_what, account, climb, line) => {
+  ])('says who it is for on %s', async (_what, account, climb, line) => {
     phone.account = account ? { enabled: true, isPrivate: false, ...account } : undefined;
     open({ climb: { ...draft().target.climb, ...climb } });
-    expect(screen.getByTestId('post-place').textContent).toContain(line);
+    await tap('Next');
+    expect(screen.getByTestId('details-watchers').textContent).toContain(line);
   });
 
   it('posts what is on the screen, once, and closes without waiting for the queue', async () => {
@@ -207,6 +326,7 @@ describe('Post', () => {
     await tap('Play');
     fireEvent.click(screen.getByRole('switch', { name: 'Sound' }));
     phone.copy = () => new Promise(() => {});
+    await tap('Next');
     const post = screen.getByRole('button', { name: 'Post' });
     fireEvent.click(post);
     fireEvent.click(post);
@@ -214,13 +334,12 @@ describe('Post', () => {
     expect(phone.posted).toEqual([
       expect.objectContaining({ uri: 'try.mov', clipMs: 19_000, edit: expect.objectContaining({ muted: false }) }),
     ]);
-    expect(newest('try.mov').playing).toBe(false);
     expect([onClose.mock.calls.length, phone.questions]).toEqual([1, []]);
   });
 
-  it('closes at once when there is nothing to lose, by Cancel or by Android’s Back', async () => {
+  it('closes at once when there is nothing to lose, by the bar or by Android’s Back', async () => {
     open();
-    await tap('cancel');
+    await tap('close');
     pressBack();
     await settled();
     expect([onClose.mock.calls.length, phone.questions]).toEqual([2, []]);
@@ -228,13 +347,12 @@ describe('Post', () => {
 
   it('asks before it throws an edit away', async () => {
     open();
-    await tap('double tap: post-end');
-    await tap('End, 0.1 seconds earlier');
+    await tap('swipe down on post-end');
     pressBack();
     await settled();
     expect([onClose.mock.calls.length, phone.questions.length]).toEqual([0, 1]);
     phone.discards = true;
-    await tap('cancel');
+    await tap('close');
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -261,6 +379,7 @@ describe('Post', () => {
     await tap('Play');
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Play' }).hasAttribute('disabled')).toBe(true);
+    await tap('Next');
     expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(false);
   });
 
@@ -285,6 +404,7 @@ describe('after Post', () => {
     let isCopied = (_id: string) => {};
     phone.copy = () => new Promise((resolve) => (isCopied = resolve));
     const { unmount } = open();
+    await tap('Next');
     await tap('Post');
     unmount();
     await settled();
@@ -296,6 +416,7 @@ describe('after Post', () => {
   it('keeps one that the queue could not take, with its file, and says why', async () => {
     phone.copy = () => Promise.reject(new PostNotQueued('phone-full'));
     const { unmount } = open();
+    await tap('Next');
     await tap('Post');
     unmount();
     await settled();
@@ -320,36 +441,54 @@ describe('a saved send', () => {
     becomes('try.mov', 'readyToPlay', seconds);
     await settled();
   }
-  const says = (words: string | RegExp) => screen.queryByText(words) !== null;
+  const hint = () => screen.queryByText('Drag to pick up to 60 s') !== null;
+  const next = () => tap('Next');
+  const minute = { ...defaultEdit(120_000), trim: { startMs: 24_000, endMs: 84_000 } };
+  const LONG = { startMs: 24_000, endMs: 98_000 };
 
-  it('says what the post leaves out of the part they saved, while they trim', async () => {
-    const edit = { ...defaultEdit(120_000), trim: { startMs: 24_000, endMs: 84_000 } };
-    await openSaved(edit, { startMs: 24_000, endMs: 98_000 });
-    expect(says('This post skips 14 seconds at the end of your saved trim.')).toBe(true);
-    // At most a minute goes up, so the start moves along with the end.
-    await tap('double tap: post-end');
-    await tap('End, 0.1 seconds later');
-    expect(says('This post skips 0.1 seconds at the start and 13.9 seconds at the end of your saved trim.')).toBe(true);
-    expect(phone.posted).toEqual([]);
+  it('points at the trim first when more than a minute was kept, and takes the minute it has after that', async () => {
+    await openSaved({ ...minute, trim: { startMs: 38_000, endMs: 98_000 } }, LONG);
+    expect([hint(), native.said]).toEqual([true, []]);
+    const outline = () => styleOf(screen.getByTestId('post-trim')).borderColor;
+    const before = outline();
+    await next();
+    expect(outline()).not.toBe(before);
+    expect(native.said).toEqual(['Drag to pick up to 60 s']);
+    expect(bar('title')).toBe('Floats Your Boat');
+    await next();
+    expect(bar('title')).toBe('1 send');
   });
 
-  it.each([20_000, 60_000, 60_001])('says nothing about zero seconds of a clip of %i ms', async (duration) => {
+  it('goes on at once when they picked the part', async () => {
+    await openSaved({ ...minute, trim: { startMs: 38_000, endMs: 98_000 } }, LONG);
+    await tap('swipe down on post-end');
+    expect(hint()).toBe(false);
+    await next();
+    expect(bar('title')).toBe('1 send');
+  });
+
+  it('says so in one line while the post has more than they kept', async () => {
+    await openSaved({ ...minute, trim: { startMs: 40_000, endMs: 60_000 } }, { startMs: 40_000, endMs: 60_000 });
+    const line = () => screen.queryByTestId('post-notice')?.textContent ?? null;
+    expect(line()).toBeNull();
+    await tap('swipe up on post-end');
+    expect(line()).toBe('This post includes parts outside your saved trim.');
+    await tap('swipe down on post-end');
+    expect(line()).toBeNull();
+  });
+
+  it.each([20_000, 60_000])('says nothing about a clip of %i ms', async (duration) => {
     const savedTrim = { startMs: 40_000, endMs: 40_000 + duration };
-    const trim = { ...savedTrim, startMs: Math.max(savedTrim.startMs, savedTrim.endMs - 60_000) };
-    await openSaved({ ...defaultEdit(120_000), trim }, savedTrim);
-    expect(says(/your saved trim/)).toBe(false);
-    await tap('double tap: post-end');
-    await tap('End, 0.1 seconds later');
-    expect(says('This post includes parts outside your saved trim.')).toBe(true);
-    await tap('End, 0.1 seconds earlier');
-    expect(says(/outside your saved trim/)).toBe(false);
+    await openSaved({ ...defaultEdit(120_000), trim: savedTrim }, savedTrim);
+    expect(hint()).toBe(false);
+    await next();
+    expect(bar('title')).toBe('1 send');
   });
 });
 
 it('holds on to the log that is on the page, from the first change on', async () => {
   open();
   expect(pins.count).toBe(0);
-  await tap('double tap: post-end');
-  await tap('End, 0.1 seconds earlier');
+  await tap('swipe down on post-end');
   expect(pins.count).toBeGreaterThan(0);
 });

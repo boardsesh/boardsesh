@@ -144,7 +144,8 @@ export type LabelledClip = { clip: ReviewClip; outcome: Attempt['outcome'] };
 
 /**
  * What the run filed by itself and nobody changed since, as it was in review and with the link of now: the check of how
- * videos end can still read these. A video that is not on this phone any more is not one of them.
+ * videos end can still read these. A video that is not on this phone any more is not one of them, and neither is one
+ * whose result they said since (`callAttempt`).
  */
 export async function filedClips(archive: Archive, run: string): Promise<LabelledClip[]> {
   const { db } = archive.catalog;
@@ -153,6 +154,7 @@ export async function filedClips(archive: Archive, run: string): Promise<Labelle
       `SELECT filed.review,filed.payload,${linkOf('clips')},(SELECT link FROM sources WHERE id=clips.id) AS libraryLink
        FROM import_filings AS filed JOIN clips ON clips.id=filed.id AND clips.payload=filed.payload
        WHERE filed.run=? AND filed.undoneAt IS NULL AND filed.label<>'user' AND clips.state='ready'
+        AND json_extract(clips.payload,'$.filedBy.label') IS NOT 'user'
        ORDER BY filed.rowid`,
       [run],
     );

@@ -177,6 +177,10 @@ grade, then opens the player on release. Binaries without that native module kee
 Explicit native button caps resolve to a Dynamic Type step on iOS and the requested scale on
 Android. Count badges use `caption2` in a min-size box capped at `1.3` (`count-badge-style.ts`).
 
+One content page has a cap: the look at a video before it is posted (`PostSendView`). Its caption, notice, trim hint
+and "Is this your send?" stop at `2`. The page is one video with its controls and cannot scroll, so at larger sizes the
+words would push the grade or the button off it. A new page that can scroll gets no cap.
+
 On Android `maxFontSizeMultiplier` caps a label's font size but not its line height, so capped text
 in a fixed-height bar still runs out of it at 200%. Use `useCappedTextProps` there (the MiniPlayer
 label, the Material app bar's angle). A `BottomActionBar` in `row` layout stacks full width from font

@@ -35,7 +35,6 @@ const stories: StoryModule = {
     noZoom: crop('A small video, which only moves', { clip: SIDEWAYS_720 }),
     narrow: crop('At 375 points', {}, true),
     posting: crop('Post, with the crop', { layout: LEFT, startsInCrop: false }),
-    postingHandle: crop('Post, a handle touched', { layout: LEFT, startsInCrop: false, opensOn: 'end' }),
     postingZoomed: crop('Post, zoomed in', { clip: SIDEWAYS_4K, layout: CLOSER, startsInCrop: false }),
   },
 };

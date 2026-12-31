@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,28 +13,20 @@ import {
 } from '@boardsesh/video-edit';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CropView } from '../../components/video-post/CropView';
-import { PostSendView, type PostSendViewProps } from '../../components/video-post/PostSendView';
-import { SavedTrimNote } from '../../components/video-post/SavedTrimNote';
-import type { NewLog } from '../../components/video-post/use-save-new-log';
+import { LastAttempt } from '../../components/video-post/LastAttempt';
+import { PostSendView } from '../../components/video-post/PostSendView';
 import { useLookWords } from '../../components/video-post/use-look-words';
 import { useVideoEdit } from '../../components/video-post/use-video-edit';
 import { VideoFrame } from '../../components/video-post/VideoFrame';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { LookReason } from '../../lib/video-post/needs-a-look';
-import { CLIMB_LOGS } from '../fixtures/climb-logs';
-import { NAMED_BOARD } from '../fixtures/videos';
 import { LEFT_HAND_FIRST } from '../fixtures/your-videos';
 import { StoryFootage, storyStills } from './StoryFootage';
 import type { StoryRenderControls } from './types';
 import { useStoryPhotos } from './use-story-photos';
 
 const noop = () => {};
-/** How many were ticked. */
-const SENDS = 3;
-const [LOG] = CLIMB_LOGS;
 const UPRIGHT = { width: 1080, height: 1920 };
-
-export const NEW_LOG_PLACE = { on: { kind: 'new', angle: 40, climbedAt: LOG.climbed_at } } as const;
 
 export type PostSceneProps = {
   name?: string;
@@ -43,23 +35,22 @@ export type PostSceneProps = {
   /** The part they kept of a private video, when it is longer than a post. */
   saved?: { startMs: number; endMs: number };
   layout?: VideoLayout;
-  /** It opens in Crop, like a video that was filmed sideways. */
+  /** It opens in Crop. */
   startsInCrop?: boolean;
-  place?: Partial<Pick<PostSendViewProps['place'], 'on' | 'board' | 'onPress'>>;
-  /** Which of the texts about who can watch. */
-  who?: 'post.everyone' | 'post.followers' | 'post.onlyYou' | 'sendBatch.whoLog' | 'sendBatch.whoWall';
   /** Which of `total` that need a look. Left out for a send on its own. */
   index?: number;
   total?: number;
-  /** Why it needs one. */
+  /** Why it needs one. `finish` is a send that was filed for them. */
   look?: readonly LookReason[];
+  /** They pressed the button of one that is too long. */
+  isStripMarked?: boolean;
   problem?: string | null;
-  canPost?: boolean;
-  notes?: ReactNode;
-  opensOn?: PostSendViewProps['opensOn'];
+  canGoOn?: boolean;
+  /** The one before it was an attempt after all. */
+  isAfterAttempt?: boolean;
 };
 
-/** Post with a made-up video. Trim, sound, crop and the new log work here the way they do on the real screen. */
+/** A look at a made-up video. Trim, sound and crop work here the way they do on the real screen. */
 export function PostScene({
   name = LEFT_HAND_FIRST.name,
   clip = UPRIGHT,
@@ -67,15 +58,13 @@ export function PostScene({
   saved,
   layout,
   startsInCrop = false,
-  place,
-  who = 'post.everyone',
   index,
-  total = SENDS,
+  total = 2,
   look = [],
-  problem,
-  canPost = true,
-  notes,
-  opensOn,
+  isStripMarked = false,
+  problem = null,
+  canGoOn = true,
+  isAfterAttempt = false,
   onReady,
   onError,
 }: PostSceneProps & StoryRenderControls) {
@@ -90,7 +79,7 @@ export function PostScene({
   const editor = useVideoEdit(clipMs, noop, undefined, opened);
   const playhead = useSharedValue(clipMs / 3);
   const [isCropping, setCropping] = useState(startsInCrop);
-  const [form, setForm] = useState<NewLog>({ status: 'send', tries: 3 });
+  const [needsCrop, setNeedsCrop] = useState(look.includes('crop'));
   const stills = useMemo(() => storyStills(photos ?? [], 1, 9 / 16), [photos]);
   if (!photos) {
     return null;
@@ -109,6 +98,7 @@ export function PostScene({
         onCancel={() => setCropping(false)}
         onDone={(crop) => {
           change((now) => withLayout(now, aspect, crop), 'crop');
+          setNeedsCrop(false);
           setCropping(false);
         }}
       >
@@ -116,32 +106,14 @@ export function PostScene({
       </CropView>
     );
   }
-  const onward = () => {
-    if (index === undefined) {
-      return { kind: 'send' as const, label: t('post.post') };
-    }
-    return index < total
-      ? { kind: 'forward' as const, label: t('yours.next') }
-      : { kind: 'send' as const, label: t('yours.post', { number: SENDS }) };
-  };
-  const audience = {
-    'post.everyone': t('post.everyone'),
-    'post.followers': t('post.followers'),
-    'post.onlyYou': t('post.onlyYou'),
-    'sendBatch.whoLog': t('sendBatch.whoLog'),
-    'sendBatch.whoWall': t('sendBatch.whoWall'),
-  }[who];
-  const row = {
-    on: { kind: 'log', log: LOG } as const,
-    board: { board: NAMED_BOARD, boardName: LEFT_HAND_FIRST.boardName },
-    onPress: noop,
-    ...place,
-  };
+  const isFiledForThem = look.includes('finish');
+  const words = lookWords(look);
+  const wrong = problem ?? words?.line ?? null;
   return (
     <PostSendView
-      climbName={name}
-      climbLine={climbLine(LEFT_HAND_FIRST, formatGrade, t)}
-      step={index === undefined ? null : { index, total, onLeaveOut: noop }}
+      title={index === undefined ? name : t('sendBatch.step', { index, total })}
+      caption={`${name} ${climbLine(LEFT_HAND_FIRST, formatGrade, t)?.replaceAll(' ', '\u00a0')}`}
+      videoKey="story"
       clipMs={clipMs}
       editor={editor}
       playback={playback}
@@ -151,20 +123,23 @@ export function PostScene({
         </VideoFrame>
       }
       stills={stills}
-      place={{ ...row, audience }}
-      newLog={row.on.kind === 'new' ? { form, onChange: setForm } : null}
-      problem={problem}
-      look={lookWords(look)}
-      notes={
-        <>
-          {saved ? <SavedTrimNote saved={saved} posting={edit.trim} /> : null}
-          {notes}
-        </>
-      }
+      notice={wrong === null ? null : { words: wrong, onPress: words?.isAboutLog ? noop : null }}
       onCrop={() => setCropping(true)}
-      opensOn={opensOn}
-      leading={{ kind: index !== undefined && index > 1 ? 'back' : 'cancel', onPress: noop }}
-      onward={{ ...onward(), disabled: !canPost, onPress: noop }}
+      needsCrop={needsCrop}
+      needsTrim={look.includes('long') && editor.edit.trim.startMs === opened.trim.startMs}
+      isStripMarked={isStripMarked}
+      menu={{
+        onChangeLog: noop,
+        onLeaveOut: index === undefined ? null : noop,
+        onAttempt: isFiledForThem ? noop : null,
+      }}
+      isFiledForThem={isFiledForThem}
+      isAnswered={false}
+      leading={{ kind: index !== undefined && index > 1 ? 'back' : 'close', onPress: noop }}
+      above={isAfterAttempt ? <LastAttempt hasFailed={false} onUndo={noop} /> : null}
+      isBusy={false}
+      canGoOn={canGoOn}
+      onNext={() => (needsCrop ? setCropping(true) : undefined)}
     />
   );
 }

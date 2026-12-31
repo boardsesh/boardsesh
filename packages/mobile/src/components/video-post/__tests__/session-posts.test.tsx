@@ -63,7 +63,8 @@ it('keeps the first pick when the archive returns tied library takes in reverse 
     climbName: first.climbName,
   };
   render(<PostSeveral id="draft" several={several} onClose={onClose} />);
-  await waitFor(() => expect(phone.add).toHaveBeenCalledOnce());
+  await screen.findByText('1 send');
+  await tap('Post');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a']);
 });
 
@@ -120,6 +121,7 @@ it('can leave out the first take when all the sends are of one climb', async () 
   await tap('Leave this one out');
   expect(screen.getByTestId('saved').textContent).toBe('2500-11000');
   expect(phone.add).not.toHaveBeenCalled();
+  await tap('Next');
   await tap('Post');
   expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
 });
@@ -156,6 +158,7 @@ it('keeps an approved page through a temporary archive error', async () => {
   phone.revision++;
   await act(async () => view.rerender(editor()));
   expect(page()).toBe('Mountain b');
+  await tap('Next');
   expect(screen.getByRole('button', { name: 'Post 2' })).toBeTruthy();
   expect(phone.add).not.toHaveBeenCalled();
 });

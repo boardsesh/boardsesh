@@ -878,15 +878,18 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     turns the next one down at once. `pickVideos` asks once more then.
   - A video that can't be read or is too large is turned down here, with **Pick another**. So is one that isn't
     [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
-- **Post** has the trim, the sound, Crop, and one row for the log and the board. There are no stickers, no cover to
+- **Post** is two pages. [The look](../product/attempt-archive.md#posting-saved-sends-together) has the video, its
+  climb with the grade and the angle, one row of tools (Crop, the strip, the sound and ⋯) and **Next**. The details
+  (`SendDetails.tsx`) have the log, who can watch and the board, and **Post**. There are no stickers, no cover to
   choose and no tabs. The picture of a video is the middle of the trim. Trim and sound are data
-  (`@boardsesh/video-edit`), and the sound starts off. Under the video is [one row](#the-row-under-the-video): play,
-  the strip and the sound. The file goes up as it was picked, unless it is [large](#a-large-video) or
-  [cropped](#cropping-a-video). A session that ends takes this screen with it, and the picked video too.
-- **The row** (`LogAndBoardRow`) says the log, who can watch, when it was and the board. While the logbook loads, when
-  it didn't load, for a log that the logbook doesn't have yet, for one that is still being saved, and when none of
-  their boards have the climb it says that instead. A tap opens one sheet for all of it (`PlaceSheet`): the log, who
-  can watch, and the board. The sheet stays open after a choice. Where nothing can be changed the row is only words.
+  (`@boardsesh/video-edit`), and the sound starts off. A tap on the video plays
+  and pauses it. The file goes up as it was picked, unless it is [large](#a-large-video) or [cropped](#cropping-a-video).
+  A session that ends takes this screen with it, and the picked video too.
+- **The details** say the log and when it was under the climb, then who can watch and the board, each with a row that
+  opens its own choice (`DetailsSheet.tsx`). While the logbook loads, when it didn't load, for a log that the logbook
+  doesn't have yet, and for one that is still being saved it says that instead. Where nothing can be changed a row is
+  only words. A board that nobody chose says **Choose**, and Post works without an answer. ⋯ → **Change log** on the
+  look opens the logs (`PlaceSheet`).
 - **The log** (`use-log-to-post.ts`, #9295). A video is on one log of its
   climber, and `logToPost()` in `lib/video-post/log-to-post.ts` picks it. The first of these that there is:
   1. the log they came from. Every way in that starts at a log hands over its uuid (`logUuids`);
@@ -897,11 +900,11 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   5. **New log**.
 
   A saved video that [nobody knows the filming time of](../product/attempt-archive.md#importing-a-session-from-photos)
-  only has rule 1, and rule 5 when the climb has no logs. In between the row says **Which log?** and Post waits for the
-  climber. The server doesn't pick for it either, so while the logbook loads Post waits too.
+  only has rule 1, and rule 5 when the climb has no logs. In between the look says so, and **Next** opens the logs. The
+  server doesn't pick for it either, so while the logbook loads Post waits too.
 
   The sheet has the climber's logs here. The climb then goes up at the angle and the way round of that log, not of the
-  board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits. Without one, your privacy
+  board now. While the logbook hasn't loaded the details say "We’ll put it on the log that fits. Without one, your privacy
   settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that
   the server says is gone doesn't count. The phone asks, because its own logbook can be older than the list they came
   from. A log that is still being saved has a name (`temp-…`) that only the phone knows, so Post waits for that.
@@ -929,7 +932,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   after that they have to choose who can see a new log again, also when they come back to one of several. **Post 3**
   asks the server who can see each log right before its question, and once more when that video is cut. A log
   that opens up after the yes keeps its video back until they say yes again, and the others go on.
-- **Who can watch** is who can see the log: the two share one setting. The row says it, and its sheet has the app's own
+- **Who can watch** is who can see the log: the two share one setting. The details say it, and the sheet of that row has the app's own
   picker. For a log that is there it changes that log. For a new one it goes along with the save itself, so the log
   never is open for a moment. A climb that isn't public and a spray wall make it fewer people still. A private account
   doesn't: a new log starts at followers there, and a log that is open to everyone is open to everyone. While nobody
@@ -938,7 +941,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   video on a log that is not for everyone (`isBoundToLog`): that one isn't posted there, because that server would show
   it to all. When the page doesn't know the log either, it sends `tickUuid: null`, so that such a server refuses.
 - **The board** (`use-board-to-post.ts`). It starts with the board of the log, when they came from **Add video** in the
-  Logbook. Until the server names it, or when the log has none, the row asks **Which board?** and guesses nothing.
+  Logbook. Until the server names it, or when the log has none, the row says **Choose** and guesses nothing.
   Without a log it is the board of the live session, then the active one, and each only when its type and layout are
   the climb's. Location is never used. For a board that not everyone may see, the row also says what climbers see
   instead. That comes from the server, so without a signal the row says what it depends on. The sheet has the climber's
@@ -1022,12 +1025,14 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 - **Instagram** starts with the same crop. **Show the whole clip** in its Trim and crop puts bars around all of it, and
   changes nothing on Boardsesh.
 - **Several sends at once.** Each is cut to the crop that was approved for it. Changing the video, its log or its board
-  in any way after Next takes the approval back, until Next is tapped on that page again (`isSamePost()`).
+  in any way after Next takes the approval back, until the button is tapped on that page again (`isSamePost()`).
 
 ### The row under the video
 
-Post, a private video and a copy for Instagram have the same row (`TrimTools.tsx`): play and the strip with both ends
-of the trim, and nothing else. Post and Instagram have the sound at the end of it.
+A private video and a copy for Instagram have the same row (`TrimTools.tsx`): play and the strip with both ends of the
+trim, and nothing else. Instagram has the sound at the end of it. Post has a row of its own (`PostTools.tsx`): Crop,
+the same strip, the sound and ⋯, with no play button, no length under it and no arrows. A screen reader still moves
+each handle by steps.
 
 - **Under it** is how much is kept, such as "0:17 of 0:20". Once a handle is dragged, tapped or rested on, the arrows
   for 0.1 seconds of that handle stand there instead, under it. They stay in that place while they are tapped, so the
@@ -1837,7 +1842,7 @@ The owner decides about the filter, the one that is missing, before step 6 of
 5. As another climber, compare it with a try. Cancel once during the download.
 6. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
    back too.
-7. Post from a log on a gym board, and check the row for the log and the board before posting and the line under the name after. As
+7. Post from a log on a gym board, and check the details for the log and the board before posting and the line under the name after. As
    another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
 8. Post from a log that only you can see: the page says "Only you can watch" before and after. Post a video of today
    without a log: one new log is in the logbook, also after a double tap on Post. Put it on another log from ⋯, and

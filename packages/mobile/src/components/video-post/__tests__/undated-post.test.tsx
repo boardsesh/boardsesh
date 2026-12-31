@@ -18,7 +18,7 @@ import {
   row,
   settled,
   tap,
-  timeOf,
+  tapPost,
 } from './post-on-log-harness';
 
 // Posting a saved video that nobody knows the filming time of. When it came in says nothing about its log.
@@ -35,7 +35,7 @@ beforeEach(() => {
 
 it('asks which log, instead of taking the one of the day it came in', async () => {
   await open(null, {}, LOOSE);
-  expect(row()).toBe('Which log?');
+  expect(row()).toContain('No matching log');
   expect(post().disabled).toBe(true);
   await change();
   expect(screen.queryByRole('radio', { checked: true })).toBeNull();
@@ -46,37 +46,34 @@ it('goes on the log that they pick', async () => {
   await open(null, {}, LOOSE);
   await change();
   await tap('Sent in 7 · 40°', 'radio');
-  await tap('Post');
+  await tapPost();
   expect(phone.posts).toMatchObject([{ logUuid: 'old', isBoundToLog: true }]);
   expect([phone.saves, isSent()]).toEqual([[], true]);
 });
 
 it('stays on the log that it is on', async () => {
   await open(null, { logUuids: ['old'] }, LOOSE);
-  expect(row()).toContain('Sent in 4 · 40°');
-  await tap('Post');
+  expect(row()).toContain('Sent in 4 · Dec 12');
+  await tapPost();
   expect(phone.posts).toMatchObject([{ logUuid: 'old' }]);
 });
 
 it('never leaves the log to the server while the logbook is on its way', async () => {
   phone.fetched = new Set();
   const { again } = await open(null, {}, LOOSE);
-  expect([row(), post().disabled]).toEqual([
-    'Your logbook · Whoever can see your log can watchGetting your logs',
-    true,
-  ]);
+  expect([row(), post().disabled]).toEqual(['Getting your logs · 40° · Whoever can see your log can watch', true]);
   phone.fetched = new Set(['abc']);
   again();
   await settled();
-  expect([row(), post().disabled]).toEqual(['Which log?', true]);
+  expect([row(), post().disabled]).toEqual([expect.stringContaining('No matching log'), true]);
 });
 
 it('doesn’t put a new log in the session that is on now', async () => {
   phone.logbook = [];
   phone.session = { ...NOW_ON, startedAt: new Date(phone.now - HOUR).toISOString() };
   await open(null, {}, LOOSE);
-  expect(row()).toContain(`Today, ${timeOf(0)}`);
-  await tap('Post');
+  expect(row()).toContain('New log · Today');
+  await tapPost();
   expect(phone.saves).toMatchObject([{ climbedAt: new Date(phone.now).toISOString() }]);
   expect(phone.saves[0]).not.toHaveProperty('sessionId');
 });
@@ -88,8 +85,7 @@ it('puts a new log in the session it was imported for, on that day and without a
   phone.past = { evening: { startedAt: startedAt.toISOString() } };
   await open(null, {}, EVENING);
   expect(row()).not.toContain('Today');
-  expect(row()).not.toContain(timeOf(72));
-  await tap('Post');
+  await tapPost();
   expect(phone.saves).toMatchObject([
     {
       sessionId: 'evening',
@@ -104,7 +100,7 @@ it('asks for that session when it posts, and saves no log on another day when no
   const askSession = vi.fn<typeof phone.askSession>(async () => ({ isError: true }));
   phone.askSession = askSession;
   await open(null, {}, EVENING);
-  await tap('Post');
+  await tapPost();
   expect(askSession).toHaveBeenCalledExactlyOnceWith('evening');
   expect([phone.saves, phone.posts]).toEqual([[], []]);
   expect(problem()).toContain('Your log didn’t save');
@@ -113,7 +109,7 @@ it('asks for that session when it posts, and saves no log on another day when no
 it('saves the log without a session that is gone by now', async () => {
   phone.logbook = [];
   await open(null, {}, EVENING);
-  await tap('Post');
+  await tapPost();
   expect(phone.saves).toHaveLength(1);
   expect(phone.saves[0]).not.toHaveProperty('sessionId');
 });

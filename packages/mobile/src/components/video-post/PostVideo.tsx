@@ -24,14 +24,21 @@ export const VideoNotice = memo(function VideoNotice({ isReady, hasFailed }: Vid
   );
 });
 
-type PostVideoProps = VideoFrameProps & { canPlay: boolean; onToggle: () => void };
+type PostVideoProps = VideoFrameProps & { canPlay: boolean; isPlaying: boolean; onToggle: () => void };
 
-/** The video that is about to be posted, the way it will be. A tap plays it, like the play button. */
-export function PostVideo({ canPlay, onToggle, children, ...frame }: PostVideoProps) {
+/** The video that is about to be posted, the way it will be. A tap plays it, and stops it. */
+export function PostVideo({ canPlay, isPlaying, onToggle, children, ...frame }: PostVideoProps) {
+  const { t } = useTranslation('video');
   return (
     <VideoFrame {...frame}>
-      {/* A screen reader has the play button, and goes past this to what is in it. */}
-      <Pressable style={styles.fill} onPress={onToggle} disabled={!canPlay} accessible={false}>
+      <Pressable
+        style={styles.fill}
+        onPress={onToggle}
+        disabled={!canPlay}
+        accessibilityRole="button"
+        accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}
+        testID="post-play"
+      >
         {children}
       </Pressable>
     </VideoFrame>

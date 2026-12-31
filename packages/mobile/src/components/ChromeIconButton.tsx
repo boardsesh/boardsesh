@@ -30,6 +30,8 @@ type ChromeIconButtonProps = {
   accessibilityLabel: string;
   accessibilityHint?: string;
   disabled?: boolean;
+  /** Makes it a switch for a screen reader. The glyph has to show the state as well. */
+  checked?: boolean;
   /** See the file comment. Default `filled`. */
   appearance?: ChromeIconButtonAppearance;
   /**
@@ -60,6 +62,7 @@ export const ChromeIconButton = React.memo(function ChromeIconButton({
   accessibilityLabel,
   accessibilityHint,
   disabled = false,
+  checked,
   appearance = 'filled',
   role = 'navigation',
   color,
@@ -82,10 +85,10 @@ export const ChromeIconButton = React.memo(function ChromeIconButton({
       feedback="opacity"
       rippleBorderless
       hitSlop={Math.max(0, (spec.iconTarget - frame) / 2)}
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
+      accessibilityState={checked === undefined ? { disabled } : { disabled, checked }}
       style={[
         styles.target,
         { width: frame, height: frame, borderRadius: frame / 2, backgroundColor: fill },

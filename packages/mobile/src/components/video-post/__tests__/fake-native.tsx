@@ -1,8 +1,13 @@
 import { act } from '@testing-library/react';
-import { useEffect, type ReactNode, type Ref } from 'react';
+import { useEffect, type ComponentProps, type ReactNode, type Ref } from 'react';
+import type { AppMenuProps } from '../../AppMenu.types';
+import type { ArtRowProps } from '../../ArtRow';
+import type { BottomActionBarProps } from '../../BottomActionBar';
 import type { CardActionRowProps } from '../../CardActionRow';
+import type { ChromeIconButton as ChromeIconButtonView } from '../../ChromeIconButton';
 import type { InsetGroupedActionRowProps } from '../../InsetGroupedActionRow';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
+import type { TextActionProps } from '../../TextAction';
 import type { LogToPost } from '../use-log-to-post';
 import type { VideoPostTarget } from '../video-post-target';
 
@@ -20,6 +25,8 @@ export const native = {
   appState: new Set<AppStateListener>(),
   appIs: 'active' as AppPhase,
   back: [] as (() => boolean)[],
+  /** Whether a bottom button waits a moment on a new page. Off, so that a test can tap on without a clock. */
+  isGuarded: false,
 };
 
 export function resetNative() {
@@ -31,6 +38,7 @@ export function resetNative() {
     said: [],
     back: [],
     appIs: 'active',
+    isGuarded: false,
   });
   native.appState.clear();
 }
@@ -122,9 +130,20 @@ export function Box({
   );
 }
 
-type WordsProps = { children?: ReactNode; testID?: string; numberOfLines?: number; adjustsFontSizeToFit?: boolean };
-const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsProps) => (
-  <span data-testid={testID} data-lines={numberOfLines} data-shrinks={adjustsFontSizeToFit}>
+type WordsProps = {
+  children?: ReactNode;
+  testID?: string;
+  numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean;
+  maxFontSizeMultiplier?: number;
+};
+const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit, maxFontSizeMultiplier }: WordsProps) => (
+  <span
+    data-testid={testID}
+    data-lines={numberOfLines}
+    data-shrinks={adjustsFontSizeToFit}
+    data-largest={maxFontSizeMultiplier}
+  >
     {children}
   </span>
 );
@@ -235,9 +254,89 @@ export const reactNative = {
 export const pins = { count: 0 };
 export const controls = {
   Text: { Text: Words },
+  TextAction: {
+    TextAction: ({ label, accessibilityLabel, onPress }: TextActionProps) => (
+      <button aria-label={accessibilityLabel} onClick={onPress}>
+        {label}
+      </button>
+    ),
+  },
   Icon: { Icon: () => null },
   PressableSurface: { PressableSurface: Pressable },
   ActivityIndicator: { ActivityIndicator: reactNative.ActivityIndicator },
+  /** The rows of the menu are there without opening it. */
+  AppMenu: {
+    AppMenu: ({ actions, accessibilityLabel, onSelectIndex }: AppMenuProps) => (
+      <div role="menu" aria-label={accessibilityLabel}>
+        {actions.map(({ label }, index) => (
+          <button key={label} role="menuitem" onClick={() => onSelectIndex(index)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    ),
+  },
+  ArtRow: {
+    ArtRow: ({ art, title, subtitle, onPress, testID }: ArtRowProps) => {
+      const words = (
+        <>
+          {art}
+          <b>{title}</b> <span>{subtitle}</span>
+        </>
+      );
+      return <li data-testid={testID}>{onPress ? <button onClick={() => onPress()}>{words}</button> : words}</li>;
+    },
+  },
+  BottomActionBar: {
+    BottomActionBar: ({ note, actions }: BottomActionBarProps) => (
+      <footer>
+        {note}
+        {actions.map(({ title, onPress, disabled, loading, testID }) => (
+          <button key={title} onClick={onPress} disabled={disabled || loading} data-testid={testID}>
+            {title}
+          </button>
+        ))}
+      </footer>
+    ),
+  },
+  /** The real one, for a test that asks for it. */
+  pressGuard: async (original: () => Promise<unknown>) => {
+    const real = (await original()) as typeof import('../use-press-guard');
+    return {
+      ...real,
+      usePressGuard: (page: string): ReturnType<typeof real.usePressGuard> => {
+        const guard = real.usePressGuard(page);
+        return native.isGuarded ? guard : (press) => press();
+      },
+    };
+  },
+  ChromeIconButton: {
+    ChromeIconButton: ({
+      accessibilityLabel,
+      checked,
+      disabled,
+      onPress,
+      testID,
+    }: ComponentProps<typeof ChromeIconButtonView>) => (
+      <button
+        aria-label={accessibilityLabel}
+        aria-checked={checked}
+        role={checked === undefined ? undefined : 'switch'}
+        disabled={disabled}
+        onClick={onPress}
+        data-testid={testID}
+      />
+    ),
+  },
+  NavigationChevron: { NavigationChevron: () => null },
+  /** Without the catalogue, so a climb has the grade it came with or none. */
+  ClimbCaption: {
+    useClimbCaption: ({ climb, difficulty }: Pick<VideoPostTarget, 'climb' | 'difficulty'>) => {
+      const name = climb.name || 'Unknown Climb';
+      const titled = difficulty === null ? name : `${name} V3`;
+      return { name, titled, line: `${titled} · ${climb.angle}°` };
+    },
+  },
   CardActionRow: {
     CardActionRow: ({ leading, primary, secondary, testID }: CardActionRowProps) => (
       <div data-testid={testID}>

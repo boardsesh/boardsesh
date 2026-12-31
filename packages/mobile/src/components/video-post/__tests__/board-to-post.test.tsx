@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +35,14 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
 vi.mock('../../../providers/queue/queue-contexts', () => ({ useSessionBoardPath: () => phone.sessionPath }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
+vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
+vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
 vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
@@ -48,8 +55,7 @@ vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: stri
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
-import { LogAndBoardRow } from '../LogAndBoardRow';
-import PlaceSheet from '../PlaceSheet';
+import { SendDetails, type PlaceOnDetails } from '../SendDetails';
 import { useBoardToPost } from '../use-board-to-post';
 import type { VideoPostTarget } from '../video-post-target';
 
@@ -76,34 +82,30 @@ const answers = (boards: ClimbVideoBoard[], loggedOnUuid: string | null = null) 
 };
 const NEVER = () => new Promise<never>(() => {});
 
-const NO_LOGS = {
-  logs: [],
-  list: 'ready',
-  chosenUuid: undefined,
-  newAngle: null,
-  onPick: () => {},
-  onAskAgain: () => {},
-} as const;
 function Page({ target, tickUuid }: { target: VideoPostTarget; tickUuid: string | null }) {
   const { board, boardName, choices } = useBoardToPost(target, tickUuid);
-  const [isOpen, setOpen] = useState(false);
+  const place: PlaceOnDetails = {
+    log: { on: { kind: 'unseen' } } as PlaceOnDetails['log'],
+    newLog: null,
+    problem: null,
+    isReady: true,
+    watchers: 'Everyone can watch',
+    picker: null,
+    board,
+    boardName,
+    boards: choices,
+  };
   return (
     <>
-      <LogAndBoardRow
-        on={{ kind: 'unseen' }}
-        audience="Everyone can watch"
-        board={choices && { board, boardName }}
-        onPress={() => setOpen(true)}
+      <SendDetails
+        sends={[{ id: 'one', target, still: null, place, problem: null, onPress: null }]}
+        leading={{ kind: 'back', onPress: () => {} }}
+        number={1}
+        isLinked={false}
+        isBusy={false}
+        onPost={() => {}}
       />
       <output>{board?.uuid ?? 'no board'}</output>
-      <PlaceSheet
-        log={{ choices: NO_LOGS }}
-        picker={null}
-        board={{ boardName, choices }}
-        visible={isOpen}
-        onClose={() => setOpen(false)}
-        onFullyDismissed={() => {}}
-      />
     </>
   );
 }
@@ -131,10 +133,10 @@ async function open(changes: Partial<VideoPostTarget> = {}, tickUuid: string | n
   await settled();
 }
 const sent = () => screen.getByRole('status').textContent;
-/** What the row says about the board, after the log and who can watch. */
-const row = () => screen.getByTestId('post-place').getAttribute('aria-label')?.split(', ').slice(2).join(', ') || null;
+/** What the row says about the board. */
+const row = () => screen.queryByTestId('details-board')?.getAttribute('aria-label')?.replace('Board, ', '') ?? null;
 const change = async () => {
-  fireEvent.click(screen.getByTestId('post-place'));
+  fireEvent.click(screen.getByTestId('details-board'));
   await settled();
 };
 const tap = async (name: string | RegExp, role = 'button') => {
@@ -186,7 +188,7 @@ describe('the board that a new video names', () => {
   it('is not another one for a log without a board, or on one that they can’t open', async () => {
     answers([listed('active'), listed('session')]);
     await open({ isFromLog: true });
-    expect([sent(), row()]).toEqual(['no board', 'Which board?']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose']);
   });
 
   it.each([
@@ -195,7 +197,7 @@ describe('the board that a new video names', () => {
   ])('is not another one for a log while the server %s', async (_what, answer) => {
     phone.answer = answer;
     await open({ isFromLog: true });
-    expect([sent(), row()]).toEqual(['no board', 'Which board?']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose']);
     await change();
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
   });
@@ -230,7 +232,7 @@ describe('the board that a new video names', () => {
   it('is not one that the server does not take', async () => {
     answers([listed('other')]);
     await open();
-    expect([sent(), row()]).toEqual(['no board', 'Which board?']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose']);
   });
 
   it('is not asked about when there is none to pick', async () => {
@@ -246,23 +248,23 @@ describe('the board that a new video names', () => {
     phone.sessionPath = '';
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus' });
     await open();
-    expect([sent(), row()]).toEqual(['active', 'Board active · Blochaus · Shows on your video if its gym is public']);
+    expect([sent(), row()]).toEqual(['active', 'Board active · Blochaus, Shows on your video if its gym is public']);
     cleanup();
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', hideLocation: true });
     await open();
-    expect(row()).toBe('Board active · Climbers only see Kilter Board');
+    expect(row()).toBe('Board active, Climbers only see Kilter Board');
     cleanup();
     // Even with a public gym, most climbers won't see the name of these two.
     for (const audience of [{ isPublic: false }, { isUnlisted: true }]) {
       phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', ...audience });
       await open();
-      expect(row()).toBe('Board active · Blochaus · Climbers without access only see Kilter Board');
+      expect(row()).toBe('Board active · Blochaus, Climbers without access only see Kilter Board');
       cleanup();
     }
     // At home: no gym.
     phone.active = mine('active');
     await open();
-    expect(row()).toBe('Board active · Climbers only see Kilter Board');
+    expect(row()).toBe('Board active, Climbers only see Kilter Board');
 
     await change();
     expect(document.body.textContent).toContain('Your other boards didn’t load.');
@@ -286,11 +288,11 @@ describe('picking another', () => {
     ]);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Board session · Blochaus');
     await tap('Board crew · Blochaus', 'radio');
-    expect(row()).toBe('Board crew · Blochaus · Climbers without access only see Kilter Board');
+    expect(row()).toBe('Board crew · Blochaus, Climbers without access only see Kilter Board');
     await tap('Board home', 'radio');
     expect([sent(), row(), screen.queryByRole('dialog')]).toEqual([
       'home',
-      'Board home · Climbers only see Kilter Board',
+      'Board home, Climbers only see Kilter Board',
       expect.anything(),
     ]);
   });
@@ -299,7 +301,8 @@ describe('picking another', () => {
     await open({ isFromLog: true });
     await change();
     await tap('Don’t show a board', 'radio');
-    expect([sent(), row()]).toEqual(['no board', 'Which board?']);
+    // An answer of its own, and none that is still open.
+    expect([sent(), row()]).toEqual(['no board', 'Kilter Board']);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
   });
 

@@ -307,7 +307,7 @@
     "notSmaller": "We couldn’t make this video small enough to post. Pick a shorter part and try again.",
     "notCropped": "We couldn’t crop this video, so nothing was posted. Try again.",
     "failed": "That didn’t post. Try again.",
-    "copyNote": "This posts a copy. Later changes in your photos won’t change it.",
+    "copyNote": "Posts this trim. Edits in Photos won’t change it.",
     "onlyYou": "Only you can watch"
   },
   "editor": {
@@ -498,7 +498,9 @@
     "failed": "Your other boards didn’t load. Check your signal.",
     "saving": "Saving the board",
     "notSaved": "That didn’t save. Try again.",
-    "change": "Change board"
+    "change": "Change board",
+    "board": "Board",
+    "choose": "Choose"
   },
   "pager": {
     "next": "Next video",
@@ -895,21 +897,20 @@
     "logChanged": "Its log or your privacy settings changed. Check this video again.",
     "title_one": "Post {{count}} video?",
     "title_other": "Post {{count}} videos?",
-    "left_one": "{{count}} left to post",
-    "left_other": "{{count}} left to post",
     "waiting": "Not posted yet",
-    "changed": "This video changed in your photos. Check it again.",
-    "step": "{{index}} of {{total}} to check",
-    "stepOne": "1 to check",
+    "changed": "Changed in Photos. Check it.",
+    "step": "{{index}} of {{total}}",
     "look": {
-      "crop": "Needs a crop.",
-      "long": "Over 60 seconds. Pick the part.",
-      "changed": "Changed in Photos. Check it.",
-      "finish": "Check this is your send.",
-      "log": "No matching log. Check where it goes.",
-      "unsure": "We couldn’t check its log and board. Take a look."
+      "log": "No matching log",
+      "unsure": "Couldn’t check the log"
     },
-    "offline": "We couldn’t check this climb. Check your connection and try again."
+    "offline": "We couldn’t check this climb. Check your connection and try again.",
+    "filed": "Filed for you",
+    "filedAsk": "Filed for you. Is this your send?",
+    "mySend": "It’s my send",
+    "wasAttempt": "It was an attempt",
+    "sends_one": "{{count}} send",
+    "sends_other": "{{count}} sends"
   },
   "archivePublish": {
     "existing": "You already have a video here",
@@ -1058,14 +1059,12 @@
     "which": "Which log?",
     "change": "Change log",
     "new": "New log",
-    "newAt": "New log · {{angle}}°",
     "newLine": "At {{angle}}°",
     "noLog": "Not on a log",
     "from": "The log you came from",
     "fitting": "Only logs at the same angle and direction are here.",
     "noneFit": "None of your logs has this angle and direction.",
     "mixed": "To put them on a log, select videos at the same angle and direction.",
-    "yours": "Your logbook",
     "fits": "We’ll put it on the log that fits. Without one, your privacy settings decide who can watch.",
     "cameFrom": "It goes on the log you came from.",
     "beingSaved": "Still being saved",
@@ -1268,7 +1267,8 @@
     "across": "{{percent}}% from the left",
     "down": "{{percent}}% from the top",
     "closer": "Zoom in",
-    "wider": "Zoom out"
+    "wider": "Zoom out",
+    "needed": "Crop needed"
   },
   "postingNow": {
     "title_one": "Posting your video",

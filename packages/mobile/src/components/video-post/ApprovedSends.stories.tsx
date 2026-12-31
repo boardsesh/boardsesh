@@ -1,65 +1,160 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { NAMED_BOARD } from '../../dev/fixtures/videos';
+import { climbLog } from '../../dev/fixtures/climb-logs';
+import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import { StoryFootage } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
-import { videoPlace } from '../../lib/climb-videos/video-place';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { AlwaysDark } from '../../providers/theme-provider';
-import { ApprovedSendsView, SendRow } from './ApprovedSendsView';
+import type { LogOnPost } from './log-on-post';
+import { SendDetails, type PlaceOnDetails } from './SendDetails';
+import type { NewLog } from './use-save-new-log';
+import { targetWithoutClimb } from './video-post-target';
 
-// Several ticked sends as a list. With none that needs a look it is what is under the question about all of them.
+// The page before Post: what goes up, who can watch it, and the board it names.
 
 const noop = () => {};
-const CLIMBS = ['Left Hand First', 'Everything Is Better On The Other Side', 'No. 15'];
+// The rows can ask the catalogue for a grade. These have one, so nothing is fetched.
+const queryClient = new QueryClient();
+const send = (name: string, grade: string) =>
+  targetWithoutClimb({ boardName: 'kilter', uuid: name, name, angle: 35, isMirror: false }, grade);
+const SENDS = [
+  send('Left Hand First', '7a/V6'),
+  send('Fender Bender', '6b/V4'),
+  send('Everything Is Better On The Other Side', '6c+/V5'),
+];
 
-type Where = 'waiting' | 'failed';
-type ListProps = { isAsking?: boolean; rows: readonly Where[] };
+type DetailsProps = {
+  count?: number;
+  /** Undefined: nobody has said which. */
+  board?: ClimbVideoBoard | null;
+  hasBoards?: boolean;
+  isNewLog?: boolean;
+  isBusy?: boolean;
+  isLinked?: boolean;
+  /** Of the last one. */
+  wrong?: 'waiting' | 'logChanged';
+  /** The last one is for others than the rest. */
+  isMixed?: boolean;
+};
 
-function List({ isAsking = false, rows, onReady, onError }: ListProps & StoryRenderControls) {
+function Details({
+  count = 2,
+  board: given,
+  hasBoards = true,
+  isNewLog = false,
+  isBusy = false,
+  isLinked = true,
+  wrong,
+  isMixed = false,
+  onReady,
+  onError,
+}: DetailsProps & StoryRenderControls) {
   const { t } = useTranslation('video');
   const photos = useStoryPhotos(onError);
+  const [chosen, setChosen] = useState<string | null | undefined>(
+    given === undefined ? undefined : (given?.uuid ?? null),
+  );
+  const [form, setForm] = useState<NewLog>({ status: 'send', tries: 3 });
   if (!photos) {
     return null;
   }
-  const words: Record<Where, string> = {
-    waiting: t('sendBatch.waiting'),
-    failed: t('sendBatch.logChanged'),
+  const boards = [NAMED_BOARD, CREW_BOARD, HOME_WALL];
+  const placeOf = (index: number): PlaceOnDetails => {
+    const log = climbLog(`story-${index}`);
+    const on: LogOnPost = isNewLog ? { kind: 'new', angle: 35, climbedAt: log.climbed_at } : { kind: 'log', log };
+    const choices = {
+      logs: [],
+      list: 'ready',
+      chosenUuid: null,
+      newAngle: 35,
+      onPick: noop,
+      onAskAgain: noop,
+    } as const;
+    const isForFollowers = isMixed && index === count - 1;
+    return {
+      log: {
+        target: SENDS[index],
+        audience: 'public',
+        picker: null,
+        on,
+        choices,
+        existingUuid: isNewLog ? null : log.uuid,
+        canPick: false,
+        form: null,
+        isWaiting: false,
+        needsGrade: false,
+        isChanged: false,
+        pin: noop,
+        begin: () => async () => ({ uuid: null, audience: 'public', target: SENDS[index] }),
+        approve: () => null,
+      },
+      newLog: isNewLog ? { form, onChange: setForm } : null,
+      problem: null,
+      isReady: true,
+      watchers: isForFollowers ? t('post.followers') : t('sendBatch.whoClimbers'),
+      picker: { kind: 'log', uuid: log.uuid },
+      board: boards.find(({ uuid }) => uuid === chosen) ?? null,
+      boardName: 'kilter',
+      boards: hasBoards ? { boards, chosenUuid: chosen, list: 'ready', onPick: setChosen, onAskAgain: noop } : null,
+    };
   };
+  const words = { waiting: t('sendBatch.waiting'), logChanged: t('sendBatch.logChanged') };
   return (
-    <ApprovedSendsView isAsking={isAsking} remaining={rows.length} number={rows.length} onClose={noop} onPost={noop}>
-      {rows.map((where, index) => (
-        <SendRow
-          key={CLIMBS[index]}
-          still={<StoryFootage photos={photos} shot={index} onDisplay={onReady} onError={onError} />}
-          name={CLIMBS[index]}
-          about={`${t('post.everyone')} · ${videoPlace(NAMED_BOARD, 'kilter', t)}`}
-          line={words[where]}
-          isWrong={where === 'failed'}
-          onPress={noop}
-        />
-      ))}
-    </ApprovedSendsView>
+    <SendDetails
+      sends={SENDS.slice(0, count).map((target, index) => {
+        const problem = wrong && index === count - 1 ? words[wrong] : null;
+        return {
+          id: target.climb.uuid,
+          target,
+          still: <StoryFootage photos={photos} shot={index} onDisplay={onReady} onError={onError} />,
+          place: problem ? null : placeOf(index),
+          problem,
+          onPress: noop,
+        };
+      })}
+      leading={{ kind: 'back', onPress: noop }}
+      number={wrong === 'logChanged' ? count - 1 : count}
+      isLinked={isLinked}
+      isBusy={isBusy}
+      onPost={noop}
+    />
   );
 }
 
-const list = (name: string, props: ListProps): ComponentStory => ({
+const details = (name: string, props: DetailsProps = {}): ComponentStory => ({
   name,
   layout: 'fullscreen',
   readiness: 'explicit',
   render: (controls) => (
-    <AlwaysDark>
-      <List {...controls} {...props} />
-    </AlwaysDark>
+    <QueryClientProvider client={queryClient}>
+      <AlwaysDark>
+        <Details {...controls} {...props} />
+      </AlwaysDark>
+    </QueryClientProvider>
   ),
 });
 
-const WAITING: readonly Where[] = ['waiting', 'waiting', 'waiting'];
 const stories: StoryModule = {
-  title: 'Beta videos / Several sends',
+  title: 'Beta videos / Details before Post',
   stories: {
-    asking: list('None needs a look: under the question', { isAsking: true, rows: WAITING }),
-    afterNo: list('None needs a look: after Cancel', { rows: WAITING }),
-    logChanged: list('A log changed right before the question', { rows: ['waiting', 'failed', 'waiting'] }),
+    noBoard: details('Nobody has said which board'),
+    board: details('With a board', { board: NAMED_BOARD }),
+    hidden: details('They don’t show a board', { board: null }),
+    homeWall: details('A board only its climber can name', { board: HOME_WALL }),
+    noBoards: details('None of their boards has the climb', { hasBoards: false }),
+    one: details('One send', { count: 1, board: NAMED_BOARD, isLinked: false }),
+    newLog: details('One with a new log', { count: 1, board: NAMED_BOARD, isNewLog: true, isLinked: false }),
+    mixed: details('For different people', { count: 3, board: NAMED_BOARD, isMixed: true }),
+    asking: details('Under the question', { board: NAMED_BOARD, isBusy: true }),
+    waiting: details('One without a yes', { count: 3, board: NAMED_BOARD, wrong: 'waiting' }),
+    logChanged: details('A log changed right before the question', {
+      count: 3,
+      board: NAMED_BOARD,
+      wrong: 'logChanged',
+    }),
   },
 };
 export default stories;

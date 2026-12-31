@@ -11,7 +11,7 @@ import { SheetTopBar } from '../SheetTopBar';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { AnswerList, type AnswerListProps } from './AnswerList';
-import { InlineUndo } from './InlineUndo';
+import { InlineUndo } from '../InlineUndo';
 import type { LastAnswerLine } from './use-last-answer';
 
 /** From here the video goes beside its question. */

@@ -2,19 +2,19 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  bar,
   change,
   HOUR,
   isSent,
   log,
   open,
   phone,
+  post,
   problem,
   row,
   serverError,
   settled,
   tap,
-  timeOf,
+  tapPost,
   tryAgain,
 } from './post-on-log-harness';
 
@@ -24,18 +24,18 @@ describe('a video of a climb they logged', () => {
     phone.audiences = { today: 'public', steep: 'followers' };
   });
 
-  it('goes on the log of that day in one tap, and saves no other', async () => {
+  it('goes on the log of that day without a question, and saves no other', async () => {
     await open(2.5);
-    expect(row()).toBe(`Sent in 4 · 40° · Everyone can watchToday, ${timeOf(2)}`);
-    await tap('Post');
+    expect(row()).toBe('Sent in 4 · Today · Everyone can watch');
+    await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: false, climb: { angle: 40 } }]);
     expect([phone.saves, isSent()]).toEqual([[], true]);
   });
 
   it('goes on the log they came from, at the angle and the way round of that log', async () => {
     await open(2.5, { logUuids: ['steep'] });
-    expect(row()).toContain('Sent in 4 · 55°');
-    await tap('Post');
+    expect(row()).toBe('Sent in 4 · Dec 12 · Only your followers can watch');
+    await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true, climb: { angle: 55, isMirror: true } }]);
   });
 
@@ -51,8 +51,8 @@ describe('a video of a climb they logged', () => {
     await tap('Sent in 4 · 55°', 'radio');
     // The sheet also asks who can watch, so it stays until they are done.
     expect(screen.getByRole('dialog').textContent).toContain('who can see steep');
-    expect(row()).toMatch(/^Sent in 4 · 55° · Only your followers can watch/);
-    await tap('Post');
+    expect(row()).toMatch(/ · 55° · Only your followers can watch$/);
+    await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true }]);
   });
 
@@ -60,8 +60,8 @@ describe('a video of a climb they logged', () => {
     await open(2.5);
     await change();
     await tap('New log', 'radio');
-    expect(row()).toBe(`New log · 40° · Everyone can watchToday, ${timeOf(2.5)}`);
-    await tap('Post');
+    expect(row()).toBe('New log · Today · 40° · Everyone can watch');
+    await tapPost();
     expect(phone.saves).toMatchObject([{ uuid: 'new-2', angle: 40, isMirror: false }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2' }]);
   });
@@ -69,13 +69,13 @@ describe('a video of a climb they logged', () => {
   it('waits for a log that is still being saved: the server doesn’t know its name', async () => {
     phone.logbook = [log('temp-1', 0.1)];
     const { again } = await open(0.2);
-    expect(row()).toBe('Sent in 4 · 40° · Whoever can see your log can watchStill being saved');
-    expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(true);
+    expect(row()).toBe('Sent in 4 · Still being saved · 40° · Whoever can see your log can watch');
+    expect(post().disabled).toBe(true);
     phone.logbook = [log('saved', 0.1)];
     phone.audiences = { saved: 'public' };
     again();
     await settled();
-    await tap('Post');
+    await tapPost();
     expect(phone.posts).toMatchObject([{ logUuid: 'saved' }]);
     expect(phone.askedAudience).not.toContain('temp-1');
   });
@@ -84,27 +84,26 @@ describe('a video of a climb they logged', () => {
     Object.assign(phone, { logbook: [], fetched: new Set() });
     await open(2.5);
     expect(row()).toBe(
-      'Your logbook · Whoever can see your log can watchWe’ll put it on the log that fits. Without one, your privacy settings decide who can watch.',
+      'We’ll put it on the log that fits. Without one, your privacy settings decide who can watch. · Whoever can see your log can watch',
     );
-    expect(bar()).toBe('V3 · 40°');
-    await tap('Post');
+    await tapPost();
     expect([phone.posts, phone.saves]).toMatchObject([[{ logUuid: null }], []]);
   });
 
   it('trusts half a logbook only for a log of the same day', async () => {
     phone.fetched = new Set();
     await open(2.5);
-    expect(row()).toContain('Sent in 4 · 40°');
+    expect(row()).toContain('Sent in 4 · Today');
     cleanup();
     await open(200);
-    expect(row()).toContain('Your logbook');
+    expect(row()).toContain('We’ll put it on the log that fits.');
   });
 });
 
 describe('a video of a climb without a log that fits', () => {
   it('saves a send in one try, when it was filmed, with the board and the video on it', async () => {
     await open(3);
-    await tap('Post');
+    await tapPost();
     expect(phone.saves).toEqual([
       expect.objectContaining({
         uuid: 'new-2',
@@ -125,10 +124,10 @@ describe('a video of a climb without a log that fits', () => {
 
   it('is of now when the video doesn’t say when it was filmed, or says tomorrow', async () => {
     await open(null);
-    await tap('Post');
+    await tapPost();
     cleanup();
     await open(-30);
-    await tap('Post');
+    await tapPost();
     const now = new Date(phone.now).toISOString();
     expect(phone.saves.map(({ climbedAt }) => climbedAt)).toEqual([now, now]);
   });
@@ -137,7 +136,7 @@ describe('a video of a climb without a log that fits', () => {
     phone.fetched = new Set();
     phone.logbook = [];
     const { again } = await open(3);
-    expect(row()).toContain('Your logbook');
+    expect(row()).toContain('We’ll put it on the log that fits.');
     phone.fetched = new Set(['abc']);
     again();
     await tap('Attempt', 'radio');
@@ -146,7 +145,7 @@ describe('a video of a climb without a log that fits', () => {
     again();
     await settled();
     expect(row()).toContain('New log');
-    await tap('Post');
+    await tapPost();
     expect(phone.saves).toMatchObject([{ status: 'attempt', attemptCount: 2 }]);
   });
 
@@ -155,7 +154,7 @@ describe('a video of a climb without a log that fits', () => {
     await tap('Tries: 1');
     await tap('Flash', 'radio');
     expect(screen.queryByRole('button', { name: /^Tries/ })).toBeNull();
-    await tap('Post');
+    await tapPost();
     expect(phone.saves).toMatchObject([{ status: 'flash', attemptCount: 1 }]);
   });
 
@@ -164,9 +163,8 @@ describe('a video of a climb without a log that fits', () => {
       throw new Error('disk');
     };
     await open(3);
-    const post = screen.getByRole('button', { name: 'Post' });
-    fireEvent.click(post);
-    fireEvent.click(post);
+    fireEvent.click(post());
+    fireEvent.click(post());
     await settled();
     expect([phone.saves.length, phone.posts.length, isSent()]).toEqual([1, 1, false]);
     // The logbook has it by now, and it is a log like any other.
@@ -180,19 +178,19 @@ describe('a video of a climb without a log that fits', () => {
   it('finds the log again after a crash between the two: it is the one of that hour', async () => {
     phone.post = () => new Promise(() => {});
     await open(3);
-    await tap('Post');
+    await tapPost();
     cleanup();
     phone.logbook = [log('new-2', 3, { tries: 1 })];
     phone.post = async () => 'one';
     await open(3);
-    await tap('Post');
+    await tapPost();
     expect([phone.saves.length, phone.posts.at(-1)?.logUuid]).toEqual([1, 'new-2']);
   });
 
   it('posts nothing when the log is refused, says why, and tries again under the same name', async () => {
     phone.save = () => Promise.reject(serverError('INTERNAL_SERVER_ERROR'));
     await open(3);
-    await tap('Post');
+    await tapPost();
     expect(problem()).toBe('Your log didn’t save, so your video isn’t posted. Try again.');
     expect(phone.posts).toEqual([]);
     phone.save = async () => ({});
@@ -204,7 +202,7 @@ describe('a video of a climb without a log that fits', () => {
   it('asks for the settings again when they changed on another phone', async () => {
     phone.save = () => Promise.reject(serverError('PRIVACY_REVISION_CONFLICT'));
     await open(3);
-    await tap('Post');
+    await tapPost();
     expect([phone.posts, phone.invalidated]).toEqual([[], [['privacySettings']]]);
   });
 
@@ -214,7 +212,7 @@ describe('a video of a climb without a log that fits', () => {
     it('is part of it when it was filmed during it, on its board', async () => {
       phone.session = { id: 'session-1', startedAt: startedAt(4), boardPath: '/kilter/1/10/1,20/40' };
       await open(3);
-      await tap('Post');
+      await tapPost();
       expect(phone.saves).toMatchObject([{ sessionId: 'session-1' }]);
     });
 
@@ -225,7 +223,7 @@ describe('a video of a climb without a log that fits', () => {
     ])('is not when it was %s', async (_what, filmedHoursAgo, boardPath) => {
       phone.session = { id: 'session-1', startedAt: startedAt(4), boardPath };
       await open(filmedHoursAgo);
-      await tap('Post');
+      await tapPost();
       expect(phone.saves).toHaveLength(1);
       expect(phone.saves[0]).not.toHaveProperty('sessionId');
     });
