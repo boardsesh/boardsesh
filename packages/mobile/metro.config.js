@@ -149,6 +149,10 @@ function isWebShimOrigin(originModulePath) {
   );
 }
 
+const expoUiRoot = path.dirname(require.resolve('@expo/ui/package.json'));
+const sheetSourceDir = path.join(expoUiRoot, 'src/community/bottom-sheet');
+const sheetBuildDir = path.join(expoUiRoot, 'build/community/bottom-sheet');
+
 const defaultResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const webRuntimeModulePath = platform === 'web' ? resolveWebRuntimeModulePath(WEB_RUNTIME_MODULES, moduleName) : null;
@@ -158,6 +162,23 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 
   if (platform === 'web' && Object.hasOwn(WEB_SHIM_MODULES, moduleName) && !isWebShimOrigin(context.originModulePath)) {
     return context.resolveRequest(context, WEB_SHIM_MODULES[moduleName], platform);
+  }
+
+  if (platform === 'ios' || platform === 'android') {
+    // Our iOS dismiss callback and Android rejection guards live in Expo's
+    // source sheet only (#9062). Select it together with its local context.
+    if (moduleName === '@expo/ui/community/bottom-sheet') {
+      return context.resolveRequest(
+        { ...context, unstable_conditionNames: [...context.unstable_conditionNames, 'expo-source'] },
+        moduleName,
+        platform,
+      );
+    }
+    // Keep the sheet's SwiftUI and Compose imports on the same built Host
+    // components and React contexts used by the rest of the app.
+    if (moduleName.startsWith('../') && path.dirname(context.originModulePath) === sheetSourceDir) {
+      return context.resolveRequest(context, path.resolve(sheetBuildDir, moduleName), platform);
+    }
   }
 
   // Only rewrite bare specifiers for the singleton packages — `react`,
