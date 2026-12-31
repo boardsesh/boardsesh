@@ -13,15 +13,7 @@ it('reads what was filed, with the doubt about it', async () => {
   const reason = { key: 'bulk.logged', times: { time: 5 } };
   pipeline.filedForYou.mockResolvedValue([{ ...video, reason, doubt: true, doubtReason: { key: 'bulk.checkFinish' } }]);
   expect(await readFiled()).toEqual([
-    {
-      id: 'a',
-      project: video.project,
-      outcome: 'send',
-      reason,
-      isDoubted: true,
-      doubtReason: { key: 'bulk.checkFinish' },
-      trimmedMs: 9000,
-    },
+    { id: 'a', reason, isDoubted: true, doubtReason: { key: 'bulk.checkFinish' }, trimmedMs: 9000 },
   ]);
 });
 

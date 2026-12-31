@@ -35,6 +35,15 @@ const JOBS = `CREATE TABLE IF NOT EXISTS import_run_jobs (
 CREATE TRIGGER IF NOT EXISTS forget_import_run_jobs AFTER DELETE ON import_runs
   BEGIN DELETE FROM import_run_jobs WHERE run=OLD.id; END;`;
 
+/** What was cut out of a video of the run (`run-parts.ts`). They are on its last page, and it files none of them. */
+const PARTS = `CREATE TABLE IF NOT EXISTS import_run_parts (
+  run TEXT NOT NULL,
+  id TEXT NOT NULL,
+  PRIMARY KEY(run,id)
+);
+CREATE TRIGGER IF NOT EXISTS forget_import_run_parts AFTER DELETE ON import_runs
+  BEGIN DELETE FROM import_run_parts WHERE run=OLD.id; END;`;
+
 /** The climber stopped the check of the run's videos. Only a tap on the check takes that back. */
 const STOPPED = `CREATE TABLE IF NOT EXISTS import_run_stopped_checks (run TEXT PRIMARY KEY NOT NULL);
 CREATE TRIGGER IF NOT EXISTS forget_import_run_stopped_check AFTER DELETE ON import_runs
@@ -71,4 +80,5 @@ CREATE TRIGGER IF NOT EXISTS forget_import_run AFTER DELETE ON import_runs
 ${JOBS}
 ${FILED}
 ${PASS}
+${PARTS}
 ${STOPPED}`;

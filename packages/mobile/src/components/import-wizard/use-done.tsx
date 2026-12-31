@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { videoImportUndone, type VideoUndoScope } from '@boardsesh/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
-import { copiesMade } from '../../lib/attempts/import-wizard/done-rows';
+import { lastImportIds } from '../../lib/attempts/import-wizard/last-import';
+import { doneTiles } from '../../lib/attempts/import-wizard/done-rows';
 import {
   readFiled,
   undoEverything,
@@ -19,16 +20,19 @@ import type { CheckContext } from '../../lib/attempts/check-questions/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { ReviewSession } from '../../lib/attempts/review-session';
 import { trimmedLength } from '../../lib/attempts/trim-to-file';
-import { isWithinReach, oldestAttemptFirst, type Attempt } from '../../lib/attempts/types';
+import { isWithinReach, oldestAttemptFirst, readProject, type Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { canDrawOnVideo } from '../../lib/video-edit/exporter';
 import { useChoose, useConfirm } from '../../providers/dialog-provider';
-import { openAllVideos } from '../attempts/open-attempts';
+import { playedFrom } from '../attempts/attempt-view';
+import { openAllVideos, openAttempts } from '../attempts/open-attempts';
 import { useLogSaved } from '../attempts/use-log-saved';
-import { useSavedClips } from '../attempts/use-saved-clips';
+import { openOwnVideos } from '../video-player/open-video';
+import { fixedVideos } from '../video-player/own-videos';
 import { openSendsForInstagram } from '../video-post/open-post-video';
 import { useRefusalWords } from './use-refusal-words';
+import { useRunParts } from './use-run-parts';
 import { useSendsToPost } from './use-sends-to-post';
 
 type Options = {
@@ -43,13 +47,20 @@ type Options = {
   context: Pick<CheckContext, 'since'>;
   session?: ReviewSession;
   isShown: boolean;
+  /** No other screen lies over this one. */
+  isInFront: boolean;
   /** Something filed is taken back here, all of it or its cut. */
   onTakeBack: () => void;
 };
 
 const NO_IDS: readonly string[] = [];
 const NO_CLIPS: readonly Attempt[] = [];
-const NO_FILED: readonly FiledItem[] = [];
+type Read = {
+  filed: readonly FiledItem[];
+  /** All that the import brought in and what was cut out of that, from its journal. Empty while its run is known, which has them. */
+  imported: readonly string[];
+};
+const NOTHING_READ: Read = { filed: [], imported: NO_IDS };
 /** On the video of an attempt a missing filming time is a flag. */
 const undatedIn = (clips: readonly Attempt[]) => new Set(clips.filter(({ undated }) => undated).map(({ id }) => id));
 
@@ -78,6 +89,7 @@ export function useDone({
   context,
   session,
   isShown,
+  isInFront,
   onTakeBack,
 }: Options) {
   const { t } = useTranslation('video');
@@ -86,17 +98,22 @@ export function useDone({
   const askUndoAll = useAskUndoAll();
   const refusalWords = useRefusalWords();
   const revision = useArchiveRevision();
-  const [read, setRead] = useState<readonly FiledItem[] | null>(null);
-  const filed = read ?? NO_FILED;
+  const [read, setRead] = useState<Read | null>(null);
+  const { filed, imported } = read ?? NOTHING_READ;
   const [isUndoing, setUndoing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const isBusy = useRef(false);
+  const isRunKnown = run !== null;
   const load = useCallback(async () => {
-    const found = isAboutRun ? await readFiled().catch(() => []) : [];
+    const [filedNow, importedNow] = isAboutRun
+      ? await Promise.all([
+          readFiled().catch(() => []),
+          isRunKnown ? NO_IDS : lastImportIds(archive).catch(() => NO_IDS),
+        ])
+      : [[], NO_IDS];
     if (archive.current()) {
-      setRead(found);
+      setRead({ filed: filedNow, imported: importedNow });
     }
-  }, [archive, isAboutRun]);
+  }, [archive, isAboutRun, isRunKnown]);
   useEffect(() => {
     if (isShown) {
       void load();
@@ -104,11 +121,12 @@ export function useDone({
     // A doubt that comes later changes what was filed, and nothing else.
   }, [isShown, load, revision, run?.filing.needsLook]);
 
-  // Without its run, what it filed is written down all the same.
-  const ofImport = run ? idsToSort(run) : filed.map(({ id }) => id);
-  const { ids, clips, covers, post } = useSendsToPost({
+  // Without its run, the journal still has what it brought in.
+  const parts = useRunParts(archive, run?.id ?? null);
+  const ofImport = run ? parts && [...idsToSort(run), ...parts] : read && imported;
+  const { count, clips, covers, isOnePerClimb, isAllPrivate, post } = useSendsToPost({
     archive,
-    videoIds: [...ofImport, ...settled],
+    videoIds: ofImport && [...ofImport, ...settled],
     waiting,
     isShown,
   });
@@ -123,10 +141,10 @@ export function useDone({
     [archive, clips],
   );
   const book = useMemo(() => ({ sends: run?.match?.sends ?? [], since: context.since }), [run, context.since]);
-  // Without its run nobody knows which sends the logbook had, so none of those it filed is offered for the logbook.
+  // Without its run nobody knows which sends the logbook had, so none of those it brought in is offered for the logbook.
   const undated = useMemo(
-    () => new Set([...undatedIn(clips), ...(run ? NO_IDS : filed.map(({ id }) => id))]),
-    [clips, run, filed],
+    () => new Set([...undatedIn(clips), ...(isRunKnown ? NO_IDS : imported)]),
+    [clips, isRunKnown, imported],
   );
   const { piles, waiting: beingLogged, log, sheet } = useLogSaved({ archive, clips, undated, book, session });
   const unlogged = piles.filter(({ unloggedAt, key }) => unloggedAt !== null && !beingLogged.has(key));
@@ -138,16 +156,14 @@ export function useDone({
     isBusy.current = true;
     onTakeBack();
     setUndoing(true);
-    setNotice(null);
-    const { count, refused } = await work().catch((): Undone => ({ count: 0, refused: ['failed'] }));
-    trackVideoImport(videoImportUndone({ scope, undone: count, refused }));
+    const { count: undone, refused } = await work().catch((): Undone => ({ count: 0, refused: ['failed'] }));
+    trackVideoImport(videoImportUndone({ scope, undone, refused }));
     await load();
     isBusy.current = false;
     setUndoing(false);
-    if (count) {
-      const words = scope === 'trim' ? t('wizard.done.untrimmed') : t('wizard.done.undone', { count });
-      setNotice(words);
-      announceQueued(words);
+    if (undone) {
+      // The page shows it. Only a screen reader has to be told.
+      announceQueued(scope === 'trim' ? t('wizard.done.untrimmed') : t('wizard.done.undone', { count: undone }));
     }
     if (refused.length) {
       await choose<'ok'>({
@@ -160,21 +176,34 @@ export function useDone({
   };
 
   const { retry } = useTaskActions(run ? runTaskId(run) : '');
-  const filedText = JSON.stringify(filed.map(({ id }) => id));
-  const filedIds = useMemo(() => JSON.parse(filedText) as string[], [filedText]);
-  const filedClips = useSavedClips(archive, isShown ? filedIds : NO_IDS) ?? NO_CLIPS;
-  const pictures = useMemo(() => new Map(filedClips.map((clip) => [clip.id, clip])), [filedClips]);
+  const tiles = useMemo(() => doneTiles(clips, filed), [clips, filed]);
+  /** That one, and then the others. The page stays under the player. */
+  const open = (id: string) => {
+    const videos = tiles.map(({ clip }) => clip);
+    const tapped = videos.find((clip) => clip.id === id);
+    // A second quick tap comes while the player is on its way.
+    if (tapped && isInFront && archive.current()) {
+      const pages = playedFrom(tapped, videos).map((attempt) => ({
+        kind: 'attempt' as const,
+        attempt,
+        seeAttempts: () => openAttempts(readProject(attempt), archive.owner),
+      }));
+      openOwnVideos({ own: fixedVideos(archive.owner, pages) });
+    }
+  };
 
   return {
     /** Only until what the import filed is read. */
     isReading: isAboutRun && run === null && read === null,
-    saved: ids.length,
-    filed,
-    /** The videos of `filed`, for their picture and time. */
-    pictures,
-    covers,
+    /** How many. Null until that is known. */
+    saved: count,
+    isAllPrivate,
+    /** Each of those videos. */
+    tiles,
+    open: useStable(open),
     /** One video per climb. */
     toPost: covers.length,
+    isOnePerClimb,
     toLog: unlogged.length,
     toShare: reels.length,
     share: () => openSendsForInstagram(archive, reels),
@@ -184,9 +213,7 @@ export function useDone({
     missed: run ? countOf(run.videos, 'failed', 'lost') : 0,
     /** Null when picking them again is all that helps. */
     retry: retry ?? null,
-    takingSpace: run ? copiesMade(run.copies) : 0,
     isUndoing,
-    notice,
     undo: useStable((id: string) => void undo('one', () => undoOne(id))),
     /** All of the video again. It stays filed. */
     undoTrim: useStable((id: string) => void undo('trim', () => undoTrimOf(id))),

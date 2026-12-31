@@ -11,7 +11,6 @@ import { isGoneCard } from '../../lib/attempts/import-wizard/check-pass';
 import { leftoverTurns } from '../../lib/attempts/import-wizard/leftover-turns';
 import { isGoing, wizardStep } from '../../lib/attempts/import-wizard/wizard-step';
 import { isAtWork } from '../../lib/long-tasks/adapters/import-run-phases';
-import type { AttemptProject } from '../../lib/attempts/types';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -23,7 +22,6 @@ import { useImportRun } from '../attempts/use-import-run';
 import { useSpokenPlace } from '../attempts/use-spoken-place';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import { AttemptGrade } from '../your-videos/AttemptGrade';
 import { CheckDetour } from './CheckDetours';
 import { CheckStep } from './CheckStep';
 import { DoneView } from './DoneView';
@@ -45,7 +43,6 @@ export type ImportWizardProps = ReviewIntent & {
   onClose: () => void;
 };
 
-const gradeOf = (project: AttemptProject) => <AttemptGrade project={project} />;
 const comesIn = FadeIn.duration(200);
 
 /** Pick, Working, Check, Done. The import itself is `importPipeline`, which goes on without this screen. */
@@ -92,6 +89,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     context: check.context,
     session,
     isShown: step === 'done',
+    isInFront: focused,
     onTakeBack: check.forgetLast,
   });
   useEffect(() => setAsking(step === 'check'), [step]);
@@ -114,7 +112,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     pick: null,
     working: t('attempts.import'),
     check: question ? `${t('check.position', check.position)}, ${question}` : null,
-    done: done.isReading ? null : savedWords,
+    done: done.isReading || done.saved === null ? null : savedWords,
   };
   useSpokenPlace(check.detour ? null : spoken[step], focused);
 
@@ -154,18 +152,17 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
         <DoneView
           archive={archive}
           saved={done.saved}
-          filed={done.filed}
-          pictures={done.pictures}
-          covers={done.covers}
+          isAllPrivate={done.isAllPrivate}
+          tiles={done.tiles}
           toPost={done.toPost}
+          isOnePerClimb={done.isOnePerClimb}
           toLog={done.toLog}
           toShare={done.toShare}
           leftToCheck={check.leftToCheck}
           readyCount={check.readyCount}
-          takingSpace={done.takingSpace}
           missed={done.missed}
           onRetry={done.retry}
-          notice={check.error ?? done.notice ?? (isSavingPower ? t('wizard.done.lowPower') : null)}
+          notice={check.error ?? (isSavingPower ? t('wizard.done.lowPower') : null)}
           last={
             last && {
               ...last,
@@ -177,7 +174,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
             }
           }
           isUndoing={done.isUndoing}
-          renderGrade={gradeOf}
+          onOpen={done.open}
           onUndo={done.undo}
           onUndoTrim={done.undoTrim}
           onUndoAll={() => void done.undoAll()}

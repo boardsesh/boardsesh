@@ -23,8 +23,8 @@ export type HomeImportState =
       title: string;
       /** Null while the videos are read. The card has the room for what comes. */
       toPost: number | null;
-      /** How many videos there are pictures of, for the room that they take. */
-      saved: number;
+      /** For so many videos the card has the room of a picture. */
+      places: number;
     }
   /** Failed or stopped. */
   | { kind: 'ended'; title: string; status: string; canRetry: boolean };

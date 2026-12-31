@@ -59,6 +59,9 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   // "Split it?" is two answers, video after video, so they stay under the thumb
   // (owner decision). Close and Skip are in the top bar.
   'src/components/import-wizard/CheckView.tsx',
+  // The end of an import: Post is the one next step, under the thumb while they
+  // look through the grid (owner decision). Done is in the top bar.
+  'src/components/import-wizard/DoneView.tsx',
   // Lining up two videos: a climber lines up one move after the other with a
   // thumb on the filmstrips right above, so the button stays there too. Close
   // and Done stay in the top bar (owner-approved redesign).

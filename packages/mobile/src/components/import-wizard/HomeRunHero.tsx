@@ -22,6 +22,7 @@ import { useHeroStills } from '../home/jump-back-in/use-hero-stills';
 import { useTaskWords } from '../task-progress/task-words';
 import { openVideoIds, otherVideoIds, runHeroPlan } from './run-hero-state';
 import { useCheckContext } from './use-check-context';
+import { useRunParts } from './use-run-parts';
 import { useSendsToPost } from './use-sends-to-post';
 
 type Props = { archive: Archive; run: ImportRun };
@@ -109,10 +110,11 @@ function AwaitingHero({ run, ...card }: AwaitingProps) {
   const { archive, waiting, state } = card;
   const pass = useImportPass() ?? newPass;
   const { context, isReading } = useCheckContext(archive, run, waiting);
-  const canCheck = useMemo(
-    () => !isReading && cardsFor(buildQueue(waiting, context, pass), waiting, new Set(idsToSort(run))).length > 0,
-    [isReading, waiting, context, pass, run],
-  );
+  const parts = useRunParts(archive, run.id);
+  const canCheck = useMemo(() => {
+    const scope = parts && new Set([...idsToSort(run), ...parts]);
+    return !isReading && scope !== null && cardsFor(buildQueue(waiting, context, pass), waiting, scope).length > 0;
+  }, [isReading, waiting, context, pass, run, parts]);
   return <OpenHero {...card} state={{ ...state, canCheck }} onOpen={canCheck ? openCheck : card.onOpen} />;
 }
 
@@ -123,9 +125,10 @@ type DoneProps = Props & { waiting: readonly ReviewClip[]; onHide: () => void };
 /** In the words of the import's last page. Its task has none to go by: closing the list of tasks clears that. */
 function DoneHero({ archive, run, waiting, onHide }: DoneProps) {
   const { t } = useTranslation('video');
-  const { ids, clips, covers, isKnown, post } = useSendsToPost({
+  const parts = useRunParts(archive, run.id);
+  const { ids, count, clips, covers, isKnown, post } = useSendsToPost({
     archive,
-    videoIds: idsToSort(run),
+    videoIds: parts && [...idsToSort(run), ...parts],
     waiting,
     isShown: true,
   });
@@ -135,14 +138,17 @@ function DoneHero({ archive, run, waiting, onHide }: DoneProps) {
   const stills = useHeroStills(archive, pictured, pictureIds);
   const repeats = countOf(run.videos, 'repeat');
   const title = () => {
-    if (ids.length > 0) {
-      return t('wizard.done.saved', { count: ids.length });
+    if (count === null) {
+      return t('attempts.import');
+    }
+    if (count > 0) {
+      return t('wizard.done.saved', { count });
     }
     return repeats > 0 ? t('bulk.arriving.repeats', { count: repeats }) : t('wizard.done.none');
   };
   return (
     <HomeImportHeroView
-      state={{ kind: 'done', title: title(), toPost: isKnown ? covers.length : null, saved: ids.length }}
+      state={{ kind: 'done', title: title(), toPost: isKnown ? covers.length : null, places: count ?? ids.length }}
       stills={stills}
       onOpen={openDone}
       onPost={() => {

@@ -118,17 +118,17 @@ const stories: StoryModule = {
       progress: null,
     }),
     question: story('A question to answer', { kind: 'question', title: 'Use mobile data for 2 videos?' }),
-    done: story('Done, with sends to post', { kind: 'done', title: '23 videos saved', toPost: 6, saved: 23 }),
+    done: story('Done, with sends to post', { kind: 'done', title: '23 videos saved', toPost: 6, places: 23 }),
     'done-reading': story(
       'Done, while the sends are counted',
-      { kind: 'done', title: '23 videos saved', toPost: null, saved: 23 },
+      { kind: 'done', title: '23 videos saved', toPost: null, places: 23 },
       false,
     ),
     'nothing-to-post': story('Done, with nothing to post', {
       kind: 'done',
       title: '23 videos saved',
       toPost: 0,
-      saved: 23,
+      places: 23,
     }),
     failed: story(
       'No video came in',

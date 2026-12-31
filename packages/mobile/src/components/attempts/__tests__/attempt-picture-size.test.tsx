@@ -9,7 +9,7 @@ vi.mock('../../../lib/climb-videos/video-still', () => ({
   openForStill: (_uri: string, use: (player: object) => Promise<unknown>) => use({ generateThumbnailsAsync: take }),
 }));
 
-import { useAttemptPicture } from '../use-attempt-picture';
+import { TILE_SIDE, useAttemptPicture } from '../use-attempt-picture';
 
 const archive = { current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
 const video = { id: 'long', coverMs: 45_000, durationMs: 90_000, local: true };
@@ -47,4 +47,23 @@ it('keeps one large picture at most, and it takes no place from those in the lis
   expect(take).toHaveBeenCalledTimes(52);
   await look('clip0', 1080);
   expect(take).toHaveBeenCalledTimes(53);
+});
+
+it('keeps those of a grid for what is on screen, however long the import is', async () => {
+  take.mockClear();
+  const other = { current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
+  const look = async (index: number) => {
+    const tile = { ...video, id: `clip${index}` };
+    const { result, unmount } = renderHook(() => useAttemptPicture(other, tile, true, TILE_SIDE));
+    await waitFor(() => expect(result.current.source).toEqual({ side: TILE_SIDE }));
+    unmount();
+  };
+  for (let index = 0; index < 60; index += 1) {
+    await look(index);
+  }
+  expect(take).toHaveBeenCalledTimes(60);
+  await look(59 - 23);
+  expect(take).toHaveBeenCalledTimes(60);
+  await look(59 - 24);
+  expect(take).toHaveBeenCalledTimes(61);
 });

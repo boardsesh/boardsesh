@@ -49,7 +49,6 @@ vi.mock('../../SheetTopBar', () => ({ SheetTopBar: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
 vi.mock('../../attempts/open-review', () => ({ holdWizard: () => () => {} }));
 vi.mock('../../attempts/use-spoken-place', () => ({ useSpokenPlace: vi.fn() }));
-vi.mock('../../your-videos/AttemptGrade', () => ({ AttemptGrade: () => null }));
 vi.mock('../CheckDetours', () => ({ CheckDetour: () => <p>detour</p> }));
 vi.mock('../CheckStep', () => ({ CheckStep: () => <p>check</p> }));
 vi.mock('../PickIntro', () => ({ PickIntro: () => <p>intro</p> }));

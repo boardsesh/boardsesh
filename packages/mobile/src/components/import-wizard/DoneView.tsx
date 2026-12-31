@@ -1,58 +1,57 @@
 import { FlashList } from '@shopify/flash-list';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { filedRows, type DoneRow } from '../../lib/attempts/import-wizard/done-rows';
-import type { FiledItem } from '../../lib/attempts/import-wizard/filed-videos';
-import type { Attempt } from '../../lib/attempts/types';
+import { tileColumns, type DoneTile as Tile } from '../../lib/attempts/import-wizard/done-rows';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
+import { BottomActionBar } from '../BottomActionBar';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { InsetGroupedList } from '../InsetGroupedList';
-import { NavigationChevron } from '../NavigationChevron';
-import { PressableSurface } from '../PressableSurface';
 import { SheetTopBar } from '../SheetTopBar';
-import { AttemptStill } from '../attempts/AttemptStill';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import { TextAction } from '../TextAction';
-import { FiledClimbRow, FiledVideoRow, type RenderGrade } from './FiledRow';
+import { DoneMenu } from './DoneMenu';
+import { DoneTile, TILE_GAP, type DoneTileProps } from './DoneTile';
 import { InlineUndo } from './InlineUndo';
 import type { LastAnswerLine } from './use-last-answer';
 
-/** So many stills say "these sends" without a row of tiny ones. */
-const MOST_COVERS = 5;
-const keyOf = ({ type, key }: DoneRow) => `${type}:${key}`;
-const typeOf = ({ type }: DoneRow) => type;
+const GUTTER = spacing[4];
+const keyOf = ({ clip }: Tile) => clip.id;
 
 type Props = {
   archive: Archive;
-  saved: number;
-  filed: readonly FiledItem[];
-  pictures: ReadonlyMap<string, Attempt>;
-  covers: readonly Attempt[];
+  /** Null until that is known. */
+  saved: number | null;
+  /** None of them is posted or on its way. */
+  isAllPrivate: boolean;
+  /** All that is saved, in the order it was filmed. */
+  tiles: readonly Tile[];
   toPost: number;
+  /** Some climb has more sends than the one that is posted of it. */
+  isOnePerClimb: boolean;
   toLog: number;
   /** Sends to look through for Instagram. */
   toShare: number;
   leftToCheck: number;
   /** Of earlier imports, and settled by the logbook. */
   readyCount: number;
-  takingSpace: number;
   /** Were picked and never came in. */
   missed: number;
   /** Null when only picking them again helps. */
   onRetry: (() => void) | null;
-  /** What came of the last tap. A toast would be behind this cover. */
+  /** What went wrong, or what the check waits for. A toast would be behind this cover. */
   notice: string | null;
   /** The answer that led here. */
   last: LastAnswerLine | null;
   isUndoing: boolean;
-  renderGrade: RenderGrade;
-  /** Each stable. */
+  /** Stories have no catalogue for the grades. */
+  VideoTile?: ComponentType<DoneTileProps>;
+  /** The first three stable. */
+  onOpen: (id: string) => void;
   onUndo: (id: string) => void;
   onUndoTrim: (id: string) => void;
   onUndoAll: () => void;
@@ -65,6 +64,7 @@ type Props = {
   onClose: () => void;
 };
 
+type RowProps = { icon: IconName; title: string; note?: string; onPress?: () => void; testID: string };
 function NextRow({ icon, title, note, onPress, testID }: RowProps) {
   return (
     <ArtRow
@@ -73,75 +73,120 @@ function NextRow({ icon, title, note, onPress, testID }: RowProps) {
       title={title}
       titleVariant="body"
       subtitle={note}
-      accessory="chevron"
+      accessory={onPress ? 'chevron' : undefined}
       onPress={onPress}
       testID={testID}
     />
   );
 }
-type RowProps = { icon: IconName; title: string; note?: string; onPress: () => void; testID: string };
 
-function PostCard({ archive, covers, toPost, onPost }: Pick<Props, 'archive' | 'covers' | 'toPost' | 'onPost'>) {
+/** What is left to do with the import, over the grid so a long one doesn't hide it. Nothing here happens by itself. */
+function NextRows(props: Props) {
+  const { toLog, leftToCheck, readyCount, missed, onLog, onCheck, onSaveReady, onRetry } = props;
   const { t } = useTranslation('video');
-  const title = t('wizard.done.post', { count: toPost });
-  const note = t('wizard.done.postNote');
+  if (!toLog && !leftToCheck && !readyCount && !(missed && onRetry)) {
+    return null;
+  }
   return (
-    <PressableSurface
-      onPress={onPost}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${note}`}
-      style={styles.post}
-      testID="done-post"
-    >
-      <View style={styles.covers}>
-        {covers.slice(0, MOST_COVERS).map((clip) => (
-          <AttemptStill key={clip.id} archive={archive} attempt={clip} style={styles.cover} />
-        ))}
-      </View>
-      <View style={styles.postWords}>
-        <View style={styles.words}>
-          <Text variant="title3" emphasized color={colors.label}>
-            {title}
-          </Text>
-          <Text variant="subheadline" color={colors.secondaryLabel}>
-            {note}
-          </Text>
-        </View>
-        <NavigationChevron weight="semibold" color={colors.secondaryLabel} />
-      </View>
-    </PressableSurface>
+    <InsetGroupedList testID="done-next">
+      {leftToCheck ? (
+        <NextRow
+          icon="queue"
+          title={t('wizard.done.more', { count: leftToCheck })}
+          onPress={onCheck}
+          testID="done-check"
+        />
+      ) : null}
+      {toLog ? (
+        <NextRow icon="tick" title={t('wizard.done.log', { count: toLog })} onPress={onLog} testID="done-log" />
+      ) : null}
+      {missed && onRetry ? (
+        <NextRow
+          icon="refresh"
+          title={t('bulk.arriving.missed', { count: missed })}
+          note={t('wizard.pick.again')}
+          onPress={onRetry}
+          testID="done-retry"
+        />
+      ) : null}
+      {readyCount ? (
+        <NextRow
+          icon="tick"
+          title={t('wizard.done.saveReady', { count: readyCount })}
+          onPress={onSaveReady}
+          testID="done-save-ready"
+        />
+      ) : null}
+    </InsetGroupedList>
   );
 }
 
-/** What came of an import, and what there is to do with it next. Nothing here happens by itself. */
+function SmallLine({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <View style={styles.line}>
+      <Icon name={icon} size={13} color={colors.secondaryLabel} />
+      <Text variant="footnote" color={colors.secondaryLabel} style={styles.words}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/** What came of an import: every video that was saved, and what there is to do with them next. */
 export function DoneView(props: Props) {
-  const { archive, saved, filed, pictures, toPost, toLog, toShare, leftToCheck, readyCount, missed } = props;
-  const { takingSpace, notice, last, isUndoing, renderGrade, onUndo, onUndoTrim, onUndoAll } = props;
-  const { onLog, onShare, onCheck, onSaveReady, onSeeAll, onRetry, onClose } = props;
+  const {
+    archive,
+    saved,
+    isAllPrivate,
+    tiles,
+    toPost,
+    isOnePerClimb,
+    toShare,
+    missed,
+    onRetry,
+    notice,
+    last,
+    isUndoing,
+    VideoTile = DoneTile,
+  } = props;
+  const { onOpen, onUndo, onUndoTrim, onUndoAll, onPost, onShare, onSeeAll, onClose } = props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
-  const rows = useMemo(() => filedRows(filed), [filed]);
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
+  const columns = tileColumns(width - GUTTER * 2, TILE_GAP, fontScale);
   const renderItem = useCallback(
-    ({ item }: { item: DoneRow }) =>
-      item.type === 'climb' ? (
-        <FiledClimbRow row={item} renderGrade={renderGrade} />
-      ) : (
-        <FiledVideoRow
+    ({ item }: { item: Tile }) => (
+      <View style={styles.cell}>
+        <VideoTile
           archive={archive}
-          row={item}
-          clip={pictures.get(item.key)}
+          clip={item.clip}
+          filed={item.filed}
+          onOpen={onOpen}
           onUndo={onUndo}
           onUndoTrim={onUndoTrim}
         />
-      ),
-    [archive, pictures, renderGrade, onUndo, onUndoTrim],
+      </View>
+    ),
+    [VideoTile, archive, onOpen, onUndo, onUndoTrim],
   );
+  const hasFiled = tiles.some(({ filed }) => filed !== null);
+  const postActions = useMemo(
+    () => [{ title: t('wizard.done.post', { count: toPost }), onPress: onPost, testID: 'done-post' }],
+    [t, toPost, onPost],
+  );
+  const title = () => {
+    if (saved === null) {
+      return t('attempts.import');
+    }
+    return saved ? t('wizard.done.saved', { count: saved }) : t('wizard.done.none');
+  };
   return (
     <>
       <SheetTopBar
-        title={t('attempts.import')}
+        title={title()}
         trailing={{
           label: common('actions.done'),
           kind: 'confirm',
@@ -149,139 +194,84 @@ export function DoneView(props: Props) {
           onPress: onClose,
           testID: 'import-done',
         }}
-      />
-      <FlashList
-        data={rows}
-        renderItem={renderItem}
-        keyExtractor={keyOf}
-        getItemType={typeOf}
-        extraData={pictures}
-        contentContainerStyle={{ paddingBottom: bottom + spacing[6] }}
-        testID="import-done-list"
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.message}>
-              <Text
-                variant="title1"
-                emphasized
-                accessibilityRole="header"
-                color={colors.label}
-                style={styles.centred}
-                testID="done-saved"
-              >
-                {saved ? t('wizard.done.saved', { count: saved }) : t('wizard.done.none')}
-              </Text>
-              {saved ? (
-                <Text variant="subheadline" color={colors.secondaryLabel} style={styles.centred}>
-                  {t('wizard.done.private')}
-                </Text>
-              ) : null}
-            </View>
-            {last ? (
-              <InlineUndo
-                line={last.line}
-                action={t('bulk.undo')}
-                accessibilityLabel={t('check.last.undo')}
-                onPress={last.onUndo}
-                isCentred
-                testID="done-last"
-              />
-            ) : null}
-            {notice ? (
-              <Text variant="subheadline" color={colors.label} style={styles.centred} testID="done-notice">
-                {notice}
-              </Text>
-            ) : null}
-            {toPost ? <PostCard {...props} /> : null}
-            <InsetGroupedList testID="done-next">
-              {toLog ? (
-                <NextRow
-                  icon="tick"
-                  title={t('wizard.done.log', { count: toLog })}
-                  note={t('wizard.done.logNote', { count: toLog })}
-                  onPress={onLog}
-                  testID="done-log"
-                />
-              ) : null}
-              {leftToCheck ? (
-                <NextRow
-                  icon="queue"
-                  title={t('wizard.done.more', { count: leftToCheck })}
-                  onPress={onCheck}
-                  testID="done-check"
-                />
-              ) : null}
-              {missed && onRetry ? (
-                <NextRow
-                  icon="refresh"
-                  title={t('bulk.arriving.missed', { count: missed })}
-                  note={t('wizard.pick.again')}
-                  onPress={onRetry}
-                  testID="done-retry"
-                />
-              ) : null}
-              {readyCount ? (
-                <NextRow
-                  icon="tick"
-                  title={t('wizard.done.saveReady', { count: readyCount })}
-                  onPress={onSaveReady}
-                  testID="done-save-ready"
-                />
-              ) : null}
-              {toShare ? (
-                <NextRow
-                  icon="instagram"
-                  title={t('wizard.done.instagram', { count: toShare })}
-                  onPress={onShare}
-                  testID="done-instagram"
-                />
-              ) : null}
-              <NextRow icon="video" title={t('wizard.done.see')} onPress={onSeeAll} testID="done-see" />
-            </InsetGroupedList>
-            {missed && !onRetry ? (
-              <Text variant="subheadline" color={colors.label} style={styles.centred} testID="done-missed">
-                {t('bulk.arriving.lost', { count: missed })}
-              </Text>
-            ) : null}
-            {takingSpace ? (
-              <Text variant="footnote" color={colors.secondaryLabel} style={styles.centred}>
-                {t('wizard.done.space', { count: takingSpace })}
-              </Text>
-            ) : null}
-            {filed.length ? (
-              <View style={styles.filed}>
-                <Text variant="title3" emphasized accessibilityRole="header" color={colors.label} style={styles.words}>
-                  {t('wizard.done.filed', { count: filed.length })}
-                </Text>
-                {isUndoing ? null : (
-                  <TextAction label={t('wizard.done.undoAll')} onPress={onUndoAll} testID="undo-all" />
-                )}
-              </View>
-            ) : null}
-          </View>
+        trailingAccessory={
+          <DoneMenu
+            toShare={toShare}
+            onShare={onShare}
+            onSeeAll={onSeeAll}
+            onUndoAll={hasFiled && !isUndoing ? onUndoAll : null}
+          />
         }
       />
+      <View style={styles.fill} onLayout={measure}>
+        {width > 0 ? (
+          <FlashList
+            // Another number of columns is another list.
+            key={columns}
+            data={tiles}
+            numColumns={columns}
+            renderItem={renderItem}
+            keyExtractor={keyOf}
+            contentContainerStyle={{
+              paddingHorizontal: GUTTER - TILE_GAP / 2,
+              paddingTop: spacing[2],
+              paddingBottom: toPost ? spacing[4] : bottom + spacing[6],
+            }}
+            testID="import-done-list"
+            ListHeaderComponent={
+              <View style={styles.header}>
+                {saved && isAllPrivate ? <SmallLine icon="lock">{t('wizard.done.private')}</SmallLine> : null}
+                {notice ? <SmallLine icon="warning">{notice}</SmallLine> : null}
+                {last ? (
+                  <InlineUndo
+                    line={last.line}
+                    action={t('bulk.undo')}
+                    accessibilityLabel={t('check.last.undo')}
+                    onPress={last.onUndo}
+                    isCentred
+                    testID="done-last"
+                  />
+                ) : null}
+                <NextRows {...props} />
+              </View>
+            }
+            ListFooterComponent={
+              missed && !onRetry ? (
+                <View style={styles.footer}>
+                  <InsetGroupedList>
+                    <NextRow icon="warning" title={t('bulk.arriving.lost', { count: missed })} testID="done-missed" />
+                  </InsetGroupedList>
+                </View>
+              ) : null
+            }
+          />
+        ) : null}
+      </View>
+      {toPost ? (
+        <BottomActionBar
+          placement="screen"
+          actions={postActions}
+          note={
+            isOnePerClimb ? (
+              <Text variant="footnote" color={colors.secondaryLabel} style={styles.note}>
+                {t('wizard.done.postNote')}
+              </Text>
+            ) : null
+          }
+          testID="done-bar"
+        />
+      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing[5], paddingHorizontal: spacing[4], paddingTop: spacing[4] },
-  message: { alignItems: 'center', gap: spacing[1] },
-  centred: { textAlign: 'center' },
-  post: {
-    gap: spacing[3],
-    padding: spacing[4],
-    backgroundColor: colors.card,
-    borderColor: colors.fill,
-    borderWidth: 2,
-    borderRadius: borderRadius.xl,
-    borderCurve: 'continuous',
-  },
-  covers: { flexDirection: 'row', gap: spacing[2] },
-  // One send keeps the shape of a video and doesn't fill the card.
-  cover: { flex: 1, maxWidth: 96, width: undefined, height: undefined, aspectRatio: 3 / 4 },
-  postWords: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  words: { flex: 1 },
-  filed: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingTop: spacing[2] },
+  fill: { flex: 1 },
+  // The list pads by the gutter less half a gap, and each tile adds that half on both of its sides.
+  cell: { flex: 1, paddingBottom: spacing[2] },
+  header: { paddingHorizontal: TILE_GAP / 2, paddingBottom: spacing[3], gap: spacing[2] },
+  footer: { paddingHorizontal: TILE_GAP / 2, paddingTop: spacing[2] },
+  line: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing[1] },
+  words: { flexShrink: 1 },
+  note: { flex: 1, textAlign: 'center', paddingBottom: spacing[2] },
 });
