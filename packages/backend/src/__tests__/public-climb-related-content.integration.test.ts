@@ -88,6 +88,7 @@ async function primed(input = INPUT, snapshot = SNAPSHOT) {
       cache.set(key, payload);
     },
     readBeta: async () => ({ links: [], hasMore: false }),
+    readHostedVideoCount: async () => 0,
     buildSnapshot,
     buildNearby,
   });
@@ -340,6 +341,7 @@ describe('atomic bounded Redis recommendation cache', () => {
       buildSnapshot,
       buildNearby,
       readBeta: async () => ({ links: [], hasMore: false }),
+      readHostedVideoCount: async () => 0,
       readCache: async (key: string) => parsePublicRelatedCachePayload(await redis.get(key)),
       writeCache: async (key: string, snapshot: PublicRelatedSnapshot) => {
         writtenKeys.add(key);
@@ -397,6 +399,7 @@ describe('atomic bounded Redis recommendation cache', () => {
           await redis.set(cacheKey, JSON.stringify(snapshot), 'EX', 604800);
         },
         readBeta: async () => ({ links: [], hasMore: false }),
+        readHostedVideoCount: async () => 0,
       });
       expect((await service.read(INPUT)).similarClimbs).toHaveLength(1);
       expect(buildSnapshot).toHaveBeenCalledOnce();

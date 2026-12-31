@@ -215,3 +215,45 @@ describe('redactShareCapabilities and the Sentry processor', () => {
     expect(scrubbed.message).toBe(`Failed on "${ORIGIN}/b/garage?wall=[redacted]"`);
   });
 });
+
+describe('a signed climb video link', () => {
+  const VIDEO_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+  const SIGNATURE = 'c0ffee'.repeat(10);
+  const signed = (file: string, folder = 'play') =>
+    `https://beta.example.net/${folder}/${VIDEO_ID}/7/1767052800000/${SIGNATURE}/${file}`;
+
+  it('keeps the video id and drops the rest of the path, raw or encoded, for play and review links', () => {
+    expect(carriesShareCapability(signed('poster.jpg'))).toBe(true);
+    expect(redactShareCapabilities(signed('poster.jpg'))).toBe(`https://beta.example.net/play/${VIDEO_ID}/[redacted]`);
+    expect(redactShareCapabilities(signed('video-720.mp4', 'review'))).toBe(
+      `https://beta.example.net/review/${VIDEO_ID}/[redacted]`,
+    );
+    expect(redactShareCapabilities(`?next=${encodeURIComponent(signed('master.m3u8'))}`)).not.toContain(SIGNATURE);
+  });
+
+  it('leaves an old www climb play path and a bare video id alone', () => {
+    expect(carriesShareCapability('/kilter/1/10/1,20/40/play/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6')).toBe(false);
+    expect(carriesShareCapability(`/video?id=${VIDEO_ID}`)).toBe(false);
+  });
+
+  it('scrubs it from a fetch breadcrumb, an error message and a page load’s resource span', () => {
+    const event = {
+      type: 'transaction',
+      message: `MEDIA_ERR_NETWORK loading ${signed('video-1080.mp4')}`,
+      breadcrumbs: [{ category: 'fetch', data: { method: 'GET', url: signed('poster-small.jpg'), status_code: 403 } }],
+      spans: [
+        {
+          op: 'resource.img',
+          description: signed('poster.jpg'),
+          data: { 'url.full': signed('poster.jpg'), 'http.response_content_length': 1200 },
+        },
+      ],
+    };
+    const scrubbed = redactShareCapabilitiesFromEvent(event);
+    expect(JSON.stringify(scrubbed)).not.toContain(SIGNATURE);
+    expect(scrubbed.message).toBe(`MEDIA_ERR_NETWORK loading https://beta.example.net/play/${VIDEO_ID}/[redacted]`);
+    expect(scrubbed.breadcrumbs[0].data.url).toBe(`https://beta.example.net/play/${VIDEO_ID}/[redacted]`);
+    expect(scrubbed.spans[0].description).toBe(`https://beta.example.net/play/${VIDEO_ID}/[redacted]`);
+    expect(scrubbed.spans[0].data['http.response_content_length']).toBe(1200);
+  });
+});

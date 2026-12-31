@@ -12,6 +12,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { afterCommit, transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
+import { refreshClimbPages } from '../../../services/hosted-beta/climb-pages';
 import { ONE_DAY } from '../../../services/hosted-beta/lifecycle';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { lockVideo, waitingReports } from '../../../services/hosted-beta/reports';
@@ -138,6 +139,7 @@ export const climbVideoReportMutations = {
         await sendVideoNotices(tx, video, [
           { recipientId: video.userId, type: 'climb_video_hidden', removedReason: 'CHECKING' },
         ]);
+        afterCommit(tx, () => void refreshClimbPages([video]));
       }
       // Without the reporter. The climber is in it because the reports go with the video.
       logger.info('[HostedBeta] Video reported', { videoId: id, climberId: video.userId, reason, hidVideo });

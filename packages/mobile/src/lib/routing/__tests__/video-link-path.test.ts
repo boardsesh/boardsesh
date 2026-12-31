@@ -1,28 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isVideoId, videoIdFromLinkPath, videoLinkPath } from '../video-link-path';
+import { videoIdFromLinkPath, videoLinkPath } from '../video-link-path';
 import { VIDEO_ID } from './read-only-route-corpus';
-
-describe('isVideoId', () => {
-  it('takes a lower-case UUID', () => {
-    expect(isVideoId(VIDEO_ID)).toBe(true);
-  });
-
-  it.each([
-    ['upper case', VIDEO_ID.toUpperCase()],
-    ['braces', `{${VIDEO_ID}}`],
-    ['no dashes', VIDEO_ID.replaceAll('-', '')],
-    ['a space after it', `${VIDEO_ID} `],
-    ['a newline after it', `${VIDEO_ID}\n`],
-    ['one character short', VIDEO_ID.slice(1)],
-    ['a letter past f', VIDEO_ID.replace('a', 'g')],
-    ['an encoded dash', VIDEO_ID.replace('-', '%2D')],
-    ['nothing', ''],
-    ['null', null],
-    ['undefined', undefined],
-  ])('refuses %s', (_label, value) => {
-    expect(isVideoId(value)).toBe(false);
-  });
-});
 
 describe('videoIdFromLinkPath', () => {
   it('reads the id out of the one form there is', () => {

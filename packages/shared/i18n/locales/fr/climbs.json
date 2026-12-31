@@ -1196,5 +1196,44 @@
       "heading": "Prends l’app",
       "body": "Note tes croix sur ce Spraywall et ouvre tes propres blocs."
     }
+  },
+  "videos": {
+    "heading_one": "{{count}} vidéo publiée sur Boardsesh",
+    "heading_other": "{{count}} vidéos publiées sur Boardsesh",
+    "watch_one": "Regarder la vidéo",
+    "watch_other": "Regarder les vidéos",
+    "hide": "Masquer les vidéos",
+    "shownOfTotal": "Les {{shown}} vidéos les plus récentes sur {{total}}.",
+    "loading": "Chargement des vidéos…",
+    "empty": "Aucune vidéo à regarder ici pour le moment.",
+    "failed": "Les vidéos n’ont pas chargé. Vérifie ta connexion et réessaie.",
+    "retry": "Réessayer",
+    "openInApp": "Ouvrir ce bloc dans l’app",
+    "someClimber": "Quelqu’un sur Boardsesh",
+    "play": "Lire la vidéo",
+    "playBy": "Lire la vidéo de {{name}}",
+    "by": "Vidéo de {{name}}",
+    "bySomeClimber": "Vidéo de quelqu’un sur Boardsesh",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "Chargement de la vidéo…",
+      "failed": "Cette vidéo n’a pas chargé.",
+      "unavailable": "Cette vidéo n’est plus disponible."
+    },
+    "watchPage": {
+      "metaTitle": "Vidéo d’un bloc",
+      "metaDescription": "Regarde une vidéo de bloc publiée sur Boardsesh. Pas besoin de compte.",
+      "heading": "Vidéo d’un bloc",
+      "loading": "Chargement de la vidéo…",
+      "failed": "La vidéo n’a pas chargé. Vérifie ta connexion et réessaie.",
+      "unavailable": "Cette vidéo n’est pas disponible",
+      "unavailableBody": "Elle a peut-être été supprimée ou retirée, ou elle n’est visible que par certaines personnes. Il y a plein d’autres betas sur les boards.",
+      "findBoards": "Trouver ta board",
+      "someClimb": "Un bloc sur Boardsesh",
+      "gradeAtAngle": "{{grade}} à {{angle}}°",
+      "seeClimb": "Voir le bloc",
+      "installHelper": "Publie ta propre beta et fais la croix sur chaque bloc enchaîné dans l’app gratuite."
+    }
   }
 }

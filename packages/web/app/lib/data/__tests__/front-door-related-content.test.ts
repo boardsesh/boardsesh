@@ -36,6 +36,8 @@ const empty: PublicClimbRelatedContentQueryResponse = {
     betaStatus: 'loaded',
     betaLinks: [],
     betaHasMore: false,
+    hostedVideoStatus: 'loaded',
+    hostedVideoCount: 0,
   },
 };
 
@@ -52,6 +54,7 @@ describe('public climb supplementary content', () => {
     expect(await getFrontDoorRelatedContent(input)).toEqual({
       similarClimbs: { status: 'loaded', items: [] },
       betaLinks: { status: 'loaded', items: [], hasMore: false },
+      hostedVideos: { status: 'loaded', count: 0 },
     });
     expect(execute).toHaveBeenCalledOnce();
     expect(execute).toHaveBeenCalledWith(expect.stringContaining('PublicClimbRelatedContent'), { input });
@@ -87,11 +90,27 @@ describe('public climb supplementary content', () => {
     expect(content.similarClimbs).toMatchObject({ nearby: { status: 'unavailable', grade: '7a/V6' } });
   });
 
+  it('carries the hosted video count and its own unavailable state', async () => {
+    execute.mockResolvedValue({
+      publicClimbRelatedContent: { ...empty.publicClimbRelatedContent, hostedVideoCount: 3 },
+    });
+    expect((await getFrontDoorRelatedContent(input)).hostedVideos).toEqual({ status: 'loaded', count: 3 });
+    execute.mockResolvedValue({
+      publicClimbRelatedContent: {
+        ...empty.publicClimbRelatedContent,
+        hostedVideoStatus: 'unavailable',
+        hostedVideoCount: 0,
+      },
+    });
+    expect((await getFrontDoorRelatedContent(input)).hostedVideos).toEqual({ status: 'unavailable' });
+  });
+
   it('degrades both sections on a bounded backend timeout', async () => {
     execute.mockRejectedValue(new DOMException('Timed out', 'TimeoutError'));
     expect(await getFrontDoorRelatedContent(input)).toEqual({
       similarClimbs: { status: 'unavailable' },
       betaLinks: { status: 'unavailable' },
+      hostedVideos: { status: 'unavailable' },
     });
     expect(scope.setFingerprint).toHaveBeenCalledWith(['front-door-unavailable', 'similar-climbs', 'timeout']);
   });

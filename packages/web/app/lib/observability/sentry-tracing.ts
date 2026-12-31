@@ -8,7 +8,7 @@
  */
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@boardsesh/i18n';
-import { carriesShareCapability } from '../share-capability';
+import { carriesShareCapability, redactShareCapabilities } from '../share-capability';
 import { redactPasswordRecoveryUrls, scrubPasswordRecoveryEvent } from '@boardsesh/text-redaction';
 
 /**
@@ -255,7 +255,14 @@ export const SENSITIVE_URL_SPAN_ATTRIBUTE_KEYS = ['http.url', 'url.full'] as con
 /** Minimal shape of a Sentry `SpanJSON` for redaction purposes. */
 export type RedactableSpan = {
   readonly data: { [attributeKey: string]: unknown };
+  /** A `resource.*` span's name is the URL it loaded. */
+  description?: string;
 };
+
+/** A capability in a URL's path (a signed climb video link, an unlisted wall's photo) goes; a clean one is kept. */
+function redactCapabilityPath(text: string): string {
+  return carriesShareCapability(text) ? redactShareCapabilities(text) : text;
+}
 
 /**
  * Drop the query string from a URL that shouldn't have one recorded.
@@ -317,9 +324,17 @@ export function redactSensitiveSpanUrls<TSpan extends RedactableSpan>(span: TSpa
       continue;
     }
 
-    const strippedUrl = stripSensitiveQueryString(rawUrl);
+    const strippedUrl = redactCapabilityPath(stripSensitiveQueryString(rawUrl));
     if (strippedUrl !== rawUrl) {
       recoverySafe.data[attributeKey] = strippedUrl;
+    }
+  }
+  // The query string is dropped above; a span's name can hold a signed link in its path, as a sampled page load's
+  // poster or MP4 does.
+  if (typeof recoverySafe.description === 'string') {
+    const redactedDescription = redactCapabilityPath(recoverySafe.description);
+    if (redactedDescription !== recoverySafe.description) {
+      recoverySafe.description = redactedDescription;
     }
   }
 

@@ -1196,5 +1196,44 @@
       "heading": "下载应用",
       "body": "在此 Spraywall 上记录完攀，也可以设置自己的线路。"
     }
+  },
+  "videos": {
+    "heading_one": "Boardsesh 上有 {{count}} 个视频",
+    "heading_other": "Boardsesh 上有 {{count}} 个视频",
+    "watch_one": "观看视频",
+    "watch_other": "观看视频",
+    "hide": "收起视频",
+    "shownOfTotal": "显示最新的 {{shown}} 个视频，共 {{total}} 个。",
+    "loading": "正在加载视频…",
+    "empty": "这里暂时没有可观看的视频。",
+    "failed": "视频加载失败。请检查网络后重试。",
+    "retry": "重试",
+    "openInApp": "在应用中打开这条线路",
+    "someClimber": "一位 Boardsesh 用户",
+    "play": "播放视频",
+    "playBy": "播放 {{name}} 的视频",
+    "by": "{{name}} 的视频",
+    "bySomeClimber": "一位 Boardsesh 用户的视频",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "正在加载视频…",
+      "failed": "这个视频加载失败。",
+      "unavailable": "这个视频已无法观看。"
+    },
+    "watchPage": {
+      "metaTitle": "攀爬视频",
+      "metaDescription": "观看发布在 Boardsesh 上的攀爬视频，无需账号。",
+      "heading": "攀爬视频",
+      "loading": "正在加载视频…",
+      "failed": "视频加载失败。请检查网络后重试。",
+      "unavailable": "这个视频无法观看",
+      "unavailableBody": "它可能已被删除或下架，或只对部分用户可见。训练板上还有更多 Beta。",
+      "findBoards": "找到你的训练板",
+      "someClimb": "Boardsesh 上的一条线路",
+      "gradeAtAngle": "{{angle}}° 时 {{grade}}",
+      "seeClimb": "查看线路",
+      "installHelper": "在免费应用中发布你自己的 Beta，并记录每次完攀。"
+    }
   }
 }

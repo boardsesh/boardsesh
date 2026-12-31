@@ -9,6 +9,8 @@ export const PUBLIC_CLIMB_RELATED_CONTENT = gql`
       nearbyGrade
       betaStatus
       betaHasMore
+      hostedVideoStatus
+      hostedVideoCount
       similarClimbs {
         uuid
         name

@@ -14,6 +14,7 @@ import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { isAtPlace } from '../../graphql/resolvers/shared/social-places';
 import { lockAccounts } from '../lock-accounts';
+import { refreshClimbPages, type Climb } from './climb-pages';
 import { onLog, onVideo } from './log-thread';
 import { holdLikeCounts } from './thread-likes';
 
@@ -120,9 +121,12 @@ const ownVideo = (id: string, userId: string) => and(eq(videos.id, id), eq(video
  * One try: true when it is done or there is no such video, and false when the video came
  * to another log in between.
  */
-function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; wasTheirs: boolean }> {
+function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; wasTheirs: boolean; climb?: Climb }> {
   return db.transaction(async (tx) => {
-    const [seen] = await tx.select({ tickUuid: videos.tickUuid }).from(videos).where(ownVideo(id, userId));
+    const [seen] = await tx
+      .select({ tickUuid: videos.tickUuid, boardName: videos.boardName, climbUuid: videos.climbUuid })
+      .from(videos)
+      .where(ownVideo(id, userId));
     if (!seen) {
       return { isDone: true, wasTheirs: false };
     }
@@ -161,7 +165,7 @@ function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; was
       await moveNotices(tx, id, log.uuid);
     }
     await tx.update(videos).set({ userId: null }).where(eq(videos.id, id));
-    return { isDone: true, wasTheirs: true };
+    return { isDone: true, wasTheirs: true, climb: seen };
   });
 }
 
@@ -171,8 +175,11 @@ function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; was
  */
 export async function detachOwnVideo(id: string, userId: string): Promise<boolean> {
   for (let tries = 0; tries < MOST_TRIES; tries += 1) {
-    const { isDone, wasTheirs } = await tryToDetach(id, userId);
+    const { isDone, wasTheirs, climb } = await tryToDetach(id, userId);
     if (isDone) {
+      if (climb) {
+        void refreshClimbPages([climb]);
+      }
       return wasTheirs;
     }
   }

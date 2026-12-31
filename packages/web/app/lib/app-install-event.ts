@@ -74,6 +74,8 @@ export type AppInstallSource = 'app-store' | 'google-play' | 'capacitor-retireme
  *  - `recap-share`: a climber's shared monthly recap
  *    (`/profile/{id}/recap/{month}`, epic #8682): the phone's store badge and
  *    the desktop pair. Its links carry the campaign `recap_share`.
+ *  - `video-watch`: the store pair under a shared climb video
+ *    (`/video?id=`), for somebody who opened the link without the app.
  *
  * The placement is also the store link's id (`utm_content` on Google Play, `ct`
  * on the App Store, see `store-links.ts`), so a value here is a string that ends
@@ -124,6 +126,7 @@ export const APP_INSTALL_PLACEMENTS = [
   'compare-woods',
   'compare-spray',
   'recap-share',
+  'video-watch',
 ] as const;
 
 /**

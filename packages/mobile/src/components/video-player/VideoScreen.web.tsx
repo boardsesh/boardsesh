@@ -1,9 +1,10 @@
 // WEB FORK — one climb video from its link, `/video?id={uuid}`.
 //
-// A signed-out visitor never gets the video: the server refuses them. The auth
-// gate lets this one address through (`read-only-routes.ts`), and this screen
-// sends them to login with it as `next`, so they land on the video once they
-// are in. Everything else about the phone's player (the pager, comments, likes,
+// The server would answer a signed-out visitor with what the watching switch
+// lets anybody watch (www's `/video` page plays it that way), but the browser
+// app asks them to sign in first. The auth gate lets this one address through
+// (`read-only-routes.ts`), and this screen sends them to login with it as
+// `next`, so they land on the video once they are in. Everything else about the phone's player (the pager, comments, likes,
 // Compare tries, posting) stays on the phone.
 
 import { Redirect } from 'expo-router';

@@ -467,6 +467,7 @@ jobs:
               - 'packages/shared/spray-wall-geometry/**'
               - 'packages/shared/static-assets/**'
               - 'packages/shared/velvet-tokens/**'
+              - 'packages/shared/video-links/**'
               - 'packages/shared/watch-pairing/**'
               - 'packages/shared/workout-summary/**'
               - 'packages/sync-runtime/**'

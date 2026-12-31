@@ -1196,5 +1196,44 @@
       "heading": "Consigue la app",
       "body": "Registra tus encadenes en este Spraywall y equipa tus propios bloques."
     }
+  },
+  "videos": {
+    "heading_one": "{{count}} vídeo subido a Boardsesh",
+    "heading_other": "{{count}} vídeos subidos a Boardsesh",
+    "watch_one": "Ver el vídeo",
+    "watch_other": "Ver los vídeos",
+    "hide": "Ocultar los vídeos",
+    "shownOfTotal": "Se muestran los {{shown}} más recientes de {{total}}.",
+    "loading": "Cargando los vídeos…",
+    "empty": "Ahora mismo no hay vídeos que ver aquí.",
+    "failed": "Los vídeos no cargaron. Revisa tu conexión y vuelve a intentarlo.",
+    "retry": "Reintentar",
+    "openInApp": "Abre este bloque en la app",
+    "someClimber": "Alguien de Boardsesh",
+    "play": "Reproducir el vídeo",
+    "playBy": "Reproducir el vídeo de {{name}}",
+    "by": "Vídeo de {{name}}",
+    "bySomeClimber": "Vídeo de alguien de Boardsesh",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "Cargando el vídeo…",
+      "failed": "Este vídeo no cargó.",
+      "unavailable": "Este vídeo ya no está disponible."
+    },
+    "watchPage": {
+      "metaTitle": "Vídeo de escalada",
+      "metaDescription": "Mira un vídeo de escalada subido a Boardsesh. No necesitas cuenta.",
+      "heading": "Vídeo de escalada",
+      "loading": "Cargando el vídeo…",
+      "failed": "El vídeo no cargó. Revisa tu conexión y vuelve a intentarlo.",
+      "unavailable": "Este vídeo no está disponible",
+      "unavailableBody": "Puede que se haya borrado o retirado, o que solo lo pueda ver parte de la comunidad. Hay mucha más beta en los plafones.",
+      "findBoards": "Encuentra tu plafón",
+      "someClimb": "Un bloque en Boardsesh",
+      "gradeAtAngle": "{{grade}} a {{angle}}°",
+      "seeClimb": "Ver el bloque",
+      "installHelper": "Sube tu propia beta y registra cada encadene en la app gratuita."
+    }
   }
 }

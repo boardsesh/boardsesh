@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { isVideoId } from '@boardsesh/video-links';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { isVideoId } from '../../lib/routing/video-link-path';
 import { climbVideo, type ClimbVideo } from '../../lib/video-post/climb-video-requests';
 
 /** A video opened from its address alone, with nothing in memory about it. */

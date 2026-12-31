@@ -298,6 +298,36 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 - **Signed out, only the first question counts.** Somebody without an account can watch when the watching
   flag is at 100% without conditions, and never before. Private accounts and private spray walls stay closed to
   them then too, see the table below. Nobody posts without an account.
+- **www says how many.** `publicClimbRelatedContent` gives `hostedVideoCount`: the videos on the climb, at every
+  angle, that somebody who is signed out may watch (`climbVideoWatchableCondition(null)`, so private accounts, logs
+  for followers, hidden climbs and taken-down videos are not counted). It is 0 until the watching flag is on for
+  everyone, as it is for them, and 0 on a spray wall, which www never shows. Only the number, never a link: the
+  climb page's "Watch the videos" fetches the list (the newest 50) and the links in the browser after a press
+  ([public-page-design.md](../web/public-page-design.md#what-the-app-module-sells)), and `/video?id=` plays one
+  video the same way.
+- **A climb page with no videos is kept for 30 days.** Cloudflare keeps a climb page that has no beta links and a count
+  of 0 for 30 days ([cloudflare.md](cloudflare.md#public-catalogue-climb-html)). A page with videos is never kept. So the
+  backend asks www to refresh the page of the video's climb (`notifyClimbRevalidated` in
+  `services/hosted-beta/climb-pages.ts`) when a video goes live, is deleted, is hidden by a report, is taken down or put
+  back in the queue, goes onto another log, or gets another audience (`setContentAudience` on the video or its log,
+  `updateTick`). That runs after the write is committed, in the background: it never fails or slows the write. It is
+  skipped only while watching is off for everyone, because the count is 0 then. While PostHog doesn't answer it runs
+  anyway: skipping it could leave a first video hidden behind a cached 0 for 30 days. The count is read on the primary,
+  so a replica that is behind can't hand www the old number right after the commit.
+  Only a count that goes up from 0 needs the refresh. Deleting, hiding and taking down refresh too: that does no harm,
+  and the page shows the lower number at once.
+  An audience is changed inside the writer's transaction, often a plain `db.transaction` that can't be followed to its
+  end. The backend first looks for videos on that transaction, so a log without a video costs one indexed read and
+  nothing else. With a video, one read on another connection waits for the owner's row, which the writer holds until
+  it commits, for at most 5 seconds (`lock_timeout`). After that it gives up without a refresh and logs
+  `[HostedBeta] Climb pages not refreshed`. One such wait per transaction, and one refresh per climb, also when both
+  logs of one send change.
+  Not refreshed, so such a page can show 0 for up to 30 days: a climber whose whole account stops being private (that
+  would be every climb they have a video on), and a video that waited for its log and counts once the log is saved.
+- **While PostHog doesn't answer, www gets no count.** When the watching flag can't be read (no answer, or an
+  unusable `POSTHOG_HOST`), `hostedVideoStatus` is `unavailable`, not a count of 0, and www doesn't keep the page.
+  Otherwise every climb page rendered during the outage would keep 0 for 30 days, and nothing would refresh them when
+  PostHog is back. The minute that the last answer is carried over still counts as an answer.
 - An answer is kept for up to a minute, per question and per backend process. So **a flag that is turned off is
   off everywhere within a minute**.
 - When PostHog doesn't answer, "on for everyone" holds for one more minute and is off after that. Testers are
@@ -1239,11 +1269,13 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   ([expo-web-deployment.md](./expo-web-deployment.md#signed-out-read-only-routes-the-next-return)); the
   browser plays the MP4 in a plain `<video>`, asks for a new link a minute before the old one ends and once more
   when the one it has fails. When another account signs in, the video and its links go and the server is asked
-  again for that account.
+  again for that account. When to ask for a new link, and what a video id looks like, are `@boardsesh/video-links`,
+  which www's player reads too.
 - **What a video link can't do yet.** Someone signed out who opens a video link in the phone app goes to sign-in
   and does not come back to the video: the phone keeps only board and climb links through sign-in
-  (`board-deep-link.ts`). On Android the app doesn't claim `/video`, so the link opens in the browser and goes on to
-  the browser app, until a native release adds that app-link claim (`plugins/android-app-links.js`). On iOS the app
+  (`board-deep-link.ts`). On Android the app doesn't claim `/video`, so the link opens in the browser and plays on
+  www (`/video?id=`, no account needed), until a native release adds that app-link claim
+  (`plugins/android-app-links.js`). On iOS the app
   claims every www path and opens it itself.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
   a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
@@ -1591,9 +1623,19 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
    video and **play it first**: that is the only check that Railway and the Worker have the same playback key. When a
    video that is live has no cover and doesn't play, the two differ. Then have them report, ask for another look and
    delete. Answer the reports in the queue.
-5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Comments
+5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well, and www
+   starts to say how many videos a climb has. Comments
    open with it, so the app in the stores has to show, report and remove them first. Do this
    before posting, so that whoever posts can also see it.
+   **Then purge the climb pages.** The count goes from 0 to the real number on every climb with a public video at
+   once, and Cloudflare keeps those pages for up to 30 days with 0 on them. There is no tool that purges them all: the
+   CI token has no `Zone.Cache Purge` scope ([cloudflare.md](cloudflare.md#public-catalogue-climb-html)). Do it by hand
+   in the Cloudflare dashboard for boardsesh.com: Caching → Configuration → Purge Everything, or Custom Purge by the
+   tag `climb-` plus the climb's lowercase uuid without hyphens. For one climb, the authenticated
+   `POST /api/internal/revalidate-climb` on www (bearer `REVALIDATE_SECRET`, body `{ "climbUuid": "…" }`) does both
+   the Next.js tag and the Cloudflare tag. What is missing is a script that lists the climbs with a video that
+   somebody signed out may watch and calls that route for each. Turning watching off again needs no purge: pages with
+   videos were never kept.
 6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
    [the numbers](#what-to-watch) are quiet.
 7. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
@@ -1643,8 +1685,8 @@ Turning a switch off deletes nothing.
 
 **When PostHog is down and videos should stay up**, a flag that was at 100% can go in `FEATURE_FLAG_OVERRIDES` by its
 name alone, such as `climb-video-watching`. Take it out afterwards. **Never do that for a flag that is on for testers or
-for a percentage.** The override opens it for every account, and watching for people who are signed out too. Leave that
-one off until PostHog answers.
+for a percentage.** The override opens it for every account, and watching for people who are signed out too, and www
+starts to show how many videos a climb has. Leave that one off until PostHog answers.
 
 ### Somebody asks us to delete a video
 

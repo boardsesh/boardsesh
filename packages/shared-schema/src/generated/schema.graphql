@@ -8448,6 +8448,10 @@ type PublicClimbRelatedContent {
   betaStatus: String!
   betaHasMore: Boolean!
   betaLinks: [BetaLink!]!
+  "Whether hostedVideoCount could be read: 'unavailable' when the count failed or the watching switch gave no answer."
+  hostedVideoStatus: String!
+  "Videos on this climb, at every angle, that somebody signed out may watch. 0 while watching is off for everyone, and on a spray wall. A count only, never a link: a client fetches the list and the signed links itself, as its visitor."
+  hostedVideoCount: Int!
 }
 
 """

@@ -12607,6 +12607,10 @@ export type PublicClimbRelatedContent = {
   betaHasMore: Scalars['Boolean']['output'];
   betaLinks: Array<BetaLink>;
   betaStatus: Scalars['String']['output'];
+  /** Videos on this climb, at every angle, that somebody signed out may watch. 0 while watching is off for everyone, and on a spray wall. A count only, never a link: a client fetches the list and the signed links itself, as its visitor. */
+  hostedVideoCount: Scalars['Int']['output'];
+  /** Whether hostedVideoCount could be read: 'unavailable' when the count failed or the watching switch gave no answer. */
+  hostedVideoStatus: Scalars['String']['output'];
   nearbyClimbs: Array<SimilarClimb>;
   nearbyGrade?: Maybe<Scalars['String']['output']>;
   nearbyStatus?: Maybe<Scalars['String']['output']>;
@@ -26020,6 +26024,8 @@ export type PublicClimbRelatedContentQuery = {
     nearbyGrade?: string | null;
     betaStatus: string;
     betaHasMore: boolean;
+    hostedVideoStatus: string;
+    hostedVideoCount: number;
     similarClimbs: Array<{
       __typename?: 'SimilarClimb';
       uuid: string;
@@ -42887,6 +42893,8 @@ export const PublicClimbRelatedContentDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'nearbyGrade' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'betaStatus' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'betaHasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hostedVideoStatus' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hostedVideoCount' } },
                 {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'similarClimbs' },
