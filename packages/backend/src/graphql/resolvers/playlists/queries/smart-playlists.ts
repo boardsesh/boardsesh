@@ -1,19 +1,13 @@
 import { tickPrivacyCondition } from '../../shared/activity-privacy';
 import { canViewUserActivity } from '../../../../services/privacy';
-import { eq, and, desc, not, sql, max, type SQL } from 'drizzle-orm';
+import { eq, and, desc, sql, max, type SQL } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { GraphQLError } from 'graphql';
-import { type ConnectionContext, type Climb, type PlaylistClimbViewInput } from '@boardsesh/shared-schema';
+import { type ConnectionContext, type PlaylistClimbViewInput } from '@boardsesh/shared-schema';
 import {
-  climbDraftVisibilityCondition,
   climbReferenceReadableCondition,
-  isRecommendationType,
-  RECOMMENDATION_TYPES,
-  sprayClimbVisibilityCondition,
   unavailableCatalogClimbBoardCondition,
-  unavailableCatalogClimbCondition,
   withSerialPlan,
-  type RecommendationType,
 } from '@boardsesh/db/queries';
 import { db } from '../../../../db/client';
 import {
@@ -27,27 +21,18 @@ import { sprayReferenceClimbExistsCondition, sprayReferenceVisibilityCondition }
 import { applyRateLimit, requireAuthenticated, validateInput } from '../../shared/helpers';
 import { refuseUnverifiedCredential, refuseUnverifiedPersonalFilters } from '../../shared/unverified-personal-filters';
 import { GetSmartPlaylistInputSchema, MySmartPlaylistCountsInputSchema } from '../../../../validation/schemas';
-import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
-import { resolveAtLevelBand } from '../helpers/at-level-band';
-import { resolveRecommendationBoardTarget } from '../helpers/recommendation-board-target';
-import {
-  selectRecommendationClimbRefs,
-  countRecommendationClimbRefs,
-  countRecommendationCardClimbs,
-} from '../helpers/recommendation-refs';
+import { recommendationCardCounts, recommendationPlaylist } from '../helpers/recommendation-playlist';
 import {
   activeBoardFromFields,
-  allBoardsHydrateOptions,
   fetchPlaylistView,
-  naturalRankOrder,
   type ActiveBoardFields,
-  type PlaylistPage,
   type PlaylistViewSource,
 } from '../helpers/playlist-view';
 import {
   fetchUserMeta,
   isClimbLaterPlaylistType,
+  isRecommendationPlaylistType,
   naturalRankSql,
   smartRowsViewSource,
   viewResult,
@@ -62,7 +47,7 @@ import { likedClimbsListSql } from '../../climb-later/saved-climbs';
 export type { LogbookPlaylistType };
 
 /** The lists `mySmartPlaylistCounts` counts. LIKED_CLIMBS is Climb later's count, under the name every app can read. */
-type SmartPlaylistCountType = Exclude<SmartPlaylistType, 'CLIMB_LATER'>;
+type SmartPlaylistCountType = Exclude<SmartPlaylistType, 'CLIMB_LATER' | 'RECOMMENDED_TRENDING'>;
 
 type SmartPlaylistInput = ActiveBoardFields & {
   type: SmartPlaylistType;
@@ -382,10 +367,6 @@ export function logbookViewSource(
   return smartRowsViewSource(logbookRowsSql(type, input.userId, input.boardName, viewerUserId), input, viewerUserId);
 }
 
-/** Cap deep pagination for recommendation types — they run heavy catalog joins,
- * so we don't let an authenticated user page past this offset. */
-const MAX_RECOMMENDATION_OFFSET = 500;
-
 /**
  * Smart playlist query. Logbook types (FIVE_STARS, …) obey account and tick
  * audiences. Recommendation types are owner-private (see below).
@@ -408,7 +389,7 @@ export const smartPlaylist = async (
   // Views are for the four logbook lists and Climb later. A view on a recommendation is
   // rejected after the `smartPlaylist` charge above but before the view bucket
   // and any database work, as a client-input verdict the app can branch on.
-  if (view && (isRecommendationType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
+  if (view && (isRecommendationPlaylistType(parsedInput.type) || parsedInput.type === 'CREATED_CLIMBS')) {
     const viewLists = 'Climb later, Liked Climbs, Projects and Most repeated';
     throw new GraphQLError(`Sort and filters are only available on ${viewLists}`, {
       extensions: { code: 'BAD_USER_INPUT' },
@@ -425,7 +406,7 @@ export const smartPlaylist = async (
   // Only the owner may read these, and everyone else is answered an empty list
   // below. An owner whose sign-in expired must not be told theirs is empty.
   const { type } = parsedInput;
-  if (type === 'CREATED_CLIMBS' || isClimbLaterPlaylistType(type) || isRecommendationType(type)) {
+  if (type === 'CREATED_CLIMBS' || isClimbLaterPlaylistType(type) || isRecommendationPlaylistType(type)) {
     refuseUnverifiedCredential(ctx);
   }
 
@@ -482,79 +463,8 @@ export const smartPlaylist = async (
     return viewResult({ ...meta, ...owner }, viewPage);
   }
 
-  // Catalog-derived recommendations are owner-private: they expose the user's
-  // board config and (via AT_LEVEL) grade. Short-circuit BEFORE any user lookup
-  // so a non-owner/anonymous caller can't probe user existence and a
-  // shared/guessed URL doesn't 500 — they get a uniform empty result.
-  if (isRecommendationType(input.type)) {
-    const emptyMeta = {
-      type: input.type,
-      userId: input.userId,
-      userName: 'Climber',
-      userAvatar: null as string | null,
-      climbCount: 0,
-    };
-    if (!viewerUserId || viewerUserId !== input.userId) {
-      return { meta: emptyMeta, climbs: [], totalCount: 0, hasMore: false };
-    }
-    const maxRecPage = Math.floor(MAX_RECOMMENDATION_OFFSET / pageSize);
-    const recPage = Math.min(page, maxRecPage);
-    // Pin the narrowed type in a const: TypeScript drops the isRecommendationType
-    // narrowing of `input.type` inside the callback below.
-    const recommendationType = input.type;
-
-    // Board resolution, the ranked page and the total all hash-join board_climbs
-    // and board_climb_stats: one connection, per-gather parallelism off, so a burst
-    // can't exhaust Postgres's shared memory (#4235, Sentry BOARDSESH-AK). The PK
-    // lookups below stay outside, to hold the pooled connection for less time.
-    const recommendation = await withSerialPlan(db, async (tx) => {
-      const target = await resolveRecommendationBoardTarget(
-        input.userId,
-        { boardUuid: input.boardUuid, sizeId: input.sizeId, angle: input.angle },
-        tx,
-      );
-      if (!target) {
-        return null;
-      }
-      const isAtLevel = recommendationType === 'RECOMMENDED_AT_LEVEL';
-      const gradeBand = isAtLevel ? await resolveAtLevelBand(input.userId, target, input.boardUuid, tx) : null;
-      const [pageRefs, totalCount] = await Promise.all([
-        selectRecommendationClimbRefs(recommendationType, target, input.userId, gradeBand, recPage, pageSize, tx),
-        countRecommendationClimbRefs(recommendationType, target, input.userId, gradeBand, tx),
-      ]);
-      return { target, pageRefs, totalCount };
-    });
-    if (!recommendation) {
-      return { meta: emptyMeta, climbs: [], totalCount: 0, hasMore: false };
-    }
-    const { target, pageRefs, totalCount } = recommendation;
-    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId))) {
-      throw new Error('Playlist not found');
-    }
-    const owner = await fetchUserMeta(input.userId);
-    // Hydrate at the board's angle, not the most-ascended angle.
-    const angleOverrides = new Map<string, number>(
-      pageRefs.map((ref) => [`${ref.boardType}:${ref.climbUuid}`, target.angle]),
-    );
-    // The VIEWER, not `input.userId` — that is the logbook's owner, so passing it
-    // made every smart playlist hydrate as if the owner were asking and handed a
-    // private wall's climb name and frames to anyone who named them.
-    const climbs = await hydrateClimbsByRefs(pageRefs, { angleOverrides, viewerUserId });
-    return {
-      meta: {
-        type: input.type,
-        userId: input.userId,
-        userName: owner?.userName ?? 'Climber',
-        userAvatar: owner?.userAvatar ?? null,
-        climbCount: totalCount,
-      },
-      climbs,
-      totalCount,
-      // Paging stops at the offset clamp: past maxRecPage every request would
-      // re-serve the same clamped page, so hasMore must go false there even
-      // when totalCount says otherwise (infinite-scroll loop otherwise).
-      hasMore: recPage < maxRecPage && (recPage + 1) * pageSize < totalCount,
-    };
+  if (isRecommendationPlaylistType(input.type)) {
+    return recommendationPlaylist({ ...input, type: input.type }, viewerUserId, page, pageSize);
   }
 
   // Logbook smart playlists follow the owner's current activity audience.
@@ -731,21 +641,8 @@ export const mySmartPlaylistCounts = async (
       { type: 'CREATED_CLIMBS', count: byType.get('CREATED_CLIMBS') ?? 0 },
     ];
 
-    // Recommendation cards: for the selected or resolved board, and left out when
-    // there is none. Each count excludes the user's own history, like the playlist
-    // page: any logged canonical climb across angles, attempts and imports too.
     const selectedBoard = boardUuid ? { boardUuid, sizeId, angle } : undefined;
-    const target = await resolveRecommendationBoardTarget(userId, selectedBoard, tx);
-    if (target) {
-      const gradeBand = await resolveAtLevelBand(userId, target, boardUuid, tx);
-      const recCounts = await Promise.all(
-        RECOMMENDATION_TYPES.map(async (type) => ({
-          type,
-          count: await countRecommendationCardClimbs(type, target, userId, gradeBand, tx),
-        })),
-      );
-      counts.push(...recCounts);
-    }
+    counts.push(...(await recommendationCardCounts(userId, selectedBoard, tx)));
 
     return counts;
   });

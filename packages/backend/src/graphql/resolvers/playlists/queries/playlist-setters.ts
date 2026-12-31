@@ -1,12 +1,12 @@
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { isRecommendationType, withSerialPlan } from '@boardsesh/db/queries';
+import { withSerialPlan } from '@boardsesh/db/queries';
 import { db } from '../../../../db/client';
 import { canViewUserActivity } from '../../../../services/privacy';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { PLAYLIST_SETTERS_LIMIT, PlaylistSettersInputSchema } from '../../../../validation/schemas';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
-import { isClimbLaterPlaylistType } from '../helpers/smart-list-view';
+import { isClimbLaterPlaylistType, isRecommendationPlaylistType } from '../helpers/smart-list-view';
 import { refuseUnverifiedCredential } from '../../shared/unverified-personal-filters';
 import { fetchPlaylistSetters, type PlaylistViewSource } from '../helpers/playlist-view';
 import { allBoardsScope, specificBoardScope } from './playlist-climbs';
@@ -41,7 +41,7 @@ export const playlistSetters = async (
   const parsedInput = validateInput(PlaylistSettersInputSchema, input, 'input');
   if (
     parsedInput.smartType &&
-    (isRecommendationType(parsedInput.smartType) || parsedInput.smartType === 'CREATED_CLIMBS')
+    (isRecommendationPlaylistType(parsedInput.smartType) || parsedInput.smartType === 'CREATED_CLIMBS')
   ) {
     throw new GraphQLError('Setters are only listed for Climb later, Liked Climbs, Projects and Most repeated', {
       extensions: { code: 'BAD_USER_INPUT' },
@@ -65,7 +65,7 @@ export const playlistSetters = async (
     // `logbookViewSource` (TypeScript does not carry the earlier guard over).
     const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
     const { smartType, userId } = parsedInput;
-    if (!smartType || !userId || isRecommendationType(smartType)) {
+    if (!smartType || !userId || isRecommendationPlaylistType(smartType)) {
       throw new Error('Playlist not found');
     }
     if (isClimbLaterPlaylistType(smartType)) {

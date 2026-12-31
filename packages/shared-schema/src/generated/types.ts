@@ -14065,6 +14065,13 @@ export type Query = {
   videoWatchHistory: Scalars['Boolean']['output'];
   /** Get vote summary for a single entity. */
   voteSummary: VoteSummary;
+  /**
+   * What is being climbed on one of the climber's boards, for Home. Climbs they sent
+   * are left out, their projects stay. Both lists are empty when the board can't be used.
+   * The full lists are smartPlaylist RECOMMENDED_TRENDING and RECOMMENDED_FRESH.
+   * Requires authentication.
+   */
+  weekOnBoard: WeekOnBoard;
 };
 
 /** Root query type for all read operations. */
@@ -15478,6 +15485,11 @@ export type QueryUserVideosArgs = {
 export type QueryVoteSummaryArgs = {
   entityId: Scalars['String']['input'];
   entityType: SocialEntityType;
+};
+
+/** Root query type for all read operations. */
+export type QueryWeekOnBoardArgs = {
+  input: WeekOnBoardInput;
 };
 
 /** Union of possible queue events. */
@@ -17757,11 +17769,15 @@ export type SmartPlaylistResult = {
   __typename?: 'SmartPlaylistResult';
   /** Page of climbs with full data */
   climbs: Array<Climb>;
-  /** Whether more pages are available */
+  /** Whether more pages are available. Read this, not totalCount, to know when to stop. */
   hasMore: Scalars['Boolean']['output'];
   /** Playlist metadata */
   meta: SmartPlaylistMeta;
-  /** Total number of climbs. Under a view, the climbs that match its filters. */
+  /** RECOMMENDED_TRENDING and RECOMMENDED_FRESH: why each climb is here, in the order of climbs. Null on every other list. */
+  reasons?: Maybe<Array<WeekOnBoardReason>>;
+  /** RECOMMENDED_TRENDING and RECOMMENDED_FRESH: how far the list had to look. Null on every other list. */
+  step?: Maybe<WeekOnBoardStep>;
+  /** Total number of climbs. Under a view, the climbs that match its filters. For a RECOMMENDED_ list this can be more than the pages hold: they stop once 500 climbs are passed. */
   totalCount: Scalars['Int']['output'];
   /** Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages). */
   unfilteredCount?: Maybe<Scalars['Int']['output']>;
@@ -17790,7 +17806,13 @@ export type SmartPlaylistResult = {
  * - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
  * - RECOMMENDED_AT_LEVEL: with a boardUuid, climbs at the user's level on that
  *   board (myBoardLevel) and one grade up; without, near their hardest send anywhere
- * - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
+ * - RECOMMENDED_TRENDING: climbs with at least twice their usual climbers lately
+ * - RECOMMENDED_FRESH: set in the last 30 days, with 3 ascents or by a setter the
+ *   user follows, most ascents first
+ *
+ * The last two are weekOnBoard's full lists. They leave out only climbs the user
+ * sent, not their projects, and with a boardUuid they start at the user's level
+ * there. RECOMMENDED_TRENDING is never in mySmartPlaylistCounts.
  */
 export type SmartPlaylistType =
   | 'CLIMB_LATER'
@@ -17802,7 +17824,8 @@ export type SmartPlaylistType =
   | 'RECOMMENDED_AT_LEVEL'
   | 'RECOMMENDED_CROWD_FAVORITES'
   | 'RECOMMENDED_FRESH'
-  | 'RECOMMENDED_HIDDEN_GEMS';
+  | 'RECOMMENDED_HIDDEN_GEMS'
+  | 'RECOMMENDED_TRENDING';
 
 export type SocialEntityType =
   | 'board'
@@ -20006,6 +20029,115 @@ export type WallMatchKind =
   /** Same layout and size, different hold sets. */
   | 'SETS_DIFFER';
 
+export type WeekOnBoard = {
+  __typename?: 'WeekOnBoard';
+  /** The climber's own level on the board. Null when they have none there. */
+  level?: Maybe<BoardLevel>;
+  /** Climbs set in the last 30 days, most ascents first */
+  new: WeekOnBoardList;
+  /** Climbs with at least twice their usual climbers, set more than 30 days ago */
+  trending: WeekOnBoardList;
+};
+
+export type WeekOnBoardClimb = {
+  __typename?: 'WeekOnBoardClimb';
+  /** Hydrated at topAngle */
+  climb: Climb;
+  reason: WeekOnBoardReason;
+};
+
+export type WeekOnBoardCountKind =
+  /** Ascents in every app. One climber can be several, so never call them climbers. */
+  | 'ASCENTS'
+  /** Climbers who logged it in Boardsesh, sends and tries */
+  | 'CLIMBERS';
+
+export type WeekOnBoardGradeSource =
+  /** The grade in the board's own catalogue, which its climbers' votes can have moved */
+  | 'CATALOGUE'
+  /** The crowd grade, from enough climbers to go by */
+  | 'CROWD'
+  /** The grade it was set with: nobody has an ascent at that angle yet */
+  | 'SETTER';
+
+export type WeekOnBoardGrades = {
+  __typename?: 'WeekOnBoardGrades';
+  /** Highest difficulty id */
+  maxGrade: Scalars['Int']['output'];
+  /** Lowest difficulty id */
+  minGrade: Scalars['Int']['output'];
+};
+
+/** Input for weekOnBoard. */
+export type WeekOnBoardInput = {
+  /** The angle they climb it at. Only a MoonBoard's lists depend on it. */
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  /** A board the climber owns or follows. Any type but a spray wall. */
+  boardUuid: Scalars['ID']['input'];
+  /** Climbs per list, 1 to 20 */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** One of the board's sizes, when they browse it at another one */
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type WeekOnBoardList = {
+  __typename?: 'WeekOnBoardList';
+  climbs: Array<WeekOnBoardClimb>;
+  /** The grades the list was cut to: the climber's level, on Trending with one V grade up. Null when it holds every grade. */
+  grades?: Maybe<WeekOnBoardGrades>;
+  /** Null when no step found 3 climbs, or when the board has no counts yet. climbs is empty then. */
+  step?: Maybe<WeekOnBoardStep>;
+  /** All climbs on the list. The playlist pages through the first 500 or so of them. New can count a climb hidden in the last hour until its page is read. */
+  totalCount: Scalars['Int']['output'];
+};
+
+/** Why a climb is on Trending or New. */
+export type WeekOnBoardReason = {
+  __typename?: 'WeekOnBoardReason';
+  climbUuid: Scalars['ID']['output'];
+  /** In the 7 or 28 days of the list's step. On New, all its ascents so far. */
+  count: Scalars['Int']['output'];
+  countKind: WeekOnBoardCountKind;
+  /** When it was first climbed, at any angle */
+  firstAscentAt?: Maybe<Scalars['String']['output']>;
+  /** How many climbers they follow logged it, at any time. Only logs they may see. */
+  followedClimberCount: Scalars['Int']['output'];
+  /** Up to 3 of those, latest log first */
+  followedClimbers: Array<ClimbVideoClimber>;
+  /** Difficulty id. Null when nobody has graded it. */
+  grade?: Maybe<Scalars['Int']['output']>;
+  gradeSource?: Maybe<WeekOnBoardGradeSource>;
+  /** True on New, false on Trending. */
+  isNew: Scalars['Boolean']['output'];
+  /** Set by somebody the climber follows. Such a climb is on New before it has 3 ascents. */
+  isSetterFollowed: Scalars['Boolean']['output'];
+  /** How many of count sent it */
+  sends: Scalars['Int']['output'];
+  /** Null for a climb outside their grades, on a list with every grade. */
+  tag?: Maybe<WeekOnBoardTag>;
+  /** The angle most of them climbed it at. The grade is the one at this angle. */
+  topAngle: Scalars['Int']['output'];
+  /** What is usual for the climb over that many days. Null on New. */
+  usualCount?: Maybe<Scalars['Float']['output']>;
+};
+
+/** How far a list had to look to find 3 climbs. New starts at MONTH_AT_LEVEL. */
+export type WeekOnBoardStep =
+  /** The same, at every grade. Also where a climber without a level on the board starts. */
+  | 'MONTH_ALL_GRADES'
+  /** The last 28 days (New: set in the last 30 days), at the climber's level */
+  | 'MONTH_AT_LEVEL'
+  /** The last 7 days, at the climber's level */
+  | 'WEEK_AT_LEVEL';
+
+export type WeekOnBoardTag =
+  /** At the V grade of their hardest send, above their range. Trending has 2 of these at most. */
+  | 'AT_YOUR_BEST'
+  | 'A_STEP_UP'
+  | 'IN_YOUR_RANGE'
+  /** They logged it and never sent it. This goes before the tags about its grade. */
+  | 'YOUR_PROJECT';
+
 /**
  * Bounding box defining a board region for filtering climbs.
  * Coordinates are in the same grid space as board placements
@@ -21100,6 +21232,16 @@ export type ResolversTypes = ResolversObject<{
   WallConfirmedClimb: ResolverTypeWrapper<WallConfirmedClimb>;
   WallDisconnected: ResolverTypeWrapper<WallDisconnected>;
   WallMatchKind: WallMatchKind;
+  WeekOnBoard: ResolverTypeWrapper<WeekOnBoard>;
+  WeekOnBoardClimb: ResolverTypeWrapper<WeekOnBoardClimb>;
+  WeekOnBoardCountKind: WeekOnBoardCountKind;
+  WeekOnBoardGradeSource: WeekOnBoardGradeSource;
+  WeekOnBoardGrades: ResolverTypeWrapper<WeekOnBoardGrades>;
+  WeekOnBoardInput: WeekOnBoardInput;
+  WeekOnBoardList: ResolverTypeWrapper<WeekOnBoardList>;
+  WeekOnBoardReason: ResolverTypeWrapper<WeekOnBoardReason>;
+  WeekOnBoardStep: WeekOnBoardStep;
+  WeekOnBoardTag: WeekOnBoardTag;
   ZoneBoxInput: ZoneBoxInput;
   ZoneMatchMode: ZoneMatchMode;
 }>;
@@ -21909,6 +22051,12 @@ export type ResolversParentTypes = ResolversObject<{
   VoteSummary: VoteSummary;
   WallConfirmedClimb: WallConfirmedClimb;
   WallDisconnected: WallDisconnected;
+  WeekOnBoard: WeekOnBoard;
+  WeekOnBoardClimb: WeekOnBoardClimb;
+  WeekOnBoardGrades: WeekOnBoardGrades;
+  WeekOnBoardInput: WeekOnBoardInput;
+  WeekOnBoardList: WeekOnBoardList;
+  WeekOnBoardReason: WeekOnBoardReason;
   ZoneBoxInput: ZoneBoxInput;
 }>;
 
@@ -30654,6 +30802,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryVoteSummaryArgs, 'entityId' | 'entityType'>
   >;
+  weekOnBoard?: Resolver<
+    ResolversTypes['WeekOnBoard'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryWeekOnBoardArgs, 'input'>
+  >;
 }>;
 
 export type QueueEventResolvers<
@@ -31725,6 +31879,8 @@ export type SmartPlaylistResultResolvers<
   climbs?: Resolver<Array<ResolversTypes['Climb']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   meta?: Resolver<ResolversTypes['SmartPlaylistMeta'], ParentType, ContextType>;
+  reasons?: Resolver<Maybe<Array<ResolversTypes['WeekOnBoardReason']>>, ParentType, ContextType>;
+  step?: Resolver<Maybe<ResolversTypes['WeekOnBoardStep']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   unfilteredCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -32675,6 +32831,66 @@ export type WallDisconnectedResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type WeekOnBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['WeekOnBoard'] = ResolversParentTypes['WeekOnBoard'],
+> = ResolversObject<{
+  level?: Resolver<Maybe<ResolversTypes['BoardLevel']>, ParentType, ContextType>;
+  new?: Resolver<ResolversTypes['WeekOnBoardList'], ParentType, ContextType>;
+  trending?: Resolver<ResolversTypes['WeekOnBoardList'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type WeekOnBoardClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['WeekOnBoardClimb'] = ResolversParentTypes['WeekOnBoardClimb'],
+> = ResolversObject<{
+  climb?: Resolver<ResolversTypes['Climb'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['WeekOnBoardReason'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type WeekOnBoardGradesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['WeekOnBoardGrades'] = ResolversParentTypes['WeekOnBoardGrades'],
+> = ResolversObject<{
+  maxGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  minGrade?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type WeekOnBoardListResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['WeekOnBoardList'] = ResolversParentTypes['WeekOnBoardList'],
+> = ResolversObject<{
+  climbs?: Resolver<Array<ResolversTypes['WeekOnBoardClimb']>, ParentType, ContextType>;
+  grades?: Resolver<Maybe<ResolversTypes['WeekOnBoardGrades']>, ParentType, ContextType>;
+  step?: Resolver<Maybe<ResolversTypes['WeekOnBoardStep']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type WeekOnBoardReasonResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['WeekOnBoardReason'] = ResolversParentTypes['WeekOnBoardReason'],
+> = ResolversObject<{
+  climbUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  countKind?: Resolver<ResolversTypes['WeekOnBoardCountKind'], ParentType, ContextType>;
+  firstAscentAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  followedClimberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  followedClimbers?: Resolver<Array<ResolversTypes['ClimbVideoClimber']>, ParentType, ContextType>;
+  grade?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  gradeSource?: Resolver<Maybe<ResolversTypes['WeekOnBoardGradeSource']>, ParentType, ContextType>;
+  isNew?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isSetterFollowed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tag?: Resolver<Maybe<ResolversTypes['WeekOnBoardTag']>, ParentType, ContextType>;
+  topAngle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  usualCount?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ActiveUsersPlatformCount?: ActiveUsersPlatformCountResolvers<ContextType>;
   ActiveUsersSnapshotResult?: ActiveUsersSnapshotResultResolvers<ContextType>;
@@ -33223,4 +33439,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   VoteSummary?: VoteSummaryResolvers<ContextType>;
   WallConfirmedClimb?: WallConfirmedClimbResolvers<ContextType>;
   WallDisconnected?: WallDisconnectedResolvers<ContextType>;
+  WeekOnBoard?: WeekOnBoardResolvers<ContextType>;
+  WeekOnBoardClimb?: WeekOnBoardClimbResolvers<ContextType>;
+  WeekOnBoardGrades?: WeekOnBoardGradesResolvers<ContextType>;
+  WeekOnBoardList?: WeekOnBoardListResolvers<ContextType>;
+  WeekOnBoardReason?: WeekOnBoardReasonResolvers<ContextType>;
 }>;

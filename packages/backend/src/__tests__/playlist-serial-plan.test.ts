@@ -267,7 +267,8 @@ describe('mySmartPlaylistCounts', () => {
     expect(state.executed[2]).toMatch(/max_difficulty/);
     expect(state.executed[1]).toContain('"board_climbs"."setter_username"');
     expect(state.executeHandles.every((handle) => handle === 'tx')).toBe(true);
-    expect(state.selectHandles).toEqual(['tx', 'tx']); // linked setters and registered board
+    // Linked setters, the registered board, and the setters they follow, by account and by name, for Fresh.
+    expect(state.selectHandles).toEqual(['tx', 'tx', 'tx', 'tx']);
   });
 });
 

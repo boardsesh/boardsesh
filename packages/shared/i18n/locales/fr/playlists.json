@@ -246,7 +246,7 @@
       },
       "fresh": {
         "title": "Nouveautés",
-        "description": "De nouveaux blocs pour votre board, pas encore dans votre carnet."
+        "description": "De nouveaux blocs pour votre board que vous n'avez pas encore enchaînés."
       },
       "notFound": {
         "title": "Playlist intelligente introuvable",

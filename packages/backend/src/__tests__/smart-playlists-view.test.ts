@@ -137,13 +137,13 @@ const NATURAL: Record<'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS' | 'LIKED_CLIMB
 };
 const SMART_TYPES = Object.keys(NATURAL) as Array<keyof typeof NATURAL>;
 
-// The recommendations take no view: already ranked for the climber, and a view
-// over their whole candidate set costs seconds a page.
+// The recommendations take no view: they are ranked for the climber, and a view over them costs seconds a page.
 const RECOMMENDED_TYPES = [
   'RECOMMENDED_CROWD_FAVORITES',
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_AT_LEVEL',
   'RECOMMENDED_FRESH',
+  'RECOMMENDED_TRENDING',
 ] as const;
 // Only k-6 is unlogged: k-1/k-3 are sends, and k-2/k-4/k-5 are projects.
 const CROWD_FAVORITES = ['k-6'];

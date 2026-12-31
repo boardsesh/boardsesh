@@ -5,8 +5,10 @@ import {
   climbDraftVisibilityCondition,
   sprayClimbVisibilityCondition,
   unavailableCatalogClimbCondition,
+  isRecommendationType,
   type RecommendationType,
 } from '@boardsesh/db/queries';
+import type { WeekOnBoardReason, WeekOnBoardStep } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../../db/client';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import {
@@ -32,10 +34,23 @@ export type LogbookPlaylistType = 'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS';
 export type ClimbLaterPlaylistType = 'CLIMB_LATER' | 'LIKED_CLIMBS';
 // Catalog-derived recommendations (computed for the user's board) share the
 // same query envelope but a different candidate source.
-export type SmartPlaylistType = LogbookPlaylistType | ClimbLaterPlaylistType | RecommendationType | 'CREATED_CLIMBS';
+/** The full lists behind Home's "This week on your board". */
+export type WeekPlaylistType = 'RECOMMENDED_TRENDING' | 'RECOMMENDED_FRESH';
+export type RecommendationPlaylistType = RecommendationType | WeekPlaylistType;
+export type SmartPlaylistType =
+  | LogbookPlaylistType
+  | ClimbLaterPlaylistType
+  | RecommendationPlaylistType
+  | 'CREATED_CLIMBS';
 
 export const isClimbLaterPlaylistType = (type: string): type is ClimbLaterPlaylistType =>
   type === 'CLIMB_LATER' || type === 'LIKED_CLIMBS';
+
+export const isWeekPlaylistType = (type: string): type is WeekPlaylistType =>
+  type === 'RECOMMENDED_TRENDING' || type === 'RECOMMENDED_FRESH';
+
+export const isRecommendationPlaylistType = (type: string): type is RecommendationPlaylistType =>
+  isWeekPlaylistType(type) || isRecommendationType(type);
 
 export type SmartPlaylistMeta = {
   type: SmartPlaylistType;
@@ -52,6 +67,9 @@ export type SmartPlaylistPage = {
   /** Only under a filtering view: the list's count with no view filter applied. */
   unfilteredCount?: number | null;
   hasMore: boolean;
+  /** Only on the week lists: how far the list had to look, and why each climb is on it. */
+  step?: WeekOnBoardStep | null;
+  reasons?: WeekOnBoardReason[];
 };
 
 /** The alias the view queries read a smart list's rows under. */

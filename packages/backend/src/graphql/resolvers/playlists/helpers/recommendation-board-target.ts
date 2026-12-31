@@ -17,6 +17,9 @@ const RECOMMENDABLE_BOARDS = new Set(['kilter', 'tension']);
 /** The boards a climber can select. */
 const SELECTABLE_BOARDS = new Set([...RECOMMENDABLE_BOARDS, 'moonboard']);
 
+/** Whether every recommendation works on the board type, or only Trending and New. */
+export const hasEveryRecommendation = (boardType: string): boolean => SELECTABLE_BOARDS.has(boardType);
+
 function parseSetIds(csv: string | null | undefined): number[] | null {
   if (!csv) {
     return null;
@@ -124,6 +127,7 @@ async function resolveInferredTarget(userId: string, executor: SerialPlanDb): Pr
 async function resolveSelectedBoard(
   userId: string,
   boardUuid: string,
+  anyCatalogueBoard: boolean,
   executor: SerialPlanDb,
 ): Promise<BoardTarget | null> {
   const [board] = await executor
@@ -144,7 +148,10 @@ async function resolveSelectedBoard(
     )
     .limit(1);
 
-  if (!board || !SELECTABLE_BOARDS.has(board.boardType)) {
+  if (!board) {
+    return null;
+  }
+  if (anyCatalogueBoard ? board.boardType === 'spray' : !hasEveryRecommendation(board.boardType)) {
     return null;
   }
   return {
@@ -172,6 +179,8 @@ export type BoardTargetOverride = {
   sizeId?: number | null;
   /** Override the resolved board's angle. */
   angle?: number | null;
+  /** Take a selected board of any type but a spray wall. For lists that every catalogue board can fill. */
+  anyCatalogueBoard?: boolean;
 };
 
 /**
@@ -195,7 +204,7 @@ export async function resolveRecommendationBoardTarget(
 ): Promise<BoardTarget | null> {
   const resolve = async (tx: SerialPlanDb): Promise<BoardTarget | null> => {
     const base = override?.boardUuid
-      ? await resolveSelectedBoard(userId, override.boardUuid, tx)
+      ? await resolveSelectedBoard(userId, override.boardUuid, override.anyCatalogueBoard === true, tx)
       : ((await resolveRegisteredTarget(userId, tx)) ?? (await resolveInferredTarget(userId, tx)));
     if (!base) {
       return null;

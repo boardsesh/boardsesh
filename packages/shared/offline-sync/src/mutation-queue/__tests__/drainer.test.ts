@@ -654,7 +654,7 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(23);
+      expect(filters).toHaveLength(24);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('mySmartPlaylistCounts');
@@ -700,7 +700,7 @@ describe('drainMutationQueue', () => {
         expect(heads).toContain('logbook');
         expect(heads).toContain('mySmartPlaylistCounts');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(20);
+        expect(keys).toHaveLength(21);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);

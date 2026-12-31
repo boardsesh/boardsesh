@@ -1,4 +1,5 @@
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
+import type { BoardLevel as ApiBoardLevel } from '@boardsesh/shared-schema/generated';
 
 /**
  * The rules behind a climber's level on a board, with no database access. What
@@ -19,6 +20,19 @@ export type BoardLevel = DifficultyBand & {
   /** The hardest trusted send on this board, at any time. Null when the level was picked: a pick reads no sends. */
   bestDifficultyId: number | null;
 };
+
+/** A level as the API says it. */
+export function describeBoardLevel({ boardType, layoutId }: LevelBoard, level: BoardLevel): ApiBoardLevel {
+  const { minDifficultyId, maxDifficultyId, source, bestDifficultyId } = level;
+  return {
+    boardType,
+    layoutId,
+    minGrade: minDifficultyId,
+    maxGrade: maxDifficultyId,
+    source,
+    bestGrade: bestDifficultyId,
+  };
+}
 
 /** One UTC day with at least one trusted send on the board. */
 export type SendDay = {

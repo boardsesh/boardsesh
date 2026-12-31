@@ -31,7 +31,7 @@ Only the climber. `myBoardLevel`, `pickBoardLevel` and `clearBoardLevel` take no
 
 ## The list goes one grade higher
 
-"At your level" shows the level **plus one V grade up**, so a steady V5 climber gets V5 and V6. `resolveAtLevelBand` adds that grade for the list and its count. `levelForBoard` and `myBoardLevel` return the plain level.
+"At your level" shows the level **plus one V grade up**, so a steady V5 climber gets V5 and V6. `resolveAtLevelBand` adds that grade for the list and its count. `levelForBoard` and `myBoardLevel` return the plain level. Trending adds the same grade, New doesn't ([trending.md](trending.md#the-lists)).
 
 ## Which board a list is for
 

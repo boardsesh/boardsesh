@@ -19,8 +19,8 @@ import type { DifficultyBand } from '../../../../services/board-level/level-rule
 import { readThroughRedis } from '../../../../utils/redis-read-through';
 import type { ClimbRef } from './hydrate-climbs';
 
-/** How far back published_at counts as "fresh". A year keeps the pool healthy
- * given catalog-sync gaps; recency still ranks newer climbs first. */
+/** Only the generated Fresh playlists read this (refresh-recommendations). A climber's own
+ * Fresh is the New list of `services/week-on-board`, 30 days. */
 const FRESH_WINDOW_DAYS = 365;
 const GRADES_BELOW = 3;
 const GRADES_ABOVE = 1;

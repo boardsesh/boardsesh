@@ -246,7 +246,7 @@
       },
       "fresh": {
         "title": "新线路",
-        "description": "适合你的训练板、你尚未记录攀爬的新线路。"
+        "description": "适合你的训练板、你尚未完攀的新线路。"
       },
       "notFound": {
         "title": "未找到智能线路清单",
