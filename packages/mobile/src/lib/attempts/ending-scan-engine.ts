@@ -23,7 +23,7 @@ import {
 import { countScan, isQuietRun, newScanRun } from './ending-scan-run';
 import type { EndingScanRun, ScanAsker, ScanRunStatus, StartOptions } from './ending-scan-run';
 import type { ReviewClip } from './review';
-import { beginReadingTurn, readVideos, VisionStops, type ActiveTurn as Active } from './scan-loop';
+import { beginReadingTurn, readVideos, reportReadingTurn, VisionStops, type ActiveTurn as Active } from './scan-loop';
 import { isPhoneNeeded } from './scan-rests';
 import { scanRun, type ScanEnd } from './scan-run';
 import { whenPhoneIsFree } from './scan-waits';
@@ -191,18 +191,14 @@ export function createEndingScan() {
       return;
     }
     const { status, checked, total, likely, isQuiet } = run;
+    const mine = active;
     const said = state.run;
     const isNews = said?.checked !== checked || said.total !== total || said.likely !== likely;
     if (isNews || said.status !== status || said.isQuiet !== isQuiet) {
       show({ run });
     }
-    const { token } = active;
-    if (token && isQuiet) {
-      // The rest is on its climbs already, so the card and the message are about what is done.
-      active.token = null;
-      scanRun.end(token, { finished: true, checked, likely });
-    } else if (token) {
-      scanRun.progress(token, { checked, total });
+    if (active === mine) {
+      reportReadingTurn(active, run);
     }
   };
 
@@ -248,7 +244,9 @@ export function createEndingScan() {
     };
     const retried = retryDownloaded();
     if (active) {
-      if (retried) {
+      if (retried && run) {
+        active.manualRetry = true;
+        state = { ...state, run: { ...run, isOwn: false } };
         report();
       }
       return;
@@ -311,7 +309,8 @@ export function createEndingScan() {
       asker === 'import'
         ? state.requested
         : new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision]));
-    const current = { ...begun, isQuiet: isQuietRun(begun, remaining, videos.import?.filed) };
+    const ready = mine.manualRetry ? { ...begun, isOwn: false } : begun;
+    const current = { ...ready, isQuiet: isQuietRun(ready, remaining, videos.import?.filed) };
     if (mustRest(asker)) {
       const readings = new Map(state.readings).set(next.id, pausedReading(next, 'interrupted', checked));
       state = { ...state, readings, requested, run: current };
@@ -320,7 +319,8 @@ export function createEndingScan() {
       return;
     }
     if (!current.isQuiet) {
-      mine.token = scanRun.begin({ checked: done, total: targets.length, ...(isByItself && { isByItself }) });
+      const automatic = isByItself && !mine.manualRetry;
+      mine.token = scanRun.begin({ checked: done, total: targets.length, ...(automatic && { isByItself: true }) });
     }
     show({ isRunning: true, requested, run: { ...current, status: 'running', updatedAt: resumedAt } });
     report();

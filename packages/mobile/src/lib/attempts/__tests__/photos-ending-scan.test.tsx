@@ -5,6 +5,7 @@ import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import { createEndingScan } from '../ending-scan-engine';
 import { readTurns } from '../read-ending';
+import { scanRun, type ScanNow } from '../scan-run';
 import { clip, opened, phone } from './ending-phone';
 import { versionText } from './linked-phone';
 
@@ -327,40 +328,95 @@ it('checks an iCloud skip only on Check more, once per tap and only from the pho
   }
 });
 
-it.each(['earlier', 'same'])(
-  'honours Check more during a quiet read after a cloud miss in the %s turn',
-  async (turn) => {
+it.each([
+  { turn: 'earlier', quiet: true },
+  { turn: 'same', quiet: true },
+  { turn: 'earlier', quiet: false },
+])('honours Check more after a cloud miss in the $turn turn (quiet: $quiet)', async ({ turn, quiet }) => {
+  const { archive, read, openVideo, release } = phone();
+  const scan = createEndingScan();
+  openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new VideoLibraryError('cloud')), release }));
+  native.reviewOpenEnding.mockResolvedValueOnce({});
+  try {
+    if (turn === 'earlier') {
+      scan.look(archive, { clips: [read()] }, 'import');
+      await scan.start('import', { isOwn: true });
+      expect(scan.importView().checked.skipped.get(clip.id)).toBe('cloud');
+    }
+
+    // readOwed can still be working while the wizard offers Check more.
+    const other = { ...clip, id: 'other' };
+    scan.look(archive, { clips: [read(), other], filed: new Set(quiet ? [other.id] : []) }, 'import');
+    let tap: Promise<void> | undefined;
+    let before: ScanNow | null = null;
+    let afterTap: boolean | undefined;
+    let card: ScanNow | null = null;
+    const ended = vi.fn();
+    native.reviewEnding.mockImplementationOnce(async () => {
+      before = scanRun.now();
+      tap = scan.start('import', { retryCloud: new Set([clip.id]) });
+      afterTap = scan.state().run?.isQuiet;
+      card = scanRun.now();
+      return {};
+    });
+    const stopHearing = scanRun.onEnded(ended);
+    try {
+      await scan.start('import', { isByItself: true, isOwn: true });
+      await tap;
+    } finally {
+      stopHearing();
+    }
+    expect(before).toEqual(quiet ? null : { checked: 1, total: 2, isByItself: true });
+    expect(afterTap).toBe(false);
+    expect(card).toEqual({ checked: 0, total: 2 });
+    expect(ended).toHaveBeenLastCalledWith({ finished: true, checked: 2, likely: 0 });
+    expect(scanRun.now()).toBeNull();
+    expect(native.reviewEnding).toHaveBeenCalledOnce();
+    expect(openVideo.mock.calls).toEqual(Array(2).fill([clip.id, { network: false, original: true }]));
+    expect(native.reviewOpenEnding).toHaveBeenCalledOnce();
+    expect(scan.importView().checked.visited).toEqual(new Set([other.id, clip.id]));
+  } finally {
+    scan.forget();
+  }
+});
+
+it.each([false, true])(
+  'waits for stored results before a quiet check gets a card on a tap (stopped: %s)',
+  async (stop) => {
     const { archive, read, openVideo, release } = phone();
     const scan = createEndingScan();
     openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new VideoLibraryError('cloud')), release }));
-    native.reviewOpenEnding.mockResolvedValueOnce({});
+    const cards: (ScanNow | null)[] = [];
+    const duringRead = async () => {
+      cards.push(scanRun.now());
+      return {};
+    };
+    native.reviewOpenEnding.mockImplementationOnce(duringRead);
+    native.reviewEnding.mockImplementationOnce(duringRead);
     try {
-      if (turn === 'earlier') {
-        scan.look(archive, { clips: [read()] }, 'import');
-        await scan.start('import', { isOwn: true });
-        expect(scan.importView().checked.skipped.get(clip.id)).toBe('cloud');
-      }
-
-      // readOwed can still be working while the wizard offers Check more.
+      scan.look(archive, { clips: [read()] }, 'import');
+      await scan.start('import', { isOwn: true });
       const filed = { ...clip, id: 'filed' };
       scan.look(archive, { clips: [read(), filed], filed: new Set([filed.id]) }, 'import');
-      let tap: Promise<void> | undefined;
-      let wasQuiet = false;
-      let afterTap: boolean | undefined;
-      native.reviewEnding.mockImplementationOnce(async () => {
-        wasQuiet = scan.state().run?.isQuiet === true;
-        tap = scan.start('import', { retryCloud: new Set([clip.id]) });
-        afterTap = scan.state().run?.isQuiet;
-        return {};
-      });
-      await scan.start('import', { isByItself: true, isOwn: true });
-      await tap;
-      expect(wasQuiet).toBe(true);
-      expect(afterTap).toBe(false);
-      expect(native.reviewEnding).toHaveBeenCalledOnce();
-      expect(openVideo.mock.calls).toEqual(Array(2).fill([clip.id, { network: false, original: true }]));
-      expect(native.reviewOpenEnding).toHaveBeenCalledOnce();
-      expect(scan.importView().checked.visited).toEqual(new Set([filed.id, clip.id]));
+      const checking = scan.start('import', { isByItself: true, isOwn: true });
+      const tap = scan.start('import', { retryCloud: new Set([clip.id]) });
+      const waiting = scan.state().run;
+      const before = scanRun.now();
+      if (stop) {
+        scan.stop();
+      }
+      await Promise.all([checking, tap]);
+      expect(before).toBeNull();
+      expect(waiting).toMatchObject({ isQuiet: false, isOwn: false });
+      expect(cards).toEqual(
+        stop
+          ? []
+          : [
+              { checked: 0, total: 2 },
+              { checked: 1, total: 2 },
+            ],
+      );
+      expect(scanRun.now()).toBeNull();
     } finally {
       scan.forget();
     }

@@ -1,8 +1,10 @@
 import { pausedReading, settledReading, type Reading, type ScanView } from './ending-scan-readings';
+import type { EndingScanRun } from './ending-scan-run';
 import { readEnding } from './read-ending';
 import type { ReviewClip } from './review';
 import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
 import { subscribePhoneNeeded } from './scan-rests';
+import { scanRun } from './scan-run';
 import { keepReading } from './stored-endings';
 import type { Archive } from './use-archive';
 
@@ -20,6 +22,8 @@ export type ReadingTurn = {
 /** Stop can end this turn while the archive looks up results, before it has a system card or a video. */
 export type ActiveTurn = ReadingTurn & {
   isStarting: boolean;
+  /** A tap asked to retry an iCloud miss during this turn, possibly while stored results were loading. */
+  manualRetry?: boolean;
   token: symbol | null;
   stopHearingApp: () => void;
   stopHearingWork: () => void;
@@ -39,6 +43,19 @@ export function beginReadingTurn(isStarting: boolean, onAway: () => void, onWork
     }),
   };
   return turn;
+}
+
+/** An automatic check can turn quiet mid-read, then a tap can put it back on the card. */
+export function reportReadingTurn(turn: ActiveTurn, { checked, total, likely, isQuiet }: EndingScanRun) {
+  const { token } = turn;
+  if (token && isQuiet) {
+    turn.token = null;
+    scanRun.end(token, { finished: true, checked, likely });
+  } else if (turn.manualRetry && !turn.isStarting && !isQuiet && (!token || scanRun.now()?.isByItself)) {
+    turn.token = scanRun.begin({ checked, total });
+  } else if (token) {
+    scanRun.progress(token, { checked, total });
+  }
 }
 
 const versionOf = ({ id, sourceRevision }: ReviewClip) => `${id}/${sourceRevision}`;
