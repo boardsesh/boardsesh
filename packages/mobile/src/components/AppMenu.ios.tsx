@@ -80,6 +80,7 @@ export function AppMenu(props: AppMenuProps) {
   // A glyph anchor in a narrower toolbar slot (UIKit's native bar) takes that
   // slot's frame; everywhere else it keeps the 44pt top-bar target.
   const anchorSize = props.anchorSize ?? ANCHOR_MIN_HEIGHT;
+  const glyphAlignment = props.iconName != null ? props.glyphAlignment : undefined;
 
   // Semibold, as iOS 26's own bar glyphs draw. A `font` modifier wins over `size`,
   // so it carries the size too.
@@ -87,10 +88,10 @@ export function AppMenu(props: AppMenuProps) {
     () => [
       font({ size: ICON_ANCHOR_GLYPH_SIZE, weight: 'semibold' }),
       // Plain menus hit-test their label, so the label must own the full button target.
-      frame({ width: anchorSize, height: anchorSize }),
+      frame({ width: anchorSize, height: anchorSize, alignment: glyphAlignment }),
       contentShape(shapes.rectangle()),
     ],
-    [anchorSize],
+    [anchorSize, glyphAlignment],
   );
 
   // The system lifts this trigger as the menu preview. Without an opaque

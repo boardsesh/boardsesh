@@ -29,11 +29,15 @@ type ViewProps = DoneTileProps & { grade: { label: string; color: string } | nul
 
 /** Each of the two lines under the still, at the default text size. */
 const LINE = 20;
-const TARGET = Platform.OS === 'android' ? 48 : 44;
-/** The menu's target goes into the gap beside the tile, so that its dots stand at the edge of the still. */
-const MENU_OUTSET = 12;
-/** What the dots themselves take of the line. */
-const MENU_ROOM = 20;
+/** Between two tiles. Half of it belongs to each. */
+export const TILE_GAP = spacing[2];
+/**
+ * The menu's whole target is inside its own tile, over the end of the second line: Android hears no tap outside of the
+ * parent, and the tile beside it has its own. `room` is what the dots take of the line. They stand at the edge of the
+ * still on iOS, and in the middle of the target on Android, which therefore reaches into this tile's half of the gap.
+ */
+const MENU =
+  Platform.OS === 'android' ? { target: 48, right: 0, room: 24 } : { target: 44, right: TILE_GAP / 2, room: 20 };
 
 /** What the grid has no room for. A line of the menu, and said aloud with the tile. */
 type Fact = { label: string; systemIcon: string };
@@ -58,6 +62,7 @@ function FiledMenu({ id, label, facts, onUndo, onUndoTrim }: MenuProps) {
     <AppMenu
       iconName="more"
       iconAppearance="plain"
+      glyphAlignment="trailing"
       iconColor={colors.label}
       accessibilityLabel={label}
       menuKey={id}
@@ -98,11 +103,11 @@ export const DoneTileView = memo(function DoneTileView(props: ViewProps) {
   const climb = [name, grade?.label].filter(Boolean).join(' ');
   const line = LINE * Math.max(1, fontScale);
   // Half of the menu's target is over the middle of the second line, and the other half is under it.
-  const under = Math.max(spacing[2], (TARGET - line) / 2);
+  const under = Math.max(spacing[2], (MENU.target - line) / 2);
   const glyph = outcome === 'send' ? 'tick.fill' : 'circle';
   const open = () => onOpen(id);
   return (
-    <View style={{ paddingBottom: under }}>
+    <View style={[styles.tile, { paddingBottom: under }]}>
       <PressableSurface
         onPress={open}
         feedback="opacity"
@@ -123,8 +128,9 @@ export const DoneTileView = memo(function DoneTileView(props: ViewProps) {
             </Text>
           ) : null}
           <View style={[styles.outcome, { height: line }]}>
-            <View style={[styles.glyph, { height: line }]}>
-              <Icon name={doubt ? 'warning' : glyph} size={13} color={colors.label} />
+            <View style={[styles.glyphs, { height: line }]}>
+              <Icon name={glyph} size={13} color={colors.label} />
+              {doubt ? <Icon name="warning" size={13} color={colors.label} /> : null}
             </View>
             <Text variant="caption1" color={colors.secondaryLabel} style={[styles.whole, { lineHeight: LINE }]}>
               {what}
@@ -133,7 +139,7 @@ export const DoneTileView = memo(function DoneTileView(props: ViewProps) {
         </View>
       </PressableSurface>
       {filed ? (
-        <View style={[styles.menu, { bottom: under + line / 2 - TARGET / 2 }]}>
+        <View style={[styles.menu, { bottom: under + line / 2 - MENU.target / 2 }]}>
           <FiledMenu
             id={id}
             label={t('wizard.done.options', { name, time })}
@@ -153,6 +159,7 @@ export const DoneTile = memo(function DoneTile(props: DoneTileProps) {
 });
 
 const styles = StyleSheet.create({
+  tile: { paddingHorizontal: TILE_GAP / 2 },
   still: {
     width: '100%',
     height: undefined,
@@ -162,11 +169,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing[1],
   },
   second: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  besideMenu: { paddingRight: MENU_ROOM },
+  besideMenu: { paddingRight: MENU.room },
   // Never cut. The grade has the room first.
   whole: { flexShrink: 0 },
-  // A word that has no room beside its glyph goes to a next line, which is out of sight. The glyph stays.
+  // A word that has no room beside the glyphs goes to a next line, which is out of sight. The glyphs stay.
   outcome: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 3, overflow: 'hidden' },
-  glyph: { justifyContent: 'center' },
-  menu: { position: 'absolute', right: -MENU_OUTSET, height: TARGET, justifyContent: 'center' },
+  glyphs: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  menu: { position: 'absolute', right: MENU.right, width: MENU.target, height: MENU.target },
 });

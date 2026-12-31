@@ -114,6 +114,11 @@ type AppMenuIconAnchorProps = AppMenuSharedProps & {
    * IconButton keeps its 48dp target. The glyph keeps its size.
    */
   anchorSize?: number;
+  /**
+   * Where the glyph stands in its target. `trailing` puts it at the edge of a card without moving the target out of
+   * the card. iOS only; elsewhere it stays in the middle.
+   */
+  glyphAlignment?: 'center' | 'trailing';
   children?: never;
   trigger?: never;
 };

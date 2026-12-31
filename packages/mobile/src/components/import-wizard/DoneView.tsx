@@ -15,12 +15,11 @@ import { SheetTopBar } from '../SheetTopBar';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { DoneMenu } from './DoneMenu';
-import { DoneTile, type DoneTileProps } from './DoneTile';
+import { DoneTile, TILE_GAP, type DoneTileProps } from './DoneTile';
 import { InlineUndo } from './InlineUndo';
 import type { LastAnswerLine } from './use-last-answer';
 
 const GUTTER = spacing[4];
-const GAP = spacing[2];
 const keyOf = ({ clip }: Tile) => clip.id;
 
 type Props = {
@@ -157,7 +156,7 @@ export function DoneView(props: Props) {
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const columns = tileColumns(width - GUTTER * 2, GAP, fontScale);
+  const columns = tileColumns(width - GUTTER * 2, TILE_GAP, fontScale);
   const renderItem = useCallback(
     ({ item }: { item: Tile }) => (
       <View style={styles.cell}>
@@ -214,7 +213,7 @@ export function DoneView(props: Props) {
             renderItem={renderItem}
             keyExtractor={keyOf}
             contentContainerStyle={{
-              paddingHorizontal: GUTTER - GAP / 2,
+              paddingHorizontal: GUTTER - TILE_GAP / 2,
               paddingTop: spacing[2],
               paddingBottom: toPost ? spacing[4] : bottom + spacing[6],
             }}
@@ -268,10 +267,10 @@ export function DoneView(props: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // The list pads by the gutter less half a gap, and each cell adds that half on both of its sides.
-  cell: { flex: 1, paddingHorizontal: GAP / 2, paddingBottom: spacing[2] },
-  header: { paddingHorizontal: GAP / 2, paddingBottom: spacing[3], gap: spacing[2] },
-  footer: { paddingHorizontal: GAP / 2, paddingTop: spacing[2] },
+  // The list pads by the gutter less half a gap, and each tile adds that half on both of its sides.
+  cell: { flex: 1, paddingBottom: spacing[2] },
+  header: { paddingHorizontal: TILE_GAP / 2, paddingBottom: spacing[3], gap: spacing[2] },
+  footer: { paddingHorizontal: TILE_GAP / 2, paddingTop: spacing[2] },
   line: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing[1] },
   words: { flexShrink: 1 },
   note: { flex: 1, textAlign: 'center', paddingBottom: spacing[2] },

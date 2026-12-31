@@ -85,7 +85,7 @@ vi.mock('../../BottomActionBar', () => ({
     )),
   ],
 }));
-vi.mock('../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
 vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children, testID }: Pressed) => <div data-testid={testID}>{children}</div>,
 }));
@@ -222,6 +222,19 @@ it('says what the check doubts, in the menu of the tile and to a screen reader',
   expect(spies.onUndo).toHaveBeenCalledExactlyOnceWith('video-2');
   expect(screen.getByTestId('done-video-video-2').getAttribute('aria-label')).toContain('bulk.checkFinish');
   expect(screen.getAllByText('bulk.checkFinish')).toHaveLength(1);
+});
+
+it('keeps Send or Attempt as a glyph beside the doubt, apart from the word that can drop on a narrow tile', () => {
+  render(<DoneView {...three} tiles={savedForStory({ count: 3, isDoubted: true })} />);
+  const glyphs = tiles().map((tile) => [...tile.querySelectorAll<HTMLElement>('[data-icon]')]);
+  expect(glyphs.map((icons) => icons.map(({ dataset }) => dataset.icon))).toEqual([
+    ['circle'],
+    ['tick.fill'],
+    ['tick.fill', 'warning'],
+  ]);
+  const [tick, warning] = glyphs[2];
+  expect(tick.parentElement).toBe(warning.parentElement);
+  expect(tick.parentElement!.textContent).toBe('');
 });
 
 it('has no bar without a send to post, and posts nothing by itself', () => {
