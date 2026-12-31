@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -9,6 +9,7 @@ import {
   type SprayDetailRowKey,
   type SprayShareTarget,
 } from '../../components/board-discovery/spray-detail-rows';
+import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
 import { confirmSprayWallReset } from './confirm-spray-wall-reset';
 import { getSprayWall, sprayWallViewerGeneration, subscribeToSprayWalls } from './spray-wall-registry';
 import { trackSprayEvent } from './spray-telemetry';
@@ -55,10 +56,13 @@ export function useSprayWallSheetActions(
   const mountedRef = useRef(false);
   const requestRef = useRef(0);
   const pendingRef = useRef(false);
-  const [shareSnapshot, setShareSnapshot] = useState<ShareSnapshot | null>(null);
-  const [shareVisible, setShareVisible] = useState(false);
-  const shareVisibleRef = useRef(shareVisible);
-  shareVisibleRef.current = shareVisible;
+  const {
+    data: shareSnapshot,
+    visible: shareVisible,
+    open: showShare,
+    close: closeShare,
+    clearIfClosed: clearShareSnapshot,
+  } = useDeferredSheetData<ShareSnapshot>();
 
   const cancelPendingAction = useCallback(() => {
     requestRef.current += 1;
@@ -66,8 +70,8 @@ export function useSprayWallSheetActions(
   }, []);
   useEffect(() => {
     cancelPendingAction();
-    setShareVisible(false);
-  }, [signature, cancelPendingAction]);
+    closeShare();
+  }, [signature, cancelPendingAction, closeShare]);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -85,13 +89,13 @@ export function useSprayWallSheetActions(
     const checkShare = () => {
       const { shareTarget } = liveSprayWallActions(board, viewerUserId, getSprayWall(board.layoutId));
       if (shareTarget?.url !== shareSnapshot.url) {
-        setShareVisible(false);
+        closeShare();
       }
     };
     const unsubscribe = subscribeToSprayWalls(checkShare);
     checkShare();
     return unsubscribe;
-  }, [board, viewerUserId, shareVisible, shareSnapshot]);
+  }, [board, viewerUserId, shareVisible, shareSnapshot, closeShare]);
 
   const openAction = useCallback(
     async (wallUuid: string, action: SprayDetailRowKey | 'share') => {
@@ -148,8 +152,7 @@ export function useSprayWallSheetActions(
           return;
         }
         if (target) {
-          setShareSnapshot({ ...target, wallUuid, wallName: activeWall.name });
-          setShareVisible(true);
+          showShare({ ...target, wallUuid, wallName: activeWall.name });
         } else if (href) {
           router.push(href);
         }
@@ -159,7 +162,7 @@ export function useSprayWallSheetActions(
         }
       }
     },
-    [dismissAndWait, t],
+    [dismissAndWait, t, showShare],
   );
 
   const openMaintenance = useCallback(
@@ -174,12 +177,6 @@ export function useSprayWallSheetActions(
     },
     [openAction],
   );
-  const closeShare = useCallback(() => setShareVisible(false), []);
-  const clearShareSnapshot = useCallback(() => {
-    if (!shareVisibleRef.current) {
-      setShareSnapshot(null);
-    }
-  }, []);
 
   return {
     openMaintenance,
