@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { climbLog } from '../../dev/fixtures/climb-logs';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
@@ -15,6 +16,8 @@ import { targetWithoutClimb } from './video-post-target';
 // The page before Post: what goes up, who can watch it, and the board it names.
 
 const noop = () => {};
+// The rows can ask the catalogue for a grade. These have one, so nothing is fetched.
+const queryClient = new QueryClient();
 const send = (name: string, grade: string) =>
   targetWithoutClimb({ boardName: 'kilter', uuid: name, name, angle: 35, isMirror: false }, grade);
 const SENDS = [
@@ -112,7 +115,7 @@ function Details({
         };
       })}
       leading={{ kind: 'back', onPress: noop }}
-      number={count}
+      number={wrong === 'logChanged' ? count - 1 : count}
       isLinked={isLinked}
       isBusy={isBusy}
       onPost={noop}
@@ -125,9 +128,11 @@ const details = (name: string, props: DetailsProps = {}): ComponentStory => ({
   layout: 'fullscreen',
   readiness: 'explicit',
   render: (controls) => (
-    <AlwaysDark>
-      <Details {...controls} {...props} />
-    </AlwaysDark>
+    <QueryClientProvider client={queryClient}>
+      <AlwaysDark>
+        <Details {...controls} {...props} />
+      </AlwaysDark>
+    </QueryClientProvider>
   ),
 });
 
