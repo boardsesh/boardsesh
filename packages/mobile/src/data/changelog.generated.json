@@ -1,6 +1,55 @@
 {
-  "generatedAt": "2026-12-31T03:42:54.497Z",
+  "generatedAt": "2026-12-31T04:24:47.514Z",
   "entries": [
+    {
+      "prNumber": 9672,
+      "category": "fixed",
+      "title": "The first climb stays below the filter chips when you open Climbs on iPhone.",
+      "mergedAt": "2026-12-31T04:08:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9672"
+    },
+    {
+      "prNumber": 9671,
+      "category": "fixed",
+      "title": "MoonBoard climbs with recorded sends no longer show Project just because that angle has no grade.",
+      "mergedAt": "2026-12-31T04:07:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9671"
+    },
+    {
+      "prNumber": 9665,
+      "category": "fixed",
+      "title": "Home now uses the same familiar French across your shortcuts.",
+      "mergedAt": "2026-12-31T04:07:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9665"
+    },
+    {
+      "prNumber": 9670,
+      "category": "fixed",
+      "title": "See the grade each climber logged in your session history.",
+      "mergedAt": "2026-12-31T04:07:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9670"
+    },
+    {
+      "prNumber": 9667,
+      "category": "fixed",
+      "title": "Move from a sheet to the next screen without an extra pause.",
+      "mergedAt": "2026-12-31T04:06:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9667"
+    },
+    {
+      "prNumber": 9676,
+      "category": "fixed",
+      "title": "Open a shared unlisted Spraywall again after restarting Boardsesh and its photo and climbs load together.",
+      "mergedAt": "2026-12-31T04:06:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9676"
+    },
+    {
+      "prNumber": 9666,
+      "category": "fixed",
+      "title": "Reopen an older climb link and the climb loads again.",
+      "mergedAt": "2026-12-31T04:05:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9666"
+    },
     {
       "prNumber": 9597,
       "category": "new",

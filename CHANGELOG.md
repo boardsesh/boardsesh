@@ -24,6 +24,13 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- The first climb stays below the filter chips when you open Climbs on iPhone. ([#9672](https://github.com/boardsesh/boardsesh/pull/9672))
+- MoonBoard climbs with recorded sends no longer show Project just because that angle has no grade. ([#9671](https://github.com/boardsesh/boardsesh/pull/9671))
+- Home now uses the same familiar French across your shortcuts. ([#9665](https://github.com/boardsesh/boardsesh/pull/9665))
+- See the grade each climber logged in your session history. ([#9670](https://github.com/boardsesh/boardsesh/pull/9670))
+- Move from a sheet to the next screen without an extra pause. ([#9667](https://github.com/boardsesh/boardsesh/pull/9667))
+- Open a shared unlisted Spraywall again after restarting Boardsesh and its photo and climbs load together. ([#9676](https://github.com/boardsesh/boardsesh/pull/9676))
+- Reopen an older climb link and the climb loads again. ([#9666](https://github.com/boardsesh/boardsesh/pull/9666))
 - Compare Stōkt’s free wall scans with monthly and yearly subscriptions. ([#9135](https://github.com/boardsesh/boardsesh/pull/9135))
   See updated store ratings and the Woods app version in the guides.
 
