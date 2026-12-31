@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 type ListScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
@@ -23,7 +23,6 @@ export function useListChromeClearance({
   const lastScrollRef = useRef<ScrollPosition | null>(null);
   const pendingScrollRef = useRef<ScrollPosition | null>(null);
   const topOffsetRef = useRef(topOffset);
-  topOffsetRef.current = topOffset;
   const forwardedScrollRef = useRef(onScroll);
   forwardedScrollRef.current = onScroll;
 
@@ -97,6 +96,24 @@ export function useListChromeClearance({
     lastScrollRef.current = list ? { list, offset } : null;
     list?.scrollToOffset({ offset, animated: false });
   }, [listRef]);
+
+  useLayoutEffect(() => {
+    const previousTop = topOffsetRef.current;
+    topOffsetRef.current = topOffset;
+    // A cold-start search can reset against Expo's estimated bar height.
+    // If UIKit reports a taller bar, follow it only from the old resting
+    // position. A pull, a scrolled list or UIKit's own correction wins.
+    const lastScroll = lastScrollRef.current;
+    if (
+      previousTop < 0 &&
+      topOffset < previousTop - TOP_SLACK &&
+      lastScroll?.list === listRef.current &&
+      Math.abs(lastScroll.offset - previousTop) <= TOP_SLACK &&
+      lastScroll.offset > topOffset + TOP_SLACK
+    ) {
+      resetScrollToTop();
+    }
+  }, [listRef, resetScrollToTop, topOffset]);
 
   /** Whether the list rests at its top. Read when needed: no scroll event renders anything for it. */
   const isAtTop = useCallback(() => {

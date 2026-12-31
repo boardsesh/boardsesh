@@ -9,10 +9,13 @@ function renderClearance(topOffset = -100) {
   const listRef = { current: { scrollToOffset } };
   const forwardedScroll = vi.fn();
   let renders = 0;
-  const view = renderHook(() => {
-    renders += 1;
-    return useListChromeClearance({ initialHeight: 100, topOffset, listRef, onScroll: forwardedScroll });
-  });
+  const view = renderHook(
+    (insetTop: number) => {
+      renders += 1;
+      return useListChromeClearance({ initialHeight: 100, topOffset: insetTop, listRef, onScroll: forwardedScroll });
+    },
+    { initialProps: topOffset },
+  );
   const measure = (height: number) => act(() => view.result.current.onChromeHeightChange(height));
   const scroll = (offset: number) =>
     act(() =>
@@ -25,6 +28,48 @@ function renderClearance(topOffset = -100) {
 }
 
 describe('useListChromeClearance', () => {
+  it('keeps a search reset at the top when UIKit replaces the estimated header height', () => {
+    const estimatedTop = -(62 + 44 - 5 - 1 / 3);
+    const { result, rerender, measure, commitLayout, scrollToOffset } = renderClearance(estimatedTop);
+    measure(44);
+    act(() => result.current.resetScrollToTop());
+    expect(scrollToOffset).toHaveBeenCalledWith({ offset: estimatedTop, animated: false });
+
+    rerender(-116);
+    expect(scrollToOffset).toHaveBeenLastCalledWith({ offset: -116, animated: false });
+    expect(result.current.isAtTop()).toBe(true);
+    measure(104);
+    commitLayout();
+    expect(scrollToOffset).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts a rounded resting offset and ignores subpoint inset updates', () => {
+    const { scroll, rerender, scrollToOffset } = renderClearance(-100.66);
+    scroll(-101);
+    rerender(-116);
+    rerender(-116.33);
+    expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith({ offset: -116, animated: false });
+  });
+
+  it.each([-85, 450, -125, -116])('leaves a scroll, pull or UIKit correction at %s alone', (offset) => {
+    const { scroll, rerender, scrollToOffset } = renderClearance();
+    scroll(offset);
+    rerender(-116);
+    expect(scrollToOffset).not.toHaveBeenCalled();
+  });
+
+  it('does not follow a shrinking bar or apply a correction to a new list', () => {
+    const { listRef, scroll, rerender, scrollToOffset } = renderClearance();
+    scroll(-100);
+    rerender(-80);
+    expect(scrollToOffset).not.toHaveBeenCalled();
+    scroll(-80);
+    const nextList = { scrollToOffset: vi.fn() };
+    listRef.current = nextList;
+    rerender(-116);
+    expect(nextList.scrollToOffset).not.toHaveBeenCalled();
+  });
+
   it('measures initial chrome and an initially open rail without scrolling', () => {
     const { result, measure, commitLayout, scrollToOffset } = renderClearance();
     measure(0);
