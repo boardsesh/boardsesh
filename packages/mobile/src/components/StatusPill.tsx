@@ -20,6 +20,8 @@ export type StatusPillProps = {
   tone?: StatusPillTone;
   /** A 12pt glyph before the label, in the label colour. */
   icon?: IconName;
+  /** Has a line to itself, where a long label at large text takes a second line inside the pill. */
+  wraps?: boolean;
   testID?: string;
 };
 
@@ -53,10 +55,19 @@ function toneColors(
  * It never shrinks and never truncates: put it in a row beside text that can
  * (`ArtRow`'s `status` does this), so the title gives way first.
  */
-export const StatusPill = memo(function StatusPill({ label, tone = 'neutral', icon, testID }: StatusPillProps) {
+export const StatusPill = memo(function StatusPill({
+  label,
+  tone = 'neutral',
+  icon,
+  wraps = false,
+  testID,
+}: StatusPillProps) {
   const { status, brandColors } = useTheme();
   const colors = toneColors(status, brandColors, tone);
-  const fillStyle = useMemo(() => [styles.pill, { backgroundColor: colors.fill }], [colors.fill]);
+  const fillStyle = useMemo(
+    () => [styles.pill, wraps ? styles.wraps : null, { backgroundColor: colors.fill }],
+    [wraps, colors.fill],
+  );
   return (
     <View style={fillStyle} testID={testID}>
       {icon ? <Icon name={icon} size={12} color={colors.label} /> : null}
@@ -77,4 +88,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: borderRadius.full,
   },
+  // A capsule's ends would cut into the corners of two lines.
+  wraps: { flexShrink: 1, maxWidth: '100%', borderRadius: borderRadius.lg },
 });

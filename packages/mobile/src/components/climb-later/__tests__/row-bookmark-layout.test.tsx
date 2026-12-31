@@ -31,7 +31,8 @@ vi.mock('../../Text', () => ({
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ size }: { size: number }) => createElement('i', { 'data-size': size }) }));
 
-const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
+// The last word of a key is about as wide as its text.
+const translation = { t: (key: string) => key.split('.').at(-1), i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({

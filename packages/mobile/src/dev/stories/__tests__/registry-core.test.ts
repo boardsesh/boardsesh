@@ -1,3 +1,5 @@
+import { globSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildStoryRegistry, findStory, moduleIdFromPath, toKebab } from '../registry-core';
 import type { StoryModule } from '../types';
@@ -51,6 +53,13 @@ describe('buildStoryRegistry', () => {
         { path: './b/CrewBrowse.stories.tsx', module: storyModule('B', ['pills']) },
       ]),
     ).toThrow(/crew-browse--pills.*\.\/a\/CrewBrowse.*\.\/b\/CrewBrowse/);
+  });
+
+  it('never meets two story files of one name in the app, whose stories would share ids and break the index', () => {
+    const paths = globSync('**/*.stories.tsx', { cwd: join(__dirname, '../../..') });
+    expect(paths.length).toBeGreaterThan(0);
+    const pathsByModule = Map.groupBy(paths, moduleIdFromPath);
+    expect([...pathsByModule.values()].filter((sameName) => sameName.length > 1)).toEqual([]);
   });
 });
 

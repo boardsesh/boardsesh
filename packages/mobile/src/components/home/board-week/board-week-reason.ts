@@ -32,7 +32,10 @@ function countWords({ isNew, countKind, count, isSetterFollowed }: Reason, step:
     : t('mobile.home.sections.boardWeek.climbersMonth', { count });
 }
 
-/** Who the climber follows that logged it. Three by name, the rest in a number. */
+/**
+ * Who the climber follows that logged it, a send or a try: the server does not say which, and `sends` counts
+ * everybody's, so the words hold for both. Three by name, the rest in a number.
+ */
 function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Translate): string | null {
   if (followedClimberCount <= 0) {
     return null;
@@ -46,10 +49,10 @@ function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Tr
   }
   const others = followedClimberCount - names.length;
   const listed = others > 0 ? `${names.join(', ')} +${others}` : names.join(', ');
-  return t('mobile.home.sections.boardWeek.followedTried', { count: followedClimberCount, names: listed });
+  return t('mobile.home.sections.boardWeek.followedLogged', { count: followedClimberCount, names: listed });
 }
 
-/** The lines under a climb's name: its grade and why it is on the list, then who tried it. */
+/** The lines under a climb's name: its grade and why it is on the list, then who logged it. */
 export function boardWeekReasonLines(grade: string | null, reason: Reason, step: Step, t: Translate): string[] {
   const usual = reason.usualCount == null ? 0 : Math.round(reason.usualCount);
   const counts = countWords(reason, step, t);

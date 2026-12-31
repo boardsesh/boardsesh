@@ -62,7 +62,10 @@ const PROJECT_VIEWS: ReadonlyMap<string, ProjectClimbView> = new Map(
       sizeId,
       setIds: setIds.split(',').map(Number),
     };
-    return [projectKey(boardName, climb.uuid), { name: climb.name, frames: climb.frames, boardConfig }];
+    return [
+      projectKey(boardName, climb.uuid),
+      { name: climb.name, difficulty: null, frames: climb.frames, boardConfig },
+    ];
   }),
 );
 

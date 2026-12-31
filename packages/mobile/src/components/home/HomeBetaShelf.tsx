@@ -7,6 +7,7 @@ import { spacing } from '../../theme/tokens';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { videoCardSize } from '../climb-videos/VideoCardFace';
 import { BetaVideoCard } from '../play-drawer/BetaVideoCard';
+import { linkGradeKey, type LinkGrades } from './link-grades';
 import { HOME_BETA_CAPTION_HEIGHT, LinkedCaption, PostedCaption } from './HomeBetaCaption';
 
 const CARD_GAP = spacing[3];
@@ -38,20 +39,31 @@ function CardGap() {
 
 type HomeBetaShelfProps = {
   items: readonly HomeBetaItem[];
+  /** The grades of the climbs in the links. They come after the cards. */
+  linkGrades: LinkGrades;
   onOpenVideo: (video: ShownVideo) => void;
   onOpenClimb: (climb: HomeBetaClimb) => void;
 };
 
 /** Fresh beta's cards, with the climb and whose video it is under each. A glance and not a feed: one page of each kind. */
-export const HomeBetaShelf = memo(function HomeBetaShelf({ items, onOpenVideo, onOpenClimb }: HomeBetaShelfProps) {
+export const HomeBetaShelf = memo(function HomeBetaShelf({
+  items,
+  linkGrades,
+  onOpenVideo,
+  onOpenClimb,
+}: HomeBetaShelfProps) {
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<HomeBetaItem>) =>
       item.kind === 'video' ? (
         <PostedCard video={item.video} onOpenVideo={onOpenVideo} onOpenClimb={onOpenClimb} />
       ) : (
-        <LinkedCard video={item.video} onOpenClimb={onOpenClimb} />
+        <LinkedCard
+          video={item.video}
+          difficulty={linkGrades.get(linkGradeKey(item.video)) ?? null}
+          onOpenClimb={onOpenClimb}
+        />
       ),
-    [onOpenVideo, onOpenClimb],
+    [linkGrades, onOpenVideo, onOpenClimb],
   );
   return (
     // FlatList, not FlashList: at most 30 fixed-size cards snapping on getItemLayout.
@@ -97,8 +109,9 @@ const PostedCard = memo(function PostedCard({
 
 const LinkedCard = memo(function LinkedCard({
   video,
+  difficulty,
   onOpenClimb,
-}: Pick<HomeBetaShelfProps, 'onOpenClimb'> & { video: RecentBetaVideo }) {
+}: Pick<HomeBetaShelfProps, 'onOpenClimb'> & { video: RecentBetaVideo; difficulty: string | null }) {
   const { betaLink, boardType, layoutId } = video;
   const { climb_uuid: climbUuid, angle } = betaLink;
   const openClimb = useMemo(
@@ -109,7 +122,7 @@ const LinkedCard = memo(function LinkedCard({
   return (
     <View style={styles.card}>
       <BetaVideoCard link={betaLink} size="large" isNamedBelow />
-      <LinkedCaption video={video} onOpen={openClimb} />
+      <LinkedCaption video={video} difficulty={difficulty} onOpen={openClimb} />
     </View>
   );
 });

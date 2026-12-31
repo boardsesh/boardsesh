@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { WeekDay, WeekSummary } from '@boardsesh/profile-stats';
@@ -27,6 +27,8 @@ const DOT_SIZE = 28;
 const TODAY_RING = 2;
 /** A run of one week is just this week; the pill shows from the second. */
 const MIN_WEEKS_SHOWN = 2;
+/** From here the pill never fits beside the totals, so it has a line of its own. */
+const STACKED_FONT_SCALE = 1.35;
 const NARROW_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'narrow' };
 const LONG_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'long' };
 
@@ -81,6 +83,7 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
   const { systemColors } = useTheme();
   const { formatGradeByDifficultyId } = useGradeFormat();
   const { record, hardestSend } = summary;
+  const isStacked = useWindowDimensions().fontScale >= STACKED_FONT_SCALE;
 
   // Quiet, and only a start line: dots would be a row of blanks.
   if (summary.isEmpty || summary.isDormant) {
@@ -160,8 +163,8 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
   };
   return (
     <Card>
-      <View style={styles.headline}>
-        <View style={styles.totals}>
+      <View style={isStacked ? styles.headlineStacked : styles.headline} testID="home-week-headline">
+        <View style={isStacked ? undefined : styles.totals}>
           {/* A week with nothing logged yet reads as a start, never as "0 sessions". */}
           {summary.sessions > 0 ? (
             <Text variant="headline" color={systemColors.label} testID="home-week-totals">
@@ -182,6 +185,7 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
         {summary.weeksRunning >= MIN_WEEKS_SHOWN ? (
           <StatusPill
             label={t('mobile.home.sections.week.weeksRunning', { count: summary.weeksRunning })}
+            wraps={isStacked}
             testID="home-week-running"
           />
         ) : null}
@@ -239,12 +243,18 @@ const WeekDots = memo(function WeekDots({ days }: { days: readonly WeekDay[] }) 
 const styles = StyleSheet.create({
   headline: {
     flexDirection: 'row',
+    // A long pill goes under the totals before it squeezes them.
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: spacing[2],
+  },
+  headlineStacked: {
     alignItems: 'flex-start',
     gap: spacing[2],
   },
   totals: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    flexShrink: 1,
     gap: spacing[1],
   },
   dots: {

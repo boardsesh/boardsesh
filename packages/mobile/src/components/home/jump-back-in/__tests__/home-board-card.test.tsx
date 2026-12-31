@@ -11,10 +11,12 @@ const KILTER = {
   name: 'Kilter 12×12',
   boardType: 'kilter',
   gymName: 'Blochaus',
-  sizeName: '12 x 12',
+  sizeId: 10,
+  // The server sends none: the app has the sizes itself.
+  sizeName: null,
   angle: 40,
 };
-const HOME_WALL = { ...KILTER, uuid: 'board-2', name: "Marco's wall", gymName: null, sizeName: '12 x 10', angle: 35 };
+const HOME_WALL = { ...KILTER, uuid: 'board-2', name: "Marco's wall", gymName: null, sizeId: 17, angle: 35 };
 
 const phone = vi.hoisted(() => ({
   homeBoard: null as object | null,
@@ -191,7 +193,7 @@ describe('on a board', () => {
   it('says the size on a wall with no gym', () => {
     on(HOME_WALL);
     render(createElement(HomeBoardCard));
-    expect(summary()).toContain("Marco's wall, 12 x 10 · 35°");
+    expect(summary()).toContain("Marco's wall, 7x10 · 35°");
   });
 
   it('Climb opens the climb list of the board on the card, without picking it again', async () => {
@@ -248,7 +250,7 @@ describe('on a board', () => {
     cleanup();
     phone.myBoards = [];
     render(createElement(HomeBoardCard));
-    expect(summary()).toMatch(/youreOn, Kilter[^,]*, 12 x 12 · 25°$/);
+    expect(summary()).toMatch(/youreOn, Kilter[^,]*, 12 x 12 with kickboard · 25°$/);
   });
 
   it('the board name opens the picker, and a new pick comes back to Home and changes the card', async () => {

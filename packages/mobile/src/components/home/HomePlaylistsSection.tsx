@@ -19,6 +19,7 @@ import { smartPlaylistByType, smartPlaylistHref, type SmartPlaylistPresentation 
 import { useAuth } from '../../providers/auth-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { HomeSectionFrame } from './HomeSectionFrame';
+import { useBoardWeek } from './board-week/use-board-week';
 
 // Climbs to try next, at the climber's level and not sent yet (#7689). Projects
 // get their own shelf (#7691); Climb later has a tile on Discover.
@@ -51,6 +52,17 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
     [countsQuery.data],
   );
 
+  // This week on your board already has New for the board on the card. With it the row says that count and opens on
+  // that board, as See all there does. Without it, both are for the board the server picks.
+  const week = useBoardWeek({ asks: false });
+  const newCount = week?.new.totalCount;
+  const { uuid: boardUuid, sizeId, angle } = week?.board ?? {};
+  const newBoard = useMemo(
+    () =>
+      boardUuid !== undefined && sizeId !== undefined && angle !== undefined ? { boardUuid, sizeId, angle } : undefined,
+    [boardUuid, sizeId, angle],
+  );
+
   const openSmartPlaylist = useCallback(
     (smartType: SmartPlaylistType) => {
       hapticLight();
@@ -58,9 +70,10 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
       // With its anchor: a Discover tab that has not been opened yet would
       // otherwise hold only this list, and back would leave Discover's main page
       // unreachable (the JS tab bars mount tabs lazily).
-      router.push(smartPlaylistHref(smartType, 'home'), { withAnchor: true });
+      const board = smartType === 'RECOMMENDED_FRESH' ? newBoard : undefined;
+      router.push(smartPlaylistHref(smartType, 'home', board), { withAnchor: true });
     },
-    [router],
+    [router, newBoard],
   );
   const openAllPlaylists = useCallback(() => {
     hapticLight();
@@ -73,7 +86,8 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
     <HomeSectionFrame title={tFeed('mobile.home.sections.playlists.title')} testID="home-section-playlists">
       <InsetGroupedList>
         {HOME_SMART_PLAYLISTS.map((preset) => {
-          const count = countByType.get(preset.type);
+          const counted = countByType.get(preset.type);
+          const count = preset.type === 'RECOMMENDED_FRESH' ? (newCount ?? counted) : counted;
           return (
             <SmartPlaylistRow
               key={preset.type}

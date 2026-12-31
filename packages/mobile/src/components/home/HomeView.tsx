@@ -15,6 +15,7 @@ import { OfflineStateView } from '../OfflineStateView';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { EmptyState } from '../EmptyState';
+import { homeTouchHandlers } from './home-touch';
 
 const INITIAL_FEED_SKELETON_KEYS = ['home-feed-skeleton-1', 'home-feed-skeleton-2', 'home-feed-skeleton-3'];
 const NEXT_PAGE_FEED_SKELETON_KEYS = ['home-feed-footer-skeleton-1', 'home-feed-footer-skeleton-2'];
@@ -162,7 +163,11 @@ export function HomeView({
     return null;
   };
   return (
-    <View testID="home-screen" style={[styles.flex, { backgroundColor: systemColors.background }]}>
+    <View
+      testID="home-screen"
+      style={[styles.flex, { backgroundColor: systemColors.background }]}
+      {...homeTouchHandlers}
+    >
       <ContentRenderMarker route="/home" count={feedItems.length} />
       <ReadableColumn style={styles.flex}>
         <FlashList

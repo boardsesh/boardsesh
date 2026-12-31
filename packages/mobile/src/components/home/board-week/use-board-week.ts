@@ -29,8 +29,10 @@ export type BoardWeek = GetWeekOnBoardQueryResponse['weekOnBoard'] & {
  *
  * Its own request and never part of a batch, so a server that does not know the field costs Home
  * only this section.
+ *
+ * Without `asks` it only reads what the section has already asked for.
  */
-export function useBoardWeek(): BoardWeek | null {
+export function useBoardWeek({ asks = true }: { asks?: boolean } = {}): BoardWeek | null {
   const { isAuthenticated } = useAuth();
   const { board, isResolving } = useHomeBoard();
   const { data: activeBoard, isError: activeBoardFailed } = useActiveBoard();
@@ -52,7 +54,7 @@ export function useBoardWeek(): BoardWeek | null {
       previousQuery && queryKey.slice(0, -1).every((part, index) => previousQuery.queryKey[index] === part)
         ? previous
         : undefined,
-    enabled: askedFor !== null,
+    enabled: asks && askedFor !== null,
     staleTime: STALE_MS,
     retry: false,
     // Home stays mounted under the other tabs. A tick logged there marks this stale, and it asks

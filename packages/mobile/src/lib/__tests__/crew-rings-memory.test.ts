@@ -6,13 +6,14 @@ vi.mock('../clock', () => ({ nowMs: () => Date.parse('2026-12-30T10:00:00.000Z')
 import {
   forgetCrewRingMarks,
   forgetCrewRings,
+  hadRingsLastTime,
   markCrewRingOpened,
   readCrewRingsMemory,
   rememberHadRings,
   resetCrewRingsMemoryForTests,
 } from '../crew-rings-memory';
 
-const NOTHING = { hadRings: false, marks: {} };
+const NOTHING = { hadRings: undefined, marks: {} };
 const stored = new Map<string, string>();
 /** The app starts again with what is on the phone. */
 const restart = () =>
@@ -36,6 +37,13 @@ describe('what this phone keeps for the crew rings', () => {
     expect(readCrewRingsMemory('me')).toMatchObject({ hadRings: true, marks: { kim: '2026-12-22T10:00:00.000Z' } });
     expect(readCrewRingsMemory('other')).toEqual(NOTHING);
     expect(readCrewRingsMemory(undefined)).toEqual(NOTHING);
+  });
+
+  it('knows for the first frame, before the account is read, and that there was nobody too', () => {
+    expect(hadRingsLastTime()).toBeUndefined();
+    rememberHadRings('me', false);
+    restart();
+    expect(hadRingsLastTime()).toBe(false);
   });
 
   it('is never mixed with that of another account', () => {
