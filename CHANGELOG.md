@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-31
+
+### New
+
+- Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow ([#9651](https://github.com/boardsesh/boardsesh/pull/9651))
+
 ## 2026-12-30
 
 ### App update
@@ -12,6 +18,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See what's on at your gym, right on Home: the lists your gym picked, who climbed today and the next comp. ([#9652](https://github.com/boardsesh/boardsesh/pull/9652))
+- Home starts with your crew: the title and the crew filter are gone, and the feed always shows the climbers you follow. ([#9619](https://github.com/boardsesh/boardsesh/pull/9619))
 - Your top project's tile on Home now tells you when there's new beta. ([#9653](https://github.com/boardsesh/boardsesh/pull/9653))
   Watch all its new videos and the mark goes away.
 - See who in your crew is climbing right now, at the top of Home ([#9646](https://github.com/boardsesh/boardsesh/pull/9646))
