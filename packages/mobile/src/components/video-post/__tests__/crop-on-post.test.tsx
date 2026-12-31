@@ -90,6 +90,15 @@ vi.mock('../ArchiveDraft', () => ({
 }));
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
+vi.mock('../../../lib/climb-videos/own-still', () => ({ readStill: () => new Promise(() => {}) }));
+vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../AppMenu', async () => (await import('./fake-native')).controls.AppMenu);
+vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../../ChromeIconButton', async () => (await import('./fake-native')).controls.ChromeIconButton);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
@@ -123,6 +132,12 @@ const tap = async (name: string) => {
   fireEvent.click(button(name));
   await settled();
 };
+/** On to the last page, and Post there. */
+const post = async () => {
+  await tap('Next');
+  await tap('Post');
+};
+const isCropping = () => words().includes(HINT);
 const bar = async (part: 'leading' | 'trailing') => {
   fireEvent.click(screen.getByTestId(`sheet-top-bar-${part}`));
   await settled();
@@ -178,22 +193,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('a video that was filmed sideways', () => {
-  it('opens in Crop, and Done leads to Post', async () => {
+  it('is marked, and Next leads to Crop until they had a look there', async () => {
     await open();
-    expect(words()).toContain(HINT);
+    // On the page first, with its middle in the frame. Nothing opens by itself.
+    expect([isCropping(), screen.queryByTestId('post-crop-dot') !== null]).toEqual([false, true]);
+    expect(button('Crop needed')).toBeTruthy();
+    await tap('Next');
+    expect(isCropping()).toBe(true);
+    // Without Done it is still open.
+    await bar('leading');
+    expect(button('Crop needed')).toBeTruthy();
+    await tap('Next');
     await bar('trailing');
-    expect(words()).not.toContain(HINT);
+    expect([isCropping(), screen.queryByTestId('post-crop-dot')]).toEqual([false, null]);
     expect(button('Crop')).toBeTruthy();
+    await tap('Next');
+    expect(button('Post')).toBeTruthy();
     expect(phone.cuts).toEqual([]);
   });
 
-  it('goes up as the part that Crop and Post show', async () => {
+  it('goes up as the part that Crop and the page show', async () => {
     await open();
+    await tap('Crop needed');
     await cropCloser();
     const inCrop = picture();
     await bar('trailing');
     const onPost = picture();
-    await bar('trailing');
+    await post();
     const { frame } = phone.cuts[0].request;
     expect(frame).toMatchObject({ ...DRAWN_FRAME, fit: 'fill', focusY: 0.5 });
     expect(frame?.zoom).toBeCloseTo(1.1);
@@ -205,10 +231,11 @@ describe('a video that was filmed sideways', () => {
     expect(cutOnTheLeft).toBeGreaterThan(0.35);
   });
 
-  it('goes up as its middle when they leave Crop at once', async () => {
+  it('goes up as its middle when that is fine by them', async () => {
     await open();
-    await bar('leading');
+    await tap('Crop needed');
     await bar('trailing');
+    await post();
     expect(phone.cuts[0].request.frame).toEqual({ ...DRAWN_FRAME, ...MIDDLE });
     await act(async () => phone.cuts[0].end(9_000_000));
     expect(phone.posted).toMatchObject([{ uri: 'crop.mp4', isCut: true }]);
@@ -221,6 +248,7 @@ describe('a video that was filmed sideways', () => {
     ['Android’s Back', () => act(async () => pressBack())],
   ])('%s leaves the crop as it was', async (_what, leave) => {
     await open();
+    await tap('Crop needed');
     await cropCloser();
     await bar('trailing');
     const before = picture();
@@ -238,8 +266,9 @@ describe('a video that was filmed sideways', () => {
 
   it('never goes up uncropped: when the crop fails nothing is posted, and it says so', async () => {
     await open();
+    await tap('Next');
     await bar('trailing');
-    await bar('trailing');
+    await post();
     await act(async () => phone.cuts[0].end(null));
     expect(phone.posted).toEqual([]);
     expect(jobProblem()).toBe('We couldn’t crop this video, so nothing was posted. Try again.');
@@ -251,18 +280,21 @@ describe('a video that was filmed sideways', () => {
 
   it('goes up cropped, also when that file is the larger one', async () => {
     await open();
+    await tap('Next');
     await bar('trailing');
-    await bar('trailing');
+    await post();
     await act(async () => phone.cuts[0].end(35_000_000));
     expect(phone.posted).toMatchObject([{ uri: 'crop.mp4', isCut: true }]);
   });
 
   it('can be moved, and nothing else, when it has no pixels for a zoom', async () => {
     await open({ width: 1280, height: 720 });
+    await tap('Next');
+    expect(words()).toContain('Drag to move');
     expect(words()).not.toContain(HINT);
     await cropCloser();
     await bar('trailing');
-    await bar('trailing');
+    await post();
     const { frame } = phone.cuts[0].request;
     expect(frame).not.toHaveProperty('zoom');
     expect(frame?.focusX).toBeGreaterThan(0.5);
@@ -270,10 +302,10 @@ describe('a video that was filmed sideways', () => {
 });
 
 describe('a video that was filmed upright', () => {
-  it('opens on Post, and goes up as it is when nobody crops it', async () => {
+  it('needs no crop, and goes up as it is when nobody crops it', async () => {
     await open(UPRIGHT);
-    expect(words()).not.toContain(HINT);
-    await bar('trailing');
+    expect(screen.queryByTestId('post-crop-dot')).toBeNull();
+    await post();
     expect(phone.cuts).toEqual([]);
     expect(phone.posted).toMatchObject([{ uri: 'try.mov', isCut: false }]);
   });
@@ -283,14 +315,14 @@ describe('a video that was filmed upright', () => {
     await tap('Crop');
     await tap('Zoom in: crop-picture');
     await bar('trailing');
-    await bar('trailing');
+    await post();
     expect(phone.cuts[0].request.frame?.zoom).toBeCloseTo(1.1);
   });
 
   it('has no Crop when it has no pixels for a zoom', async () => {
     await open({ width: 540, height: 960 });
     expect(screen.queryByRole('button', { name: 'Crop' })).toBeNull();
-    await bar('trailing');
+    await post();
     expect(phone.posted).toMatchObject([{ uri: 'try.mov' }]);
   });
 });
@@ -300,15 +332,16 @@ describe('a private video', () => {
     const saveCrop = vi.fn();
     await open(SIDEWAYS, {
       owner: 'alex',
-      attempt: video('a'),
+      attempt: { ...video('a'), ...SIDEWAYS },
       edit: defaultEdit(19_000),
       current: () => true,
       saveCrop,
       onQueued: () => {},
     });
+    await tap('Next');
     await bar('leading');
     expect(saveCrop).not.toHaveBeenCalled();
-    await tap('Crop');
+    await tap('Crop needed');
     await cropCloser();
     await bar('trailing');
     expect(saveCrop.mock.calls).toEqual([[{ focusX: expect.any(Number), focusY: 0.5, zoom: expect.closeTo(1.1) }]]);
@@ -331,30 +364,30 @@ describe('a private video', () => {
     await tap('Zoom out: crop-picture');
     await bar('trailing');
     expect(saveCrop.mock.calls).toEqual([[null]]);
-    await bar('trailing');
+    await post();
     // A private video always leaves as a copy, but this one in its own shape.
     expect(phone.cuts[0].request.frame ?? null).toBeNull();
   });
 
-  it('opens on Post with the crop it has, and that is what goes up', async () => {
+  it('shows the crop it has, and that is what goes up', async () => {
     const layout: VideoLayout = { ...MIDDLE, focusX: 0.3 };
     const edit = { ...defaultEdit(19_000), layout };
     await open(SIDEWAYS, {
       owner: 'alex',
-      attempt: video('a'),
+      attempt: { ...video('a'), ...SIDEWAYS, crop: { focusX: 0.3, focusY: 0.5 } },
       edit,
       current: () => true,
       saveCrop: () => {},
       onQueued: () => {},
     });
-    expect(words()).not.toContain(HINT);
-    await bar('trailing');
+    expect(screen.queryByTestId('post-crop-dot')).toBeNull();
+    await post();
     expect(phone.cuts[0].request.frame).toMatchObject({ fit: 'fill', focusX: 0.3 });
   });
 });
 
 describe('one of several sends that has a yes already', () => {
-  const post = vi.fn<(edit: VideoEdit) => void>();
+  const agreed = vi.fn<(edit: VideoEdit) => void>();
   const other = vi.fn();
   const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
   async function revisit(
@@ -377,16 +410,18 @@ describe('one of several sends that has a yes already', () => {
         approvedEdit={approvedEdit}
         place={{
           target,
-          row: { on: { kind: 'unseen' }, audience: '', board: null, onPress: null },
-          newLog: null,
-          isReady: true,
           problem: null,
+          isSettled: true,
+          needsAnswer: false,
+          onChange: null,
           log: { pin: nothing } as LogToPost,
         }}
+        videoKey="one"
+        needsCrop
+        menu={{ onLeaveOut: null, onAttempt: null }}
         isPosting={false}
         problem={null}
-        onward={{ kind: 'forward', label: 'Next' }}
-        onPost={post}
+        onNext={agreed}
         onOther={other}
         onClose={nothing}
       />,
@@ -395,16 +430,17 @@ describe('one of several sends that has a yes already', () => {
     await settled();
   }
   beforeEach(() => {
-    post.mockClear();
+    agreed.mockClear();
     other.mockClear();
   });
 
   it.each([
-    ['in Crop the first time', null],
-    ['on its page after that', APPROVED],
-  ])('opens %s', async (_where, approved) => {
+    ['needs its crop the first time', null],
+    ['has had its look after that', APPROVED],
+  ])('%s', async (_where, approved) => {
     await revisit(approved);
-    expect(words().includes(HINT)).toBe(approved === null);
+    await tap('Next');
+    expect([isCropping(), agreed.mock.calls.length]).toEqual(approved ? [false, 1] : [true, 0]);
   });
 
   it('is called an unknown climb while its name is not found', async () => {
@@ -419,8 +455,8 @@ describe('one of several sends that has a yes already', () => {
     expect(other).not.toHaveBeenCalled();
     await bar('trailing');
     expect(other).toHaveBeenCalledOnce();
-    await bar('trailing');
-    expect(post.mock.lastCall?.[0].layout?.zoom).toBeCloseTo(1.1);
+    await tap('Next');
+    expect(agreed.mock.lastCall?.[0].layout?.zoom).toBeCloseTo(1.1);
   });
 
   it.each([

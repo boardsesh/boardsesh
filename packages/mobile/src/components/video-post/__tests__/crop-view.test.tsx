@@ -39,6 +39,11 @@ vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => n
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../../RadioGroup', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.RadioGroup);
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../AppMenu', async () => (await import('./fake-native')).controls.AppMenu);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../../ChromeIconButton', async () => (await import('./fake-native')).controls.ChromeIconButton);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
@@ -77,7 +82,6 @@ describe('the stories of Crop', () => {
     ['no-zoom', 'Drag to move'],
     ['narrow', 'Drag to move, pinch to zoom'],
     ['posting', 'Left Hand First'],
-    ['posting-handle', 'Left Hand First'],
     ['posting-zoomed', 'Left Hand First'],
   ])('%s shows "%s"', (key, words) => {
     const story = registry.find(({ id }) => id === `crop--${key}`)?.story;

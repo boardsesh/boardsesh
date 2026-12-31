@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import {
   canCrop,
   cropOf,
+  defaultEdit,
   isCropped,
   isSameEdit,
   isSamePost,
+  LONGEST_MS,
   mostZoomOf,
   withCropFor,
   withLayout,
@@ -16,22 +18,17 @@ import {
   type VideoLayout,
   type VideoTrim,
 } from '@boardsesh/video-edit';
-import { useGradeFormat } from '../../hooks/use-grade-format';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
-import { useClimbName } from '../attempts/use-climb-name';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { climbLine } from '../video-compare/climb-line';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { aspectOf } from '../video-compare/stage-layout';
 import { CropView } from './CropView';
 import type { EditPlayback } from './edit-playback';
 import { PlayerStills } from './PlayerStills';
-import { PostSendView, type PostSendViewProps } from './PostSendView';
-import type { PostStepOf } from './use-step-words';
+import { PostSendView, type PostNotice } from './PostSendView';
+import type { PostMenu } from './PostTools';
 import { PostVideo, VideoNotice } from './PostVideo';
-import { SavedTrimNote } from './SavedTrimNote';
+import { useClimbCaption } from './use-climb-caption';
 import type { PlaceToPost } from './use-place-to-post';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import { useVideoEdit } from './use-video-edit';
@@ -40,26 +37,32 @@ type PostStepProps = {
   video: PickedVideo;
   /** How it opens. */
   edit: VideoEdit;
-  place: Pick<PlaceToPost, 'target' | 'row' | 'newLog' | 'isReady' | 'problem' | 'log'>;
-  /** Which one of several sends, or null for one. */
-  step?: PostStepOf | null;
-  /** What they said yes to earlier, for one of several. It doesn't open in Crop by itself then. */
+  place: Pick<PlaceToPost, 'target' | 'log' | 'problem' | 'isSettled' | 'needsAnswer' | 'onChange'>;
+  /** "1 of 2", or null for the name of its climb. */
+  title?: string | null;
+  /** Which video this is, so that a menu left open never acts on the next one. */
+  videoKey: string;
+  /** What they said yes to earlier. Nothing is asked again then, until they change something. */
   approvedEdit?: VideoEdit | null;
-  /** Leads to the one before it, without a question: what they changed here is kept. */
+  /** Leads to the page before it, without a question: what they changed here is kept. */
   onBack?: ((edit: VideoEdit, isChanged: boolean) => void) | null;
+  /** The bar leads back as well. Without it the bar closes everything, and only Android's Back goes one page back. */
+  hasBackButton?: boolean;
   /** Leaving also throws away what they changed for another one of several. */
   hasOtherChanges?: boolean;
-  /** Why it needs a look before it goes up. */
-  look?: string | null;
+  /** What is wrong with it, in a few words. A problem goes first. */
+  look?: PostNotice | null;
+  /** It was filed as a send for them, and going on is their word that it is one. */
+  isFiledForThem?: boolean;
+  /** The frame of a post cuts a part of it off, and nobody has said which. */
+  needsCrop: boolean;
+  /** The part that they kept of a private video. It can be longer than a post. */
+  savedTrim?: VideoTrim;
+  menu: Omit<PostMenu, 'onChangeLog'>;
   isPosting: boolean;
   problem: string | null;
-  /** The part that they kept of a private video. */
-  savedTrim?: VideoTrim;
-  /** The video is in the climber's own photos, where they can change it later. */
-  isLinked?: boolean;
-  onward: Pick<PostSendViewProps['onward'], 'kind' | 'label'>;
-  /** `isChanged`: leaving would throw away a trim, a crop or a log that they chose here. */
-  onPost: (edit: VideoEdit, isChanged: boolean) => void;
+  /** Their yes to this video. `isChanged`: leaving would throw away a trim, a crop or a log that they chose here. */
+  onNext: (edit: VideoEdit, isChanged: boolean) => void;
   /** This is not what they said yes to any more. */
   onOther?: () => void;
   /** Keep a local edit if the log or board changes while this page is open. */
@@ -74,26 +77,27 @@ export function PostStep({
   video,
   edit: openedWith,
   place,
-  step = null,
+  title = null,
+  videoKey,
   approvedEdit = null,
   onBack = null,
+  hasBackButton = false,
   hasOtherChanges = false,
   look = null,
+  isFiledForThem = false,
+  needsCrop,
+  savedTrim,
+  menu,
   isPosting,
   problem,
-  savedTrim,
-  isLinked = false,
-  onward,
-  onPost,
+  onNext,
   onOther,
   onPauseEdit,
   onCropped,
   onClose,
 }: PostStepProps) {
   const { t } = useTranslation('video');
-  const nameOf = useClimbName();
-  const { formatGrade } = useGradeFormat();
-  const { climb, difficulty } = place.target;
+  const caption = useClimbCaption(place.target);
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
   const aspect = aspectOf(video);
@@ -124,10 +128,19 @@ export function PostStep({
   );
   show.current = showAt;
 
-  /** One filmed sideways loses most of its picture, so what stays of it comes first. */
-  const [isCropping, setCropping] = useState(
-    () => hasCrop && video.width > video.height && approvedEdit === null && openedWith.layout === undefined,
-  );
+  const [isCropping, setCropping] = useState(false);
+  const isApproved = approvedEdit !== null;
+  const [isCropSeen, setCropSeen] = useState(isApproved);
+  const isCropOpen = needsCrop && hasCrop && !isCropSeen;
+  // A minute of a longer one is marked from the start. They pick another part, or say that this is it.
+  const [isTrimSeen] = useState(isApproved);
+  const wasTooLong = (savedTrim ? savedTrim.endMs - savedTrim.startMs : clipMs) > LONGEST_MS;
+  const suggested = savedTrim
+    ? { startMs: Math.max(savedTrim.startMs, savedTrim.endMs - LONGEST_MS), endMs: savedTrim.endMs }
+    : defaultEdit(clipMs).trim;
+  const isAsSuggested = edit.trim.startMs === suggested.startMs && edit.trim.endMs === suggested.endMs;
+  const isTrimOpen = wasTooLong && !isTrimSeen && isAsSuggested;
+  const [isStripMarked, setStripMarked] = useState(false);
   const backToPost = useCallback(() => setCropping(false), []);
   const openCrop = useCallback(() => {
     pause();
@@ -142,6 +155,7 @@ export function PostStep({
       } else {
         onCropped?.(null);
       }
+      setCropSeen(true);
       backToPost();
     },
     [change, aspect, backToPost, onCropped],
@@ -173,12 +187,16 @@ export function PostStep({
     }
   }, [isPosting, onBack, read, isChanged]);
   const leave = onBack ? goBack : requestClose;
+  const leading =
+    hasBackButton && onBack
+      ? ({ kind: 'back', onPress: goBack } as const)
+      : ({ kind: 'close', onPress: requestClose } as const);
   const isFocused = useIsFocused();
   useEffect(() => {
     if (!isFocused) {
       return;
     }
-    // Android's Back is the same as the way out of the page that shows. On Post it asks the same question.
+    // Android's Back is the same as the way out of the page that shows. On the first page it asks the same question.
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (isCropping) {
         backToPost();
@@ -190,10 +208,22 @@ export function PostStep({
     return () => back.remove();
   }, [isFocused, isCropping, backToPost, leave]);
 
-  const post = useCallback(() => {
+  const { isSettled, needsAnswer, onChange: changePlace } = place;
+  const goOn = () => {
     pause();
-    onPost(read(), isChanged);
-  }, [pause, onPost, read, isChanged]);
+    if (isCropOpen) {
+      setCropping(true);
+    } else if (isTrimOpen && !isStripMarked) {
+      setStripMarked(true);
+      AccessibilityInfo.announceForAccessibility(t('post.long'));
+    } else if (!isSettled) {
+      changePlace?.();
+    } else {
+      onNext(read(), isChanged);
+    }
+  };
+  const wrong = place.problem ?? problem;
+  const notice = wrong === null ? look : { words: wrong, onPress: place.problem === null ? null : changePlace };
   const playback = useMemo<EditPlayback>(
     () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
     [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
@@ -205,7 +235,7 @@ export function PostStep({
     [player, isReady, seconds, aspect],
   );
   const picture = <PlainVideo player={player} />;
-  const notice = <VideoNotice isReady={isReady} hasFailed={hasFailed} />;
+  const cover = <VideoNotice isReady={isReady} hasFailed={hasFailed} />;
   if (isCropping) {
     return (
       <CropView
@@ -213,7 +243,7 @@ export function PostStep({
         first={cropOf(edit, aspect)}
         mostZoom={mostZoomOf(video)}
         playback={playback}
-        notice={notice}
+        notice={cover}
         onCancel={backToPost}
         onDone={finishCrop}
       >
@@ -223,9 +253,9 @@ export function PostStep({
   }
   return (
     <PostSendView
-      climbName={nameOf(climb.name)}
-      climbLine={climbLine({ ...climb, difficulty }, formatGrade, t)}
-      step={step}
+      title={title ?? caption.name}
+      caption={caption.line}
+      videoKey={videoKey}
       clipMs={clipMs}
       editor={editor}
       playback={playback}
@@ -233,32 +263,27 @@ export function PostStep({
         <PostVideo
           aspect={aspect}
           crop={isCropped(edit, aspect) ? cropOf(edit, aspect) : null}
-          notice={notice}
+          notice={cover}
           canPlay={isReady}
+          isPlaying={isPlaying}
           onToggle={toggle}
         >
           {picture}
         </PostVideo>
       }
       stills={stills}
-      place={place.row}
-      newLog={place.newLog}
-      isPosting={isPosting}
-      problem={place.problem ?? problem}
-      look={look}
-      notes={
-        <>
-          {savedTrim ? <SavedTrimNote saved={savedTrim} posting={edit.trim} /> : null}
-          {isLinked ? (
-            <Text variant="footnote" color={storyColors.secondaryLabel}>
-              {t('post.copyNote')}
-            </Text>
-          ) : null}
-        </>
-      }
+      notice={notice}
       onCrop={hasCrop ? openCrop : null}
-      leading={{ kind: onBack ? 'back' : 'cancel', onPress: leave, disabled: isPosting }}
-      onward={{ ...onward, disabled: !place.isReady, onPress: post }}
+      needsCrop={isCropOpen}
+      needsTrim={isTrimOpen}
+      isStripMarked={isTrimOpen && isStripMarked}
+      menu={{ ...menu, onChangeLog: place.log.canPick ? changePlace : null }}
+      isFiledForThem={isFiledForThem}
+      isAnswered={isApproved && !isOther}
+      leading={leading}
+      isBusy={isPosting}
+      canGoOn={isCropOpen || isSettled || needsAnswer}
+      onNext={goOn}
     />
   );
 }

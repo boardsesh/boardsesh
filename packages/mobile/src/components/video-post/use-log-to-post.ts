@@ -10,7 +10,7 @@ import { useClimbLogs, type ClimbLogs } from '../climb-videos/use-climb-logs';
 import { useSprayTickStats } from '../play-drawer/use-spray-tick-stats';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import type { LogAudience } from './audience';
-import type { LogOnPost } from './LogAndBoardRow';
+import type { LogOnPost } from './log-on-post';
 import type { NewLogFormProps } from './NewLogForm';
 import { useIsLogGone, useLogAudience, type JustSaved } from './use-log-audience';
 import { useNewLogDay, type Filmed } from './use-new-log-day';

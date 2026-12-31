@@ -9,8 +9,10 @@ import { useClimbName } from '../attempts/use-climb-name';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { approvedPlace } from './approved-place';
 import { OpeningClip } from './OpeningClip';
-import { useStepWords, type PostStepOf } from './use-step-words';
+import type { PostNotice } from './PostSendView';
 import { PostStep } from './PostStep';
+import { needsALook, type LookReason } from '../../lib/video-post/needs-a-look';
+import { useLookWords } from './use-look-words';
 import { sameSendTarget } from '../../lib/video-post/batch-choice';
 import { useOpenedSend, type OpenedSend } from './use-opened-send';
 import { usePlaceToPost, type ApprovedPlace } from './use-place-to-post';
@@ -19,7 +21,12 @@ import { usePlaceToPost, type ApprovedPlace } from './use-place-to-post';
 export type UnfinishedSend = { attempt: Attempt; edit: VideoEdit; place: ApprovedPlace | null };
 
 type PageProps = {
-  step: PostStepOf | null;
+  /** "1 of 2", or null for the name of its climb. */
+  title: string | null;
+  /** Null for a send on its own: then the way out is to close. */
+  onLeaveOut: (() => void) | null;
+  /** It was no send after all, although it was filed as one for them. */
+  onAttempt: () => void;
   /** What they said yes to, for as long as that stands. */
   approved: ApprovedSend | null;
   /** The log of that is gone, so it needs another one. */
@@ -28,15 +35,15 @@ type PageProps = {
   /** The question about all of them is up. */
   isPosting: boolean;
   problem: string | null;
-  /** Next, or Post for all of them. */
-  onward: { kind: 'forward' | 'send'; label: string };
-  /** Why it needs a look, in words. */
-  look: string | null;
+  /** Why it needs a look. */
+  reasons: readonly LookReason[];
   /** Leaving throws away a trim, a crop or a log that they changed on any of the pages. */
   hasChanges: boolean;
   /** `isChanged`: with a trim, a crop or a log that they chose on this page. */
   onApprove: (send: ApprovedSend, isChanged: boolean) => void;
   onTakeBack: (id: string) => void;
+  /** The bar leads back, to the list that they opened this from. */
+  hasBackButton: boolean;
   /** Null on the first one. */
   onBack: ((unfinished: UnfinishedSend | null, isChanged: boolean) => void) | null;
   onClose: () => void;
@@ -44,14 +51,13 @@ type PageProps = {
 
 type PostSendPageProps = PageProps & { archive: Archive; clip: Attempt };
 
-/** One of several sends. Going on from it is the yes to what the page says. */
+/** One of the sends that need a look. Going on from it is the yes to what the page says. */
 export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
   const { opened, ...opening } = useOpenedSend(archive, clip, sameSendTarget);
   const [paused, setPaused] = useState<UnfinishedSend | null>(null);
-  const { step, onBack, onClose, hasChanges } = page;
-  const stepWords = useStepWords(step);
+  const { title, onLeaveOut, onBack, hasBackButton, onClose, hasChanges } = page;
   // The page that opens after this one asks by itself.
   const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges || !!paused, onClose });
   if (opened) {
@@ -71,16 +77,18 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   return (
     <OpeningClip
       bar={{
-        title: nameOf(clip.climbName),
-        leading: onBack
-          ? { kind: 'back', onPress: () => onBack(paused, !!paused), disabled: page.isPosting }
-          : { kind: 'cancel', onPress: requestClose },
+        title: title ?? nameOf(clip.climbName),
+        leading:
+          onBack && hasBackButton
+            ? { kind: 'back', onPress: () => onBack(paused, !!paused), disabled: page.isPosting }
+            : { kind: 'close', onPress: requestClose },
       }}
-      about={[stepWords]}
+      about={title === null ? undefined : [nameOf(clip.climbName)]}
+      onHardwareBack={onBack ? () => onBack(paused, !!paused) : undefined}
       opening={opening}
     >
-      {step ? (
-        <InsetGroupedActionRow label={t('yours.leaveOut')} disabled={page.isPosting} onPress={step.onLeaveOut} />
+      {onLeaveOut ? (
+        <InsetGroupedActionRow label={t('yours.leaveOut')} disabled={page.isPosting} onPress={onLeaveOut} />
       ) : null}
     </OpeningClip>
   );
@@ -89,18 +97,20 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
 function OpenedPage({
   attempt,
   draft,
-  step,
+  title,
+  onLeaveOut,
+  onAttempt,
   approved: approvedBefore,
   isLogGone,
   unfinished,
   isPosting,
   problem,
-  onward,
-  look,
+  reasons,
   hasChanges,
   onApprove,
   onTakeBack,
   onPause,
+  hasBackButton,
   onBack,
   onClose,
 }: PageProps & OpenedSend & { onPause: (edit: UnfinishedSend) => void }) {
@@ -119,23 +129,29 @@ function OpenedPage({
     }
   }, [isChanged, onTakeBack, attempt.id]);
   const { archive: source, video } = draft;
+  const isFiledForThem = attempt.checkFinishBeforePost === true;
+  // They have seen it once they said yes.
+  const words = useLookWords()(approved ? [] : reasons);
+  // What changed in their photos is for the video to show. Anything else is about its log.
+  const look: PostNotice | null = words && { words: words.line, onPress: words.isAboutLog ? place.onChange : null };
   return (
     <>
       <PostStep
         video={video}
         edit={approved?.edit ?? started?.edit ?? source.edit}
         place={place}
-        step={step}
+        title={title}
+        videoKey={attempt.id}
         approvedEdit={approved?.edit}
-        // They have seen it once they said yes.
-        look={approved ? null : look}
+        look={look}
+        isFiledForThem={isFiledForThem}
+        needsCrop={needsALook(attempt).includes('crop')}
+        menu={{ onLeaveOut, onAttempt: isFiledForThem ? onAttempt : null }}
         hasOtherChanges={hasChanges}
         isPosting={isPosting}
         problem={problem}
         savedTrim={source.savedTrim}
-        isLinked={attempt.link !== undefined}
-        onward={onward}
-        onPost={(edit, isEdited) => {
+        onNext={(edit, isEdited) => {
           const now = approvedPlace(place);
           if (now) {
             onApprove({ ...now, attempt, edit }, isEdited);
@@ -144,6 +160,7 @@ function OpenedPage({
         onOther={() => onTakeBack(attempt.id)}
         onPauseEdit={pause}
         onCropped={source.saveCrop}
+        hasBackButton={hasBackButton}
         onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
         onClose={onClose}
       />

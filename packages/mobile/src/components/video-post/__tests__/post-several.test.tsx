@@ -2,6 +2,8 @@
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  agree,
+  barTitle,
   batch,
   clip,
   EDITED,
@@ -11,6 +13,7 @@ import {
   page,
   phone,
   question,
+  result,
   savedTrim,
   step,
   tap,
@@ -23,13 +26,15 @@ const THREE = [clip('a'), clip('b'), clip('f')];
 const ids = () => batch().selected.map(({ attempt }) => attempt.id);
 
 describe('several sends, one page each', () => {
-  it('goes from one to the next, says which one it is, and asks about all of them on the last', async () => {
+  it('goes from one to the next, says which one it is, and asks about all of them after the last', async () => {
     await open(THREE);
     expect([page(), step(), onward()]).toEqual(['Mountain a', '1 of 3', 'Next']);
     await tap('Next');
     expect([page(), step(), onward()]).toEqual(['Mountain b', '2 of 3', 'Next']);
     await tap('Next');
-    expect([page(), step(), onward()]).toEqual(['Mountain f', '3 of 3', 'Post 3']);
+    expect([page(), step(), onward()]).toEqual(['Mountain f', '3 of 3', 'Next']);
+    await tap('Next');
+    expect([page(), barTitle(), onward()]).toEqual([null, '3 sends', 'Post 3']);
     expect([phone.choose.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     expect(counted).not.toHaveBeenCalled();
     await tap('Post 3');
@@ -46,19 +51,25 @@ describe('several sends, one page each', () => {
     await open();
     expect(step()).toBe('1 of 2');
     await tap('Next');
-    expect([page(), step(), onward()]).toEqual(['Mountain b', '2 of 2', 'Post 2']);
+    expect([page(), step(), onward()]).toEqual(['Mountain b', '2 of 2', 'Next']);
+    await tap('Next');
+    expect([barTitle(), onward()]).toEqual(['2 sends', 'Post 2']);
   });
 
-  it('is only a page to post when there is one, with no step and nothing to leave out', async () => {
+  it('is one look and then Post when there is one, with no step and nothing to leave out', async () => {
     await open([clip('a')]);
-    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Post']);
+    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Next']);
     expect(screen.queryByRole('button', { name: 'Leave this one out' })).toBeNull();
+    await tap('Next');
+    expect([page(), barTitle(), onward()]).toEqual([null, '1 send', 'Post']);
+    await tap('Post');
+    expect(ids()).toEqual(['a']);
   });
 
   it('offers Wi-Fi for all the approved cuts in the same audience question', async () => {
     phone.choose.mockResolvedValueOnce('wifi');
     await open();
-    await tap('Next');
+    await agree();
     await tap('Post 2');
     expect(phone.choose).toHaveBeenCalledExactlyOnceWith({
       title: 'Post 2 videos?',
@@ -82,9 +93,9 @@ describe('several sends, one page each', () => {
 
   it('posts nothing after a no, and asks again on the next tap', async () => {
     await open();
-    await tap('Next');
+    await agree();
     await question('Post 2');
-    expect([phone.add.mock.calls, page(), onward()]).toEqual([[], 'Mountain b', 'Post 2']);
+    expect([phone.add.mock.calls, barTitle(), onward()]).toEqual([[], '2 sends', 'Post 2']);
     expect(counted).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     await tap('Post 2');
@@ -101,7 +112,7 @@ describe('several sends, one page each', () => {
     await tap('Next');
     expect([page(), trim()]).toEqual(['Mountain b', `${EDITED.startMs}-${EDITED.endMs}`]);
     // Coming back to it was no yes, so it isn't in the question until they say Next there.
-    await tap('Next');
+    await agree();
     await tap('Post 3');
     expect(batch().selected[1].edit.trim).toEqual(EDITED);
   });
@@ -114,7 +125,12 @@ describe('several sends, one page each', () => {
     await tap('trim it');
     // The last page is approved after the one before it was changed.
     await tap('Next');
-    expect([page(), onward()]).toEqual(['Mountain f', 'Post 3']);
+    expect(page()).toBe('Mountain f');
+    await tap('Next');
+    expect(onward()).toBe('Post 3');
+    // The way back leads over the pages again.
+    await tap('back');
+    expect([page(), step()]).toEqual(['Mountain f', '3 of 3']);
     await tap('back');
     await tap('back');
     await tap('trim it');
@@ -122,7 +138,7 @@ describe('several sends, one page each', () => {
     expect([page(), step()]).toEqual(['Mountain b', '1 of 2']);
   });
 
-  it('needs a yes again after a change, and says so by going there from the last page', async () => {
+  it('needs a yes again after a change, and says so by going there first', async () => {
     await open(THREE);
     await tap('Next');
     await tap('Next');
@@ -133,34 +149,31 @@ describe('several sends, one page each', () => {
     await tap('cancel, after a question');
     expect(onClose).toHaveBeenCalledOnce();
     phone.movedOn = [];
-    await tap('Next');
-    await tap('Next');
+    await agree();
     expect(onward()).toBe('Post 3');
   });
 
   it.each(['a', 'b'])('takes back the yes when the log or the board of %s is another one now', async (moved) => {
-    const { now } = await open();
+    await open();
     await tap('Next');
-    if (moved === 'a') {
-      await tap('back');
-      phone.movedOn = ['a'];
-      await now();
-      await tap('Next');
-      expect(page()).toBe('Mountain b');
-      return;
-    }
-    await question('Post 2');
-    phone.movedOn = ['b'];
-    await now();
-    // Nothing is posted for it before they tap that again.
-    expect([onward(), phone.add.mock.calls]).toEqual(['Post 2', []]);
+    phone.movedOn = [moved];
+    await tap('Next');
+    expect(result()).toContain('Not posted yet');
+    phone.movedOn = [];
+    // Nothing is posted for it before they say yes to its page again.
+    await tap('Post 2');
+    expect([page(), phone.choose.mock.calls, phone.add.mock.calls]).toEqual([`Mountain ${moved}`, [], []]);
+    await tap('Next');
+    await tap('Post 2');
+    expect(ids()).toEqual(['a', 'b']);
   });
 
   it('leaves one out, goes on with the others, and closes when none are left', async () => {
     await open(THREE);
     await tap('Next');
     await tap('Leave this one out');
-    expect([page(), step(), onward()]).toEqual(['Mountain f', '2 of 2', 'Post 2']);
+    expect([page(), step(), onward()]).toEqual(['Mountain f', '2 of 2', 'Next']);
+    await tap('Next');
     await tap('Post 2');
     expect(ids()).toEqual(['a', 'f']);
   });
@@ -172,7 +185,8 @@ describe('several sends, one page each', () => {
     await tap('Leave this one out');
     expect([page(), step()]).toEqual(['Mountain b', '1 of 2']);
     await tap('Leave this one out');
-    expect([page(), step(), onward()]).toEqual(['Mountain f', null, 'Post']);
+    expect([page(), step(), onward()]).toEqual(['Mountain f', null, 'Next']);
+    await tap('Next');
     await tap('Post');
     expect(ids()).toEqual(['f']);
   });
@@ -208,6 +222,7 @@ describe('the question about all of them', () => {
   it('comes after the rules, and is no answer to those', async () => {
     phone.accepted = false;
     const { now } = await open([clip('a')]);
+    await agree();
     await tap('Post');
     expect([phone.ask.mock.calls.length, phone.choose.mock.calls]).toEqual([1, []]);
     phone.accepted = true;
@@ -226,7 +241,7 @@ describe('the question about all of them', () => {
     expect([page(), phone.choose.mock.calls]).toEqual(['Mountain a', []]);
     const answer = Promise.withResolvers<'now'>();
     phone.choose.mockReturnValueOnce(answer.promise);
-    await tap('Next');
+    await agree();
     await tap('Post 2');
     phone.canPost = false;
     await now();
@@ -237,6 +252,7 @@ describe('the question about all of them', () => {
 
   it('is gone when they went somewhere else meanwhile, also after they come back', async () => {
     const { now } = await open([clip('a')]);
+    await agree();
     const answer = Promise.withResolvers<'wifi'>();
     phone.choose.mockReturnValueOnce(answer.promise);
     await tap('Post');
@@ -253,8 +269,7 @@ describe('the question about all of them', () => {
 describe('after a yes', () => {
   it('hands over all of them in one call, and closes', async () => {
     await open(THREE);
-    await tap('Next');
-    await tap('Next');
+    await agree();
     await tap('Post 3');
     expect([phone.add.mock.calls.length, ids(), batch().left]).toEqual([1, ['a', 'b', 'f'], []]);
     expect(onClose).toHaveBeenCalledOnce();
@@ -262,8 +277,7 @@ describe('after a yes', () => {
 
   it('shows one that the question could not name as failed, instead of dropping it', async () => {
     await open(THREE);
-    await tap('Next');
-    await tap('Next');
+    await agree();
     phone.asksAgain = async (uuids) => uuids.map((uuid) => ({ audience: 'public', isGone: uuid === 'log-b' }));
     await tap('Post 3');
     expect(phone.choose.mock.lastCall?.[0].title).toBe('Post 2 videos?');

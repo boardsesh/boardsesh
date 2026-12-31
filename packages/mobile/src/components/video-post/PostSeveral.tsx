@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { withCropFor } from '@boardsesh/video-edit';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive } from '../../lib/attempts/use-archive';
+import { announceQueued } from '../../lib/announce-queued';
 import { eligibleSend } from '../../lib/video-post/eligible-send';
 import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
 import type { ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSavedClips } from '../attempts/use-saved-clips';
+import { markAs } from '../video-player/use-mark-attempt';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
@@ -18,15 +20,14 @@ import { SendCheck, type Checked } from './SendCheck';
 import { sendEdit } from './send-draft';
 import { severalBar } from './several-bar';
 import { useClimbVideoAccess } from './use-climb-video-access';
-import { useLookWords } from './use-look-words';
 import { useSendsToCheck } from './use-sends-to-check';
 import { useSendsToPost } from './use-sends-to-post';
 
 type PostSeveralProps = { id: string; several: SeveralDraft['several']; onClose: () => void };
 
 /**
- * Several sends and one question about all of them. Only one that needs a look has a page before that. It goes when
- * they may not post any more.
+ * One or more sends on their way to Boardsesh. Only one that needs a look has a page, and after those comes one page
+ * about all of them, with Post. It goes when they may not post any more.
  */
 export default function PostSeveral({ id, several, onClose }: PostSeveralProps) {
   const { archive } = several;
@@ -83,12 +84,14 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   /** They opened a page from the list, so that is what its way back leads to. */
   const [isFromList, setFromList] = useState(false);
+  /** The pages that came before the list. One that is only opened from the list is no step on the way to it. */
+  const [walked, setWalked] = useState<ReadonlySet<string>>(new Set());
   const videos = useMemo(() => open.filter(({ id }) => !leftOut.has(id)), [open, leftOut]);
   const { checking, isCleared, reasonsOf, answer, show } = useSendsToCheck(
     videos,
     'ids' in several ? several.firstChoices : undefined,
   );
-  const lookWords = useLookWords();
+  const [isMarkFailed, setMarkFailed] = useState(false);
 
   // Keep a climb in its first position even if its replacement is last in the draft.
   const visible = sendsByClimb(videos, (id) => sends.chosenFor(id) !== null);
@@ -113,28 +116,18 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           clip.id !== page.id && !leftOut.has(clip.id) && sendSlot(clip) === sendSlot(page) && eligibleSend(clip),
       )
     : [];
-  const total = slots.length === 1 ? alternatives.length + 1 : steps.length;
   const back = place > 0 ? videoOf(steps[place - 1]) : undefined;
   const next = videoOf(steps[place + 1]);
   const others = slots.filter((slot) => !page || slot !== sendSlot(page)).flatMap((slot) => videoOf(slot) ?? []);
   const waiting = others.find(({ id }) => !isReady(id));
-  const goesOnTo = next ?? waiting;
-  const number = others.length + 1;
+  // From the list they came to change this one. What still waits for a yes comes after it, and nothing else.
+  const goesOnTo = isFromList ? waiting : (next ?? waiting);
 
   const isChecking = checking.length > 0;
   // Keep their current edit mounted if an earlier take starts needing a look.
   if (!isChecking && !isList && page && page.id !== at) {
     setAt(page.id);
   }
-  const isAllFine = !isChecking && slots.length > 0 && steps.length === 0;
-  const hasAsked = useRef(false);
-  useEffect(() => {
-    // Their tap on Post was about these, so the question comes without another one. After a no it is up to them.
-    if (isAllFine && !hasAsked.current) {
-      hasAsked.current = true;
-      post();
-    }
-  }, [isAllFine, post]);
   const onChecked = useCallback(
     (clip: Attempt, checked: Checked) => {
       if ('reasons' in checked) {
@@ -155,6 +148,7 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   const goTo = useCallback((id: string) => {
     setAt(id);
     setList(false);
+    setMarkFailed(false);
   }, []);
   const openFromList = useCallback(
     (id: string) => {
@@ -175,10 +169,13 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     }
     show(send.attempt.id);
     keepEdited(send.attempt.id, isEdited);
+    if (!isFromList) {
+      setWalked((before) => new Set([...before, send.attempt.id]));
+    }
     // The other videos of that climb are out from here on, so this page has to stay the one it is.
-    setAt(goesOnTo?.id ?? send.attempt.id);
+    goTo(goesOnTo?.id ?? send.attempt.id);
     if (!goesOnTo) {
-      post();
+      setList(true);
     }
   };
   const leaveOut = (clip: Attempt) => {
@@ -191,12 +188,40 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
     if (slots.length > 1 || alternatives.length > 0) {
       // Stay on this climb while it has another take, regardless of library order.
       const replacement = sendsByClimb(alternatives).get(sendSlot(clip));
-      setAt((replacement ?? next ?? back)?.id ?? null);
+      const goesTo = replacement ?? (isFromList ? undefined : (next ?? back));
+      setAt(goesTo?.id ?? null);
+      setMarkFailed(false);
+      if (!goesTo) {
+        setList(true);
+      }
     } else {
       onClose();
     }
   };
+  /** The same as their word on any other video of theirs. It stays in the library, and only leaves this. */
+  const markAttempt = async (clip: Attempt) => {
+    if (isAsking) {
+      return;
+    }
+    setMarkFailed(false);
+    try {
+      await markAs(archive, [clip.id], 'try');
+    } catch {
+      setMarkFailed(true);
+      return;
+    }
+    if (archive.current()) {
+      announceQueued(t('bulk.attempt'));
+      leaveOut(clip);
+    }
+  };
 
+  /** The page that the list came after. */
+  const lastStep = steps.flatMap((slot) => videoOf(slot) ?? []).findLast(({ id }) => walked.has(id));
+  const backToStep = (id: string) => {
+    setFromList(false);
+    goTo(id);
+  };
   const hasChanges = videos.some(({ id }) => edited.has(id));
   /** Without a yes and without a word about why. They went back from its page after they changed something there. */
   const unanswered = slots.flatMap((slot) => {
@@ -219,6 +244,8 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           unanswered={unanswered}
           hasChanges={hasChanges}
           onOpenPage={openFromList}
+          onEdited={(ids) => setEdited((before) => new Set([...before, ...ids]))}
+          onBack={lastStep ? () => backToStep(lastStep.id) : null}
           onPost={() => (unanswered.length > 0 ? openFromList(unanswered[0]) : post())}
           onClose={onClose}
         />
@@ -238,13 +265,12 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
       if (left && !sends.chosenFor(page.id)) {
         unfinished.current.set(page.id, left);
       }
-      if (back) {
+      if (back && !isFromList) {
         goTo(back.id);
       } else {
         setList(true);
       }
     };
-    const postLabel = number > 1 ? t('yours.post', { number }) : t('post.post');
     // A changed filing invalidates the approval. Keep the edit they made on this same video.
     const previous = approved.find((send) => send.attempt.id === page.id && !send.isAutomatic);
     const priorEdit = previous && { attempt: previous.attempt, edit: previous.edit, place: null };
@@ -253,17 +279,19 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
         key={page.id}
         archive={archive}
         clip={page}
-        step={slots.length > 1 || total > 1 ? { index: place + 1, total, onLeaveOut: () => leaveOut(page) } : null}
+        title={steps.length > 1 && !isFromList ? t('sendBatch.step', { index: place + 1, total: steps.length }) : null}
+        onLeaveOut={slots.length > 1 || alternatives.length > 0 ? () => leaveOut(page) : null}
+        onAttempt={() => void markAttempt(page)}
         approved={sends.chosenFor(page.id)}
         isLogGone={sends.isLogGone(page.id)}
         unfinished={unfinished.current.get(page.id) ?? priorEdit ?? null}
         isPosting={isAsking}
-        problem={problemOf(page.id)}
-        onward={goesOnTo ? { kind: 'forward', label: t('yours.next') } : { kind: 'send', label: postLabel }}
-        look={lookWords(reasonsOf(page))}
+        problem={isMarkFailed ? t('attempts.changeFailed') : problemOf(page.id)}
+        reasons={reasonsOf(page)}
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}
+        hasBackButton={isFromList}
         onBack={back || isFromList ? goBack : null}
         onClose={onClose}
       />

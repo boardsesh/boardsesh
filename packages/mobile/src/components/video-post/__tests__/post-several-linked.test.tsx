@@ -2,6 +2,7 @@
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  agree,
   archive,
   barTitle,
   clip,
@@ -95,7 +96,9 @@ describe('a send that stays in their own photos', () => {
     Object.assign(archive, { uri: (id: string) => (id === 'a' ? 'private-a' : null) });
     await tap('Next');
     await tap('back');
-    expect([barTitle(), page()]).toEqual(['Mountain far', null]);
+    expect([barTitle(), page()]).toEqual(['1 of 2', null]);
+    // The bar has the step, so the page itself says which climb it is.
+    expect(screen.getByText('Mountain far')).toBeTruthy();
     phone.confirm.mockResolvedValueOnce(false);
     await act(async () => pressBack());
     expect([phone.confirm.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 0]);
@@ -108,7 +111,7 @@ describe('a send that stays in their own photos', () => {
     Object.assign(archive, { uri: (id: string) => (id === 'a' ? 'private-a' : null) });
     await open([clip('a'), linked]);
     await tap('Next');
-    expect([barTitle(), page()]).toEqual(['Mountain far', null]);
+    expect([barTitle(), page()]).toEqual(['2 of 2', null]);
     await act(async () => pressBack());
     expect([page(), onClose.mock.calls.length, phone.confirm.mock.calls]).toEqual(['Mountain a', 0, []]);
   });
@@ -126,7 +129,7 @@ describe('a send that stays in their own photos', () => {
     expect(problem()).toBeTruthy();
     Object.assign(archive, { uri: () => 'private-a' });
     await tap('Leave this one out');
-    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Post']);
+    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Next']);
   });
 
   it('asks before it is fetched over mobile data, and a no is no failure', async () => {
@@ -144,18 +147,16 @@ describe('a send that stays in their own photos', () => {
     ['another video in its place', { libraryItem: new LibraryItem('replacement') }],
   ])('needs another yes after %s, and says why', async (_what, changes) => {
     const { now } = await openAndAgree();
-    expect(onward()).toBe('Post 2');
+    await agree();
+    expect([onward(), problem()]).toEqual(['Post 2', null]);
+    expect(screen.getByText('Posts this trim. Edits in Photos won’t change it.')).toBeTruthy();
     const changed = { ...linked, ...changes };
     Object.assign(archive.links, { latest: async () => changed });
     await now([changed, clip('a')]);
-    expect(onward()).toBe('Next');
-    await tap('Next');
+    expect(result()).toContain('Changed in Photos. Check it.');
+    await tap(/^Mountain far/);
     await opens(1);
-    expect([page(), problem(), phone.add.mock.calls]).toEqual([
-      'Mountain far',
-      'This video changed in your photos. Check it again.',
-      [],
-    ]);
+    expect([page(), problem(), phone.add.mock.calls]).toEqual(['Mountain far', 'Changed in Photos. Check it.', []]);
   });
 
   it('opens again when they change it while its page is up', async () => {
@@ -171,7 +172,7 @@ describe('a send that stays in their own photos', () => {
   it('takes an approved one out when its video is gone before anything was posted', async () => {
     const { now } = await openAndAgree();
     await now([{ ...linked, link: 'gone', local: false }, clip('a')]);
-    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Post']);
+    expect([page(), step(), onward()]).toEqual(['Mountain a', null, 'Next']);
     await now([{ ...linked, link: 'gone', local: false }]);
     expect(result()).toBeNull();
     expect(screen.getByText('This one didn’t post. It may be on the climb already.')).toBeTruthy();

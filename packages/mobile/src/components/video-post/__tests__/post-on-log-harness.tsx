@@ -173,45 +173,42 @@ vi.mock('../../Stepper', () => ({
   ),
 }));
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
-vi.mock('../TrimTools', () => ({ TrimTools: () => null, SoundButton: () => null }));
+vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
+vi.mock('../StillOfEdit', () => ({ StillOfEdit: () => null }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
+vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
-vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V3' }) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
-// The preview and the trim have tests of their own. The rest of the page is the real one.
-vi.mock('../PostStep', async () => {
-  const { PostSendView } = await import('../PostSendView');
-  type Step = Parameters<typeof import('../PostStep').PostStep>[0];
-  const nothing = () => {};
-  return {
-    PostStep: ({ place, isPosting, problem, onward, onPost }: Step) => (
-      <PostSendView
-        climbName={place.target.climb.name}
-        climbLine={`V3 · ${place.target.climb.angle}°`}
-        step={null}
-        clipMs={19_000}
-        editor={null as never}
-        playback={{ isPlaying: false } as never}
-        video={null}
-        stills={() => null}
-        place={place.row}
-        newLog={place.newLog}
-        isPosting={isPosting}
-        problem={place.problem ?? problem}
-        onCrop={null}
-        leading={{ kind: 'cancel', onPress: nothing }}
-        onward={{ ...onward, disabled: !place.isReady, onPress: () => onPost(defaultEdit(19_000), false) }}
-      />
-    ),
-  };
-});
+// The look at the video has tests of its own. What it says here is the log and who can watch, and it only leads on.
+vi.mock('../PostStep', () => ({ PostStep: LookPage }));
+function LookPage({ place, onNext }: Pick<Parameters<typeof import('../PostStep').PostStep>[0], 'place' | 'onNext'>) {
+  const line = useLogLine(place.log.on);
+  const { angle } = place.target.climb;
+  return (
+    <section>
+      <p data-testid="look-place">{[line, `${angle}°`, (place as PlaceToPost).watchers].join(' · ')}</p>
+      {place.problem ? <p role="alert">{place.problem}</p> : null}
+      {place.onChange ? <button onClick={place.onChange}>Change log</button> : null}
+      <button disabled={!place.isSettled} onClick={() => onNext(defaultEdit(19_000), false)}>
+        Next
+      </button>
+    </section>
+  );
+}
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
 import { openPostVideo, type VideoDraft } from '../open-post-video';
-import { PostStep } from '../PostStep';
 import { PostVideoScreen } from '../PostVideoScreen';
-import { usePlaceToPost, type ApprovedPlace } from '../use-place-to-post';
+import { approvedPlace } from '../approved-place';
+import { useLogLine } from '../log-on-post';
+import { NewLogStatus, NewLogTries } from '../NewLogForm';
+import { usePlaceToPost, type ApprovedPlace, type PlaceToPost } from '../use-place-to-post';
 
 export { phone };
 export const HOUR = 60 * 60_000;
@@ -253,7 +250,7 @@ const draftOf = (
   filmedMs: filmedHoursAgo === null ? null : phone.now - filmedHoursAgo * HOUR,
   ...(undated && { undated }),
 });
-/** The Post screen, for a video that was filmed so many hours ago, or whenever. */
+/** The Post screen, for a video that was filmed so many hours ago, or whenever, on its last page if that is there. */
 export async function open(
   filmedHoursAgo: number | null,
   target: Partial<VideoDraft['target']> = {},
@@ -264,6 +261,7 @@ export async function open(
   resetJobs();
   const view = render(<Page />);
   await settled();
+  await goOn();
   return { again: () => view.rerender(<Page />) };
 }
 
@@ -272,23 +270,17 @@ type OneOfSeveralProps = { draft: VideoDraft; approved: ApprovedPlace | null; on
 function OneOfSeveral({ draft, approved, onNext }: OneOfSeveralProps) {
   const place = usePlaceToPost(draft, { approved });
   const next = () => {
-    const chosen = place.log.approve();
+    const chosen = approvedPlace(place);
     if (chosen) {
-      onNext({ log: { ...chosen, target: place.target }, board: place.board });
+      onNext(chosen);
     }
   };
   return (
     <>
-      <PostStep
-        video={draft.video}
-        edit={defaultEdit(19_000)}
-        place={place}
-        isPosting={false}
-        problem={null}
-        onward={{ kind: 'forward', label: 'Next' }}
-        onPost={next}
-        onClose={next}
-      />
+      <LookPage place={place} onNext={next} />
+      {place.newLog ? <NewLogStatus {...place.newLog} /> : null}
+      {place.newLog && place.newLog.form.status !== 'flash' ? <NewLogTries {...place.newLog} /> : null}
+      <i data-testid="can-post">{String(place.isReady)}</i>
       <i data-testid="log-edit">{place.log.isChanged ? 'theirs' : 'as opened'}</i>
       <output>{place.isAsApproved ? 'as approved' : 'changed'}</output>
       {place.sheet}
@@ -311,20 +303,37 @@ export async function openOneOfSeveral(
   await settled();
   return { again: () => view.rerender(page()) };
 }
-/** The log, who can watch because of it, and what there is to know about the log. */
-export const row = () => screen.getByTestId('post-place').textContent ?? '';
-/** Opens the sheet with the logs and who can watch. */
+const words = (testId: string) => screen.queryByTestId(testId)?.textContent ?? null;
+const isOnLook = () => words('look-place') !== null;
+/** The log, and who can watch because of it, on the page that is up. Only the look has the angle. */
+export const row = () => words('look-place') ?? `${logLine()} · ${words('details-watchers')}`;
+/** The line under the climb on the last page. */
+const logLine = () => screen.getByTestId(/^details-send-/).querySelector('span')?.textContent ?? '';
+/** Opens the sheet with the logs and who can watch, from the menu on the look. */
 export const change = async () => {
-  fireEvent.click(screen.getByTestId('post-place'));
-  await settled();
+  if (!isOnLook()) {
+    await tap('back');
+  }
+  await tap('Change log');
+};
+/** To the last page, when nothing is in the way of that. */
+export const goOn = async () => {
+  if (isOnLook() && !screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled) {
+    await tap('Next');
+  }
+};
+/** On the last page. */
+export const tapPost = async () => {
+  await goOn();
+  await tap('Post');
 };
 export const closeSheet = () => tap('close');
-export const bar = () => screen.queryByTestId('post-about')?.textContent;
 export const tap = async (name: string | RegExp, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
 };
-export const post = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Post' });
+/** The way forward of the page that is up. */
+export const post = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(Next|Post)$/ });
 /** The screen is gone, and the queue has the video. */
 export const isSent = () => phone.isClosed && phone.posts.length > 0 && jobsLeft().length === 0;
 /** Why it is not in the queue, in words. */
@@ -362,8 +371,3 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
-
-/** As this machine writes it. */
-export function timeOf(hoursAgo: number) {
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(phone.now - hoursAgo * HOUR);
-}

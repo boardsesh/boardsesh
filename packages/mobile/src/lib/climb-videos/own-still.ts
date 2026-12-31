@@ -13,7 +13,8 @@ const MOST_TRIES = 3;
 const stills = new Map<string, Promise<VideoThumbnail | null>>();
 const tries = new Map<string, number>();
 
-const read = ({ uri, edit }: Pick<PostView, 'uri' | 'edit'>): Promise<VideoThumbnail | null> =>
+/** Reads it each time. For an edit that can still change, where `readOwnStill` would keep the first one. */
+export const readStill = ({ uri, edit }: Pick<PostView, 'uri' | 'edit'>): Promise<VideoThumbnail | null> =>
   openForStill(uri, async (player) => {
     const [still] = await player.generateThumbnailsAsync([coverTime(edit) / 1000], {
       maxWidth: LONGEST_SIDE,
@@ -34,7 +35,7 @@ export function readOwnStill(post: Pick<PostView, 'uri' | 'edit'>): Promise<Vide
   }
   const tried = (tries.get(post.uri) ?? 0) + 1;
   tries.set(post.uri, tried);
-  const still = read(post).catch(() => {
+  const still = readStill(post).catch(() => {
     // The card shows a camera instead, and may ask again.
     if (tried < MOST_TRIES) {
       stills.delete(post.uri);

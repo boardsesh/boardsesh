@@ -2,8 +2,10 @@ import type { AttemptProject } from '../../lib/attempts/types';
 import { useClimb } from '../../lib/graphql/hooks';
 import { getBoardConfigForClimb, getBoardConfigForPlaylist } from '../../lib/playlists/board-details-for-playlist';
 
+type ProjectOnBoard = Pick<AttemptProject, 'boardName' | 'layoutId' | 'angle' | 'climbUuid'>;
+
 /** The climb with its holds and grade. The phone's own catalogue answers this offline. */
-export function useProjectClimb({ boardName, layoutId, angle, climbUuid }: AttemptProject, isWanted = true) {
+export function useProjectClimb({ boardName, layoutId, angle, climbUuid }: ProjectOnBoard, isWanted = true) {
   const lookup = isWanted ? getBoardConfigForPlaylist(boardName, layoutId) : null;
   const { data, isLoading } = useClimb(
     lookup && {

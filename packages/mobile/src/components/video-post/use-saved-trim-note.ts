@@ -1,7 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { LONGEST_MS, type VideoTrim } from '@boardsesh/video-edit';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
 import { useSpokenTime } from './use-spoken-time';
 
 /** A private selection can be longer than a post. Moving either handle can slide both ends. */
@@ -27,13 +25,4 @@ export function useSavedTrimNote(saved: VideoTrim | undefined, posting: VideoTri
     return t('post.skipsStart', { time: spoken(start) });
   }
   return end >= 50 ? t('post.skipsEnd', { time: spoken(end) }) : null;
-}
-
-export function SavedTrimNote({ saved, posting }: { saved: VideoTrim; posting: VideoTrim }) {
-  const words = useSavedTrimNote(saved, posting);
-  return words ? (
-    <Text variant="footnote" color={storyColors.label}>
-      {words}
-    </Text>
-  ) : null;
 }

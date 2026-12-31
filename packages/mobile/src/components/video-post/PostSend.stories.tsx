@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
-import { climbLog } from '../../dev/fixtures/climb-logs';
-import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
-import { NEW_LOG_PLACE, PostScene, type PostSceneProps } from '../../dev/stories/PostScene';
+import { PostScene, type PostSceneProps } from '../../dev/stories/PostScene';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -12,11 +10,7 @@ import type { SeveralDraft } from './open-post-video';
 import { PostPage } from './PostPage';
 import { severalBar } from './several-bar';
 
-// Post, for one send and for several. A spray wall photo stands in for the footage.
-
-const onBoard = (board: typeof NAMED_BOARD | null) => ({ board: { board, boardName: 'kilter' } });
-/** Made without a signal, so the server has no name for it yet. */
-const BEING_SAVED = climbLog('temp-story');
+// The look at a video before it is posted. A spray wall photo stands in for the footage.
 
 function CropFailed(controls: StoryRenderControls) {
   const { t } = useTranslation('video');
@@ -62,61 +56,45 @@ const stories: StoryModule = {
   title: 'Beta videos / Post a send',
   stories: {
     one: post('One send'),
-    newLog: post('With a new log', { place: NEW_LOG_PLACE }),
-    loading: post('The logbook is still loading', {
-      place: { on: { kind: 'getting', hasFailed: false } },
-      who: 'sendBatch.whoLog',
-      canPost: false,
+    filed: post('Filed for them: is this your send?', { index: 1, look: ['finish'] }),
+    answered: post('They said themselves that it is a send', { index: 2 }),
+    needsCrop: post('It has to be cropped', { index: 1, look: ['crop'], clip: { width: 1536, height: 2048 } }),
+    sideways: post('Filmed sideways', { index: 1, look: ['crop'], clip: { width: 1920, height: 1080 } }),
+    cropping: post('Filmed sideways, in Crop', {
+      index: 1,
+      look: ['crop'],
+      clip: { width: 1920, height: 1080 },
+      startsInCrop: true,
     }),
-    logsFailed: post('The logbook didn’t load', {
-      place: { on: { kind: 'getting', hasFailed: true } },
-      who: 'sendBatch.whoLog',
-      canPost: false,
+    needsTrim: post('Over a minute', {
+      index: 1,
+      look: ['long'],
+      clipMs: 120_000,
+      saved: { startMs: 24_000, endMs: 98_000 },
     }),
-    unseen: post('The log it came from isn’t in the logbook yet', {
-      place: { on: { kind: 'unseen' } },
-      who: 'sendBatch.whoLog',
+    marked: post('Over a minute: they pressed Next', {
+      index: 1,
+      look: ['long'],
+      clipMs: 120_000,
+      saved: { startMs: 24_000, endMs: 98_000 },
+      isStripMarked: true,
     }),
-    fits: post('The server picks the log', {
-      place: { on: { kind: 'waiting' }, onPress: null },
-      who: 'sendBatch.whoLog',
-    }),
-    whichLog: post('Nobody knows when it was filmed, so they say which log', {
-      place: { on: { kind: 'which' } },
-      who: 'sendBatch.whoLog',
-      canPost: false,
-    }),
-    beingSaved: post('The log is still being saved', {
-      place: { on: { kind: 'log', log: BEING_SAVED } },
-      canPost: false,
-    }),
-    noBoards: post('No board has the climb', { place: { board: null } }),
-    noBoard: post('No board picked yet', { place: onBoard(null) }),
-    homeWall: post('A board only its climber can name', { place: onBoard(HOME_WALL) }),
-    crewBoard: post('A board that not everyone can open', { place: onBoard(CREW_BOARD) }),
-    followers: post('A log for followers', { who: 'post.followers' }),
-    onlyMe: post('A log only they see', { who: 'post.onlyYou' }),
-    several: post('Several sends: the first of three to check', { index: 1 }),
-    last: post('Several sends: the last of three to check', { index: 3 }),
-    firstToCheck: post('Two of three need a look: the first', { index: 1, total: 2, look: ['unsure'] }),
-    onlyOneToCheck: post('One of three needs a look', { index: 1, total: 1, look: ['log'], place: NEW_LOG_PLACE }),
-    needsCrop: post('To check: not 9:16', { index: 1, total: 2, look: ['crop'], clip: { width: 1536, height: 2048 } }),
-    needsTrim: post('To check: over a minute', { index: 1, total: 2, look: ['long'], clipMs: 90_000 }),
-    changedInPhotos: post('To check: changed in Photos', { index: 1, total: 2, look: ['changed'] }),
+    noLog: post('No log fits', { index: 1, look: ['log'] }),
+    unsure: post('Nobody could say which log', { index: 1, look: ['unsure'] }),
+    changedInPhotos: post('Changed in Photos', { index: 1, look: ['changed'] }),
+    waiting: post('The log is still being saved', { canGoOn: false }),
     oneComing: coming('One of theirs is still loading', { ids: ['one'], climbName: STORY_CLIMBS[0].name }),
     severalComing: coming('Several sends are still loading', {
       ids: ['one', 'two', 'three'],
       climbName: STORY_CLIMBS[0].name,
     }),
     sessionComing: coming('A session: its sends are still loading', { session: 'session' }),
-    longName: post('To check: a long climb name', {
+    longName: post('A long climb name, with everything there is to say', {
       name: 'Right Hand First, Then Everything Else You Have Left',
       index: 1,
-      total: 2,
-      look: ['crop', 'unsure'],
+      look: ['finish', 'crop', 'long', 'unsure'],
+      clipMs: 90_000,
     }),
-    long: post('A video of 1:30', { clipMs: 90_000 }),
-    longSend: post('A saved send of 74 seconds', { clipMs: 120_000, saved: { startMs: 24_000, endMs: 98_000 } }),
     notCropped: {
       name: 'The crop didn’t work',
       layout: 'fullscreen',
@@ -127,9 +105,7 @@ const stories: StoryModule = {
         </AlwaysDark>
       ),
     },
-    narrow: post('One send at 375 points', {}, true),
-    narrowNewLog: post('A new log at 375 points', { place: NEW_LOG_PLACE }, true),
-    narrowSeveral: post('Several sends at 375 points', { index: 1, look: ['crop', 'unsure'] }, true),
+    narrow: post('At 375 points', { index: 1, look: ['finish', 'crop'] }, true),
   },
 };
 export default stories;

@@ -1,16 +1,31 @@
 // @vitest-environment jsdom
 import { cleanup } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { batch, clip, onward, OPEN, open, page, phone, problem, question, tap } from './post-several-harness';
+import type { Attempt } from '../../../lib/attempts/types';
+import {
+  agree,
+  batch,
+  clip,
+  onward,
+  OPEN,
+  open,
+  page,
+  phone,
+  problem,
+  question,
+  result,
+  tap,
+} from './post-several-harness';
 
 const LOG_CHANGED = 'Its log or your privacy settings changed. Check this video again.';
-/** With a yes for the first one, on the page of the second. */
-async function openBoth() {
-  const view = await open([clip('a'), clip('b')]);
-  await tap('Next');
+/** With a yes for each of them, on the page with Post. */
+async function openAll(clips: Attempt[]) {
+  const view = await open(clips);
+  await agree();
   return view;
 }
-const openOne = () => open([clip('a')]);
+const openBoth = () => openAll([clip('a'), clip('b')]);
+const openOne = () => openAll([clip('a')]);
 const inQuestion = () => batch(phone.add.mock.calls.length - 1).selected;
 
 describe('who can watch', () => {
@@ -63,21 +78,24 @@ describe('who can watch', () => {
     expect(phone.choose.mock.lastCall?.[0]).toMatchObject({ title: 'Post 1 video?' });
   });
 
-  it('says on the pages at once that their logs are gone when that leaves nothing to ask', async () => {
+  it('says at once that their logs are gone when that leaves nothing to ask', async () => {
     const { now } = await openBoth();
     // The pages go by the last answer until the server is asked for them as well.
     phone.asksAgain = async (uuids) => uuids.map(() => ({ isGone: true }));
     expect(problem()).toBeNull();
     await tap('Post 2');
-    expect([page(), problem()]).toEqual(['Mountain b', LOG_CHANGED]);
+    expect(result()).toBe(`Mountain a ${LOG_CHANGED}Mountain b ${LOG_CHANGED}`);
     expect([phone.choose.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     phone.gone = ['log-a', 'log-b'];
     await now();
+    // Then there is nothing to post.
+    expect(onward()).toBeNull();
     // Another log settles it, and then the other one is next.
     phone.logs = { a: { uuid: 'another' }, b: { uuid: 'another-b' } };
-    expect(onward()).toBe('Next');
-    await tap('Next');
+    await tap(/^Mountain a/);
     expect([page(), problem()]).toEqual(['Mountain a', LOG_CHANGED]);
+    await tap('Next');
+    expect([page(), problem()]).toEqual(['Mountain b', LOG_CHANGED]);
   });
 
   it('is no question any more when they leave while the server is asked', async () => {
@@ -123,9 +141,9 @@ describe('who can watch', () => {
     const { now } = await openBoth();
     phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
     await now();
-    // The last page leads there first, and nothing goes up without it.
-    expect(onward()).toBe('Next');
-    await tap('Next');
+    // It is no part of Post, and says why.
+    expect([onward(), result()]).toEqual(['Post', expect.stringContaining(`Mountain a ${LOG_CHANGED}`)]);
+    await tap(/^Mountain a/);
     expect([page(), problem()]).toEqual(['Mountain a', LOG_CHANGED]);
     await tap('Leave this one out');
     expect(await question('Post')).toEqual(['Everyone can watch: Mountain b']);
@@ -140,7 +158,7 @@ describe('the log of an approved video', () => {
     await openBoth();
     // What a fresh page would say now.
     phone.logs = {};
-    await tap('back');
+    await tap(/^Mountain a/);
     await tap('Next');
     await tap('Post 2');
     expect(inQuestion()[0].log.uuid).toBe('another');
@@ -151,20 +169,22 @@ describe('the log of an approved video', () => {
     await now([clip('a', { tickUuid: 'log-a' }), clip('b')]);
     expect(onward()).toBe('Post 2');
     await now([clip('a', { tickUuid: 'elsewhere' }), clip('b')]);
-    expect(onward()).toBe('Next');
+    expect(result()).toContain('Mountain a Not posted yet');
+    await tap('Post 2');
+    expect([page(), phone.choose.mock.calls]).toEqual(['Mountain a', []]);
   });
 
   it('is of the climb that the video is on now: one that moved there and back is approved again', async () => {
     const moved = clip('a', { climbUuid: 'f', climbName: 'Mountain f' });
     const { now } = await openBoth();
     await now([moved, clip('b')]);
-    expect(onward()).toBe('Next');
-    await tap('Next');
+    expect(result()).toContain('Not posted yet');
+    await tap('Post 2');
     expect(page()).toBe('Mountain f');
     await tap('Next');
     await now([clip('a'), clip('b')]);
-    expect(onward()).toBe('Next');
-    await tap('Next');
+    expect(result()).toContain('Not posted yet');
+    await tap('Post 2');
     expect(page()).toBe('Mountain a');
     await tap('Next');
     await tap('Post 2');
@@ -181,6 +201,7 @@ describe('the log of an approved video', () => {
     expect(page()).toBe('Mountain a');
     await tap('Next');
     await now([clip('a'), other, clip('b')]);
+    await agree();
     await tap('Post 2');
     expect(inQuestion().map(({ attempt }) => attempt.id)).toEqual(['c', 'b']);
   });

@@ -114,6 +114,10 @@ vi.mock('../use-post-draft', () => ({
     return { isPosted: false, post: () => {} };
   },
 }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => null }));
+vi.mock('../../../lib/climb-videos/own-still', () => ({ readStill: () => new Promise(() => {}) }));
+vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: async () => {} }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
 vi.mock('../PostStep', () => ({
   PostStep: () => <pre data-testid="post">{JSON.stringify(phone.draft)}</pre>,
 }));

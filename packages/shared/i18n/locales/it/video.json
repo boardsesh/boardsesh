@@ -307,7 +307,7 @@
     "notSmaller": "Non siamo riusciti a ridurre abbastanza questo video per pubblicarlo. Scegli una parte più corta e riprova.",
     "notCropped": "Non siamo riusciti a ritagliare questo video, quindi non è stato pubblicato nulla. Riprova.",
     "failed": "Non è stato pubblicato. Riprova.",
-    "copyNote": "Viene pubblicata una copia. Le modifiche che fai dopo nelle tue foto non la cambiano.",
+    "copyNote": "Viene pubblicata questa parte. Le modifiche in Foto non la cambiano.",
     "onlyYou": "Lo vedi solo tu"
   },
   "editor": {
@@ -498,7 +498,9 @@
     "failed": "Gli altri tuoi pannelli non si sono caricati. Controlla il segnale.",
     "saving": "Salvataggio del pannello",
     "notSaved": "Non è stato salvato. Riprova.",
-    "change": "Cambia pannello"
+    "change": "Cambia pannello",
+    "board": "Pannello",
+    "choose": "Scegli"
   },
   "pager": {
     "next": "Video successivo",
@@ -895,21 +897,20 @@
     "logChanged": "La sua registrazione o le tue impostazioni di privacy sono cambiate. Riguarda questo video.",
     "title_one": "Pubblicare {{count}} video?",
     "title_other": "Pubblicare {{count}} video?",
-    "left_one": "Ne resta {{count}} da pubblicare",
-    "left_other": "Ne restano {{count}} da pubblicare",
     "waiting": "Non ancora pubblicato",
-    "changed": "Questo video è cambiato nelle tue foto. Riguardalo.",
-    "step": "{{index}} di {{total}} da controllare",
-    "stepOne": "1 da controllare",
+    "changed": "Cambiato in Foto. Controllalo.",
+    "step": "{{index}} di {{total}}",
     "look": {
-      "crop": "Da ritagliare.",
-      "long": "Più di 60 secondi. Scegli la parte.",
-      "changed": "Cambiato in Foto. Controllalo.",
-      "finish": "Verifica che sia il video in cui chiudi il blocco.",
-      "log": "Nessuna registrazione corrispondente. Controlla dove va.",
-      "unsure": "Non siamo riusciti a controllare la registrazione e il pannello. Dai un’occhiata."
+      "log": "Nessuna registrazione corrispondente",
+      "unsure": "Registrazione non controllata"
     },
-    "offline": "Non siamo riusciti a controllare questo blocco. Controlla la connessione e riprova."
+    "offline": "Non siamo riusciti a controllare questo blocco. Controlla la connessione e riprova.",
+    "filed": "Sistemato per te",
+    "filedAsk": "Sistemato per te. L’hai chiuso?",
+    "mySend": "Sì, l’ho chiuso",
+    "wasAttempt": "Era un tentativo",
+    "sends_one": "{{count}} blocco chiuso",
+    "sends_other": "{{count}} blocchi chiusi"
   },
   "archivePublish": {
     "existing": "Hai già un video qui",
@@ -1058,14 +1059,12 @@
     "which": "Quale registrazione?",
     "change": "Cambia registrazione",
     "new": "Nuova registrazione",
-    "newAt": "Nuova registrazione · {{angle}}°",
     "newLine": "A {{angle}}°",
     "noLog": "Su nessuna registrazione",
     "from": "La registrazione da cui arrivi",
     "fitting": "Qui ci sono solo le registrazioni con la stessa inclinazione e lo stesso verso.",
     "noneFit": "Nessuna delle tue registrazioni ha questa inclinazione e questo verso.",
     "mixed": "Per metterli su una registrazione, scegli video con la stessa inclinazione e lo stesso verso.",
-    "yours": "Il tuo diario",
     "fits": "Lo metteremo sulla registrazione giusta. Se non ce n’è una, le tue impostazioni di privacy decidono chi può vederlo.",
     "cameFrom": "Va sulla registrazione da cui arrivi.",
     "beingSaved": "Salvataggio in corso",
@@ -1268,7 +1267,8 @@
     "across": "Al {{percent}}% da sinistra",
     "down": "Al {{percent}}% dall'alto",
     "closer": "Ingrandisci",
-    "wider": "Riduci"
+    "wider": "Riduci",
+    "needed": "Ritaglio necessario"
   },
   "postingNow": {
     "title_one": "Pubblicazione del tuo video",

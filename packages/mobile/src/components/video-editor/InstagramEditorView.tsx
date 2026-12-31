@@ -17,7 +17,7 @@ import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
 import { STRIP_HEIGHT } from '../video-compare/StripStills';
 import type { EditPlayback } from '../video-post/edit-playback';
-import { useSavedTrimNote } from '../video-post/SavedTrimNote';
+import { useSavedTrimNote } from '../video-post/use-saved-trim-note';
 import { usePageTop } from '../video-post/use-page-top';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import type { VideoPostTarget } from '../video-post/video-post-target';

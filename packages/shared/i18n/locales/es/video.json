@@ -307,7 +307,7 @@
     "notSmaller": "No hemos podido reducir este vídeo lo suficiente para publicarlo. Elige un trozo más corto e inténtalo de nuevo.",
     "notCropped": "No hemos podido encuadrar este vídeo, así que no se ha publicado nada. Inténtalo de nuevo.",
     "failed": "No se ha publicado. Inténtalo de nuevo.",
-    "copyNote": "Se publica una copia. Los cambios que hagas después en tus fotos no la afectan.",
+    "copyNote": "Se publica este recorte. Lo que cambies en Fotos no lo afecta.",
     "onlyYou": "Solo lo ves tú"
   },
   "editor": {
@@ -498,7 +498,9 @@
     "failed": "Tus otros plafones no se han cargado. Comprueba la cobertura.",
     "saving": "Guardando el plafón",
     "notSaved": "No se ha guardado. Inténtalo de nuevo.",
-    "change": "Cambiar de plafón"
+    "change": "Cambiar de plafón",
+    "board": "Plafón",
+    "choose": "Elegir"
   },
   "pager": {
     "next": "Vídeo siguiente",
@@ -895,21 +897,20 @@
     "logChanged": "Su registro o tus ajustes de privacidad han cambiado. Mira este vídeo de nuevo.",
     "title_one": "¿Publicar {{count}} vídeo?",
     "title_other": "¿Publicar {{count}} vídeos?",
-    "left_one": "Queda {{count}} por publicar",
-    "left_other": "Quedan {{count}} por publicar",
     "waiting": "Aún sin publicar",
-    "changed": "Este vídeo ha cambiado en tus fotos. Míralo de nuevo.",
-    "step": "{{index}} de {{total}} por mirar",
-    "stepOne": "1 por mirar",
+    "changed": "Ha cambiado en Fotos. Míralo.",
+    "step": "{{index}} de {{total}}",
     "look": {
-      "crop": "Hay que encuadrarlo.",
-      "long": "Dura más de 60 segundos. Elige la parte.",
-      "changed": "Ha cambiado en Fotos. Míralo.",
-      "finish": "Comprueba que este sea el vídeo de tu encadene.",
-      "log": "No hay ningún registro que encaje. Mira dónde va.",
-      "unsure": "No hemos podido comprobar su registro ni su plafón. Échale un ojo."
+      "log": "Ningún registro encaja",
+      "unsure": "No se pudo comprobar el registro"
     },
-    "offline": "No hemos podido comprobar este bloque. Revisa tu conexión e inténtalo de nuevo."
+    "offline": "No hemos podido comprobar este bloque. Revisa tu conexión e inténtalo de nuevo.",
+    "filed": "Colocado para ti",
+    "filedAsk": "Colocado para ti. ¿Es tu encadene?",
+    "mySend": "Es mi encadene",
+    "wasAttempt": "Fue un intento",
+    "sends_one": "{{count}} encadene",
+    "sends_other": "{{count}} encadenes"
   },
   "archivePublish": {
     "existing": "Ya tienes un vídeo aquí",
@@ -1058,14 +1059,12 @@
     "which": "¿Qué registro?",
     "change": "Cambiar de registro",
     "new": "Nuevo registro",
-    "newAt": "Nuevo registro · {{angle}}°",
     "newLine": "A {{angle}}°",
     "noLog": "En ningún registro",
     "from": "El registro del que vienes",
     "fitting": "Aquí solo salen los registros con el mismo ángulo y sentido.",
     "noneFit": "Ninguno de tus registros tiene este ángulo y sentido.",
     "mixed": "Para ponerlos en un registro, elige vídeos con el mismo ángulo y sentido.",
-    "yours": "Tu registro",
     "fits": "Lo pondremos en el registro que encaje. Si no hay ninguno, tus ajustes de privacidad deciden quién puede verlo.",
     "cameFrom": "Va en el registro desde el que has venido.",
     "beingSaved": "Aún se está guardando",
@@ -1268,7 +1267,8 @@
     "across": "A un {{percent}} % de la izquierda",
     "down": "A un {{percent}} % de la parte de arriba",
     "closer": "Ampliar",
-    "wider": "Reducir"
+    "wider": "Reducir",
+    "needed": "Falta encuadrar"
   },
   "postingNow": {
     "title_one": "Publicando tu vídeo",

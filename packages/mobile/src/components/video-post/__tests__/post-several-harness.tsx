@@ -54,6 +54,7 @@ const { phone } = vi.hoisted(() => ({
     /** A log that is still being saved has no name yet. */
     nameless: [] as string[],
     saveCrop: vi.fn(),
+    markAs: vi.fn<(archive: unknown, ids: readonly string[], outcome: string) => Promise<void>>(),
     /** Everything that a yes handed over, in one call. */
     add: vi.fn<(jobs: HandedOver[]) => void>(),
     choose: vi.fn<(question: ChooseOptions<PostChoice>) => Promise<PostChoice>>(),
@@ -74,6 +75,10 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('expo-router', () => ({ router: {}, useIsFocused: () => phone.focused }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
+vi.mock('../../ArtRow', async () => (await import('./fake-native')).controls.ArtRow);
+vi.mock('../../BottomActionBar', async () => (await import('./fake-native')).controls.BottomActionBar);
+vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
+vi.mock('../../NavigationChevron', async () => (await import('./fake-native')).controls.NavigationChevron);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
 vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
@@ -142,6 +147,9 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
     return said ?? uuids.map((uuid) => ({ audience: phone.audiences[uuid], isGone: phone.gone.includes(uuid) }));
   },
 }));
+vi.mock('../use-climb-caption', async () => (await import('./fake-native')).controls.ClimbCaption);
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
+vi.mock('../../video-player/use-mark-attempt', () => ({ markAs: phone.markAs }));
 vi.mock('../send-jobs', () => ({
   sendJobs: ({ sends, generation, askLogs, waitForWifi }: Parameters<typeof sendJobs>[0]): HandedOver[] =>
     sends.map((send) => ({ send: send as ApprovedSend, generation, askLogs, waitForWifi })),
@@ -157,27 +165,46 @@ vi.mock('../use-place-to-post', () => ({
       return () => void phone.lookedUp.delete(uuid);
     }, [uuid]);
     const list = isKnown ? 'ready' : 'failed';
+    const isMoved = approved !== null && phone.movedOn.includes(uuid);
     return {
       target: approved?.log.target ?? { ...target, isHidden: false },
       board: phone.board,
       boardList: 'ready',
+      boardName: 'kilter',
+      boards: phone.board && {
+        list: 'ready',
+        boards: [phone.board],
+        chosenUuid: phone.board.uuid,
+        onPick: () => {},
+        onAskAgain: () => {},
+      },
+      watchers: 'Everyone can watch',
+      picker: null,
+      onChange: () => {},
+      newLog: null,
+      isSettled: true,
+      needsAnswer: false,
       isReady: true,
       problem: null,
       log: {
-        on: isKnown ? { kind: 'log', log: logs[0] } : { kind: 'getting', hasFailed: true },
-        choices: { list: phone.loading.includes(uuid) ? 'loading' : list, logs },
+        on: isKnown || approved ? { kind: 'log', log: logs[0] } : { kind: 'getting', hasFailed: true },
+        choices: {
+          list: phone.loading.includes(uuid) ? 'loading' : list,
+          logs,
+          chosenUuid: isMoved ? 'moved' : (approved?.log.uuid ?? approved?.log.newUuid),
+        },
         isWaiting: false,
         audience: 'public',
         isChanged: phone.relogged.includes(uuid),
         approve: () => (phone.nameless.includes(uuid) ? null : (approved?.log ?? approvedLog(uuid, phone.logs[uuid]))),
       },
-      isAsApproved: approved === null || !phone.movedOn.includes(uuid),
+      isAsApproved: !isMoved,
       sheet: null,
     };
   },
 }));
 vi.mock('../PostStep', () => ({
-  PostStep: ({ edit: opened, place, step, savedTrim, approvedEdit, onward, problem, ...on }: Step) => {
+  PostStep: ({ edit: opened, place, title, savedTrim, approvedEdit, problem, look, menu, ...on }: Step) => {
     const [edit, setEdit] = useState(opened);
     const latest = useRef(opened);
     const { onPauseEdit } = on;
@@ -194,10 +221,11 @@ vi.mock('../PostStep', () => ({
     return (
       <section>
         <h1>{place.target.climb.name}</h1>
-        {step ? <h2>{`${step.index} of ${step.total}`}</h2> : null}
+        {title ? <h2>{title}</h2> : null}
         <p data-testid="trim">{`${startMs}-${endMs}`}</p>
         <p data-testid="saved">{savedTrim && `${savedTrim.startMs}-${savedTrim.endMs}`}</p>
-        {on.look ? <p data-testid="look">{on.look}</p> : null}
+        {on.needsCrop ? <p data-testid="needs-crop" /> : null}
+        {look ? <p data-testid="look">{look.words}</p> : null}
         {problem ? <p role="alert">{problem}</p> : null}
         <button
           onClick={() => {
@@ -213,10 +241,11 @@ vi.mock('../PostStep', () => ({
         </button>
         <button onClick={() => on.onCropped?.({ focusX: 0.2, focusY: 0.5 })}>crop it</button>
         <button onClick={() => on.onCropped?.(null)}>show all of it</button>
-        <button disabled={on.isPosting} onClick={() => on.onPost(edit, isChanged)}>
-          {onward.label}
+        <button disabled={on.isPosting} onClick={() => on.onNext(edit, isChanged)}>
+          {on.isFiledForThem && !approvedEdit ? 'It’s my send' : 'Next'}
         </button>
-        {step ? <button onClick={step.onLeaveOut}>Leave this one out</button> : null}
+        {menu.onLeaveOut ? <button onClick={menu.onLeaveOut}>Leave this one out</button> : null}
+        {menu.onAttempt ? <button onClick={menu.onAttempt}>It was an attempt</button> : null}
         {on.onBack ? <button onClick={() => on.onBack?.(edit, isChanged)}>back</button> : null}
         <button onClick={on.onClose}>{on.hasOtherChanges || isChanged ? 'cancel, after a question' : 'cancel'}</button>
       </section>
@@ -303,12 +332,14 @@ export const savedTrim = () => screen.getByTestId('saved').textContent;
 /** Why a page is there. */
 export const look = () => screen.queryByTestId('look')?.textContent ?? null;
 export const problem = () => screen.queryByRole('alert')?.textContent ?? null;
-/** The rows of the list, as a screen reader says them. */
-export const result = () => screen.queryByRole('list')?.textContent ?? null;
+export const needsCrop = () => screen.queryByTestId('needs-crop') !== null;
+/** The last page: the sends, and then who can watch them and the board. */
+export const lists = () => screen.queryAllByRole('list').map(({ textContent }) => textContent);
+export const result = () => lists()[0] ?? null;
 export const barTitle = () => screen.queryByTestId('sheet-top-bar-title')?.textContent ?? null;
 /** The way forward of the page that shows. */
 export const onward = () =>
-  ['Next', 'Post', 'Post 2', 'Post 3'].find((name) => screen.queryByRole('button', { name })) ?? null;
+  ['It’s my send', 'Next', 'Post', 'Post 2', 'Post 3'].find((name) => screen.queryByRole('button', { name })) ?? null;
 
 /** The Post screen for these. `now` is what the archive says later. */
 export async function open(clips: Attempt[] = list, alternateIds?: readonly string[]) {
@@ -337,6 +368,12 @@ export async function open(clips: Attempt[] = list, alternateIds?: readonly stri
       await settled();
     },
   };
+}
+/** Goes on with every page that is up, saying yes to each, until the page about all of them. */
+export async function agree() {
+  for (let name = onward(); name === 'Next' || name === 'It’s my send'; name = onward()) {
+    await tap(name);
+  }
 }
 /** Cancel the upload and return what the question said about who can watch. */
 export const question = async (name: string) => {
@@ -375,6 +412,7 @@ beforeEach(() => {
   phone.confirm.mockResolvedValue(true);
   phone.choose.mockResolvedValue('now');
   phone.mayFetch.mockResolvedValue(true);
+  phone.markAs.mockResolvedValue();
 });
 afterEach(cleanup);
 

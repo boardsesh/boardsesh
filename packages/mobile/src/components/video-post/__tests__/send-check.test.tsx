@@ -40,6 +40,7 @@ type Changes = Partial<Omit<PlaceToPost, 'log'>> & { log?: object };
 const at = ({ log, ...changes }: Changes = {}) => ({
   target: { climb: { uuid: 'abc' } },
   board: NAMED_BOARD,
+  boards: null,
   boardList: 'ready',
   isReady: true,
   problem: null,

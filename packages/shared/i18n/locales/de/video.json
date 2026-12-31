@@ -307,7 +307,7 @@
     "notSmaller": "Wir konnten dieses Video nicht klein genug zum Posten machen. Wähl einen kürzeren Teil aus und versuch es noch mal.",
     "notCropped": "Wir konnten dieses Video nicht zuschneiden, darum wurde nichts gepostet. Versuch es noch mal.",
     "failed": "Das Posten hat nicht geklappt. Versuch es noch mal.",
-    "copyNote": "Gepostet wird eine Kopie. Was du später in deinen Fotos änderst, ändert sie nicht.",
+    "copyNote": "Dieser Ausschnitt wird gepostet. Änderungen in Fotos ändern ihn nicht.",
     "onlyYou": "Nur du kannst es sehen"
   },
   "editor": {
@@ -498,7 +498,9 @@
     "failed": "Deine anderen Boards wurden nicht geladen. Prüf deinen Empfang.",
     "saving": "Board wird gespeichert",
     "notSaved": "Das wurde nicht gespeichert. Versuch’s noch mal.",
-    "change": "Board ändern"
+    "change": "Board ändern",
+    "board": "Board",
+    "choose": "Auswählen"
   },
   "pager": {
     "next": "Nächstes Video",
@@ -895,21 +897,20 @@
     "logChanged": "Der Eintrag oder deine Privatsphäre-Einstellungen haben sich geändert. Sieh dir das Video noch mal an.",
     "title_one": "{{count}} Video posten?",
     "title_other": "{{count}} Videos posten?",
-    "left_one": "{{count}} noch nicht gepostet",
-    "left_other": "{{count}} noch nicht gepostet",
     "waiting": "Noch nicht gepostet",
-    "changed": "Dieses Video hat sich in deinen Fotos geändert. Sieh es dir noch mal an.",
-    "step": "{{index}} von {{total}} zu prüfen",
-    "stepOne": "1 zu prüfen",
+    "changed": "In Fotos geändert. Sieh es dir an.",
+    "step": "{{index}} von {{total}}",
     "look": {
-      "crop": "Muss noch zugeschnitten werden.",
-      "long": "Länger als 60 Sekunden. Wähl den Ausschnitt.",
-      "changed": "In Fotos geändert. Sieh es dir an.",
-      "finish": "Prüf, ob du hier getoppt hast.",
-      "log": "Kein passender Eintrag. Prüf, wo es hingehört.",
-      "unsure": "Eintrag und Board ließen sich nicht prüfen. Sieh kurz nach."
+      "log": "Kein passender Eintrag",
+      "unsure": "Eintrag ließ sich nicht prüfen"
     },
-    "offline": "Wir konnten diesen Boulder nicht prüfen. Prüfe deine Verbindung und versuch es noch mal."
+    "offline": "Wir konnten diesen Boulder nicht prüfen. Prüfe deine Verbindung und versuch es noch mal.",
+    "filed": "Für dich zugeordnet",
+    "filedAsk": "Für dich zugeordnet. Ist das deine Begehung?",
+    "mySend": "Das ist meine Begehung",
+    "wasAttempt": "Das war ein Versuch",
+    "sends_one": "{{count}} Begehung",
+    "sends_other": "{{count}} Begehungen"
   },
   "archivePublish": {
     "existing": "Du hast hier schon ein Video",
@@ -1058,14 +1059,12 @@
     "which": "Welcher Eintrag?",
     "change": "Eintrag ändern",
     "new": "Neuer Eintrag",
-    "newAt": "Neuer Eintrag · {{angle}}°",
     "newLine": "Bei {{angle}}°",
     "noLog": "Bei keinem Eintrag",
     "from": "Der Eintrag, von dem du kommst",
     "fitting": "Hier stehen nur Einträge mit gleichem Winkel und gleicher Richtung.",
     "noneFit": "Keiner deiner Einträge hat diesen Winkel und diese Richtung.",
     "mixed": "Wähle Videos mit gleichem Winkel und gleicher Richtung, um sie zu einem Eintrag zu legen.",
-    "yours": "Dein Routenbuch",
     "fits": "Wir legen es zu dem Eintrag, der passt. Gibt es keinen, entscheiden deine Privatsphäre-Einstellungen, wer es sehen kann.",
     "cameFrom": "Es kommt zu dem Eintrag, von dem du kommst.",
     "beingSaved": "Wird noch gespeichert",
@@ -1268,7 +1267,8 @@
     "across": "{{percent}} % von links",
     "down": "{{percent}} % von oben",
     "closer": "Vergrößern",
-    "wider": "Verkleinern"
+    "wider": "Verkleinern",
+    "needed": "Zuschnitt nötig"
   },
   "postingNow": {
     "title_one": "Dein Video wird gepostet",

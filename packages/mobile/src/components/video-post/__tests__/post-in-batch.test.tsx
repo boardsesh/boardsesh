@@ -110,7 +110,7 @@ it.each([
 ])('never leaves the log to the server: it waits for the logbook (%s)', async (listFailed, words) => {
   Object.assign(phone, { logbook: [], fetched: new Set(), listFailed });
   const { again } = await review();
-  expect([row(), button().disabled]).toEqual([`Your logbook · Whoever can see your log can watch${words}`, true]);
+  expect([row(), button().disabled]).toEqual([`${words} · 40° · Whoever can see your log can watch`, true]);
   Object.assign(phone, { logbook: [log('today', 3)], fetched: new Set(['abc']), listFailed: false });
   again();
   await settled();
@@ -125,7 +125,8 @@ it('waits for a log that is still being saved, and for a grade', async () => {
   cleanup();
   Object.assign(phone, { logbook: [], needsGrade: true });
   await review();
-  expect(button().disabled).toBe(true);
+  // The page with Post says that, and waits for it.
+  expect([button().disabled, screen.getByTestId('can-post').textContent]).toEqual([false, 'false']);
 });
 
 it.each([

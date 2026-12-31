@@ -7,7 +7,7 @@ import { hapticSelection } from '../../lib/haptics';
 import type { Run } from '../attempts/use-one-at-a-time';
 
 /** All of them or none. Never writes to the logbook: only what these videos are called here changes. */
-const markAs = (archive: Archive, ids: readonly string[], outcome: Attempt['outcome']) =>
+export const markAs = (archive: Archive, ids: readonly string[], outcome: Attempt['outcome']) =>
   archive.change(ids, (id) => archive.edit(id, { outcome }));
 
 type Selected = { archive: Archive; selected: readonly Attempt[]; run: Run; done: () => void };

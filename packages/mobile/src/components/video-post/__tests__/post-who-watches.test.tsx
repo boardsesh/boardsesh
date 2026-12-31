@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { change, isSent, log, open, OPEN, phone, row, tap } from './post-on-log-harness';
+import { change, isSent, log, open, OPEN, phone, row, tap, tapPost } from './post-on-log-harness';
 
 describe('who can watch', () => {
   it.each([
@@ -12,8 +12,8 @@ describe('who can watch', () => {
     phone.logbook = [log('today', 2)];
     phone.audiences = { today: audience };
     await open(2);
-    expect(row()).toMatch(new RegExp(`^Sent in 4 · 40° · ${words}Today`));
-    await tap('Post');
+    expect(row()).toMatch(new RegExp(`^Sent in 4 · Today · ${words}$`));
+    await tapPost();
     expect([isSent(), phone.posts[0].isBoundToLog]).toEqual([true, audience !== 'public']);
   });
 
@@ -22,7 +22,7 @@ describe('who can watch', () => {
     await open(2);
     expect(document.body.textContent).not.toContain('Everyone');
     expect(row()).toContain(' · Whoever can see your log can watch');
-    await tap('Post');
+    await tapPost();
     expect(phone.posts[0].isBoundToLog).toBe(true);
   });
 
@@ -39,8 +39,8 @@ describe('who can watch', () => {
     await open(3);
     await change();
     await tap('Only me');
-    expect(row()).toMatch(/^New log · 40° · Only you/);
-    await tap('Post');
+    expect(row()).toMatch(/^New log · Today · 40° · Only you can watch/);
+    await tapPost();
     expect(phone.saves).toMatchObject([{ privacy: { audience: 'only_me', privacyRevision: 3 } }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2', isBoundToLog: true }]);
   });
@@ -48,8 +48,8 @@ describe('who can watch', () => {
   it('starts with followers on a private account', async () => {
     phone.account = { ...OPEN, isPrivate: true };
     await open(3);
-    expect(row()).toMatch(/^New log · 40° · Only your followers can watch/);
-    await tap('Post');
+    expect(row()).toMatch(/^New log · Today · Only your followers can watch/);
+    await tapPost();
     expect(phone.saves).toMatchObject([{ privacy: { audience: 'followers' } }]);
     expect(phone.posts).toMatchObject([{ isBoundToLog: true }]);
   });
@@ -57,10 +57,10 @@ describe('who can watch', () => {
   it('claims nothing, and is tied to its log, when the account has not answered', async () => {
     phone.account = undefined;
     await open(3);
-    expect(row()).toMatch(/^New log · 40° · Whoever can see your log can watch/);
+    expect(row()).toMatch(/^New log · Today · Whoever can see your log can watch/);
     // There is no other log and nobody to choose, so there is nothing to open.
-    expect(screen.getByTestId('post-place').tagName).not.toBe('BUTTON');
-    await tap('Post');
+    expect(screen.getByTestId('details-watchers').tagName).not.toBe('BUTTON');
+    await tapPost();
     expect(phone.saves[0]).not.toHaveProperty('privacy');
     expect(phone.posts).toMatchObject([{ isBoundToLog: true }]);
   });
