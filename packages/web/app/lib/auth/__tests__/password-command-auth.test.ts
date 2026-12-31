@@ -132,6 +132,34 @@ describe('request-local backend password verdict', () => {
       provider(scoped.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} }),
     ).rejects.toThrow('AuthBackendUnavailable');
   });
+  const cutoff = Date.parse('2026-12-31T07:00:00Z');
+  it.each([
+    { signupRequiredFrom: undefined, required: false, policy: undefined, expected: 'reject' },
+    { signupRequiredFrom: cutoff + 1, required: false, policy: undefined, expected: 'reject' },
+    { signupRequiredFrom: cutoff, required: true, policy: undefined, expected: 'reject' },
+    { signupRequiredFrom: cutoff, required: true, policy: 'address-v1', expected: 'prompt' },
+    { signupRequiredFrom: cutoff, required: false, policy: undefined, expected: 'allow' },
+  ] as const)(
+    'checks the staged signup policy for $expected ($signupRequiredFrom)',
+    async ({ expected, ...policy }) => {
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'optional');
+      vi.stubEnv('ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM', new Date(cutoff).toISOString());
+      const scoped = createPasswordCommandAuthRequest(base(), () => ({
+        password: async () => ({ ...reply, verification: { ...reply.verification, ...policy } }),
+        register: vi.fn(),
+      }));
+      const result = provider(scoped.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} });
+      if (expected === 'reject') {
+        await expect(result).rejects.toThrow('AuthBackendUnavailable');
+        return;
+      }
+      await expect(result).resolves.toEqual(reply.user);
+      expect(await scoped.options.callbacks?.signIn?.(parameters('selected'))).toEqual(
+        expected === 'allow' ? true : expect.stringContaining('EmailNotVerified'),
+      );
+    },
+  );
   it('uses selected UID verification and never calls the legacy signIn lookup', async () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
     const original = base();

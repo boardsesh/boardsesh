@@ -3,7 +3,7 @@ import type { DbInstance } from '@boardsesh/db/client';
 import {
   accountEmailProof,
   accountEmailProofsEnabled,
-  accountEmailRequired,
+  accountEmailRequiredFor,
 } from '@boardsesh/db/queries/account-email';
 import { users } from '@boardsesh/db/schema/auth';
 import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
@@ -27,7 +27,10 @@ export async function checkPasswordEmail(
   if (!accountEmailProofsEnabled()) {
     return;
   }
-  const [user] = await transaction.select({ email: users.email }).from(users).where(eq(users.id, userId));
+  const [user] = await transaction
+    .select({ email: users.email, createdAt: users.createdAt })
+    .from(users)
+    .where(eq(users.id, userId));
   if (!email || !user || normalizeAccountEmail(email) !== normalizeAccountEmail(user.email)) {
     throw new PasswordProofStaleError();
   }
@@ -35,7 +38,7 @@ export async function checkPasswordEmail(
   if (proof?.requiresPasswordReset) {
     throw new PasswordProofStaleError();
   }
-  if (accountEmailRequired() && !proof) {
+  if (accountEmailRequiredFor(user.createdAt) && !proof) {
     throw new UnverifiedAccountEmail(userId);
   }
 }

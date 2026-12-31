@@ -78,6 +78,7 @@ export async function lockEmailOwner(
   return {
     id: userId,
     email: user.email,
+    createdAt: user.createdAt,
     generation,
     proofAt: proof?.verifiedAt ?? null,
     requiresPasswordReset: !!credential && !!proof?.requiresPasswordReset,

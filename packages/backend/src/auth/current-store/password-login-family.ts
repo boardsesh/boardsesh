@@ -5,19 +5,18 @@ import {
   type PasswordReply,
 } from '@boardsesh/auth-protocol';
 import { ACCOUNT_EMAIL_CANDIDATE_LIMIT } from '@boardsesh/auth-protocol/account-email';
-import {
-  accountEmailCandidates,
-  accountEmailProof,
-  accountEmailProofsEnabled,
-  accountEmailRequired,
-} from '@boardsesh/db/queries/account-email';
+import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
 import { users } from '@boardsesh/db/schema/auth';
 import { compare } from 'bcryptjs';
 import { sql } from 'drizzle-orm';
 import type { CurrentStoreTransaction } from './foundation-context';
 import { assertFresh, boundSignInLockWaits, claimCommand } from './command-context';
 import { capturePreEnforcementContext, revalidatePreEnforcementContext } from './pre-enforcement-context';
-import { currentStoreWebPasswordSnapshot, sameCredentialMembers } from './web-password-snapshot';
+import {
+  currentStoreWebPasswordSnapshot,
+  sameCredentialMembers,
+  webPasswordEmailDecision,
+} from './web-password-snapshot';
 import { matchCurrentStorePasswordCandidate } from './password-identity';
 import { issueVerifiedWebCredentialProof } from './web-credential-proof';
 
@@ -94,13 +93,10 @@ export async function authenticatePasswordBeforeEnforcement(
     if (!selected || selected.deleted || !sameCredentialMembers(prepared.snapshot, current)) {
       return { ...base, outcome: 'invalid_credentials' };
     }
-    const proof = accountEmailProofsEnabled()
-      ? await accountEmailProof(transaction, selected.userId, selected.email)
-      : null;
-    if (proof?.requiresPasswordReset) {
+    const verification = await webPasswordEmailDecision(transaction, selected, emailVerificationEnabled);
+    if (!verification) {
       return { ...base, outcome: 'invalid_credentials' };
     }
-    const verified = accountEmailRequired() ? !!proof : selected.emailVerified !== null;
     const credentialProof = await issueVerifiedWebCredentialProof(transaction, selected.userId, selected.generation);
     await revalidatePreEnforcementContext(transaction, prepared.context);
     assertFresh(issuedAt);
@@ -110,12 +106,7 @@ export async function authenticatePasswordBeforeEnforcement(
       outcome: 'authenticated',
       credentialProof,
       user: { id: selected.userId, email: selected.email, name: selected.name, image: selected.image },
-      verification: {
-        ...(accountEmailRequired() ? { policy: 'address-v1' as const } : {}),
-        userId: selected.userId,
-        required: accountEmailRequired() || emailVerificationEnabled,
-        verified,
-      },
+      verification,
     };
   });
 }

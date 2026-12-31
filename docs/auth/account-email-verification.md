@@ -72,8 +72,8 @@ fallback when the hop is unknown. It cannot consume a proven visitor's budget.
 Use `ACCOUNT_EMAIL_VERIFICATION=optional` for an invitation period before
 requiring proof at login. Keep `EMAIL_VERIFICATION_ENABLED` unset or false on
 **both** services. A staged password login still follows the backend's policy.
-Existing password logins continue, subject to the first-provider-proof reset
-rule above. The verification page lets signed-in password users replace an
+With no signup cutoff, password logins continue, subject to the first-provider-proof
+reset rule above. The verification page lets signed-in password users replace an
 unverified address. General address changes in Settings stay off until required mode.
 
 1. The first email opens `https://www.boardsesh.com/api/links/auth/verify-email`.
@@ -96,6 +96,38 @@ link. Only the replacement inbox receives it. The page shows the pending address
 and lets them resend with the password or cancel. Confirmation keeps their
 logbook and changes their sign-in address. Never request passwords or forward
 confirmation links through support.
+
+### Require proof for new password accounts only
+
+Keep both services in `optional` with the legacy switch off. Set
+`ACCOUNT_EMAIL_SIGNUP_REQUIRED_FROM` to the **same fixed UTC timestamp** on
+the backend and www. Use `YYYY-MM-DDTHH:mm:ssZ` or include three digits of
+milliseconds. Use an instant far enough ahead to finish both deployments.
+Leave the timestamp unchanged across restarts and releases.
+
+1. Deploy compatible code to both services first. Check mail, visitor
+   limits, the browser links and the installed app as in the rollout below.
+2. Set the cutoff on the backend, then www. Confirm both deployments have
+   settled with the same value before that instant. A staged website expects
+   the backend to return the configured cutoff with each password decision.
+3. Sign up with a password after the cutoff. Check that registration and a
+   fresh password login both withhold the session until confirmation. Resend
+   and check that only the latest link works. Try a typo correction using
+   the password and confirm the replacement inbox.
+4. Sign in with a password account created before the cutoff. Its invitations
+   still require sign-in, including when changing an unverified address.
+   Check Apple and Google sign-in and an existing session on another device.
+
+The server compares the account's original creation time to the cutoff,
+including the exact instant. Neither a later login nor a new password moves
+an existing account across that boundary. Automatic verification dates do
+not prove control of the inbox. Provider, recovery and first-password rules
+stay the same. General settings for changing verified addresses stay off.
+
+To return to voluntary verification, remove the cutoff on www then the backend
+and keep both in `optional`. This allows unconfirmed new accounts to sign in
+again. Outstanding links still work. The `required` and `drain` modes ignore
+this setting. Clear it before a later move back to voluntary verification.
 
 ### Invitation batches
 

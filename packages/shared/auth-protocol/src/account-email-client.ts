@@ -17,6 +17,8 @@ export const passwordEmailDecision = z
     required: z.boolean(),
     verified: z.boolean(),
     policy: z.literal('address-v1').optional(),
+    // A website enforcing new signups must reject verdicts from an older or differently configured writer.
+    signupRequiredFrom: z.number().int().optional(),
   })
   .strict();
 

@@ -1,4 +1,8 @@
-import { accountEmailProofsEnabled, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailProofsEnabled,
+  accountEmailRequiredFor,
+  recordAccountEmailProof,
+} from '@boardsesh/db/queries/account-email';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
   AUTH_PROTOCOL_VERSION,
@@ -105,7 +109,7 @@ export async function registerBeforeEnforcement(
     }
     const { userId, createdAt } = inserted.identity;
     const created = { ...base, outcome: 'created', userId, createdAt: createdAt.toISOString() } as const;
-    if (!policy.emailVerificationEnabled) {
+    if (!policy.emailVerificationEnabled && !accountEmailRequiredFor(createdAt)) {
       assertFresh(issuedAt);
       return { ...created, requiresVerification: false };
     }

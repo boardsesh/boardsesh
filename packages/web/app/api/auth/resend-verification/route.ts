@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { soleAccount } from '@boardsesh/auth-protocol/account-email';
 import {
   accountEmailOptional,
-  accountEmailRequired,
+  accountEmailSignupRequired,
   findAccountsByEmail,
   lockAccountEmailSnapshot,
 } from '@boardsesh/db/queries/account-email';
@@ -61,7 +61,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (accountEmailRequired()) {
+    // The backend checks the actual owner's creation date under lock. Never
+    // resolve an address locally or expose which accounts can receive mail.
+    if (accountEmailSignupRequired()) {
       const parsed = resendVerificationSchema.safeParse(await request.json());
       if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });

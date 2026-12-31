@@ -1,6 +1,7 @@
 import {
   currentStoreWebPasswordSnapshot,
   sameCredentialMembers,
+  webPasswordEmailDecision,
   type WebPasswordCandidate,
 } from './web-password-snapshot';
 import { issueWebCredentialProof } from './web-credential-proof';
@@ -20,9 +21,8 @@ import {
 } from '@boardsesh/auth-protocol/account-email';
 import {
   accountEmailCandidates,
-  accountEmailProof,
-  accountEmailProofsEnabled,
-  accountEmailRequired,
+  accountEmailRequiredFor,
+  accountEmailSignupRequired,
 } from '@boardsesh/db/queries/account-email';
 import { authSubjectCutoffs, users } from '@boardsesh/db/schema/auth';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -41,7 +41,7 @@ export const webRegistrationSchema = z.object({
   email: z
     .string()
     .email('Invalid email address')
-    .refine((address) => !accountEmailRequired() || canVerifyAccountEmail(address), 'Invalid email address'),
+    .refine((address) => !accountEmailSignupRequired() || canVerifyAccountEmail(address), 'Invalid email address'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -151,7 +151,7 @@ export async function registerWebPassword(
     const { userId } = identity;
     assertFresh(issuedAt);
     await revalidateIdentityAuthority(transaction, receipt);
-    if (!authority.emailVerificationEnabled) {
+    if (!authority.emailVerificationEnabled && !accountEmailRequiredFor(identity.createdAt)) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'register',
@@ -424,11 +424,8 @@ export async function authenticateWebPassword(
     }
     // The web refuses a sign-in that still needs email verification, so no
     // session is issued for it and the presented one stays.
-    const required = accountEmailRequired() || authority.emailVerificationEnabled;
-    const proof = accountEmailProofsEnabled()
-      ? await accountEmailProof(transaction, selected.userId, selected.email)
-      : null;
-    if (proof?.requiresPasswordReset) {
+    const verification = await webPasswordEmailDecision(transaction, selected, authority.emailVerificationEnabled);
+    if (!verification) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'password',
@@ -436,9 +433,8 @@ export async function authenticateWebPassword(
         outcome: 'invalid_credentials',
       };
     }
-    const verified = accountEmailRequired() ? !!proof : selected.emailVerified !== null;
     const webSession =
-      input.webSession && (!required || verified)
+      input.webSession && (!verification.required || verification.verified)
         ? await issueWebSession(transaction, {
             userId: selected.userId,
             authenticatedAt: now,
@@ -487,12 +483,7 @@ export async function authenticateWebPassword(
           }
         : {}),
       user: { id: selected.userId, email: selected.email, name: selected.name, image: selected.image },
-      verification: {
-        ...(accountEmailRequired() ? { policy: 'address-v1' as const } : {}),
-        userId: selected.userId,
-        required,
-        verified,
-      },
+      verification,
     };
   });
 }

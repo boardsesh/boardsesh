@@ -4,6 +4,7 @@ import {
   accountEmailOptional,
   accountEmailProofsEnabled,
   accountEmailRequired,
+  accountEmailSignupRequired,
 } from '@boardsesh/db/queries/account-email';
 import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import {
@@ -25,6 +26,7 @@ import {
 } from '../auth/account-email/requests';
 import {
   alertPreviousInbox,
+  allowVerificationResend,
   deliverNotice,
   limitAccountEmail,
   verifyCurrentEmail,
@@ -127,7 +129,7 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     return reply;
   }
   const required = accountEmailRequired();
-  if (!required && (!accountEmailProofsEnabled() || command.action === 'resend')) {
+  if (!accountEmailProofsEnabled() || (command.action === 'resend' && !accountEmailSignupRequired())) {
     return { status: 'disabled' };
   }
   if (
@@ -141,7 +143,9 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     // Don't reveal whether the address exists, is ambiguous, or was verified.
     const floor = new Promise<void>((resolve) => setTimeout(resolve, 1500));
     try {
-      await limitAccountEmail(command.email, 'verify');
+      if (!(await allowVerificationResend(db, command.email))) {
+        return { status: 'sent' };
+      }
       const { notice } = await issueAccountEmail(db, {
         purpose: 'verify',
         email: command.email,
@@ -155,8 +159,8 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     }
     return { status: 'sent' };
   }
-  // Only enforcement can prevent an unverified owner from signing in first.
-  if (required && req.headers.authorization === undefined && command.action === 'change') {
+  // The issuer checks whether this particular owner needs verification under lock.
+  if (command.action === 'change' && req.headers.authorization === undefined && accountEmailSignupRequired()) {
     return changeEmail(command);
   }
   const actor = await authenticateSessionRequest(req);
@@ -199,7 +203,7 @@ function limitVisitor(clientKey: string) {
 /** Website registrations and resends share the visitor's public budget, never the www server's IP. */
 async function handleWebVerificationDelivery(req: IncomingMessage, res: ServerResponse) {
   try {
-    if (process.env.DEBUG_SQL === 'true' || !accountEmailRequired()) {
+    if (process.env.DEBUG_SQL === 'true' || !accountEmailSignupRequired()) {
       return sendJson(res, 503, { error: 'disabled' });
     }
     if (
