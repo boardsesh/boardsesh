@@ -51,6 +51,38 @@
           "lastWorkoutSends_one": "{{count}} croix",
           "lastWorkoutSends_other": "{{count}} croix"
         },
+        "boardWeek": {
+          "title": "Cette semaine sur ta {{board}}",
+          "trending": "Tendances",
+          "new": "Nouveaux",
+          "seeAll": "Tout voir",
+          "seeAllList": "Tout voir : {{list}}",
+          "newFromFollowed": "Nouveau, d'un ouvreur que tu suis",
+          "ascents_one": "{{count}} croix",
+          "ascents_other": "{{count}} croix",
+          "climbers_one": "{{count}} grimpeur",
+          "climbers_other": "{{count}} grimpeurs",
+          "ascentsWeek_one": "{{count}} croix cette semaine",
+          "ascentsWeek_other": "{{count}} croix cette semaine",
+          "climbersWeek_one": "{{count}} grimpeur cette semaine",
+          "climbersWeek_other": "{{count}} grimpeurs cette semaine",
+          "ascentsMonth_one": "{{count}} croix ce mois-ci",
+          "ascentsMonth_other": "{{count}} croix ce mois-ci",
+          "climbersMonth_one": "{{count}} grimpeur ce mois-ci",
+          "climbersMonth_other": "{{count}} grimpeurs ce mois-ci",
+          "usual": "d'habitude {{usual}}",
+          "setterFollowed": "d'un ouvreur que tu suis",
+          "followedUnnamed_one": "{{count}} grimpeur que tu suis l'a essayé",
+          "followedUnnamed_other": "{{count}} grimpeurs que tu suis l'ont essayé",
+          "followedTried_one": "{{names}} l'a essayé",
+          "followedTried_other": "{{names}} l'ont essayé",
+          "tags": {
+            "yourProject": "Ton projet",
+            "inRange": "À ton niveau",
+            "stepUp": "Un cran au-dessus",
+            "atBest": "À ton maximum"
+          }
+        },
         "projects": {
           "title": "Retour à tes projets",
           "tries_one": "{{count}} essai",

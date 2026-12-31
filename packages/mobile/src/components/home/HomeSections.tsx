@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { HomeTopSectionId } from '../../lib/home-sections';
+import { HomeBoardWeekSection } from './board-week/HomeBoardWeekSection';
 import { FreshBetaGate } from './FreshBetaGate';
 import { HomeGymSection } from './gym/HomeGymSection';
 import { HomeBetaSection } from './HomeBetaSection';
@@ -58,9 +59,8 @@ export const HomeSections = memo(function HomeSections({
         ) : null;
       case 'projectBeta':
         return cardsReady ? <HomeProjectBetaSection key={sectionId} /> : null;
-      // Not built yet (`HOME_SECTIONS_NOT_BUILT`).
       case 'boardWeek':
-        return null;
+        return cardsReady ? <HomeBoardWeekSection key={sectionId} /> : null;
       case 'gym':
         return cardsReady ? <HomeGymSection key={sectionId} /> : null;
       case 'session':

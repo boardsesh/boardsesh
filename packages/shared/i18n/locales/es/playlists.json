@@ -244,8 +244,15 @@
         "title": "A tu nivel",
         "description": "Bloques cerca de tu grado que aún no has registrado."
       },
+      "trending": {
+        "title": "En alza",
+        "description": "Bloques con más escaladores de lo habitual en tu plafón."
+      },
+      "freshMix": {
+        "title": "Novedades"
+      },
       "fresh": {
-        "title": "Novedades",
+        "title": "Nuevos",
         "description": "Bloques nuevos para tu plafón que aún no has encadenado."
       },
       "notFound": {

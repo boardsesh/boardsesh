@@ -51,6 +51,38 @@
           "lastWorkoutSends_one": "{{count}} Begehung",
           "lastWorkoutSends_other": "{{count}} Begehungen"
         },
+        "boardWeek": {
+          "title": "Diese Woche auf deinem {{board}}",
+          "trending": "Im Trend",
+          "new": "Neu",
+          "seeAll": "Alle ansehen",
+          "seeAllList": "Alle ansehen: {{list}}",
+          "newFromFollowed": "Neu von einer*m Routenbauer*in, der*dem du folgst",
+          "ascents_one": "{{count}} Begehung",
+          "ascents_other": "{{count}} Begehungen",
+          "climbers_one": "{{count}} Kletterer*in",
+          "climbers_other": "{{count}} Kletterer*innen",
+          "ascentsWeek_one": "{{count}} Begehung diese Woche",
+          "ascentsWeek_other": "{{count}} Begehungen diese Woche",
+          "climbersWeek_one": "{{count}} Kletterer*in diese Woche",
+          "climbersWeek_other": "{{count}} Kletterer*innen diese Woche",
+          "ascentsMonth_one": "{{count}} Begehung diesen Monat",
+          "ascentsMonth_other": "{{count}} Begehungen diesen Monat",
+          "climbersMonth_one": "{{count}} Kletterer*in diesen Monat",
+          "climbersMonth_other": "{{count}} Kletterer*innen diesen Monat",
+          "usual": "sonst {{usual}}",
+          "setterFollowed": "von einer*m Routenbauer*in, der*dem du folgst",
+          "followedUnnamed_one": "{{count}} Person, der du folgst, hat ihn probiert",
+          "followedUnnamed_other": "{{count}} Personen, denen du folgst, haben ihn probiert",
+          "followedTried_one": "{{names}} hat ihn probiert",
+          "followedTried_other": "{{names}} haben ihn probiert",
+          "tags": {
+            "yourProject": "Dein Projekt",
+            "inRange": "In deinem Bereich",
+            "stepUp": "Eine Stufe höher",
+            "atBest": "An deinem Maximum"
+          }
+        },
         "projects": {
           "title": "Zurück zu deinen Projekten",
           "tries_one": "{{count}} Versuch",

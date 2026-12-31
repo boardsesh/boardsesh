@@ -244,8 +244,15 @@
         "title": "At Your Level",
         "description": "Climbs around your grade that you haven't logged yet."
       },
+      "trending": {
+        "title": "Trending",
+        "description": "Climbs getting more climbers than usual on your board."
+      },
+      "freshMix": {
+        "title": "Fresh"
+      },
       "fresh": {
-        "title": "Fresh",
+        "title": "New",
         "description": "New climbs for your board that you haven't sent yet."
       },
       "notFound": {

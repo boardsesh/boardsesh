@@ -11,10 +11,13 @@ import { ART_SLOTS } from '../art-slot';
 /** The last row of a Home shelf of climbs, its text in line with the names above it. */
 export const HomeSeeAllRow = memo(function HomeSeeAllRow({
   label,
+  accessibilityLabel = label,
   onPress,
   testID,
 }: {
   label: string;
+  /** Where one section has more than one of these, what a screen reader says. */
+  accessibilityLabel?: string;
   onPress: () => void;
   testID: string;
 }) {
@@ -25,7 +28,7 @@ export const HomeSeeAllRow = memo(function HomeSeeAllRow({
       feedback="opacity"
       rippleColor={systemColors.label as string}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       style={insetGroupedRowStyles.row}
       testID={testID}
     >

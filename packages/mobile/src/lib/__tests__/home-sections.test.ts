@@ -131,19 +131,27 @@ describe('Home sections', () => {
     expect(settings.values.has('homeSectionsV1')).toBe(false);
   });
 
-  it('leaves sections nobody could switch yet out of the record, so an emptied Home stays empty when they land', async () => {
-    const { HOME_SECTIONS, HOME_SECTIONS_NOT_BUILT, homeSectionsStore } = await loadHomeSections();
-    for (const sectionId of HOME_SECTIONS.ids) {
-      if (!HOME_SECTIONS_NOT_BUILT.has(sectionId)) {
-        homeSectionsStore.setVisible(sectionId, false);
-      }
-    }
+  it('keeps an emptied Home empty when boardWeek and gym land', async () => {
+    // Everything off, written by a release where those two drew nothing: it has no switch for them.
+    settings.values.set('homeSectionsV2', {
+      version: 1,
+      order: NEW_ORDER,
+      visible: {
+        rings: false,
+        jumpBackIn: true,
+        projectBeta: false,
+        week: false,
+        projects: false,
+        climbLater: false,
+        newBenchmarks: false,
+        playlists: false,
+        session: false,
+        feed: false,
+      },
+    });
+    const { homeSectionsStore } = await loadHomeSections();
+    expect(homeSectionsStore.getLayout().visible).toMatchObject({ boardWeek: false, gym: false });
     expect(homeSectionsStore.isEmptied()).toBe(true);
-    const stored = settings.values.get('homeSectionsV2') as { visible: Record<string, boolean> };
-    expect(Object.keys(stored.visible)).not.toContain('boardWeek');
-    // The release that draws them: the same record, over a spec where nothing is unbuilt.
-    expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.boardWeek).toBe(false);
-    expect(sanitiseSectionLayout(HOME_SECTIONS, stored).visible.gym).toBe(false);
     expect(await shownAtLaunch()).toEqual(['jumpBackIn']);
   });
 });

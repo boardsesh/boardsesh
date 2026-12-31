@@ -130,6 +130,18 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
+  GetWeekOnBoard: {
+    response: {
+      data: {
+        weekOnBoard: {
+          level: null,
+          trending: { step: null, grades: null, totalCount: 0, climbs: [] },
+          new: { step: null, grades: null, totalCount: 0, climbs: [] },
+        },
+      },
+    },
+    reason: 'the lists change daily and are newer than the recorded set; Home draws no section for two empty ones',
+  },
   GetMyDraftClimbCount: {
     response: { data: { myDraftClimbCount: 0 } },
     reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',

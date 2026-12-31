@@ -159,7 +159,7 @@ function SearchStory({ state, onReady, onError }: { state: StoryState } & StoryR
     () => ({
       'crowd-favorites': t('library.smart.crowdFavorites.title'),
       'hidden-gems': t('library.smart.hiddenGems.title'),
-      fresh: t('library.smart.fresh.title'),
+      fresh: t('library.smart.freshMix.title'),
       shortSessions: t('library.search.shortSessions'),
     }),
     [t],
