@@ -193,7 +193,8 @@ const styles = StyleSheet.create({
   line: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'baseline',
+    // Baseline measurement can mutate a sealed time paragraph in Fabric (#9301).
+    alignItems: 'center',
     columnGap: spacing[2],
     rowGap: 2,
   },

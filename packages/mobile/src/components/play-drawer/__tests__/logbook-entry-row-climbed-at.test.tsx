@@ -19,7 +19,8 @@ afterAll(() => {
 
 // react-native isn't satisfiable under jsdom; stub the surface the row touches.
 vi.mock('react-native', () => ({
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children, style }: { children?: ReactNode; style?: { alignItems?: string } }) =>
+    createElement('div', { style: { alignItems: style?.alignItems } }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
@@ -95,6 +96,13 @@ const row = (climbedAt: string) =>
   });
 
 describe('LogbookEntryRow climbed-at display (#3569)', () => {
+  it('avoids native baseline measurement on time-only rows (#9301)', () => {
+    const { getByText } = render(row('2026-07-24T15:14:00'));
+    const time = getByText('8:14');
+    // Yoga follows the wrapper down to a possibly sealed Fabric paragraph.
+    expect(time.closest('[style*="baseline"]')).toBeNull();
+  });
+
   it('renders the tick in local wall-clock time, not the raw stored UTC digits', () => {
     // `boardsesh_ticks.climbed_at` is a naive-but-UTC string with no `Z`
     // suffix (see @boardsesh/profile-stats/format-tick-time). A tick logged
