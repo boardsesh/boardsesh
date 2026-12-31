@@ -17,6 +17,7 @@ import {
 } from '@boardsesh/graphql/operations/spray-walls';
 import type { SprayWall, SprayWallArt, SprayWallRenderData } from '@boardsesh/graphql/generated/graphql';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { trackSprayWallRequests } from './spray-wall-requests';
 import { activeSprayWallUuid } from './active-spray-wall';
 import { ACTIVE_BOARD_QUERY_KEY } from '../graphql/query-keys';
 import { getHttpClient } from '../graphql/client';
@@ -38,7 +39,6 @@ import {
   sprayWallViewerGeneration,
   unregisterSprayWall,
   sprayWallRemovalGeneration,
-  subscribeToSprayWalls,
   type SprayWallArchiveState,
   type SprayWallRenderSettingsValue,
   sprayWallLoaderGeneration,
@@ -1152,26 +1152,12 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
   });
   unsubscribeQueryWithdrawal = unsubscribeWithdrawal;
   let active = true;
-  const requestedLayouts = new Map<number, { viewerGeneration: number; removalGeneration: number }>();
-  const pruneRemovedRequests = () => {
-    for (const [layoutId, requestedUnder] of requestedLayouts) {
-      if (
-        requestedUnder.viewerGeneration !== sprayWallViewerGeneration() ||
-        requestedUnder.removalGeneration !== sprayWallRemovalGeneration(layoutId)
-      ) {
-        requestedLayouts.delete(layoutId);
-      }
-    }
-  };
-  const unsubscribeRegistry = subscribeToSprayWalls(pruneRemovedRequests);
+  const requests = trackSprayWallRequests(queryClient);
   const loader = (layoutId: number, options?: { force?: boolean }) => {
     if (!active) {
       return Promise.resolve();
     }
-    requestedLayouts.set(layoutId, {
-      viewerGeneration: sprayWallViewerGeneration(),
-      removalGeneration: sprayWallRemovalGeneration(layoutId),
-    });
+    requests.record(layoutId);
     return loadSprayWall(queryClient, layoutId, options);
   };
   setSprayWallLoader(loader);
@@ -1183,8 +1169,7 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
     if (!reconnected) {
       return;
     }
-    pruneRemovedRequests();
-    for (const layoutId of requestedLayouts.keys()) {
+    for (const layoutId of requests.reconnectLayouts()) {
       void queryClient.invalidateQueries({ queryKey: sprayWallByLayoutQueryKey(layoutId) });
       refreshSprayWall(layoutId);
     }
@@ -1192,8 +1177,7 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
   return () => {
     active = false;
     unsubscribe();
-    unsubscribeRegistry();
-    requestedLayouts.clear();
+    requests.dispose();
     unsubscribeWithdrawal();
     if (unsubscribeQueryWithdrawal === unsubscribeWithdrawal) {
       unsubscribeQueryWithdrawal = undefined;

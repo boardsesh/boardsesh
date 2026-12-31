@@ -82,7 +82,7 @@ function fakeQueryClient(keys?: unknown[][]): Parameters<typeof loadSprayWall>[0
     },
     invalidateQueries: invalidateQueriesMock,
     getQueryData: () => undefined,
-    getQueryCache: () => ({ getAll: () => [] }),
+    getQueryCache: () => ({ getAll: () => [], subscribe: () => () => {} }),
     removeQueries: () => {},
   } as unknown as Parameters<typeof loadSprayWall>[0];
 }
