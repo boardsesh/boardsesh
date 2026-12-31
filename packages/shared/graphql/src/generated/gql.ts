@@ -85,6 +85,7 @@ type Documents = {
   '\n  mutation DeleteClimbVideo($id: ID!) {\n    deleteClimbVideo(id: $id)\n  }\n': typeof types.DeleteClimbVideoDocument;
   '\n  mutation RemoveCommentFromClimbVideo($commentUuid: ID!) {\n    removeCommentFromClimbVideo(commentUuid: $commentUuid)\n  }\n': typeof types.RemoveCommentFromClimbVideoDocument;
   '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n': typeof types.ClimbVideoBoardsDocument;
+  '\n  query ClimbVideoBoardsForLog($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!], $tickUuid: ID) {\n    climbVideoBoards(\n      boardName: $boardName\n      climbUuid: $climbUuid\n      alsoBoardUuids: $alsoBoardUuids\n      tickUuid: $tickUuid\n    ) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n': typeof types.ClimbVideoBoardsForLogDocument;
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.SetClimbVideoBoardDocument;
   '\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.SetClimbVideoLogDocument;
   '\n  query LogVideoCounts($tickUuids: [ID!]!) {\n    logExtras(tickUuids: $tickUuids) {\n      tickUuid\n      videoCount\n    }\n  }\n': typeof types.LogVideoCountsDocument;
@@ -448,6 +449,8 @@ const documents: Documents = {
     types.RemoveCommentFromClimbVideoDocument,
   '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n':
     types.ClimbVideoBoardsDocument,
+  '\n  query ClimbVideoBoardsForLog($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!], $tickUuid: ID) {\n    climbVideoBoards(\n      boardName: $boardName\n      climbUuid: $climbUuid\n      alsoBoardUuids: $alsoBoardUuids\n      tickUuid: $tickUuid\n    ) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n':
+    types.ClimbVideoBoardsForLogDocument,
   '\n  mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {\n    setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.SetClimbVideoBoardDocument,
   '\n  mutation SetClimbVideoLog($id: ID!, $tickUuid: ID!) {\n    setClimbVideoLog(id: $id, tickUuid: $tickUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
@@ -1327,6 +1330,12 @@ export function graphql(
 export function graphql(
   source: '\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n',
 ): (typeof documents)['\n  query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {\n    climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoBoardsForLog($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!], $tickUuid: ID) {\n    climbVideoBoards(\n      boardName: $boardName\n      climbUuid: $climbUuid\n      alsoBoardUuids: $alsoBoardUuids\n      tickUuid: $tickUuid\n    ) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoBoardsForLog($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!], $tickUuid: ID) {\n    climbVideoBoards(\n      boardName: $boardName\n      climbUuid: $climbUuid\n      alsoBoardUuids: $alsoBoardUuids\n      tickUuid: $tickUuid\n    ) {\n      boards {\n        uuid\n        name\n        gymUuid\n        gymName\n        seenBy\n      }\n      loggedOnUuid\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -50,6 +50,8 @@ export type LogToPost = {
   audience: LogAudience;
   /** How to change that: on the log itself, or on the one that Post will make. Null where it can't be. */
   picker: { kind: 'log'; uuid: string } | { kind: 'new'; privacy: ReturnType<typeof usePublicationAudience> } | null;
+  /** The chosen log, if the server can know it. Null for a new one, also once this screen has saved it. */
+  existingUuid: string | null;
   on: LogOnPost;
   /** What the sheet with their logs shows. */
   choices: LogChoices;
@@ -263,6 +265,7 @@ export function useLogToPost(
     target: asLogged,
     audience,
     picker: picker(),
+    existingUuid: chosen && chosen !== newUuid && !isBeingSaved(chosen) ? chosen : null,
     on: on(),
     choices: {
       logs,

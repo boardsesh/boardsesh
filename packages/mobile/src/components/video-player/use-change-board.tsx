@@ -37,7 +37,7 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
   const isBusy = useRef(false);
   const [hasFailed, setFailed] = useState(false);
   const boardUuid = board?.uuid ?? null;
-  const { choices, hasFailed: hasNoList, askAgain } = useVideoBoards(climb, also ?? NONE, also !== null);
+  const { choices, hasFailed: hasNoList, askAgain } = useVideoBoards(climb, also ?? NONE, { enabled: also !== null });
   const open = useCallback(() => {
     setFailed(false);
     show(boardUuid === null ? NONE : [boardUuid]);

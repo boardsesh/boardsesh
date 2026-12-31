@@ -4,16 +4,16 @@ import { climbVideoBoards } from '../../lib/video-post/climb-video-requests';
 
 const STALE_AFTER_MS = 60_000;
 
-/** What the server says this climber can name on a video of this climb. */
+/** What the server says this climber can name on a video of this climb, or of this log of it. */
 export function useVideoBoards(
   { boardName, uuid }: { boardName: string; uuid: string },
   alsoBoardUuids: readonly string[],
-  enabled = true,
+  { enabled = true, tickUuid = null }: { enabled?: boolean; tickUuid?: string | null } = {},
 ) {
   const generation = useAuthGeneration();
   const { data, isError, fetchStatus, refetch } = useQuery({
-    queryKey: ['climbVideoBoards', generation, boardName, uuid, ...alsoBoardUuids],
-    queryFn: () => climbVideoBoards(boardName, uuid, alsoBoardUuids),
+    queryKey: ['climbVideoBoards', generation, boardName, uuid, tickUuid, ...alsoBoardUuids],
+    queryFn: () => climbVideoBoards(boardName, uuid, alsoBoardUuids, tickUuid),
     enabled,
     staleTime: STALE_AFTER_MS,
   });

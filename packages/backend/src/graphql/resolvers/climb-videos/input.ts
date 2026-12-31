@@ -102,16 +102,6 @@ export const CrewVideoRingsSchema = z.object({
 // Lenient on purpose: a board nobody can read is no board, not a refused video.
 const BoardUuid = z.string().max(100).nullish().catch(null);
 
-export const FittingBoardsSchema = ClimbTargetSchema.extend({
-  alsoBoardUuids: z
-    .array(z.string().max(100))
-    .max(5)
-    .nullish()
-    .transform((uuids) => uuids ?? []),
-});
-
-export const ClimbVideoBoardSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid });
-
 /**
  * As lenient, except that a uuid nobody has is still a uuid: the log it names decides who
  * may watch, so it is never read as no log at all. Postgres refuses NULs.
@@ -120,6 +110,17 @@ const TickUuid = z
   .string()
   .nullish()
   .transform((uuid) => uuid?.replaceAll('\0', '').slice(0, 100) || null);
+
+export const FittingBoardsSchema = ClimbTargetSchema.extend({
+  alsoBoardUuids: z
+    .array(z.string().max(100))
+    .max(5)
+    .nullish()
+    .transform((uuids) => uuids ?? []),
+  tickUuid: TickUuid,
+});
+
+export const ClimbVideoBoardSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid });
 
 export const ClimbVideoLogSchema = z.object({ id: ClimbVideoIdSchema, tickUuid: TickUuid });
 

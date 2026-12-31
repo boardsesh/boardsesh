@@ -7,6 +7,7 @@ import {
   GET_CLIMB_VIDEO,
   GET_CLIMB_VIDEO_ACCESS,
   GET_CLIMB_VIDEO_BOARDS,
+  GET_CLIMB_VIDEO_BOARDS_FOR_LOG,
   GET_CLIMB_VIDEO_COUNTS,
   GET_CLIMB_VIDEO_FEED,
   GET_CLIMB_VIDEO_PLAYBACK,
@@ -29,6 +30,7 @@ import {
 } from '@boardsesh/graphql/operations/climb-videos';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { postFates } from '../climb-videos/post-fates';
+import { boardOfLogRefusal } from '../climb-videos/server-refuses';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { videoLogs } from '../climb-videos/video-logs';
@@ -225,18 +227,29 @@ export async function deleteClimbVideo(id: string): Promise<boolean> {
   return answer.deleteClimbVideo;
 }
 
-/** The boards this climber can name on a video of this climb. Those of `alsoBoardUuids` only if they may use them. */
+/**
+ * The boards this climber can name on a video of this climb. Those of `alsoBoardUuids` only if they may use them.
+ * `tickUuid` is the log that the video is for, and `loggedOnUuid` is the board of that one if it has any.
+ */
 export async function climbVideoBoards(
   boardName: string,
   climbUuid: string,
   alsoBoardUuids: readonly string[],
+  tickUuid: string | null = null,
 ): Promise<ClimbVideoBoardChoices> {
-  const answer = await getHttpClient().request<{ climbVideoBoards: ClimbVideoBoardChoices }>(GET_CLIMB_VIDEO_BOARDS, {
-    boardName,
-    climbUuid,
-    alsoBoardUuids,
-  });
-  return answer.climbVideoBoards;
+  const ask = async (document: string, variables: object) =>
+    (await getHttpClient().request<{ climbVideoBoards: ClimbVideoBoardChoices }>(document, variables)).climbVideoBoards;
+  const ofClimb = { boardName, climbUuid, alsoBoardUuids };
+  if (tickUuid !== null && !boardOfLogRefusal.isRefused()) {
+    try {
+      return await ask(GET_CLIMB_VIDEO_BOARDS_FOR_LOG, { ...ofClimb, tickUuid });
+    } catch (error) {
+      if (!boardOfLogRefusal.learn(error)) {
+        throw error;
+      }
+    }
+  }
+  return ask(GET_CLIMB_VIDEO_BOARDS, ofClimb);
 }
 
 /** Null takes the board off. So does one the server no longer takes, so go by the board in the answer. */

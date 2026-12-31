@@ -84,8 +84,8 @@ const NO_LOGS = {
   onPick: () => {},
   onAskAgain: () => {},
 } as const;
-function Page({ target }: { target: VideoPostTarget }) {
-  const { board, boardName, choices } = useBoardToPost(target);
+function Page({ target, tickUuid }: { target: VideoPostTarget; tickUuid: string | null }) {
+  const { board, boardName, choices } = useBoardToPost(target, tickUuid);
   const [isOpen, setOpen] = useState(false);
   return (
     <>
@@ -113,7 +113,7 @@ const settled = () =>
     // React Query hands over its answers in a timer.
     await new Promise((resolve) => setTimeout(resolve));
   });
-async function open(changes: Partial<VideoPostTarget> = {}) {
+async function open(changes: Partial<VideoPostTarget> = {}, tickUuid: string | null = null) {
   const target: VideoPostTarget = {
     climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
     layoutId: 1,
@@ -125,7 +125,7 @@ async function open(changes: Partial<VideoPostTarget> = {}) {
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Page target={target} />
+      <Page target={target} tickUuid={tickUuid} />
     </QueryClientProvider>,
   );
   await settled();
@@ -157,6 +157,21 @@ describe('the board that a new video names', () => {
   it('is the one of the log it started from', async () => {
     await open({ isFromLog: true });
     expect([sent(), row()]).toEqual(['log', 'Board log · Blochaus']);
+  });
+
+  it('is asked for with the log, however old that is, and is picked for them', async () => {
+    phone.answer = async () => ({
+      boards: [listed('active'), listed('session'), listed('back-then')],
+      loggedOnUuid: phone.asked.some((asked) => (asked as unknown[])[3] === 'tick-1') ? 'back-then' : null,
+    });
+    await open({ isFromLog: true }, 'tick-1');
+    expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], 'tick-1']]);
+    expect([sent(), row()]).toEqual(['back-then', 'Board back-then · Blochaus']);
+  });
+
+  it('is asked for without the log when it did not start at one', async () => {
+    await open({}, 'tick-1');
+    expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], null]]);
   });
 
   it('is the one of the live session anywhere else, and then the active one', async () => {
@@ -203,7 +218,7 @@ describe('the board that a new video names', () => {
     phone.active = mine('active', other);
     phone.answer = NEVER;
     await open();
-    expect([sent(), row(), phone.asked]).toEqual(['no board', null, [['kilter', 'climb-1', []]]]);
+    expect([sent(), row(), phone.asked]).toEqual(['no board', null, [['kilter', 'climb-1', [], null]]]);
   });
 
   it('is none when the climb came without a layout to compare', async () => {

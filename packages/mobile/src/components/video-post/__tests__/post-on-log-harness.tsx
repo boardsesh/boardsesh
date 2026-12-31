@@ -137,7 +137,7 @@ vi.mock('../../play-drawer/use-spray-tick-stats', () => ({
   useSprayTickStats: ({ visible }: { visible: boolean }) => ({ requiresGrade: visible && phone.needsGrade }),
 }));
 vi.mock('../use-board-to-post', () => ({
-  useBoardToPost: (_target: unknown, onPicked: () => void) => {
+  useBoardToPost: (_target: unknown, _tickUuid: string | null, onPicked: () => void) => {
     phone.pickBoard = onPicked;
     return { board: { uuid: 'board-1' }, boardName: 'kilter', list: 'ready', choices: null };
   },

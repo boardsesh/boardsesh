@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   climbVideoBoardLostCondition,
   climbVideoBoardOpenCondition,
@@ -19,6 +19,7 @@ import type { DbTransaction } from '../../../db/after-commit';
 import { db } from '../../../db/client';
 import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
 import { openableClimbCondition, type ClimbTarget } from '../../../services/hosted-beta/admission';
+import { climbNames } from '../../../services/hosted-beta/logs';
 import { resourceAccessCondition } from '../../../services/privacy';
 import { findReachableActiveBoardByUuid } from '../board-presence/shared';
 import { myBoardsMembershipCondition } from '../social/my-boards-membership';
@@ -109,6 +110,32 @@ export async function holdBoard(tx: DbTransaction, boardId: number | null): Prom
   return boardId === null ? null : ((await lockActiveBoardForWrite(tx, { id: boardId }))?.id ?? null);
 }
 
+/**
+ * The board of this log, when it is the climber's own and of this climb, also under a uuid that the climb was merged
+ * with. Null says nothing about a log of somebody else. It reads one row, by the unique index on `uuid`.
+ */
+async function loggedOnBoard(
+  tickUuid: string | null,
+  { boardName, climbUuid }: ClimbTarget,
+  userId: string,
+): Promise<number | null> {
+  if (tickUuid === null) {
+    return null;
+  }
+  const [log] = await db
+    .select({ boardId: ticks.boardId })
+    .from(ticks)
+    .where(
+      and(
+        eq(ticks.uuid, tickUuid),
+        eq(ticks.userId, userId),
+        eq(ticks.boardType, boardName),
+        sql`${ticks.climbUuid} = ANY(${climbNames(sql`${boardName}::text`, sql`${climbUuid}::text`)})`,
+      ),
+    );
+  return log?.boardId ?? null;
+}
+
 /** The board of the climber's newest log of the past week on this climb. */
 async function loggedLatelyOn({ boardName, climbUuid }: ClimbTarget, userId: string): Promise<number | null> {
   const since = new Date(Date.now() - LOGGED_LATELY_MS).toISOString();
@@ -128,24 +155,33 @@ async function loggedLatelyOn({ boardName, climbUuid }: ClimbTarget, userId: str
   return newest?.boardId ?? null;
 }
 
-/** What the climber can pick from for a video of this climb. */
+type AlsoFitting = { alsoBoardUuids: string[]; tickUuid: string | null };
+
+/** What the climber can pick from for a video of this climb. `tickUuid` is the log that the video is for. */
 export async function listFittingBoards(
   climb: ClimbTarget,
-  alsoBoardUuids: string[],
+  { alsoBoardUuids, tickUuid }: AlsoFitting,
   userId: string,
 ): Promise<ClimbVideoBoardChoices> {
   const [onClimb] = await layoutOf(climb, openableClimbCondition(userId));
   if (!onClimb) {
     return NO_BOARDS;
   }
-  const [isTheirs, loggedOn] = await Promise.all([myBoardsMembershipCondition(userId), loggedLatelyOn(climb, userId)]);
-  const isListed = or(
-    isTheirs,
-    inArray(userBoards.uuid, alsoBoardUuids),
-    loggedOn === null ? undefined : eq(userBoards.id, loggedOn),
-  );
-  const found = await db
-    .select({ id: userBoards.id, ...boardFields(sql`${userId}::text`) })
+  const [isTheirs, ...logged] = await Promise.all([
+    myBoardsMembershipCondition(userId),
+    loggedOnBoard(tickUuid, climb, userId),
+    loggedLatelyOn(climb, userId),
+  ]);
+  /** The board of that log goes first. */
+  const loggedOn = logged.filter((id) => id !== null);
+  const isListed = or(isTheirs, inArray(userBoards.uuid, alsoBoardUuids), inArray(userBoards.id, loggedOn));
+  const lastUsedFirst = sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST, ${userBoards.name}, ${userBoards.id}`;
+  const listed = await db
+    .select({
+      id: userBoards.id,
+      place: sql<number>`(ROW_NUMBER() OVER (ORDER BY ${lastUsedFirst}))::int`,
+      ...boardFields(sql`${userId}::text`),
+    })
     .from(userBoards)
     .leftJoin(gyms, eq(gyms.id, userBoards.gymId))
     .leftJoin(
@@ -161,10 +197,11 @@ export async function listFittingBoards(
         resourceAccessCondition('board', userBoards.uuid, userId),
       ),
     )
-    .orderBy(sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST`, asc(userBoards.name), asc(userBoards.id))
+    // What they logged it on is never one of those that the limit leaves out.
+    .orderBy(...(loggedOn.length > 0 ? [desc(inArray(userBoards.id, loggedOn))] : []), lastUsedFirst)
     .limit(MAX_BOARDS);
-  return {
-    boards: found.map((board) => describeBoard(board, true)),
-    loggedOnUuid: found.find(({ id }) => id === loggedOn)?.uuid ?? null,
-  };
+  const found = [...listed].sort((left, right) => left.place - right.place);
+  // One that they may not use any more is not among those found.
+  const [guess] = loggedOn.flatMap((boardId) => found.filter(({ id }) => id === boardId));
+  return { boards: found.map((board) => describeBoard(board, true)), loggedOnUuid: guess?.uuid ?? null };
 }
