@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({ AppState: { currentState: 'active' }, Platform: { OS: 'android' } }));
-vi.mock('expo-battery', () => ({}));
+vi.mock('expo-battery', () => ({ isLowPowerModeEnabledAsync: async () => false }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
-vi.mock('../../can-split', () => ({ canSplit: () => true }));
+vi.mock('../../can-split', () => ({ canFindTries: () => true, canSplit: () => true }));
 vi.mock('../../ending-scan-engine', () => ({ endingScan: {} }));
 vi.mock('../../import-pipeline/pipeline', () => ({ importPipeline: {} }));
 vi.mock('../../read-ending', () => ({ readTurns: vi.fn() }));
@@ -41,7 +41,7 @@ function aPhone() {
   const turns = createLeftoverTurns({
     phone: { canRead: () => true, read: read as never },
     isInFront: () => now.isInFront,
-    subscribeFront: listen,
+    subscribeAppState: listen,
     isLowPower: async () => now.isLow,
     subscribeLowPower: listen,
     isBusy: () => now.isBusy,
@@ -191,6 +191,34 @@ it('starts no read when they left while the phone said whether it saves power', 
   expect(looks).toHaveLength(1);
 });
 
-it('is nothing on Android', () => {
-  expect(leftoverTurns).toBeNull();
+it('looks for tries on Android when the native reader and cutter are present', () => {
+  expect(leftoverTurns).not.toBeNull();
+});
+
+it.each([twoTries, undefined])('reads the new edit when the source changes during a read (%o)', async (late) => {
+  const { turns, looks, bring } = aPhone();
+  const hide = turns.show();
+  await bring({ ...long('a'), sourceRevision: 1 });
+  await bring({ ...long('a'), sourceRevision: 2 });
+  await looks[0].answer(late);
+  expect(turns.found(archive).size).toBe(0);
+  expect(looks[1].id).toBe('a');
+  await looks[1].answer(twoTries);
+  expect(turns.found(archive).has('a')).toBe(true);
+  hide();
+});
+
+it('discards a pending split when leaving and reads it again on return', async () => {
+  const { turns, looks, change, bring } = aPhone();
+  const hide = turns.show();
+  await bring(long('a'));
+  await change({ isInFront: false });
+  expect(looks[0].signal.aborted).toBe(true);
+  await looks[0].answer(twoTries);
+  expect(turns.found(archive).size).toBe(0);
+  await change({ isInFront: true });
+  expect(looks[1].id).toBe('a');
+  await looks[1].answer(twoTries);
+  expect(turns.found(archive).has('a')).toBe(true);
+  hide();
 });

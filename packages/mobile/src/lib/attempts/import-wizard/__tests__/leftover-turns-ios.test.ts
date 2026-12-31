@@ -21,7 +21,7 @@ vi.mock('expo-battery', () => ({
   addLowPowerModeListener: () => ({ remove: () => {} }),
 }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
-vi.mock('../../can-split', () => ({ canSplit: () => true }));
+vi.mock('../../can-split', () => ({ canFindTries: () => true, canSplit: () => true }));
 vi.mock('../../ending-scan-engine', () => ({ endingScan: { state: () => app.scan, subscribe } }));
 vi.mock('../../import-pipeline/pipeline', () => ({
   importPipeline: {

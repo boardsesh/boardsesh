@@ -285,7 +285,7 @@ An engine that does one run at a time, keeps no times and forgets a run at its e
 
 A run of the [import pipeline](../product/attempt-archive.md#import-pipeline) is one task from the picker to the last
 answer (`adapters/import-run.ts`). The steps are phases with a count each: getting videos, copying, iCloud, matching, and
-the check for sends once the pipeline has it, on iOS only. Links are part of getting videos. A phase this version doesn't
+the check for sends on builds with the native scanner. Links are part of getting videos. A phase this version doesn't
 know is shown as work, with no count.
 
 | The run                                                | State                            | Actions                         | `open` leads to |
@@ -341,8 +341,12 @@ message (`scan-done-notice.ts`) stays away, and the system's card waits until th
 The [general notice](#when-a-task-ends-while-they-are-away) leaves `video-import` out (`notices/own-notice.ts`), or the
 climber would hear it twice.
 
-**To do with the `checking` phase.** `BackgroundPolicy` asks for the system card by the kind of a record. A `video-import`
-at its check has to ask for it too: there is no `ending-scan` row then.
+**The checking phase.** On Android 10 and newer, `KeepScanRunning` follows `scanRun` directly, including when
+the import owns the row. It requests the offline scan service for a check started by a tap. The import reflects that grant
+through `scanWork`. Automatic retries and the search for breaks between tries wait for the app to be in front.
+
+On iOS with the flag on, `BackgroundPolicy` still needs to request the shared card for a `video-import` at its check.
+There is no separate `ending-scan` row then.
 
 ## Jobs on the server
 
@@ -404,8 +408,11 @@ Nothing tells about an export, so that one says `when-away`. `server-job-words.t
 
 ## In the background
 
+On Android the scan has its own foreground service. The upload and download jobs need a network connection, so
+a local scan uses a separate notification and can keep going offline. A tap opens Your videos.
+
 With the flag on, `BackgroundPolicy` asks the system to keep the app running for the tasks the climber started, with one
-card for all of them. It is in `packages/mobile/src/lib/long-tasks/background/`. With the flag off none of it runs:
+card for the tasks it handles. Android scans use `KeepScanRunning` in both flag states. The policy is in `packages/mobile/src/lib/long-tasks/background/`. With the flag off none of it runs:
 `KeepPostsRunning` and `KeepScanRunning` do what they did before. Each asks `isLongTasksOn()` once, so a launch has one
 or the other. [Hosted beta](../operations/hosted-beta.md#how-the-phone-keeps-an-upload-going) has what each system offers.
 
@@ -579,8 +586,8 @@ or opens its `home` when it has none or the app has started again since (`notifi
 - `ServerJobsPoller` asks with the app in front only. So an end of a server job is told only when the answer comes in
   just after they left. Usually they see it on the row when they are back. Telling them for certain takes a push from
   the server, which does not exist for a failure or for an export.
-- The notices for posts and for the check go out where the system can keep the app running for them: iOS 26, and
-  Android 14 for posts. On an older phone the app stops with the screen and nothing is said, as before.
+- The notices for posts and checks require background support. On Android, checks need Android 10 and posts
+  need Android 14. On iPhone both need iOS 26.
 
 **A kind on the system card** needs its message handed over before the card ends, or iOS can suspend the app first. That
 is `notices` of its `BackgroundKind` ("notify, then end"). So the rule: **a kind on the card always says

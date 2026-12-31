@@ -54,7 +54,7 @@ export function finishDurationMs(listed: number, video: OpenVideo) {
   return matchesPlayback(listed, video) ? Math.min(listed, video.durationMs) : undefined;
 }
 
-/** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
+/** Android reopens the provider with the same cancellation signal. Vision retains the asset until it stops. */
 async function readPhotos<T>(
   archive: Archive,
   clip: ReviewClip,
@@ -76,7 +76,9 @@ async function readPhotos<T>(
   signal.addEventListener('abort', close, { once: true });
   try {
     const video = await opening.opened;
-    signal.removeEventListener('abort', close);
+    if (!video.scanHandle) {
+      signal.removeEventListener('abort', close);
+    }
     if (signal.aborted || !archive.current()) {
       return undefined;
     }

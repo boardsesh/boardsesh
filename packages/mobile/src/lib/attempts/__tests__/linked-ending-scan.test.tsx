@@ -356,8 +356,8 @@ it('skips iCloud without a download and retries only that video after it becomes
   expect(release).toHaveBeenCalledTimes(2);
 });
 
-it.each(['opening', 'scanning'])('stops while %s a Photos video and ignores late results', async (phase) => {
-  const { mount, release, openVideo } = phone();
+it.each(['opening', 'scanning', 'reopening'])('cancels a linked video while %s', async (phase) => {
+  const { mount, release, openVideo } = phone(phase === 'reopening' ? 'scan' : undefined);
   const opening = Promise.withResolvers<typeof opened>();
   const reading = Promise.withResolvers<EndingReading>();
   if (phase === 'opening') {
@@ -374,7 +374,7 @@ it.each(['opening', 'scanning'])('stops while %s a Photos video and ignores late
     expect(release).toHaveBeenCalledOnce();
     expect(native.reserveEnding).not.toHaveBeenCalled();
   } else {
-    expect(release).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(phase === 'reopening' ? 1 : 0);
     expect(native.cancelEnding).toHaveBeenCalledWith('reservation');
   }
   await act(async () => {

@@ -15,7 +15,7 @@ vi.mock('expo-battery', () => ({
   addLowPowerModeListener: () => ({ remove: () => {} }),
 }));
 vi.mock('../../../share-video/look-at-video', () => ({ lookAtVideo: (uri: string) => lookAtFile(uri) }));
-vi.mock('../../can-split', () => ({ canSplit: () => true }));
+vi.mock('../../can-split', () => ({ canFindTries: () => true, canSplit: () => true }));
 vi.mock('../../read-ending', async (original) => ({ ...(await original<object>()), readTurns: app.read }));
 vi.mock('../../import-pipeline/pipeline', () => ({
   importPipeline: new Proxy(

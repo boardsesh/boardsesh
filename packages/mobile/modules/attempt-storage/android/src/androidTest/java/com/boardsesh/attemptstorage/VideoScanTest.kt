@@ -65,6 +65,36 @@ class VideoScanTest {
     }
 
     @Test
+    fun resumesWithStillsAfterUnsupportedDecoderOutputWithoutRepeatingTheLastSample() {
+        // Any local SDR AVC video longer than a second.
+        withMovie("decoder.mp4") { _, _, _, file ->
+            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            AssetFileDescriptor(descriptor, 0, AssetFileDescriptor.UNKNOWN_LENGTH).use { source ->
+                var images = 0
+                VideoSamples(source, null) { codec, index ->
+                    if (++images == 2) throw UnsupportedOperationException("Unknown plane layout")
+                    codec.getOutputImage(index)
+                }.use { movie ->
+                    val selected = mutableListOf<Double>()
+                    val visited = mutableListOf<Double>()
+                    movie.sample(0.0, 1.0, {}, { time ->
+                        val take = time >= selected.size * 0.2
+                        if (take) selected.add(time)
+                        take
+                    }) { time, frame ->
+                        assertTrue(frame.width > 0 && frame.height > 0)
+                        visited.add(time)
+                    }
+                    assertEquals(2, images)
+                    assertEquals(5, visited.size)
+                    assertEquals(selected, visited)
+                    assertTrue(visited.zipWithNext().all { (first, second) -> first < second })
+                }
+            }
+        }
+    }
+
+    @Test
     fun twoClimbersNeverSupplyAScoreOrCut() {
         withMovie("crowded.mp4") { scan, owner, id, _ ->
             assertEquals(AttemptEnding.crowded, scan.read(context, owner, id, null, turns = false))

@@ -141,7 +141,8 @@ export function keepScanRunning(io: KeepScanIO): () => void {
       return;
     }
     if (phase === 'running') {
-      if (now === null) {
+      // A delayed grant can outlive the tapped check. An automatic retry must never inherit it.
+      if (now === null || now.isByItself) {
         phase = 'idle';
         tick(false);
         finish(lastEnd?.finished ?? false);

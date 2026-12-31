@@ -2,7 +2,6 @@ package com.boardsesh.backgroundwork
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -18,7 +17,6 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val EXPIRED = "onScanExpired"
-private const val NOTICE = 9455
 private const val RUN = "scan"
 private const val START_MS = 5000L
 private const val LIMIT_MS = 6 * 60 * 60 * 1000L
@@ -32,7 +30,7 @@ class MediaScanModule : Module() {
         Events(EXPIRED)
         Function("isAvailable") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
 
-        AsyncFunction("begin") { id: Int, title: String, line: String, channel: String?, promise: Promise ->
+        AsyncFunction("begin") { id: Int, title: String, line: String, channel: String?, tapUrl: String?, promise: Promise ->
             main.post {
                 val context = appContext.reactContext as? ReactContext
                 if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || active != null) {
@@ -43,7 +41,7 @@ class MediaScanModule : Module() {
                 active = request
                 try {
                     WorkChannels.ensureProgress(context, channel)
-                    request.notification = notification(context, title, line, 0)
+                    request.notification = notification(context, title, line, 0, tapUrl)
                     // The tap comes from a visible activity. If it has already left, the system may refuse.
                     val service = context.startService(Intent(context, MediaScanService::class.java).putExtra(RUN, id))
                     if (service == null) request.finish()
@@ -55,14 +53,14 @@ class MediaScanModule : Module() {
             Unit
         }
 
-        Function("update") { id: Int, title: String, line: String, fraction: Double ->
+        Function("update") { id: Int, title: String, line: String, fraction: Double, tapUrl: String? ->
             main.post {
                 val request = current(id) ?: return@post
                 val service = request.service ?: return@post
                 request.progress.advance(fraction)
                 try {
                     val manager = service.getSystemService(NotificationManager::class.java)
-                    manager?.notify(NOTICE, notification(service, title, line, request.progress.completed))
+                    manager?.notify(SCAN_NOTIFICATION_ID, notification(service, title, line, request.progress.completed, tapUrl))
                 } catch (_: RuntimeException) {
                     request.finish(expired = true)
                 }
@@ -82,7 +80,7 @@ class MediaScanModule : Module() {
 
     private fun current(id: Int) = active?.takeIf { it.module === this && id == it.id }
 
-    private fun notification(context: Context, title: String, line: String, units: Int): Notification {
+    private fun notification(context: Context, title: String, line: String, units: Int, tapUrl: String?): Notification {
         val builder = Notification.Builder(context, WorkChannels.PROGRESS_ID)
             .setSmallIcon(R.drawable.ic_background_work_notification)
             .setContentTitle(title)
@@ -92,11 +90,7 @@ class MediaScanModule : Module() {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setProgress(WorkProgress.TOTAL, units, false)
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { open ->
-            builder.setContentIntent(PendingIntent.getActivity(
-                context, NOTICE, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            ))
-        }
+        openWork(context, SCAN_NOTIFICATION_ID, tapUrl)?.let(builder::setContentIntent)
         return builder.build()
     }
 
@@ -141,7 +135,7 @@ class MediaScanService : Service() {
         try {
             val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
                 else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            startForeground(NOTICE, request.notification, type)
+            startForeground(SCAN_NOTIFICATION_ID, request.notification, type)
             val power = requireNotNull(getSystemService(PowerManager::class.java))
             request.wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Boardsesh:VideoScan")
             request.wake?.acquire(LIMIT_MS)

@@ -13,7 +13,12 @@ vi.mock('react-native', () => ({ AppRegistry: native }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => native }));
 
 it('keeps timers only during a granted local scan and ignores expiry for another request', async () => {
-  const request = { title: 'Scanning', subtitle: '1 of 4', channel: 'Background work' };
+  const request = {
+    title: 'Scanning',
+    subtitle: '1 of 4',
+    channel: 'Background work',
+    tapUrl: 'com.boardsesh.app://my-attempts',
+  };
   const expired = vi.fn();
   const unsubscribe = mediaWork.onExpired(expired);
   const expire = (native.addListener.mock.lastCall as unknown as [string, (event: { id: number }) => void])[1];
@@ -23,13 +28,13 @@ it('keeps timers only during a granted local scan and ignores expiry for another
   expect(await mediaWork.begin(request)).toBe(false);
   await task();
   expect(await mediaWork.begin(request)).toBe(true);
-  expect(native.begin).toHaveBeenLastCalledWith(2, request.title, request.subtitle, request.channel);
+  expect(native.begin).toHaveBeenLastCalledWith(2, request.title, request.subtitle, request.channel, request.tapUrl);
   const done = vi.fn();
   const held = task().then(done);
   expire({ id: 1 });
   expect(expired).not.toHaveBeenCalled();
   mediaWork.update({ ...request, fraction: 0.25 });
-  expect(native.update).toHaveBeenCalledWith(2, request.title, request.subtitle, 0.25);
+  expect(native.update).toHaveBeenCalledWith(2, request.title, request.subtitle, 0.25, request.tapUrl);
   await Promise.resolve();
   expect(done).not.toHaveBeenCalled();
   expire({ id: 2 });

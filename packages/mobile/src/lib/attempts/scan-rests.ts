@@ -3,6 +3,7 @@
 // does such work says so here, and the check waits (`ending-scan-engine.ts`).
 
 const listeners = new Set<() => void>();
+const requests = new Set<(owner?: AbortSignal) => void>();
 const working = new Set<symbol>();
 const tell = () => listeners.forEach((listener) => listener());
 
@@ -16,10 +17,24 @@ export function subscribePhoneNeeded(listener: () => void): () => void {
   };
 }
 
+/** A split search owns the phone during inference, but yields to the camera, editor or tester even then. */
+export function onOtherPhoneRequest(owner: AbortSignal, interrupt: () => void): () => void {
+  const requested = (request?: AbortSignal) => {
+    if (request !== owner) {
+      interrupt();
+    }
+  };
+  requests.add(requested);
+  return () => {
+    requests.delete(requested);
+  };
+}
+
 /** From now until the returned function is called. Calling it again does nothing. */
-export function needPhone(): () => void {
+export function needPhone(owner?: AbortSignal): () => void {
   const work = Symbol('work');
   working.add(work);
+  requests.forEach((request) => request(owner));
   if (working.size === 1) {
     tell();
   }
@@ -38,7 +53,7 @@ export const LONGEST_REST_MS = 30 * 60_000;
  * after `LONGEST_REST_MS`. Only the wait ends then. What `work` promised still comes, so its caller can clean up.
  */
 export async function whileScanRests<Made>(work: () => Promise<Made>, signal?: AbortSignal): Promise<Made> {
-  const letGo = needPhone();
+  const letGo = needPhone(signal);
   const ceiling = setTimeout(letGo, LONGEST_REST_MS);
   const over = () => {
     clearTimeout(ceiling);

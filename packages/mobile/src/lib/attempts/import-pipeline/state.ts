@@ -13,7 +13,7 @@ import { noContext } from './judge';
 /** What one import goes through, in this order. A phase without anything to do is skipped. */
 export const workPhases = ['picking', 'linking', 'copying', 'fetching-cloud', 'matching', 'checking'] as const;
 export type WorkPhase = (typeof workPhases)[number];
-/** The ones that this phone has. `canCheck`: it can look at how a video ends, which only iOS can. */
+/** The ones that this phone has. `canCheck`: it can look at how a video ends. */
 export const phasesOf = (canCheck: boolean): readonly WorkPhase[] =>
   canCheck ? workPhases : workPhases.filter((phase) => phase !== 'checking');
 /**

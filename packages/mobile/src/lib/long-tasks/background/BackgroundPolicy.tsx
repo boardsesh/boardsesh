@@ -65,7 +65,7 @@ export function BackgroundPolicy() {
       wake: wakeDownloads,
     });
     const stopPolicy = runBackgroundPolicy({
-      // Android has no check of how videos end.
+      // On Android KeepScanRunning owns a separate offline service, including scans inside an import.
       kinds: Platform.OS === 'ios' ? [posts, scan, downloads] : [posts, downloads],
       tasks: longTasks,
       shared: sharedWork,

@@ -236,7 +236,7 @@ const stories: StoryModule = {
       run: importRun('checking'),
       task: { scan: 'running', isKeptRunning: true },
     }),
-    workingAndroid: working('Working: Android has no check', {
+    workingAndroid: working('Working: build without a scanner', {
       run: importRun('matching'),
       task: { phases: phasesOf(false) },
     }),
@@ -267,12 +267,12 @@ const stories: StoryModule = {
     checkClimbs: check('Check: which climb, for 4 videos', { is: 'climbs' }),
     checkSend: check('Check: looks like a send', { is: 'send' }),
     checkAttempt: check('Check: logged as an attempt', { is: 'attempt' }),
-    checkOpen: check('Check: no suggestion (Android)', { is: 'open' }),
+    checkOpen: check('Check: no suggestion', { is: 'open' }),
     checkSplit: check('Check: split a video', { is: 'split' }),
     checkGone: check('Check: the video is gone', { is: 'gone' }),
     checkNotSaved: check('Check: the answer did not save', { is: 'send', notice: 'failed' }),
     checkMenu: check('Check: a waiting video that can be split', { is: 'climb', last: 'skip' }),
-    checkMenuAndroid: check('Check: only Remove in the menu (Android)', { is: 'open', menu: 'remove' }),
+    checkMenuAndroid: check('Check: only Remove in the menu', { is: 'open', menu: 'remove' }),
     checkRemove: check('Check: asks before it removes', { is: 'climb', asksRemove: true }),
     checkSplitOld: check('Check: split a video of an earlier import', { is: 'split', last: 'climb' }),
     checkTrimmed: check('Check: with a suggested trim', { is: 'send', isTrimmed: true }),

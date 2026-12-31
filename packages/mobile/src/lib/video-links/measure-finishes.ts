@@ -175,8 +175,10 @@ async function timeVideo(
       return signal.aborted ? 'stopped' : { skipped: photosScanIssue(error) ?? 'open' };
     }
     const openMs = performance.now() - start;
-    // While Vision is reading this asset the native scanner owns cancellation.
-    signal.removeEventListener('abort', release);
+    // Android may still be opening the provider with this handle. Vision must retain its asset until it stops.
+    if (!movie.scanHandle) {
+      signal.removeEventListener('abort', release);
+    }
     if (signal.aborted) {
       return 'stopped';
     }

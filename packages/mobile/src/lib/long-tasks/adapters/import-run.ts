@@ -3,7 +3,7 @@
 // The pipeline's journal brings a run back after a restart with the id it had, so the row does too, and no row is saved
 // (`saved-tasks.ts`). docs/mobile/long-running-tasks.md has the states.
 
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { subscribeArchive } from '../../attempts/changes';
 import { cloudDownloads } from '../../attempts/cloud-downloads';
 import { endingScan, type ScanRunStatus } from '../../attempts/ending-scan-engine';
@@ -110,7 +110,7 @@ const theApp = (): ImportRunIO => ({
   files: filesOf,
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,
-  isKeptRunning: () => Platform.OS === 'ios' && (scanWork.isOnCard() || scanWork.isBeginning()),
+  isKeptRunning: () => scanWork.isOnCard() || scanWork.isBeginning(),
   importTier,
   subscribeAround: (listener) => {
     const app = AppState.addEventListener('change', listener);

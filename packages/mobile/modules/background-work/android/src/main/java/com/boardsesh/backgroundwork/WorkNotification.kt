@@ -12,6 +12,19 @@ import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 
+// Separate from the job and native upload below. All three can be running at once.
+internal const val SCAN_NOTIFICATION_ID = 9456
+
+internal fun openWork(context: Context, request: Int, tapUrl: String?): PendingIntent? {
+    // This package only: the dev build and the store build answer the same scheme.
+    val intent = if (tapUrl != null) {
+        Intent(Intent.ACTION_VIEW, Uri.parse(tapUrl)).setPackage(context.packageName)
+    } else {
+        context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
+    }
+    return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}
+
 /**
  * The one notification for work in progress: the title and line the app gives, with how far it is. The transfer job
  * and the foreground service both need one, and both use this id, so it stays one when both run. The system removes it
@@ -74,7 +87,7 @@ internal object WorkNotification {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
         // Null when the app has nothing to open with, which an installed app always has.
-        open(context, card.tapUrl)?.let(builder::setContentIntent)
+        openWork(context, OPEN_REQUEST, card.tapUrl)?.let(builder::setContentIntent)
         card.action?.let { builder.addAction(button(context, id, it)) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             SegmentedProgress.apply(builder, units)
@@ -95,16 +108,6 @@ internal object WorkNotification {
 
     private fun accent(context: Context): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getColor(android.R.color.system_accent1_400) else ACCENT_BEFORE_12
-
-    private fun open(context: Context, tapUrl: String?): PendingIntent? {
-        // This package only: the dev build and the store build answer the same scheme.
-        val intent = if (tapUrl != null) {
-            Intent(Intent.ACTION_VIEW, Uri.parse(tapUrl)).setPackage(context.packageName)
-        } else {
-            context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
-        }
-        return PendingIntent.getActivity(context, OPEN_REQUEST, intent, FLAGS)
-    }
 
     private fun button(context: Context, id: Int, action: WorkAction): Notification.Action {
         // The intent's action keeps Pause and Stop apart: extras alone don't make two pending intents.

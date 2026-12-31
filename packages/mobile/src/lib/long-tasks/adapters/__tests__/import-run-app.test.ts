@@ -121,12 +121,13 @@ it('updates the Working step as Android grants and withdraws the service without
   expect(app.serviceListeners.size).toBe(0);
 });
 
-it('is only on the system card on iOS', () => {
+it.each(['ios', 'android'])('reports the live scan grant on %s', (os) => {
+  app.os = os;
   app.isOnCard = true;
   start(checkingRun(1, 12));
   expect(row()?.tier).toEqual({ is: 'keeps-going', via: 'system-card' });
   leave();
-  app.os = 'android';
+  app.isOnCard = false;
   start(checkingRun(1, 12));
   expect(row()?.tier).toEqual({ is: 'needs-app-open' });
 });

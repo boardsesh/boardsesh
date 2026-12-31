@@ -26,7 +26,7 @@ export function KeepScanRunning() {
   const channel = useRef(tCommon);
   channel.current = tCommon;
   useEffect(() => {
-    if (Platform.OS !== 'android' && isLongTasksOn()) {
+    if (Platform.OS !== 'android' && (Platform.OS !== 'ios' || isLongTasksOn())) {
       return;
     }
     return keepScanRunning({

@@ -348,7 +348,8 @@ it('cancels an opening immediately and exactly once when leaving', async () => {
   expect(scanner.reserveEnding).not.toHaveBeenCalled();
 });
 
-it('cancels the exact reservation and retains the movie until the reader finishes', async () => {
+it.each([undefined, 'android'])('cancels the reservation and any pending provider open (%s)', async (scanHandle) => {
+  photos.open.mockReturnValueOnce({ opened: Promise.resolve({ ...movie, scanHandle }), release });
   const controller = new AbortController();
   const waiting = Promise.withResolvers<EndingReading>();
   const started = Promise.withResolvers<void>();
@@ -360,7 +361,7 @@ it('cancels the exact reservation and retains the movie until the reader finishe
   await started.promise;
   controller.abort();
   expect(scanner.cancelEnding).toHaveBeenCalledExactlyOnceWith('reservation');
-  expect(release).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(scanHandle ? 1 : 0);
   waiting.resolve({ anchorMs: 23112, rank: 1 });
   expect(await pending).toMatchObject({ status: 'stopped', samples: [], skipped: 1 });
   expect(release).toHaveBeenCalledOnce();

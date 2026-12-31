@@ -4,8 +4,8 @@ import type { NativeWork } from './share-work';
 
 type MediaScan = {
   isAvailable(): boolean;
-  begin(id: number, title: string, line: string, channel: string | null): Promise<boolean>;
-  update(id: number, title: string, line: string, fraction: number): void;
+  begin(id: number, title: string, line: string, channel: string | null, tapUrl: string | null): Promise<boolean>;
+  update(id: number, title: string, line: string, fraction: number, tapUrl: string | null): void;
   end(id: number): void;
   addListener(event: 'onScanExpired', listener: (event: { id: number }) => void): { remove(): void };
 };
@@ -38,14 +38,14 @@ if (service) {
 // A local scan can run offline, even while a network transfer is waiting for Wi-Fi.
 export const mediaWork: NativeWork = {
   isAvailable: () => service?.isAvailable() ?? false,
-  async begin({ title, subtitle, channel }) {
+  async begin({ title, subtitle, channel, tapUrl }) {
     if (!service || current !== null) {
       return false;
     }
     const id = ++sequence;
     current = id;
     try {
-      if ((await service.begin(id, title, subtitle, channel ?? null)) && current === id) {
+      if ((await service.begin(id, title, subtitle, channel ?? null, tapUrl ?? null)) && current === id) {
         return true;
       }
     } catch {
@@ -56,9 +56,9 @@ export const mediaWork: NativeWork = {
     }
     return false;
   },
-  update({ title, subtitle, fraction }) {
+  update({ title, subtitle, fraction, tapUrl }) {
     if (current !== null && title && subtitle) {
-      service?.update(current, title, subtitle, fraction);
+      service?.update(current, title, subtitle, fraction, tapUrl ?? null);
     }
   },
   end() {

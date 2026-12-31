@@ -16,7 +16,11 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** The file stays open across all passes. Read forward once per pass, taking the first frame in each time slot. */
-internal class VideoSamples(private val file: AssetFileDescriptor, openedMs: Long?) : Closeable {
+internal class VideoSamples(
+    private val file: AssetFileDescriptor,
+    openedMs: Long?,
+    private val imageAt: (MediaCodec, Int) -> Image? = MediaCodec::getOutputImage,
+) : Closeable {
     private val metadata = MediaMetadataRetriever()
     val duration: Double
     val width: Int
@@ -72,19 +76,37 @@ internal class VideoSamples(private val file: AssetFileDescriptor, openedMs: Lon
                 stills(extractor, start, stop, check, wanted, visit)
                 return
             }
+            var fallbackUs: Long? = null
             try {
                 UprightPicture(width, height, rotation).use { picture ->
                     decode(decoder, extractor, check) { index, timeUs ->
                         val time = timeUs / 1e6
                         if (time in start..<stop && wanted(time)) {
-                            val frame = decoder.getOutputImage(index)?.use(picture::read)
-                            if (frame != null) visit(time, frame) else still(timeUs, visit)
+                            // Some codecs accept flexible YUV but expose an unsupported plane layout or bit depth.
+                            val frame = try {
+                                imageAt(decoder, index)?.use(picture::read)
+                            } catch (_: UnsupportedOperationException) {
+                                null
+                            }
+                            if (frame == null) {
+                                fallbackUs = timeUs
+                                return@decode false
+                            }
+                            visit(time, frame)
                         }
                         time < stop
                     }
                 }
             } finally {
                 decoder.release()
+            }
+            // Release the codec before the retriever needs it. The extractor already queued later samples, so
+            // rewind and skip through this timestamp. The stateful selector has already accepted this frame.
+            fallbackUs?.let { timeUs ->
+                check()
+                still(timeUs, visit)
+                extractor.seekTo(timeUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                stills(extractor, (timeUs + 1) / 1e6, stop, check, wanted, visit)
             }
         } finally {
             extractor.release()
