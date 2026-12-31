@@ -241,8 +241,8 @@
         "description": "Des blocs bien notés et peu répétés, pas encore dans votre carnet."
       },
       "atYourLevel": {
-        "title": "À votre niveau",
-        "description": "Des blocs autour de votre niveau, pas encore dans votre carnet."
+        "title": "À ton niveau",
+        "description": "Des blocs autour de ton niveau, pas encore dans ton carnet."
       },
       "trending": {
         "title": "Tendances",
