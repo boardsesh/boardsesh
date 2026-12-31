@@ -165,11 +165,13 @@ export const sessionSubscriptions = {
             yield { sessionUpdates: { ...event, leaderId: protocolId(event.leaderId) } };
           } else if (event.__typename === 'SessionBoardPathChanged') {
             const pathEvent = clientPathEvent(event);
-            const { pathUnchanged } = event as SessionBoardPathChangedMessage;
-            // The member who chose the path presented its link in that request.
+            const { pathUnchanged, storedBoardPath } = event as SessionBoardPathChangedMessage;
+            // A member who supplied only geometry did not present the stored
+            // wall's link. Their echo follows the same privacy rules as peers.
             const projectPathEvent = () =>
-              projectSessionBoardPath(event.boardPath, ctx.userId, {
-                presentedByViewer: !!ctx.participantId && event.changedByParticipantId === ctx.participantId,
+              projectSessionBoardPath(storedBoardPath ?? event.boardPath, ctx.userId, {
+                presentedByViewer:
+                  !storedBoardPath && !!ctx.participantId && event.changedByParticipantId === ctx.participantId,
               });
             if (!movesSessionWall(event)) {
               // An angle change keeps the wall, so every name stays as projected.

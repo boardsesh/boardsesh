@@ -238,7 +238,7 @@ type QueueContextValue = {
    * Broadcast the session's boardPath so every party member follows the same
    * angle/board. Best-effort; a true no-op in solo (never creates a session).
    */
-  setSessionBoardPath: (boardPath: string) => Promise<void>;
+  setSessionBoardPath: (boardPath: string, options?: { angleOnly: boolean }) => Promise<void>;
   /**
    * Broadcast that this phone successfully wrote a climb to the physical wall.
    * The local wall-confirm bus is handled by the Bluetooth provider; this

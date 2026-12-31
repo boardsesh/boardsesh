@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { SET_SESSION_BOARD_PATH } from '@boardsesh/graphql/operations/queue-session';
+import { SET_SESSION_BOARD_ANGLE, SET_SESSION_BOARD_PATH } from '@boardsesh/graphql/operations/queue-session';
 import type { Client } from '@boardsesh/graphql-client';
 import { createQueueMutations } from '../create-queue-mutations';
 
@@ -27,6 +27,17 @@ function session() {
   return { live, mutations, onBestEffortError };
 }
 
+it('requests a tilt without allowing a projected path to replace the stored wall', async () => {
+  const { mutations } = session();
+  await mutations.setSessionBoardPath(boardPath, { angleOnly: true });
+  expect(SET_SESSION_BOARD_PATH).not.toContain('angleOnly');
+  expect(SET_SESSION_BOARD_ANGLE).toContain('angleOnly: true');
+  expect(execute.mock.calls[0][1]).toEqual({
+    query: SET_SESSION_BOARD_ANGLE,
+    variables: { boardPath },
+  });
+});
+
 it.each(['first', 'next', null])('checks for the original session after joining (%s)', async (after) => {
   const { live, mutations } = session();
   // Even a cached join resumes asynchronously. The next socket can belong to another session.
@@ -35,10 +46,14 @@ it.each(['first', 'next', null])('checks for the original session after joining 
   await pending;
 
   if (after === 'first') {
-    expect(execute).toHaveBeenCalledExactlyOnceWith(expect.any(Function), {
-      query: SET_SESSION_BOARD_PATH,
-      variables: { boardPath },
-    });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      {
+        query: SET_SESSION_BOARD_PATH,
+        variables: { boardPath },
+      },
+      expect.objectContaining({ beforeRateLimitRetry: expect.any(Function) }),
+    );
   } else {
     expect(execute).not.toHaveBeenCalled();
   }

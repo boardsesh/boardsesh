@@ -20,6 +20,7 @@ const ctrl = vi.hoisted(() => ({
   setSessionBoardPath: vi.fn().mockResolvedValue(undefined),
   reportHandledError: vi.fn(),
   currentBoard: true,
+  path: 'moonboard/6/1/24,25,26,27/25',
   sessionId: 'session-a' as string | null,
   revision: 1,
   accountId: 'climber-a',
@@ -37,6 +38,7 @@ vi.mock('../../../hooks/use-device-layout', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: ctrl.board, isBoardSelectionCurrent: () => ctrl.currentBoard }),
 }));
+vi.mock('../../../providers/queue/queue-contexts', () => ({ useSessionBoardPath: () => ctrl.path }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueActions: () => ({ setSessionBoardPath: ctrl.setSessionBoardPath }),
   useQueueSessionId: () => ({
@@ -97,6 +99,7 @@ const shown = (container: HTMLElement) => ({
 describe('BoardAnglePicker', () => {
   beforeEach(() => {
     ctrl.widthClass = 'regular';
+    ctrl.path = 'moonboard/6/1/24,25,26,27/25';
     ctrl.board.gymId = null;
     ctrl.sessionId = 'session-a';
     ctrl.accountId = 'climber-a';
@@ -113,15 +116,30 @@ describe('BoardAnglePicker', () => {
   }
 
   it.each([
-    [null, 'moonboard/6/1/24,25,26,27/40'],
-    [42, '/b/moon-wall/40'],
-  ] as const)('publishes the new angle for reconnects on %s', (gymId, expectedPath) => {
+    [null, 'moonboard/6/1/24,25,26,27/25', 'moonboard/6/1/24,25,26,27/40'],
+    [null, '/es/moonboard/6/1/27,25,24,26/25/list', 'moonboard/6/1/24,25,26,27/40'],
+    [42, '/b/moon-wall/25', '/b/moon-wall/40'],
+    [null, '/b/moon-wall/25', '/b/moon-wall/40'],
+    [42, '/moonboard/6/1/24,25,26,27/25/list', 'moonboard/6/1/24,25,26,27/40'],
+  ] as const)('publishes the new angle for reconnects on %s %s', (gymId, path, expectedPath) => {
+    ctrl.path = path;
     ctrl.board.gymId = gymId;
     const picker = openPicker();
     fireEvent.click(picker.getByText('Choose 40°'));
     expect(ctrl.setBoardAngle).toHaveBeenCalledExactlyOnceWith(ctrl.board, 40);
-    expect(ctrl.setSessionBoardPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
+    expect(ctrl.setSessionBoardPath).toHaveBeenCalledExactlyOnceWith(expectedPath, { angleOnly: true });
   });
+
+  it.each(['/b/friends-wall/25', 'kilter/1/10/1,2/25', ''])(
+    'keeps the change local for another or unknown wall (%s)',
+    (path) => {
+      ctrl.path = path;
+      const picker = openPicker();
+      fireEvent.click(picker.getByText('Choose 40°'));
+      expect(ctrl.setBoardAngle).toHaveBeenCalledExactlyOnceWith(ctrl.board, 40);
+      expect(ctrl.setSessionBoardPath).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps the local change when the session cannot rejoin', async () => {
     const failure = new Error('Cannot rejoin');

@@ -70,6 +70,40 @@ describe('committed public wall move notification', () => {
     });
   });
 
+  it('changes only the angle on the stored route, preserving set order and ignoring the submitted view', async () => {
+    const sessionId = randomUUID();
+    const original = '/es/kilter/1/10/2,1/40/list';
+    await ensureSessionRecordExists(sessionId, original, OWNER);
+    const sessionEvent = vi.spyOn(pubsub, 'publishSessionEvent').mockImplementation(() => {});
+    const tilt = () => updateSessionBoardPathIfChanged(sessionId, 'kilter/1/10/1,2/45/play', OWNER, 'member', true);
+    expect(await tilt()).toBe(original);
+    expect(await tilt()).toBeNull();
+    expect(sessionEvent).toHaveBeenCalledOnce();
+    const [session] = await db.select().from(schema.boardSessions).where(eq(schema.boardSessions.id, sessionId));
+    expect(session).toMatchObject({ boardPath: '/es/kilter/1/10/2,1/45/list', boardId: null });
+  });
+
+  it('rejects another wall, stale geometry and missing angles before publishing', async () => {
+    const own = await publicWall(OWNER);
+    const other = await publicWall(OTHER);
+    const sessionId = randomUUID();
+    await ensureSessionRecordExists(sessionId, own.path, OWNER);
+    const sessionEvent = vi.spyOn(pubsub, 'publishSessionEvent').mockImplementation(() => {});
+    for (const path of [other.path, 'kilter/1/10/3/45', 'kilter/2/10/1,2/45', 'kilter/1/11/1,2/45']) {
+      await expect(updateSessionBoardPathIfChanged(sessionId, path, OWNER, 'member', true)).rejects.toMatchObject({
+        extensions: { code: 'SESSION_BOARD_CHANGED' },
+      });
+    }
+    await expect(
+      updateSessionBoardPathIfChanged(sessionId, 'kilter/1/10/1,2', OWNER, 'member', true),
+    ).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    expect(sessionEvent).not.toHaveBeenCalled();
+    const [session] = await db.select().from(schema.boardSessions).where(eq(schema.boardSessions.id, sessionId));
+    expect(session).toMatchObject({ boardPath: own.path, boardId: own.id });
+  });
+
   it('publishes the targeted refresh even when the subsequent preview lookup fails', async () => {
     const own = await publicWall(OWNER);
     const foreign = await publicWall(OTHER);

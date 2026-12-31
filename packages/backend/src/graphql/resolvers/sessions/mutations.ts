@@ -804,16 +804,14 @@ export const sessionMutations = {
   },
 
   /**
-   * Broadcast an angle or authorized board switch to every session
-   * participant. Any participant may call — angle is presentational and
-   * doesn't drive BLE (hold positions ride on the climb, not the boardPath).
-   * Idempotent: if the stored boardPath already matches, no event fires.
-   * Publishes `SessionBoardPathChanged` on change. Returns the resolved
-   * Session for optimistic-UI symmetry with confirmClimbOnWall. Session
-   * identity is resolved from the WebSocket connection context — no
-   * `sessionId` argument.
+   * Any member can change the angle or switch walls in the room on this
+   * socket. An angle-only request must keep the wall the session is on.
    */
-  setSessionBoardPath: async (_: unknown, { boardPath }: { boardPath: string }, ctx: ConnectionContext) => {
+  setSessionBoardPath: async (
+    _: unknown,
+    { boardPath, angleOnly }: { boardPath: string; angleOnly?: boolean | null },
+    ctx: ConnectionContext,
+  ) => {
     await applyRateLimit(ctx, RATE_LIMIT_SESSION, RATE_LIMIT_SESSION_OP);
     const sessionId = requireSession(ctx);
     validateInput(BoardPathSchema, boardPath, 'boardPath');
@@ -824,7 +822,13 @@ export const sessionMutations = {
     }
     const participantId = ctx.participantId;
 
-    await roomManager.updateSessionBoardPathIfChanged(sessionId, boardPath, ctx.userId, participantId);
+    await roomManager.updateSessionBoardPathIfChanged(
+      sessionId,
+      boardPath,
+      ctx.userId,
+      participantId,
+      angleOnly === true,
+    );
 
     // Return the resolved Session. Fan independent reads in parallel —
     // matches setSessionBoardSerial's shape.
@@ -836,13 +840,8 @@ export const sessionMutations = {
       roomManager.getSessionLeaderConnectionId(sessionId),
     ]);
 
-    // `requireSessionMember` above already verified the session exists.
-    // If the row vanished between membership check and this read we have
-    // a deeper bug (race between leaveSession + setSessionBoardPath, etc.)
-    // — surface it explicitly instead of returning a Session with empty-
-    // string boardPath next to nullable fields (the rest of the response
-    // uses `null` as "no data," not `''`). Throwing also keeps the field
-    // accesses on `sessionData.X` consistent below.
+    // Membership verified the session existed. Surface a concurrent removal
+    // instead of returning a fabricated empty path for the disappeared room.
     if (!sessionData) {
       throw new Error(`setSessionBoardPath: session ${sessionId} not found after membership check`);
     }

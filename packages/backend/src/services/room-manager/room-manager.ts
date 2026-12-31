@@ -716,12 +716,9 @@ class RoomManager {
    * fallible preview refreshes, so live identity projections are withdrawn.
    */
   async updateSessionBoardPathIfChanged(
-    sessionId: string,
-    boardPath: string,
-    viewerId?: string | null,
-    changedByParticipantId: string | null = null,
+    ...args: Parameters<typeof updateSessionBoardPathIfChangedFn>
   ): Promise<string | null> {
-    return updateSessionBoardPathIfChangedFn(sessionId, boardPath, viewerId, changedByParticipantId);
+    return updateSessionBoardPathIfChangedFn(...args);
   }
 
   async createDiscoverableSession(

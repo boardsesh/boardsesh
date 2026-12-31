@@ -952,13 +952,25 @@ The Expo client uses `/b/{slug}/{angle}` for gym-linked boards and boards explic
 marked `hasLeds: false`, including personal walls without a light kit. A joining
 climber resolves that named board directly, preserving its UUID and capabilities.
 Personal LED boards and older snapshots without the flag keep the positional
-configuration path. Session creation, board switches, reconnects, and angle changes
-all use `buildSessionBoardPath` so a later update preserves the wall identity.
+configuration path. Creation and explicit wall switches use `buildSessionBoardPath`.
+A reconnect may temporarily show only a wall's geometry. For a private wall this
+can also be the only path a participant is allowed to see.
 
-The session's `boardPath` is the route string the host first joined / created on (`/{board}/{layout}/{size}/{sets}/{angle}/...`). Today the **angle** segment is the only piece that changes after creation — group-session feedback (tester quote: "the app seems to return to 40° as I navigate around") drove the move from "device-local angle" to "session-shared angle." The flow:
+The Climbs toolbar saves the angle locally. In a live session on the same board it
+also sends `setSessionBoardPath(boardPath: String!, angleOnly: Boolean)` with
+`angleOnly: true`. The server checks the requested wall and applies the angle
+to the stored path under the session write lock. This keeps a named wall linked
+when a participant sends only its geometry. Omitting the flag keeps the original
+whole-path update for explicit switches and older clients. A changed path emits
+`SessionBoardPathChanged`.
 
-- **Mutation:** `setSessionBoardPath(boardPath: String!): Session!` accepts a full path, validates via `BoardPathSchema`, persists via `roomManager.updateSessionBoardPathIfChanged` (read-then-write, non-atomic — see the JSDoc in `session-discovery.ts` for the accepted contract), and publishes `SessionBoardPathChanged` only when the stored value actually moved (idempotent on no-op writes). Any participant may call — and in the always-live model any participant may change the climb too.
-- **Optimistic-UI shape:** returns `Session!` for symmetry with `setSessionBoardSerial` and the other session mutations. The client's angle selector pushes the URL locally for instant feedback (`router.push(newPath)`) and then fires the mutation; the round-trip is best-effort, errors are swallowed.
+Deploy the backend before the toolbar update. The existing `SetSessionBoardPath`
+operation stays compatible with older servers. The toolbar's `SetSessionBoardAngle`
+operation has no fallback to a full path write because that could detach the wall.
+
+A pending local change suppresses the old angle in reconnect snapshots. After
+rate limiting, the client waits for the socket to rejoin and checks the original
+session and latest request again. Leaving or switching rooms retires the write.
 - **Event:** `SessionBoardPathChanged { boardPath, changedByParticipantId }` fans out via `pubsub.publishSessionEvent` to every session subscriber. The `changedByParticipantId` lets the originating client suppress the echo (the local `router.push` already landed) — remote clients call `router.replace(newPath)` to follow. The replace (not push) is intentional: a remote-driven sync shouldn't add to the back-stack.
 - **Client wiring:** `setSessionBoardPath` lives on `PersistentSessionApi` (`use-queue-mutations.ts`). The follow-up `router.replace` is wired in `BoardSessionBridge` — it subscribes to session events via `subscribeToSessionEvents`, filters on `__typename === 'SessionBoardPathChanged'`, and replaces the URL when the originator isn't the local participant. The existing pathname-watching effect in the bridge then re-activates `activeSession` with the new pathname, so `activeSession.boardPath` and downstream consumers (queue bridge angle, log paths) stay in sync.
 - **Race contract:** the read-then-write helper trades atomicity for simplicity. Two concurrent angle taps can both publish (the client treats duplicate `router.replace` to the same URL as a no-op), and the realistic write pressure is one tap at a time per device. If a future caller can't tolerate double-publish, tighten to a single-statement CTE per the `session-discovery.ts` JSDoc.

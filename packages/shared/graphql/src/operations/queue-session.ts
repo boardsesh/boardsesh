@@ -323,19 +323,7 @@ export const SET_SESSION_BOARD_SERIAL = `
   }
 `;
 
-// Session board path — broadcasts angle (and any presentational route
-// changes) across all session participants. The angle selector pushes the URL
-// locally for instant feedback, then fires this mutation so the backend
-// persists the new boardPath and broadcasts SessionBoardPathChanged to other
-// members, who then router.replace into the new angle.
-export const SET_SESSION_BOARD_PATH = `
-  mutation SetSessionBoardPath($boardPath: String!) {
-    setSessionBoardPath(boardPath: $boardPath) {
-      id
-      boardPath
-    }
-  }
-`;
+export { SET_SESSION_BOARD_PATH, SET_SESSION_BOARD_ANGLE } from './session-board-path';
 
 // The crew rest clock (#5382). One selection for the mutation payload and the
 // sessionUpdates arm, so a client adopts both through the same mapper. The

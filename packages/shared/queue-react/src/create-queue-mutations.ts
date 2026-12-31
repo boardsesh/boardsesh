@@ -5,7 +5,8 @@
 // Party actions never create sessions. Board writes are best effort, whereas
 // a rest cadence failure goes back to the caller to decide what to do (#5382).
 
-import type { Client, ClientSource, RateLimitRetryEvent } from '@boardsesh/graphql-client';
+import type { Client, RateLimitRetryEvent } from '@boardsesh/graphql-client';
+import { createBoardPathMutation, type BoardPathOptions } from './board-path-mutation';
 import { execute } from '@boardsesh/graphql-client';
 import type { ClimbQueueItemInput } from '@boardsesh/shared-schema';
 import type { CurrentClimbPlacement } from '@boardsesh/queue';
@@ -27,7 +28,6 @@ import {
   CONFIRM_CLIMB_ON_WALL,
   REPORT_WALL_DISCONNECT,
   SET_SESSION_BOARD_SERIAL,
-  SET_SESSION_BOARD_PATH,
   SET_SESSION_REST_CADENCE,
 } from '@boardsesh/graphql/operations/queue-session';
 
@@ -326,7 +326,7 @@ export type QueueMutationsActions<TItem> = {
    * angle/route. The caller is expected to have already pushed the URL locally
    * for instant feedback. Best-effort; no-op in solo.
    */
-  setSessionBoardPath: (boardPath: string) => Promise<void>;
+  setSessionBoardPath: (boardPath: string, options?: BoardPathOptions) => Promise<void>;
   /**
    * Change the session's shared rest clock (#5382). Resolves null when there is
    * no session (solo stays local), and THROWS on a transport or server error:
@@ -389,7 +389,6 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   }
 
   type Ready = { client: Client; sessionId: string };
-  let boardPathRevision = 0;
 
   // Ledger of uuids the climber explicitly asked to drop. A deferred queue-add
   // whose item has left the local queue is still sent (see sendDeferredQueueAdd
@@ -481,10 +480,10 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   // (bounded back-off on RATE_LIMITED) and the `onRateLimited` notifier apply
   // uniformly — no per-call-site wiring.
   function runMutation<TData = unknown>(
-    client: ClientSource,
+    client: Client,
     operation: { query: string; variables?: Record<string, unknown> },
   ): Promise<TData> {
-    const readClient = typeof client === 'function' ? client : liveClient(client);
+    const readClient = liveClient(client);
     return onRateLimited
       ? execute<TData>(readClient, operation, { onRateLimited })
       : execute<TData>(readClient, operation);
@@ -885,30 +884,13 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
       }
     },
 
-    setSessionBoardPath: async (boardPath) => {
-      const revision = ++boardPathRevision;
-      const ready = await resolveCurrent();
-      const isCurrent = () => ready !== null && revision === boardPathRevision && ready.sessionId === getSessionId();
-      if (!isCurrent()) {
-        return;
-      }
-      // This mutation targets the room bound to the socket. Recheck on each
-      // rate-limit retry so an old angle cannot overwrite a newer choice or follow us to another room.
-      const readClient = () => {
-        const client = isCurrent() ? getClient() : null;
-        if (!client) {
-          throw new Error('Session board path no longer available');
-        }
-        return client;
-      };
-      try {
-        await runMutation(readClient, { query: SET_SESSION_BOARD_PATH, variables: { boardPath } });
-      } catch (error) {
-        if (isCurrent()) {
-          onBestEffortError?.('setSessionBoardPath', error);
-        }
-      }
-    },
+    setSessionBoardPath: createBoardPathMutation({
+      getClient,
+      getSessionId,
+      resolveCurrent,
+      onRateLimited,
+      onBestEffortError,
+    }),
 
     setSessionRestCadence: async (input, options = {}) => {
       const ready = await resolveCurrent();

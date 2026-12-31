@@ -4,7 +4,8 @@ import type { BoardName } from '@boardsesh/shared-schema';
 import { useTranslation } from 'react-i18next';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useQueueActions, useQueueSessionId } from '../../providers/queue-provider';
-import { buildSessionBoardPath } from '../../lib/boards/session-board-path';
+import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
+import { sessionPathAtAngle } from '../../lib/boards/session-board-path';
 import { reportHandledError } from '../../lib/error-reporting';
 import { useSetBoardAngle } from '../../lib/boards/use-set-board-angle';
 import { hapticLight } from '../../lib/haptics';
@@ -50,6 +51,7 @@ export function BoardAnglePicker({
   const { data: activeBoard, isBoardSelectionCurrent } = useActiveBoard();
   const { setSessionBoardPath } = useQueueActions();
   const session = useQueueSessionId();
+  const sessionPath = useSessionBoardPath();
   const setBoardAngle = useSetBoardAngle();
   const angles = useBoardAngleOptions(activeBoard?.boardType as BoardName | undefined);
   const [presentation, setPresentation] = useState<AnglePresentation | null>(null);
@@ -61,6 +63,7 @@ export function BoardAnglePicker({
     session.accountId,
     session.sessionId,
     session.sessionContextRevision,
+    sessionPath,
     activeBoard?.uuid,
     activeBoard?.boardType,
     activeBoard?.layoutId,
@@ -113,13 +116,24 @@ export function BoardAnglePicker({
       void setBoardAngle(activeBoard, angle).catch(reportHandledError);
       // Publish in the same turn as the local write. The queue guards against
       // the old angle in a reconnect snapshot while this change is in flight.
-      if (session.sessionId) {
-        void setSessionBoardPath(buildSessionBoardPath(activeBoard, angle)).catch((error: unknown) => {
+      const nextPath = session.sessionId ? sessionPathAtAngle(sessionPath, activeBoard, angle) : null;
+      if (nextPath) {
+        void setSessionBoardPath(nextPath, { angleOnly: true }).catch((error: unknown) => {
           reportHandledError(error, { tags: { source: 'queue-sync', op: 'set-board-path' } });
         });
       }
     },
-    [activeBoard, canAdjust, visible, scope, isBoardSelectionCurrent, session, setBoardAngle, setSessionBoardPath],
+    [
+      activeBoard,
+      canAdjust,
+      visible,
+      scope,
+      isBoardSelectionCurrent,
+      session,
+      sessionPath,
+      setBoardAngle,
+      setSessionBoardPath,
+    ],
   );
 
   const trigger = children(open);

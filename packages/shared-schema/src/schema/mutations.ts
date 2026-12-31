@@ -157,18 +157,13 @@ export const mutationsTypeDefs = /* GraphQL */ `
     setSessionBoardSerial(serial: String!): Session!
 
     """
-    Update the session's stored boardPath so every participant follows the same
-    angle (and any future presentational route-segment changes). Today the
-    angle is the only route-level dimension that members observe as a group;
-    climb URLs are managed by setCurrentClimb. Any participant may call —
-    angle is presentational and doesn't drive BLE (hold positions are sent
-    per-climb). Idempotent: when the stored boardPath already matches, no event
-    fires. Publishes \`SessionBoardPathChanged\` on change. Returns the resolved
-    Session so optimistic-UI callers can apply server-derived state without a
-    follow-up query. Session identity is resolved from the WebSocket connection
-    context — no \`sessionId\` argument is required.
+    Share a board path with everyone in the session on this WebSocket.
+    With \`angleOnly: true\`, keep the session's wall and update only its angle.
+    The path must identify that wall by its name or matching geometry.
+    Otherwise, the path can move the session to another wall. Any member
+    can call. A change publishes \`SessionBoardPathChanged\` once.
     """
-    setSessionBoardPath(boardPath: String!): Session!
+    setSessionBoardPath(boardPath: String!, angleOnly: Boolean): Session!
 
     """
     Change the session's shared rest clock (#5382). Any session participant may
