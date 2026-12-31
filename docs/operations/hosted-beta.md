@@ -172,7 +172,8 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
   doesn't fit or that the climber may not use any more, it is the board of their newest log here of the past week.
   A log of somebody else counts as no log. Few imported logs have a board, and few logs from before July 2026. The log is one row by the unique
   index `boardsesh_ticks_uuid_unique`. A video that starts from a log names that board or none: the app never fills
-  in the session's or the active board there. It sends `tickUuid` when the video starts from exactly one saved log.
+  in the session's or the active board there. It sends the log that is chosen on the Post
+  screen as `tickUuid`, and none for a new log. A board the climber picked stays when they change the log.
 - **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
   the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
 

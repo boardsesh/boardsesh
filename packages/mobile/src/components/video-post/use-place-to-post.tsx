@@ -62,7 +62,7 @@ export function usePlaceToPost(
   const { pin, picker } = log;
   const approved = several?.approved ?? null;
   const [before] = useState(approved);
-  const { board, boardName, list: boardList, choices } = useBoardToPost(picked, pin, before?.board);
+  const { board, boardName, list: boardList, choices } = useBoardToPost(picked, log.existingUuid, pin, before?.board);
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked);
   const target = useMemo(

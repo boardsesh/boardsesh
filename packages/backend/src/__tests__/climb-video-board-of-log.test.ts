@@ -5,6 +5,7 @@ import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
+import { blockUser } from '../services/user-blocks';
 import { viewer } from './helpers/climb-video-world';
 import { climbVideoBoardWorld, type ClimbVideoBoardWorld } from './helpers/climb-video-board-world';
 
@@ -83,6 +84,44 @@ describe('the board of the log that a video is for', () => {
     await expect(choices(tickUuid, onWall)).resolves.toEqual({ boards: [], loggedOnUuid: null });
     await world.letOnWall([world.people.owner]);
     await expect(choices(tickUuid, onWall)).resolves.toMatchObject({ loggedOnUuid: world.wall });
+  });
+
+  it.each(['blocks', 'is blocked by'])('stays when the climber %s its owner, if it is public', async (side) => {
+    const { owner, setter } = world.people;
+    const tickUuid = await log({ boardId: old.id });
+    await (side === 'blocks' ? blockUser(owner, setter) : blockUser(setter, owner));
+    // A board is a place: only what they were let on goes.
+    await expect(choices(tickUuid)).resolves.toMatchObject({ loggedOnUuid: old.uuid });
+  });
+
+  it.each(['blocks', 'is blocked by'])('goes when the climber %s its owner, if they were let on it', async (side) => {
+    const { owner, setter } = world.people;
+    await db.update(userBoards).set({ isPublic: false }).where(eq(userBoards.id, old.id));
+    await db
+      .insert(schema.resourcePrivacy)
+      .values({ kind: 'board', resourceId: old.uuid, ownerId: setter, audience: 'invite_only' });
+    await world.letOnBoard(old, owner);
+    const tickUuid = await log({ boardId: old.id });
+    await expect(choices(tickUuid)).resolves.toMatchObject({ loggedOnUuid: old.uuid });
+    await (side === 'blocks' ? blockUser(owner, setter) : blockUser(setter, owner));
+    await expect(choices(tickUuid)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+  });
+
+  it('is there for who has more boards than fit in the list, which keeps its order', async () => {
+    const mine = Array.from({ length: 51 }, (_, index) => {
+      const uuid = randomUUID();
+      const name = `Home ${String(index).padStart(2, '0')}`;
+      const config = { boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1' };
+      return { ...config, uuid, slug: uuid, name, ownerId: world.people.owner, isPublic: false };
+    });
+    await db.insert(userBoards).values(mine);
+    const last = await world.addBoard({ name: 'Zenith' });
+    const own = mine.map(({ name }) => name);
+    const without = await choices();
+    expect(without.boards.map(({ name }) => name)).toEqual(own.slice(0, 50));
+    const found = await choices(await log({ boardId: last.id }));
+    expect(found.loggedOnUuid).toBe(last.uuid);
+    expect(found.boards.map(({ name }) => name)).toEqual([...own.slice(0, 49), 'Zenith']);
   });
 
   it('is the one of the past week for a log without a board', async () => {

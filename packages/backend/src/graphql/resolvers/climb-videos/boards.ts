@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   climbVideoBoardLostCondition,
   climbVideoBoardOpenCondition,
@@ -175,8 +175,13 @@ export async function listFittingBoards(
   /** The board of that log goes first. */
   const loggedOn = logged.filter((id) => id !== null);
   const isListed = or(isTheirs, inArray(userBoards.uuid, alsoBoardUuids), inArray(userBoards.id, loggedOn));
-  const found = await db
-    .select({ id: userBoards.id, ...boardFields(sql`${userId}::text`) })
+  const lastUsedFirst = sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST, ${userBoards.name}, ${userBoards.id}`;
+  const listed = await db
+    .select({
+      id: userBoards.id,
+      place: sql<number>`(ROW_NUMBER() OVER (ORDER BY ${lastUsedFirst}))::int`,
+      ...boardFields(sql`${userId}::text`),
+    })
     .from(userBoards)
     .leftJoin(gyms, eq(gyms.id, userBoards.gymId))
     .leftJoin(
@@ -192,8 +197,10 @@ export async function listFittingBoards(
         resourceAccessCondition('board', userBoards.uuid, userId),
       ),
     )
-    .orderBy(sql`${userBoardActivity.lastUsedAt} DESC NULLS LAST`, asc(userBoards.name), asc(userBoards.id))
+    // What they logged it on is never one of those that the limit leaves out.
+    .orderBy(...(loggedOn.length > 0 ? [desc(inArray(userBoards.id, loggedOn))] : []), lastUsedFirst)
     .limit(MAX_BOARDS);
+  const found = [...listed].sort((left, right) => left.place - right.place);
   // One that they may not use any more is not among those found.
   const [guess] = loggedOn.flatMap((boardId) => found.filter(({ id }) => id === boardId));
   return { boards: found.map((board) => describeBoard(board, true)), loggedOnUuid: guess?.uuid ?? null };

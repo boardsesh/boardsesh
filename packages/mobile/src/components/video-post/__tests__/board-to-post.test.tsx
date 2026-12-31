@@ -84,8 +84,8 @@ const NO_LOGS = {
   onPick: () => {},
   onAskAgain: () => {},
 } as const;
-function Page({ target }: { target: VideoPostTarget }) {
-  const { board, boardName, choices } = useBoardToPost(target);
+function Page({ target, tickUuid }: { target: VideoPostTarget; tickUuid: string | null }) {
+  const { board, boardName, choices } = useBoardToPost(target, tickUuid);
   const [isOpen, setOpen] = useState(false);
   return (
     <>
@@ -113,7 +113,7 @@ const settled = () =>
     // React Query hands over its answers in a timer.
     await new Promise((resolve) => setTimeout(resolve));
   });
-async function open(changes: Partial<VideoPostTarget> = {}) {
+async function open(changes: Partial<VideoPostTarget> = {}, tickUuid: string | null = null) {
   const target: VideoPostTarget = {
     climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
     layoutId: 1,
@@ -125,7 +125,7 @@ async function open(changes: Partial<VideoPostTarget> = {}) {
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Page target={target} />
+      <Page target={target} tickUuid={tickUuid} />
     </QueryClientProvider>,
   );
   await settled();
@@ -164,17 +164,13 @@ describe('the board that a new video names', () => {
       boards: [listed('active'), listed('session'), listed('back-then')],
       loggedOnUuid: phone.asked.some((asked) => (asked as unknown[])[3] === 'tick-1') ? 'back-then' : null,
     });
-    await open({ isFromLog: true, logUuids: ['tick-1'] });
+    await open({ isFromLog: true }, 'tick-1');
     expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], 'tick-1']]);
     expect([sent(), row()]).toEqual(['back-then', 'Board back-then · Blochaus']);
   });
 
-  it.each<[string, Partial<VideoPostTarget>]>([
-    ['several logs', { isFromLog: true, logUuids: ['tick-1', 'tick-2'] }],
-    ['a log that is still being saved', { isFromLog: true, logUuids: ['temp-1'] }],
-    ['no log', { logUuids: undefined }],
-  ])('is asked for without a log when it started at %s', async (_what, target) => {
-    await open(target);
+  it('is asked for without the log when it did not start at one', async () => {
+    await open({}, 'tick-1');
     expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], null]]);
   });
 

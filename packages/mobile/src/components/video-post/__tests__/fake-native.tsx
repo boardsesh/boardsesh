@@ -280,6 +280,7 @@ export const controls = {
         target,
         audience: 'public',
         picker: null,
+        existingUuid: null,
         on: { kind: 'waiting' },
         choices: {
           logs: [],
