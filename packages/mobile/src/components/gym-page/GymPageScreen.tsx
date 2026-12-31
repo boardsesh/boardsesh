@@ -59,6 +59,7 @@ import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-it
 import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
+import { useGymPageNoticeSection } from './GymPageNotice';
 import { useGymPagePicks } from './GymPagePicks';
 import { useGymReportAction } from './use-gym-report-action';
 import { useGymQrScanCount } from './use-gym-qr-scan';
@@ -206,13 +207,21 @@ function GymPageContent({
     [isAuthenticated, viewerId, authLoading],
   );
 
+  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const gymNotice = useGymPageNoticeSection(gym, { viewerId, identityResolved });
+
   const pendingClaimQuery = useGymPendingClaim(gym.slug ?? null, shouldLoadPendingClaim(gym, viewer));
   const pendingClaim = pendingClaimQuery.data ?? null;
   // "New here?" picks: the row opens the editor only where the editor itself opens.
   const canEditPicks = useGymPicksEditorOpen();
   const model = useMemo(
-    () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied, canEditPicks }),
-    [gym, viewer, pendingClaim, claimDenied, canEditPicks],
+    () =>
+      deriveGymPageViewModel(gym, viewer, pendingClaim, {
+        claimDenied,
+        canEditPicks,
+        canPostNotice: gymNotice.canPost,
+      }),
+    [gym, viewer, pendingClaim, claimDenied, canEditPicks, gymNotice.canPost],
   );
 
   const reportAction = useGymReportAction(gym);
@@ -246,7 +255,6 @@ function GymPageContent({
     returnTo: boardReturnTo,
   });
   const { refetch: refetchBoards } = boardsQuery;
-  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
   const picks = useGymPagePicks({
     gymUuid: gym.uuid,
     gymName: gym.name,
@@ -263,10 +271,11 @@ function GymPageContent({
         boards: boardItems,
         boardsState,
         canReport: reportAction !== null,
+        notice: gymNotice.notice,
         picks: picks.section,
         showComps: compsEnabled,
       }),
-    [model, boardItems, boardsState, reportAction, picks.section, compsEnabled],
+    [model, boardItems, boardsState, reportAction, gymNotice.notice, picks.section, compsEnabled],
   );
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---
@@ -407,12 +416,14 @@ function GymPageContent({
   const [refreshing, setRefreshing] = useState(false);
   const { refetch: refetchPendingClaim } = pendingClaimQuery;
   const { refetch: refetchPicks } = picks;
+  const { refetch: refetchNotice } = gymNotice;
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     onRefreshGym();
     refetchPicks();
+    refetchNotice();
     void Promise.allSettled([refetchBoards(), refetchPendingClaim()]).finally(() => setRefreshing(false));
-  }, [onRefreshGym, refetchBoards, refetchPendingClaim, refetchPicks]);
+  }, [onRefreshGym, refetchBoards, refetchPendingClaim, refetchPicks, refetchNotice]);
 
   const canOpenAddress = mapsUrl !== null;
   const renderItem = useGymPageRenderItem({
@@ -423,6 +434,7 @@ function GymPageContent({
     boardMenu: boardMenu.menu,
     onPressBoard: boardMenu.onPressBoard,
     picks: picks.props,
+    noticeActions: gymNotice.actions,
   });
 
   const contentStyle = useMemo(
@@ -447,6 +459,7 @@ function GymPageContent({
       {claimOpen ? (
         <ClaimGymSheet sheetRef={claimSheetRef} gym={gym} onClosed={onClaimClosed} onCheckBoards={scrollToBoards} />
       ) : null}
+      {gymNotice.sheets}
       {reportAction?.sheet ?? null}
       {boardMenu.sheets ?? null}
     </>

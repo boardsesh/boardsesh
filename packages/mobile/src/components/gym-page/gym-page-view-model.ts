@@ -6,6 +6,7 @@
 // Spec: the gym page in the gym governance design (docs/product/gym-board-governance.md).
 
 import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema';
+import type { GymNotice } from '../../lib/gym-notices/gym-notice-requests';
 import type { GymPicksSection } from './gym-picks-section';
 import { isShareableGym } from '../../lib/gym-shareable';
 import { present } from './gym-page-links';
@@ -84,8 +85,8 @@ export type GymStartRow = 'boards' | 'hours' | 'tv';
  */
 export type GymShareTool = 'share' | 'poster' | 'picks' | 'guide';
 
-/** "Run your gym": details and analytics in the app, board and TV management on the website. */
-export type GymRunTool = 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
+/** "Run your gym": the notice, details and analytics in the app, board and TV management on the website. */
+export type GymRunTool = 'notice' | 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
 
 /** Every row of the two staff groups; one handler takes them all. */
 export type GymStaffTool = GymShareTool | GymRunTool;
@@ -247,9 +248,15 @@ function shareToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymShar
   ];
 }
 
-/** "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. */
-function staffToolsFor(gym: GymPageGym): readonly GymRunTool[] {
-  return gym.canEdit ? ['editDetails', 'nearbyBoards', 'kiosks', 'insights'] : [];
+/**
+ * "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. The notice
+ * is for the gym's own staff alone, so the server says who may post one.
+ */
+function staffToolsFor(gym: GymPageGym, canPostNotice: boolean): readonly GymRunTool[] {
+  if (!gym.canEdit) {
+    return [];
+  }
+  return [...(canPostNotice ? (['notice'] as const) : []), 'editDetails', 'nearbyBoards', 'kiosks', 'insights'];
 }
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
@@ -274,6 +281,8 @@ export type GymPageViewOptions = {
   claimDenied?: boolean;
   /** The picks editor is open on this phone (`gym-picks-kill` off and `gym-picks` on). */
   canEditPicks?: boolean;
+  /** They may put up the gym's notice (`Gym.viewerCanPostGymNotice`). */
+  canPostNotice?: boolean;
 };
 
 export function deriveGymPageViewModel(
@@ -300,7 +309,7 @@ export function deriveGymPageViewModel(
     claimCard,
     startHere: startHereFor(gym, staffRole),
     shareTools: shareToolsFor(gym, options.canEditPicks === true),
-    staffTools: staffToolsFor(gym),
+    staffTools: staffToolsFor(gym, options.canPostNotice === true),
     info: infoFor(gym),
     canFollow: viewer.isAuthenticated,
   };
@@ -342,6 +351,7 @@ export function gymBoardsState(query: {
  */
 export type GymPageItem<Board> =
   | { kind: 'top'; key: 'top' }
+  | { kind: 'notice'; key: 'notice'; notice: GymNotice }
   | ({ kind: 'gym-picks'; key: 'gym-picks' } & GymPicksSection)
   | { kind: 'start'; key: 'start'; rows: readonly GymStartRow[] }
   | { kind: 'comps'; key: 'comps' }
@@ -361,6 +371,8 @@ export type GymPageItemsInput<Board extends { key: string }> = {
   boardsState: GymBoardsState;
   /** Whether Report a problem is wired (the hook seam returns an action). */
   canReport: boolean;
+  /** What the gym's staff put up. */
+  notice?: GymNotice | null;
   /** "New here?" (`gymPicksSectionFor`); null leaves it out. */
   picks?: GymPicksSection | null;
   /** The mobile `gym-comps` flag: the Comps shelf, which hides itself when it has nothing to say. */
@@ -373,7 +385,7 @@ function claimCardLeads(card: GymClaimCard): boolean {
 }
 
 /**
- * The page's cells in order: the top block, New here?, Start here, Boards, staff tools,
+ * The page's cells in order: the top block, the gym's notice, New here?, Start here, Boards, staff tools,
  * info, the claim card, and Report a problem last, in its own group. A claim
  * denial moves the card up under the top block: the climber came for it.
  *
@@ -385,6 +397,7 @@ export function buildGymPageItems<Board extends { key: string }>({
   boards,
   boardsState,
   canReport,
+  notice = null,
   picks = null,
   showComps = false,
 }: GymPageItemsInput<Board>): GymPageItem<Board>[] {
@@ -393,6 +406,9 @@ export function buildGymPageItems<Board extends { key: string }>({
     model.claimCard === 'hidden' ? null : { kind: 'claim', key: 'claim', card: model.claimCard };
   if (claimItem && claimCardLeads(model.claimCard)) {
     items.push(claimItem);
+  }
+  if (notice) {
+    items.push({ kind: 'notice', key: 'notice', notice });
   }
   if (picks) {
     items.push({ kind: 'gym-picks', key: 'gym-picks', ...picks });

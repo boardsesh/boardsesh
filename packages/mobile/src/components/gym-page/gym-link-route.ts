@@ -49,6 +49,7 @@ export const GYM_PAGE_SHADOWED_SEGMENTS: ReadonlySet<string> = new Set([
   'edit',
   'index',
   'mine',
+  'notice',
   'picks',
 ]);
 

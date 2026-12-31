@@ -759,6 +759,17 @@
       "kept": "已保留",
       "removeTitle": "移除这条评论？",
       "removeBody": "所有人都不会再看到它，也无法恢复。下面的回复会保留，我们不会通知任何人。"
+    },
+    "notices": {
+      "title": "被举报的岩馆公告",
+      "empty": "没有等待审核的公告",
+      "live": "当前显示中",
+      "over": "已不再显示",
+      "postedBy": "由 {{name}} 发布",
+      "opensGym": "打开岩馆",
+      "opensProfile": "打开个人资料",
+      "removeTitle": "移除这条公告？",
+      "removeBody": "{{gym}} 的岩友会立即看不到它。我们不会通知岩馆。"
     }
   },
   "comments": {

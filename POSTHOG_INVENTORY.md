@@ -956,7 +956,10 @@ app's consent-gated `track`. It carries no id: not the gym, the board, the list 
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Gym Pick Opened` | `surface` (`gym_page` / `climbs`), `bind` (`same` / `switched` / `bound`), `position` (0-based card place as drawn, capped at 49) | On each tap on a pick card. `bind` is what the tap did to the climber's board: already on it, switched from another board, or bound with none before. Sent on the tap; a bind that then fails shows the switch-failed toast |
+| `Gym Pick Opened` | `surface` (`gym_page` / `climbs` / `home`), `bind` (`same` / `switched` / `bound`), `position` (0-based card place as drawn, capped at 49) | On each tap on a pick card. `bind` is what the tap did to the climber's board: already on it, switched from another board, or bound with none before. Sent on the tap; a bind that then fails shows the switch-failed toast |
+
+On Home the same tap also sends `Home Section Tapped` with `section: 'gym'` and `target: 'pick'`, like every other part
+of At your gym: `gym` (See gym), `today`, `comp`, `noticeReport` and `noticeRemove`. Never which gym or what a notice says.
 
 Expected volume is small: a climber taps a pick a handful of times while new to a gym. Hiding the shelf and
 bringing it back send no event.

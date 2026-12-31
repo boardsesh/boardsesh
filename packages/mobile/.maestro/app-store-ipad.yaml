@@ -112,7 +112,7 @@ name: app-store screenshots (iPad)
           timeout: 90000
 - takeScreenshot: 02-climbs
 
-# Home — the "Everyone" feed, with the persistent wall rail showing the lit climb.
+# Home — the crew feed, with the persistent wall rail showing the lit climb.
 - retry:
     maxRetries: 2
     commands:
@@ -143,7 +143,7 @@ name: app-store screenshots (iPad)
     notVisible:
       id: 'home-crew-rings-loading'
     timeout: 90000
-# The crew rings can settle while Recent sessions renders an error or skeleton.
+# The crew rings can settle while the crew feed renders an error or skeleton.
 - extendedWaitUntil:
     visible:
       id: 'session-feed-card'

@@ -48,6 +48,23 @@ export const GYM_PICKS_QUERY_KEY = ['gymPicks'] as const;
 export const gymPicksQueryKey = (gymUuid: string) => [...GYM_PICKS_QUERY_KEY, gymUuid] as const;
 export const gymPicksViewerQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...gymPicksQueryKey(gymUuid), viewerId] as const;
+/** Home's picks, which regulars get too, so they are not the rows Climbs and the gym page have. */
+export const gymPicksForHomeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymPicksQueryKey(gymUuid), viewerId, 'home'] as const;
+export const isGymPicksForHome = ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey.at(-1) === 'home';
+
+/** A gym's notice (docs/product/gym-notices.md), per viewer: a report or a block hides it from one climber. */
+export const GYM_NOTICE_QUERY_KEY = ['gymNotice'] as const;
+export const gymNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_NOTICE_QUERY_KEY, gymUuid, viewerId] as const;
+/** The same notice with whether they can post one, which costs the server more. The gym page and the composer. */
+export const gymPageNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymNoticeQueryKey(gymUuid, viewerId), 'page'] as const;
+
+/** Who climbed at a gym in the last 24 hours, per viewer: the names depend on who asks. */
+export const GYM_TODAY_QUERY_KEY = ['gymToday'] as const;
+export const gymTodayQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_TODAY_QUERY_KEY, gymUuid, viewerId] as const;
 
 /**
  * Roots of the gym finder's reads: its rows and pins, and its name matches.
@@ -85,8 +102,6 @@ export const PROPOSALS_QUERY_KEY = ['proposals'] as const;
  */
 export const LIVE_SESSIONS_QUERY_KEY = ['liveSessions'] as const;
 export const FOLLOWED_LIVE_SESSIONS_QUERY_KEY = [...LIVE_SESSIONS_QUERY_KEY, 'followed'] as const;
-export const followedLiveSessionsQueryKey = (boardUuid: string | null) =>
-  [...FOLLOWED_LIVE_SESSIONS_QUERY_KEY, boardUuid] as const;
 export const boardLiveSessionsQueryKey = (boardId: number | null, boardUuid: string | null = null) =>
   [...LIVE_SESSIONS_QUERY_KEY, 'board', boardId, ...(boardUuid ? [boardUuid] : [])] as const;
 
@@ -167,13 +182,13 @@ export const recentBetaLinksQueryKey = (limit: number, boardType: string | null,
   [RECENT_BETA_LINKS_QUERY_KEY, limit, boardType, layoutId] as const;
 
 /**
- * Home's new-benchmarks shelf and its See all list, per account, board scope
- * (null is every board) and climbs a shelf. The viewer id is in the key, so one
- * account's shelf is never served to the next on a shared phone.
+ * Home's new-benchmarks shelf and its See all list, per account and climbs a
+ * shelf. The viewer id is in the key, so one account's shelf is never served to
+ * the next on a shared phone.
  */
 export const NEW_BENCHMARKS_FOR_ME_QUERY_KEY = 'newBenchmarksForMe';
-export const newBenchmarksForMeQueryKey = (viewerId: string, boardUuid: string | null, perBoard: number) =>
-  [NEW_BENCHMARKS_FOR_ME_QUERY_KEY, viewerId, boardUuid, perBoard] as const;
+export const newBenchmarksForMeQueryKey = (viewerId: string, perBoard: number) =>
+  [NEW_BENCHMARKS_FOR_ME_QUERY_KEY, viewerId, perBoard] as const;
 
 /** Whether the viewer is an admin (`useIsAdmin`). The queues of reports ask again when the server turns them away. */
 export const PROFILE_ADMIN_FLAG_QUERY_KEY = ['profileAdminFlag'] as const;

@@ -3,22 +3,19 @@ import { createElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
-import { account, focus, navigation, recorded, sectionOrder, lastChrome } from './home-screen-harness';
+import { account, focus, navigation, recorded, sectionOrder } from './home-screen-harness';
 import { HomeScreen } from '../home-screen';
 import { HOME_SECTIONS, focusedHomeLayout, homeSectionsStore } from '../../../lib/home-sections';
 
 describe('Home sections', () => {
-  it('draws the crew rings, Jump back in, New beta for your projects, This week, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
+  it('draws the crew rings, Jump back in, New beta for your projects, This week, the week on your board, At your gym, Back to your projects, Climb later, New benchmarks, At your level, then the feed by default', () => {
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual(
-      'rings jumpBackIn projectBeta week boardWeek projects climbLater newBenchmarks playlists',
+      'rings jumpBackIn projectBeta week boardWeek gym projects climbLater newBenchmarks playlists',
     );
     expect(screen.getByText('mobile.home.feedTitle')).toBeTruthy();
     expect(screen.getByTestId('home-customize')).toBeTruthy();
     expect(recorded.crewFeedEnabled.at(-1)).toBe(true);
-    expect(lastChrome()?.showScopeMenu).toBe(true);
-    expect(lastChrome()?.scopeActions.length).toBeGreaterThan(0);
-    expect(lastChrome()?.scopeTitle).toBe('mobile.home.scope.myCrew');
   });
 
   it('Focused mounts Jump back in, new beta for your projects, your week and the feed, and no crew rings', () => {
@@ -39,8 +36,9 @@ describe('Home sections', () => {
     homeSectionsStore.setVisible('feed', false);
     render(createElement(HomeScreen));
     expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
-    expect(recorded.sessionFeedEnabled.every((enabled) => !enabled)).toBe(true);
     expect(screen.queryByText('mobile.home.feedTitle')).toBeNull();
+    // The bar and its buttons stay.
+    expect(recorded.chromeRenders).toBeGreaterThan(0);
   });
 
   it('draws the sections in the order the climber chose', () => {
@@ -49,14 +47,16 @@ describe('Home sections', () => {
       visible: { ...HOME_SECTIONS.defaults.visible, projects: false },
     });
     render(createElement(HomeScreen));
-    expect(sectionOrder()).toEqual('jumpBackIn projectBeta playlists rings week boardWeek climbLater newBenchmarks');
+    expect(sectionOrder()).toEqual(
+      'jumpBackIn projectBeta playlists rings week boardWeek gym climbLater newBenchmarks',
+    );
   });
 
   it('keeps Jump back in where it is when the climber switches Session on', () => {
     homeSectionsStore.setVisible('session', true);
     render(createElement(HomeScreen));
     expect(sectionOrder()).toEqual(
-      'rings jumpBackIn projectBeta week boardWeek projects climbLater newBenchmarks playlists session',
+      'rings jumpBackIn projectBeta week boardWeek gym projects climbLater newBenchmarks playlists session',
     );
   });
 
@@ -90,7 +90,7 @@ describe('Home sections', () => {
       homeSectionsStore.setVisible('beta', true);
     });
     expect(sectionOrder()).toEqual(
-      'rings jumpBackIn projectBeta beta week boardWeek projects climbLater newBenchmarks playlists',
+      'rings jumpBackIn projectBeta beta week boardWeek gym projects climbLater newBenchmarks playlists',
     );
   });
 

@@ -96,7 +96,7 @@ Home has a section for the climber's gym, and there the picks are for regulars t
 
 Everything else is the same as for `CLIMBS`: the board and list rules, the fit for staff only, the order, the rate limit, and the flag (below), which stops changes and never hides picks. `CLIMBS` covers the gym page, Climbs and www, which all keep the newcomer rule. The two answers can differ for one climber, so a client caches them under different keys.
 
-The Home section itself is not built yet ([#9611](https://github.com/boardsesh/boardsesh/issues/9611)).
+In the app it is a shelf in [At your gym](../mobile/screens/02-home.md#at-your-gym), without a ✕. Hiding "New here?" on Climbs or the gym page doesn't hide it: that ✕ says "I'm not new here", and Home is where regulars get the lists. The climber hides the whole section in Customize Home.
 
 ## When a board leaves a gym
 
@@ -122,7 +122,7 @@ The gym page shows "New here?" under the gym's name, above Start here (slice 2b)
 - **Climbers** see the section only when the read returns picks for them. The caption reads "Chosen by the {gym} team." A ✕ in the header hides the shelf for that gym on every surface (MMKV `boardsesh-gym-picks-dismissed-v1`, key `gymPicksDismissed:{gymUuid}`, through `useGymPicksDismissed`) and says "Hidden. Bring it back from the ⋯ menu." The gym page's ⋯ menu then offers "Show New here? lists" while the gym has picks for them.
 - **Staff** (anyone who can edit the gym) see every pick under "Only climbers new to this gym see this." With the `gym-picks` flag on they get Edit in the header (while there are picks) and a "Pick a list" + card at the end of the shelf; with no picks the shelf is the + card alone. Edit opens the picks editor (`/gyms/picks?gymUuid=…`, or `/boards/gyms/picks` inside the board picker), the + card the same with `&add=1` (`gymPicksHref` in `gym-page-route.ts`). Staff have no ✕ here; one who hid the shelf on Climbs gets the same "Show New here? lists" row, which brings it back there (`canRestoreGymPicks`). With the flag off, staff see their picks with no + card and no Edit, and nothing when there are none.
 - **A tap** (`useOpenGymPick`, shared by every surface): already on the pick's board, the list opens. On another board, the app binds the pick's board the way a tap on a gym board row does (`useActivateBoard`: write, follow, offer the download), says "Switched to {board}", then opens the list. With no board yet, it binds without the toast. The list opens in Discover; from inside the board picker the picker closes onto it.
-- **Analytics:** one event, `Gym Pick Opened { surface: 'gym_page' | 'climbs', bind: 'same' | 'switched' | 'bound', position }`, sent on the tap. No ids. See `POSTHOG_INVENTORY.md`.
+- **Analytics:** one event, `Gym Pick Opened { surface: 'gym_page' | 'climbs' | 'home', bind: 'same' | 'switched' | 'bound', position }`, sent on the tap. No ids. See `POSTHOG_INVENTORY.md`.
 - **Editor gate:** the editor route (`app/gyms/picks.tsx`, and its board-picker copy) opens only while the kill switch is off and `gym-picks` is on. Otherwise a deep link lands on "Gym picks aren't open to your gym yet." with Back (`GymPicksEditorClosed`).
 
 ### On Climbs

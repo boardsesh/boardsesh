@@ -12,7 +12,7 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const state = vi.hoisted(() => ({
   shelves: undefined as unknown[] | undefined,
   viewerId: 'user-1' as string | undefined,
-  hookArgs: [] as Array<{ boardUuid: string | null; enabled: boolean; perBoard: number }>,
+  hookArgs: [] as Array<{ enabled: boolean; perBoard: number }>,
   stored: new Map<string, string>(),
 }));
 
@@ -39,8 +39,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../use-new-benchmark-shelves', () => ({
-  useNewBenchmarkShelves: (boardUuid: string | null, enabled: boolean, perBoard: number) => {
-    state.hookArgs.push({ boardUuid, enabled, perBoard });
+  useNewBenchmarkShelves: (enabled: boolean, perBoard: number) => {
+    state.hookArgs.push({ enabled, perBoard });
     return { shelves: state.shelves, viewerId: state.viewerId };
   },
 }));
@@ -190,8 +190,8 @@ function shelf(
   };
 }
 
-function renderSection(boardUuid: string | null = null) {
-  return render(createElement(HomeNewBenchmarksSection, { boardUuid, enabled: true }));
+function renderSection() {
+  return render(createElement(HomeNewBenchmarksSection));
 }
 
 beforeEach(() => {
@@ -222,9 +222,9 @@ describe('HomeNewBenchmarksSection', () => {
     expect(renderSection().container.innerHTML).toBe('');
   });
 
-  it('passes Home scope through: a selected board in gym mode, every board in crew mode', () => {
-    renderSection('gym-board');
-    expect(state.hookArgs.at(-1)).toEqual({ boardUuid: 'gym-board', enabled: true, perBoard: 3 });
+  it('asks for three climbs a shelf', () => {
+    renderSection();
+    expect(state.hookArgs.at(-1)).toEqual({ enabled: true, perBoard: 3 });
   });
 
   it("shows three Kilter rows under Kilter's word, with date, grade, angle and setter", () => {
@@ -289,14 +289,11 @@ describe('HomeNewBenchmarksSection', () => {
     });
   });
 
-  it('See all opens the full list for the same scope; the list, not the tap, marks it seen', () => {
+  it('See all opens the full list; the list, not the tap, marks it seen', () => {
     state.shelves = [shelf('k')];
-    renderSection('gym-board');
+    renderSection();
     fireEvent.click(screen.getByTestId('home-new-benchmarks-all'));
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/home/new-benchmarks',
-      params: { boardUuid: 'gym-board' },
-    });
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/home/new-benchmarks');
     expect(analytics.track).toHaveBeenCalledWith(SHARED_EVENTS.HomeSectionTapped, {
       section: 'newBenchmarks',
       target: 'all',
@@ -306,9 +303,9 @@ describe('HomeNewBenchmarksSection', () => {
 
     cleanup();
     router.push.mockClear();
-    renderSection(null);
+    renderSection();
     fireEvent.click(screen.getByTestId('home-new-benchmarks-all'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/home/new-benchmarks' });
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/home/new-benchmarks');
   });
 
   it('offers See all for two shelves even when each fits in the rows', () => {

@@ -25,16 +25,6 @@
       "searchAction": "Trova climber",
       "emptyTitle": "Ancora nessuna session",
       "emptyBody": "Segui i climber per riempire questo spazio con session e ripetizioni del giorno.",
-      "sessionsTitle": "Session recenti",
-      "boardEmptyTitle": "Tutto tranquillo su {{board}} per ora",
-      "boardEmptyBody": "Registra tu la prima session, o guarda cosa stanno scalando gli altri.",
-      "boardEmptyCta": "Sfoglia tutti",
-      "scope": {
-        "myCrew": "La mia crew",
-        "everyone": "Tutti",
-        "findGym": "Trova una palestra vicino a te",
-        "hint": "Scegli di chi vedere i blocchi"
-      },
       "sections": {
         "week": {
           "title": "Questa settimana",
@@ -138,10 +128,6 @@
           "title": "Al tuo livello",
           "all": "Tutte le playlist"
         },
-        "empty": {
-          "title": "La tua Home è vuota",
-          "body": "Riattiva le sezioni per vedere il tuo pannello, la tua session o la tua crew."
-        },
         "beta": {
           "title": "Beta fresche",
           "titleNamed": "Beta fresche sul tuo {{board}}",
@@ -156,6 +142,22 @@
           "unknownClimb": "Blocco sconosciuto",
           "openClimb": "Apri {{climb}}",
           "watchAll": "Guarda tutti"
+        },
+        "gym": {
+          "title": "Da {{gym}}",
+          "picks": "Scelte dalla palestra",
+          "seeComp": "Vedi la gara",
+          "seeCompNamed": "Vedi la gara: {{comp}}",
+          "today": {
+            "title": "Chi ha scalato qui oggi",
+            "climbers_one": "{{count}} persona",
+            "climbers_other": "{{count}} persone",
+            "two": "{{first}} e {{second}}",
+            "oneAndOthers_one": "{{first}} e {{count}} altra persona",
+            "oneAndOthers_other": "{{first}} e altre {{count}} persone",
+            "twoAndOthers_one": "{{first}}, {{second}} e {{count}} altra persona",
+            "twoAndOthers_other": "{{first}}, {{second}} e altre {{count}} persone"
+          }
         }
       },
       "rings": {

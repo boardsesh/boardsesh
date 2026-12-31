@@ -25,16 +25,6 @@
       "searchAction": "Find climbers",
       "emptyTitle": "No sessions yet",
       "emptyBody": "Follow climbers to fill this with sessions and daily sends.",
-      "sessionsTitle": "Recent sessions",
-      "boardEmptyTitle": "Quiet on {{board}} right now",
-      "boardEmptyBody": "Be the first to log a session, or see what everyone else is climbing.",
-      "boardEmptyCta": "Browse everyone",
-      "scope": {
-        "myCrew": "My crew",
-        "everyone": "Everyone",
-        "findGym": "Find a gym near you",
-        "hint": "Switches whose climbs you see"
-      },
       "sections": {
         "week": {
           "title": "This week",
@@ -138,10 +128,6 @@
           "title": "At your level",
           "all": "All playlists"
         },
-        "empty": {
-          "title": "Your Home is empty",
-          "body": "Turn sections back on to see your board, your session or your crew."
-        },
         "beta": {
           "title": "Fresh beta",
           "titleNamed": "Fresh beta on your {{board}}",
@@ -156,6 +142,22 @@
           "unknownClimb": "Unknown climb",
           "openClimb": "Open {{climb}}",
           "watchAll": "Watch all"
+        },
+        "gym": {
+          "title": "At {{gym}}",
+          "picks": "Gym picks",
+          "seeComp": "See the comp",
+          "seeCompNamed": "See the comp: {{comp}}",
+          "today": {
+            "title": "Climbed here today",
+            "climbers_one": "{{count}} climber",
+            "climbers_other": "{{count}} climbers",
+            "two": "{{first}} and {{second}}",
+            "oneAndOthers_one": "{{first}} and {{count}} other",
+            "oneAndOthers_other": "{{first}} and {{count}} others",
+            "twoAndOthers_one": "{{first}}, {{second}} and {{count}} other",
+            "twoAndOthers_other": "{{first}}, {{second}} and {{count}} others"
+          }
         }
       },
       "rings": {

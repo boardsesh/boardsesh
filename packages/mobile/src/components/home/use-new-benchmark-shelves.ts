@@ -15,9 +15,8 @@ import { useAuth } from '../../providers/auth-provider';
 const STALE_MS = 60 * 60 * 1000;
 
 /**
- * The new-benchmarks shelves (`newBenchmarksForMe`). `boardUuid` is Home's
- * selected board in gym mode; null asks for every board in crew mode. Home asks
- * for 3 climbs a shelf, its See all list for 50.
+ * The new-benchmarks shelves (`newBenchmarksForMe`), for every board the climber
+ * owns or follows. Home asks for 3 climbs a shelf, its See all list for 50.
  *
  * `shelves` is `undefined` until there is an answer: while signed out, before the viewer id
  * is read, while loading, and with no signal before the first answer. The
@@ -28,7 +27,6 @@ const STALE_MS = 60 * 60 * 1000;
  * lost signal.
  */
 export function useNewBenchmarkShelves(
-  boardUuid: string | null,
   enabled: boolean,
   perBoard: number,
 ): {
@@ -41,7 +39,7 @@ export function useNewBenchmarkShelves(
   const { isAuthenticated } = useAuth();
   const { userId: viewerId } = useStoredUserId(enabled && isAuthenticated);
   const { data, status, fetchStatus, refetch } = useQuery({
-    queryKey: newBenchmarksForMeQueryKey(viewerId ?? '', boardUuid, perBoard),
+    queryKey: newBenchmarksForMeQueryKey(viewerId ?? '', perBoard),
     enabled: enabled && isAuthenticated && !!viewerId,
     staleTime: STALE_MS,
     retry: false,
@@ -49,7 +47,11 @@ export function useNewBenchmarkShelves(
       const response = await getHttpClient().request<
         GetNewBenchmarksForMeQueryResponse,
         GetNewBenchmarksForMeQueryVariables
-      >(GET_NEW_BENCHMARKS_FOR_ME, { boardUuid, perBoard });
+      >(GET_NEW_BENCHMARKS_FOR_ME, {
+        // Always null: recorded screenshot fixtures are keyed on these variables.
+        boardUuid: null,
+        perBoard,
+      });
       return response.newBenchmarksForMe;
     },
   });

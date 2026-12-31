@@ -1047,6 +1047,52 @@
       "openSettings": "Apri Impostazioni",
       "unavailableTitle": "Aggiorna Boardsesh per scansionare",
       "unavailableBody": "Questa versione non può scansionare. Inquadra il codice con la fotocamera del telefono."
+    },
+    "gymNotice": {
+      "fromGym": "Dalla palestra · {{posted}}",
+      "options": "Opzioni per questo avviso",
+      "report": {
+        "title": "Segnala l’avviso",
+        "whoSees": "Il team di Boardsesh controlla la segnalazione. La palestra non saprà che è tua.",
+        "sent": "Grazie. Non vedrai più questo avviso.",
+        "wasGone": "Questo avviso non c’è già più."
+      },
+      "remove": {
+        "action": "Rimuovi l’avviso",
+        "title": "Rimuovere questo avviso?",
+        "body": "Da {{gym}} non lo vedrà più nessuno, da subito.",
+        "confirm": "Rimuovi",
+        "failed": "Impossibile rimuovere l’avviso. Riprova."
+      },
+      "post": {
+        "title": "Pubblica un avviso",
+        "submit": "Pubblica",
+        "label": "Il tuo avviso",
+        "placeholder": "Blocchi nuovi sul pannello da venerdì, da V2 a V8.",
+        "upNow": "Online adesso",
+        "posted": "Il tuo avviso è online.",
+        "rules": {
+          "where": "Si vede nella Home e sulla pagina della tua palestra.",
+          "one": "Una palestra ha un solo avviso. Quello nuovo prende il posto di quello online.",
+          "days": "Dopo 14 giorni sparisce da solo.",
+          "limit": "La tua palestra può pubblicarne 3 al giorno.",
+          "links": "Niente link né indirizzi email."
+        },
+        "closed": {
+          "title": "Qui non puoi pubblicare un avviso",
+          "body": "Può farlo solo lo staff della palestra, se la gestisce su Boardsesh."
+        },
+        "trouble": {
+          "link": "Togli il link o l’indirizzo email, poi pubblica di nuovo.",
+          "limit": "La tua palestra ha pubblicato 3 avvisi nelle ultime 24 ore. Riprova domani.",
+          "noStaff": "Solo una palestra gestita dal proprio staff su Boardsesh può pubblicare un avviso.",
+          "notStaff": "Solo lo staff della palestra può pubblicare il suo avviso.",
+          "off": "Gli avvisi sono disattivati al momento. Riprova più tardi.",
+          "refused": "L’avviso non è stato pubblicato. Torna alla pagina della tua palestra e riprova.",
+          "failed": "Non sappiamo se è online. Guarda la pagina della tua palestra, poi riprova.",
+          "offline": "Sei offline. Pubblicalo quando hai segnale."
+        }
+      }
     }
   },
   "boardEntity": {

@@ -17,8 +17,8 @@ export const GYM_PICK_EVENTS = {
 
 export type GymPickEventName = (typeof GYM_PICK_EVENTS)[keyof typeof GYM_PICK_EVENTS];
 
-/** Where the shelf was: the gym page, or the Climbs tab (slice 4). */
-export const GYM_PICK_SURFACES = ['gym_page', 'climbs'] as const;
+/** Where the shelf was: the gym page, the Climbs tab (slice 4), or the gym's section on Home (#9611). */
+export const GYM_PICK_SURFACES = ['gym_page', 'climbs', 'home'] as const;
 export type GymPickSurface = (typeof GYM_PICK_SURFACES)[number];
 
 export const GYM_PICK_BINDS = ['same', 'switched', 'bound'] as const;

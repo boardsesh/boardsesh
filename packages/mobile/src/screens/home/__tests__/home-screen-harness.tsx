@@ -8,13 +8,11 @@ import type { SettingsChange } from '../../../settings/hooks';
 // Home's sections, mounted by the real layout: a card that never mounts never ran its hooks or asked for anything.
 const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
-  sessionFeedEnabled: [] as boolean[],
   gateProps: [] as unknown[],
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
-  newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
-  chrome: [] as Array<{ showScopeMenu: boolean; scopeTitle: string; scopeActions: unknown[] }>,
+  newBenchmarksMounts: 0,
+  chromeRenders: 0,
   customizeSheet: [] as boolean[],
-  selectScopeIndex: null as ((index: number) => void) | null,
   crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
   renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
@@ -24,7 +22,6 @@ const account = vi.hoisted(() => ({ isAuthenticated: true }));
 const homeBoardState = vi.hoisted(() => ({
   board: null as object | null,
   isResolving: false,
-  boards: [] as unknown[],
 }));
 const refresh = vi.hoisted(() => ({
   onRefresh: null as (() => void) | null,
@@ -136,21 +133,10 @@ vi.mock('../../../components/home/FreshBetaGate', () => ({
 vi.mock('../../../components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
 vi.mock('../../../components/you/use-feed-thread', () => ({ useFeedThread: () => ({ openThread: vi.fn() }) }));
-vi.mock('../../../components/feed/FeedScopeTitle', () => ({ FeedScopeTitle: () => null }));
 vi.mock('../../../components/feed/HomeTopChrome', () => ({
   TOP_ISLAND_BAND: 56,
-  HomeTopChrome: (props: {
-    showScopeMenu: boolean;
-    scopeTitle: string;
-    scopeActions: unknown[];
-    onSelectScopeIndex: (index: number) => void;
-  }) => {
-    recorded.selectScopeIndex = props.onSelectScopeIndex;
-    recorded.chrome.push({
-      showScopeMenu: props.showScopeMenu,
-      scopeTitle: props.scopeTitle,
-      scopeActions: props.scopeActions,
-    });
+  HomeTopChrome: () => {
+    recorded.chromeRenders += 1;
     return null;
   },
 }));
@@ -163,6 +149,12 @@ vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
 }));
 vi.mock('../../../components/home/HomeWeekSection', () => ({
   HomeWeekSection: () => createElement('div', { 'data-testid': 'section-week' }),
+}));
+vi.mock('../../../components/home/gym/HomeGymSection', () => ({
+  HomeGymSection: () => createElement('div', { 'data-testid': 'section-gym' }),
+}));
+vi.mock('../../../components/home/gym/refresh-home-gym', () => ({
+  refreshHomeGym: () => refresh.invalidateQueries({ queryKey: ['homeGym'] }),
 }));
 vi.mock('../../../components/home/HomeSessionSection', () => ({
   HomeSessionSection: () => createElement('div', { 'data-testid': 'section-session' }),
@@ -183,8 +175,8 @@ vi.mock('../../../components/home/HomeClimbLaterSection', () => ({
   HomeClimbLaterSection: () => createElement('div', { 'data-testid': 'section-climbLater' }),
 }));
 vi.mock('../../../components/home/HomeNewBenchmarksSection', () => ({
-  HomeNewBenchmarksSection: (props: { boardUuid: string | null; enabled: boolean }) => {
-    recorded.newBenchmarksProps.push(props);
+  HomeNewBenchmarksSection: () => {
+    recorded.newBenchmarksMounts += 1;
     return createElement('div', { 'data-testid': 'section-newBenchmarks' });
   },
 }));
@@ -220,10 +212,6 @@ vi.mock('../../../lib/graphql/hooks/use-crew-feed', () => ({
   },
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useSessionGroupedFeed: (_input: unknown, enabled: boolean) => {
-    recorded.sessionFeedEnabled.push(enabled);
-    return feedQuery();
-  },
   useBulkVoteSummaries: () => ({ data: undefined, refetch: vi.fn() }),
 }));
 vi.mock('../../../lib/graphql/query-keys', () => ({
@@ -277,16 +265,13 @@ function showWithoutRequests(shown: Partial<typeof HOME_SECTIONS.defaults.visibl
     newBenchmarks: false,
     boardWeek: false,
     rings: false,
+    gym: false,
     feed: false,
   };
   homeSectionsStore.apply({
     ...HOME_SECTIONS.defaults,
     visible: { ...HOME_SECTIONS.defaults.visible, ...quiet, ...shown },
   });
-}
-
-function lastChrome() {
-  return recorded.chrome.at(-1);
 }
 
 beforeEach(() => {
@@ -297,13 +282,11 @@ beforeEach(() => {
   homeBoardState.board = null;
   homeBoardState.isResolving = false;
   recorded.crewFeedEnabled = [];
-  recorded.sessionFeedEnabled = [];
   recorded.gateProps = [];
   recorded.betaProps = [];
-  recorded.newBenchmarksProps = [];
-  recorded.chrome = [];
+  recorded.newBenchmarksMounts = 0;
+  recorded.chromeRenders = 0;
   recorded.customizeSheet = [];
-  recorded.selectScopeIndex = null;
   recorded.crewFeedItems = [];
   recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
@@ -319,4 +302,4 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-export { account, focus, homeBoardState, lastChrome, navigation, recorded, refresh, sectionOrder, showWithoutRequests };
+export { account, focus, homeBoardState, navigation, recorded, refresh, sectionOrder, showWithoutRequests };

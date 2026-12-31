@@ -45,9 +45,9 @@ export type HomeTopSectionId = Exclude<HomeSectionId, 'feed'>;
 
 /**
  * Sections that have their place and draw nothing yet. Customize Home leaves
- * their rows out. The PR that builds one takes it out of here.
+ * their rows out. The PR that builds one takes it out of here. None today.
  */
-export const HOME_SECTIONS_NOT_BUILT: ReadonlySet<HomeSectionId> = new Set(['gym']);
+export const HOME_SECTIONS_NOT_BUILT: ReadonlySet<HomeSectionId> = new Set<HomeSectionId>();
 
 export function isHomeSectionBuilt(sectionId: HomeSectionId): boolean {
   return !HOME_SECTIONS_NOT_BUILT.has(sectionId);

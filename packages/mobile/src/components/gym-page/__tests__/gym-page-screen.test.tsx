@@ -111,6 +111,27 @@ describe('GymPageScreen', () => {
     expect(routerMock.push).toHaveBeenCalledWith('/auth/login');
   });
 
+  it("shows the gym's notice under the top block, and staff the way to post one", () => {
+    state.notice = { up: { body: 'New set on Friday.' }, canPost: true };
+    state.gymQuery = {
+      ...state.gymQuery,
+      data: makeGym({ myRole: 'editor', canEdit: true, listingState: 'RUN_BY_GYM' }),
+    };
+    render(<GymPageScreen />);
+    expect(kinds().slice(0, 2)).toEqual(['block-top', 'block-notice']);
+    fireEvent.click(screen.getByText('tool-notice'));
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/notice', params: { gymUuid: 'gym-uuid-1' } });
+  });
+
+  it('reads the notice once it knows who is looking', () => {
+    state.profileId = undefined;
+    const { rerender } = render(<GymPageScreen />);
+    expect(state.noticeRead).toHaveBeenLastCalledWith({ viewerId: undefined, identityResolved: false });
+    state.profileId = 'climber-1';
+    rerender(<GymPageScreen />);
+    expect(state.noticeRead).toHaveBeenLastCalledWith({ viewerId: 'climber-1', identityResolved: true });
+  });
+
   it("gives staff Start here and their tools, and sends the website's jobs to the website", async () => {
     state.gymQuery = {
       ...state.gymQuery,

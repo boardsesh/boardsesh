@@ -1047,6 +1047,52 @@
       "openSettings": "Abrir Ajustes",
       "unavailableTitle": "Actualiza Boardsesh para escanear códigos",
       "unavailableBody": "Esta versión no puede escanear. Apunta la cámara del móvil al código."
+    },
+    "gymNotice": {
+      "fromGym": "Del rocódromo · {{posted}}",
+      "options": "Opciones de este aviso",
+      "report": {
+        "title": "Denunciar aviso",
+        "whoSees": "El equipo de Boardsesh revisa tu denuncia. El rocódromo no sabrá que has sido tú.",
+        "sent": "Gracias. No volverás a ver este aviso.",
+        "wasGone": "Este aviso ya no está."
+      },
+      "remove": {
+        "action": "Quitar aviso",
+        "title": "¿Quitar este aviso?",
+        "body": "Dejará de verse en {{gym}} al momento.",
+        "confirm": "Quitar",
+        "failed": "No se pudo quitar el aviso. Inténtalo de nuevo."
+      },
+      "post": {
+        "title": "Publicar un aviso",
+        "submit": "Publicar",
+        "label": "Tu aviso",
+        "placeholder": "Bloques nuevos en el plafón este viernes, de V2 a V8.",
+        "upNow": "Publicado ahora",
+        "posted": "Tu aviso está publicado.",
+        "rules": {
+          "where": "Se ve en Inicio y en la página de tu rocódromo.",
+          "one": "Un rocódromo tiene un solo aviso. Al publicar, sustituyes el que hay ahora.",
+          "days": "Desaparece solo a los 14 días.",
+          "limit": "Tu rocódromo puede publicar 3 al día.",
+          "links": "Sin enlaces ni direcciones de correo."
+        },
+        "closed": {
+          "title": "No puedes publicar avisos aquí",
+          "body": "Solo puede el personal del rocódromo, si lo gestiona en Boardsesh."
+        },
+        "trouble": {
+          "link": "Quita el enlace o la dirección de correo y publícalo de nuevo.",
+          "limit": "Tu rocódromo ha publicado 3 avisos en el último día. Inténtalo mañana.",
+          "noStaff": "Solo puede publicar avisos un rocódromo que gestiona su propio personal en Boardsesh.",
+          "notStaff": "Solo el personal del rocódromo puede publicar su aviso.",
+          "off": "Los avisos están desactivados ahora mismo. Inténtalo más tarde.",
+          "refused": "No se ha publicado. Vuelve a la página de tu rocódromo e inténtalo de nuevo.",
+          "failed": "No sabemos si se ha publicado. Mira la página de tu rocódromo e inténtalo de nuevo.",
+          "offline": "No tienes conexión. Publícalo cuando tengas cobertura."
+        }
+      }
     }
   },
   "boardEntity": {

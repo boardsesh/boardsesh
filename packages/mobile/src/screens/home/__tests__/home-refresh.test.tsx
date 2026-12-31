@@ -19,6 +19,7 @@ describe('Home pull to refresh', () => {
       { queryKey: ['climbVideoCounts'] },
       { queryKey: ['newBenchmarksForMe'] },
       { queryKey: ['weekOnBoard'] },
+      { queryKey: ['homeGym'] },
     ]);
     unmount();
 

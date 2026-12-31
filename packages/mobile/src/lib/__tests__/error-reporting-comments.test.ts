@@ -1,6 +1,7 @@
 import { ClientError } from 'graphql-request';
 import { ADD_COMMENT, UPDATE_COMMENT } from '@boardsesh/graphql/operations';
 import { REPORT_COMMENT } from '@boardsesh/graphql/operations/comment-reports';
+import { POST_GYM_NOTICE } from '@boardsesh/graphql/operations/gym-notices';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportHandledError } from '../error-reporting';
 import { captureToSentry } from '../sentry';
@@ -35,6 +36,7 @@ describe('a comment that was not sent', () => {
     ['a comment', written()],
     ['a changed comment', failed(UPDATE_COMMENT, { input: { body: WORDS } })],
     ['the note of a report', failed(REPORT_COMMENT, { commentUuid: 'c', reason: 'OTHER', note: WORDS })],
+    ["a gym's notice", failed(POST_GYM_NOTICE, { gymUuid: 'g', body: WORDS })],
     ['words the server refused', written(refusal('COMMENT_WORDS_REFUSED'))],
     ['comments that are off', written(refusal('CLIMB_VIDEO_COMMENTS_OFF'))],
     ['somebody who was stopped', written(refusal('CLIMB_VIDEO_POSTING_STOPPED'))],

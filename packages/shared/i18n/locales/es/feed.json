@@ -25,16 +25,6 @@
       "searchAction": "Buscar escaladores",
       "emptyTitle": "Aún no hay actividad",
       "emptyBody": "Sigue a escaladores y equipadores para llenar esto.",
-      "sessionsTitle": "Sesiones recientes",
-      "boardEmptyTitle": "Tranquilo en {{board}} ahora mismo",
-      "boardEmptyBody": "Sé el primero en registrar una sesión, o mira qué está escalando el resto.",
-      "boardEmptyCta": "Ver a todos",
-      "scope": {
-        "myCrew": "Mi crew",
-        "everyone": "Todos",
-        "findGym": "Busca un rocódromo cerca",
-        "hint": "Cambia de quién ves las vías"
-      },
       "sections": {
         "week": {
           "title": "Esta semana",
@@ -138,10 +128,6 @@
           "title": "A tu nivel",
           "all": "Todas las playlists"
         },
-        "empty": {
-          "title": "Tu Inicio está vacío",
-          "body": "Vuelve a activar secciones para ver tu plafón, tu sesión o tu crew."
-        },
         "beta": {
           "title": "Beta reciente",
           "titleNamed": "Beta reciente en tu {{board}}",
@@ -156,6 +142,22 @@
           "unknownClimb": "Bloque desconocido",
           "openClimb": "Abrir {{climb}}",
           "watchAll": "Ver todos"
+        },
+        "gym": {
+          "title": "En {{gym}}",
+          "picks": "Elegidas por el rocódromo",
+          "seeComp": "Ver la competi",
+          "seeCompNamed": "Ver la competi: {{comp}}",
+          "today": {
+            "title": "Han escalado hoy aquí",
+            "climbers_one": "{{count}} persona",
+            "climbers_other": "{{count}} personas",
+            "two": "{{first}} y {{second}}",
+            "oneAndOthers_one": "{{first}} y {{count}} persona más",
+            "oneAndOthers_other": "{{first}} y {{count}} personas más",
+            "twoAndOthers_one": "{{first}}, {{second}} y {{count}} persona más",
+            "twoAndOthers_other": "{{first}}, {{second}} y {{count}} personas más"
+          }
         }
       },
       "rings": {

@@ -25,16 +25,6 @@
       "searchAction": "寻找攀岩者",
       "emptyTitle": "还没有攀爬活动",
       "emptyBody": "关注攀岩者，在这里查看他们的攀爬活动和每日完攀。",
-      "sessionsTitle": "最近的攀爬活动",
-      "boardEmptyTitle": "{{board}} 现在很安静",
-      "boardEmptyBody": "来记录第一场攀爬活动，或看看大家在爬什么。",
-      "boardEmptyCta": "浏览所有人的动态",
-      "scope": {
-        "myCrew": "我的岩友",
-        "everyone": "所有人",
-        "findGym": "寻找附近的岩馆",
-        "hint": "切换显示哪些人的攀爬动态"
-      },
       "sections": {
         "week": {
           "title": "本周",
@@ -138,10 +128,6 @@
           "title": "适合你的难度",
           "all": "所有线路合集"
         },
-        "empty": {
-          "title": "你的首页是空的",
-          "body": "重新开启各个栏目，查看训练板、攀爬活动或岩友的动态。"
-        },
         "beta": {
           "title": "最新 Beta",
           "titleNamed": "你的 {{board}} 最新 Beta",
@@ -156,6 +142,22 @@
           "unknownClimb": "未知线路",
           "openClimb": "打开 {{climb}}",
           "watchAll": "观看全部"
+        },
+        "gym": {
+          "title": "在 {{gym}}",
+          "picks": "岩馆精选",
+          "seeComp": "查看比赛",
+          "seeCompNamed": "查看比赛：{{comp}}",
+          "today": {
+            "title": "今天在这里攀爬过",
+            "climbers_one": "{{count}} 位岩友",
+            "climbers_other": "{{count}} 位岩友",
+            "two": "{{first}}和{{second}}",
+            "oneAndOthers_one": "{{first}}和另外 {{count}} 人",
+            "oneAndOthers_other": "{{first}}和另外 {{count}} 人",
+            "twoAndOthers_one": "{{first}}、{{second}}和另外 {{count}} 人",
+            "twoAndOthers_other": "{{first}}、{{second}}和另外 {{count}} 人"
+          }
         }
       },
       "rings": {

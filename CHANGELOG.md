@@ -12,6 +12,13 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See what's on at your gym, right on Home: the lists your gym picked, who climbed today and the next comp. ([#9652](https://github.com/boardsesh/boardsesh/pull/9652))
+- Home starts with your crew: the title and the crew filter are gone, and the feed always shows the climbers you follow. ([#9619](https://github.com/boardsesh/boardsesh/pull/9619))
+- Your top project's tile on Home now tells you when there's new beta. ([#9653](https://github.com/boardsesh/boardsesh/pull/9653))
+  Watch all its new videos and the mark goes away.
+- See who in your crew is climbing right now, at the top of Home ([#9646](https://github.com/boardsesh/boardsesh/pull/9646))
+  Tap a friend's ring to join their session or watch their new videos
+  The board card says how many climbers are in a session on your board
 - See your crew's beta videos right on their session cards in Home ([#9638](https://github.com/boardsesh/boardsesh/pull/9638))
   Tap one to play it, then swipe for the rest
   Home no longer jumps when the feed refreshes by itself

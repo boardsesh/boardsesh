@@ -20,7 +20,7 @@ SQLite wins this bucket for a reason a cache can never match: it answers for dat
 
 ### Bucket 2 — an allowlisted, user-scoped persisted query cache
 
-Only for keys that have no local table and do not deserve one: `['profile']`, `['myBoards', …]`, `['myGyms']`, `['grades', board]`, `['angles', board, layout]`, `['publicProfile', selfId]`, `['newBenchmarksForMe', viewerId, boardUuid, perBoard]`.
+Only for keys that have no local table and do not deserve one: `['profile']`, `['myBoards', …]`, `['myGyms']`, `['grades', board]`, `['angles', board, layout]`, `['publicProfile', selfId]`, `['newBenchmarksForMe', viewerId, perBoard]`.
 
 `profile` is the fatal one. `useProfile` is a plain network query, and `/boards/manage` renders a hard "Something went wrong" when `currentUserId` is missing. Giving that one row a SQLite table means a schema entry, a backend `syncProfile` query, a checkpoint, and a deletions rule. Two hundred bytes of allowlisted JSON is the proportionate answer.
 

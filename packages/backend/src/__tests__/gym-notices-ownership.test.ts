@@ -94,7 +94,7 @@ describe('a gym notice and who owns the gym', () => {
     expect(await rows(gym.id)).toMatchObject([{ removedBy: admin, removalReason: 'admin' }]);
 
     const byClaimant = await post(gym.uuid, claimant);
-    expect(await read(gym.uuid, climber)).toEqual(byClaimant);
+    expect(await read(gym.uuid, climber)).toEqual({ ...byClaimant, viewerCanRemove: false });
     const next = await addPerson('next');
     await socialGymOwnerReassignMutations.reassignGymOwner(
       null,
@@ -132,7 +132,7 @@ describe('a gym notice and who owns the gym', () => {
     await applyGymClaim(await claim(fresh.id, owner));
     expect(await gymClaimProbationEndsAt(fresh.id)).not.toBeNull();
     const posted = await post(fresh.uuid, owner);
-    expect(await read(fresh.uuid, climber)).toEqual(posted);
+    expect(await read(fresh.uuid, climber)).toEqual({ ...posted, viewerCanRemove: false });
     expect(await remove(fresh.uuid, owner)).toBe(true);
   });
 
@@ -160,7 +160,7 @@ describe('a gym notice and who owns the gym', () => {
     });
     const posted = await post(merged, owner);
     expect(posted.gymUuid).toBe(gym.uuid);
-    expect(await read(merged, climber)).toEqual(posted);
+    expect(await read(merged, climber)).toEqual({ ...posted, viewerCanRemove: false });
     expect(await canPost(merged, owner)).toBe(true);
     expect(await remove(merged, owner)).toBe(true);
   });
