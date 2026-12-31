@@ -1182,28 +1182,52 @@ after the shipped fingerprint moves on.
 
 ### Foreground service declaration
 
-Google Play wants to know why an app uses each kind of foreground service, and a release owner has to say so in the
-Play Console. An Android build that names a new kind is refused until this is done: the tester upload fails with
-"You must let us know whether your app uses any Foreground Service permissions"
-([Android build runbook](android-sideload-build.md#play-store-aab--internal-and-open-testing)). Boardsesh already declared
-`connectedDevice` for board sessions. Version 3.0.0 adds `FOREGROUND_SERVICE_DATA_SYNC` for video imports.
+Google Play asks why each foreground service is needed. A new permission can block the
+[tester upload](android-sideload-build.md#play-store-aab--internal-and-open-testing). The workflow may show
+only HTTP 403. Check Play Console before attributing the failure to an undeclared permission. For an unconfirmed
+upload, check the exact versionCode on both internal and open testing before uploading or retrying. If Play
+accepted both tracks, follow **Recover metadata after an accepted Android upload** above. If the evidence is
+incomplete, resolve the discrepancy first.
+
+Boardsesh already declared `connectedDevice` for board sessions. Version 3.0.0 adds
+`FOREGROUND_SERVICE_DATA_SYNC` for video imports.
 `WorkForegroundService` in `packages/mobile/modules/background-work` uses only `dataSync` on Android 10 and later.
 Earlier versions use the two-argument foreground service API.
 
 **Use the live import wizard for Data sync.** Every Android import that needs to copy a video requests the service
 with the app in front. A selection that can be linked in full starts no service. Film a release build with real copies.
 On the Android 16 Pixel, the picker showed “Preparing your selected media” before it returned to Boardsesh. That
-preparation happens before the service starts. Wait for progress in Boardsesh before pressing Home. The option names
-below still need to be checked in Play Console.
+preparation happens before the service starts. Copy progress can appear while Android is still deciding whether
+to start the service. Wait for “Keeps going if you leave Boardsesh.” before pressing Home.
 
-1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
-   there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
-2. Under **Data sync** tick **Local processing: Other**, **Upload or download** and import or export if offered.
-   Paste the [import paragraph](#video-import-and-the-declaration) first, then the Data sync text and the import video link.
-3. Show the release owner the filled form. Wait for approval before saving or sending the declaration for review.
-4. After filing, rerun the failed tester build and verify the upload receipt and tester availability.
+1. Open **Boardsesh → Monitor and improve → Policy and programmes → App content** in Play Console.
+   Under **Actioned**, expand **Foreground service permissions** and choose **Manage**. Leave the existing
+   **Connected device** answers unchanged.
+2. If **Data sync** is missing, check **View app bundles and APKs**. For an **Internal testing** draft,
+   reuse the failed run’s verified versionCode from the bundle library if present. Otherwise upload the
+   run’s verified signed AAB. The draft for `2002469` on a paused track did not appear in the form.
+   Data sync appeared after publishing internally and resuming the track. Get the owner’s approval before
+   either action. See [Google’s declaration guidance](https://support.google.com/googleplay/android-developer/answer/9214102).
+3. Under **Data sync**, select the tasks the build performs. For video import we selected
+   **Network processing → Other** (the help mentions uploading or downloading) plus
+   **Importing, exporting** and **Other** under **Local processing**. Leave **Media transcoding**, **Backing up, restoring**
+   and **Other tasks → Other** clear. Each selection opens a separate **Video link** field. Paste the same
+   unlisted [import demo](#video-import-and-the-declaration) in all three. These choices have no description field.
+4. Show the owner a screenshot of the filled form before saving. After approval, choose **Save → Go to overview**. Expand
+   **Changes not yet submitted for review**. Check that the only item is **App content → ‘Foreground services’
+   declaration updated** before choosing **Send for review → Send changes for review**. Confirm it moved to
+   **Changes in review**.
+5. Let the review finish before rerunning the failed tester job. If Play blocks the upload again, check
+   **Publishing overview** and keep review protections in place. Verify the committed receipt for both tracks
+   and the new versionCode, which can increase after a manual upload. Run **Mobile Store Android Audit** with
+   that code, `track=internal` and `require_published=true`.
 
-Text for **Data sync**:
+In **Internal testing**, check **Track summary** says **Active** and **Testers** has an assigned list.
+A paused track can still say **Available to internal testers** on a release. Get approval before changing
+tester access.
+
+If Play asks for a written explanation, use the [import paragraph](#video-import-and-the-declaration) first,
+then the Data sync paragraph below.
 
 > Once the picker returns, the service starts with the first copy while Boardsesh is on screen. The climber can
 > lock the phone or switch apps while Boardsesh copies the videos. With notifications enabled, Android shows
@@ -1239,8 +1263,8 @@ Google's rules: [foreground service types](https://developer.android.com/develop
 
 #### Video import and the declaration
 
-The [Android import](../product/attempt-archive.md#leaving-the-app-on-android) uses `dataSync`. Start the declaration
-with this paragraph.
+The [Android import](../product/attempt-archive.md#leaving-the-app-on-android) uses `dataSync`. If asked for text,
+start with this paragraph.
 
 > Climbers tap Import videos in Your videos and choose recordings of their attempts to sort by climb. Boardsesh copies
 > videos that Android cannot link into the app, including cloud videos that the picker may download first.
@@ -1248,8 +1272,8 @@ with this paragraph.
 > If Android ends the app during a copy, the climber may have to choose the remaining videos again.
 
 1. Open **Your videos** and tap **Import videos**.
-2. Pick several long cloud-only videos and wait for copying to start.
-3. Press Home and pull the notification shade down.
+2. Pick several long cloud-only videos and tap **Done**.
+3. When “Keeps going if you leave Boardsesh.” appears, press Home and pull down the notification shade.
 4. Hold on the moving progress notification for five seconds.
 5. Tap the notification and show the imported videos.
 
