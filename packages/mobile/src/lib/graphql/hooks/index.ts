@@ -96,7 +96,7 @@ import { invalidateSprayWallRenderData } from '../../spray/spray-wall-loader';
 import { requestSearchBoards, shouldRetryBoardSearch, boardSearchRetryDelay } from '../search-boards-request';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { withHoldOutlineOverride, withoutHoldOutlineOverride } from './hold-outline-cache';
-import { useGradeSourceSearchInput } from './search-grade-source';
+import { useSearchClimbsInput } from './search-climbs-input';
 import type { AdvertisedBoardTypes } from '../../ble/advertised-board-type';
 import { fetchBoardsForObservedSerials } from '../../ble/observed-board-matches';
 import {
@@ -989,8 +989,7 @@ export function useSearchClimbs(
   enabled = true,
   options?: { staleTime?: number; gcTime?: number },
 ) {
-  // Grade filter follows the grade the rows are labelled with — see withGradeSource.
-  const input = useGradeSourceSearchInput(requestedInput);
+  const input = useSearchClimbsInput(requestedInput);
   const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
   // Keyed on input only — offlineAwareRequest is local-first and picks the source
   // live; a completed board sync invalidates ['searchClimbs'] to refresh it.
@@ -1008,8 +1007,7 @@ export function useSearchClimbs(
 }
 
 export function useSearchClimbsCount(requestedInput: ClimbSearchInput, enabled = true) {
-  // Same grade source as the list it counts, so "Show N" matches what Apply shows.
-  const input = useGradeSourceSearchInput(requestedInput);
+  const input = useSearchClimbsInput(requestedInput);
   const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
   return useQuery({
     queryKey: searchClimbsCountQueryKey(input, userId),
@@ -1018,9 +1016,10 @@ export function useSearchClimbsCount(requestedInput: ClimbSearchInput, enabled =
     enabled: enabled && (!input.onlyFollowedAuthors || !!userId),
     // Preserve the provider's offlineFirst default for downloaded-board reads.
     ...(input.onlyFollowedAuthors ? { networkMode: 'always' as const } : {}),
-    // Hold the last count while a new filter set is in flight so the bar /
-    // "Show N" button doesn't flicker to blank on every filter change.
-    placeholderData: input.onlyFollowedAuthors ? undefined : (previous) => previous,
+    // Hold the count across filter edits, never across a change of wall access.
+    placeholderData: input.onlyFollowedAuthors
+      ? undefined
+      : (previous, query) => (query?.queryKey[1].sprayWallUuid === input.sprayWallUuid ? previous : undefined),
   });
 }
 

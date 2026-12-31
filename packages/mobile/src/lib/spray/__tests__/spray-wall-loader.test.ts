@@ -74,11 +74,14 @@ const sprayOperations = await import('@boardsesh/graphql/operations/spray-walls'
 const LAYOUT_ID = 4200;
 const WALL_UUID = 'wall-uuid';
 
-/** A query client stand-in: `fetchQuery` just runs the function it is given. */
-function fakeQueryClient(): Parameters<typeof loadSprayWall>[0] {
+function fakeQueryClient(keys?: unknown[][]): Parameters<typeof loadSprayWall>[0] {
   return {
-    fetchQuery: ({ queryFn }: { queryFn: () => Promise<unknown> }) => queryFn(),
+    fetchQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
+      keys?.push(queryKey);
+      return queryFn();
+    },
     invalidateQueries: invalidateQueriesMock,
+    getQueryData: () => undefined,
     getQueryCache: () => ({ getAll: () => [] }),
     removeQueries: () => {},
   } as unknown as Parameters<typeof loadSprayWall>[0];
@@ -690,13 +693,7 @@ describe('loadSprayWall', () => {
 
   it('keys the render payload on the viewer generation, so two accounts never share a request or a cache entry', async () => {
     const keys: unknown[][] = [];
-    const queryClient = {
-      fetchQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
-        keys.push(queryKey);
-        return queryFn();
-      },
-      invalidateQueries: invalidateQueriesMock,
-    } as unknown as Parameters<typeof loadSprayWall>[0];
+    const queryClient = fakeQueryClient(keys);
     requestMock.mockImplementation(async (operation: unknown) => {
       if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
         return {
@@ -753,13 +750,7 @@ describe('loadSprayWall', () => {
 
   it('is the key the loader actually fetches under', async () => {
     const keys: unknown[][] = [];
-    const queryClient = {
-      fetchQuery: ({ queryKey, queryFn }: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
-        keys.push(queryKey);
-        return queryFn();
-      },
-      invalidateQueries: invalidateQueriesMock,
-    } as unknown as Parameters<typeof loadSprayWall>[0];
+    const queryClient = fakeQueryClient(keys);
     requestMock.mockImplementation(async (operation: unknown) => {
       if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
         return {

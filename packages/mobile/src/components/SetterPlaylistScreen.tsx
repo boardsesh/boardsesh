@@ -52,6 +52,7 @@ import { useSearchClimbsCount } from '../lib/graphql/hooks';
 import { SEARCH_CLIMBS, type SearchClimbsQueryResponse } from '../lib/graphql/operations';
 import { useFetchCachedSearchClimbsCount } from '../lib/graphql/hooks/search-climbs-count-query';
 import { useSearchGradeSourceActive, withGradeSource } from '../lib/graphql/hooks/search-grade-source';
+import { withActiveSprayWall } from '../lib/spray/active-spray-wall';
 import { offlineAwareRequest } from '../lib/graphql/offline-request';
 import { toQueueClimbs } from '../lib/climb-types';
 import { track } from '../lib/analytics';
@@ -128,7 +129,7 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
     () => (boardType ? { boardType, layoutId: layoutId ? Number(layoutId) : null } : null),
     [boardType, layoutId],
   );
-  const { renderBoard } = usePlaylistRenderBoard(sourceBoard);
+  const { renderBoard, activeBoard } = usePlaylistRenderBoard(sourceBoard);
   const board = renderBoard ?? PLACEHOLDER_BOARD;
   const enabled = !!renderBoard && !!username;
 
@@ -229,7 +230,10 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
       // The view on screen, with the grade source and cross-angle stats the
       // list sends, so the drawer swipes and Play next / Play last walk the same rows in
       // the same order.
-      const listInput = setterPlaylistInput(username, activatedBoard, settledView.view ?? undefined);
+      const listInput = withActiveSprayWall(
+        setterPlaylistInput(username, activatedBoard, settledView.view ?? undefined),
+        activeBoard,
+      );
       const input = withGradeSource(
         {
           ...listInput,
@@ -245,7 +249,7 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
       }
       return { climbs: toQueueClimbs(response.searchClimbs.climbs), hasMore: response.searchClimbs.hasMore };
     },
-    [username, settledView.view, boardseshGrades, crossAngleStatsFlagOn],
+    [username, settledView.view, boardseshGrades, crossAngleStatsFlagOn, activeBoard],
   );
   // The pages carry no count, so the player's "4 of 120" asks for one: the view
   // on screen, the same filters the pages walk, at the default sort (a sort
@@ -265,14 +269,17 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
       // filter reads them. Added only when on, as the server reads an absent
       // value as off: the page's own count sends none, so with the flag off a
       // tap still reuses it from the cache.
-      const trackCountInput = setterPlaylistInput(username, activatedBoard, countView);
+      const trackCountInput = withActiveSprayWall(
+        setterPlaylistInput(username, activatedBoard, countView),
+        activeBoard,
+      );
       const crossAngleStats = resolveSearchCrossAngleStats(trackCountInput, crossAngleStatsFlagOn);
       return fetchCachedCount(
         withGradeSource({ ...trackCountInput, ...(crossAngleStats ? { crossAngleStats } : {}) }, boardseshGrades),
         null,
       );
     },
-    [boardseshGrades, crossAngleStatsFlagOn, fetchCachedCount, settledView.view, username],
+    [boardseshGrades, crossAngleStatsFlagOn, fetchCachedCount, settledView.view, username, activeBoard],
   );
   const isSharedSession = useIsSharedSession();
   const activation = usePlaylistActivation({

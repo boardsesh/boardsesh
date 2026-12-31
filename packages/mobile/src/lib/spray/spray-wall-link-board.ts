@@ -39,7 +39,11 @@ export async function fetchSprayWallBoardFromLink(
     return null;
   }
 
-  queryClient.setQueryData(sprayWallByLayoutQueryKey(wall.layoutId), { sprayWallByLayout: wall });
+  // Refresh both identities before asking the loader. The same wall may
+  // already be active with a cached miss from when it was private.
+  const identity = { sprayWallByLayout: wall };
+  queryClient.setQueryData(sprayWallByLayoutQueryKey(wall.layoutId), identity);
+  queryClient.setQueryData(sprayWallByLayoutQueryKey(wall.layoutId, wall.uuid), identity);
   refreshSprayWall(wall.layoutId);
   return wall.board;
 }

@@ -13,6 +13,8 @@ import type { ClimbFilters } from '../../lib/climb-filter-types';
 import type { WindowAnchorPoint } from '../../components/navigation/AnchoredPopover.types';
 import { useFrozenSearchBasis } from '../../lib/playlists/use-frozen-search-basis';
 import { usePlaylistActivation } from '../../lib/playlists/use-playlist-activation';
+import { withActiveSprayWall } from '../../lib/spray/active-spray-wall';
+import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { withGradeSource } from '../../lib/graphql/hooks/search-grade-source';
 import { filtersForBoard } from '../../lib/climb-filter-types';
 import { offlineAwareRequest } from '../../lib/graphql/offline-request';
@@ -51,6 +53,7 @@ export function useClimbSearchActivation({
 }: ClimbSearchActivationOptions) {
   const { t: tSession } = useTranslation('session');
   const isSharedSession = useIsSharedSession();
+  const { data: activeBoard } = useActiveBoard();
   const { playNext } = useQueueActions();
   const { getClimbActions, openAddToPlaylist } = useDrawerHost();
   const isPlaceholderDataRef = useRef(isPlaceholderData);
@@ -68,7 +71,7 @@ export function useClimbSearchActivation({
   const searchInputForPage = useCallback(
     (basis: ReturnType<typeof searchBasis.read>, page: number, pageSize: number) => {
       const { filters: basisFilters, boardFilters: basisBoardFilters, name: basisName } = basis;
-      return withGradeSource(
+      const input = withGradeSource(
         mergeBoardFilters(
           toClimbSearchInput(
             filtersForBoard(basisFilters, boardName),
@@ -81,8 +84,9 @@ export function useClimbSearchActivation({
         ),
         boardseshGradesActive,
       );
+      return withActiveSprayWall(input, activeBoard);
     },
-    [boardName, layoutId, sizeId, setIds, angle, boardseshGradesActive, occupiedPlacements],
+    [boardName, layoutId, sizeId, setIds, angle, boardseshGradesActive, occupiedPlacements, activeBoard],
   );
   const fetchSearchPageFor = useCallback(
     async (basis: ReturnType<typeof searchBasis.read>, page: number, pageSize: number) => {

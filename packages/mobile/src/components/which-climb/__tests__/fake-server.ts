@@ -16,6 +16,7 @@ type SearchInput = {
   boulders?: boolean;
   routes?: boolean;
   holdsFilter?: HoldsFilter;
+  sprayWallUuid?: string;
 };
 
 const atFirst = () => ({
@@ -23,6 +24,7 @@ const atFirst = () => ({
   feed: [] as FeedInput[],
   searched: [] as SearchInput[],
   boards: [GARAGE, CAVE] as UserBoard[],
+  activeBoard: null as UserBoard | null,
   /** The list of them that the rest of the app asked for when it started. */
   known: null as UserBoard[] | null,
   /** What the phone still knows of them when there is no signal. */
@@ -81,5 +83,5 @@ export const modules = {
     };
   },
   offlineBoards: { useOfflineBoards: () => server.downloaded },
-  activeBoard: { useActiveBoard: () => ({ data: null }) },
+  activeBoard: { useActiveBoard: () => ({ data: server.activeBoard }) },
 };

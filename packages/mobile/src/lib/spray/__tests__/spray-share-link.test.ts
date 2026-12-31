@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { parse, validate, buildSchema } from 'graphql';
 import { typeDefs } from '@boardsesh/shared-schema';
-import { GET_SPRAY_WALL_FOR_LINK } from '@boardsesh/graphql/operations/spray-walls';
+import { GET_SPRAY_WALL_FOR_LINK, GET_SPRAY_WALL_BY_LAYOUT } from '@boardsesh/graphql/operations/spray-walls';
 
 const request = vi.hoisted(() => vi.fn());
 const credentials = vi.hoisted(() => ({ generation: 0 }));
@@ -13,7 +13,7 @@ vi.mock('../../auth-store', () => ({
 }));
 
 import { fetchSprayWallBoardFromLink } from '../spray-wall-link-board';
-import { sprayWallByLayoutQueryKey } from '../spray-wall-loader';
+import { sprayWallByLayoutQueryKey, fetchSprayWallUuid } from '../spray-wall-loader';
 import { isWallUuidParam } from '../use-spray-wall-link';
 import {
   clearSprayWallRegistry,
@@ -42,6 +42,29 @@ beforeEach(() => {
 });
 
 describe('shared-wall capability resolution', () => {
+  it('recovers the active wall art identity after a cached layout-only miss', async () => {
+    const client = makeQueryClient();
+    const { layoutId } = wall;
+    client.setQueryData(sprayWallByLayoutQueryKey(layoutId), { sprayWallByLayout: null });
+    client.setQueryData(['activeBoard'], wall.board);
+    request.mockResolvedValue({ sprayWallByLayout: wall });
+    await expect(fetchSprayWallUuid(client, layoutId)).resolves.toBe(WALL_UUID);
+    expect(request).toHaveBeenCalledWith(GET_SPRAY_WALL_BY_LAYOUT, { layoutId, sprayWallUuid: WALL_UUID });
+    client.setQueryData(['activeBoard'], null);
+    await expect(fetchSprayWallUuid(client, layoutId)).resolves.toBeNull();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('replaces a cached private-wall miss when the owner shares the active wall again', async () => {
+    const client = makeQueryClient();
+    client.setQueryData(['activeBoard'], wall.board);
+    request.mockResolvedValueOnce({ sprayWallByLayout: null }).mockResolvedValueOnce({ sprayWall: wall });
+    await expect(fetchSprayWallUuid(client, wall.layoutId)).resolves.toBeNull();
+    await expect(fetchSprayWallBoardFromLink(client, WALL_UUID, WALL_SLUG)).resolves.toEqual(wall.board);
+    await expect(fetchSprayWallUuid(client, wall.layoutId)).resolves.toBe(WALL_UUID);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('returns the authorized board and seeds only its render identity', async () => {
     request.mockResolvedValue({ sprayWall: wall });
     const queryClient = makeQueryClient();

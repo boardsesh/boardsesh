@@ -104,6 +104,7 @@ function fakeQueryClient(): Parameters<typeof loader.loadSprayWall>[0] {
   return {
     fetchQuery: ({ queryFn }: { queryFn: () => Promise<unknown> }) => queryFn(),
     invalidateQueries: async () => {},
+    getQueryData: () => undefined,
     getQueryCache: () => ({ getAll: () => [] }),
     removeQueries: () => {},
   } as unknown as Parameters<typeof loader.loadSprayWall>[0];

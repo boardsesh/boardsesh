@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   board: null as typeof board | null,
   push: vi.fn(),
   search: vi.fn(),
+  request: vi.fn(),
+  fetchCount: vi.fn(),
   count: vi.fn(),
   activate: vi.fn(),
   activation: null as UsePlaylistActivationOptions | null,
@@ -59,8 +61,11 @@ vi.mock('../../../../src/components/playlist', () => ({
     );
   },
 }));
-vi.mock('../../../../src/lib/playlists/use-playlist-render-board', () => ({
-  usePlaylistRenderBoard: () => ({ renderBoard: mocks.board }),
+const wallUuid = 'a1234567-3720-4c97-8772-ee8b02dfeb78';
+vi.mock('../../../../src/lib/graphql/use-active-board', () => ({
+  useActiveBoard: () => ({
+    data: mocks.board && { ...mocks.board, boardType: mocks.board.boardName, uuid: wallUuid },
+  }),
 }));
 vi.mock('../../../../src/providers/queue-provider', () => ({ useIsSharedSession: () => false }));
 vi.mock('../../../../src/lib/playlists/use-playlist-activation', () => ({
@@ -73,7 +78,7 @@ vi.mock('../../../../src/lib/graphql/hooks/use-infinite-search-climbs', () => ({
   useInfiniteSearchClimbs: mocks.search,
 }));
 vi.mock('../../../../src/lib/graphql/hooks', () => ({ useSearchClimbsCount: mocks.count }));
-vi.mock('../../../../src/lib/graphql/offline-request', () => ({ offlineAwareRequest: vi.fn() }));
+vi.mock('../../../../src/lib/graphql/offline-request', () => ({ offlineAwareRequest: mocks.request }));
 // The page's sort and filters (#6651), reduced to the plain view. Its own
 // behaviour is covered by the Climbs setter test and use-climb-filter-session.
 const filterSession = vi.hoisted(() => ({ options: null as null | Record<string, unknown> }));
@@ -122,12 +127,9 @@ vi.mock('../../../../src/lib/graphql/hooks/search-grade-source', async (importOr
   useSearchGradeSourceActive: () => false,
 }));
 vi.mock('../../../../src/providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
-// The player's list count reads the query cache, and these screens render
-// without a QueryClientProvider. No test here reads the count.
-vi.mock('../../../../src/lib/graphql/hooks/search-climbs-count-query', () => {
-  const countNothing = async () => 0;
-  return { useFetchCachedSearchClimbsCount: () => countNothing };
-});
+vi.mock('../../../../src/lib/graphql/hooks/search-climbs-count-query', () => ({
+  useFetchCachedSearchClimbsCount: () => mocks.fetchCount,
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -158,6 +160,24 @@ describe('Discover setter route', () => {
     expect(mocks.activation).toMatchObject({ allClimbs: [climb], honorPlaylistLoadSetting: true });
     fireEvent.click(screen.getByRole('button', { name: 'Activate climb' }));
     expect(mocks.activate).toHaveBeenCalledWith(climb);
+  });
+
+  it('keeps the active Spraywall link on the player’s pages and count only for its own layout', async () => {
+    const wall = { ...board, boardName: 'spray', layoutId: 433, sizeId: 433, setIds: '1' };
+    mocks.board = wall;
+    mocks.request.mockResolvedValue({ searchClimbs: { climbs: [climb], hasMore: false } });
+    render(<DiscoverSetterPlaylist />);
+    const { fetchPage, fetchTotal } = mocks.activation!;
+    const signal = new AbortController().signal;
+    for (const layoutId of [433, 434]) {
+      const request = { board: { ...wall, layoutId }, signal };
+      await fetchPage({ ...request, page: 1, pageSize: 20 });
+      await fetchTotal!(request);
+      const expected = layoutId === 433 ? wallUuid : undefined;
+      expect.soft(mocks.request.mock.calls.at(-1)?.[1].input.sprayWallUuid).toBe(expected);
+      expect.soft(mocks.fetchCount.mock.calls.at(-1)?.[0].sprayWallUuid).toBe(expected);
+    }
+    expect(filterSession.options?.boardConfig).toEqual(wall);
   });
 
   // A filter picker pushed into the Climbs tab would strand Discover's Back

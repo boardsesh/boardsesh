@@ -730,19 +730,15 @@ export function useBoardRouteTarget(
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const rolloutBlocked = boardConfig !== null && !isBoardConfigVisible(boardConfig);
 
-  // `!authRequired` is what makes the short-circuit below true to its word: the
-  // tuple form carries its whole config in the URL, so without this the climb
-  // query would fire for a visitor we have already decided to send to login.
-  const resolveClimbQuery = () => {
-    if (!pendingClimbAuth && !rolloutBlocked && !authRequired && boardConfig && climbUuid) {
-      return {
-        ...boardConfig,
-        climbUuid,
-      };
-    }
-    return null;
-  };
-  const climbQuery = useClimb(resolveClimbQuery());
+  // The authorized wall can resolve before its art reaches the registry.
+  const linkedWall = wallUuid && routeBoard?.boardType === 'spray' && routeBoard.uuid.toLowerCase() === wallUuid;
+  // A tuple URL already has a config. Wait for auth and rollout checks before reading it.
+  const canQueryClimb = !pendingClimbAuth && !rolloutBlocked && !authRequired;
+  const climbQuery = useClimb(
+    canQueryClimb && boardConfig && climbUuid
+      ? { ...boardConfig, climbUuid, ...(linkedWall ? { sprayWallUuid: wallUuid } : {}) }
+      : null,
+  );
   const climb = climbQuery.data;
 
   // Hand off exactly once per target. The ref guards a re-render firing the open

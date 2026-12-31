@@ -21,7 +21,7 @@ import { boardsAsBuilt } from '../../../lib/which-climb/searched-boards';
 import { projectOf } from '../../../lib/which-climb/which-climb-list';
 import { ask, near } from './ask-which-climb';
 import { resetServer, server } from './fake-server';
-import { CAVE, GARAGE, sent } from './logs-and-boards';
+import { board, CAVE, GARAGE, sent } from './logs-and-boards';
 
 const ANY = { ANY: 'include' } as const;
 const [garage, cave] = boardsAsBuilt([GARAGE, CAVE]);
@@ -36,6 +36,31 @@ afterEach(() => {
 });
 
 describe('useWhichClimb with holds that are marked', () => {
+  it('uses the active wall link for a name and holds, then drops the linked results on a switch', async () => {
+    const wall = board('Basement', {
+      uuid: '83c55a13-ea5f-44a1-a569-24657a641b02',
+      boardType: 'spray',
+      layoutId: 433,
+      sizeId: 433,
+      setIds: '1',
+    });
+    server.activeBoard = wall;
+    server.boards = [wall];
+    server.climbs = ({ sprayWallUuid }) => found(sprayWallUuid === wall.uuid ? ['slab'] : []);
+    const [basement] = boardsAsBuilt([wall]);
+    const search = { name: 'slab', marked: { board: basement, holds: { 1100: ANY } } };
+    const { keys, rerender } = ask(search);
+    await waitFor(() => expect(server.searched).toHaveLength(1));
+    expect(server.searched[0]).toMatchObject({ name: 'slab', holdsFilter: { 1100: ANY }, sprayWallUuid: wall.uuid });
+    await waitFor(() => expect(keys()).toContain(`climb:${basement.key}:slab`));
+
+    server.activeBoard = GARAGE;
+    rerender(search);
+    await waitFor(() => expect(server.searched).toHaveLength(2));
+    expect(server.searched[1]).not.toHaveProperty('sprayWallUuid');
+    expect(keys()).not.toContain(`climb:${basement.key}:slab`);
+  });
+
   it('asks only the board they are on, and has their own climbs with those holds first', async () => {
     server.logs = [
       sent('has-it', -1, { layoutId: 1, frames: 'p1100r12p1200r14' }),
