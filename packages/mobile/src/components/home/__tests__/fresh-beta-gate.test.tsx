@@ -55,7 +55,9 @@ function Shelf(board: typeof BOARD) {
   return null;
 }
 const isShown = () => homeSectionsStore.getLayout().visible.beta;
-const settled = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5))));
+// The clock is faked, so the query's zero-delay notices run here and not on a real
+// timer that a loaded machine can be late with.
+const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(5)));
 
 async function home(board: Partial<Parameters<typeof FreshBetaGate>[0]> = {}) {
   const page = (changes: typeof board) => (
@@ -73,6 +75,7 @@ async function home(board: Partial<Parameters<typeof FreshBetaGate>[0]> = {}) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   server.climbVideoFeed.mockReset().mockResolvedValue(answer());
   Object.assign(phone, { access: { canPost: true, canWatch: true, isAsking: false }, generation: 1 });
@@ -83,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
+  vi.useRealTimers();
 });
 
 describe('Fresh beta on Home', () => {
