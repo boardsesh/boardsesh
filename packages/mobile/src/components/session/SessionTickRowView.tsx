@@ -120,9 +120,10 @@ export const SessionTickRowView = memo(function SessionTickRowView({
 
   const climb = sessionTickToClimb(tick);
   const climbLabel = tick.climbName ?? t('detail.unknownClimb');
-  const rowAccessibilityLabel = isMultiFrameClimb(climb?.framesCount)
-    ? `${climbLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })}`
-    : climbLabel;
+  const frameLabel = isMultiFrameClimb(climb?.framesCount)
+    ? t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })
+    : null;
+  const rowAccessibilityLabel = [climbLabel, frameLabel, gradeLabel].filter(Boolean).join(', ');
   if (climbContent) {
     const body = wrapClimbRow(
       <>
@@ -151,7 +152,8 @@ export const SessionTickRowView = memo(function SessionTickRowView({
 
   const row = (
     <ListRow
-      title={tick.climbName ?? t('detail.unknownClimb')}
+      title={climbLabel}
+      accessibilityLabel={rowAccessibilityLabel}
       subtitle={fallbackSubtitle}
       onPress={handlePress}
       endPadding={bookmark ? ROW_BODY_END : undefined}

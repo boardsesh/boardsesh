@@ -106,10 +106,6 @@ describe('sessionTickToClimb', () => {
     expect(climb?.setter_username).toBe('');
   });
 
-  // The Boardsesh grade only fills in for an UNGRADED tick (`difficulty == null`,
-  // the same signal SessionTickRow's frameless path uses). A logged/consensus
-  // grade always wins, so the fields must be dropped when one is present — else
-  // ClimbListItemContent's unconditional swap would override the user's grade.
   it('carries the Boardsesh grade fields for an ungraded tick (difficulty == null)', () => {
     const climb = sessionTickToClimb(
       makeTick({ frames: 'p1', difficulty: null, boardseshDifficulty: 20, boardseshConfidence: 'confirmed' }),
@@ -118,7 +114,7 @@ describe('sessionTickToClimb', () => {
     expect(climb?.boardseshConfidence).toBe('confirmed');
   });
 
-  it('OMITS the Boardsesh grade fields when the tick has a logged grade (difficulty set)', () => {
+  it('omits the Boardsesh grade fields when the tick has a logged grade (difficulty set)', () => {
     const climb = sessionTickToClimb(
       makeTick({ frames: 'p1', difficulty: 12, boardseshDifficulty: 20, boardseshConfidence: 'confirmed' }),
     );
@@ -128,14 +124,11 @@ describe('sessionTickToClimb', () => {
   });
 });
 
-// End-to-end grade resolution for the FRAMED session-tick path: the climb built
-// by `sessionTickToClimb` is rendered through `resolveDisplayGrade` — the exact
-// pure resolver `ClimbListItemContent` calls via `useDisplayGrade`. The
-// `useBoardseshGrades` argument mirrors `useBoardseshGradesActive` (flag AND the
-// climber's "Show Boardsesh grades" preference), so `true` == toggle ON.
-describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () => {
+// Check the mapped climb's contract with the general grade resolver.
+// SessionTickRow.test.tsx covers the grade the session rows read from the tick.
+describe('sessionTickToClimb compatibility with resolveDisplayGrade', () => {
   const gradeFormat = 'v-grade' as const;
-  function resolveFramedGrade(tick: SessionDetailTick, useBoardseshGrades: boolean) {
+  function resolveMappedGrade(tick: SessionDetailTick, useBoardseshGrades: boolean) {
     const climb = sessionTickToClimb(tick);
     if (!climb) {
       throw new Error('expected a framed climb');
@@ -143,7 +136,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
     return resolveDisplayGrade(climb, { useBoardseshGrades, gradeFormat });
   }
 
-  it('(a) ungraded framed tick + toggle ON → renders the Boardsesh grade', () => {
+  it('allows a trusted Boardsesh grade for an ungraded climb', () => {
     // 20 = 6c/V5; the ungraded legacy label is blank, so the swap is observable.
     const tick = makeTick({
       frames: 'p1',
@@ -152,7 +145,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
       boardseshDifficulty: 20,
       boardseshConfidence: 'confirmed',
     });
-    expect(resolveFramedGrade(tick, true)).toEqual({
+    expect(resolveMappedGrade(tick, true)).toEqual({
       label: 'V5',
       color: expect.stringMatching(/^#/),
       isBoardsesh: true,
@@ -160,7 +153,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
     });
   });
 
-  it('(b) ungraded framed tick + toggle OFF → legacy grade, never Boardsesh', () => {
+  it('keeps the original grade name when Boardsesh grades are off', () => {
     const tick = makeTick({
       frames: 'p1',
       difficulty: null,
@@ -168,7 +161,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
       boardseshDifficulty: 20,
       boardseshConfidence: 'confirmed',
     });
-    expect(resolveFramedGrade(tick, false)).toEqual({
+    expect(resolveMappedGrade(tick, false)).toEqual({
       label: 'V4',
       color: expect.stringMatching(/^#/),
       isBoardsesh: false,
@@ -176,7 +169,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
     });
   });
 
-  it('(c) GRADED framed tick + toggle ON → renders the USER grade, NOT the Boardsesh grade', () => {
+  it('preserves a logged grade when Boardsesh grades are on', () => {
     // The critical user-grade-wins case: the logger graded V4; the Boardsesh grade
     // (V5) is present on the tick but must be dropped so it can never override.
     const tick = makeTick({
@@ -186,7 +179,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
       boardseshDifficulty: 20,
       boardseshConfidence: 'confirmed',
     });
-    const display = resolveFramedGrade(tick, true);
+    const display = resolveMappedGrade(tick, true);
     expect(display).toEqual({
       label: 'V4',
       color: expect.stringMatching(/^#/),
@@ -196,7 +189,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
     expect(display.label).not.toBe('V5');
   });
 
-  it('(d) ungraded framed tick with a setter_only or null Boardsesh grade → legacy, never Boardsesh', () => {
+  it('keeps the original grade name for a setter_only or missing Boardsesh grade', () => {
     const setterOnly = makeTick({
       frames: 'p1',
       difficulty: null,
@@ -204,7 +197,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
       boardseshDifficulty: 27,
       boardseshConfidence: 'setter_only',
     });
-    expect(resolveFramedGrade(setterOnly, true)).toEqual({
+    expect(resolveMappedGrade(setterOnly, true)).toEqual({
       label: 'V4',
       color: expect.stringMatching(/^#/),
       isBoardsesh: false,
@@ -218,7 +211,7 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
       boardseshDifficulty: null,
       boardseshConfidence: null,
     });
-    expect(resolveFramedGrade(noGrade, true)).toEqual({
+    expect(resolveMappedGrade(noGrade, true)).toEqual({
       label: 'V4',
       color: expect.stringMatching(/^#/),
       isBoardsesh: false,

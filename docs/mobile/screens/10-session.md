@@ -17,6 +17,13 @@ and realtime subscription ownership live under `packages/mobile/src/providers/qu
 Leaving and ending are distinct operations; retain the existing confirmation and
 ownership checks. The recorded summary uses `app/(tabs)/record/summary.tsx`.
 
+The Session tab and session detail show each tick’s logged grade, including
+a crewmate’s grade when it differs from yours. If the climber left it blank,
+the session supplies the community grade. With neither available, the row can
+use a trusted Boardsesh grade when enabled. On a Spraywall, a graded attempt
+shows **Project · V6** when live stats confirm zero sends at that angle.
+After the first send the row keeps the logged grade alone.
+
 ## Shared sessions and wall control
 
 This screen renders participant, invite and live session controls; the player

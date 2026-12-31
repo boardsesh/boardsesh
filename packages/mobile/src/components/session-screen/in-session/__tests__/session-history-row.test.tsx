@@ -28,7 +28,8 @@ vi.mock('../../../../providers/drawer-host-provider', () => ({
 vi.mock('../../../climb-actions/ClimbActionsPressable', () => ({ ClimbActionsPressable: () => null }));
 vi.mock('../../../ClimbListItemContent', () => ({ ClimbListItemContent: () => null }));
 vi.mock('../../../session/SessionHistoryRowView', () => ({ SessionHistoryRowView: () => null }));
-vi.mock('../../../you/profile-chart-colors', () => ({ gradeBadgeColor: () => undefined }));
+vi.mock('react-native', () => ({ StyleSheet: { create: (styles: unknown) => styles } }));
+vi.mock('../../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => true }));
 
 import { SessionHistoryRow } from '../SessionHistoryRow';
 

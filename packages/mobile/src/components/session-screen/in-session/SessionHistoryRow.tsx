@@ -7,7 +7,6 @@ import type { SessionDetailTick, SessionFeedParticipant } from '@boardsesh/share
 import { memo, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { isClimbLaterViewer } from '../../../lib/climb-later/climb-later-session';
 import { formatRelativeTime } from '../../../lib/format-relative-time';
 import { hapticSelection } from '../../../lib/haptics';
@@ -16,9 +15,8 @@ import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-detail
 import { tickToClimb } from '../../../lib/tick-to-climb';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { ClimbActionsPressable } from '../../climb-actions/ClimbActionsPressable';
-import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView, type SessionHistoryStatus } from '../../session/SessionHistoryRowView';
-import { gradeBadgeColor } from '../../you/profile-chart-colors';
+import { SessionTickClimbContent, useSessionTickGrade } from '../../session/SessionTickClimbContent';
 
 type SessionHistoryRowProps = {
   tick: SessionDetailTick;
@@ -34,7 +32,7 @@ export const SessionHistoryRow = memo(function SessionHistoryRow({
   onPress,
 }: SessionHistoryRowProps) {
   const { t } = useTranslation(['session', 'climbs']);
-  const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
+  const grade = useSessionTickGrade(tick);
   const { getClimbActions } = useDrawerHost();
   let statusLabel: string;
   switch (status) {
@@ -59,21 +57,15 @@ export const SessionHistoryRow = memo(function SessionHistoryRow({
     name: tick.climbName ?? t('detail.unknownClimb'),
     status: statusLabel,
   });
-  const rowAccessibilityLabel = isMultiFrameClimb(climb?.framesCount)
-    ? `${historyRowLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })}`
-    : historyRowLabel;
+  const frameLabel = isMultiFrameClimb(climb?.framesCount)
+    ? t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })
+    : null;
+  const rowAccessibilityLabel = [historyRowLabel, frameLabel, grade.gradeLabel].filter(Boolean).join(', ');
   const subtitleParts = [
     participant?.displayName ?? null,
     status === 'flash' ? null : t('detail.attemptCount', { count: tick.attemptCount }),
     formatRelativeTime(tick.climbedAt),
   ].filter((part): part is string => !!part);
-  const rawGradeLabel = tick.difficultyName ?? null;
-  const gradeLabel =
-    formatGradeByDifficultyId(tick.difficulty, tick.boardType) ??
-    formatGrade(rawGradeLabel, tick.boardType) ??
-    rawGradeLabel;
-  const gradeColor = gradeLabel ? gradeBadgeColor(rawGradeLabel ?? gradeLabel) : undefined;
-
   const handlePress = () => {
     hapticSelection();
     onPress(tick);
@@ -117,19 +109,19 @@ export const SessionHistoryRow = memo(function SessionHistoryRow({
       fallback={{
         title: tick.climbName ?? t('detail.unknownClimb'),
         subtitle: subtitleParts.join(' · '),
-        gradeLabel,
-        gradeColor,
+        gradeLabel: grade.gradeLabel,
+        gradeColor: grade.gradeColor,
       }}
       climbContent={
         climb && boardConfig ? (
-          <ClimbListItemContent
+          <SessionTickClimbContent
             climb={climb}
             boardName={boardConfig.boardName}
             layoutId={boardConfig.layoutId}
             sizeId={boardConfig.sizeId}
             setIds={boardConfig.setIds.join(',')}
             angle={tick.angle}
-            showAscentStatus={false}
+            grade={grade}
           />
         ) : undefined
       }
