@@ -206,7 +206,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
   const { sends, alternateIds, isNewestOnly } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
   const note = selectionNote(t, leftOut(chosen, isOnBoardsesh), isNewestOnly);
 
-  const postingSheet = usePostingSheet();
+  const postingSheet = usePostingSheet(project);
   const isSelecting = selected !== null;
   const isMoving = move.isOpen;
   const isFocused = useIsFocused();
@@ -281,7 +281,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         filed={filed}
         onFiled={() => openFiled(archive)}
         footer={<ImportStatusLines lines={climbAdd.status} />}
-        posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
+        posting={<PostingRow project={project} onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}
         rowOf={rowOf}

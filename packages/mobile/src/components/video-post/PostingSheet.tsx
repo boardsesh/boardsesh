@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { shownPost } from '../../lib/climb-videos/shown-video';
 import { isOnItsWay } from '../../lib/video-post/posting-now';
-import { useAllVideoPosts, videoPostActions } from '../../lib/video-post/use-video-posts';
+import { type PostingClimb, useVideoPosts, videoPostActions } from '../../lib/video-post/use-video-posts';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { spacing } from '../../theme/tokens';
 import { insetGroupedPosition } from '../InsetGroupedCell';
@@ -16,15 +16,16 @@ import { PostingVideo } from './PostingVideo';
 import { useVideoRules } from './use-video-rules';
 
 type PostingSheetProps = {
+  project?: PostingClimb | null;
   visible: boolean;
   onClose: () => void;
   onFullyDismissed: () => void;
 };
 
 /** Every video that is on its way or didn't make it. One that goes up while they look at it says so and stays. */
-export default function PostingSheet({ visible, onClose, onFullyDismissed }: PostingSheetProps) {
+export default function PostingSheet({ project = null, visible, onClose, onFullyDismissed }: PostingSheetProps) {
   const { t } = useTranslation('video');
-  const posts = useAllVideoPosts(true);
+  const posts = useVideoPosts(project);
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
   const unseen = posts.filter(({ id, status }) => status.kind !== 'live' && !seen.has(id));
   if (unseen.length > 0) {

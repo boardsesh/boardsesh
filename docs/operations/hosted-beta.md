@@ -977,7 +977,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     many are on their way, and a video on the sheet only "Making a copy to post." The row has a title, one line and the
     track in every state, so the list under it doesn't move. The phone is kept awake only while a cut runs
     (`cutting.ts`).
-  - **The sheet** (`PostingSheet.tsx`) has every one of them: the climb, how it is doing, how far, and **Try again**,
+  - **The sheet** (`PostingSheet.tsx`) lists all posts unless opened from Your videos on one climb, where it only lists posts for that climb. Each row shows the climb, how it is doing, how far, and **Try again**,
     **Post now**, **Wait for Wi-Fi**, **Stop posting** or **Remove this video**. The row, a card that isn't live yet and
     the line above the cards open it. The words are those of the player (`use-own-words.ts`). State changes are read
     out, percentages are not. A live one whose log the server doesn't have says that only they can watch, and

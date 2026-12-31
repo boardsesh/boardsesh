@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { PostingNow } from '../../lib/video-post/posting-now';
 import { usePostingNow } from '../../lib/video-post/use-posting-now';
+import type { PostingClimb } from '../../lib/video-post/use-video-posts';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
@@ -55,8 +56,11 @@ export const PostingRowView = memo(function PostingRowView({ posting, onOpen }: 
 });
 
 /** Hears every percent itself, so the list around it is not drawn again for one. Nothing while nothing is posting. */
-export function PostingRow({ onOpen }: Pick<PostingRowViewProps, 'onOpen'>) {
-  const posting = usePostingNow();
+export function PostingRow({
+  project,
+  onOpen,
+}: Pick<PostingRowViewProps, 'onOpen'> & { project?: PostingClimb | null }) {
+  const posting = usePostingNow(project);
   return posting ? <PostingRowView posting={posting} onOpen={onOpen} /> : null;
 }
 
