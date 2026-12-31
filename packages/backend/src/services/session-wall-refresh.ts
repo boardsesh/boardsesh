@@ -13,12 +13,15 @@ type SessionBoardPathChanged = Extract<SessionEvent, { __typename?: 'SessionBoar
  * session is on (`resolveSessionBoards`). When that wall changes, every
  * connected peer's `sessionUpdates` and `queueUpdates` re-project what they
  * already sent. The signal rides the session channel as `SessionBoardPathChanged`
- * with two server-only fields; GraphQL never serializes them, and an instance
+ * with server-only fields; GraphQL never serializes them, and an instance
  * that predates them treats the event as an ordinary path change.
  */
 export type SessionBoardPathChangedMessage = SessionBoardPathChanged & {
   /** False for an angle-only change, which cannot move the wall. Missing reads as true. */
   wallChanged?: boolean;
+  /** An angle sent as geometry may belong to a private named wall. Project
+   * this path per viewer. Older subscribers see only the submitted geometry. */
+  storedBoardPath?: string;
   /**
    * The path did not change; only the wall did (a lit climb's binding or a newer
    * tick). Subscribers re-project identities and send no path event of their own.
@@ -47,12 +50,14 @@ export function publishSessionBoardPathChanged(
   boardPath: string,
   changedByParticipantId: string | null,
   wallChanged: boolean,
+  storedBoardPath = boardPath,
 ): void {
   const event: SessionBoardPathChangedMessage = {
     __typename: 'SessionBoardPathChanged',
     boardPath,
     changedByParticipantId,
     wallChanged,
+    ...(storedBoardPath !== boardPath ? { storedBoardPath } : {}),
   };
   pubsub.publishSessionEvent(sessionId, event);
 }

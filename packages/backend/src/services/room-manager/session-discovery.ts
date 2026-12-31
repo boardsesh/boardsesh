@@ -7,6 +7,7 @@ import {
 import { lockActiveBoardForWrite } from '../board-reference-lock';
 import type { DbTransaction } from '../../db/after-commit';
 import { publishSessionBoardPathChanged } from '../session-wall-refresh';
+import { sessionPathAtAngle } from '../session-angle';
 import {
   notifyResourcePrivacyChanged,
   projectSessionBoardPath,
@@ -68,9 +69,10 @@ export async function getSessionById(sessionId: string): Promise<LiveSession | n
 /** Change the path and its durable privacy parents in the same transaction. */
 export async function updateSessionBoardPathIfChanged(
   sessionId: string,
-  boardPath: string,
+  requestedPath: string,
   viewerId?: string | null,
   changedByParticipantId: string | null = null,
+  angleOnly = false,
 ): Promise<string | null> {
   const transition = await runWithDatabaseTransaction(async (executor) => {
     const tx = executor as unknown as DbTransaction;
@@ -81,17 +83,24 @@ export async function updateSessionBoardPathIfChanged(
     if (!snapshot) {
       throw new Error(`updateSessionBoardPathIfChanged: session ${sessionId} not found`);
     }
-    const boardId = await resolveSessionBoardId(boardPath, viewerId, sessionId);
+    const requestedId = await resolveSessionBoardId(requestedPath, viewerId, sessionId);
     const previousPathBoardId =
       snapshot.boardId ?? (await resolveSessionBoardId(snapshot.boardPath ?? '', viewerId, sessionId));
-    // A session is readable only through every wall it references. Prior wall
-    // activity stays capped when the party moves to another wall.
-    const parents = [
-      ...new Set([snapshot.boardId, previousPathBoardId, boardId].filter((id): id is number => id !== null)),
-    ];
+    // Keep prior walls as location constraints. A projected angle request
+    // can have no board ID even though the session is on a named wall.
+    const parents = [...new Set([previousPathBoardId, requestedId].filter((id): id is number => id !== null))];
+    let currentWall: Awaited<ReturnType<typeof lockActiveBoardForWrite>> | null = null;
     for (const parentId of [...parents].sort((first, second) => first - second)) {
-      if (!(await lockActiveBoardForWrite(tx, { id: parentId }, { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS }))) {
+      const locked = await lockActiveBoardForWrite(
+        tx,
+        { id: parentId },
+        { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS },
+      );
+      if (!locked) {
         throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+      }
+      if (parentId === previousPathBoardId) {
+        currentWall = locked;
       }
     }
     // Board-before-session matches tick writers. Recheck the snapshot after
@@ -104,14 +113,16 @@ export async function updateSessionBoardPathIfChanged(
     if (!existing || existing.boardPath !== snapshot.boardPath || existing.boardId !== snapshot.boardId) {
       throw new GraphQLError('This session changed. Retry the session action.', { extensions: { code: 'CONFLICT' } });
     }
-    if ((await resolveSessionBoardId(boardPath, viewerId, sessionId)) !== boardId) {
+    if ((await resolveSessionBoardId(requestedPath, viewerId, sessionId)) !== requestedId) {
       throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
     }
     await requireResourceAccess('session', sessionId, viewerId);
+    const boardPath = angleOnly ? sessionPathAtAngle(existing.boardPath, requestedPath, currentWall) : requestedPath;
+    const boardId = angleOnly ? existing.boardId : requestedId;
     if (existing.boardPath === boardPath && existing.boardId === boardId) {
       return null;
     }
-    if (parents.length) {
+    if (!angleOnly && parents.length) {
       await tx
         .insert(sessionBoards)
         .values(parents.map((parentId) => ({ sessionId, boardId: parentId })))
@@ -120,7 +131,8 @@ export async function updateSessionBoardPathIfChanged(
     await tx.update(sessions).set({ boardPath, boardId, lastActivity: new Date() }).where(eq(sessions.id, sessionId));
     return {
       previous: existing.boardPath,
-      parentChanged: existing.boardId !== boardId || previousPathBoardId !== boardId,
+      boardPath,
+      parentChanged: !angleOnly && (existing.boardId !== boardId || previousPathBoardId !== boardId),
     };
   });
   if (!transition) {
@@ -132,7 +144,13 @@ export async function updateSessionBoardPathIfChanged(
   // both walls are public, so connected peers re-project their roster and
   // queue. An angle change keeps the wall: peers only apply the path.
   // Published before the preview's fallible reads.
-  publishSessionBoardPathChanged(sessionId, boardPath, changedByParticipantId, transition.parentChanged);
+  publishSessionBoardPathChanged(
+    sessionId,
+    requestedPath,
+    changedByParticipantId,
+    transition.parentChanged,
+    transition.boardPath,
+  );
   if (transition.parentChanged) {
     // The move has committed, and a retry would find the path already stored,
     // so a failed kiosk refresh is logged rather than failing the move.

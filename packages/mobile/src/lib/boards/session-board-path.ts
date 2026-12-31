@@ -1,4 +1,6 @@
-import { buildBoardPath } from '@boardsesh/board-config';
+import { buildBoardPath, parseNamedBoardPath } from '@boardsesh/board-config';
+import type { UserBoard } from '@boardsesh/shared-schema';
+import { sessionBoardPathNamesBoard } from './gym-board-for-climb';
 import { drivesWithoutBluetooth } from './board-lighting';
 
 /** The board fields a session path needs. Everything else on `UserBoard` is irrelevant here. */
@@ -46,4 +48,16 @@ export function buildSessionBoardPath(board: SessionBoardPathSource, angleOverri
     return `/b/${board.slug}/${angle}`;
   }
   return buildBoardPath(board.boardType, board.layoutId, board.sizeId, board.setIds, angle);
+}
+
+/** A tilt change may follow the crew's wall, but must never switch it. Keep
+ * its named or positional identity even if the active card lacks metadata. */
+export function sessionPathAtAngle(path: string, board: UserBoard, angle: number): string | null {
+  if (!sessionBoardPathNamesBoard(path, board)) {
+    return null;
+  }
+  const named = parseNamedBoardPath(path);
+  return named
+    ? `/b/${named.slug}/${angle}`
+    : buildBoardPath(board.boardType, board.layoutId, board.sizeId, board.setIds, angle);
 }

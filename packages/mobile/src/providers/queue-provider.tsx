@@ -425,11 +425,17 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     laneFailedAddUuidsRef.current.clear();
     laneUnsentRemovalUuidsRef.current.clear();
   }, []);
+  // Pending tilts suppress stale reconnect snapshots until the latest request settles.
+  const pendingLocalBoardPathRef = useRef<string | null>(null);
+  const boardPathBroadcastTokenRef = useRef(0);
   // A real origin switch gets an independent lane. A request already on the
   // old lane may still settle, but its generation fence prevents it from sending
   // more work or reconciling into the new room. In particular, a hung old-room
   // request must not hold the new room's playlist behind its promise tail.
   const resetQueueMutationLane = useCallback(() => {
+    // A confirmed JOIN rebinds the socket before the local session ID changes.
+    boardPathBroadcastTokenRef.current += 1;
+    pendingLocalBoardPathRef.current = null;
     queueMutationGenerationRef.current += 1;
     queueMutationTailRef.current = Promise.resolve();
     resyncFlightsByOriginRef.current.clear();
@@ -472,17 +478,6 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // telemetry (which can't observe the functional state updater's result).
   const sessionRuntimeStateRef = useRef(sessionRuntimeState);
   sessionRuntimeStateRef.current = sessionRuntimeState;
-  // The boardPath of a local angle change whose setSessionBoardPath broadcast is
-  // still in flight, else null. While set, the reconnect roster-snapshot's
-  // angle-follow is suppressed (see useSessionRealtime) so a snapshot carrying
-  // the session's not-yet-updated boardPath can't drag the wall back off the
-  // angle we just picked.
-  const pendingLocalBoardPathRef = useRef<string | null>(null);
-  // Monotonic token so an in-flight setSessionBoardPath only clears the guard
-  // when it's still the latest — two overlapping calls carrying the SAME
-  // boardPath string can't be told apart by value, so a token is what keeps a
-  // rapid same-value toggle from clearing the ref while a later call is live.
-  const boardPathBroadcastTokenRef = useRef(0);
   const sessionUsers = sessionRuntimeState.users;
   const lastConnectedBoardSerial = sessionRuntimeState.lastConnectedBoardSerial;
   // Session-scoped "the current climb is lit on a wall" indicator. Flipped on by
@@ -1466,7 +1461,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // failure the server's value is authoritative again), but only if a newer
   // local change hasn't already superseded this one.
   const setSessionBoardPath = useCallback(
-    async (boardPath: string) => {
+    async (boardPath: string, options?: { angleOnly: boolean }) => {
       const board = parseBoardPath(boardPath);
       if (board && !boardVisibilityRef.current(board)) {
         return;
@@ -1474,7 +1469,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       const token = ++boardPathBroadcastTokenRef.current;
       pendingLocalBoardPathRef.current = boardPath;
       try {
-        return await mutations.setSessionBoardPath(boardPath);
+        // A JOIN or delayed echo can briefly show another path. Only the
+        // server can compare a projected tilt against the wall it still owns.
+        return await mutations.setSessionBoardPath(boardPath, {
+          ...options,
+          isCurrent: () => boardPathBroadcastTokenRef.current === token,
+        });
       } finally {
         // Clear only if a newer broadcast hasn't superseded us (token match) —
         // robust against two overlapping calls with the same boardPath.

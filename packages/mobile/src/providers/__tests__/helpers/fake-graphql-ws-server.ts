@@ -40,6 +40,7 @@ export function createFakeGraphqlWsServer() {
     'ReportWallDisconnect',
     'SetSessionBoardSerial',
     'SetSessionBoardPath',
+    'SetSessionBoardAngle',
     'SetSessionRestCadence',
   ]);
 
@@ -68,6 +69,7 @@ export function createFakeGraphqlWsServer() {
     holdNextJoinReply: null as ((variables: Record<string, unknown>, reply: () => void) => void) | null,
     holdNextJoin: null as ((complete: () => void) => void) | null,
     rateLimitNextJoin: false,
+    rateLimitNextBoardPath: false,
   };
 
   function lowerFirst(name: string): string {
@@ -192,19 +194,26 @@ export function createFakeGraphqlWsServer() {
         this.completeJoin(id, variables, operationName);
         return;
       }
-      if (operationName === 'JoinSession') {
-        if (queueFeed.rateLimitNextJoin) {
+      if (
+        (operationName === 'JoinSession' && queueFeed.rateLimitNextJoin) ||
+        (operationName === 'SetSessionBoardAngle' && queueFeed.rateLimitNextBoardPath)
+      ) {
+        if (operationName === 'JoinSession') {
           queueFeed.rateLimitNextJoin = false;
-          operations.push({ connectionId: this.connectionId, operationName, outcome: 'rate_limited' });
-          this.deliverLater([
-            {
-              id,
-              type: 'error',
-              payload: [{ message: 'Rate limit exceeded', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 2 } }],
-            },
-          ]);
-          return;
+        } else {
+          queueFeed.rateLimitNextBoardPath = false;
         }
+        operations.push({ connectionId: this.connectionId, operationName, outcome: 'rate_limited' });
+        this.deliverLater([
+          {
+            id,
+            type: 'error',
+            payload: [{ message: 'Rate limit exceeded', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 2 } }],
+          },
+        ]);
+        return;
+      }
+      if (operationName === 'JoinSession') {
         if (queueFeed.holdNextJoin) {
           const hold = queueFeed.holdNextJoin;
           queueFeed.holdNextJoin = null;
@@ -365,6 +374,7 @@ export function createFakeGraphqlWsServer() {
       queueFeed.holdNextJoinReply = null;
       queueFeed.holdNextJoin = null;
       queueFeed.rateLimitNextJoin = false;
+      queueFeed.rateLimitNextBoardPath = false;
     },
   };
 }

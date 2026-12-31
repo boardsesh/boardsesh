@@ -42,7 +42,6 @@ type BluetoothCtx = {
 const ctrl = vi.hoisted(() => ({
   board: null as BoardFields | null,
   bluetooth: null as BluetoothCtx,
-  setActiveBoard: vi.fn(),
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
 }));
 const haptics = vi.hoisted(() => ({ light: vi.fn() }));
@@ -116,8 +115,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   }),
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: ctrl.board }),
-  useSetActiveBoard: () => ctrl.setActiveBoard,
+  useActiveBoard: () => ({ data: ctrl.board, isBoardSelectionCurrent: () => true }),
 }));
 vi.mock('../../../providers/bluetooth-provider', () => ({ useOptionalBluetoothContext: () => ctrl.bluetooth }));
 vi.mock('../../../providers/quantum-bluetooth-context', () => ({
@@ -128,11 +126,12 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../providers/ble-control-sheet-provider', () => ({
   useBleControlSheet: () => ({ open: vi.fn(), close: vi.fn() }),
 }));
-// The shared lightbulb hook also reads board presence + session state. Inert
-// defaults here so the bulb follows local BLE (boardId null → session fallback,
-// which is false), keeping these tests focused on the chrome layout.
+// A solo session with no board presence leaves the bulb on local BLE.
 vi.mock('../../../providers/board-presence-provider', () => ({ useBoardPresenceControls: () => ({ boardId: null }) }));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../../providers/queue-provider', () => ({
+  useQueueSessionId: () => ({ sessionId: null }),
+  useQueueActions: () => ({}),
   useQueueSessionControls: () => ({ isSessionWallLit: false, sessionId: null }),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));

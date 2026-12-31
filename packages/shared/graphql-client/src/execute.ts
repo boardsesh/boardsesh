@@ -48,6 +48,8 @@ export type ExecuteOptions = {
   rateLimitJitterMs?: number;
   /** Notified before each retry wait — web wires a "catching up" snackbar here. */
   onRateLimited?: (event: RateLimitRetryEvent) => void;
+  /** Re-establish any required session after the wait and before reading the live client. */
+  beforeRateLimitRetry?: () => Promise<void>;
   /** Injectable sleep (tests pass an immediate/controlled resolver). */
   sleep?: (ms: number) => Promise<void>;
 };
@@ -61,6 +63,7 @@ function normalizeExecuteOptions(timeoutOrOptions: number | ExecuteOptions | und
     maxRateLimitDelayMs: options.maxRateLimitDelayMs ?? RATE_LIMIT_MAX_WAIT_MS,
     rateLimitJitterMs: options.rateLimitJitterMs ?? RATE_LIMIT_RETRY_JITTER_MS,
     onRateLimited: options.onRateLimited ?? (() => {}),
+    beforeRateLimitRetry: options.beforeRateLimitRetry ?? (() => Promise.resolve()),
     sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
   };
 }
@@ -203,6 +206,7 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
           operationName: opName,
         });
         await options.sleep(retryAfterMs);
+        await options.beforeRateLimitRetry();
       }
     }
   }

@@ -4,7 +4,7 @@
 // connect (#7001). They must give the same answer. If they didn't, Connect would
 // take the climber to one board while the Switch board button named another.
 
-import type { UserBoard } from '@boardsesh/shared-schema';
+import { normalizeSetIdsForCompare, type UserBoard } from '@boardsesh/shared-schema';
 import { formatBoardDisplayName, parseBoardPath, parseNamedBoardPath } from '@boardsesh/board-config';
 import { boardLooselyMatches } from './board-matches';
 
@@ -104,6 +104,6 @@ export function sessionBoardPathNamesBoard(
     parsed.boardName === board.boardType &&
     parsed.layoutId === board.layoutId &&
     parsed.sizeId === board.sizeId &&
-    parsed.setIds === board.setIds
+    normalizeSetIdsForCompare(parsed.setIds) === normalizeSetIdsForCompare(board.setIds)
   );
 }

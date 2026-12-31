@@ -19,6 +19,8 @@ import { socialBoardQueries } from '../graphql/resolvers/social/boards';
 import { updateSessionBoardPathIfChanged } from '../services/room-manager/session-discovery';
 import { roomManager } from '../services/room-manager';
 import { buildSessionPayload } from '../graphql/resolvers/sessions/helpers';
+import { sessionMutations } from '../graphql/resolvers/sessions/mutations';
+import { sessionSubscriptions } from '../graphql/resolvers/sessions/subscriptions';
 
 const HOST = 'home-wall-host';
 const GRANTEE = 'home-wall-grantee';
@@ -62,6 +64,7 @@ beforeAll(async () => {
       board('invite-only-home-wall', { isPublic: false }),
       board('other-home-wall', { isPublic: true }),
       board('private-gym-wall', { isPublic: false, gymId: Number(gym.id) }),
+      board('unlisted-gym-wall', { isPublic: true, isUnlisted: true, gymId: Number(gym.id) }),
       board('private-spray-wall', {
         isPublic: false,
         boardType: 'spray',
@@ -136,6 +139,41 @@ describe('a session member on a home wall', () => {
       .where(eq(schema.boardSessions.id, sessionId));
     expect(session).toEqual({ boardPath: named('private-home-wall', 45), boardId: boardIds.get('private-home-wall') });
   });
+
+  it.each(['private-gym-wall', 'unlisted-gym-wall'])(
+    'keeps %s named for the host without disclosing it through an angle response or echo',
+    async (slug) => {
+      const connectionId = await sessionOn(slug);
+      const participantId = 'member-pid';
+      const ctx: ConnectionContext = { ...viewer(MEMBER), connectionId, participantId, sessionId, transport: 'ws' };
+      const stream = sessionSubscriptions.sessionUpdates.subscribe(undefined, { sessionId }, ctx);
+      try {
+        expect((await stream.next()).value).toMatchObject({
+          sessionUpdates: { __typename: 'SessionRosterSnapshot', boardPath: GEOMETRY },
+        });
+        await stream.next(); // Rest clock seed.
+        const result = await sessionMutations.setSessionBoardPath(
+          undefined,
+          { boardPath: 'kilter/1/1/1/45', angleOnly: true },
+          ctx,
+        );
+        expect(result.boardPath).toBe('/kilter/1/1/1/45');
+        expect((await stream.next()).value).toEqual({
+          sessionUpdates: {
+            __typename: 'SessionBoardPathChanged',
+            changedByParticipantId: participantId,
+            boardPath: '/kilter/1/1/1/45',
+          },
+        });
+        expect(await roomManager.getSessionById(sessionId)).toMatchObject({
+          boardPath: named(slug, 45),
+          boardId: boardIds.get(slug),
+        });
+      } finally {
+        await stream.return();
+      }
+    },
+  );
 
   it('cannot carry the wall into a session of their own', async () => {
     await sessionOn('private-home-wall');

@@ -161,7 +161,7 @@ const queueMutations = vi.hoisted(() => ({
   confirmClimbOnWall: vi.fn(async () => {}),
   reportWallDisconnect: vi.fn(async () => {}),
   setSessionBoardSerial: vi.fn(async () => {}),
-  setSessionBoardPath: vi.fn(async () => {}),
+  setSessionBoardPath: vi.fn(async (_path: string, _options: { isCurrent: () => boolean }) => {}),
   // Read-only classification of a LOCAL absence, backed in production by the
   // shared factory's removal ledger (#4009). These tests verify how the
   // provider BRANCHES on the verdict; the ledger that produces it is covered in
@@ -1391,14 +1391,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     act(() => {
       sessionUpdatesSink.next({
@@ -2085,14 +2078,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     act(() => {
       sessionUpdatesSink.next({
@@ -2172,14 +2158,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     act(() => {
       sessionUpdatesSink.next({
@@ -2209,10 +2188,7 @@ describe('QueueProvider session update subscription', () => {
     });
   });
 
-  it('follows the angle carried by a roster snapshot (heals a dropped board-path change)', async () => {
-    const snapshots: Snapshot[] = [];
-    renderProvider((snapshot) => snapshots.push(snapshot));
-
+  async function waitForSessionUpdates() {
     await waitFor(() => {
       expect(ws.getSessionUpdatesSink()).not.toBeNull();
     });
@@ -2220,6 +2196,35 @@ describe('QueueProvider session update subscription', () => {
     if (!sessionUpdatesSink) {
       throw new Error('session updates sink was not captured');
     }
+    return sessionUpdatesSink;
+  }
+
+  it('keeps an explicit wall switch current through a delayed echo of the prior switch', async () => {
+    const snapshots: Snapshot[] = [];
+    renderProvider((snapshot) => snapshots.push(snapshot));
+    const sink = await waitForSessionUpdates();
+    await snapshots.at(-1)?.setSessionBoardPath('/b/third-wall/30');
+    const [, { isCurrent }] = queueMutations.setSessionBoardPath.mock.calls.at(-1)!;
+    expect(isCurrent()).toBe(true);
+    act(() => {
+      sink.next({
+        data: {
+          sessionUpdates: {
+            __typename: 'SessionBoardPathChanged',
+            boardPath: '/b/second-wall/30',
+            changedByParticipantId: 'participant-1',
+          },
+        },
+      });
+    });
+    expect(isCurrent()).toBe(true);
+  });
+
+  it('follows the angle carried by a roster snapshot (heals a dropped board-path change)', async () => {
+    const snapshots: Snapshot[] = [];
+    renderProvider((snapshot) => snapshots.push(snapshot));
+
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     // The seed/reconcile snapshot carries the session's authoritative boardPath;
     // with no local change pending, its angle is applied to the wall.
@@ -2248,13 +2253,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     // Fire the local change (don't await — the hung mutation keeps it in flight).
     act(() => {
@@ -2344,14 +2343,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     let resolveStoredBoard!: (board: UserBoard) => void;
     activeBoard.getStoredActiveBoard.mockReturnValueOnce(
@@ -2395,14 +2387,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     let finishEndSession!: () => void;
     http.request.mockReturnValueOnce(
@@ -2445,14 +2430,7 @@ describe('QueueProvider session update subscription', () => {
     const snapshots: Snapshot[] = [];
     renderProvider((snapshot) => snapshots.push(snapshot));
 
-    await waitFor(() => {
-      expect(ws.getSessionUpdatesSink()).not.toBeNull();
-    });
-
-    const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) {
-      throw new Error('session updates sink was not captured');
-    }
+    const sessionUpdatesSink = await waitForSessionUpdates();
 
     let rejectEndSession!: (error: unknown) => void;
     http.request.mockReturnValueOnce(

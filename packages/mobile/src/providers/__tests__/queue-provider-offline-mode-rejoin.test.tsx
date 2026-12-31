@@ -26,8 +26,7 @@ vi.mock('../queue/use-board-continuation-feed', () => ({
   useBoardContinuationFeed: () => ({ climbs: [], isSettled: true }),
 }));
 
-import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { createElement, useEffect, type RefObject } from 'react';
+import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { MUTATION_TIMEOUT_MS } from '@boardsesh/graphql-client';
@@ -202,45 +201,10 @@ import {
   setDevForcedUnreachable,
   setOfflineMode,
 } from '../../lib/connectivity/connectivity-store';
-import { ConnectivityBridge } from '../../components/connectivity-bridge';
 import { disposeWsClient } from '../../lib/graphql/ws-client';
 import { WS_LAZY_CLOSE_TIMEOUT_MS } from '../../lib/graphql/ws-client-core';
 import { __resetWsClientLifecycleForTests } from '../../lib/graphql/ws-client-lifecycle';
-import { QueueProvider, useQueue } from '../queue-provider';
-
-type QueueHandle = ReturnType<typeof useQueue>;
-
-function Probe({ queueRef }: { queueRef: RefObject<QueueHandle | null> }) {
-  const queue = useQueue();
-  useEffect(() => {
-    queueRef.current = queue;
-  }, [queue, queueRef]);
-  return null;
-}
-
-function renderAppWithRefresh() {
-  const queueRef: RefObject<QueueHandle | null> = { current: null };
-  const app = () =>
-    createElement(
-      'div',
-      null,
-      createElement(ConnectivityBridge),
-      createElement(QueueProvider, null, createElement(Probe, { queueRef })),
-    );
-  const screen = render(app());
-  return { queueRef, refresh: () => screen.rerender(app()) };
-}
-
-function renderApp() {
-  return renderAppWithRefresh().queueRef;
-}
-
-function currentQueue(queueRef: RefObject<QueueHandle | null>): QueueHandle {
-  if (!queueRef.current) {
-    throw new Error('queue context not mounted');
-  }
-  return queueRef.current;
-}
+import { renderApp, renderAppWithRefresh, currentQueue } from './helpers/render-queue-with-connectivity';
 
 /** Server-side records of membership-requiring mutations from `fromIndex` on. */
 function sessionMutationsSince(fromIndex: number) {
@@ -328,6 +292,56 @@ describe('QueueProvider — crew session after Offline mode on → off', () => {
     expect(sessionMutationsSince(mark)).toEqual([
       { connectionId: socket.connectionId, operationName: 'ConfirmClimbOnWall', outcome: 'ok' },
     ]);
+  });
+
+  it.each(['confirmed switch', 'slow rejoin'])('scopes a throttled angle retry during a %s', async (change) => {
+    const queueRef = renderApp();
+    const socket = await waitForLiveSession();
+    server.queueFeed.rateLimitNextBoardPath = true;
+    const sends = () => server.operations.filter(({ operationName }) => operationName === 'SetSessionBoardAngle');
+    vi.useFakeTimers();
+    const pending = currentQueue(queueRef).setSessionBoardPath('kilter/1/10/1,2/30', { angleOnly: true });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(sends().map(({ outcome }) => outcome)).toEqual(['rate_limited']);
+
+    if (change === 'confirmed switch') {
+      let finishSwitch!: () => void;
+      activeBoard.setActiveBoard.mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishSwitch = () => resolve(true);
+          }),
+      );
+      const boardPath = 'kilter/1/10/1,2/40';
+      const joining = currentQueue(queueRef).joinSession('session-2', {
+        boardPath,
+        expectedBoardPath: boardPath,
+        userBoard: activeBoard.stored,
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(4000));
+      expect(socket.joinedSessionId).toBe('session-2');
+      expect(currentQueue(queueRef).sessionId).toBe('session-1');
+      expect(sends()).toHaveLength(1);
+      await act(async () => {
+        finishSwitch();
+        await vi.advanceTimersByTimeAsync(100);
+        await joining;
+      });
+    } else {
+      await act(async () => {
+        setOfflineMode(true, 'more');
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      server.queueFeed.joinLatencyMs = 5000;
+      await act(async () => {
+        setOfflineMode(false, 'more');
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(sends()).toHaveLength(1);
+      await act(async () => vi.advanceTimersByTimeAsync(2000));
+      expect(sends().map(({ outcome }) => outcome)).toEqual(['rate_limited', 'ok']);
+    }
+    await pending;
   });
 
   it('starts the target streams without sending a second join after a confirmed switch', async () => {
@@ -729,23 +743,7 @@ describe('QueueProvider — a wall move in flight across a socket drop', () => {
   async function moveAcrossASocketDrop(hold: 'unapplied' | 'applied', beforeTheDrop: () => void = () => {}) {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const wallHistory: Array<string | null> = [];
-    const queueRef: RefObject<QueueHandle | null> = { current: null };
-    function HistoryProbe() {
-      const queue = useQueue();
-      useEffect(() => {
-        queueRef.current = queue;
-        wallHistory.push(queue.state.currentClimbQueueItem?.uuid ?? null);
-      }, [queue]);
-      return null;
-    }
-    render(
-      createElement(
-        'div',
-        null,
-        createElement(ConnectivityBridge),
-        createElement(QueueProvider, null, createElement(HistoryProbe)),
-      ),
-    );
+    const { queueRef } = renderAppWithRefresh(wallHistory);
     const firstSocket = await waitForLiveSession();
     await waitFor(() => {
       expect(queueRef.current?.state.currentClimbQueueItem?.uuid).toBe('shadow-chaser');

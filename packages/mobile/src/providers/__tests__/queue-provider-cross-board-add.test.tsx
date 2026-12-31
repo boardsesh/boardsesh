@@ -329,19 +329,24 @@ describe('QueueProvider cross-board add gate', () => {
     expect(analytics.track).not.toHaveBeenCalledWith(SHARED_EVENTS.ClimbAddedToQueue, expect.anything());
   });
 
-  it('switching activates the owned board at ITS OWN angle, queues the climb, and tells peers', async () => {
+  async function switchForClimb(climbUuid: string) {
     const provider = await mountProvider();
 
     let pending!: Promise<'added' | 'cancelled'>;
     act(() => {
-      pending = provider.latest().addToQueue(tensionItem('foreign'));
+      pending = provider.latest().addToQueue(tensionItem(climbUuid));
     });
     await answerPrompt(0, 'switch');
     await expect(pending).resolves.toBe('added');
+    return provider;
+  }
+
+  it('switching activates the owned board at ITS OWN angle, queues the climb, and tells peers', async () => {
+    const provider = await switchForClimb('foreign');
 
     expect(setActiveBoard).toHaveBeenCalledWith(boards.tension);
-    // Its stored 25°, never a synthesised 0.
-    expect(queueMutations.setSessionBoardPath).toHaveBeenCalledWith(buildBoardPath('tension', 8, 12, '3,4', 25));
+    const expectedPath = buildBoardPath('tension', 8, 12, '3,4', 25);
+    expect(queueMutations.setSessionBoardPath).toHaveBeenCalledWith(expectedPath, { isCurrent: expect.any(Function) });
     // The add is the SAME synced body, not a local-only dispatch.
     expect(queueUuids(provider.latest())).toEqual(['foreign']);
     expect(queueMutations.addQueueItem).toHaveBeenCalledTimes(1);
@@ -351,15 +356,7 @@ describe('QueueProvider cross-board add gate', () => {
     queueMutations.setSessionBoardPath.mockImplementation(async () => {
       throw new Error('join failed');
     });
-    const provider = await mountProvider();
-
-    let pending!: Promise<'added' | 'cancelled'>;
-    act(() => {
-      pending = provider.latest().addToQueue(tensionItem('foreign'));
-    });
-    await answerPrompt(0, 'switch');
-    // The local add still succeeds — only the peers' follow is lost.
-    await expect(pending).resolves.toBe('added');
+    const provider = await switchForClimb('foreign');
     expect(queueUuids(provider.latest())).toEqual(['foreign']);
 
     await waitFor(() => {
@@ -373,17 +370,12 @@ describe('QueueProvider cross-board add gate', () => {
   it('keeps a personal ledless wall named when switching boards in a session', async () => {
     const ledlessBoard = { ...boards.tension, hasLeds: false, gymId: null };
     roster.boards = [boards.kilter, ledlessBoard];
-    const provider = await mountProvider();
-
-    let pending!: Promise<'added' | 'cancelled'>;
-    act(() => {
-      pending = provider.latest().addToQueue(tensionItem('ledless-switch'));
-    });
-    await answerPrompt(0, 'switch');
-    await expect(pending).resolves.toBe('added');
+    await switchForClimb('ledless-switch');
 
     expect(setActiveBoard).toHaveBeenCalledWith(ledlessBoard);
-    expect(queueMutations.setSessionBoardPath).toHaveBeenCalledWith('/b/board-tension/25');
+    expect(queueMutations.setSessionBoardPath).toHaveBeenCalledWith('/b/board-tension/25', {
+      isCurrent: expect.any(Function),
+    });
   });
 
   it('cancels the add when activating the board fails, rather than rejecting into the void', async () => {

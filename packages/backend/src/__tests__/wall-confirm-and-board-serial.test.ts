@@ -400,11 +400,7 @@ describe('setSessionBoardPath mutation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // `clearAllMocks` only clears call history; queued
-    // `mockResolvedValueOnce` from tests that throw early (e.g. the
-    // missing-participantId hard-error) survive into the next test and
-    // get consumed in the wrong place. Reset implementation explicitly
-    // for the mocks this block sets per-test so each test starts clean.
+    // Clear queued responses too. A missing participant throws before consuming one.
     roomManagerMock.updateSessionBoardPathIfChanged.mockReset();
     requireSessionMemberMock.mockResolvedValue(undefined);
     // Default: the read-back returns the new boardPath that the test wrote.
@@ -432,6 +428,7 @@ describe('setSessionBoardPath mutation', () => {
       newPath,
       undefined,
       'participant-1',
+      false,
     );
     // The real service publishes after commit; the resolver must not duplicate it.
     expect(pubsubMock.publishSessionEvent).not.toHaveBeenCalled();
@@ -449,6 +446,7 @@ describe('setSessionBoardPath mutation', () => {
       newPath,
       undefined,
       'participant-1',
+      false,
     );
     expect(pubsubMock.publishSessionEvent).not.toHaveBeenCalled();
   });
@@ -475,11 +473,7 @@ describe('setSessionBoardPath mutation', () => {
   });
 
   it('throws when the session row vanished between membership check and the response read', async () => {
-    // Race scenario: leaveSession (or a sweep) deletes the row after
-    // requireSessionMember passed but before the response builder reads
-    // sessionData. The resolver throws explicitly rather than returning
-    // a malformed Session with an empty-string boardPath next to nullable
-    // fields filled with null.
+    // A sweep can remove the session after the membership check.
     roomManagerMock.updateSessionBoardPathIfChanged.mockResolvedValueOnce(oldPath);
     roomManagerMock.getSessionById.mockResolvedValueOnce(null);
     const ctx = makeCtx({ participantId: 'participant-1' });
@@ -494,6 +488,7 @@ describe('setSessionBoardPath mutation', () => {
       newPath,
       undefined,
       'participant-1',
+      false,
     );
     expect(pubsubMock.publishSessionEvent).not.toHaveBeenCalled();
   });
@@ -529,12 +524,14 @@ describe('setSessionBoardPath mutation', () => {
       newPath,
       undefined,
       'participant-a',
+      false,
     );
     expect(roomManagerMock.updateSessionBoardPathIfChanged).toHaveBeenCalledWith(
       'session-1',
       newPath,
       undefined,
       'participant-b',
+      false,
     );
     expect(pubsubMock.publishSessionEvent).not.toHaveBeenCalled();
   });
