@@ -113,6 +113,21 @@ describe('PlayDrawerHeader project chip (#5971)', () => {
     expect(container.textContent).toContain('V4');
   });
 
+  it('keeps the send count without a Project chip on an ungraded MoonBoard angle (#9447)', () => {
+    const { container } = render(
+      createElement(PlayDrawerHeader, {
+        ...baseProps,
+        boardName: 'moonboard',
+        angle: 25,
+        statsAngle: 25,
+        difficulty: '',
+        ascensionistCount: 2,
+      }),
+    );
+    expect(container.textContent).toContain('2 sends');
+    expect(chip(container)).toBeNull();
+  });
+
   it('leaves a Kilter climb with no stats yet blank, not a project', () => {
     const { container } = render(
       createElement(PlayDrawerHeader, { ...baseProps, boardName: 'kilter', difficulty: '', statsAngle: null }),

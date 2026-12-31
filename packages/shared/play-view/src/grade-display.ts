@@ -430,6 +430,11 @@ export function isProjectClimb({
   if (isDraft === true || !statsKnown) {
     return false;
   }
+  // MoonBoard often grades a problem at only one angle. The other can
+  // already have sends even when there is no grade or estimate to show.
+  if (boardName === 'moonboard' && (ascensionistCount ?? 0) > 0) {
+    return false;
+  }
   if (boardName === 'spray' && ascensionistCount === 0) {
     return true;
   }
