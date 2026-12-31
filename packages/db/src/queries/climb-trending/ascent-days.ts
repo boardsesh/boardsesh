@@ -33,15 +33,37 @@ const MERGE_SETTLE_DAYS = 7;
  */
 export const MAX_RECORD_GAP_DAYS = 9;
 
-/**
- * Today's counts of the stats rows updated since the last run, through
- * `board_climb_stats_sync_cursor_idx`; of the whole board without a `since`.
- */
-export function currentCounts(boardType: string, since: string | null): SQL {
+/** Climbs after `after`, up to and including `through`; null means no limit on that side. */
+export type ClimbRange = { after: string | null; through: string | null };
+
+/** The stats rows updated since the last run, through `board_climb_stats_sync_cursor_idx`; the whole board without a `since`. */
+function changedStatsCondition(boardType: string, since: string | null): SQL {
+  return sql`board_type = ${boardType}
+      ${since === null ? sql`` : sql`AND updated_at >= ${since}::timestamp - ${WATERMARK_SLACK}::interval`}`;
+}
+
+export const WHOLE_BOARD: ClimbRange = { after: null, through: null };
+
+/** The board cut into ranges of about `size` stats rows, never inside a climb. */
+export async function statsClimbRanges(db: Db, boardType: string, size: number): Promise<ClimbRange[]> {
+  const bounds = rowsOf<{ climb_uuid: string }>(
+    await db.execute(sql`
+      SELECT climb_uuid FROM (
+        SELECT climb_uuid, row_number() OVER (ORDER BY climb_uuid) AS position
+        FROM ${boardClimbStats} WHERE board_type = ${boardType}
+      ) numbered
+      WHERE position % ${size}::int = 0 ORDER BY climb_uuid`),
+  ).map((row) => row.climb_uuid);
+  return [null, ...bounds].map((after, index) => ({ after, through: bounds[index] ?? null }));
+}
+
+/** Today's counts of the climbs in `range` whose stats rows changed since the last run. */
+export function currentCounts(boardType: string, since: string | null, { after, through }: ClimbRange): SQL {
   return sql`SELECT climb_uuid, angle, COALESCE(ascensionist_count, 0) AS ascents
     FROM ${boardClimbStats}
-    WHERE board_type = ${boardType}
-      ${since === null ? sql`` : sql`AND updated_at >= ${since}::timestamp - ${WATERMARK_SLACK}::interval`}`;
+    WHERE ${changedStatsCondition(boardType, since)}
+      ${after === null ? sql`` : sql`AND climb_uuid > ${after}`}
+      ${through === null ? sql`` : sql`AND climb_uuid <= ${through}`}`;
 }
 
 /** Read before any count, so a row written during the run is read now or again tomorrow. */
@@ -116,7 +138,14 @@ export async function longestRecordGap(db: Db, boardType: string, start: string,
  * - one angle jumped further than climbers can take it.
  *
  * Folding the same counts again writes nothing. A second, different count on
- * one day replaces that day's row.
+ * one day replaces that day's row. A day's counts can be folded in parts: a row
+ * depends only on earlier days and on its own key.
+ *
+ * The lookups say `day + 0` to keep `day` out of the index conditions. On a
+ * table without statistics, as on the first run, Postgres otherwise takes
+ * `board_climb_ascent_days_board_day_idx` for them and reads every row of the
+ * board for each count, the ones this statement has just inserted included:
+ * 40,000 history rows took 17 s instead of 0.2 s, and the time grows with the square.
  */
 export async function foldAscentCounts(db: Db, boardType: string, day: string, counts: SQL): Promise<number> {
   const result = await db.execute(sql`
@@ -132,7 +161,7 @@ export async function foldAscentCounts(db: Db, boardType: string, day: string, c
           WHEN counts.ascents <= COALESCE(previous.highest, 0) THEN 0
           WHEN previous.highest IS NULL AND NOT EXISTS (
             SELECT 1 FROM ${boardClimbAscentDays} known
-            WHERE known.board_type = ${boardType} AND known.climb_uuid = counts.climb_uuid AND known.day < ${day}::date
+            WHERE known.board_type = ${boardType} AND known.climb_uuid = counts.climb_uuid AND known.day + 0 < ${day}::date
           ) THEN 0
           WHEN counts.ascents - COALESCE(previous.highest, 0)
             > GREATEST(${MAX_DAILY_GAIN}::float8, ${MAX_DAILY_GAIN_SHARE}::float8 * COALESCE(previous.highest, 0))
@@ -152,7 +181,7 @@ export async function foldAscentCounts(db: Db, boardType: string, day: string, c
           (array_agg(earlier.ascensionist_count ORDER BY earlier.day DESC))[1] AS latest
         FROM ${boardClimbAscentDays} earlier
         WHERE earlier.board_type = ${boardType} AND earlier.climb_uuid = counts.climb_uuid
-          AND earlier.angle = counts.angle AND earlier.day <= ${day}::date
+          AND earlier.angle = counts.angle AND earlier.day + 0 <= ${day}::date
       ) previous ON true
       WHERE counts.ascents IS DISTINCT FROM previous.latest
         AND (previous.latest IS NOT NULL OR counts.ascents > 0)
@@ -165,19 +194,36 @@ export async function foldAscentCounts(db: Db, boardType: string, day: string, c
   return rowsOf<{ written: number }>(result)[0]?.written ?? 0;
 }
 
-/** Drop rows older than `before` that a newer row of the same key replaced. */
-export async function pruneAscentDays(db: Db, boardType: string, before: string): Promise<void> {
-  await db.delete(boardClimbAscentDays).where(
-    and(
-      eq(boardClimbAscentDays.boardType, boardType),
-      lt(boardClimbAscentDays.day, before),
-      sql`EXISTS (
-        SELECT 1 FROM ${boardClimbAscentDays} newer
-        WHERE newer.board_type = ${boardClimbAscentDays.boardType}
-          AND newer.climb_uuid = ${boardClimbAscentDays.climbUuid}
-          AND newer.angle = ${boardClimbAscentDays.angle}
-          AND newer.day > ${boardClimbAscentDays.day}
-      )`,
-    ),
+/** Delete up to `limit` of the board's rows that match `condition` (on `old`). Returns how many went. */
+async function deleteAscentDays(db: Db, boardType: string, condition: SQL, limit: number): Promise<number> {
+  const result = await db.execute(sql`
+    WITH deleted AS (
+      DELETE FROM ${boardClimbAscentDays} WHERE ctid = ANY (ARRAY(
+        SELECT old.ctid FROM ${boardClimbAscentDays} old
+        WHERE old.board_type = ${boardType} AND ${condition}
+        LIMIT ${limit}::int
+      ))
+      RETURNING 1
+    )
+    SELECT count(*)::int AS removed FROM deleted`);
+  return rowsOf<{ removed: number }>(result)[0]?.removed ?? 0;
+}
+
+/** Drop up to `limit` rows older than `before` that a newer row of the same key replaced. */
+export async function pruneAscentDays(db: Db, boardType: string, before: string, limit: number): Promise<number> {
+  return deleteAscentDays(
+    db,
+    boardType,
+    sql`old.day < ${before}::date AND EXISTS (
+      SELECT 1 FROM ${boardClimbAscentDays} newer
+      WHERE newer.board_type = old.board_type AND newer.climb_uuid = old.climb_uuid
+        AND newer.angle = old.angle AND newer.day > old.day
+    )`,
+    limit,
   );
+}
+
+/** Drop up to `limit` rows recorded on `day`. */
+export async function discardAscentDay(db: Db, boardType: string, day: string, limit: number): Promise<number> {
+  return deleteAscentDays(db, boardType, sql`old.day = ${day}::date`, limit);
 }

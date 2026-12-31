@@ -1,8 +1,7 @@
-import { and, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardClimbStatsHistory } from '../../schema/boards/unified';
 import { rowsOf } from '../util/rows';
-import { setSerialPlan } from '../util/serial-plan';
 
 /** The weekly `board_climb_stats_history` snapshots that backfill `board_climb_ascent_days`. */
 
@@ -51,44 +50,83 @@ async function firstHistoryIdSince(db: Db, since: string): Promise<bigint | null
   return found;
 }
 
-/** The weekly snapshots taken since `since` (`YYYY-MM-DD`), oldest first. One range read for all the boards asked for. */
-export async function listHistorySnapshots(
+/** History rows read by one listing statement: about 4,500 heap pages. */
+const LISTING_RANGE_IDS = BigInt(250_000);
+
+/** An inclusive range of `board_climb_stats_history` ids. */
+export type HistoryIdRange = { firstId: string; lastId: string };
+
+/** `firstId` to `lastId` in consecutive ranges of at most `size` ids. */
+export function splitIdRange({ firstId, lastId }: HistoryIdRange, size: bigint): HistoryIdRange[] {
+  const end = BigInt(lastId);
+  const ranges: HistoryIdRange[] = [];
+  for (let start = BigInt(firstId); start <= end; start += size) {
+    const last = start + size - ONE;
+    ranges.push({ firstId: start.toString(), lastId: (last < end ? last : end).toString() });
+  }
+  return ranges;
+}
+
+/** The history written since `since` (`YYYY-MM-DD`), cut into ranges to list one at a time. */
+export async function historyRangesSince(db: Db, since: string): Promise<HistoryIdRange[]> {
+  const firstId = await firstHistoryIdSince(db, since);
+  const [newest] = await db
+    .select({ id: sql<string | null>`max(${boardClimbStatsHistory.id})::text` })
+    .from(boardClimbStatsHistory);
+  return firstId === null || !newest?.id
+    ? []
+    : splitIdRange({ firstId: firstId.toString(), lastId: newest.id }, LISTING_RANGE_IDS);
+}
+
+/** The parts of the weekly snapshots of `boardTypes`, taken since `since`, that lie in `range`. */
+export function snapshotsInRange(
   db: Db,
   boardTypes: readonly string[],
   since: string,
+  range: HistoryIdRange,
 ): Promise<HistorySnapshot[]> {
-  const firstId = await firstHistoryIdSince(db, since);
-  if (firstId === null) {
-    return [];
-  }
   const day = sql<string>`${boardClimbStatsHistory.createdAt}::date::text`;
-  return db.transaction(async (transaction) => {
-    await setSerialPlan(transaction);
-    return transaction
-      .select({
-        boardType: boardClimbStatsHistory.boardType,
-        day,
-        firstId: sql<string>`min(${boardClimbStatsHistory.id})::text`,
-        lastId: sql<string>`max(${boardClimbStatsHistory.id})::text`,
-      })
-      .from(boardClimbStatsHistory)
-      .where(
-        and(
-          gte(boardClimbStatsHistory.id, firstId),
-          inArray(boardClimbStatsHistory.boardType, [...boardTypes]),
-          gte(boardClimbStatsHistory.createdAt, since),
-        ),
-      )
-      .groupBy(boardClimbStatsHistory.boardType, day)
-      .orderBy(boardClimbStatsHistory.boardType, day);
-  });
+  return db
+    .select({
+      boardType: boardClimbStatsHistory.boardType,
+      day,
+      firstId: sql<string>`min(${boardClimbStatsHistory.id})::text`,
+      lastId: sql<string>`max(${boardClimbStatsHistory.id})::text`,
+    })
+    .from(boardClimbStatsHistory)
+    .where(
+      and(
+        gte(boardClimbStatsHistory.id, BigInt(range.firstId)),
+        lte(boardClimbStatsHistory.id, BigInt(range.lastId)),
+        inArray(boardClimbStatsHistory.boardType, [...boardTypes]),
+        gte(boardClimbStatsHistory.createdAt, since),
+      ),
+    )
+    .groupBy(boardClimbStatsHistory.boardType, day);
 }
 
-/** The counts in one weekly snapshot, read through the primary key. */
-export function snapshotCounts({ boardType, day, firstId, lastId }: HistorySnapshot): SQL {
+/** Whole snapshots from the parts of consecutive ranges, oldest first per board. */
+export function joinSnapshotParts(parts: readonly HistorySnapshot[]): HistorySnapshot[] {
+  const snapshots = new Map<string, HistorySnapshot>();
+  for (const part of parts) {
+    const key = `${part.boardType}:${part.day}`;
+    // Ranges come in id order, so an earlier part holds the first id.
+    snapshots.set(key, { ...part, firstId: snapshots.get(key)?.firstId ?? part.firstId });
+  }
+  return [...snapshots.values()].sort(
+    (left, right) => left.boardType.localeCompare(right.boardType) || left.day.localeCompare(right.day),
+  );
+}
+
+/**
+ * The counts of one weekly snapshot in `range`, read through the primary key.
+ * The snapshot job writes each climb and angle once, so ranges of one snapshot
+ * can be folded one after the other.
+ */
+export function snapshotCounts({ boardType, day }: HistorySnapshot, range: HistoryIdRange): SQL {
   return sql`SELECT climb_uuid, angle, max(ascensionist_count) AS ascents
     FROM ${boardClimbStatsHistory}
-    WHERE id BETWEEN ${firstId}::bigint AND ${lastId}::bigint
+    WHERE id BETWEEN ${range.firstId}::bigint AND ${range.lastId}::bigint
       AND board_type = ${boardType} AND created_at::date = ${day}::date AND ascensionist_count IS NOT NULL
     GROUP BY climb_uuid, angle`;
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { runRefreshClimbTrending } from '@boardsesh/db/jobs';
 import { fencedTransact, jobLogger } from './batch-job';
+import { boundedErrorFields } from './job-logging';
 import type { BackgroundJobFamilyModule } from './types';
 
 const payload = z.object({}).strict();
@@ -15,15 +16,17 @@ export const refreshClimbTrendingFamily: BackgroundJobFamilyModule<z.infer<typeo
   roles: ['batch'],
   options: {
     // A normal night should take under a minute. The first run also folds about
-    // 14 weekly snapshots per app board into board_climb_ascent_days.
+    // 14 weekly snapshots per app board into board_climb_ascent_days, in several
+    // hundred short batches. One that runs out of time goes on where it stopped.
     expireInSeconds: 3600,
     retryLimit: 2,
     retryDelay: 300,
     retryBackoff: true,
     retryDelayMax: 900,
     deadlineSeconds: 72_000,
-    // The longest batch is the backfill's first Kilter snapshot, a few hundred
-    // thousand inserts. Unmeasured in production, so the window is wide.
+    // No heartbeat lands while a write batch is open. Batches are at most 25,000
+    // history ids, 2,000 stats rows on a first run, or one night's changes, and a
+    // statement in one fails after 200 s. Reads get 300 s each.
     heartbeatSeconds: 300,
   },
   payload,
@@ -32,11 +35,19 @@ export const refreshClimbTrendingFamily: BackgroundJobFamilyModule<z.infer<typeo
   scheduleSwitch: 'CLIMB_TRENDING_SCHEDULE',
   schedules: [{ key: 'nightly', cron: '50 6 * * *', fanOut: async () => [{ payload: {} }] }],
   async execute(context) {
-    await runRefreshClimbTrending({
-      db: context.database,
-      signal: context.signal,
-      transact: fencedTransact(context),
-      log: jobLogger(context),
-    });
+    const log = jobLogger(context);
+    try {
+      await runRefreshClimbTrending({
+        db: context.database,
+        signal: context.signal,
+        transact: fencedTransact(context),
+        log,
+      });
+    } catch (error) {
+      // The worker records a failed attempt without saying why. 42501 is a missing grant.
+      const { errorName, sqlState } = boundedErrorFields(error);
+      log.warn(`[trending] stopped: ${errorName}${sqlState ? ` (SQLSTATE ${sqlState})` : ''}`);
+      throw error;
+    }
   },
 };

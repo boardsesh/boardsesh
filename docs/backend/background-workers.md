@@ -570,6 +570,10 @@ chunk). Its `expireInSeconds` is 7,200 s: pg-boss ends the lease at
 whole run (fit, plan and every chunk, ~24 minutes on Actions) has to fit inside
 it.
 
+The trending job (`refresh-climb-trending`) works the same way: its first run
+is several hundred short batches with a log line each, and an interrupted one
+goes on at the newest day it recorded ([trending.md](../data/trending.md)).
+
 The trade-off, accepted on purpose: while a publish is running, readers can
 see this week's surface for some climbs and last week's for others. Each
 climb's 13-angle ladder is always from a single run. The upsert skips rows

@@ -4,6 +4,7 @@
  * Nothing here reads `process.env`, loads dotenv or exits the process.
  */
 export * from './types';
+export { boundedRead, boundedWrite } from './bounded-statements';
 export {
   runRefreshRecommendations,
   describeBandFailure,

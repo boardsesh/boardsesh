@@ -121,13 +121,19 @@ A climber without a level starts at the last one, and so does a playlist request
 
 ## The job
 
-Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switched on ([background-workers.md](../backend/background-workers.md)). The body is `packages/db/src/jobs/refresh-climb-trending.ts`, the queries are in `packages/db/src/queries/climb-trending/`.
+Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switched on ([background-workers.md](../backend/background-workers.md)). The body is `packages/db/src/jobs/refresh-climb-trending.ts`, with the recording of app counts in `climb-trending-ascents.ts` next to it. The queries are in `packages/db/src/queries/climb-trending/`.
 
-1. For each synced board, on its first run: fold the last 98 days of weekly `board_climb_stats_history` snapshots into `board_climb_ascent_days`, one transaction per snapshot. The start is found by halving the id range, not by scanning the table. `stats_updated_through` is set after the last one, so a run that is cut off starts the backfill again and the finished snapshots write nothing.
-2. For each synced board: fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late).
+1. For each synced board without a `stats_updated_through`: list the weekly `board_climb_stats_history` snapshots of the last 98 days and fold them into `board_climb_ascent_days`, oldest first. The start is found by halving the id range, not by scanning the table.
+2. For each synced board: fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late). The last batch sets `stats_updated_through`.
 3. On Sundays, delete recorded days older than 98 days. The newest row of every key stays, because tomorrow's count is compared with it.
 4. Compute each window for all boards in one read.
 5. For each board type, write the difference with the stored rows in one transaction with `computed_at`.
+
+**Write batches are small.** No heartbeat lands while a write batch is open ([background-workers.md](../backend/background-workers.md)), so a batch covers at most 25,000 history ids, 2,000 stats rows of a first run or 50,000 deletes, and a statement in one is cancelled after 200 s. A finished batch stays. An unfinished backfill goes on at the newest day on record: the days before it are complete, and folding that day again writes only what is missing.
+
+**A night's own counts are one batch per board,** committed with `stats_updated_through` (about 22,000 rows). Do not split it: a day on record counts as a finished one, so half a day left by a failed night would give the climbs it missed one day's allowance for two days of ascents. The first run may split its day because the backfill removes an unfinished one.
+
+**Reads are limited too.** Each has 300 s, and the job stops waiting when the attempt is lost. The worker runs one batch job at a time and its heartbeat lands during a read, so without the limit a hung read would hold up the 07:15 snapshot export until the 1 hour lease ends.
 
 A second run on the same day writes nothing but the run marks. The job loads only the rising rows; everything else stays in Postgres.
 
@@ -137,7 +143,17 @@ A second run on the same day writes nothing but the run marks. The job loads onl
 
 - **Sizing (26 Nov 2026, read replica, from #8254):** each query under 10 s with parallel workers off. About 22,000 stats rows changed in a day, and 477 Kilter Original climbs were rising over 7 days by the plain rule, before the guards above.
 - **Estimated, not measured:** `board_climb_ascent_days` settles around 2.5 million rows and 390 MB plus its `(board_type, day)` index.
-- **Not measured:** the job's own time in production, on a normal night and for the backfill. One backfill snapshot is one write batch and must finish inside 290 s (the 300 s heartbeat minus the 10 s touch lag). The measurements still owed are in #9641.
+- **Measured on a laptop (PostgreSQL 15, 31 Dec 2026):** 7 million made-up history rows (14 snapshots, 400,000 Kilter and 100,000 Tension counts each) and 500,000 stats rows. The first run took 39 s in 532 write batches, the slowest 0.26 s, both windows 5 s together.
+- **Not measured:** the job's own time in production, on a normal night and for the backfill. The measurements still owed are in #9641.
+
+### Queries on tables without statistics
+
+On its first run `board_climb_ascent_days` has no planner statistics, and the worker's login may not run `ANALYZE`. Two queries got a plan there whose time grows with the square of the rows. On 31 December 2026 all three attempts of the first production run expired without writing a row. The first of these queries is the likely cause: it was the attempts' first write, and it reproduces on made-up data of that size.
+
+- `foldAscentCounts` looked each count up through the `(board_type, day)` index, reading the whole board every time. `day + 0` in its lookups keeps that index out.
+- `findRisingClimbs` joined two reads of the record in a nested loop. It now takes the days from the first read.
+
+Check a change to either on a freshly truncated table, not only on a full one.
 
 ## Known limits
 
@@ -155,14 +171,25 @@ A second run on the same day writes nothing but the run marks. The job loads onl
 1. Do the measurements in #9641.
 2. Deploy the worker, then the backend. The migrator needs `batch=<login>` in `MIGRATION_WORKER_ROLES`, as for every batch family.
 3. At a quiet hour, start it by hand on the batch host: `operator.ts enqueue refresh-climb-trending` (background-workers.md, "Operator runs"). It does the backfill.
-4. Read the `[trending]` log lines: seconds per window, rising counts, warnings.
+4. Watch the `[trending]` lines in the worker log. The first comes within a minute, then one per batch:
+   - `backfill of kilter, tension: looking for weekly snapshots since …`
+   - `reading the weekly history, part 3 of 28`
+   - `kilter snapshot 2026-10-05 (2 of 14), part 10 of 16: 2520 rows in 0.1s`
+   - `kilter counts of 2026-12-31, part 1 of 201: 350 rows in 0.1s`
+   - seconds per window, then rising counts and warnings per board.
+
+   Expect several hundred batches. How long they take in production is not known yet: multiply the seconds on the first lines. A batch over 60 s, or no new line for 10 minutes, is a problem.
 5. Set `CLIMB_TRENDING_SCHEDULE=on` on the backend and redeploy it. App rows are ready after 7 nightly runs.
+
+**When it stops halfway,** nothing is lost. An attempt has 1 hour and pg-boss tries 3 times; each attempt logs `going on with the backfill at <day>`. If the run ends as `failed`, enqueue it again and it goes on from there. Do not empty the tables first.
+
+`[trending] stopped: …` gives the reason when the job itself failed. `SQLSTATE 42501` is a missing grant: run the migrator with `batch=<login>` in `MIGRATION_WORKER_ROLES`. `57014` is a statement over its limit (200 s for a write, 300 s for a read). A missing grant fails in seconds with `ATTEMPT_FAILED`. `ATTEMPT_EXPIRED` is something else: a write batch longer than the 300 s heartbeat, a dead worker, or the hour used up.
 
 ### After that
 
 - **Check a run:** `SELECT * FROM board_climb_trending_runs`. A `computed_at` older than a day means the job is failing or the breaker tripped; the log says which.
 - **Turn it off:** set `CLIMB_TRENDING_SCHEDULE=off` on the backend, then redeploy. `BATCH_FAMILIES_DISABLED` works too, and is also read by the backend at boot, never by the worker. Readers stop showing the lists after 48 hours.
 - **Turn it on again:** nothing to clean up. The hole keeps app counts out of the windows until it is behind them; to skip the wait, rebuild.
-- **Rebuild a board:** delete its rows from `board_climb_ascent_days` and `board_climb_trending_runs`, then run the job. The backfill reads the weekly history again.
+- **Rebuild a board:** delete its rows from `board_climb_ascent_days` and `board_climb_trending_runs`, then run the job. Delete from both: with only the run mark gone, the job takes the board for a half-finished backfill. The backfill reads the weekly history again.
 - **The breaker keeps tripping:** look at the climbs that gained most in `board_climb_ascent_days` for that day. A merge or a repair without aliases is the usual cause. Set `gained` to 0 on those rows, then run the job.
 - **Change the rule:** the thresholds and windows are constants in `rising.ts`, the guards on gains in `ascent-days.ts`. The next run rewrites the rows that differ. A longer baseline also needs older days than the 98 kept.
