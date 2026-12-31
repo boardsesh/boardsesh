@@ -81,6 +81,7 @@ function Details({
         picker: null,
         on,
         choices,
+        existingUuid: isNewLog ? null : log.uuid,
         canPick: false,
         form: null,
         isWaiting: false,
