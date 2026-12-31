@@ -5,15 +5,15 @@ description: Capture screenshots of the Boardsesh React Native app (packages/mob
 
 # Android emulator screenshots
 
-Boots a headless x86_64 emulator, installs a cached **dev-client** APK (no bundled JS — it
-loads from Metro), runs the app, and captures with `adb exec-out screencap`. The APK is
-built/downloaded once and reused; only the JS regenerates per run.
+Boots a headless emulator (arm64 on Apple silicon, x86_64 elsewhere), installs a cached
+**dev-client** APK (no bundled JS — it loads from Metro), runs the app, and captures with
+`adb exec-out screencap`. The APK is built/downloaded once and reused; only the JS regenerates per run.
 
 ## Workflow (preferred: boot once, shoot many)
 
 1. **First run only — bootstrap.** `vp run mobile:android-doctor` installs the Android SDK and a
    Temurin JDK 21 under `~/.cache/boardsesh/` (~2.5 GB, one-time) and reports KVM / JDK / AVD /
-   cached-APK status. Skip on subsequent runs (the main command auto-bootstraps anyway).
+   cached-APK status. On a Mac, install JDK 21 first (`brew install openjdk@21`). Skip on subsequent runs (the main command auto-bootstraps anyway).
 
 2. **Pick login/data state:**
    - **Prod test account (default):** export `SCREENSHOT_USER_PASSWORD=<prod test pw>` so the app
@@ -26,7 +26,7 @@ built/downloaded once and reused; only the JS regenerates per run.
    Bash tool's `run_in_background: true`:
    `vp run mobile:android-shots` (plus `--backend local` / `--no-screenshot-mode` as chosen).
    It boots the emulator, installs the APK (downloads the universal `rn-android-dev-*` release or
-   builds an x86_64 dev-client locally), starts Metro, `adb reverse`, and launches the app.
+   builds a dev-client for that processor locally), starts Metro, `adb reverse`, and launches the app.
 
 4. **Wait for "Ready".** Poll the background task's output file (returned when you launched it)
    with a second `run_in_background` Bash `until`-loop so you get one notification:

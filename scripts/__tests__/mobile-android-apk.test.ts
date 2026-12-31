@@ -14,9 +14,11 @@ import {
   apkListingHasAbi,
   localApkCacheKey,
   parseApkAbi,
+  ensureAndroidApk,
   resolveAndroidApk,
   type GitRunner,
 } from '../mobile-android-apk';
+import { hostEmulatorAbi } from '../lib/android-sdk';
 import { runCapture } from '../lib/exec';
 
 vi.mock('../lib/exec', () => ({
@@ -291,6 +293,18 @@ describe('physical and emulator APK architecture', () => {
     });
     expect(runCapture).toHaveBeenCalledWith('unzip', ['-Z1', filename]);
     expect(() => resolveAndroidApk({ appPath: filename })).toThrow('no x86_64');
+  });
+
+  it("asks for this host's emulator ABI when an emulator script resolves its APK", () => {
+    const root = mkdtempSync(join(tmpdir(), 'boardsesh-apk-host-abi-test-'));
+    temporaryRoots.push(root);
+    const filename = join(root, 'explicit.apk');
+    writeFileSync(filename, 'archive fixture handled by unzip stub');
+    const hostAbi = hostEmulatorAbi();
+    const otherAbi = hostAbi === 'x86_64' ? 'arm64-v8a' : 'x86_64';
+    vi.mocked(runCapture).mockReturnValue({ status: 0, stdout: `lib/${hostAbi}/libreactnative.so\n`, stderr: '' });
+    expect(ensureAndroidApk({ appPath: filename })).toBe(filename);
+    expect(() => ensureAndroidApk({ appPath: filename, abi: otherAbi })).toThrow(`no ${otherAbi}`);
   });
 
   it.each([1, 127])('reports an unreadable APK archive separately from missing libraries (exit %s)', (status) => {

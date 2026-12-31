@@ -1,5 +1,15 @@
 # Android screenshots
 
+## First run
+
+`vp run mobile:android-doctor` installs the Android SDK under `~/.cache/boardsesh/`. It picks the command-line tools and emulator image for your processor: `arm64-v8a` on Apple silicon, `x86_64` on Intel Macs and Linux.
+
+On a Mac, install JDK 21 first (`brew install openjdk@21`, or set `JAVA_HOME`). The automatic JDK download only covers Linux x64.
+
+A `boardsesh-pixel` emulator created earlier on Apple silicon still uses the x86_64 image, which cannot boot there. Delete it once with `~/.cache/boardsesh/android-sdk/cmdline-tools/latest/bin/avdmanager delete avd -n boardsesh-pixel`; the next run recreates it.
+
+## Capture
+
 Use isolated view stories for deterministic captures:
 
 ```sh

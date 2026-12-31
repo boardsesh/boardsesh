@@ -20,6 +20,7 @@ import {
   avdmanagerPath,
   emulatorPath,
   ensureAndroidSdk,
+  hostEmulatorAbi,
   resolveAndroidHome,
   resolveJava21,
 } from './lib/android-sdk';
@@ -57,8 +58,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   console.log(`${LOG} Android emulator screenshot environment\n`);
 
   // Host capabilities (read-only).
-  const kvm = existsSync('/dev/kvm');
-  if (kvm) {
+  if (process.platform === 'darwin') {
+    ok('emulator ABI', `${hostEmulatorAbi()} (macOS accelerates it without KVM)`);
+  } else if (existsSync('/dev/kvm')) {
     ok('KVM', '/dev/kvm present — hardware-accelerated x86_64 emulation');
   } else {
     warn('KVM', '/dev/kvm missing — x86_64 emulation will be slow (TCG)');

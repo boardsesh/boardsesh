@@ -4,7 +4,7 @@ import { migrateCaptureRoute } from './lib/retired-capture';
 /**
  * Quick Android-emulator screenshots of the live RN app (packages/mobile/).
  *
- * Boots an x86_64 emulator (the fast KVM path on Linux/Intel), installs a cached
+ * Boots an emulator (arm64 on Apple silicon, x86_64 elsewhere), installs a cached
  * dev-client APK, starts Metro, wires `adb reverse` so the emulator reaches it,
  * launches the app, and captures screens with `adb exec-out screencap`. The cached
  * APK carries no JS — it loads from Metro — so JS changes show up without a rebuild.

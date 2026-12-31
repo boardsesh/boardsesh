@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { cmdlineToolsDownload, ensureAndroidSdk } from '../lib/android-sdk';
+import { SYSTEM_IMAGE, cmdlineToolsDownload, emulatorSystemImage, ensureAndroidSdk } from '../lib/android-sdk';
 import { runCapture, runInherit } from '../lib/exec';
 
 vi.mock('../lib/exec', () => ({
@@ -37,10 +37,14 @@ afterEach(() => {
 });
 
 describe('Android SDK provisioning', () => {
-  it('uses the pinned official macOS artifact without sharing the Linux archive cache', () => {
-    expect(cmdlineToolsDownload('darwin')).toEqual({
-      url: 'https://dl.google.com/android/repository/commandlinetools-mac-16111833_latest.zip',
-      archiveName: 'cmdline-tools-mac-16111833.zip',
+  it('uses the macOS artifact for each processor without sharing another archive cache', () => {
+    expect(cmdlineToolsDownload('darwin', 'arm64')).toEqual({
+      url: 'https://dl.google.com/android/repository/commandlinetools-mac_arm64-16111833_latest.zip',
+      archiveName: 'cmdline-tools-mac_arm64-16111833.zip',
+    });
+    expect(cmdlineToolsDownload('darwin', 'x64')).toEqual({
+      url: 'https://dl.google.com/android/repository/commandlinetools-mac_x86_64-16111833_latest.zip',
+      archiveName: 'cmdline-tools-mac_x86_64-16111833.zip',
     });
     expect(cmdlineToolsDownload('linux')).toEqual({
       url: 'https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip',
@@ -48,6 +52,13 @@ describe('Android SDK provisioning', () => {
     });
     expect(() => cmdlineToolsDownload('win32')).toThrow('macOS and Linux');
   });
+
+  it('picks an emulator image the host processor can boot', () => {
+    expect(emulatorSystemImage('arm64')).toBe('system-images;android-36;google_apis;arm64-v8a');
+    expect(emulatorSystemImage('x64')).toBe('system-images;android-36;google_apis;x86_64');
+    expect(SYSTEM_IMAGE).toBe(emulatorSystemImage(process.arch));
+  });
+
   it.each([
     '.github/actions/android-rn-setup/action.yml',
     '.github/actions/android-emulator-capture/action.yml',
@@ -102,7 +113,7 @@ describe('Android SDK provisioning', () => {
 
     expect(runInherit).toHaveBeenCalledExactlyOnceWith(
       join(home, 'cmdline-tools/latest/bin/sdkmanager'),
-      [`--sdk_root=${home}`, 'emulator', 'platforms;android-37.0', 'system-images;android-36;google_apis;x86_64'],
+      [`--sdk_root=${home}`, 'emulator', 'platforms;android-37.0', SYSTEM_IMAGE],
       expect.objectContaining({ env: expect.objectContaining({ ANDROID_HOME: home }) }),
     );
   });

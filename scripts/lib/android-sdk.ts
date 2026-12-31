@@ -28,14 +28,20 @@ export const JDK21_HOME = join(CACHE_ROOT, 'jdk-21');
 // Tools 23 understand the API 37.0 package in Google's repository v3 schema.
 const CMDLINE_TOOLS_VERSION = '16111833';
 const CMDLINE_TOOLS_MAJOR_VERSION = 23;
-/** Pin the same SDK tools on both supported build hosts; never reuse a Linux zip on macOS. */
-export function cmdlineToolsDownload(platform: NodeJS.Platform = process.platform): {
+/**
+ * Pin the same SDK tools on every supported build host; never reuse another
+ * host's zip. Google publishes one macOS archive per processor and no plain `mac`.
+ */
+export function cmdlineToolsDownload(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): {
   url: string;
   archiveName: string;
 } {
   const resolveHost = () => {
     if (platform === 'darwin') {
-      return 'mac' as const;
+      return arch === 'arm64' ? ('mac_arm64' as const) : ('mac_x86_64' as const);
     }
     if (platform === 'linux') {
       return 'linux' as const;
@@ -59,7 +65,15 @@ const ADOPTIUM_JDK21_URL = 'https://api.adoptium.net/v3/binary/latest/21/ga/linu
 export const ANDROID_API_LEVEL = 36;
 export const ANDROID_COMPILE_SDK = 37;
 export const ANDROID_COMPILE_PLATFORM = `${ANDROID_COMPILE_SDK}.0`;
-export const SYSTEM_IMAGE = `system-images;android-${ANDROID_API_LEVEL};google_apis;x86_64`;
+export type AndroidEmulatorAbi = 'x86_64' | 'arm64-v8a';
+/** The guest ABI this host's processor can accelerate; Apple silicon cannot boot an x86_64 image. */
+export function hostEmulatorAbi(arch: string = process.arch): AndroidEmulatorAbi {
+  return arch === 'arm64' ? 'arm64-v8a' : 'x86_64';
+}
+export function emulatorSystemImage(arch: string = process.arch, api: number = ANDROID_API_LEVEL): string {
+  return `system-images;android-${api};google_apis;${hostEmulatorAbi(arch)}`;
+}
+export const SYSTEM_IMAGE = emulatorSystemImage();
 export const BUILD_TOOLS_VERSION = `${ANDROID_COMPILE_SDK}.0.0`;
 
 // Core packages to boot an emulator and install/run an APK (no Java build needed).
@@ -73,7 +87,7 @@ const SDK_PACKAGES_BUILD_ONLY_CORE = SDK_PACKAGES_CORE.filter(
 );
 
 export interface EnsureSdkOptions {
-  /** Allow a recording on an ARM host to use the corresponding emulator image. */
+  /** Emulator image to install instead of this host's default. */
   systemImage?: string;
   /** Also install build-tools — only needed for the local Gradle fallback build. */
   includeBuildTools?: boolean;
@@ -304,7 +318,7 @@ function acceptLicenses(home: string, env: NodeJS.ProcessEnv): void {
 
 /**
  * Ensure the SDK is present: cmdline-tools, platform-tools, emulator, platform, and
- * an x86_64 system image (plus build-tools when includeBuildTools is set). No-op when
+ * this host's system image (plus build-tools when includeBuildTools is set). No-op when
  * everything is already installed.
  */
 export function ensureAndroidSdk(options: EnsureSdkOptions = {}): AndroidToolchain {

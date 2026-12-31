@@ -4990,7 +4990,6 @@ export function* visualStorySession(
       : ensureAndroidApk({
           appPath: options.appPath ?? undefined,
           requireFresh: video ? true : undefined,
-          abi: video && process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64',
         });
   const localeTargets =
     platform === 'ios'
