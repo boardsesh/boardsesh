@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-31
+
+### New
+
+- Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow ([#9651](https://github.com/boardsesh/boardsesh/pull/9651))
+
 ## 2026-12-30
 
 ### App update

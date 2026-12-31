@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-30T22:34:17.591Z",
+  "generatedAt": "2026-12-31T00:13:10.598Z",
   "entries": [
+    {
+      "prNumber": 9651,
+      "category": "new",
+      "title": "Fresh is really fresh: new climbs from the last 30 days, with 3 or more ascents or by a setter you follow",
+      "mergedAt": "2026-12-31T00:10:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9651"
+    },
     {
       "prNumber": 9652,
       "category": "new",
