@@ -14,6 +14,7 @@ import {
 import { markProjectBetaSeen, useProjectBetaMarks } from '../../lib/project-beta-seen';
 import { climbVideoCounts } from '../../lib/video-post/climb-video-requests';
 import { onWatchesSent, videoWatches } from '../../lib/video-watches/video-watches';
+import { useAuth } from '../../providers/auth-provider';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { climbsToCount, isWatchKnown, projectsWithNewBeta, withoutTwins, type ProjectBeta } from './project-beta';
 import { NO_PROJECTS, useLatestProjects } from './use-shown-projects';
@@ -28,7 +29,9 @@ const LOOK_KEPT_MS = 500;
 function useFoundBeta(enabled: boolean): readonly ProjectBeta[] {
   const { canWatch } = useClimbVideoAccess();
   const isOffline = useIsOffline();
-  const asks = enabled && canWatch && !isOffline;
+  // Watching public beta never grants access to the last account’s projects.
+  const { isAuthenticated, isLoading } = useAuth();
+  const asks = enabled && isAuthenticated && !isLoading && canWatch && !isOffline;
   const projects = useLatestProjects(asks, PROJECTS_ASKED) ?? NO_PROJECTS;
   const generation = useAuthGeneration();
   const { userId } = useStoredUserId(asks);
