@@ -21,6 +21,8 @@ export type KnownClimbs = {
   /** What it is on now. */
   current?: AttemptProject | null;
   match?: ReviewMatch;
+  /** Recording time, never the date it was imported. */
+  filmedMs?: number | null;
   /** What the video filmed before this one is on. */
   previous?: AttemptProject | null;
   /** Lit or logged lately, newest first. */
@@ -113,15 +115,15 @@ export function useWhichClimb(
   if (isDone && !(matched && matched.match === known.match && matched.recent === known.recent)) {
     setMatched({ match: known.match, recent: known.recent, previous: matched ? matched.previous : known.previous });
   }
-  const { current = null } = known;
+  const { current = null, filmedMs } = known;
   const { match, previous = null, recent } = matched ?? known;
   const isMatching = known.isMatching && !matched;
   const hasNoFeed = !data && isStuck(feed);
   const choices = useMemo(() => {
     // Their logbook has what they logged lately, so those only stand in for it while it can't come.
     const stillToCome = isMatching ? NO_CANDIDATES : recent.filter((candidate) => hasNoFeed || isLit(candidate));
-    return climbChoices({ current, match, previous, recent: stillToCome });
-  }, [current, match, previous, recent, isMatching, hasNoFeed]);
+    return climbChoices({ current, match, previous, recent: stillToCome, filmedMs });
+  }, [current, match, previous, recent, isMatching, hasNoFeed, filmedMs]);
   // A search that already shows its rows never gets more on top of them. The next one has what came since.
   const [early, setEarly] = useState<{ wanted: string; choices: typeof choices } | null>(null);
   if (early?.wanted !== wanted && (early || (isSearching && isMatching))) {

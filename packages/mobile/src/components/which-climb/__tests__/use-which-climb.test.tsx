@@ -15,6 +15,8 @@ vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-server')
 vi.mock('../../../settings/offline-boards', async () => (await import('./fake-server')).modules.offlineBoards);
 vi.mock('../../../lib/graphql/use-active-board', async () => (await import('./fake-server')).modules.activeBoard);
 
+import type { VideoTick } from '../../../db/queries/video-ticks-local';
+import { createReviewMatcher } from '../../../lib/attempts/match-clips';
 import { ask, evidence, near, NOTHING_KNOWN } from './ask-which-climb';
 import { resetServer, server } from './fake-server';
 import { sent, tried } from './logs-and-boards';
@@ -31,6 +33,46 @@ describe('useWhichClimb', () => {
     await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
     expect(result.current.state).toBe('ready');
     expect(keys()).toEqual(['closest', 'offer:climb-match', 'logbook', 'log:next', 'log:morning']);
+  });
+
+  it('offers more climbs from the filmed day and board before the latest logs on another layout', async () => {
+    const filmedMs = new Date(2022, 0, 21, 20, 56).getTime();
+    const log = (uuid: string, minutes: number, changes: Partial<VideoTick> = {}): VideoTick => ({
+      uuid,
+      climbUuid: uuid,
+      climbName: uuid,
+      boardType: 'kilter',
+      boardId: 42,
+      layoutId: 1,
+      angle: 35,
+      isMirror: false,
+      status: 'send',
+      climbedAt: new Date(filmedMs + minutes * 60_000).toISOString(),
+      ...changes,
+    });
+    const ticks = [
+      log('closest', 148),
+      log('same climb', 150, { climbUuid: 'closest' }),
+      log('another layout', 151, { layoutId: 2 }),
+      log('another board', 152, { boardId: 43 }),
+      log('another brand', 153, { boardType: 'tension' }),
+      log('unnamed', 154, { climbName: null }),
+      log('before', -158, { status: 'attempt' }),
+      log('later', 164),
+      log('morning', -13 * 60),
+    ];
+    const { matches } = createReviewMatcher(ticks, [])([{ id: 'clip', filmedMs, durationMs: 20_000 }]);
+    const match = matches.get('clip')!;
+    expect(match).toMatchObject({ suggested: null, candidates: [], nearest: { project: { tickUuid: 'closest' } } });
+    server.logs = [sent('homewall', 1, { layoutId: 2 })];
+    const known = { ...NOTHING_KNOWN, match, filmedMs };
+    const { keys, rerender } = ask({ known });
+    await waitFor(() => expect(keys()).toContain('log:homewall'));
+    expect(keys()).toEqual(['closest', 'offer:closest', 'offer:before', 'offer:later', 'logbook', 'log:homewall']);
+
+    // A partial logbook can have the day's logs without knowing which was closest.
+    rerender({ known: { ...known, match: { ...match, nearest: undefined } } });
+    expect(keys()).toEqual(['logbook', 'log:homewall']);
   });
 
   it('offers what they only tried as well', async () => {

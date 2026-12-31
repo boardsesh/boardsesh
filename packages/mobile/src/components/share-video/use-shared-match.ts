@@ -31,5 +31,5 @@ export function useSharedMatch(
   const { matches, recent, logs, loading } = useReviewMatches(login, clips);
   // Half a logbook can point at another climb than all of it, and the row under a finger would change.
   const match = loading ? undefined : matches.get(id);
-  return { match, recent, logs, isMatching: loading };
+  return { match, recent, logs, filmedMs, isMatching: loading };
 }
