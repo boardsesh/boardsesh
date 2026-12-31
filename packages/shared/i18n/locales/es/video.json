@@ -381,6 +381,7 @@
       "internal": "Algo ha fallado por nuestra parte.",
       "removed": "Este vídeo se ha eliminado.",
       "unavailable": "Ahora mismo no se pueden publicar vídeos.",
+      "publicConfirmation": "Comprueba que conservas el original. Quita esta subida y vuelve a publicar el vídeo para confirmar que quieres compartirlo públicamente.",
       "limit": "Has llegado al límite de vídeos. Inténtalo mañana o elimina uno antiguo.",
       "keptDropping": "La conexión se cortaba todo el rato.",
       "fileGone": "Este vídeo ya no está en este teléfono. Vuelve a elegirlo.",

@@ -16,6 +16,8 @@ export const POST_FAILURES = [
   'removed',
   /** The server does not take this video now: not on this climb, not from this account, or none at all. */
   'unavailable',
+  /** An older queued post needs a fresh decision in the composer before it can be shared. */
+  'public-confirmation',
   /** An existing send must be taken down before posting its replacement. */
   'slot-taken',
   /** The day's or the account's limit. */
@@ -145,6 +147,7 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'timeout':
     case 'removed':
     case 'stopped':
+    case 'public-confirmation':
     case 'file-gone':
       return false;
   }

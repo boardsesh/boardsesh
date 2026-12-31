@@ -124,8 +124,10 @@ export function explainTrouble(error: unknown): Trouble {
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_ID_REUSED')) {
     return { kind: 'refused', reason: 'internal' };
   }
+  if (hasGraphqlErrorCode(error, 'PUBLIC_BETA_CONFIRMATION_REQUIRED')) {
+    return { kind: 'refused', reason: 'public-confirmation' };
+  }
   const isRefused =
-    hasGraphqlErrorCode(error, 'PUBLIC_BETA_CONFIRMATION_REQUIRED') ||
     hasGraphqlErrorCode(error, 'CLIMB_VIDEO_UNAVAILABLE') ||
     isGraphqlValidationFailedError(error) ||
     isPermanentRejection(error);

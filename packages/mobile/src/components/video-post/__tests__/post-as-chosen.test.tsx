@@ -139,7 +139,7 @@ describe('from the tap on Post', () => {
     phone.fetched = new Set(['abc']);
     phone.audiences = { today: 'public' };
     await comesIn(page, log('today', 3));
-    expect(row()).toContain('We’ll put it on the log that fits.');
+    expect(row()).toContain('We’ll attach the video to a matching log without changing who can see it.');
     isMade();
     await settled();
     // Without a log it also needs a server that knows logs: any other shows it to everyone.

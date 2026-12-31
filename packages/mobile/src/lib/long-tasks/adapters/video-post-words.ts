@@ -23,6 +23,7 @@ const REASON_KEYS: Readonly<Record<PostFailure, string>> = {
   internal: 'sent.reason.internal',
   removed: 'sent.reason.removed',
   unavailable: 'sent.reason.unavailable',
+  'public-confirmation': 'sent.reason.publicConfirmation',
   'slot-taken': 'archivePublish.occupied',
   limit: 'sent.reason.limit',
   rules: 'sent.reason.rules',
@@ -88,6 +89,8 @@ export function videoPostWords(t: TFunction<'video'>, { key, params }: Words): s
       return t('sent.reason.removed');
     case 'sent.reason.unavailable':
       return t('sent.reason.unavailable');
+    case 'sent.reason.publicConfirmation':
+      return t('sent.reason.publicConfirmation');
     case 'sent.reason.limit':
       return t('sent.reason.limit');
     case 'sent.reason.rules':

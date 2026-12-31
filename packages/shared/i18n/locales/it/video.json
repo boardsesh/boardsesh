@@ -381,6 +381,7 @@
       "internal": "Qualcosa è andato storto da parte nostra.",
       "removed": "Questo video è stato eliminato.",
       "unavailable": "Ora non si possono pubblicare video.",
+      "publicConfirmation": "Verifica di avere ancora l’originale. Rimuovi questo caricamento e ripubblica il video per confermare la condivisione pubblica.",
       "limit": "Hai raggiunto il limite di video. Riprova domani o eliminane uno più vecchio.",
       "keptDropping": "La connessione continuava a cadere.",
       "fileGone": "Questo video non è più su questo telefono. Sceglilo di nuovo.",

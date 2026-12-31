@@ -252,10 +252,17 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         // Changes nothing for one that just started over.
         tell(event);
       })
-      .catch(() => {
-        if (isStillAsked()) {
-          checkLater(id, misses);
+      .catch((error: unknown) => {
+        if (!isStillAsked()) {
+          return;
         }
+        // A processing check can ask for another upload ticket. A delete must still retry until acknowledged.
+        const trouble = stage.kind === 'processing' ? explain(error) : null;
+        if (trouble?.kind === 'refused' && trouble.reason === 'public-confirmation') {
+          tell({ type: 'failed', id, reason: trouble.reason });
+          return;
+        }
+        checkLater(id, misses);
       })
       .then(() => {
         errand = null;

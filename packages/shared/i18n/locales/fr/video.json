@@ -381,6 +381,7 @@
       "internal": "Un problème est survenu de notre côté.",
       "removed": "Cette vidéo a été supprimée.",
       "unavailable": "Impossible de publier des vidéos pour le moment.",
+      "publicConfirmation": "Vérifie que tu as encore l’original. Retire cet envoi et publie à nouveau la vidéo pour confirmer le partage public.",
       "limit": "Tu as atteint la limite de vidéos. Réessaie demain, ou supprimes-en une plus ancienne.",
       "keptDropping": "La connexion n’a pas arrêté de couper.",
       "fileGone": "Cette vidéo n’est plus sur ce téléphone. Choisis-la à nouveau.",

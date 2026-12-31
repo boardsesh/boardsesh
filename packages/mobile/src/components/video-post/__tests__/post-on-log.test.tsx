@@ -96,7 +96,7 @@ describe('a video of a climb they logged', () => {
     expect(row()).toContain('Sent in 4 · Today');
     cleanup();
     await open(200);
-    expect(row()).toContain('We’ll put it on the log that fits.');
+    expect(row()).toContain('We’ll attach the video to a matching log without changing who can see it.');
   });
 });
 
@@ -136,7 +136,7 @@ describe('a video of a climb without a log that fits', () => {
     phone.fetched = new Set();
     phone.logbook = [];
     const { again } = await open(3);
-    expect(row()).toContain('We’ll put it on the log that fits.');
+    expect(row()).toContain('We’ll attach the video to a matching log without changing who can see it.');
     phone.fetched = new Set(['abc']);
     again();
     await tap('Attempt', 'radio');

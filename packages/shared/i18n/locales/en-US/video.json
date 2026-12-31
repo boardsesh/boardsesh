@@ -381,6 +381,7 @@
       "internal": "Something broke on our side.",
       "removed": "This video was deleted.",
       "unavailable": "Posting videos isn’t possible right now.",
+      "publicConfirmation": "Check you still have the original. Remove this upload and post the video again to confirm public sharing.",
       "limit": "You’ve reached the limit for videos. Try again tomorrow, or delete an older one.",
       "keptDropping": "The connection kept dropping.",
       "fileGone": "This video isn’t on this phone any more. Pick it again.",

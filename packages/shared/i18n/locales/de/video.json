@@ -381,6 +381,7 @@
       "internal": "Bei uns ist etwas schiefgelaufen.",
       "removed": "Dieses Video wurde gelöscht.",
       "unavailable": "Videos posten geht gerade nicht.",
+      "publicConfirmation": "Prüfe, ob du das Original noch hast. Entferne diesen Upload und poste das Video erneut, um die öffentliche Freigabe zu bestätigen.",
       "limit": "Du hast das Limit für Videos erreicht. Versuch es morgen wieder oder lösch ein älteres.",
       "keptDropping": "Die Verbindung ist immer wieder abgebrochen.",
       "fileGone": "Dieses Video ist nicht mehr auf diesem Handy. Wähl es noch mal aus.",

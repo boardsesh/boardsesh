@@ -411,6 +411,37 @@ describe('what the server decides', () => {
     },
   );
 
+  it.each(['uploading', 'processing'] as const)('keeps a legacy post refused while %s', async (stage) => {
+    const before = signedIn({ phone: { online: stage === 'processing' } });
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS);
+    const [queued] = before.engine.getState().posts;
+    expect(queued.stage.kind).toBe(stage);
+    // This copy was queued before the public sharing notice.
+    before.disk.records.set(queued.owner, JSON.stringify([{ ...queued, confirmPublicBeta: undefined }]));
+    before.server.finish(id, { state: 'UPLOADING', failure: null });
+    const refused = new Refused({ kind: 'refused', reason: 'public-confirmation' });
+    before.server.trouble = [refused];
+    const app = restart(before);
+    await settle();
+    const failed = { kind: 'failed', reason: 'public-confirmation', canTryAgain: false };
+    expect(app.view(id)?.status).toEqual(failed);
+    const requests = app.server.asked.length;
+    const reopened = restart(app);
+    reopened.engine.tryAgain(id);
+    await wait(60_000);
+    expect(reopened.view(id)?.status).toEqual(failed);
+    expect(reopened.engine.getState().posts[0]).not.toHaveProperty('confirmPublicBeta');
+    expect(reopened.server.asked).toHaveLength(requests);
+    expect(reopened.disk.kept.size).toBe(1);
+
+    // A failed delete still needs a positive reply before the app can forget it.
+    reopened.server.removeTrouble = [refused];
+    reopened.engine.discard(id);
+    await wait(10_000);
+    expect(reopened.server.removed).toEqual([id]);
+  });
+
   it('leaves it at that for an account that may not post', async () => {
     const before = signedIn();
     before.server.trouble = [new Refused({ kind: 'refused', reason: 'stopped' })];

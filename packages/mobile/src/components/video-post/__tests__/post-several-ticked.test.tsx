@@ -103,7 +103,7 @@ describe('ticked sends that need no look', () => {
     await open([send('a'), send('b')]);
     expect(lists()).toEqual([
       expect.stringMatching(/^Mountain a .*Mountain b /),
-      'Everyone can watchKilter Fullride · Blochaus',
+      'Everyone can watchKilter Fullride · BlochausYour video can show the board and gym names. You can change or hide them here.',
     ]);
     await tap(/^Mountain b/);
     expect([page(), look()]).toEqual(['Mountain b', null]);
