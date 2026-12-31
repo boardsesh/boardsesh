@@ -15,7 +15,7 @@
  * handle silently skips the guard with no error.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vite-plus/test';
 import { parse, type FieldNode, type GraphQLResolveInfo, type OperationDefinitionNode } from 'graphql';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -204,6 +204,18 @@ describe('userTicks serial-plan guard', () => {
       },
     ]);
     expect(await tickQueries.userTicks(null, args, { ...reader, userId: args.userId })).toMatchObject([metadata]);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('ends nonowner compatibility without closing owner access', async () => {
+    vi.stubEnv('LOGBOOK_CLIENT_ROLLOUT_AT', '2000-01-01T00:00:00Z');
+    const args = { userId: TICK_ROW.tick.userId, boardType: 'kilter' };
+    await expect(tickQueries.userTicks(null, args, reader)).rejects.toMatchObject({
+      extensions: { code: 'UPDATE_REQUIRED' },
+    });
+    expect(state.transactions).toBe(0);
+    await expect(tickQueries.userTicks(null, args, { ...reader, userId: args.userId })).resolves.toEqual([]);
   });
 
   it('rejects an unknown board type before opening a transaction', async () => {
