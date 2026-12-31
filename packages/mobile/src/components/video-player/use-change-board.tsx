@@ -96,7 +96,6 @@ export function useChangeBoard(video: ShownVideo, generation: number, canChange:
       <Suspense fallback={null}>
         <VideoBoardSheet
           boardName={climb.boardName}
-          layoutId={climb.layoutId}
           boards={choices?.boards ?? NO_BOARDS}
           sizes={choices?.wallSizes}
           now={now}

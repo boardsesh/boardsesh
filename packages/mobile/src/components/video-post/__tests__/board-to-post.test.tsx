@@ -277,26 +277,19 @@ describe('the board that a new video names', () => {
 });
 
 describe('picking another', () => {
-  it('takes a tap for the answer, and says what others see', async () => {
+  it('takes a tap for the answer, and says before that who sees which', async () => {
     const home = listed('home', { gymUuid: null, gymName: null, seenBy: 'NOBODY' });
     answers([listed('session'), listed('crew', { seenBy: 'WITH_ACCESS' }), home]);
     await open();
     await change();
     expect(screen.getAllByRole('radio').map((each) => [each.textContent, each.title])).toEqual([
-      ['Board session · Blochaus', ''],
-      ['Board crew · Blochaus', ''],
-      ['Board home', ''],
+      ['Board session · Blochaus', 'Everyone sees it'],
+      ['Board crew · Blochaus', 'Climbers with access'],
+      ['Board home', 'Only you'],
       ['Don’t show a board', ''],
     ]);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Board session · Blochaus');
     await tap('Board crew · Blochaus', 'radio');
-    // Only the chosen one says it.
-    expect(screen.getAllByRole('radio').map(({ title }) => title)).toEqual([
-      '',
-      'Climbers without access only see Kilter Board',
-      '',
-      '',
-    ]);
     expect(row()).toBe('Board crew · Blochaus, Climbers without access only see Kilter Board');
     await tap('Board home', 'radio');
     expect([sent(), row(), screen.queryByRole('dialog')]).toEqual([

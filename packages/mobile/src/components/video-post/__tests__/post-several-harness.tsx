@@ -178,6 +178,7 @@ vi.mock('../use-place-to-post', () => ({
       board: phone.board,
       wallSize: null,
       boardList: 'ready',
+      isBoardOpen: false,
       boardName: 'kilter',
       boards: phone.board && {
         list: 'ready',

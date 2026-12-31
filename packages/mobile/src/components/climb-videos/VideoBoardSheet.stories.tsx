@@ -10,8 +10,8 @@ import VideoBoardSheet, { type VideoBoardSheetProps } from './VideoBoardSheet';
 
 const noop = () => {};
 const MINE = [NAMED_BOARD, CREW_BOARD, HOME_WALL];
-const HOMEWALL = { boardName: 'kilter', layoutId: 8 };
-const TENSION_ORIGINAL = { boardName: 'tension', layoutId: 9 };
+const HOMEWALL = { boardName: 'kilter' };
+const TENSION_ORIGINAL = { boardName: 'tension' };
 /** The longest names there are. */
 const TENSION_SIZES: readonly ClimbVideoWallSize[] = [
   { id: 1, label: 'Full Wall' },
@@ -22,7 +22,7 @@ const TENSION_SIZES: readonly ClimbVideoWallSize[] = [
 ];
 const NOTHING: FilmedOn = { board: null, wallSize: null };
 
-type Shown = Pick<VideoBoardSheetProps, 'boardName' | 'layoutId' | 'boards' | 'sizes'> & { now?: FilmedOn };
+type Shown = Pick<VideoBoardSheetProps, 'boardName' | 'boards' | 'sizes'> & { now?: FilmedOn };
 
 function BoardStory({ now: before = NOTHING, onReady, ...shown }: Shown & Pick<StoryRenderControls, 'onReady'>) {
   const [visible, setVisible] = useState(true);

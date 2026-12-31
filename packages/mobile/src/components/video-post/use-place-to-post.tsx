@@ -35,6 +35,8 @@ export type PlaceToPost = {
   wallSize: ClimbVideoWallSize | null;
   /** Whether the server has answered about the boards. */
   boardList: BoardToPost['list'];
+  /** Nobody has said which board it was, also when the server has yet to say what there is to pick. */
+  isBoardOpen: boolean;
   /** The type of the board, which everybody sees. */
   boardName: string;
   layoutId?: number;
@@ -91,6 +93,7 @@ export function usePlaceToPost(
     boardName,
     layoutId,
     list: boardList,
+    isOpen: isBoardOpen,
     choices,
   } = useBoardToPost(picked, log.existingUuid, pin, before && !before.isBoardOpen ? before : undefined);
   // The same at any angle, so the one it opened with is what is looked up.
@@ -130,6 +133,7 @@ export function usePlaceToPost(
     board,
     wallSize,
     boardList,
+    isBoardOpen,
     boardName,
     layoutId,
     boards: choices,
@@ -150,7 +154,7 @@ export function usePlaceToPost(
         <PlaceSheet
           log={log}
           picker={shownPicker}
-          board={{ boardName, layoutId, choices }}
+          board={{ boardName, choices }}
           visible={visible}
           onClose={close}
           onFullyDismissed={clearIfClosed}

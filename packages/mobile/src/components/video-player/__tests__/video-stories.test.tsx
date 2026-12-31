@@ -183,12 +183,10 @@ describe('the stories of Change board', () => {
     expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
   });
 
-  it('says what others see under the chosen one only', () => {
-    read('video-board-sheet--sizes-only');
-    const said = () => screen.getAllByRole('radio').map(({ title }) => title);
-    expect(said()).toEqual(['Climbers see Kilter Homewall · 10×12 · Full Ride', '', '', '']);
-    fireEvent.click(screen.getByRole('radio', { name: 'Don’t show a board' }));
-    expect(said()).toEqual(['', '', '', 'Climbers only see Kilter Board']);
+  it('says of every board who sees it, before the tap, and nothing under a size or none', () => {
+    read('video-board-sheet--boards-and-sizes');
+    const said = screen.getAllByRole('radio').map(({ title }) => title);
+    expect(said).toEqual(['Everyone sees it', 'Climbers with access', 'Only you', '', '', '', '']);
   });
 
   it('has no way back to one that can’t be picked, once they left it', () => {

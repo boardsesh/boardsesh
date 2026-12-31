@@ -502,7 +502,9 @@
     "choose": "Choose",
     "yours": "Your boards",
     "sizes": "Another wall",
-    "sees": "Climbers see {{place}}",
+    "byEveryone": "Everyone sees it",
+    "byAccess": "Climbers with access",
+    "byMaybe": "Maybe everyone",
     "spokenSize": "{{width}} by {{height}}",
     "sizeGone": "This climb doesn’t fit that size. Pick another one."
   },

@@ -30,14 +30,15 @@ export const withPick = (picks: BoardPicks, ids: readonly string[]): BoardPicks 
 export const byBoard = (sends: readonly Placed[], picks: BoardPicks) =>
   groupBy(
     sends.filter(({ place }) => place.boards !== null),
-    ({ id, place: { boardName, boards } }) =>
+    ({ id, place: { boardName, layoutId, boards } }) =>
       JSON.stringify([
         picks.get(id) ?? null,
         boardName,
+        // Two layouts can share the ids of their sizes, and the row names the layout.
+        layoutId ?? null,
         boards?.chosenUuid ?? String(boards?.chosenUuid),
         boards?.chosenSizeId ?? null,
         boards?.boards.map(({ uuid }) => uuid).sort(),
-        // Another layout comes in other sizes, and one tap can't answer for both.
         boards?.sizes?.map(({ id }) => id).sort(),
       ]),
   );

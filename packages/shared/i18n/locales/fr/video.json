@@ -502,7 +502,9 @@
     "choose": "Choisir",
     "yours": "Tes boards",
     "sizes": "Une autre board",
-    "sees": "Les autres voient {{place}}",
+    "byEveryone": "Visible par tous",
+    "byAccess": "Grimpeurs avec accès",
+    "byMaybe": "Peut-être tous",
     "spokenSize": "{{width}} sur {{height}}",
     "sizeGone": "Ce bloc ne tient pas sur cette taille. Choisis-en une autre."
   },

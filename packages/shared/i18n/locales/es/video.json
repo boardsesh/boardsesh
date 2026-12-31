@@ -502,7 +502,9 @@
     "choose": "Elegir",
     "yours": "Tus plafones",
     "sizes": "Otro plafón",
-    "sees": "Los demás ven {{place}}",
+    "byEveryone": "Lo ven todos",
+    "byAccess": "Quien tenga acceso",
+    "byMaybe": "Quizá todos",
     "spokenSize": "{{width}} por {{height}}",
     "sizeGone": "Este bloque no cabe en ese tamaño. Elige otro."
   },

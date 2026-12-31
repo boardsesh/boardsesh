@@ -66,6 +66,7 @@ vi.mock('../use-save-new-log', () => ({
 vi.mock('../use-short-audience', () => ({ useShortAudience: () => ({}) }));
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
+import type { VideoPostTarget } from '../video-post-target';
 import { usePlaceToPost, type ApprovedPlace, type PlaceToPost } from '../use-place-to-post';
 
 export { phone };
@@ -102,10 +103,10 @@ export const TARGET = {
   caption: '',
 };
 
-export async function open(approved: ApprovedPlace | null = null) {
+export async function open(approved: ApprovedPlace | null = null, target: VideoPostTarget = TARGET) {
   let place!: PlaceToPost;
   function Page() {
-    place = usePlaceToPost({ target: TARGET, filmedMs: null }, approved && { approved });
+    place = usePlaceToPost({ target, filmedMs: null }, approved && { approved });
     return place.sheet;
   }
   render(

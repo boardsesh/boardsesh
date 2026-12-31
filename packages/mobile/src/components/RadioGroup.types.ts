@@ -10,7 +10,6 @@ export type RadioOption<T extends string> = {
   spokenLabel?: string;
   /** A second line under the label. */
   description?: string;
-  spokenDescription?: string;
   /** Dims the row and stops it taking taps. */
   disabled?: boolean;
 };

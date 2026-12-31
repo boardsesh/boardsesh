@@ -6,6 +6,7 @@ import { CLIMB } from './fake-phone';
 const requests = vi.hoisted(() => ({ postClimbVideo: vi.fn(), climbVideos: vi.fn(), deleteClimbVideo: vi.fn() }));
 vi.mock('../climb-video-requests', () => requests);
 import { climbVideoServer, explainTrouble, readTicket } from '../climb-video-server';
+import { wallSizeRefusal } from '../../climb-videos/server-refuses';
 
 const PART = 8 * 1024 * 1024;
 const post: VideoPost = {
@@ -116,6 +117,9 @@ describe('asking to post', () => {
         [undefined, 10, 'log-1'],
         [undefined, undefined, 'log-1'],
       ]);
+      // So nobody is offered one from here on.
+      expect(wallSizeRefusal.isRefused()).toBe(true);
+      wallSizeRefusal.forget();
     });
 
     it('leaves out both that a server older still does not know, unless the log is what keeps it private', async () => {

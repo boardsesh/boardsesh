@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { listed, open, phone, serverAnswer, settled, type Asked } from './place-harness';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listed, open, phone, serverAnswer, settled, TARGET, type Asked } from './place-harness';
+import { wallSizeRefusal } from '../../../lib/climb-videos/server-refuses';
+import { approvedPlace } from '../approved-place';
 
 // The sheet is there all the time.
 vi.mock('../../../hooks/use-deferred-sheet-data', () => ({
   useDeferredSheetData: () => ({ data: true, visible: true, open: () => {}, close: () => {}, clearIfClosed: () => {} }),
 }));
+
+afterEach(() => wallSizeRefusal.forget());
 
 describe('the board of a new video', () => {
   it('follows the log that they choose', async () => {
@@ -128,6 +132,50 @@ describe('how big the wall was', () => {
     phone.sizes = SIZES.slice(0, 1);
     await page.pickLog('log-y');
     expect([page.board(), page.size(), page.choices()?.chosenUuid]).toEqual([null, null, undefined]);
+  });
+
+  it('is still an open question when they went on before the server answered', async () => {
+    phone.sizes = SIZES;
+    const { answer } = phone;
+    phone.answer = () => new Promise(() => {});
+    const first = await open(null, { ...TARGET, isFromLog: false });
+    expect([first.board(), first.choices()]).toEqual([null, null]);
+    const approved = approvedPlace(first.place());
+    expect(approved).toMatchObject({ board: null, wallSize: null, isBoardOpen: true });
+    cleanup();
+    phone.answer = answer;
+    const again = await open(approved, { ...TARGET, isFromLog: false });
+    expect([again.choices()?.sizes, again.choices()?.chosenUuid]).toEqual([SIZES, undefined]);
+  });
+
+  it('stays "Don’t show a board" when that was the answer, also while the server looks', async () => {
+    const first = await open();
+    await first.pickBoard(null);
+    const approved = approvedPlace(first.place());
+    cleanup();
+    phone.answer = () => new Promise(() => {});
+    const again = await open(approved);
+    expect(again.place().isBoardOpen).toBe(false);
+  });
+
+  it.each([
+    ['a board of theirs', ['home']],
+    ['no board', []],
+  ])('is an open question on a server that went back to before sizes, with %s to pick', async (_what, boards) => {
+    phone.sizes = SIZES;
+    phone.answer = async () => ({ boards: boards.map(listed), loggedOnUuid: null, wallSizes: SIZES });
+    const page = await open();
+    await page.pickSize(17);
+    // What a post hears that went up with one.
+    wallSizeRefusal.remember();
+    await page.pickLog('log-y');
+    expect([page.size(), page.place().isBoardOpen, page.choices()]).toEqual([
+      null,
+      true,
+      expect.objectContaining({ sizes: null, chosenUuid: undefined, chosenSizeId: null }),
+    ]);
+    await page.pickBoard(null);
+    expect([page.place().isBoardOpen, page.choices()?.chosenUuid]).toEqual([false, null]);
   });
 
   it('can’t be one that is not in the list', async () => {

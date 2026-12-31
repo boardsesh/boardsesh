@@ -31,10 +31,9 @@ export const PlaceOfSend = memo(function PlaceOfSend({ send, isAsking, onPlace, 
   );
   useLayoutEffect(() => onPlace(attempt.id, place));
 
-  const { boards, isAsApproved, isSettled } = place;
+  const { isBoardOpen, isAsApproved, isSettled } = place;
   const { chosenUuid } = place.log.choices;
   const isSameLog = chosenUuid === send.log.uuid || (send.log.uuid === null && chosenUuid === send.log.newUuid);
-  const isBoardOpen = boards !== null && boards.chosenUuid === undefined;
   const isSameBoard = isSamePlace(send, place) && (send.isBoardOpen ?? false) === isBoardOpen;
   const isOther = isSettled && !(isAsApproved && isSameBoard);
   useEffect(() => {

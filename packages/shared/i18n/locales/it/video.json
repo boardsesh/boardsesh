@@ -502,7 +502,9 @@
     "choose": "Scegli",
     "yours": "I tuoi pannelli",
     "sizes": "Un altro pannello",
-    "sees": "Gli altri vedono {{place}}",
+    "byEveryone": "Lo vedono tutti",
+    "byAccess": "Chi ha accesso",
+    "byMaybe": "Forse tutti",
     "spokenSize": "{{width}} per {{height}}",
     "sizeGone": "Questo blocco non entra in questa misura. Scegline un’altra."
   },

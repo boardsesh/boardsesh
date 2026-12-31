@@ -71,14 +71,7 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
                   {option.label}
                 </Text>
                 {option.description ? (
-                  <Text
-                    style={{ typography: 'bodySmall' }}
-                    modifiers={
-                      option.spokenDescription
-                        ? [alpha(0.6), semantics({ contentDescription: option.spokenDescription })]
-                        : [alpha(0.6)]
-                    }
-                  >
+                  <Text style={{ typography: 'bodySmall' }} modifiers={[alpha(0.6)]}>
                     {option.description}
                   </Text>
                 ) : null}

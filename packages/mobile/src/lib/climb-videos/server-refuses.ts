@@ -7,13 +7,18 @@ const REMEMBER_FOR_MS = 15 * 60_000;
  */
 export function createServerRefusal(field: RegExp) {
   let refusedAt: number | null = null;
+  const remember = (now: number = Date.now()) => {
+    refusedAt = now;
+  };
   return {
+    /** It was told in another way, such as by a refused input field. */
+    remember,
     isRefused: (now: number = Date.now()): boolean => refusedAt !== null && now - refusedAt < REMEMBER_FOR_MS,
     /** Whether this error is that refusal. It is remembered then. */
     learn(error: unknown, now: number = Date.now()): boolean {
       const isRefusal = error instanceof Error && field.test(error.message);
       if (isRefusal) {
-        refusedAt = now;
+        remember(now);
       }
       return isRefusal;
     },

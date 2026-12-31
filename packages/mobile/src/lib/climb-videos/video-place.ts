@@ -35,6 +35,20 @@ export function whatOthersSee(
   }
 }
 
+/** For its climber, in a list of boards to pick: who sees the name and the gym of this one on the video. */
+export function whoSeesIt({ seenBy }: Pick<ClimbVideoBoard, 'seenBy'>, t: Translate): string {
+  switch (seenBy) {
+    case 'EVERYONE':
+      return t('video:place.byEveryone');
+    case 'WITH_ACCESS':
+      return t('video:place.byAccess');
+    case 'NOBODY':
+      return t('video:log.onlyYou');
+    default:
+      return t('video:place.byMaybe');
+  }
+}
+
 /**
  * Where a video was filmed, "Kilter Fullride · Blochaus". A board that is named after its gym says that
  * once. Without a board that may be named it is only the type.

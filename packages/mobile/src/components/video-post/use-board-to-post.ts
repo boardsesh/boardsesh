@@ -50,6 +50,8 @@ export type BoardToPost = {
   layoutId?: number;
   /** Whether the server has said which boards there are, and which one the log was on. */
   list: BoardChoices['list'];
+  /** Nobody has said which board it was, so no board is not their answer. */
+  isOpen: boolean;
   /** What else they can pick, or null when no board of theirs fits and there is no size to say. */
   choices: BoardChoices | null;
 };
@@ -69,7 +71,11 @@ export type BoardChoices = {
 };
 
 /** What they said themselves, and the log that was chosen then. With neither it is "Don't show a board". */
-type Picked = FilmedOn & { tickUuid?: string | null };
+type Picked = FilmedOn & {
+  tickUuid?: string | null;
+  /** They said a size here. The question stays then, also when a server from before sizes has none to pick. */
+  hadSize?: boolean;
+};
 
 /**
  * The board that a new video names: a good guess until the climber says otherwise. `tickUuid` is the log it goes on,
@@ -113,13 +119,14 @@ export function useBoardToPost(
   }, [choices, theirSize]);
   const isSizeGone = theirSize !== null && choices !== null && !sizes?.some(({ id }) => id === theirSize.id);
   const wallSize = isSizeGone ? null : theirSize;
+  const hadSize = theirSize !== null || !!picked?.hadSize;
 
   const pick = useCallback(
     (uuid: string | null) => {
-      setPicked({ board: boards.find((each) => each.uuid === uuid) ?? null, wallSize: null, tickUuid });
+      setPicked({ board: boards.find((each) => each.uuid === uuid) ?? null, wallSize: null, tickUuid, hadSize });
       onPicked?.();
     },
-    [boards, tickUuid, onPicked],
+    [boards, tickUuid, hadSize, onPicked],
   );
   const pickSize = useCallback(
     (wallSizeId: number) => {
@@ -143,24 +150,26 @@ export function useBoardToPost(
     }
     return hasFailed ? 'failed' : 'loading';
   };
+  const hasChoices = boards.length > 0 || !!sizes?.length || hadSize;
   return {
     board,
     wallSize,
     boardName,
     layoutId,
     list: list(),
-    choices:
-      boards.length > 0 || sizes?.length
-        ? {
-            boards,
-            sizes,
-            chosenUuid: chosenUuid(),
-            chosenSizeId: wallSize?.id ?? null,
-            list: list(),
-            onPick: pick,
-            onPickSize: pickSize,
-            onAskAgain: () => void askAgain(),
-          }
-        : null,
+    // Without a choice it is still open while the server can come up with one.
+    isOpen: chosenUuid() === undefined && (hasChoices || choices === null),
+    choices: hasChoices
+      ? {
+          boards,
+          sizes,
+          chosenUuid: chosenUuid(),
+          chosenSizeId: wallSize?.id ?? null,
+          list: list(),
+          onPick: pick,
+          onPickSize: pickSize,
+          onAskAgain: () => void askAgain(),
+        }
+      : null,
   };
 }

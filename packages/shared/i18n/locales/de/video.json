@@ -502,7 +502,9 @@
     "choose": "Auswählen",
     "yours": "Deine Boards",
     "sizes": "Anderes Board",
-    "sees": "Andere sehen {{place}}",
+    "byEveryone": "Alle sehen es",
+    "byAccess": "Nur mit Zugriff",
+    "byMaybe": "Vielleicht alle",
     "spokenSize": "{{width}} mal {{height}}",
     "sizeGone": "Dieser Boulder passt nicht auf diese Größe. Wähl eine andere."
   },

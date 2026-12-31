@@ -131,14 +131,14 @@ it('changes the sends that the row showed, and not one that got the same board l
   expect([picked(), rows()]).toEqual(['X Y', ['Board, X, A', 'Board, Y, B']]);
 });
 
-it('says how many a row is about, and stays one row after one answer for both', async () => {
+it('says nothing of a row about all of them, and stays one row after one answer for both', async () => {
   await open({ A: undefined, B: undefined });
   expect([rows(), screen.getByTestId('details-watchers').textContent]).toEqual([
-    ['Board, Choose, 2 sends'],
-    'Everyone can watch2 sends',
+    ['Board, Choose'],
+    'Everyone can watch',
   ]);
   await pick(0, 'Y');
-  expect([picked(), rows()]).toEqual(['Y Y', ['Board, Y, 2 sends']]);
+  expect([picked(), rows()]).toEqual(['Y Y', ['Board, Y']]);
 });
 
 it('says how many and which when there are more rows', async () => {

@@ -14,10 +14,9 @@ export function approvedPlace({
   target,
   board,
   wallSize,
-  boards,
-}: Pick<PlaceToPost, 'log' | 'target' | 'board' | 'wallSize' | 'boards'>) {
+  isBoardOpen,
+}: Pick<PlaceToPost, 'log' | 'target' | 'board' | 'wallSize' | 'isBoardOpen'>) {
   const approved = log.approve();
-  const isBoardOpen = boards !== null && boards.chosenUuid === undefined;
   return (
     approved &&
     ({ log: { ...approved, target }, board, wallSize, ...(isBoardOpen && { isBoardOpen }) } satisfies ApprovedPlace)

@@ -124,11 +124,13 @@ export function SendDetails({
   // One that is no send yet has its own words. What is only a video is counted as one.
   const areSends = placed.every(({ place }) => isOnASend(place.log.on, place.newLog?.form.status));
   const counted = (count: number) => (areSends ? t('sendBatch.sends', { count }) : t('bulk.videos', { count }));
-  /** What a row is about: how many when that is more than one, and which when there are more rows. */
+  /** Which sends a row is about, and how many. Nothing for a row about all of them. */
   const about = (group: typeof placed, groups: number) =>
-    [group.length > 1 && counted(group.length), groups > 1 && group.map(({ name }) => nameOf(name)).join(', ')]
-      .filter(Boolean)
-      .join(' · ');
+    groups > 1
+      ? [group.length > 1 && counted(group.length), group.map(({ name }) => nameOf(name)).join(', ')]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
   return (
     <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar title={counted(sends.length)} leading={{ ...leading, disabled: isBusy }} />

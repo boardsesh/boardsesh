@@ -502,7 +502,9 @@
     "choose": "选择",
     "yours": "你的训练板",
     "sizes": "其他训练板",
-    "sees": "其他人会看到 {{place}}",
+    "byEveryone": "所有人可见",
+    "byAccess": "有权限者可见",
+    "byMaybe": "可能所有人可见",
     "spokenSize": "{{width}} 乘 {{height}}",
     "sizeGone": "这条线路不适合这个尺寸，请选择其他尺寸。"
   },

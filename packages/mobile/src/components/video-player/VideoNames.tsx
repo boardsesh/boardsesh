@@ -102,7 +102,8 @@ export function VideoNames({
     <CompareText
       variant="footnote"
       color={storyColors.progress}
-      numberOfLines={1}
+      // A size is at the end of its line, and has to stay readable in large text. A gym's page has the whole name.
+      numberOfLines={gymThere ? 1 : 2}
       accessibilityLabel={where ? spokenSize(where, t) : undefined}
       style={[overVideo.words, styles.quiet, styles.shrinks]}
     >

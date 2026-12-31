@@ -129,12 +129,10 @@ describe('RadioGroup (iOS)', () => {
       value: 'size',
       label: '10×12',
       spokenLabel: '10 by 12',
-      description: 'Climbers see 10×12',
-      spokenDescription: 'Climbers see 10 by 12',
     };
     render(<RadioGroup options={[size]} value="size" onChange={vi.fn()} />);
     expect(screen.getByText('10×12')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: '10 by 12, Climbers see 10 by 12' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '10 by 12' })).toBeTruthy();
   });
 
   it('leaves an option that is off alone', () => {

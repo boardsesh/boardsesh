@@ -4,6 +4,7 @@ import {
   isPermanentRejection,
 } from '@boardsesh/offline-sync/error-classification';
 import { toPostInput } from '@boardsesh/video-edit';
+import { wallSizeRefusal } from '../climb-videos/server-refuses';
 import {
   isExpectedAuthError,
   isGraphqlValidationFailedError,
@@ -46,6 +47,8 @@ async function sendWithout(input: PostClimbVideoInput, isBoundToLog: boolean): P
     return await postClimbVideo(input);
   } catch (error) {
     if (input.wallSizeId !== undefined && graphqlErrorRejectsUnknownInputField(error, 'wallSizeId')) {
+      // From here on nobody is offered a size, and one that was picked is an open question again.
+      wallSizeRefusal.remember();
       const { wallSizeId: _unknown, ...withoutSize } = input;
       return sendWithout(withoutSize, isBoundToLog);
     }

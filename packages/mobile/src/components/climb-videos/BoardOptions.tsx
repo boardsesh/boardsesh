@@ -1,14 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  boardTypeName,
-  sizedWall,
-  spokenSize,
-  videoPlace,
-  whatOthersSee,
-  type FilmedOn,
-} from '../../lib/climb-videos/video-place';
+import { spokenSize, videoPlace, whoSeesIt, type FilmedOn } from '../../lib/climb-videos/video-place';
 import type { ClimbVideoBoard, ClimbVideoWallSize } from '../../lib/video-post/climb-video-requests';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -27,7 +20,6 @@ const NO_SIZES: readonly ClimbVideoWallSize[] = [];
 export type BoardOptionsProps = {
   /** The climb's type of board, which everybody sees. */
   boardName: string;
-  layoutId?: number | null;
   /** Those the climber can pick. While the server has not answered, only what this phone knows of. */
   boards: readonly ClimbVideoBoard[];
   /** How big the wall was, for who names no board. Null when there is nothing to choose. */
@@ -65,7 +57,6 @@ function Section({ title, ...group }: SectionProps) {
 /** The boards a video can name, how big the wall was for who has none of those, and neither. */
 export function BoardOptions({
   boardName,
-  layoutId = null,
   boards,
   sizes: listed,
   chosenUuid,
@@ -83,25 +74,19 @@ export function BoardOptions({
   const board = chosenSizeId === null ? chosenUuid : undefined;
   const size = chosenSizeId === null ? null : String(chosenSizeId);
   const options = useMemo(() => {
-    // Only the one that counts says what others see of it.
     const boardRow = (each: ClimbVideoBoard): RadioOption<string> => ({
       value: each.uuid,
       label: videoPlace(each, boardName, t),
-      description: (each.uuid === board && whatOthersSee(each, boardName, t)) || undefined,
+      // Before the tap, because a tap on a live video saves it.
+      description: whoSeesIt(each, t),
       disabled: isSaving,
     });
-    const sizeRow = (each: ClimbVideoWallSize): RadioOption<string> => {
-      const sees =
-        String(each.id) === size ? t('place.sees', { place: sizedWall(boardName, layoutId, each) }) : undefined;
-      return {
-        value: String(each.id),
-        label: each.label,
-        spokenLabel: spokenSize(each.label, t),
-        description: sees,
-        spokenDescription: sees && spokenSize(sees, t),
-        disabled: isSaving,
-      };
-    };
+    const sizeRow = (each: ClimbVideoWallSize): RadioOption<string> => ({
+      value: String(each.id),
+      label: each.label,
+      spokenLabel: spokenSize(each.label, t),
+      disabled: isSaving,
+    });
     const lostBoard = now?.board && boards.every(({ uuid }) => uuid !== now.board?.uuid) ? [now.board] : [];
     const lostSize = now?.wallSize && sizes.every(({ id }) => id !== now.wallSize?.id) ? [now.wallSize] : [];
     return {
@@ -109,16 +94,9 @@ export function BoardOptions({
       lostSize: lostSize.map(sizeRow),
       boards: boards.map(boardRow),
       sizes: sizes.map(sizeRow),
-      none: [
-        {
-          value: NO_BOARD,
-          label: t('place.none'),
-          description: board === null ? t('place.onlyType', { type: boardTypeName(boardName, t) }) : undefined,
-          disabled: isSaving,
-        },
-      ],
+      none: [{ value: NO_BOARD, label: t('place.none'), disabled: isSaving }],
     };
-  }, [boards, sizes, now, board, size, boardName, layoutId, isSaving, t]);
+  }, [boards, sizes, now, boardName, isSaving, t]);
   const pickSize = (value: string) => onPickSize(Number(value));
   return (
     <>

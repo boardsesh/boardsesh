@@ -195,11 +195,14 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
 
 Its climber sees the name of a board they can still open. `seenBy` tells them, and nobody else, who sees it too:
 
-| `seenBy` | The board | The app says |
-|---|---|---|
-| `EVERYONE` | Shows, and is public | "Shows on your video" |
-| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" |
-| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" |
+| `seenBy` | The board | The app says | In the list of boards |
+|---|---|---|---|
+| `EVERYONE` | Shows, and is public | Nothing | "Everyone sees it" |
+| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" | "Climbers with access" |
+| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" | "Only you" |
+
+Every board in the list says who sees it before the tap, because a tap in **Change board** saves it. While the server
+has not answered, a board that the phone alone knows of can say "Maybe everyone".
 
 A climber can lose access to a board that others still see on their video. Then `board` is null for them and
 `namesLostBoard` is true. The app says so without the name, and "Don't show a board" in Change board takes it
@@ -233,8 +236,9 @@ missing. The code is `packages/backend/src/graphql/resolvers/climb-videos/wall-s
   that wants that can go by the id.
 
 **In the app** the sizes are in the same sheet as their boards (`BoardOptions.tsx`): **Your boards**, **Another wall**
-and **Don't show a board**, one row each, and a tap is the answer. Without sizes there is no **Another wall**. Only the
-chosen row says what others see. The posting details, **Change board** and the names on the video show it as
+and **Don't show a board**, one row each, and a tap is the answer. Without sizes there is no **Another wall**. A size
+and **Don't show a board** say nothing about who sees them. When a server refuses the size of a post, the app remembers
+that, offers no sizes, and one that was picked is an open question again. The posting details, **Change board** and the names on the video show it as
 "Kilter Homewall · 10×12" (`sizedWall()`), with no gym to open. A screen reader says "10 by 12" (`spokenSize()`).
 
 1. It shows the `wallSize` in the server's answer, never the size that was tapped. One that doesn't fit is dropped when the
