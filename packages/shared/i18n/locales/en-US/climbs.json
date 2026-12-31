@@ -1196,5 +1196,44 @@
       "heading": "Get the app",
       "body": "Log your sends on this spray wall and set climbs of your own."
     }
+  },
+  "videos": {
+    "heading_one": "{{count}} video posted on Boardsesh",
+    "heading_other": "{{count}} videos posted on Boardsesh",
+    "watch_one": "Watch the video",
+    "watch_other": "Watch the videos",
+    "hide": "Hide the videos",
+    "shownOfTotal": "Showing the newest {{shown}} of {{total}}.",
+    "loading": "Getting the videos…",
+    "empty": "No videos to watch here right now.",
+    "failed": "The videos didn't load. Check your signal and try again.",
+    "retry": "Try again",
+    "openInApp": "Open this climb in the app",
+    "someClimber": "A climber",
+    "play": "Play the video",
+    "playBy": "Play the video by {{name}}",
+    "by": "Video by {{name}}",
+    "bySomeClimber": "Video by a climber",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "Getting the video…",
+      "failed": "This video didn't load.",
+      "unavailable": "This video isn't available any more."
+    },
+    "watchPage": {
+      "metaTitle": "Climb video",
+      "metaDescription": "Watch a climb video posted on Boardsesh. No account needed.",
+      "heading": "Climb video",
+      "loading": "Getting the video…",
+      "failed": "The video didn't load. Check your signal and try again.",
+      "unavailable": "This video isn't available",
+      "unavailableBody": "It may have been deleted or taken down, or it's only for some climbers. There's plenty more beta on the boards.",
+      "findBoards": "Find your board",
+      "someClimb": "A climb on Boardsesh",
+      "gradeAtAngle": "{{grade}} at {{angle}}°",
+      "seeClimb": "See the climb",
+      "installHelper": "Post your own beta and log every send in the free app."
+    }
   }
 }

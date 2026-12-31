@@ -69,7 +69,9 @@ function isExpoWebProxyEnabled(): boolean {
 export function middleware(request: NextRequest) {
   const response = routeRequest(request);
   const { strippedPath } = detectLocale(request.nextUrl.pathname);
-  if (isClimbViewRequest(strippedPath)) {
+  // A shared climb video (`/video?id=`) is the same HTML for everyone, but no
+  // shared cache needs to hold a page keyed by a video id: it stays private too.
+  if (isClimbViewRequest(strippedPath) || strippedPath === '/video') {
     // Apply after routing so locale/session redirects and early refusals have
     // the same policy as HTML and Flight. Backend candidate caches remain
     // shared; delivered documents cannot outlive a beta/visibility revocation.

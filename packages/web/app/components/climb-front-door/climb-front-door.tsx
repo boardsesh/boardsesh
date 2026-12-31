@@ -1,5 +1,4 @@
 import { toBoardImageDetails } from '@/app/lib/board-image-details';
-import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
 import React, { Suspense } from 'react';
 import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
@@ -9,7 +8,6 @@ import { boardTypeProperty } from '@boardsesh/analytics';
 import ClimbViewSeoFragment from '@/app/components/climb-detail/climb-view-seo-fragment';
 import SimilarClimbsList, { ClimbPreviewRows } from '@/app/components/similar-climbs/similar-climbs-list';
 import LocaleLink from '@/app/components/i18n/locale-link';
-import PublicClimbBetaList from '@/app/components/beta-videos/public-climb-beta-list';
 import { buildBoardArtLayers } from '@/app/components/board-renderer/util';
 import { buildCanonicalClimbListUrl, buildCanonicalClimbViewUrl, constructBoardSlugListUrl } from '@/app/lib/url-utils';
 import { getServerTranslation } from '@/app/lib/i18n/server';
@@ -23,6 +21,7 @@ import type { BoardImageDetails, BoardName, Climb } from '@/app/lib/types';
 import AboutClimb from './about-climb';
 import AngleTable from './angle-table';
 import ClimbAppShowcase from './climb-app-showcase';
+import ClimbBetaSection, { ClimbBetaLoading } from './climb-beta-section';
 import ClimbBoardStage from './climb-board-stage';
 import ClimbCreativeWorkJsonLd from './climb-creative-work-json-ld';
 import ClimbHeroCta from './climb-hero-cta';
@@ -32,7 +31,7 @@ import HoldLegend from './hold-legend';
 import QrLandingTracker from './qr-landing-tracker';
 import StickyInstallBar from './sticky-install-bar';
 import { frontDoorSectionHeadingSx } from './front-door-heading-sx';
-import { themeTokens } from '@/app/theme/theme-config';
+import { frontDoorMutedLineSx, frontDoorTextLinkSx } from './front-door-section-sx';
 import styles from './climb-front-door.module.css';
 
 type ClimbFrontDoorProps = {
@@ -95,18 +94,6 @@ const similarHeadSx = {
 };
 
 const similarHeadingSx = { ...frontDoorSectionHeadingSx, mb: 0 };
-
-const boardListLinkSx = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  minHeight: 44,
-  fontWeight: themeTokens.typography.fontWeight.semibold,
-};
-
-// Shared by the "nothing here yet" and the "this did not load" lines. Same
-// muted weight for both: a degraded read is not an error the reader caused, and
-// shouting about a supplementary section would be louder than the climb.
-const emptySectionSx = { m: 0, color: 'var(--neutral-500)' };
 
 /**
  * The SSR climb page: everything a reader (or a crawler) needs about one climb,
@@ -280,9 +267,14 @@ export default async function ClimbFrontDoor({
           ) : null}
 
           <Suspense
-            fallback={<SupplementaryLoading heading={t('frontDoor.beta.heading')} message={t('frontDoor.loading')} />}
+            fallback={<ClimbBetaLoading heading={t('frontDoor.beta.heading')} message={t('frontDoor.loading')} />}
           >
-            <StreamedBeta relatedContent={relatedContent} handoffPath={handoffPath} />
+            <ClimbBetaSection
+              relatedContent={relatedContent}
+              handoffPath={handoffPath}
+              boardName={boardDetails.board_name}
+              climbUuid={climb.uuid}
+            />
           </Suspense>
         </Box>
       </Box>
@@ -306,11 +298,11 @@ export default async function ClimbFrontDoor({
               <Typography variant="h5" component="h2" id="climb-similar-heading" sx={similarHeadingSx}>
                 {t('frontDoor.similar.heading')}
               </Typography>
-              <MuiLink component={LocaleLink} href={navigationBoardListUrl} sx={boardListLinkSx}>
+              <MuiLink component={LocaleLink} href={navigationBoardListUrl} sx={frontDoorTextLinkSx}>
                 {t('frontDoor.similar.allAtAngle', { board: boardDisplayName, angle })}
               </MuiLink>
             </Box>
-            <Typography component="p" variant="body2" role="status" sx={emptySectionSx}>
+            <Typography component="p" variant="body2" role="status" sx={frontDoorMutedLineSx}>
               {t('frontDoor.loading')}
             </Typography>
           </Box>
@@ -336,68 +328,6 @@ export default async function ClimbFrontDoor({
           ctaAria: { ios: t('frontDoor.stickyBar.ctaAriaIos'), android: t('frontDoor.stickyBar.ctaAriaAndroid') },
         }}
       />
-    </Box>
-  );
-}
-
-function SupplementaryLoading({ heading, message }: { heading: string; message: string }) {
-  return (
-    <Box component="section" data-climb-section="beta" aria-busy={true}>
-      <Typography variant="h5" component="h2" sx={frontDoorSectionHeadingSx}>
-        {heading}
-      </Typography>
-      <Typography component="p" variant="body2" role="status" sx={emptySectionSx}>
-        {message}
-      </Typography>
-    </Box>
-  );
-}
-
-async function StreamedBeta({
-  relatedContent,
-  handoffPath,
-}: Pick<ClimbFrontDoorProps, 'relatedContent' | 'handoffPath'>) {
-  const { betaLinks } = await relatedContent;
-  const { t } = await getServerTranslation('climbs');
-  const renderBetaLinks = () => {
-    if (betaLinks.status === 'unavailable') {
-      return (
-        <Typography variant="body2" component="p" sx={emptySectionSx}>
-          {t('frontDoor.beta.unavailable')}
-        </Typography>
-      );
-    }
-    if (betaLinks.items.length > 0) {
-      return (
-        <>
-          <PublicClimbBetaList links={betaLinks.items} />
-          {betaLinks.hasMore ? (
-            <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
-              {t('frontDoor.cta.openInBrowser')}
-            </MuiLink>
-          ) : null}
-        </>
-      );
-    }
-    return (
-      <Typography variant="body2" component="p" sx={emptySectionSx}>
-        {t('frontDoor.beta.empty')}
-      </Typography>
-    );
-  };
-  return (
-    <Box component="section" data-climb-section="beta" aria-busy={false}>
-      <Typography variant="h5" component="h2" sx={frontDoorSectionHeadingSx}>
-        {betaLinks.status === 'loaded' && !betaLinks.hasMore && betaLinks.items.length > 0
-          ? t('frontDoor.beta.headingCount', { count: betaLinks.items.length })
-          : t('frontDoor.beta.heading')}
-      </Typography>
-      {/* Three states, not two. `frontDoor.beta.empty` says nobody has filmed
-              this climb, which is a claim about the climb — it may only be
-              rendered when the backend actually answered. This section has no
-              client-side query to recover it, so the degraded copy asks for the
-              one thing that does. */}
-      {renderBetaLinks()}
     </Box>
   );
 }
@@ -438,7 +368,7 @@ async function StreamedSimilarClimbs({
     }
     if (showNearbyClimbs) {
       return (
-        <Typography variant="body2" component="p" sx={emptySectionSx}>
+        <Typography variant="body2" component="p" sx={frontDoorMutedLineSx}>
           {t('frontDoor.similar.nearbyUnavailable')}
         </Typography>
       );
@@ -472,7 +402,7 @@ async function StreamedSimilarClimbs({
               })
             : t('frontDoor.similar.heading')}
         </Typography>
-        <MuiLink component={LocaleLink} href={navigationBoardListUrl} sx={boardListLinkSx}>
+        <MuiLink component={LocaleLink} href={navigationBoardListUrl} sx={frontDoorTextLinkSx}>
           {t('frontDoor.similar.allAtAngle', { board: boardDisplayName, angle })}
         </MuiLink>
       </Box>

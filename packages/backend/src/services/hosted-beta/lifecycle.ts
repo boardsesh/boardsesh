@@ -5,6 +5,7 @@ import type { PgBoss } from 'pg-boss';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { captureBackendEvent } from '../analytics/posthog';
+import { refreshClimbPages } from './climb-pages';
 import { refitVideos } from './logs';
 import { detachOwnVideo } from './move-thread';
 import { forgetVideo } from './reports';
@@ -57,6 +58,7 @@ async function changeVideo(row: HostedBetaRow, change: Partial<HostedBetaRow>) {
     .returning();
   if (updated?.postedAt && change.generation) {
     captureBackendEvent('Climb Video Live');
+    void refreshClimbPages([updated]);
   } else if (updated?.postedAt && change.failureReason) {
     captureBackendEvent('Climb Video Failed', { properties: { reason: change.failureReason } });
   }

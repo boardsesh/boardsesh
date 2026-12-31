@@ -12610,6 +12610,10 @@ export type PublicClimbRelatedContent = {
   betaHasMore: Scalars['Boolean']['output'];
   betaLinks: Array<BetaLink>;
   betaStatus: Scalars['String']['output'];
+  /** Videos on this climb, at every angle, that somebody signed out may watch. 0 while watching is off for everyone, and on a spray wall. A count only, never a link: a client fetches the list and the signed links itself, as its visitor. */
+  hostedVideoCount: Scalars['Int']['output'];
+  /** Whether hostedVideoCount could be read: 'unavailable' when the count failed or the watching switch gave no answer. */
+  hostedVideoStatus: Scalars['String']['output'];
   nearbyClimbs: Array<SimilarClimb>;
   nearbyGrade?: Maybe<Scalars['String']['output']>;
   nearbyStatus?: Maybe<Scalars['String']['output']>;
@@ -29216,6 +29220,8 @@ export type PublicClimbRelatedContentResolvers<
   betaHasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   betaLinks?: Resolver<Array<ResolversTypes['BetaLink']>, ParentType, ContextType>;
   betaStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  hostedVideoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hostedVideoStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   nearbyClimbs?: Resolver<Array<ResolversTypes['SimilarClimb']>, ParentType, ContextType>;
   nearbyGrade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   nearbyStatus?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

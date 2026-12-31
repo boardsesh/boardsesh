@@ -30,9 +30,13 @@ const NO_BANNER_PATH_PREFIXES = ['/kiosk', '/embed', '/poster'] as const;
  * Pages whose query string is the whole point. `/auth/reset-password` is
  * `?token=&email=`, and the app's own reset screen treats a link without them
  * as invalid. The banner still offers the app there; "Open" just opens it,
- * instead of handing it a URL that cannot work.
+ * instead of handing it a URL that cannot work. `/video` is `?id=`: the HTML is
+ * the same for every shared video, so the argument could only be `/video` with
+ * no id, which the app answers with its "isn't available" screen. A matched
+ * prefix is the path itself or a folder under it, so `/video-rules` keeps its
+ * argument.
  */
-const NO_ARGUMENT_PATH_PREFIXES = ['/auth'] as const;
+const NO_ARGUMENT_PATH_PREFIXES = ['/auth', '/video'] as const;
 
 function isUnder(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

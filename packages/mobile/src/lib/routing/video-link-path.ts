@@ -8,18 +8,11 @@
 // locale prefix. `+not-found` drops the query when it strips a locale, so a
 // `/es/video?id=…` would lose the video on the way anyway.
 //
-// Pure, with no imports, so the routing modules and the player can both use it.
-
-/** What the server hands out as a video id: a lower-case UUID. */
-const VIDEO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Pure, with no imports, so the routing modules can use it. Whether a bare id is
+// well formed is `isVideoId` in `@boardsesh/video-links`, shared with www.
 
 /** The one form the address can take. Anchored, so nothing rides along. */
 const VIDEO_LINK_PATH = /^\/video\?id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-
-/** Is this a video id the server could have made? Upper case, braces or padding are not. */
-export function isVideoId(value: string | null | undefined): value is string {
-  return typeof value === 'string' && VIDEO_ID.test(value);
-}
 
 /** The app path of one video. */
 export function videoLinkPath(id: string): string {

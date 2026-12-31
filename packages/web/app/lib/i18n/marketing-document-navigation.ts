@@ -9,6 +9,7 @@ export function documentForPath(path: string): 'marketing' | 'public-entity' | '
     return 'marketing';
   }
   if (
+    strippedPath === '/video' ||
     /^\/gym\/[^/]+\/?$/.test(strippedPath) ||
     /^\/b\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath) ||
     /^\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath)

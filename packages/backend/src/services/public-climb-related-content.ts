@@ -53,6 +53,9 @@ export type PublicRelatedDependencies = {
     target: PublicRelatedTarget,
   ): Promise<SimilarClimb[]>;
   readBeta(this: void, input: PublicClimbRelatedContentInput): Promise<{ links: BetaLinksGqlRow[]; hasMore: boolean }>;
+  /** Videos on the climb a new account could watch. Never a link. */
+  /** Null when nobody can say yet (PostHog doesn't answer): the section is unavailable then. */
+  readHostedVideoCount(this: void, input: PublicClimbRelatedContentInput): Promise<number | null>;
   reportFailure(this: void): void;
 };
 
@@ -124,6 +127,8 @@ export function emptyPublicRelatedContent(unavailable = false): PublicClimbRelat
     betaStatus: unavailable ? 'unavailable' : 'loaded',
     betaLinks: [],
     betaHasMore: false,
+    hostedVideoStatus: unavailable ? 'unavailable' : 'loaded',
+    hostedVideoCount: 0,
   };
 }
 
@@ -247,6 +252,20 @@ export class PublicClimbRelatedContentService {
           response.betaHasMore = beta.hasMore;
         } catch {
           response.betaStatus = 'unavailable';
+          this.failures++;
+          this.dependencies.reportFailure();
+        }
+      })(),
+      (async () => {
+        try {
+          const hostedVideoCount = await this.dependencies.readHostedVideoCount(input);
+          if (hostedVideoCount === null) {
+            response.hostedVideoStatus = 'unavailable';
+          } else {
+            response.hostedVideoCount = hostedVideoCount;
+          }
+        } catch {
+          response.hostedVideoStatus = 'unavailable';
           this.failures++;
           this.dependencies.reportFailure();
         }

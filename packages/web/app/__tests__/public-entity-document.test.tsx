@@ -28,18 +28,39 @@ function pageRoutes(directory: string): string[] {
 }
 
 describe('public entity document boundary', () => {
-  it('keeps exactly the three detail routes in the public root without changing their URLs', () => {
+  it('keeps exactly the three detail routes and the shared video in the public root without changing their URLs', () => {
     const routes = pageRoutes(join(appRoot, '(public-entity)'));
     expect(routes.map((route) => normalizeAppPath(`/${route}`)).sort()).toEqual([
       '/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]',
       '/b/[board_slug]/[angle]/view/[climb_uuid]',
       '/gym/[gym_slug]',
+      '/video',
     ]);
     for (const route of routes) {
       expect(existsSync(join(appRoot, route.replace('(public-entity)', '(site)') + '.tsx'))).toBe(false);
     }
     expect(documentForPath('/gym/the-wall/manage')).toBe('application');
     expect(documentForPath('/gyms/new')).toBe('application');
+    // A soft navigation into or out of a shared video swaps the document like the other detail pages.
+    expect(documentForPath('/video?id=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')).toBe('public-entity');
+    expect(documentForPath('/es/video?id=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')).toBe('public-entity');
+    expect(documentForPath('/video-rules')).toBe('application');
+  });
+
+  it('renders the shared video without a user-agent guess, as the same HTML for every visitor', () => {
+    const neutral = PublicEntityDocument({
+      locale: 'en-US',
+      requestHeaders: new Headers({ 'x-boardsesh-pathname': '/video', 'user-agent': 'iPhone' }),
+      children: null,
+    });
+    expect(neutral.props.sharedHtml).toBe(true);
+    expect(neutral.props.initialBrowser).toBeUndefined();
+    const gym = PublicEntityDocument({
+      locale: 'en-US',
+      requestHeaders: new Headers({ 'x-boardsesh-pathname': '/gym/the-wall', 'user-agent': 'iPhone' }),
+      children: null,
+    });
+    expect(gym.props.sharedHtml).toBe(false);
   });
 
   it('passes request locale and headers to a document without application providers', async () => {

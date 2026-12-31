@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import type { PublicClimbRelatedContentInput, SimilarClimb } from '@boardsesh/shared-schema';
 import {
+  emptyPublicRelatedContent,
   PublicClimbRelatedContentService,
   PUBLIC_RELATED_MAX_ACTIVE,
   PUBLIC_RELATED_MAX_MISSES,
@@ -56,6 +57,7 @@ function setup(overrides: Partial<PublicRelatedDependencies> = {}, deadlineMs = 
     buildNearby: vi.fn(async () => NEARBY_POOL),
     hydrate: vi.fn(async () => [HYDRATED]),
     readBeta: vi.fn(async () => ({ links: [], hasMore: false })),
+    readHostedVideoCount: vi.fn(async () => 3),
     reportFailure: vi.fn(),
     ...overrides,
   };
@@ -134,6 +136,7 @@ describe('public climb related content', () => {
     expect(dependencies.readCache).not.toHaveBeenCalled();
     expect(dependencies.hydrate).not.toHaveBeenCalled();
     expect(dependencies.readBeta).not.toHaveBeenCalled();
+    expect(dependencies.readHostedVideoCount).not.toHaveBeenCalled();
     expect(dependencies.readTarget).toHaveBeenCalledOnce();
   });
 
@@ -262,6 +265,24 @@ describe('public climb related content', () => {
     const response = await service.read(INPUT);
     expect(response.betaStatus).toBe('unavailable');
     expect(response.similarStatus).toBe('loaded');
+  });
+
+  it('gives the number of videos a new account could watch, and says when it could not count them', async () => {
+    const counted = await setup().service.read(INPUT);
+    expect(counted).toMatchObject({ hostedVideoStatus: 'loaded', hostedVideoCount: 3 });
+    const { service, dependencies } = setup({
+      readHostedVideoCount: vi.fn(async () => {
+        throw new Error('Database unavailable');
+      }),
+    });
+    const response = await service.read(INPUT);
+    expect(response).toMatchObject({ hostedVideoStatus: 'unavailable', hostedVideoCount: 0, betaStatus: 'loaded' });
+    expect(dependencies.reportFailure).toHaveBeenCalled();
+    expect(emptyPublicRelatedContent(true)).toMatchObject({ hostedVideoStatus: 'unavailable', hostedVideoCount: 0 });
+    // Nobody can say yet (PostHog doesn't answer): unavailable, but nothing failed here.
+    const unknown = setup({ readHostedVideoCount: vi.fn(async () => null) });
+    await expect(unknown.service.read(INPUT)).resolves.toMatchObject({ hostedVideoStatus: 'unavailable' });
+    expect(unknown.dependencies.reportFailure).not.toHaveBeenCalled();
   });
 
   it('reports a failed nearby fallback separately and never caches its failure for a week', async () => {

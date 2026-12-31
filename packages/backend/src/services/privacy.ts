@@ -31,7 +31,7 @@ import {
 } from '@boardsesh/privacy';
 import { db } from '../db/client';
 import { isShutOutByBlock } from './block-checks';
-import { enqueueContentPrivacyReplan } from './contribution-points/enqueue';
+import { afterContentPrivacySet } from './content-privacy-effects';
 
 type ViewerId = string | null | undefined;
 export const privacyControlsEnabled = (): boolean => process.env.BOARDSESH_PRIVACY_ENABLED === '1';
@@ -702,7 +702,7 @@ export async function setContentPrivacy(
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: settings,
     });
-  await enqueueContentPrivacyReplan(executor, entityType, entityId, tickIsNew);
+  await afterContentPrivacySet(executor, userId, entityType, entityId, tickIsNew);
 }
 export function betaPrivacyEntityId(boardType: string, climbUuid: string, link: string): string {
   return `${boardType}:${climbUuid}:${link}`;

@@ -34,6 +34,8 @@ const PUBLIC_PAGES = [
   '/legal',
   '/privacy',
   '/video-rules',
+  // No id: the watch page's "isn't available" answer, the one state reachable without a seeded video.
+  '/video',
   '/bring-your-logbook',
   '/gyms',
   '/playlists',

@@ -286,6 +286,22 @@ describe('WEB_TRACE_PROPAGATION_TARGETS', () => {
 });
 
 describe('redactSensitiveSpanUrls', () => {
+  it('drops a signed climb video link from a resource span’s name and URL', () => {
+    const signedPath = 'play/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/7/1767052800000/' + 'ab'.repeat(32) + '/poster.jpg';
+    const span = {
+      description: `https://beta.example.net/${signedPath}`,
+      data: {
+        'url.full': `https://beta.example.net/${signedPath}`,
+        'http.url': `https://beta.example.net/${signedPath}`,
+      },
+    };
+    const redacted = redactSensitiveSpanUrls(span);
+    const kept = 'https://beta.example.net/play/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/[redacted]';
+    expect(redacted.description).toBe(kept);
+    expect(redacted.data['url.full']).toBe(kept);
+    expect(redacted.data['http.url']).toBe(kept);
+  });
+
   it('strips the OAuth code and state from a NextAuth callback span', () => {
     const span = {
       data: {

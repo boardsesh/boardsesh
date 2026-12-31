@@ -117,6 +117,7 @@ describe('buildAppInstallClickProperties', () => {
       'compare-woods',
       'compare-spray',
       'recap-share',
+      'video-watch',
     ]);
     expect(new Set(APP_INSTALL_PLACEMENTS).size).toBe(APP_INSTALL_PLACEMENTS.length);
   });

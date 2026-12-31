@@ -1196,5 +1196,44 @@
       "heading": "Scarica l'app",
       "body": "Registra le tue ripetizioni su questa Spraywall e traccia blocchi tuoi."
     }
+  },
+  "videos": {
+    "heading_one": "{{count}} video pubblicato su Boardsesh",
+    "heading_other": "{{count}} video pubblicati su Boardsesh",
+    "watch_one": "Guarda il video",
+    "watch_other": "Guarda i video",
+    "hide": "Nascondi i video",
+    "shownOfTotal": "I {{shown}} video più recenti su {{total}}.",
+    "loading": "Caricamento dei video…",
+    "empty": "Al momento non ci sono video da guardare qui.",
+    "failed": "I video non si sono caricati. Controlla la connessione e riprova.",
+    "retry": "Riprova",
+    "openInApp": "Apri questo blocco nell’app",
+    "someClimber": "Qualcuno su Boardsesh",
+    "play": "Riproduci il video",
+    "playBy": "Riproduci il video di {{name}}",
+    "by": "Video di {{name}}",
+    "bySomeClimber": "Video di qualcuno su Boardsesh",
+    "angle": "{{angle}}°",
+    "cardMeta": "{{angle}}° · {{date}}",
+    "player": {
+      "loading": "Caricamento del video…",
+      "failed": "Questo video non si è caricato.",
+      "unavailable": "Questo video non è più disponibile."
+    },
+    "watchPage": {
+      "metaTitle": "Video di un blocco",
+      "metaDescription": "Guarda un video di un blocco pubblicato su Boardsesh. Non serve un account.",
+      "heading": "Video di un blocco",
+      "loading": "Caricamento del video…",
+      "failed": "Il video non si è caricato. Controlla la connessione e riprova.",
+      "unavailable": "Questo video non è disponibile",
+      "unavailableBody": "Forse è stato eliminato o rimosso, oppure è visibile solo ad alcune persone. Sui pannelli trovi molta altra beta.",
+      "findBoards": "Trova il tuo pannello",
+      "someClimb": "Un blocco su Boardsesh",
+      "gradeAtAngle": "{{grade}} a {{angle}}°",
+      "seeClimb": "Vai al blocco",
+      "installHelper": "Pubblica la tua beta e registra ogni ripetizione nell’app gratuita."
+    }
   }
 }

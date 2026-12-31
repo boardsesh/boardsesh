@@ -63,12 +63,15 @@ export function markNeutralClimbShell(): boolean {
 }
 
 export function publicClimbDependencies(uuid: string, content: FrontDoorRelatedContent): string[] | null {
-  const { betaLinks, similarClimbs } = content;
-  // A video can be withdrawn separately. Never freeze a degraded section either.
+  const { betaLinks, hostedVideos, similarClimbs } = content;
+  // A video can be withdrawn separately, so a page that names hosted videos is never frozen either.
+  // Never freeze a degraded section.
   if (
     betaLinks.status !== 'loaded' ||
     betaLinks.items.length ||
     betaLinks.hasMore ||
+    hostedVideos?.status !== 'loaded' ||
+    hostedVideos.count > 0 ||
     similarClimbs.status !== 'loaded' ||
     similarClimbs.nearby?.status === 'unavailable'
   ) {

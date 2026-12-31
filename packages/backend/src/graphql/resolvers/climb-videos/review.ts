@@ -20,6 +20,7 @@ import type {
 import { db } from '../../../db/client';
 import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
+import { refreshClimbPages } from '../../../services/hosted-beta/climb-pages';
 import { onVideo } from '../../../services/hosted-beta/log-thread';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { canSignPlayback, signPlayback } from '../../../services/hosted-beta/playback-links';
@@ -232,6 +233,10 @@ export const climbVideoReviewMutations = {
             captureBackendEvent('Climb Video Taken Down', { properties: { reason: removedReason } }),
           );
         }
+      }
+      if (!isOffWall) {
+        // Back up, or taken down: either can change what the climb's page says.
+        afterCommit(tx, () => void refreshClimbPages([video]));
       }
       const goneOrUp = isOffWall ? 'GONE' : 'LEFT_UP';
       await tellReporters(tx, video, closed, isLeftUp ? goneOrUp : 'TAKEN_DOWN');

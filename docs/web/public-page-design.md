@@ -219,6 +219,33 @@ Run it locally against a dev server with `--grep journey --trace off`.
    shared edge cache for a day, so revocable user media must never be copied into
    it from another climb. The handle sits on a solid pill so it reads on a white
    thumbnail.
+   Videos posted to Boardsesh play on the page itself, signed in or not. When
+   `hostedVideoCount` is above zero the beta section shows "N videos posted on
+   Boardsesh", a "Watch the videos" button and one "Open this climb in the app"
+   link (`climb-beta-section.tsx`). The button names no number: `climbVideos`
+   gives the newest 50 with no next page, so when the list stops there under a
+   larger count it says "Showing the newest 50 of N". Every link to one of these videos is signed,
+   opens the whole video and ends within two hours, so it can never sit in HTML
+   that a cache hands to the next visitor: the server sends the count and the
+   button only, never a poster, a player, a video id or `VideoObject`. The list
+   is fetched in the browser after the press, as the visitor (their token when
+   signed in, anonymously when not), and each card asks for its playback link
+   when it is played (`components/climb-videos/`). A count of 0, or one that did
+   not load, renders no video block. "No beta filmed yet" needs both answers:
+   no links and a count of 0. With no links and a count that did not load the
+   section says the beta didn't load. The heading counts the links ("Beta · 2
+   videos") only when there are no hosted videos and the count loaded. A page with `hostedVideoCount > 0` or an
+   unavailable count is kept out of the edge cache (`publicClimbDependencies`),
+   like a page with beta links.
+
+   The share link of one video, `/video?id=<uuid>`, is a page in the same
+   `(public-entity)` root: one heading, a waiting box and the store pair
+   (`video-watch`), the same HTML for every id and every visitor, `noindex,
+   follow` and `private, no-store` from `middleware.ts`. Its island reads the id
+   in the browser, asks for `climbVideo(id)` and plays the video on a press. A
+   malformed id, a refused or withdrawn video and one that never existed all
+   read "This video isn't available". www's analytics is posthog-js-lite with
+   no session replay, so nothing records these players or covers.
 2. **Know what's on the board.** The board's history is shared live: everyone at
    the board sees what's lit now and what was up before it. The `wall-status`
    capture.

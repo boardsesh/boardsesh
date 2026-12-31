@@ -24,6 +24,17 @@ function createVideoSwitch(flagKey: string, lastInLine: `system:${string}`) {
     outageConsequence: 'videos on climbs stay off until PostHog answers.',
   });
   const account = createPersonServerFlag(flagKey);
+  /** Whether it is on for everybody, signed out too. 'unknown' when PostHog gave no answer (or no usable host). */
+  const forEveryone = async (): Promise<'on' | 'off' | 'unknown'> => {
+    if (!isVideoHostingOn()) {
+      return 'off';
+    }
+    const { enabled, source } = await everyone.resolve();
+    if (source === 'no-answer' || source === 'invalid-host') {
+      return 'unknown';
+    }
+    return enabled ? 'on' : 'off';
+  };
   return {
     /** Null asks for somebody who is signed out. */
     isOnFor: async (userId: string | null): Promise<boolean> => {
@@ -38,6 +49,7 @@ function createVideoSwitch(flagKey: string, lastInLine: `system:${string}`) {
       }
       return account.isEnabledFor(userId);
     },
+    forEveryone,
     resetForTests: () => {
       everyone.resetForTests();
       account.resetForTests();
@@ -57,3 +69,18 @@ export const watchingSwitch = createVideoSwitch('climb-video-watching', 'system:
  */
 export const isWatchingOpenFor = async (userId: string | null) =>
   canSignPlayback() && (await watchingSwitch.isOnFor(userId));
+
+/**
+ * `isWatchingOpenFor(null)`, and 'unknown' while PostHog doesn't answer: then nobody can say
+ * what somebody who is signed out may watch.
+ */
+export const watchingForEveryone = async (): Promise<'open' | 'closed' | 'unknown'> => {
+  if (!canSignPlayback()) {
+    return 'closed';
+  }
+  const answer = await watchingSwitch.forEveryone();
+  if (answer === 'unknown') {
+    return answer;
+  }
+  return answer === 'on' ? 'open' : 'closed';
+};

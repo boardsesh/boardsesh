@@ -18,6 +18,7 @@ import { logger } from '../../../utils/logger';
 import { BoardNameSchema, ExternalUUIDSchema } from '../../../validation/schemas/primitives';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { getStoredPublicBetaLinks } from '../beta-videos/queries';
+import { countVideosForNewAccounts } from '../../../services/hosted-beta/public-count';
 import {
   PublicClimbRelatedContentService,
   PUBLIC_RELATED_CACHE_MAX_BYTES,
@@ -332,6 +333,7 @@ export const publicClimbRelatedContentDependencies: PublicRelatedDependencies = 
       );
   },
   readBeta: (input) => getStoredPublicBetaLinks(input.boardType, input.climbUuid),
+  readHostedVideoCount: (input) => countVideosForNewAccounts(input.boardType, input.climbUuid),
   reportFailure() {
     if (Date.now() - lastFailureReport < 60_000) {
       return;
