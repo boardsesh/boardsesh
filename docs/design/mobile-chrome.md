@@ -184,6 +184,9 @@ draws that block (`HeaderControls`), and the list reserves the full measured hei
 expanded Grade row. At the top, opening Grade moves results below the controls so compact rows
 remain readable. Away from the top, the Climbs list compensates for the height change after its
 layout commits, preserving the visible rows without resetting the search or scrolling to the top.
+On first opening Climbs, a search can reset before UIKit measures the bar. If the measured bar
+is taller than Expo's estimate, the list follows the new inset only while it still rests at the
+estimated top. A scroll or pull to refresh keeps its position.
 
 **On iOS 26 the block floats without a continuous blur.** Individual filter capsules keep their
 native glass surfaces. List content remains sharp between and beneath them, matching the GitHub
