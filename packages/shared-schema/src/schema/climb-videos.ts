@@ -119,10 +119,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
   type ClimbVideoBoardChoices {
     """
     Boards that fit the climb: their own and those they follow, the last used first.
-    Also what they logged it on, and those of alsoBoardUuids that they may use.
+    Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
     """
     boards: [ClimbVideoBoard!]!
-    "The one of their newest log of this climb in the past week. Null when that log has no board."
+    """
+    The one of the log in tickUuid, when they may use it. Otherwise the one of their newest log of
+    this climb in the past week, and null when that log has no board.
+    """
     loggedOnUuid: ID
   }
 
@@ -338,8 +341,16 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     those with something unwatched first, then whoever posted last. At most 20. Empty signed out.
     """
     crewVideoRings(first: Int = 20): [CrewVideoRing!]!
-    "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
-    climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
+    """
+    Which boards a video of this climb can name. At most 5 in alsoBoardUuids. tickUuid is the log that the
+    video is for, of any age. One that isn't a log of theirs on this climb changes nothing.
+    """
+    climbVideoBoards(
+      boardName: String!
+      climbUuid: String!
+      alsoBoardUuids: [ID!]
+      tickUuid: ID
+    ): ClimbVideoBoardChoices!
   }
 
   extend type Mutation {

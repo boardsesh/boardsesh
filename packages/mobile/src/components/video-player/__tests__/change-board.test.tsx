@@ -99,7 +99,7 @@ describe('Change board', () => {
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Don’t show a board');
     await tap(PLACE, 'radio');
     expect(app.sent).toEqual([
-      ['climbVideoBoards', 'kilter', 'climb-1', []],
+      ['climbVideoBoards', 'kilter', 'climb-1', [], null],
       ['setClimbVideoBoard', 'video-1', NAMED_BOARD.uuid],
     ]);
     expect([screen.queryByRole('dialog'), where(), isListOld(), isPlaying()]).toEqual([null, PLACE, true, true]);

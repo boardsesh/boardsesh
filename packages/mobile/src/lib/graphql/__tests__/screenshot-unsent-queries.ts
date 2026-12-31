@@ -49,6 +49,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The reports are for admins.
   'ClimbVideo',
   'ClimbVideoBoards',
+  'ClimbVideoBoardsForLog',
   'ClimbVideoCounts',
   'ClimbVideoFeed',
   'ClimbVideoNotificationSettings',

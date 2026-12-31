@@ -247,6 +247,30 @@ export const GET_CLIMB_VIDEO_BOARDS = gql`
   }
 `;
 
+/**
+ * The same for a video of one log, whose board comes first. A server from before `tickUuid` refuses all of this
+ * document, so whoever sends it falls back to `GET_CLIMB_VIDEO_BOARDS`.
+ */
+export const GET_CLIMB_VIDEO_BOARDS_FOR_LOG = gql`
+  query ClimbVideoBoardsForLog($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!], $tickUuid: ID) {
+    climbVideoBoards(
+      boardName: $boardName
+      climbUuid: $climbUuid
+      alsoBoardUuids: $alsoBoardUuids
+      tickUuid: $tickUuid
+    ) {
+      boards {
+        uuid
+        name
+        gymUuid
+        gymName
+        seenBy
+      }
+      loggedOnUuid
+    }
+  }
+`;
+
 export const SET_CLIMB_VIDEO_BOARD = gql`
   mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {
     setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {

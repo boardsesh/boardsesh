@@ -159,6 +159,25 @@ describe('the board that a new video names', () => {
     expect([sent(), row()]).toEqual(['log', 'Board log · Blochaus']);
   });
 
+  it('is asked for with the log, however old that is, and is picked for them', async () => {
+    phone.answer = async () => ({
+      boards: [listed('active'), listed('session'), listed('back-then')],
+      loggedOnUuid: phone.asked.some((asked) => (asked as unknown[])[3] === 'tick-1') ? 'back-then' : null,
+    });
+    await open({ isFromLog: true, logUuids: ['tick-1'] });
+    expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], 'tick-1']]);
+    expect([sent(), row()]).toEqual(['back-then', 'Board back-then · Blochaus']);
+  });
+
+  it.each<[string, Partial<VideoPostTarget>]>([
+    ['several logs', { isFromLog: true, logUuids: ['tick-1', 'tick-2'] }],
+    ['a log that is still being saved', { isFromLog: true, logUuids: ['temp-1'] }],
+    ['no log', { logUuids: undefined }],
+  ])('is asked for without a log when it started at %s', async (_what, target) => {
+    await open(target);
+    expect(phone.asked).toEqual([['kilter', 'climb-1', ['session', 'active'], null]]);
+  });
+
   it('is the one of the live session anywhere else, and then the active one', async () => {
     await open();
     expect(sent()).toBe('session');
@@ -203,7 +222,7 @@ describe('the board that a new video names', () => {
     phone.active = mine('active', other);
     phone.answer = NEVER;
     await open();
-    expect([sent(), row(), phone.asked]).toEqual(['no board', null, [['kilter', 'climb-1', []]]]);
+    expect([sent(), row(), phone.asked]).toEqual(['no board', null, [['kilter', 'climb-1', [], null]]]);
   });
 
   it('is none when the climb came without a layout to compare', async () => {

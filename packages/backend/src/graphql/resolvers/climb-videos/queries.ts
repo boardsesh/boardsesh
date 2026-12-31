@@ -122,8 +122,8 @@ export const climbVideoQueries = {
       return NO_BOARDS;
     }
     await applyRateLimit(ctx, 60, 'climb-video-boards');
-    const { alsoBoardUuids, ...climb } = validateInput(FittingBoardsSchema, args);
-    return listFittingBoards(climb, alsoBoardUuids, viewerId);
+    const { alsoBoardUuids, tickUuid, ...climb } = validateInput(FittingBoardsSchema, args);
+    return listFittingBoards(climb, { alsoBoardUuids, tickUuid }, viewerId);
   },
 
   // One answer for every video this viewer can't watch, also one that never was.

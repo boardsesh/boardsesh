@@ -35,5 +35,8 @@ export const logUuidRefusal = createServerRefusal(/Cannot query field \\?"logUui
 /** The server is from before a video named the links it stands in for. Those keep their cards then. */
 export const linksElsewhereRefusal = createServerRefusal(/Cannot query field \\?"linksElsewhere\\?"/);
 
+/** The server is from before `climbVideoBoards` took a log. It goes by the newest log of the past week then. */
+export const boardOfLogRefusal = createServerRefusal(/Unknown argument \\?"tickUuid\\?"/);
+
 /** The server is from before `logExtras`, or before all of it. Rows of a logbook are then as they were. */
 export const logExtrasRefusal = createServerRefusal(/Cannot query field \\?"(?:logExtras|logUuid|audience)\\?"/);

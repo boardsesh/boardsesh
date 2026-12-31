@@ -167,8 +167,12 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
   whoever may not know, `board` is null: no name, no uuid and no gym. The app then shows the type of board, which
   the climb gives away already.
 - **Which boards to pick from.** `climbVideoBoards` lists those that fit the climb, says for each who gets to see
-  its name, and names the one of the climber's newest log here of the past week. A video that starts from a log
-  names that board or none: the app never fills in the session's or the active board there.
+  its name, and names the one it was logged on. That is the board of the log in `tickUuid`
+  (`boardsesh_ticks.board_id`), however old the log is. Without a log, or when that log has no board or one that
+  doesn't fit or that the climber may not use any more, it is the board of their newest log here of the past week.
+  A log of somebody else counts as no log. Few imported logs have a board, and few logs from before July 2026. The log is one row by the unique
+  index `boardsesh_ticks_uuid_unique`. A video that starts from a log names that board or none: the app never fills
+  in the session's or the active board there. It sends `tickUuid` when the video starts from exactly one saved log.
 - **When a board goes.** A deleted one is never shown, and the column empties if its row ever goes. A merge moves
   the videos to the board that stays ([board merges](../boards/board-merge-tombstones.md)).
 

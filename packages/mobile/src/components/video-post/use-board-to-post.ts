@@ -3,6 +3,7 @@ import { parseNamedBoardPath } from '@boardsesh/board-config';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useBoardBySlug } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
 import { useVideoBoards } from '../climb-videos/use-video-boards';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
@@ -37,6 +38,15 @@ function useBoardsAtHand({ climb: { boardName }, layoutId }: VideoPostTarget): C
     }
     return found;
   }, [sessionBoard, activeBoard, boardName, layoutId]);
+}
+
+/**
+ * The log that the video is for, if it started at exactly one that the server can know. A row that stands for
+ * several logs doesn't say which.
+ */
+function logOf({ isFromLog, logUuids = [] }: VideoPostTarget): string | null {
+  const [uuid] = logUuids;
+  return isFromLog && logUuids.length === 1 && !isBeingSaved(uuid) ? uuid : null;
 }
 
 export type BoardToPost = {
@@ -75,6 +85,7 @@ export function useBoardToPost(
   const { choices, hasFailed, askAgain } = useVideoBoards(
     climb,
     useMemo(() => atHand.map(({ uuid }) => uuid), [atHand]),
+    { tickUuid: logOf(target) },
   );
   /** Undefined until they picked. Null is "Don't show a board". */
   const [picked, setPicked] = useState<string | null | undefined>(

@@ -2727,10 +2727,13 @@ export type ClimbVideoBoardChoices = {
   __typename?: 'ClimbVideoBoardChoices';
   /**
    * Boards that fit the climb: their own and those they follow, the last used first.
-   * Also what they logged it on, and those of alsoBoardUuids that they may use.
+   * Also what they logged it on (see loggedOnUuid), and those of alsoBoardUuids that they may use.
    */
   boards: Array<ClimbVideoBoard>;
-  /** The one of their newest log of this climb in the past week. Null when that log has no board. */
+  /**
+   * The one of the log in tickUuid, when they may use it. Otherwise the one of their newest log of
+   * this climb in the past week, and null when that log has no board.
+   */
   loggedOnUuid?: Maybe<Scalars['ID']['output']>;
 };
 
@@ -13077,7 +13080,10 @@ export type Query = {
    */
   climbVideo?: Maybe<ClimbVideo>;
   climbVideoAccess: ClimbVideoAccess;
-  /** Which boards a video of this climb can name. At most 5 in alsoBoardUuids. */
+  /**
+   * Which boards a video of this climb can name. At most 5 in alsoBoardUuids. tickUuid is the log that the
+   * video is for, of any age. One that isn't a log of theirs on this climb changes nothing.
+   */
   climbVideoBoards: ClimbVideoBoardChoices;
   /**
    * How many videos others posted on each of these climbs, in the order asked for. More
@@ -14451,6 +14457,7 @@ export type QueryClimbVideoBoardsArgs = {
   alsoBoardUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['String']['input'];
+  tickUuid?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */

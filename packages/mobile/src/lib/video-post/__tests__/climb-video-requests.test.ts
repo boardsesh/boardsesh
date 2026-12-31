@@ -25,6 +25,9 @@ vi.mock('../../graphql/client', () => ({
     request: async (document: string, variables?: unknown) => {
       server.sent.push({ document, variables });
       if (server.refuses?.test(document)) {
+        if (server.refuses.test('$tickUuid')) {
+          throw new Error('Unknown argument "tickUuid" on field "Query.climbVideoBoards".');
+        }
         const unknown = ['logUuid', 'linksElsewhere'].filter((field) => server.refuses?.test(field));
         throw new Error(unknown.map((field) => `Cannot query field "${field}" on type "ClimbVideo".`).join(' '));
       }
@@ -38,7 +41,7 @@ vi.mock('../../auth-store', () => ({
 }));
 
 import { postFates } from '../../climb-videos/post-fates';
-import { linksElsewhereRefusal, logUuidRefusal } from '../../climb-videos/server-refuses';
+import { boardOfLogRefusal, linksElsewhereRefusal, logUuidRefusal } from '../../climb-videos/server-refuses';
 import { videoCommentCounts } from '../../climb-videos/video-comment-counts';
 import { videoLikes } from '../../climb-videos/video-likes';
 import { videoLogs } from '../../climb-videos/video-logs';
@@ -112,6 +115,7 @@ beforeEach(() => {
   server.refuses = null;
   logUuidRefusal.forget();
   linksElsewhereRefusal.forget();
+  boardOfLogRefusal.forget();
   videoLogs.clear();
   videoCommentCounts.clear();
 });
@@ -135,6 +139,11 @@ describe('requests about climb videos, reports and blocks', () => {
       'climbVideoBoards',
       () => requests.climbVideoBoards('kilter', 'abc', ['board-1']),
       { boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: ['board-1'] },
+    ],
+    [
+      'climbVideoBoards',
+      () => requests.climbVideoBoards('kilter', 'abc', [], 'tick-1'),
+      { boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: [], tickUuid: 'tick-1' },
     ],
     ['setClimbVideoBoard', () => requests.setClimbVideoBoard('one', null), { id: 'one', boardUuid: null }],
     ['deleteClimbVideo', () => requests.deleteClimbVideo('one'), { id: 'one' }],
@@ -234,6 +243,22 @@ describe('requests about climb videos, reports and blocks', () => {
     await expect(requests.userVideos('kim', 20, 0)).resolves.toEqual([]);
     expect(server.sent).toHaveLength(2);
     expect(validate(schema, parse(server.sent[1]?.document ?? ''))).toEqual([]);
+  });
+
+  it('gets the boards from a server from before they went by the log, and does not try that again', async () => {
+    server.refuses = /\$tickUuid/;
+    const answer = { boards: [], loggedOnUuid: null };
+    server.answer = { climbVideoBoards: answer };
+    await expect(requests.climbVideoBoards('kilter', 'abc', [], 'tick-1')).resolves.toBe(answer);
+    await expect(requests.climbVideoBoards('kilter', 'def', [], 'tick-2')).resolves.toBe(answer);
+    expect(server.sent.map(({ document }) => document.includes('$tickUuid'))).toEqual([true, false, false]);
+    expect(server.sent[1]?.variables).toEqual({ boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: [] });
+  });
+
+  it('does not ask for the boards twice when that fails for another reason', async () => {
+    server.answer = Promise.reject(new Error('offline'));
+    await expect(requests.climbVideoBoards('kilter', 'abc', [], 'tick-1')).rejects.toThrow('offline');
+    expect(server.sent).toHaveLength(1);
   });
 
   it('trusts the names of the logs again once that server was replaced', async () => {
