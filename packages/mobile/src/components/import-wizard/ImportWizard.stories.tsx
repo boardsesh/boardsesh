@@ -197,7 +197,16 @@ function Check({ archive, photos, is, notice, menu = 'split', isTrimmed, hasFini
           {hasFinish ? <ReplayFinish onPress={noop} /> : null}
         </>
       }
-      menu={is === 'gone' ? undefined : { id: is, onSplit: menu === 'split' ? noop : null, onRemove: noop }}
+      menu={
+        is === 'gone'
+          ? undefined
+          : {
+              id: is,
+              onChooseClimb: is === 'climbs' ? noop : null,
+              onSplit: menu === 'split' ? noop : null,
+              onRemove: noop,
+            }
+      }
       trimmed={isTrimmed ? { time: '0:16', onUndo: noop } : null}
       last={last ? { line: lines[last], onUndo: noop } : null}
       onAnswer={noop}

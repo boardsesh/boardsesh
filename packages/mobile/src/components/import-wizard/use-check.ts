@@ -91,6 +91,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   const { t } = useTranslation('video');
   const { clips: waiting, latest, show, hold } = useWaitingClips(archive);
   const [detour, setDetour] = useState<CheckDetour | null>(null);
+  const [pickedVideo, setPickedVideo] = useState<string | null>(null);
   const ofRun = useMemo(() => new Set(run ? idsToSort(run) : []), [run]);
   // One that was stopped files nothing any more, so what came in is up to this screen.
   const isStopped = run?.phase === 'stopped';
@@ -127,6 +128,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   const queue = useMemo(() => buildQueue(waiting ?? [], context, pass), [waiting, context, pass]);
   const cards = useMemo(() => cardsFor(queue, waiting ?? [], scope), [queue, waiting, scope]);
   const card = isLoaded ? cards[0] : undefined;
+  const climbGroup = card?.type === 'which-climb' && card.videoIds.length > 1 ? card : null;
   /** Waited since an earlier import, and their log settles them. No run files them, so that takes a tap. */
   const ready = useMemo(
     () => queue.sure.filter((id) => !filedByRun.has(id) && (scope === null || scope.has(id))),
@@ -138,6 +140,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   const tapped = () => {
     movedOn.current = performance.now();
     setDetour(null);
+    setPickedVideo(null);
     setError(null);
     // Only the newest answer can be taken back.
     setLast(null);
@@ -307,6 +310,16 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
         return;
       }
       give(card, { cardId: card.id, answerId });
+    },
+    // The picker replaces the question. On cancel, reopen it at the same thumbnail.
+    initialVideoId: pickedVideo && climbGroup?.videoIds.includes(pickedVideo) ? pickedVideo : undefined,
+    canChooseForVideo: climbGroup !== null,
+    /** Keep both the picker and its answer, including Undo, scoped to the video in view. */
+    chooseForVideo: (clipId: string) => {
+      if (climbGroup?.videoIds.includes(clipId)) {
+        setPickedVideo(clipId);
+        give({ ...climbGroup, videoIds: [clipId] }, { cardId: climbGroup.id, answerId: 'other' });
+      }
     },
     /** Without a question about it, or before one: their own cuts. */
     adjustSplit: (clipId: string) => {

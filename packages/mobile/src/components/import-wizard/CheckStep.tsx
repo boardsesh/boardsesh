@@ -49,7 +49,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
   const textOf = useCheckText();
   const { join, angleOf, whenOf } = useReviewText();
   const { videoIds } = card;
-  const [picked, setPicked] = useState(videoIds[0]);
+  const [picked, setPicked] = useState(check.initialVideoId ?? videoIds[0]);
   const shown = videoIds.includes(picked) ? picked : videoIds[0];
   const video = videos.get(shown);
   const { clip, project, playbackMs } = video?.reading ?? {};
@@ -140,6 +140,7 @@ function Card({ archive, check, card, videos, filed, notice, isCovered, onClose 
     question,
     menu: clip && {
       id: clip.id,
+      onChooseClimb: check.canChooseForVideo ? () => latest.current.chooseForVideo(clip.id) : null,
       onSplit: canSplit(clip) ? () => latest.current.adjustSplit(clip.id) : null,
       onRemove: () => void remove(clip),
     },

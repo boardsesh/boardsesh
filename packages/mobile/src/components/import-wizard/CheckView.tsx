@@ -22,6 +22,8 @@ export type CheckChoice = { id: string; label: string; suggestedBy: SuggestedBy 
 export type CheckMenu = {
   /** The video on screen, so that a menu opened over another one does nothing. */
   id: string;
+  /** Only when the question asks for a climb for several videos. */
+  onChooseClimb: (() => void) | null;
   /** Null where no video can be split. */
   onSplit: (() => void) | null;
   onRemove: () => void;
@@ -53,23 +55,26 @@ type ViewProps = {
   onClose: () => void;
 };
 
-function VideoMenu({ id, onSplit, onRemove }: CheckMenu) {
+function VideoMenu({ id, onChooseClimb, onSplit, onRemove }: CheckMenu) {
   const { t } = useTranslation('video');
-  const canSplit = onSplit !== null;
-  const actions = useMemo(
+  const rows = useMemo(
     () => [
-      ...(canSplit ? [{ label: t('check.adjustSplit'), systemIcon: 'scissors' }] : []),
-      { label: t('check.remove'), systemIcon: 'trash', destructive: true },
+      ...(onChooseClimb
+        ? [{ label: t('check.whichClimb.thisVideo'), systemIcon: 'magnifyingglass', run: onChooseClimb }]
+        : []),
+      ...(onSplit ? [{ label: t('check.adjustSplit'), systemIcon: 'scissors', run: onSplit }] : []),
+      { label: t('check.remove'), systemIcon: 'trash', destructive: true, run: onRemove },
     ],
-    [t, canSplit],
+    [t, onChooseClimb, onSplit, onRemove],
   );
+  const actions = useMemo(() => rows.map(({ run: _run, ...action }) => action), [rows]);
   return (
     <AppMenu
       iconName="more"
       accessibilityLabel={t('check.options')}
-      menuKey={id}
+      menuKey={JSON.stringify([id, !!onChooseClimb, !!onSplit])}
       actions={actions}
-      onSelectIndex={(index) => (onSplit && index === 0 ? onSplit() : onRemove())}
+      onSelectIndex={(index) => rows[index]?.run()}
     />
   );
 }
