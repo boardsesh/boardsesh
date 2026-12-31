@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import type { SharedRef } from 'expo-modules-core/types';
 import {
   VideoIntakeError,
   type ReopenedVideos,
@@ -12,6 +13,7 @@ import {
 export * from './contract';
 
 type VideoIntakeNativeModule = {
+  readFrameWords?: (still: SharedRef<'image'>) => Promise<string[]>;
   pick(owner: string, limit: number): Promise<VideoPick | null>;
   load(job: string, index: number): Promise<{ uri: string; bytes: number }>;
   cancel(job: string, index: number | null): Promise<void>;
@@ -56,3 +58,6 @@ function overNative(native: VideoIntakeNativeModule): VideoIntake {
 const nativeModule = requireOptionalNativeModule<VideoIntakeNativeModule>('BoardseshVideoIntake');
 
 export const videoIntake: VideoIntake | null = nativeModule ? overNative(nativeModule) : null;
+
+// The Post reminder is optional on builds that shipped only the picker.
+export const readFrameWords = nativeModule?.readFrameWords?.bind(nativeModule);

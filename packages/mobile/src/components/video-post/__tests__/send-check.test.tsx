@@ -8,6 +8,11 @@ import type { PlaceToPost } from '../use-place-to-post';
 // Whether a ticked send can go up without its page, for everything the log, the board and the phone can say.
 
 const { phone } = vi.hoisted(() => ({ phone: { place: {} as unknown, draft: null as unknown } }));
+const titles = vi.hoisted(() => ({
+  postTitleReader: vi.fn(),
+  checkSavedTitle: vi.fn<() => Promise<boolean>>(),
+}));
+vi.mock('../../../lib/video-post/read-post-title', () => titles);
 vi.mock('../use-place-to-post', () => ({
   usePlaceToPost: (draft: unknown) => {
     phone.draft = draft;
@@ -84,6 +89,42 @@ afterEach(() => {
 });
 
 describe('a ticked send', () => {
+  it('opens the normal page for a local send with a visible title', async () => {
+    titles.postTitleReader.mockReturnValue(vi.fn());
+    titles.checkSavedTitle.mockResolvedValue(true);
+    await check({}, { local: true });
+    expect(titles.postTitleReader).toHaveBeenCalledWith(clip.climbName);
+    expect(answer()).toEqual({ reasons: ['caption'] });
+    expect(onChecked).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the usual decision when a title arrives after the time limit', async () => {
+    const late = Promise.withResolvers<boolean>();
+    titles.postTitleReader.mockReturnValue(vi.fn());
+    titles.checkSavedTitle.mockReturnValue(late.promise);
+    await check({}, { local: true });
+    expect(answer()).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(answer()).toMatchObject({ place: {} });
+    await act(async () => late.resolve(true));
+    expect(onChecked).toHaveBeenCalledOnce();
+  });
+
+  it('skips offloaded video, older builds and sends with an existing review step', async () => {
+    await check({}, { local: true });
+    expect(answer()).toMatchObject({ place: {} });
+    cleanup();
+    titles.postTitleReader.mockReturnValue(vi.fn());
+    await check({}, { local: false });
+    expect(answer()).toMatchObject({ place: {} });
+    cleanup();
+    await check({}, { local: true, checkFinishBeforePost: true });
+    expect(answer()).toEqual({ reasons: ['finish'] });
+    expect(titles.checkSavedTitle).not.toHaveBeenCalled();
+  });
+
   it('goes up with the log it is filed under and the board of that', async () => {
     await check();
     expect(answer()).toMatchObject({ place: { log: { uuid: 'newest' }, board: NAMED_BOARD } });

@@ -272,6 +272,9 @@
     "mirrored": "{{board}}，{{angle}}°，镜像"
   },
   "post": {
+    "visibleName": "画面里有线路名称吗？",
+    "originalTake": "请发布一镜到底的原始视频，不要添加文字。可以裁剪开头和结尾。",
+    "dismissOriginal": "关闭视频提醒",
     "post": "发布",
     "everyone": "所有人可看",
     "followers": "仅你的关注者可看",

@@ -272,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, mirrored"
   },
   "post": {
+    "visibleName": "Climb name on screen?",
+    "originalTake": "Please post the original footage in one continuous take, without added text. You can trim the start and end.",
+    "dismissOriginal": "Dismiss footage reminder",
     "post": "Post",
     "everyone": "Everyone can watch",
     "followers": "Only your followers can watch",

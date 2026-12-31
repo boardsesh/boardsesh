@@ -5,12 +5,14 @@ import { logOf, needsALook, type LookReason } from '../../lib/video-post/needs-a
 import { approvedPlace } from './approved-place';
 import { sendTarget } from './send-draft';
 import { usePlaceToPost, type ApprovedPlace } from './use-place-to-post';
+import { useSavedTitle } from './use-post-title';
 
 /** Nobody looks at a spinner for longer than this. What isn't known by then is for the climber to see. */
 const LONGEST_WAIT_MS = 6_000;
 
 /** What came of it: a yes to its log and board, or why the climber has to see it first. */
-export type Checked = { place: ApprovedPlace } | { reasons: readonly LookReason[] };
+export type CheckReason = LookReason | 'caption';
+export type Checked = { place: ApprovedPlace } | { reasons: readonly CheckReason[] };
 
 type SendCheckProps = { archive: Archive; clip: Attempt; onChecked: (clip: Attempt, checked: Checked) => void };
 
@@ -60,11 +62,16 @@ export function SendCheck({ archive, clip: listed, onChecked }: SendCheckProps) 
   }, []);
 
   const log = logOf(clip, place);
+  const caption = useSavedTitle(archive, clip, ofItself.length === 0 && log === 'found' && isChanged === false);
   const isKnown = log !== null && isChanged !== undefined;
-  const isDone = ofItself.length > 0 || isKnown || isLate;
+  const isDone = ofItself.length > 0 || (isKnown && caption !== undefined) || isLate;
   const tell = useEffectEvent(() => {
     const reasons =
       ofItself.length > 0 ? ofItself : needsALook(clip, { log: log ?? 'unsure', isChanged: isChanged ?? null });
+    if (caption && reasons.length === 0) {
+      onChecked(clip, { reasons: ['caption'] });
+      return;
+    }
     const approved = reasons.length === 0 ? approvedPlace(place) : null;
     onChecked(clip, approved ? { place: approved } : { reasons: reasons.length > 0 ? reasons : ['unsure'] });
   });

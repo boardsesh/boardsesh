@@ -1,6 +1,7 @@
 package com.boardsesh.videointake
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +10,7 @@ import android.system.ErrnoException
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.sharedobjects.SharedRef
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -43,6 +45,10 @@ class VideoIntakeModule : Module() {
         Name("BoardseshVideoIntake")
 
         Events(PROGRESS_EVENT)
+
+        AsyncFunction("readFrameWords") { still: SharedRef<Bitmap>, promise: Promise ->
+            FrameWords.read(still.ref, promise)
+        }
 
         OnCreate {
             // While the context is certain to be there.

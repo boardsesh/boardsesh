@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import type { DecodedPng } from 'fast-png';
-import { Platform } from 'react-native';
+import { localVideo } from '../climb-videos/local-video';
 import { openForStill } from '../climb-videos/video-still';
 
 const LONGEST_SIDE = 1280;
@@ -14,24 +14,6 @@ export type VideoGridFrame = {
   /** Upright, row-major RGBA pixels in the exact same coordinates as the preview. */
   data: Uint8ClampedArray;
 };
-
-// An Android library opening can still be a content URI. Match the on-device
-// providers in video-intake's VideoPlace.kt, excluding cloud picker links.
-function localVideo(uri: string): boolean {
-  if (uri.startsWith('file:///')) {
-    return true;
-  }
-  if (Platform.OS !== 'android') {
-    return false;
-  }
-  return (
-    /^content:\/\/media\/[^/]+\/video\/media\/\d+$/.test(uri) ||
-    /^content:\/\/media\/(?:picker|picker_get_content)\/\d+\/com\.android\.providers\.media\.photopicker\/media\/\d+$/.test(
-      uri,
-    ) ||
-    /^content:\/\/com\.android\.(?:providers\.(?:media|downloads)|externalstorage)\.documents\//.test(uri)
-  );
-}
 
 // Use the actual thumbnail for both preview and analysis. A second video seek
 // could land on a different frame, and JPEG can smear a single dim LED.

@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Attempt } from '../../lib/attempts/types';
-import { needsALook, type LookReason } from '../../lib/video-post/needs-a-look';
+import { needsALook } from '../../lib/video-post/needs-a-look';
 import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
 import { sameChoice } from '../../lib/video-post/batch-choice';
+import type { CheckReason } from './SendCheck';
 
 /** Only a session has no previous selection. A replacement always opens its own page. */
 export function useSendsToCheck(open: readonly Attempt[], firstChoices?: ReadonlyMap<string, Attempt>) {
@@ -11,7 +12,7 @@ export function useSendsToCheck(open: readonly Attempt[], firstChoices?: Readonl
       (clip) => !firstChoices || sameChoice(firstChoices.get(sendSlot(clip)), clip),
     ),
   );
-  const [reasons, setReasons] = useState<ReadonlyMap<string, readonly LookReason[]>>(new Map());
+  const [reasons, setReasons] = useState<ReadonlyMap<string, readonly CheckReason[]>>(new Map());
   /** Fine as they are, and not opened by hand since. */
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   const unchanged = useMemo(() => {
@@ -35,7 +36,7 @@ export function useSendsToCheck(open: readonly Attempt[], firstChoices?: Readonl
     isCleared: (id: string) => unchanged.has(id) && cleared.has(id),
     // An alternate take never went through SendCheck. Its page still needs the local reminders.
     reasonsOf: (clip: Attempt) => (unchanged.has(clip.id) && reasons.get(clip.id)) || needsALook(clip),
-    answer: useCallback((id: string, why: readonly LookReason[]) => {
+    answer: useCallback((id: string, why: readonly CheckReason[]) => {
       setReasons((before) => new Map(before).set(id, why));
       if (why.length === 0) {
         setCleared((before) => new Set([...before, id]));

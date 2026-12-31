@@ -272,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, en miroir"
   },
   "post": {
+    "visibleName": "Le nom du bloc apparaît à l’écran ?",
+    "originalTake": "Publie la vidéo originale en une seule prise, sans texte ajouté. Tu peux couper le début et la fin.",
+    "dismissOriginal": "Masquer le rappel sur la vidéo",
     "post": "Publier",
     "everyone": "Visible par tous",
     "followers": "Visible par tes abonnés seulement",

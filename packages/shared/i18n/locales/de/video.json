@@ -272,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, gespiegelt"
   },
   "post": {
+    "visibleName": "Ist der Bouldername im Video zu sehen?",
+    "originalTake": "Bitte poste die Originalaufnahme am Stück und ohne eingeblendeten Text. Anfang und Ende kannst du kürzen.",
+    "dismissOriginal": "Hinweis zum Video schließen",
     "post": "Posten",
     "everyone": "Für alle",
     "followers": "Nur deine Follower können es sehen",

@@ -272,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, specchiato"
   },
   "post": {
+    "visibleName": "Si vede il nome del blocco?",
+    "originalTake": "Pubblica il video originale in un’unica ripresa, senza testo aggiunto. Puoi tagliare l’inizio e la fine.",
+    "dismissOriginal": "Chiudi il promemoria sul video",
     "post": "Pubblica",
     "everyone": "Lo vedono tutti",
     "followers": "Lo vedono solo i tuoi follower",

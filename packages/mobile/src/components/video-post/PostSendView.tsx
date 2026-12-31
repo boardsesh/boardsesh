@@ -2,13 +2,16 @@ import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TrimHandle } from '@boardsesh/video-edit';
-import { spacing } from '../../theme/tokens';
+import { cardCorners, spacing } from '../../theme/tokens';
 import { isLargeText } from '../attempts/review-metrics';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ReadableColumn } from '../ReadableColumn';
+import { ShelfDismissButton } from '../ShelfDismissButton';
 import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
+import { storyColors } from '../story-player/story-palette';
+import { Text } from '../Text';
 import type { EditPlayback } from './edit-playback';
 import { EditPill } from './EditPill';
 import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
@@ -39,6 +42,8 @@ export type PostSendViewProps = {
   problem?: string | null;
   /** Why it needs a look before it goes up. Gives way to a problem. */
   look?: string | null;
+  /** Present while the original footage reminder is visible. */
+  onDismissTitle?: () => void;
   /** What to know about this video, under everything else. */
   notes?: ReactNode;
   /** Null when there is nothing to crop: an upright video without the pixels for a zoom. */
@@ -66,6 +71,7 @@ export function PostSendView({
   isPosting = false,
   problem = null,
   look = null,
+  onDismissTitle,
   notes,
   onCrop,
   opensOn,
@@ -95,6 +101,19 @@ export function PostSendView({
       }
       isHeld={isPosting}
     >
+      {onDismissTitle ? (
+        <View style={styles.reminder}>
+          <View style={styles.words} accessible accessibilityLiveRegion="polite">
+            <Text variant="subheadline" emphasized color={storyColors.label}>
+              {t('post.visibleName')}
+            </Text>
+            <Text variant="footnote" color={storyColors.secondaryLabel}>
+              {t('post.originalTake')}
+            </Text>
+          </View>
+          <ShelfDismissButton accessibilityLabel={t('post.dismissOriginal')} onPress={onDismissTitle} />
+        </View>
+      ) : null}
       <View style={[styles.video, { flexBasis: room, minHeight: room }]} testID="post-video">
         {video}
       </View>
@@ -129,4 +148,13 @@ const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
   video: { flexGrow: 1, flexShrink: 0 },
   problem: { paddingHorizontal: spacing[4] },
+  reminder: {
+    ...cardCorners,
+    backgroundColor: storyColors.card,
+    padding: spacing[3],
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing[3],
+  },
+  words: { flex: 1, gap: spacing[1] },
 });

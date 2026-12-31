@@ -62,6 +62,7 @@ const stories: StoryModule = {
   title: 'Beta videos / Post a send',
   stories: {
     one: post('One send'),
+    captioned: post('Climb name visible in the footage', { captioned: true }),
     newLog: post('With a new log', { place: NEW_LOG_PLACE }),
     loading: post('The logbook is still loading', {
       place: { on: { kind: 'getting', hasFailed: false } },

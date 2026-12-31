@@ -805,6 +805,13 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   (`@boardsesh/video-edit`), and the sound starts off. Under the video is [one row](#the-row-under-the-video): play,
   the strip and the sound. The file goes up as it was picked, unless it is [large](#a-large-video) or
   [cropped](#cropping-a-video). A session that ends takes this screen with it, and the picked video too.
+- **Original footage.** On supported phones, Post checks the first frame of the chosen trim and another up to a
+  second later. If it sees the selected climb's name, it asks for one continuous take without added text. Climbers
+  can dismiss the reminder, trim the ends or post as usual. A sign in the room could also match, and a title might
+  appear later. This check cannot establish whether a video has cuts.
+  The check uses Apple Vision or the bundled Android ML Kit Latin recognizer on local frames before cropping.
+  Text and matches stay in memory on the phone. They never enter climb search, the log, analytics or the upload.
+  The existing video upload is unchanged. Web and older native builds skip the check.
 - **The row** (`LogAndBoardRow`) says the log, who can watch, when it was and the board. While the logbook loads, when
   it didn't load, for a log that the logbook doesn't have yet, for one that is still being saved, and when none of
   their boards have the climb it says that instead. A tap opens one sheet for all of it (`PlaceSheet`): the log, who

@@ -196,6 +196,7 @@ vi.mock('../PostStep', () => ({
         <h1>{place.target.climb.name}</h1>
         {step ? <h2>{`${step.index} of ${step.total}`}</h2> : null}
         <p data-testid="trim">{`${startMs}-${endMs}`}</p>
+        {on.captionedTrim ? <p data-testid="caption">Title in the checked trim</p> : null}
         <p data-testid="saved">{savedTrim && `${savedTrim.startMs}-${savedTrim.endMs}`}</p>
         {on.look ? <p data-testid="look">{on.look}</p> : null}
         {problem ? <p role="alert">{problem}</p> : null}

@@ -272,6 +272,9 @@
     "mirrored": "{{board}}, {{angle}}°, en espejo"
   },
   "post": {
+    "visibleName": "¿Aparece el nombre del bloque en pantalla?",
+    "originalTake": "Publica la grabación original en una sola toma, sin texto añadido. Puedes recortar el principio y el final.",
+    "dismissOriginal": "Cerrar el recordatorio sobre el vídeo",
     "post": "Publicar",
     "everyone": "Todos lo ven",
     "followers": "Solo lo ven tus seguidores",
