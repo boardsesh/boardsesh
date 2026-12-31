@@ -1,4 +1,4 @@
-import { checkTypeScript, typescriptCompiler } from './typescript-tasks';
+import { checkTypeScript } from './typescript-tasks';
 
 // Typecheck tasks for the docs site (docs.boardsesh.com, docs/operations/docs-site.md)
 // and the shared packages it renders. `build:docs` stays in vite.config.ts,
@@ -6,10 +6,7 @@ import { checkTypeScript, typescriptCompiler } from './typescript-tasks';
 // aggregate `typecheck` task in vite.config.ts lists these tasks by name.
 export const docsTypecheckTasks = {
   'typecheck:docs': {
-    command:
-      typescriptCompiler === 'tsrs'
-        ? 'pnpm --filter @boardsesh/docs run pretypecheck && tsrs --noEmit -p packages/docs'
-        : 'pnpm --filter @boardsesh/docs run typecheck',
+    command: `pnpm --filter @boardsesh/docs run pretypecheck && ${checkTypeScript('docs')}`,
     cache: false,
   },
   'typecheck:store-links': {

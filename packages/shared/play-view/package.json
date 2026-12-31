@@ -20,7 +20,7 @@
     "./short-links": "./src/short-links.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@boardsesh/board-config": "workspace:*",

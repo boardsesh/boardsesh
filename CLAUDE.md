@@ -84,6 +84,8 @@ Toolchain is [Vite+](https://viteplus.dev) (`vp`), which manages the package man
 
 Use `vp check` or `vp run typecheck` to validate — **not** `vp run build` (build interferes with the dev server). `vp check` runs lint + format (the staged pre-commit hook calls `vp check --fix`). Run `vp run typecheck` before pushing.
 
+Rust (`tsrs`) is the default for typechecks, compiler builds, watch mode and type-aware lint, including pre-commit. Use `vp run typecheck:<package>` for a scoped check or `vp exec tsrs --noEmit -p packages/mobile` for an uncached compiler run. Reserve `vp exec tsc` for explicit compatibility checks.
+
 Common commands:
 
 - `vp check` — format + lint (canonical validation; pre-commit)

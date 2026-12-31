@@ -24,7 +24,7 @@
     "access": "public"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "package": "node scripts/package.mjs"
   },
   "dependencies": {

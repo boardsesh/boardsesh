@@ -54,7 +54,7 @@ vp test run --project backend native-auth-register.test.ts \
   native-auth-credentials.test.ts native-auth-credentials-integration.test.ts \
   native-auth-oauth.test.ts native-auth.test.ts password-identity.test.ts \
   --reporter=agent
-vp exec tsc --noEmit --project packages/backend/tsconfig.json
+vp exec tsrs --noEmit --project packages/backend/tsconfig.json
 ```
 
 Author verification on 2026-11-04: the five existing native suites passed **105 tests**, including provider regressions and real-Postgres credential lookup. The new real-Postgres suite passed **7 tests** covering exact password bytes and bcrypt cost, short legacy passwords, literal email matching, ambiguous owners, verification behavior, current precheck limits, post-refresh rollback and the actual adapter's missing-signing-key rollback. Scoped lint/format and backend TypeScript checks passed. These checks use isolated local worker databases, not production accounts.

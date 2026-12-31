@@ -57,7 +57,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@boardsesh/aurora-ble-protocol": "workspace:*",

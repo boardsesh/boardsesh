@@ -17,7 +17,7 @@
 // runtime deps and no devDependency on it, and the workspace package name does not
 // resolve from here under `node --import tsx`. CI never typechecks it; before
 // committing a change, check it by hand:
-//   vp exec tsc --noEmit -p packages/shared/offline-sync/scripts
+//   vp exec tsrs --noEmit -p packages/shared/offline-sync/scripts
 //
 // Work files go under os.tmpdir(); on the dev box TMPDIR is ~/.cache/claude-tmp,
 // which is disk, not the /tmp RAM disk. Nothing here writes to the artifact.

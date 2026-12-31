@@ -87,9 +87,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsrs",
     "test": "vp test run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "lint": "vp lint",
     "generate": "node --import tsx scripts/generate-board-constants.ts"
   },

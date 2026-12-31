@@ -72,18 +72,22 @@ Commands you will use most:
 
 Use `vp check` and `vp run typecheck` to validate, not `vp run build` (a build interferes with the dev server).
 
-### Reproducing the Rust compiler checks
+### TypeScript checks
 
-GitHub Actions uses [tsrs](https://oxc.rs/docs/guide/usage/typechecker) for standalone TypeScript checks, compiler builds and type-aware lint. To reproduce these jobs on Linux or macOS, run the following from the repository root.
+Local development and GitHub Actions use [tsrs](https://oxc.rs/docs/guide/usage/typechecker), the Rust TypeScript compiler. The pre-commit hook runs `vp staged`, which calls `vp check` on staged files. Both `vp check` and `vp lint` use `tsrs-lint` with the same checker settings as CI.
+
+Run `vp run typecheck:mobile` for a scoped check. For a direct check without the task cache, run `vp exec tsrs --noEmit -p packages/mobile`. Package scripts also use Rust for TypeScript checks, compiler builds and watch mode.
+
+To reproduce CI's memory-saving order, run these commands from the root. The backend finishes before the Next.js build starts.
 
 ```sh
-BOARDSESH_TSRS=1 vp run build:backend
-BOARDSESH_TSRS=1 vp run typecheck:without-backend
+vp run build:backend
+vp run typecheck:without-backend
 (cd integrations/kilter-links && vp install --frozen-lockfile --ignore-scripts)
-OXLINT_TSGOLINT_PATH="$PWD/node_modules/.bin/tsrs-lint" TSRS_FAST=0 vp check
+vp check
 ```
 
-For a smaller comparison, run `BOARDSESH_TSRS=1 vp run typecheck:mobile` and then `vp run typecheck:mobile`. The second command uses the workspace TypeScript compiler. Next.js still runs its own TypeScript check during builds. Keep both compiler installations when updating dependencies.
+To compare diagnostics, use `BOARDSESH_TSRS=0 vp run typecheck:mobile` or `BOARDSESH_TSRS=0 vp check`. This switch affects root compiler tasks and Vite+ lint. Direct package scripts always use Rust. Keep `tsc` installed for Next.js, compatibility tests and explicit `vp exec tsc` comparisons.
 
 ## Running the stack
 

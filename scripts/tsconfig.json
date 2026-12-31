@@ -116,6 +116,7 @@
     "lib/video-tasks.ts",
     "lib/shared-typecheck-tasks.ts",
     "lib/docs-typecheck-tasks.ts",
+    "__tests__/typecheck-graph-contract.test.ts",
     "lib/marketing-video/**/*.ts",
     "__tests__/marketing-video*.test.ts",
     "store-videos-gate.ts",

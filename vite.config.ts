@@ -2,9 +2,11 @@ import { docsTypecheckTasks } from './scripts/lib/docs-typecheck-tasks';
 import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
 import { otaTasks } from './scripts/lib/ota-tasks';
 import { selfContainedTypecheckTaskNames, selfContainedTypecheckTasks } from './scripts/lib/shared-typecheck-tasks';
-import { buildTypeScript, checkTypeScript, typescriptCompiler } from './scripts/lib/typescript-tasks';
+import { buildTypeScript, checkTypeScript, setupRustLint, typescriptCompiler } from './scripts/lib/typescript-tasks';
 import { videoTasks } from './scripts/lib/video-tasks';
 import { defineConfig } from 'vite-plus';
+
+setupRustLint();
 
 const shellQuote = (filePath: string) => `'${filePath.replaceAll("'", "'\\''")}'`;
 const isGeneratedFile = (filePath: string) =>
@@ -961,11 +963,8 @@ export default defineConfig({
       // --- Typecheck (depends on build for type declarations) ---
       // Covers the repo-root scripts listed in scripts/tsconfig.json `include`;
       // add a script there once it is type-clean.
-      // typescript is a ROOT devDependency for this. Making scripts/ a workspace
-      // package to scope it instead does not work: the service Docker contexts
-      // copy workspace manifests from packages/ only, so a workspace outside it
-      // fails check:service-deploy-inputs and would need all three Dockerfiles
-      // changed to ship build tooling into production images.
+      // Keep both compilers at the root. Service Docker contexts only copy
+      // workspace manifests under packages/, so scripts/ cannot be a workspace.
       'typecheck:video-worker': {
         command: `${typescriptCompiler} -p infra/video/tsconfig.json`,
       },

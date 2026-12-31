@@ -19,7 +19,7 @@
     "./locales/*": "./locales/*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {},
   "devDependencies": {
