@@ -119,7 +119,7 @@ const nativeChrome = vi.hoisted(() => ({
 const ctrl = vi.hoisted(() => ({
   board: null as BoardLabelFields | null,
   bluetooth: null as BluetoothCtx,
-  setBoardAngle: vi.fn(),
+  setBoardAngle: vi.fn().mockResolvedValue(undefined),
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   // The iOS 26 tab-bar accessory platter mounts (false on iOS 18 and Material).
   nativeAccessory: true,
@@ -339,11 +339,10 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 
 vi.mock('../../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: ctrl.board }),
+  useActiveBoard: () => ({ data: ctrl.board, isBoardSelectionCurrent: () => true }),
 }));
 
-// The angle write goes through useSetBoardAngle, which also records the angle
-// against the board so it survives a hop to another wall and back.
+// The setter remembers the angle across board switches.
 vi.mock('../../../lib/boards/use-set-board-angle', () => ({
   useSetBoardAngle: () => ctrl.setBoardAngle,
 }));
@@ -359,15 +358,13 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../providers/ble-control-sheet-provider', () => ({
   useBleControlSheet: () => ({ open: vi.fn(), close: vi.fn() }),
 }));
-// The shared lightbulb hook also reads board presence + session state. Inert
-// defaults here so the bulb follows local BLE (boardId null → session fallback,
-// which is false), keeping these tests focused on the chrome layout.
+// A solo session with no board presence leaves the bulb on local BLE.
 vi.mock('../../../providers/board-presence-provider', () => ({
   useBoardPresenceControls: () => ({ boardId: ctrl.boardId }),
 }));
-// The real Hide store, over the in-memory AsyncStorage stub, so these tests run
-// its "until a different climb goes up" rule and its persistence.
 vi.mock('../../../providers/queue-provider', () => ({
+  useQueueSessionId: () => ({ sessionId: null }),
+  useQueueActions: () => ({}),
   useQueueSessionControls: () => ({ isSessionWallLit: false, sessionId: null }),
   useActiveClimbUuid: () => ctrl.queueHead,
 }));

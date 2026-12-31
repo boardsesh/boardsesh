@@ -1,30 +1,11 @@
-// Renderer-agnostic queue mutations — a pure factory (no React) that owns the
-// setCurrentClimb coalescer and issues all queue-session mutations over an
-// injected GraphQL client. `useQueueMutations` is a thin React wrapper around
-// this; tests target the factory directly (node env, no renderer).
-//
-// Extracted from web's
-// `packages/web/app/components/persistent-session/hooks/use-queue-mutations.ts`
-// so web and mobile share the coalescer and the cross-session-leak guards.
-// Mobile currently wires only add / remove / setCurrent (its queue-provider);
-// the party-control actions are web-only until the mobile party UI lands
-// (tracked in #2414). They live here as siblings so that port is a thin diff.
-//
-// Two platform shapes are supported via the optional `ensureReady` seam:
-//   - Web (no `ensureReady`): the session is already joined. Core mutations
-//     THROW 'Not connected to session' when disconnected — preserving web's
-//     exact behavior.
-//   - Mobile (`ensureReady` provided): the seam resolves and joins the session
-//     before mutating; returning null makes the action a silent no-op (mobile
-//     keeps the solo queue purely local — sessions are created only by the
-//     explicit Start button / an explicit join, never lazily here).
-// Party / best-effort actions (confirmClimbOnWall, reportWallDisconnect,
-// setSessionBoardSerial, setSessionBoardPath) no-op on BOTH platforms when
-// there is no active session. So does setSessionRestCadence, which instead of
-// swallowing errors hands them back: its callers decide what a lost write means
-// for the wall (#5382).
+// Shared queue mutations and setCurrentClimb coalescer. The useQueueMutations
+// wrapper supplies live getters to one factory per provider.
+// Web is already joined and core actions throw when disconnected. Mobile
+// supplies ensureReady to join before sending, returning null to stay local.
+// Party actions never create sessions. Board writes are best effort, whereas
+// a rest cadence failure goes back to the caller to decide what to do (#5382).
 
-import type { Client, RateLimitRetryEvent } from '@boardsesh/graphql-client';
+import type { Client, ClientSource, RateLimitRetryEvent } from '@boardsesh/graphql-client';
 import { execute } from '@boardsesh/graphql-client';
 import type { ClimbQueueItemInput } from '@boardsesh/shared-schema';
 import type { CurrentClimbPlacement } from '@boardsesh/queue';
@@ -408,6 +389,7 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   }
 
   type Ready = { client: Client; sessionId: string };
+  let boardPathRevision = 0;
 
   // Ledger of uuids the climber explicitly asked to drop. A deferred queue-add
   // whose item has left the local queue is still sent (see sendDeferredQueueAdd
@@ -499,13 +481,13 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
   // (bounded back-off on RATE_LIMITED) and the `onRateLimited` notifier apply
   // uniformly — no per-call-site wiring.
   function runMutation<TData = unknown>(
-    client: Client,
+    client: ClientSource,
     operation: { query: string; variables?: Record<string, unknown> },
   ): Promise<TData> {
-    // With no notifier, execute's own default timeout and retry options apply.
+    const readClient = typeof client === 'function' ? client : liveClient(client);
     return onRateLimited
-      ? execute<TData>(liveClient(client), operation, { onRateLimited })
-      : execute<TData>(liveClient(client), operation);
+      ? execute<TData>(readClient, operation, { onRateLimited })
+      : execute<TData>(readClient, operation);
   }
 
   // Mobile's `ensureReady` runs JOIN_SESSION on whichever client is current
@@ -904,14 +886,27 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
     },
 
     setSessionBoardPath: async (boardPath) => {
+      const revision = ++boardPathRevision;
       const ready = await resolveCurrent();
-      if (!ready) {
+      const isCurrent = () => ready !== null && revision === boardPathRevision && ready.sessionId === getSessionId();
+      if (!isCurrent()) {
         return;
       }
+      // This mutation targets the room bound to the socket. Recheck on each
+      // rate-limit retry so an old angle cannot overwrite a newer choice or follow us to another room.
+      const readClient = () => {
+        const client = isCurrent() ? getClient() : null;
+        if (!client) {
+          throw new Error('Session board path no longer available');
+        }
+        return client;
+      };
       try {
-        await runMutation(ready.client, { query: SET_SESSION_BOARD_PATH, variables: { boardPath } });
+        await runMutation(readClient, { query: SET_SESSION_BOARD_PATH, variables: { boardPath } });
       } catch (error) {
-        onBestEffortError?.('setSessionBoardPath', error);
+        if (isCurrent()) {
+          onBestEffortError?.('setSessionBoardPath', error);
+        }
       }
     },
 

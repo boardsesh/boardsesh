@@ -34,6 +34,11 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: { boardType: 'kilter', layoutId: 1, angle: 40, isAngleAdjustable: true } }),
 }));
 vi.mock('../../../lib/boards/use-set-board-angle', () => ({ useSetBoardAngle: () => vi.fn() }));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
+vi.mock('../../../providers/queue-provider', () => ({
+  useQueueSessionId: () => ({ sessionId: null }),
+  useQueueActions: () => ({}),
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../../lib/hold-color-overrides', () => ({
   useHoldColorOverrides: () => ({ shapes: {}, overrides: {}, brushThickness: 1, shapeSize: 1 }),

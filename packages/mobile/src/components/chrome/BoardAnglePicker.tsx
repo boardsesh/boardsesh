@@ -3,6 +3,9 @@ import { Platform, StyleSheet, View } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useTranslation } from 'react-i18next';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useQueueActions, useQueueSessionId } from '../../providers/queue-provider';
+import { buildSessionBoardPath } from '../../lib/boards/session-board-path';
+import { reportHandledError } from '../../lib/error-reporting';
 import { useSetBoardAngle } from '../../lib/boards/use-set-board-angle';
 import { hapticLight } from '../../lib/haptics';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
@@ -44,7 +47,9 @@ export function BoardAnglePicker({
   const { t: tSession } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
   const usesPopover = useAnglePickerPopover();
-  const { data: activeBoard } = useActiveBoard();
+  const { data: activeBoard, isBoardSelectionCurrent } = useActiveBoard();
+  const { setSessionBoardPath } = useQueueActions();
+  const session = useQueueSessionId();
   const setBoardAngle = useSetBoardAngle();
   const angles = useBoardAngleOptions(activeBoard?.boardType as BoardName | undefined);
   const [presentation, setPresentation] = useState<AnglePresentation | null>(null);
@@ -53,6 +58,9 @@ export function BoardAnglePicker({
   // An open picker belongs to one board and starting angle. A remote angle change
   // or board switch must not apply its old preview to the new list context.
   const scope = JSON.stringify([
+    session.accountId,
+    session.sessionId,
+    session.sessionContextRevision,
     activeBoard?.uuid,
     activeBoard?.boardType,
     activeBoard?.layoutId,
@@ -95,9 +103,23 @@ export function BoardAnglePicker({
       if (!activeBoard || !canAdjust || !visible || currentScope.current !== scope || angle === activeBoard.angle) {
         return;
       }
-      void setBoardAngle(activeBoard, angle);
+      if (
+        !isBoardSelectionCurrent() ||
+        session.sessionContextRevision !== session.getSessionContextRevision?.() ||
+        session.isSessionLeavePending?.()
+      ) {
+        return;
+      }
+      void setBoardAngle(activeBoard, angle).catch(reportHandledError);
+      // Publish in the same turn as the local write. The queue guards against
+      // the old angle in a reconnect snapshot while this change is in flight.
+      if (session.sessionId) {
+        void setSessionBoardPath(buildSessionBoardPath(activeBoard, angle)).catch((error: unknown) => {
+          reportHandledError(error, { tags: { source: 'queue-sync', op: 'set-board-path' } });
+        });
+      }
     },
-    [activeBoard, canAdjust, visible, scope, setBoardAngle],
+    [activeBoard, canAdjust, visible, scope, isBoardSelectionCurrent, session, setBoardAngle, setSessionBoardPath],
   );
 
   const trigger = children(open);

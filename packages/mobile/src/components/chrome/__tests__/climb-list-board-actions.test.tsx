@@ -56,8 +56,15 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { label: '#fff' }, brandColors: { primary: '#c54' } }),
 }));
 vi.mock('@boardsesh/board-config', () => ({ formatBoardDisplayName: (boardType: string) => boardType }));
-vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: state.board }) }));
+vi.mock('../../../lib/graphql/use-active-board', () => ({
+  useActiveBoard: () => ({ data: state.board, isBoardSelectionCurrent: () => true }),
+}));
 vi.mock('../../../lib/boards/use-set-board-angle', () => ({ useSetBoardAngle: () => state.change }));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
+vi.mock('../../../providers/queue-provider', () => ({
+  useQueueSessionId: () => ({ sessionId: null }),
+  useQueueActions: () => ({}),
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticLight: state.haptic }));
 vi.mock('../../../hooks/use-bottom-accessory', () => ({
   useTabChrome: () => ({ nativeAccessory: state.nativeAccessory }),
@@ -101,11 +108,7 @@ vi.mock('../../LargeContentViewer', () => ({
     onActivate?: () => void;
   }) => createElement('span', { 'data-viewer-title': title, onContextMenu: onActivate }, children),
 }));
-vi.mock('react-native-paper', () => ({
-  Appbar: {
-    Action: MockAction,
-  },
-}));
+vi.mock('react-native-paper', () => ({ Appbar: { Action: MockAction } }));
 vi.mock('../../Icon', () => ({
   Icon: ({ name, size }: { name: string; size: number }) => {
     state.iconSizes[name] = size;
@@ -134,23 +137,20 @@ vi.mock('../../AppMenu', () => ({
 vi.mock('../../play-drawer/AngleSelectorSheet', () => ({
   AngleSelectorSheet: (props: PickerProps) => {
     state.picker = props;
-    return props.visible
-      ? createElement(
-          'div',
-          { 'data-phone-picker': true },
-          createElement('button', { onClick: props.onClose }, 'Cancel angle'),
-          createElement(
-            'button',
-            {
-              onClick: () => {
-                props.onAngleChange(45);
-                props.onClose();
-              },
-            },
-            'Apply angle',
-          ),
-        )
-      : null;
+    const apply = () => {
+      props.onAngleChange(45);
+      props.onClose();
+    };
+    return props.visible ? (
+      <div data-phone-picker="true">
+        <button type="button" onClick={props.onClose}>
+          Cancel angle
+        </button>
+        <button type="button" onClick={apply}>
+          Apply angle
+        </button>
+      </div>
+    ) : null;
   },
 }));
 vi.mock('../../navigation/AnchoredPopover', () => ({
@@ -215,7 +215,7 @@ beforeEach(() => {
   state.widthClass = 'compact';
   state.os = 'ios';
   state.push.mockReset();
-  state.change.mockReset();
+  state.change.mockReset().mockResolvedValue(undefined);
   state.haptic.mockReset();
   state.picker = null;
   state.menu = null;
