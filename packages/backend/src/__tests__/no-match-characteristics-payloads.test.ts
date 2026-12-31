@@ -67,8 +67,8 @@ async function insertSessionWithSend(sessionId: string, climbUuid: string, climb
   `);
   await db.execute(sql`
     INSERT INTO boardsesh_ticks
-      (uuid, user_id, board_type, board_id, climb_uuid, angle, status, attempt_count, difficulty, climbed_at, session_id)
-    VALUES (${`${sessionId}-tick`}, ${OWNER_ID}, 'kilter', ${boardId}, ${climbUuid}, 40, 'send', 1, 20, ${climbedAt}, ${sessionId})
+      (uuid, user_id, board_type, board_id, climb_uuid, angle, status, attempt_count, difficulty, climbed_at, session_id, comment)
+    VALUES (${`${sessionId}-tick`}, ${OWNER_ID}, 'kilter', ${boardId}, ${climbUuid}, 40, 'send', 1, 20, ${climbedAt}, ${sessionId}, 'Good movement')
     ON CONFLICT (uuid) DO UPDATE SET session_id = excluded.session_id
   `);
 }

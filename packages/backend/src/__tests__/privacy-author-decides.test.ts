@@ -1,13 +1,12 @@
 /**
  * Real-DB coverage for "author decides": a tick or session follows its author's
- * account privacy and its own audience. The session it was logged in and the
- * board it was logged on never hide it; board privacy only blanks the board's
- * identity on the item.
+ * account privacy and its own audience. Give the author a note so public
+ * logs can reach discovery while the board's identity stays restricted.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { and, eq, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
-import type { ConnectionContext, SessionFeedItem } from '@boardsesh/shared-schema';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { canReadSocialEntity } from '../graphql/resolvers/shared/activity-privacy';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
@@ -47,6 +46,7 @@ async function insertTick(
     boardType: 'kilter',
     angle: 40,
     status: 'send',
+    comment: 'Found a better start',
     climbedAt: options.climbedAt ?? '2026-10-01T10:00:00Z',
     sessionId: options.sessionId ?? null,
     boardId: options.boardId ?? null,
@@ -617,13 +617,9 @@ describe('author decides across feeds', () => {
         createdAt: '2026-10-05T11:00:00Z',
       },
     ]);
-    const card = (
-      (await sessionFeedQueries.sessionGroupedFeed(
-        undefined,
-        { input: { userId: CLIMBER, limit: 50 } },
-        viewer(CLIMBER),
-      )) as { sessions: SessionFeedItem[] }
-    ).sessions.find((session) => session.sessionId === 'author-decides-own-board-session');
+    const input = { userId: CLIMBER, limit: 50 };
+    const feed = await sessionFeedQueries.sessionGroupedFeed(undefined, { input }, viewer(CLIMBER));
+    const card = feed.sessions.find((session) => session.sessionId === 'author-decides-own-board-session');
     expect(card?.featuredBeta?.betaLink).toMatchObject({ link: attachedLink, boardId: ownBoard.id });
   });
 
@@ -653,18 +649,22 @@ describe('author decides across feeds', () => {
       // The driver returns a bigint as text, which is what the readers must number.
       expect(typeof raw[0].board_id).toBe('string');
       const cardFor = async (reader: string | null) => {
-        const feed = (await sessionFeedQueries.sessionGroupedFeed(
+        const feed = await sessionFeedQueries.sessionGroupedFeed(
           undefined,
           { input: { limit: 50, ...(kind === 'daily' ? { userId: CLIMBER, includeDailyHighlights: true } : {}) } },
           viewer(reader),
-        )) as { sessions: SessionFeedItem[] };
+        );
         return feed.sessions.find((card) => card.featuredBeta?.betaLink.link === link);
       };
       for (const reader of [BOARD_OWNER, GRANTEE]) {
         expect((await cardFor(reader))?.featuredBeta?.betaLink.boardId).toBe(inviteOnlyBoardId);
       }
-      for (const reader of [null, STRANGER]) {
-        expect((await cardFor(reader))?.featuredBeta?.betaLink.boardId).toBeNull();
+      expect((await cardFor(STRANGER))?.featuredBeta?.betaLink.boardId).toBeNull();
+      const guest = await cardFor(null);
+      if (kind === 'daily') {
+        expect(guest).toBeUndefined();
+      } else {
+        expect(guest?.featuredBeta?.betaLink.boardId).toBeNull();
       }
     },
   );

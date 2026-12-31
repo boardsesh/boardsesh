@@ -679,9 +679,8 @@ describe('approved members of an identified restricted board', () => {
       await db
         .insert(dbSchema.resourcePrivacy)
         .values({ kind: 'board', resourceId: board.uuid, audience: 'invite_only', locationAudience: 'only_me' });
-      await db
-        .insert(dbSchema.resourceGrants)
-        .values({ kind: 'board', resourceId: board.uuid, userId: STRANGER, status: 'approved' });
+      const grant = { kind: 'board' as const, resourceId: board.uuid, status: 'approved' as const };
+      await db.insert(dbSchema.resourceGrants).values([STRANGER, FOLLOWER].map((userId) => ({ ...grant, userId })));
       const context = viewer(STRANGER);
       const retained = await boardPresenceQueries.boardPresenceStats(null, { boardId: board.id }, context);
       const schema = buildSchema(typeDefs.join('\n'));
@@ -696,14 +695,17 @@ describe('approved members of an identified restricted board', () => {
       }
       const source =
         'query($boardId:Int!) { boardPresenceStats(boardId:$boardId) { hardestSend { sentByUserId sentByDisplayName sentByAvatarUrl } } }';
-      const response = await graphql({ schema, source, variableValues: { boardId: board.id }, contextValue: context });
+      const presence = () => graphql({ schema, source, variableValues: { boardId: board.id }, contextValue: context });
+      const response = await presence();
       expect(response.errors).toBeUndefined();
       expect(JSON.stringify(response.data)).toContain('Climber Name');
-      const card = async () =>
-        (
-          await sessionFeedQueries.sessionGroupedFeed(null, { input: { boardUuid: board.uuid } }, context)
-        ).sessions.find((session) => session.sessionId === sessionId);
-      expect((await card())?.hardestSend?.userId).not.toBe(CLIMBER);
+      const card = async (reader = STRANGER) => {
+        const input = { boardUuid: board.uuid };
+        const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input }, viewer(reader));
+        return feed.sessions.find((session) => session.sessionId === sessionId);
+      };
+      const fallback = { hardestSend: { userId: OTHER_CLIMBER }, featuredBeta: null };
+      expect(await card()).toMatchObject(fallback);
       const sessionTickUuid = `anon-boards-session-tick-${sessionId}-0`;
       await db.insert(dbSchema.boardBetaLinks).values({
         boardType: 'kilter',
@@ -714,7 +716,7 @@ describe('approved members of an identified restricted board', () => {
         isListed: true,
         createdByUserId: CLIMBER,
       });
-      expect((await card())?.featuredBeta).toBeNull();
+      expect(await card()).toMatchObject(fallback);
       const [profile] = await db
         .select({ revision: dbSchema.userProfiles.privacyRevision })
         .from(dbSchema.userProfiles)
@@ -722,17 +724,17 @@ describe('approved members of an identified restricted board', () => {
       const toAll = { ownerId: CLIMBER, audience: 'public' as const, publicConsentRevision: profile.revision };
       await db.insert(dbSchema.contentPrivacy).values({ ...toAll, entityType: 'tick', entityId: sessionTickUuid });
       // A clip has an audience of its own, as in every other list of beta (#9155).
-      expect((await card())?.featuredBeta).toBeNull();
+      expect(await card()).toMatchObject(fallback);
       const entityId = `kilter:${SESSION_CLIMB_UUID}:https://example.test/private-crew-beta`;
       await db.insert(dbSchema.contentPrivacy).values({ ...toAll, entityType: 'beta', entityId });
-      expect((await card())?.featuredBeta?.tick.userId).toBe(CLIMBER);
-      expect((await card())?.hardestSend?.comment).toBe(`${CLIMBER} note`);
+      expect(await card()).toMatchObject(fallback);
+      expect((await card(FOLLOWER))?.featuredBeta?.tick.userId).toBe(CLIMBER);
+      expect((await card(FOLLOWER))?.hardestSend?.comment).toBe(`${CLIMBER} note`);
       await db.delete(dbSchema.contentPrivacy).where(eq(dbSchema.contentPrivacy.entityId, sessionTickUuid));
       await db
         .insert(dbSchema.contentPrivacy)
         .values({ entityType: 'tick', entityId: sessionTickUuid, ownerId: CLIMBER, audience: 'only_me' });
-      expect((await card())?.hardestSend?.userId).not.toBe(CLIMBER);
-      expect((await card())?.featuredBeta).toBeNull();
+      expect(await card(FOLLOWER)).toMatchObject(fallback);
       expect(retained.hardestSend?.tickUuid).toBeTruthy();
       if (retained.hardestSend?.tickUuid !== sessionTickUuid) {
         await db.insert(dbSchema.contentPrivacy).values({
@@ -742,12 +744,7 @@ describe('approved members of an identified restricted board', () => {
           audience: 'only_me',
         });
       }
-      const restricted = await graphql({
-        schema,
-        source,
-        variableValues: { boardId: board.id },
-        contextValue: context,
-      });
+      const restricted = await presence();
       expect(restricted.errors).toBeUndefined();
       expect(JSON.stringify(restricted.data)).not.toContain('Climber Name');
       expect(JSON.stringify(restricted.data)).not.toContain(CLIMBER);
@@ -756,7 +753,7 @@ describe('approved members of an identified restricted board', () => {
         .update(dbSchema.resourceGrants)
         .set({ status: 'revoked' })
         .where(eq(dbSchema.resourceGrants.resourceId, board.uuid));
-      const revoked = await graphql({ schema, source, variableValues: { boardId: board.id }, contextValue: context });
+      const revoked = await presence();
       expect(revoked.errors).toBeUndefined();
       expect(JSON.stringify(revoked.data)).not.toContain('Climber Name');
       expect(JSON.stringify(revoked.data)).not.toContain(CLIMBER);

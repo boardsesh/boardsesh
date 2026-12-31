@@ -64,30 +64,38 @@ const dropTicks = (...tickUuids: string[]) =>
     )})`}`,
   );
 
-async function feedCardHardestSend(viewerId: string) {
-  const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 20 } }, context(viewerId));
-  return feed.sessions.find((session) => session.sessionId === SESSION)?.hardestSend ?? null;
+async function checkCardSend(climbUuid: string, climbName: string) {
+  for (const viewer of [CLIMBER, VIEWER]) {
+    for (const userId of [undefined, CLIMBER]) {
+      const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 20, userId } }, context(viewer));
+      const card = feed.sessions.find((session) => session.sessionId === SESSION);
+      expect(card?.hardestSend, `${viewer} on ${userId ?? 'discovery'}`).toMatchObject({ climbUuid, climbName });
+    }
+  }
 }
 
 describe('the session feed card names the climbs sent in the session', () => {
-  it('names a draft sent to the session, for the climber and for anyone who may see the session', async () => {
-    for (const viewerId of [CLIMBER, VIEWER]) {
-      expect(await feedCardHardestSend(viewerId)).toMatchObject({ climbUuid: DRAFT, climbName: 'Sent draft' });
-    }
+  it('names a draft on a session card for the climber and an approved follower', async () => {
+    await checkCardSend(DRAFT, 'Sent draft');
   });
 
   it("names the climber's own send on someone else's unlisted climb", async () => {
     await dropTicks(DRAFT_TICK);
-    for (const viewerId of [CLIMBER, VIEWER]) {
-      expect(await feedCardHardestSend(viewerId)).toMatchObject({ climbUuid: UNLISTED, climbName: 'Unlisted climb' });
-    }
+    await checkCardSend(UNLISTED, 'Unlisted climb');
   });
 
   it('names a send on a climb the community hid', async () => {
     await dropTicks(DRAFT_TICK, UNLISTED_TICK);
-    for (const viewerId of [CLIMBER, VIEWER]) {
-      expect(await feedCardHardestSend(viewerId)).toMatchObject({ climbUuid: HIDDEN, climbName: 'Hidden climb' });
-    }
+    await checkCardSend(HIDDEN, 'Hidden climb');
+  });
+
+  it('keeps draft and unlisted sends off daily cards when the session cannot be opened', async () => {
+    await db.execute(sql`UPDATE board_sessions SET is_public = false WHERE id = ${SESSION}`);
+    const input = { userId: CLIMBER, includeDailyHighlights: true };
+    const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input }, context(VIEWER));
+    expect(feed.sessions).toMatchObject([
+      { sessionType: 'daily_highlight', tickCount: 2, hardestSend: { climbUuid: HIDDEN } },
+    ]);
   });
 
   it("features the clip on a send of an unlisted climb to the climb's setter alone", async () => {
@@ -99,6 +107,9 @@ describe('the session feed card names the climbs sent in the session', () => {
       const feed = await sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 20 } }, context(viewerId));
       return feed.sessions.find((session) => session.sessionId === SESSION)?.featuredBeta ?? null;
     };
+    // The setter can open the clip, but the send still needs a discovery signal.
+    expect(await featuredFor(SETTER)).toBeNull();
+    await db.execute(sql`INSERT INTO user_follows (follower_id, following_id) VALUES (${SETTER}, ${CLIMBER})`);
     const featured = await featuredFor(SETTER);
     expect(featured?.betaLink.link).toBe(clip);
     expect(featured?.tick).toMatchObject({ climbUuid: UNLISTED, climbName: 'Unlisted climb' });

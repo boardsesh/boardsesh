@@ -159,12 +159,14 @@ describe('the clips of a session', () => {
   it.each([
     ['the log', showLog, showClip],
     ['the clip', showClip, showLog],
-  ])('of a private climber are for everybody once the log and the clip both are: %s first', async (_, one, other) => {
+  ])('open directly but stay out of stranger discovery for a private climber (%s first)', async (_, one, other) => {
     await hideAuthor();
     await one();
     await expectSight(SESSION, (person) => (person === FOLLOWER || person === AUTHOR ? BOTH : ONLY_THE_STAND_IN));
     await other();
-    await expectSight(SESSION, () => BOTH);
+    await expectSight(SESSION, (person) =>
+      person === FOLLOWER || person === AUTHOR ? BOTH : { page: BOTH.page, card: STAND_IN },
+    );
   });
 
   it('follow the log when nobody is down as the author', async () => {

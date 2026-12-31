@@ -153,23 +153,21 @@ export async function getSessionFeed(
   }
 
   const cardTicks = alias(dbSchema.boardseshTicks, 't');
+  const cardScope = { openSession: openableSessionSql('t', viewerUserId) };
   const cardTick = userId
-    ? tickPrivacyCondition(viewerUserId, cardTicks)
-    : await discoveryTickCondition(viewerUserId, cardTicks);
+    ? tickPrivacyCondition(viewerUserId, cardTicks, false, cardScope)
+    : await discoveryTickCondition(viewerUserId, cardTicks, cardScope);
   let sessionRows;
   try {
     const tickScope = tickScopeFilter(boardIdFilter, pagination?.snapshotAt);
     const readableTick = sql`AND ${cardTick}`;
-    // Session cards: sessions the viewer may open. A per-user feed counts only
-    // that climber's readable logs; the social feeds keep whole-session totals.
+    // Count only eligible logs on cards. Full totals belong to the session summary.
     const sessionCardFilter = sql`
         AND ${openableSessionSql('t', viewerUserId)}
         ${readableTick}
         ${tickScope}
       `;
-    // Per-user scope: a single userId ("your sessions") counts only that
-    // climber's ticks per session. Empty on social/home/following feeds, which
-    // keep whole-session aggregates. Mirrors boardIdFilter's null guard.
+    // Profile cards count only the selected climber's eligible logs.
     const sessionUserFilter = userId !== null ? sql`AND t.user_id = ${userId}` : sql``;
     // Home's selected-board feed also needs logs outside listed sessions.
     // Keep the unscoped Everyone feed from aggregating daily logs globally.

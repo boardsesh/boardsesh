@@ -99,11 +99,8 @@ export function scopedClimbCondition(
 }
 
 /**
- * Logs follow their author and item audience. Session and board privacy hides
- * board identity only; draft, publication and spray-wall rules still apply.
- * Raw owner reads can retain a missing climb without exposing its cached name.
- * `authorRelease` widens only the author/audience half (see
- * `sessionTickVisibleCondition`); the climb half always applies.
+ * Only raw owner reads allow a missing climb. Session membership can widen
+ * the audience of a result on its session screen, never its wall access.
  */
 export function tickPrivacyCondition(
   viewerId: string | null | undefined,
@@ -114,7 +111,7 @@ export function tickPrivacyCondition(
     boardType: SQLWrapper;
   } = schema.boardseshTicks,
   allowOwnWithoutClimb = false,
-  climbScope: ClimbScope = 'listed',
+  climbScope: ClimbScope | { openSession: SQL } = 'listed',
   authorRelease?: SQL,
 ): SQL {
   const climb = alias(schema.boardClimbs, 'privacy_tick_climb');
@@ -127,23 +124,22 @@ export function tickPrivacyCondition(
     eq(climb.uuid, sql`COALESCE((${canonicalClimbUuid}), ${ticks.climbUuid})`),
     eq(climb.boardType, ticks.boardType),
   );
+  // A session card can name even an unlisted send inside a readable session.
+  // Daily cards still need a listed climb. Both require a live, accessible wall.
+  const visibleClimb =
+    typeof climbScope === 'string'
+      ? scopedClimbCondition(climb, viewerId, climbScope)
+      : and(
+          sprayClimbVisibilityCondition(climb, viewerId),
+          or(climbScope.openSession, ownedOrPublicClimbCondition(climb, viewerId)),
+        );
   return and(
     authorRelease
       ? or(contentVisibilityCondition('tick', ticks.uuid, ticks.userId, viewerId), authorRelease)
       : contentVisibilityCondition('tick', ticks.uuid, ticks.userId, viewerId),
-    // A tick never reveals another climber's draft, an unlisted climb outside
-    // that climb's own page, or a climb on a wall the viewer cannot see. It is
-    // never hidden because of who set its climb. Enriched feeds may retain
-    // denormalized names after deletion, so only raw owner reads allow a
-    // missing parent.
     or(
       allowOwnWithoutClimb && viewerId ? eq(ticks.userId, viewerId) : sql`false`,
-      exists(
-        queryBuilder
-          .select({ uuid: climb.uuid })
-          .from(climb)
-          .where(and(referencedClimb, scopedClimbCondition(climb, viewerId, climbScope))),
-      ),
+      exists(queryBuilder.select({ uuid: climb.uuid }).from(climb).where(and(referencedClimb, visibleClimb))),
     ),
   )!;
 }

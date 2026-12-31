@@ -1,4 +1,4 @@
-import { and, eq, or, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import { approvedFollowerCondition, userActivityVisibilityCondition } from '@boardsesh/db/queries';
 import { watchingForEveryone } from '../../../services/hosted-beta/switches';
@@ -15,10 +15,11 @@ export async function discoveryTickCondition(
     climbUuid: SQLWrapper;
     comment: SQLWrapper;
   } = boardseshTicks,
+  sessionCard?: { openSession: SQL },
 ) {
   return and(
     userActivityVisibilityCondition(tick.userId, viewer),
-    tickPrivacyCondition(viewer, tick),
+    tickPrivacyCondition(viewer, tick, false, sessionCard),
     or(
       viewer ? eq(tick.userId, viewer) : undefined,
       approvedFollowerCondition(tick.userId, viewer),
