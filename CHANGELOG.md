@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-31
 
+### App update
+
+A new version shipped to the App Store.
+
 ### New
 
 - On Android, you can switch apps while your videos copy when Boardsesh says you can leave. ([#9597](https://github.com/boardsesh/boardsesh/pull/9597))
