@@ -103,7 +103,7 @@ It says the first of these that applies (`runHeroPlan`):
 | --- | --- | --- |
 | Coming in, a question, needs a look | Come back from the import's journal, for 7 days after it started. What was skipped or left out stays that way | Gone with the account's session. The journal goes too, so what is in review counts as waiting after the next sign-in |
 | All that waits | Comes back, counted from the library. After an import that was over, that includes what was skipped there | Comes back with the same account |
-| Done, with its sends to post | Gone. The videos are under Your videos | Gone |
+| Done, with its sends to post | Comes back while the latest finished import has sends to post. Includes videos labelled by hand and split clips. Anything waiting in review comes first. | Gone |
 | Failed, stopped | Gone. Videos that did come in count as waiting | Gone |
 | Hidden with the ✕ | Stays hidden | Forgotten, so the card can show again |
 

@@ -246,3 +246,12 @@ export function endOf({ phase, videos, questions, match, filing }: ImportRun): P
   const needsLook = phase === 'ready' ? match?.needLook.size : filing.needsLook;
   return { phase: isShort || needsLook ? 'needs-look' : 'ready', waitingFor: null };
 }
+
+/**
+ * What a run finds a climb for. They picked a repeat for the climb of a preset too. One that is filed already is not in
+ * review, and stays as it is.
+ */
+export const idsToSort = ({ videos, preset }: Pick<ImportRun, 'videos' | 'preset'>) => [
+  ...idsOf(videos, 'landed'),
+  ...(preset ? idsOf(videos, 'repeat') : []),
+];

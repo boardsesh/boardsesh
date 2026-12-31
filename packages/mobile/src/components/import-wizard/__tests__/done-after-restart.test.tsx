@@ -41,6 +41,7 @@ vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: vi.fn() })
 vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => true }));
 vi.mock('../../../lib/long-tasks/hooks', () => ({ useTaskActions: () => ({}) }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
+vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost: vi.fn() }));
 vi.mock('../../../lib/video-post/send-batch', () => ({
   eligibleSend: ({ outcome }: { outcome: string }) => outcome === 'send',
 }));

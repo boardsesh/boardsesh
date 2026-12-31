@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildQueue, newPass } from '../../lib/attempts/check-questions/queue';
+import type { ReadyImport } from '../../lib/attempts/import-pipeline/last-launch';
 import { countOf, type ImportRun } from '../../lib/attempts/import-pipeline/state';
 import { cardsFor } from '../../lib/attempts/import-wizard/check-pass';
 import { idsToSort } from '../../lib/attempts/import-wizard/run-items';
@@ -60,7 +61,15 @@ export function HomeRunHero({ archive, run }: Props) {
     return null;
   }
   if (plan === 'done') {
-    return <DoneHero archive={archive} run={run} waiting={waiting} onHide={hide} />;
+    return (
+      <DoneHero
+        archive={archive}
+        imported={{ id: run.id, videoIds: idsToSort(run) }}
+        waiting={waiting}
+        repeats={countOf(run.videos, 'repeat')}
+        onHide={hide}
+      />
+    );
   }
   const { state, opens } = plan;
   const isLook = state.kind === 'look';
@@ -120,15 +129,22 @@ function AwaitingHero({ run, ...card }: AwaitingProps) {
 
 const openDone = () => openImportFromHome('done');
 
-type DoneProps = Props & { waiting: readonly ReviewClip[]; onHide: () => void };
+type DoneProps = {
+  archive: Archive;
+  imported: ReadyImport;
+  waiting: readonly ReviewClip[];
+  isRestored?: boolean;
+  repeats?: number;
+  onHide: () => void;
+};
 
 /** In the words of the import's last page. Its task has none to go by: closing the list of tasks clears that. */
-function DoneHero({ archive, run, waiting, onHide }: DoneProps) {
+export function DoneHero({ archive, imported, waiting, repeats = 0, isRestored, onHide }: DoneProps) {
   const { t } = useTranslation('video');
-  const parts = useRunParts(archive, run.id);
+  const parts = useRunParts(archive, imported.id);
   const { ids, count, clips, covers, isKnown, post } = useSendsToPost({
     archive,
-    videoIds: parts && [...idsToSort(run), ...parts],
+    videoIds: parts && [...imported.videoIds, ...parts],
     waiting,
     isShown: true,
   });
@@ -136,7 +152,9 @@ function DoneHero({ archive, run, waiting, onHide }: DoneProps) {
   const pictured = isKnown ? loaded : NO_CLIPS;
   const pictureIds = useMemo(() => pictured.map(({ id }) => id), [pictured]);
   const stills = useHeroStills(archive, pictured, pictureIds);
-  const repeats = countOf(run.videos, 'repeat');
+  if (isRestored && (!isKnown || !covers.length)) {
+    return null;
+  }
   const title = () => {
     if (count === null) {
       return t('attempts.import');

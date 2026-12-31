@@ -10,6 +10,9 @@ import { runTaskId } from '../../lib/long-tasks/adapters/import-run-record';
 export const useImportRun = () =>
   useSyncExternalStore(importPipeline.subscribe, importPipeline.snapshot, () => null as ImportRun | null);
 
+export const useReadyImport = () =>
+  useSyncExternalStore(importPipeline.subscribe, importPipeline.readyImport, () => null);
+
 /** What they answered, skipped or left out of that import. */
 export const useImportPass = () => useSyncExternalStore(importPipeline.subscribe, importPipeline.pass, () => null);
 

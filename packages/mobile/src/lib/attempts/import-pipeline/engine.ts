@@ -486,6 +486,7 @@ export function createImportPipeline(ports: PipelinePorts) {
     },
     /** It is known whether the last launch left a run. Until then `snapshot` can be null with one on its way back. */
     isResumeSettled: () => snapshot() !== null || lastLaunch.isSettled(),
+    readyImport: () => (snapshot() ? null : lastLaunch.ready()),
     checkHold,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

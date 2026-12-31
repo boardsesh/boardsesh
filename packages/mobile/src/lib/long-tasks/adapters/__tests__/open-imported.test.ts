@@ -5,6 +5,7 @@ const app = vi.hoisted(() => ({
   job: null as { phase: string; slots: object[] } | null,
   run: null as object | null,
   filed: [] as object[],
+  ready: null as object | null,
 }));
 const showReview = vi.hoisted(() => vi.fn());
 const openAllVideos = vi.hoisted(() => vi.fn());
@@ -12,7 +13,7 @@ vi.mock('../../../../components/attempts/open-review', () => ({ showReview }));
 vi.mock('../../../../components/attempts/open-attempts', () => ({ openAllVideos }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: { hasReview: () => false } }));
 vi.mock('../../../attempts/import-pipeline/pipeline', () => ({
-  importPipeline: { snapshot: () => app.run, filedForYou: async () => app.filed },
+  importPipeline: { snapshot: () => app.run, readyImport: () => app.ready, filedForYou: async () => app.filed },
 }));
 vi.mock('../../../attempts/use-archive', () => ({ currentArchive: () => app.archive }));
 vi.mock('../../../attempts/import-job-state', async (load) => ({
@@ -34,6 +35,7 @@ beforeEach(() => {
   app.job = null;
   app.run = null;
   app.filed = [];
+  app.ready = null;
 });
 
 it('opens the review while videos come in, wait there or did not come', async () => {
@@ -88,6 +90,13 @@ it.each(['done', 'check'] as const)(
     expect(openAllVideos).not.toHaveBeenCalled();
   },
 );
+
+it('opens Done from Home when the climber answered every question before restarting', async () => {
+  app.ready = { id: 'last', videoIds: ['one'] };
+  await openImported('done', 'home');
+  expect(showReview).toHaveBeenCalledWith(app.archive, false, 'done', 'home');
+  expect(openAllVideos).not.toHaveBeenCalled();
+});
 
 it('opens Your videos once nothing can be taken back', async () => {
   await openImported('done');
