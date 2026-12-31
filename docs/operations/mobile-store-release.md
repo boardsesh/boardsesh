@@ -65,6 +65,29 @@ This requires rebuilt native binaries. An OTA cannot repair an installed binary'
 load commands. Before public release, verify a cold launch on the minimum
 supported iOS version and on a current iOS version.
 
+## Android 17 content capture
+
+If Play shows an input timeout in `ReactAccessibilityDelegate`, inspect the
+bottom of the main thread stack. `MainContentCaptureSession.setContentDescriptionFromA11yIfNeeded`
+means Android requested descriptions while gathering screen content. React
+Native can walk the same nested views repeatedly during a single frame.
+
+`with-android-content-capture` opts MainActivity out of automatic system content
+capture on Android 17 and later. The first call sets the startup flag. The
+second disables the session created by `super.onPostCreate` before the first
+frame, even if the system service has yet to reply.
+
+This needs a new binary. Check the merged
+manifest's target SDK before shipping. Android [ignores the opt-out for apps
+targeting API 37 or later](https://developer.android.com/reference/android/view/contentcapture/ContentCaptureManager#setContentCaptureEnabled(boolean)).
+Revisit the workaround before raising the target. Keep screenshots and TalkBack
+available.
+
+On Android 17, scroll Home and switch tabs after a cold launch and after
+resuming. Check TalkBack still announces controls and screenshots work. In
+Play Console, filter user-perceived ANRs to the new version code and look for
+the same stack. The overall 28-day rate includes older binaries.
+
 ## Android gesture cancellation patch
 
 The RNGH 3.3.0 patch for #8427 backports the terminal-state reentrancy guard

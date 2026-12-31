@@ -713,10 +713,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // Play device filtering. Unconditional (EAS-safe) — it's a pure manifest
       // addition with no signing/credential implications.
       './plugins/with-android-bluetooth-feature',
-      // Lets sw600dp tablets rotate to landscape (the adaptive-shell canvas) while
-      // phones stay portrait, like the iOS `~ipad` override. android:screenOrientation
-      // can't be resource-qualified by screen size, so MainActivity sets it.
+      // MainActivity lets sw600dp tablets rotate and keeps phones in portrait.
       './plugins/with-android-tablet-orientation',
+      // Avoid Android 17 content capture walking the React view tree on the UI thread.
+      './plugins/with-android-content-capture',
       './plugins/with-android-share-intent',
       // Declares com.android.vending as a visible package under Android 11+
       // package-visibility filtering, so the Play Install Referrer native module
