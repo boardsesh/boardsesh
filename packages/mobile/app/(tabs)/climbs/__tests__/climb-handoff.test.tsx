@@ -8,6 +8,7 @@ import type { TickLike } from '../../../../src/lib/tick-to-climb';
 
 const routeParams = vi.hoisted(() => ({ current: {} as Record<string, string | string[]> }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), canGoBack: () => true }));
+const navigation = vi.hoisted(() => ({ getState: () => ({ index: 1 }) }));
 const openPlayDrawer = vi.hoisted(() => vi.fn());
 const lighting = vi.hoisted(() => ({ enabled: false }));
 vi.mock('../../../../src/components/play-drawer/use-climb-change-lights', () => ({
@@ -19,6 +20,8 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => `intent-${++uuidSequence.curre
 vi.mock('expo-share-intent', () => ({ getShareExtensionKey: () => 'SHAREKEY' }));
 vi.mock('expo-router', () => ({
   useRouter: () => router,
+  useNavigation: () => navigation,
+  useIsFocused: () => true,
   useLocalSearchParams: () => routeParams.current,
   Stack: { Screen: () => null },
   Redirect: () => null,
