@@ -5,6 +5,7 @@ import {
   type RunVideo,
   type RunVideoState,
 } from '../../lib/attempts/import-pipeline/state';
+import type { DoneTile } from '../../lib/attempts/import-wizard/done-rows';
 import type { FiledItem } from '../../lib/attempts/import-wizard/filed-videos';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -48,36 +49,46 @@ const attempt = (id: string, climb: number, outcome: Attempt['outcome'], recorde
   cloud: false,
   postId: null,
 });
-const filed = (video: Attempt, loggedAt: number, isDoubted = false) => {
-  const item: FiledItem = {
-    id: video.id,
-    project: video,
-    outcome: video.outcome,
-    reason: { key: 'bulk.logged', times: { time: loggedAt } },
-    isDoubted,
-    doubtReason: isDoubted ? { key: 'bulk.checkFinish' } : null,
-    trimmedMs: null,
-  };
-  return { video, item };
-};
-const FILED = [
-  filed(attempt('video-0', 0, 'try', at(18, 21)), at(18, 28)),
-  filed(attempt('video-1', 0, 'try', at(18, 24)), at(18, 28)),
-  filed(attempt('video-2', 0, 'send', at(18, 27)), at(18, 28), true),
-  filed(attempt('video-3', 1, 'try', at(18, 44)), at(18, 52)),
-  filed(attempt('video-4', 1, 'send', at(18, 50)), at(18, 52)),
-  filed(attempt('video-5', 2, 'try', at(19, 2)), at(19, 9)),
-  filed(attempt('video-6', 2, 'send', at(19, 8)), at(19, 9)),
+/** What was saved that evening. The climber answered the ones without `isFiled`; the logbook filed the others. */
+const SAVED: readonly { video: Attempt; isFiled?: true }[] = [
+  { video: attempt('video-0', 0, 'try', at(18, 21)), isFiled: true },
+  { video: attempt('video-1', 0, 'send', at(18, 27)) },
+  { video: attempt('video-2', 1, 'send', at(18, 50)), isFiled: true },
+  { video: attempt('video-3', 2, 'try', at(19, 2)), isFiled: true },
+  { video: attempt('video-4', 2, 'send', at(19, 8)), isFiled: true },
+  { video: attempt('video-5', 1, 'send', at(19, 21)) },
+  { video: attempt('video-6', 0, 'try', at(19, 30)), isFiled: true },
+  { video: attempt('video-7', 0, 'try', at(19, 36)), isFiled: true },
+  { video: attempt('video-8', 2, 'try', at(19, 48)) },
+  { video: attempt('video-9', 1, 'try', at(19, 57)), isFiled: true },
+  { video: attempt('video-10', 1, 'try', at(20, 1)), isFiled: true },
+  { video: attempt('video-11', 0, 'send', at(20, 12)), isFiled: true },
 ];
-/** `isTrimmed`: two of them were cut as they were filed. */
-export const filedForStory = (count = FILED.length, isTrimmed = false) => ({
-  filed: FILED.slice(0, count).map(({ item }, index) => ({
-    ...item,
-    trimmedMs: isTrimmed && index % 3 === 1 ? 14_000 : null,
-  })),
-  pictures: new Map(FILED.map(({ video }) => [video.id, video])),
-  sends: FILED.map(({ video }) => video).filter(({ outcome }) => outcome === 'send'),
-});
+type SavedStory = {
+  from?: number;
+  count?: number;
+  /** Two of three that were filed were cut then. */
+  isTrimmed?: boolean;
+  /** The check found no finish in the sends that were filed. */
+  isDoubted?: boolean;
+  isAttemptsOnly?: boolean;
+};
+/** The last page of an import, with so many videos of that evening. */
+export function savedForStory({ from = 0, count = 3, isTrimmed, isDoubted, isAttemptsOnly }: SavedStory): DoneTile[] {
+  return SAVED.slice(from, from + count).map(({ video, isFiled }, index) => {
+    const clip: Attempt = isAttemptsOnly ? { ...video, outcome: 'try' } : video;
+    const isInDoubt = !!isDoubted && clip.outcome === 'send';
+    const filed: FiledItem | null = isFiled
+      ? {
+          id: clip.id,
+          isDoubted: isInDoubt,
+          doubtReason: isInDoubt ? { key: 'bulk.checkFinish' } : null,
+          trimmedMs: isTrimmed && index % 3 !== 1 ? 14_000 : null,
+        }
+      : null;
+    return { clip, filed };
+  });
+}
 /** For the pictures of videos that are in, by their place in the run. */
 export const importedVideo = (index: number) => attempt(`video-${index}`, 0, 'try', at(18, 20 + index));
 

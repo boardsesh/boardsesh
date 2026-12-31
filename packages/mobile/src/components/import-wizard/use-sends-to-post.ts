@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { savedIds } from '../../lib/attempts/import-wizard/done-rows';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -26,7 +26,13 @@ export function useSendsToPost({ archive, videoIds, waiting, isShown }: Options)
   const idsText = JSON.stringify(savedIds(videoIds, waiting));
   const ids = useMemo(() => JSON.parse(idsText) as string[], [idsText]);
   const saved = useSavedClips(archive, isShown ? ids : NO_IDS);
-  const clips = saved ?? NO_CLIPS;
+  const held = useRef(NO_CLIPS);
+  if (saved !== null) {
+    held.current = saved;
+  }
+  const before = held.current;
+  // While they are read again, what was there stays, less what was taken back. The page would blink otherwise.
+  const clips = useMemo(() => saved ?? before.filter(({ id }) => ids.includes(id)), [saved, before, ids]);
   const canPost = useCanPostSaved(archive);
   const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
   /** One video per climb. */
@@ -35,6 +41,8 @@ export function useSendsToPost({ archive, videoIds, waiting, isShown }: Options)
     /** What is in Your videos by now. */
     ids,
     clips,
+    /** How many videos that is. One that they deleted since is not counted. */
+    count: saved === null && clips.length === 0 ? ids.length : clips.length,
     covers,
     /** The videos were read, and so was whether this climber may post. */
     isKnown: isShown && saved !== null && canPost !== null,

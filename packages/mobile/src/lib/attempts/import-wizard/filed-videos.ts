@@ -2,15 +2,11 @@
 
 import { importPipeline } from '../import-pipeline/pipeline';
 import type { CheckText } from '../check-questions/types';
-import type { Attempt, AttemptProject } from '../types';
 
 type PipelineVideo = Awaited<ReturnType<typeof importPipeline.filedForYou>>[number];
 
 export type FiledItem = {
   id: string;
-  project: AttemptProject;
-  outcome: Attempt['outcome'];
-  reason: CheckText;
   /** A later look at the video disagrees with what it was filed as. */
   isDoubted: boolean;
   /** What was seen. */
@@ -33,8 +29,8 @@ const refusalKeys: Readonly<Record<string, RefusalKey>> = {
 export const refusalKey = (reason: string): RefusalKey =>
   Object.hasOwn(refusalKeys, reason) ? refusalKeys[reason] : 'failed';
 
-export function filedItem({ id, project, outcome, reason, doubt, doubtReason, trimmedMs }: PipelineVideo): FiledItem {
-  return { id, project, outcome, reason, isDoubted: doubt, doubtReason, trimmedMs };
+export function filedItem({ id, doubt, doubtReason, trimmedMs }: PipelineVideo): FiledItem {
+  return { id, isDoubted: doubt, doubtReason, trimmedMs };
 }
 
 export const readFiled = async (): Promise<FiledItem[]> => (await importPipeline.filedForYou()).map(filedItem);

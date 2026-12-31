@@ -1,27 +1,31 @@
 import { expect, it } from 'vitest';
-import { climb } from '../../check-questions/__tests__/import';
-import { copiesMade, filedRows, savedIds } from '../done-rows';
+import type { Attempt } from '../../types';
+import { doneTiles, savedIds, tileColumns } from '../done-rows';
 import type { FiledItem } from '../filed-videos';
 
-const filed = (id: string, name: string, over = {}): FiledItem => ({
-  id,
-  project: climb(name, { tickUuid: 'log ' + id, ...over }),
-  outcome: 'try',
-  reason: { key: 'bulk.logged' },
-  isDoubted: false,
-  doubtReason: null,
-  trimmedMs: null,
+const clip = (id: string, recordedAt: number) => ({ id, recordedAt }) as Attempt;
+const filed = (id: string): FiledItem => ({ id, isDoubted: false, doubtReason: null, trimmedMs: null });
+
+it('has every saved video, in the order it was filmed, and knows which were filed without a tap', () => {
+  const tiles = doneTiles([clip('late', 30), clip('early', 10), clip('between', 20)], [filed('late'), filed('gone')]);
+  expect(tiles.map((tile) => [tile.clip.id, tile.filed?.id ?? null])).toEqual([
+    ['early', null],
+    ['between', null],
+    ['late', 'late'],
+  ]);
 });
 
-it('puts the videos of a climb together, whichever log they are on', () => {
-  const rows = filedRows([filed('a', 'one'), filed('b', 'two'), filed('c', 'one'), filed('d', 'one', { angle: 45 })]);
-  expect(
-    rows.map((row) => (row.type === 'climb' ? row.project.climbName : [row.key, row.isFirst, row.isLast])),
-  ).toEqual(['one', ['a', true, false], ['c', false, true], 'two', ['b', true, true], 'one', ['d', true, true]]);
+it.each([
+  ['three on a phone', 361, 1, 3],
+  ['three on the smallest phone', 288, 1, 3],
+  ['more on a wide window', 640, 1, 4],
+  ['fewer when large text needs the room', 361, 1.6, 2],
+  ['one for the largest text', 361, 3, 1],
+  ['one before anything is measured', -32, 1, 1],
+])('puts %s beside each other', (_, width, fontScale, columns) => {
+  expect(tileColumns(width, 12, fontScale)).toBe(columns);
 });
 
-it('counts what is in the library and takes room', () => {
+it('counts what is in the library', () => {
   expect(savedIds(['a', 'b', 'a', 'c'], [{ id: 'b' }])).toEqual(['a', 'c']);
-  expect(copiesMade({ access: 2, room: 1 })).toBe(3);
-  expect(copiesMade({})).toBe(0);
 });
