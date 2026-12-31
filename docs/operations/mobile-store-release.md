@@ -1185,14 +1185,10 @@ after the shipped fingerprint moves on.
 Google Play wants to know why an app uses each kind of foreground service, and a release owner has to say so in the
 Play Console. An Android build that names a new kind is refused until this is done: the tester upload fails with
 "You must let us know whether your app uses any Foreground Service permissions"
-([Android build runbook](android-sideload-build.md#play-store-aab--internal-and-open-testing)). Boardsesh names three
-kinds. `connectedDevice` (the board session) was declared before. The other two came with 3.0.0, for
-`WorkForegroundService` in `packages/mobile/modules/background-work`:
-
-| Permission                            | Used for                                               | Android versions                                     |
-| ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
-| `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Cutting, exporting and checking the climber's videos   | 15 and later                                         |
-| `FOREGROUND_SERVICE_DATA_SYNC`        | Importing videos, including cloud downloads            | 14 and later, also beside the video work named above  |
+([Android build runbook](android-sideload-build.md#play-store-aab--internal-and-open-testing)). Boardsesh already declared
+`connectedDevice` for board sessions. Version 3.0.0 adds `FOREGROUND_SERVICE_DATA_SYNC` for video imports.
+`WorkForegroundService` in `packages/mobile/modules/background-work` uses only `dataSync` on Android 10 and later.
+Earlier versions use the two-argument foreground service API.
 
 **Use the live import wizard for Data sync.** Every Android import that needs to copy a video requests the service
 with the app in front. A selection that can be linked in full starts no service. Film a release build with real copies.
@@ -1201,20 +1197,10 @@ checked in Play Console.
 
 1. Play Console → Boardsesh → **Policy → App content → Foreground service permissions**. If the form is not
    there yet, upload the signed AAB by hand to internal testing first: the form follows the uploaded manifest.
-2. Under **Media processing** tick **Media transcoding**. Paste the text and the link to the first video.
-3. Under **Data sync** tick **Local processing: Other**, **Upload or download** and import or export if offered.
+2. Under **Data sync** tick **Local processing: Other**, **Upload or download** and import or export if offered.
    Paste the [import paragraph](#video-import-and-the-declaration) first, then the Data sync text and the import video link.
-4. Show the release owner the filled form. Wait for approval before saving or sending the declaration for review.
-
-Text for **Media processing**:
-
-> Climbers film their attempts and pick videos in Boardsesh to trim, compare or export. When the climber taps Save or
-> Export, the app converts the video on the phone: it cuts, resizes, draws the comparison and encodes a new file. This
-> takes from a few seconds to several minutes. A notification shows the progress the whole time, a tap on it opens the
-> app, and the climber can stop the work in the app or in Android's task manager. The service starts only from that
-> tap, with the app on screen, and stops as soon as the video is ready. If the work is delayed, the climber waits at the
-> wall for a video they asked for. If it is interrupted, the unfinished file is lost and the conversion starts from the
-> beginning.
+3. Show the release owner the filled form. Wait for approval before saving or sending the declaration for review.
+4. After filing, rerun the failed tester build and verify the upload receipt and tester availability.
 
 Text for **Data sync**:
 
@@ -1228,23 +1214,19 @@ Use a release build on Android 15 or later with notifications on. Start with
 `adb shell screenrecord --time-limit 180 /sdcard/declaration.mp4` and upload the reviewed recording as an unlisted
 YouTube video. Follow the [import script](#video-import-and-the-declaration) for Data sync.
 
-**Six hours.** On Android 15 and later each of the two kinds runs for at most six hours a day with the app in the
-background. Opening the app starts the count again. When the time is up the app gets half a second to save and the service
-stops, so work that takes longer waits until the climber is back. The service names `dataSync` whatever it does, so
-that a transfer can join a video cut with the app in the background. So video work uses up the six hours of both kinds,
-and a board can't be unpacked in the background after six hours of video work that day. Boardsesh also stops the service
-itself after six hours in one go, and after ten minutes without a word from the work, on every Android version. The
+**Six hours.** On Android 15 and later, data sync services can run for a total of six hours in the background
+in a 24-hour period. Bringing the app to the foreground resets that timer. On timeout Boardsesh gives the import
+half a second to save progress before stopping the service. On every version Boardsesh stops the service after
+six continuous hours or ten minutes without a progress update or heartbeat. The
 system's limit can be shortened to test it:
 
 ```bash
-adb shell device_config put activity_manager media_processing_fgs_timeout_duration 60000
 adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
 # afterwards
-adb shell device_config delete activity_manager media_processing_fgs_timeout_duration
 adb shell device_config delete activity_manager data_sync_fgs_timeout_duration
 ```
 
-**Battery.** The service holds a wake lock, or the phone would sleep in the middle of a cut. Android vitals counts an app
+**Battery.** The service holds a wake lock, or the phone would sleep in the middle of a copy. Android vitals counts an app
 as using too many when they add up to two hours a day, and more than 5% of sessions like that can cost visibility on
 Play. Look at **Android vitals → Excessive partial wake locks** (`Boardsesh:BackgroundWork`) after the first release that
 uses it.

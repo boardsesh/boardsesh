@@ -57,9 +57,8 @@ export type WorkWords = { title: string; subtitle: string };
 export type Transfer = { total: number | null; sent: number };
 
 /**
- * `transfer`: the work sends or fetches something. `local`: it runs on the phone itself and needs no network, such as
- * unpacking a catalogue, cutting a video or running a model. Android runs each its own way; iOS and browsers make no
- * difference between them.
+ * `transfer` uses the network job. `local` uses the data sync service for file imports.
+ * Android runs each its own way. iOS and browsers make no difference between them.
  */
 export type WorkMode = 'transfer' | 'local';
 
@@ -69,11 +68,8 @@ export type WorkMode = 'transfer' | 'local';
  */
 export type KeeperState = 'running' | 'starting' | 'none';
 
-/** What local work is about: photos and videos, or anything else. Android has a kind of service for each. */
-export type LocalKind = 'media' | 'data';
-
-/** What all the work under the card needs together: one of them for each piece of work. */
-export type WorkNeed = 'transfer' | LocalKind;
+/** What all the work under the card needs together, one entry per distinct need. */
+export type WorkNeed = 'transfer' | 'data';
 
 export type ActionKind = 'pause' | 'stop';
 

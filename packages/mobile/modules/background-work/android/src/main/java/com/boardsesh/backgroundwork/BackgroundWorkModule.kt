@@ -22,7 +22,7 @@ internal class CardRecord : Record {
     /** "pause" or "stop". */
     @Field val action: String? = null
     @Field val actionLabel: String? = null
-    /** What the work needs, "transfer", "media" and "data": which of the job and the service run (`Keeper`). */
+    /** What the work needs, "transfer" and "data": which of the job and the service run (`Keeper`). */
     @Field val needs: List<String> = emptyList()
     /** What the settings call this kind of notification. Read by `begin` only. */
     @Field val channel: String? = null

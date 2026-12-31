@@ -15,8 +15,8 @@ class KeepersTest {
     private val service = Job()
     private val card = WorkCard("Boardsesh", "2 things to do")
     private val upload = setOf(WorkNeed.TRANSFER)
-    private val cut = setOf(WorkNeed.MEDIA)
-    private val both = upload + cut
+    private val copies = setOf(WorkNeed.DATA)
+    private val both = upload + copies
     private val gap = WorkLedger.FRONT_RETRY_GAP_MS
 
     private fun keepers(held: Set<Keeper> = emptySet(), asked: Set<Keeper> = emptySet()) = Keepers(held, asked)
@@ -81,7 +81,7 @@ class KeepersTest {
     fun `asks for nothing with nothing missing, on its way or at work`() {
         val ledger = WorkLedger<Job>()
         assertEquals(emptyList<Effect<Job>>(), ledger.cameToFront(0) + ledger.retry())
-        val ticket = ledger.begin(card, cut).second.ticket(Keeper.SERVICE)
+        val ticket = ledger.begin(card, copies).second.ticket(Keeper.SERVICE)
         assertEquals(emptyList<Effect<Job>>(), ledger.cameToFront(0) + ledger.retry())
         ledger.launched(Keeper.SERVICE, ticket, service)
         assertEquals(emptyList<Effect<Job>>(), ledger.cameToFront(0) + ledger.retry())
@@ -93,7 +93,7 @@ class KeepersTest {
     @Test
     fun `holds nothing once the system stopped the task, while the app still saves`() {
         val ledger = WorkLedger<Job>()
-        val ticket = ledger.begin(card, cut).second.ticket(Keeper.SERVICE)
+        val ticket = ledger.begin(card, copies).second.ticket(Keeper.SERVICE)
         ledger.launched(Keeper.SERVICE, ticket, service)
         ledger.expired(Keeper.SERVICE, ticket, StopReason.SYSTEM)
         assertEquals(keepers(), ledger.keepers)

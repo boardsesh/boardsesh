@@ -17,13 +17,13 @@ class HandOverTest {
     private val card = WorkCard("Boardsesh", "2 things to do")
 
     private val upload = setOf(WorkNeed.TRANSFER)
-    private val cut = setOf(WorkNeed.MEDIA)
-    private val both = upload + cut
+    private val copies = setOf(WorkNeed.DATA)
+    private val both = upload + copies
 
     private fun List<Effect<Job>>.asks() = filterIsInstance<Effect.Ask>()
     private fun List<Effect<Job>>.ticket(keeper: Keeper) = asks().single { it.keeper == keeper }.ticket
-    private fun show(job: Job, id: Int, needs: Set<WorkNeed>, isShared: Boolean) =
-        Effect.Show(job, WorkLedger.Shown(id, card, 0, needs), isShared)
+    private fun show(job: Job, id: Int, isShared: Boolean) =
+        Effect.Show(job, WorkLedger.Shown(id, card, 0), isShared)
 
     /** A task with everything it asked for running. */
     private class Task(val id: Int, val jobTicket: Int?, val serviceTicket: Int?)
@@ -39,26 +39,12 @@ class HandOverTest {
     @Test
     fun `runs the service for local work, the job for transfers, and both for both`() {
         assertEquals(setOf(Keeper.JOB), Keeper.wantedFor(upload))
-        assertEquals(setOf(Keeper.SERVICE), Keeper.wantedFor(cut))
-        assertEquals(setOf(Keeper.SERVICE), Keeper.wantedFor(setOf(WorkNeed.DATA)))
+        assertEquals(setOf(Keeper.SERVICE), Keeper.wantedFor(copies))
         assertEquals(setOf(Keeper.JOB, Keeper.SERVICE), Keeper.wantedFor(both))
         // Work that says nothing, or something this version doesn't know, is a transfer.
         assertEquals(upload, WorkNeed.of(emptyList()))
         assertEquals(upload, WorkNeed.of(listOf("telepathy")))
-        assertEquals(both, WorkNeed.of(listOf("media", "transfer")))
-    }
-
-    @Test
-    fun `names the kind of service that each Android version has`() {
-        val data = setOf(WorkNeed.DATA)
-        assertEquals(listOf(0, 0), listOf(ServiceTypes.of(cut, 28), ServiceTypes.of(data, 24)))
-        assertEquals(listOf(ServiceTypes.DATA_SYNC, ServiceTypes.DATA_SYNC), listOf(ServiceTypes.of(cut, 34), ServiceTypes.of(data, 29)))
-        assertEquals(ServiceTypes.DATA_SYNC, ServiceTypes.of(data, 36))
-        // A cut alone names both: an upload that joins it in the background can't add a kind any more.
-        assertEquals(ServiceTypes.MEDIA_PROCESSING or ServiceTypes.DATA_SYNC, ServiceTypes.of(cut, 35))
-        assertEquals(ServiceTypes.of(cut, 36), ServiceTypes.of(both, 36))
-        assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, ServiceTypes.DATA_SYNC)
-        assertEquals(android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, ServiceTypes.MEDIA_PROCESSING)
+        assertEquals(both, WorkNeed.of(listOf("data", "transfer")))
     }
 
     @Test
@@ -67,16 +53,16 @@ class HandOverTest {
         val (begin, effects) = ledger.begin(card, both)
         assertEquals(listOf(Effect.Ask(Keeper.JOB, 101), Effect.Ask(Keeper.SERVICE, 102)), effects)
         assertEquals(
-            listOf(show(service, begin.id, both, false), Effect.Hold(service), Effect.Answer(begin.id, begun = true)),
+            listOf(show(service, begin.id, false), Effect.Hold(service), Effect.Answer(begin.id, begun = true)),
             ledger.launched(Keeper.SERVICE, 102, service).effects,
         )
         assertEquals(
-            listOf(show(job, begin.id, both, true), show(service, begin.id, both, true), Effect.Hold(job)),
+            listOf(show(job, begin.id, true), show(service, begin.id, true), Effect.Hold(job)),
             ledger.launched(Keeper.JOB, 101, job).effects,
         )
         // From then on the service posts for both.
         assertEquals(
-            listOf(Effect.Show(service, WorkLedger.Shown(begin.id, card, 500, both), isShared = true)),
+            listOf(Effect.Show(service, WorkLedger.Shown(begin.id, card, 500), isShared = true)),
             ledger.update(0.5, card, both),
         )
         assertEquals(listOf(Effect.Finish(job, keepsCard = false), Effect.Finish(service, keepsCard = false)), ledger.end())
@@ -103,7 +89,7 @@ class HandOverTest {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, both)
         assertEquals(
-            listOf(Effect.Release(job, keepsCard = true), show(service, task.id, both, false)),
+            listOf(Effect.Release(job, keepsCard = true), show(service, task.id, false)),
             ledger.expired(Keeper.JOB, task.jobTicket!!, StopReason.NETWORK),
         )
         assertTrue(ledger.isRunning(task.id))
@@ -113,7 +99,7 @@ class HandOverTest {
     fun `hands over from the job to the service when the last transfer leaves`() {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, both)
-        assertEquals(listOf(Effect.Finish(job, keepsCard = true), show(service, task.id, cut, false)), ledger.update(0.0, card, cut))
+        assertEquals(listOf(Effect.Finish(job, keepsCard = true), show(service, task.id, false)), ledger.update(0.0, card, copies))
         assertTrue(ledger.isRunning(task.id))
     }
 
@@ -121,7 +107,7 @@ class HandOverTest {
     fun `hands over from the service to the job when the last local work leaves`() {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, both)
-        assertEquals(listOf(Effect.Finish(service, keepsCard = true), show(job, task.id, upload, false)), ledger.update(0.0, card, upload))
+        assertEquals(listOf(Effect.Finish(service, keepsCard = true), show(job, task.id, false)), ledger.update(0.0, card, upload))
         assertEquals(listOf(Effect.TellExpiring(task.id, StopReason.NETWORK)), ledger.expired(Keeper.JOB, task.jobTicket!!, StopReason.NETWORK))
     }
 
@@ -129,7 +115,7 @@ class HandOverTest {
     fun `keeps the job until the service it needs has started, and for good when that is refused`() {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, upload)
-        val moved = ledger.update(0.0, card, cut)
+        val moved = ledger.update(0.0, card, copies)
         val ticket = moved.ticket(Keeper.SERVICE)
         assertTrue(moved.none { it is Effect.Finish })
         // The app is in the background: no new service there.
@@ -137,10 +123,10 @@ class HandOverTest {
         assertTrue(ledger.isCurrent(job))
         assertTrue(ledger.isRunning(task.id))
         // The next time the climber asks it works, and only then the job goes.
-        val again = ledger.begin(card, cut).second.ticket(Keeper.SERVICE)
+        val again = ledger.begin(card, copies).second.ticket(Keeper.SERVICE)
         val effects = ledger.launched(Keeper.SERVICE, again, service).effects
         assertTrue(effects.contains(Effect.Finish(job, keepsCard = true)))
-        assertEquals(show(service, task.id, cut, false), effects.last())
+        assertEquals(show(service, task.id, false), effects.last())
         assertFalse(ledger.isCurrent(job))
     }
 
@@ -150,7 +136,7 @@ class HandOverTest {
         val effects = ledger.begin(card, both).second
         ledger.launched(Keeper.SERVICE, effects.ticket(Keeper.SERVICE), service)
         val ticket = effects.ticket(Keeper.JOB)
-        assertTrue(ledger.update(0.0, card, cut).contains(Effect.Cancel(Keeper.JOB, ticket)))
+        assertTrue(ledger.update(0.0, card, copies).contains(Effect.Cancel(Keeper.JOB, ticket)))
         assertFalse(ledger.launched(Keeper.JOB, ticket, job).keep)
         assertTrue(ledger.isRunning)
     }
@@ -158,7 +144,7 @@ class HandOverTest {
     @Test
     fun `lets JS save when the service's six hours are up, then ends it`() {
         val ledger = WorkLedger<Job>()
-        val task = started(ledger, cut)
+        val task = started(ledger, copies)
         assertEquals(listOf(Effect.TellExpiring(task.id, StopReason.SYSTEM)), ledger.expired(Keeper.SERVICE, task.serviceTicket!!, StopReason.SYSTEM))
         assertFalse(ledger.isRunning)
         // The system also destroys the service at the end: that is the same stop.
@@ -174,7 +160,7 @@ class HandOverTest {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, both)
         assertEquals(
-            listOf(Effect.Release(service, keepsCard = true), show(job, task.id, both, false)),
+            listOf(Effect.Release(service, keepsCard = true), show(job, task.id, false)),
             ledger.expired(Keeper.SERVICE, task.serviceTicket!!, StopReason.SYSTEM),
         )
         assertTrue(ledger.isRunning(task.id))
@@ -195,7 +181,7 @@ class HandOverTest {
     @Test
     fun `says no when the app is not in front, and turns a late start away`() {
         val ledger = WorkLedger<Job>()
-        val (begin, effects) = ledger.begin(card, cut)
+        val (begin, effects) = ledger.begin(card, copies)
         val ticket = effects.ticket(Keeper.SERVICE)
         assertEquals(listOf(Effect.Answer(begin.id, begun = false)), ledger.refused(Keeper.SERVICE, ticket))
         assertTrue(ledger.isIdle)
@@ -215,7 +201,7 @@ class HandOverTest {
     fun `tells JS when the job is lost and the service asked for in its place is refused`() {
         val ledger = WorkLedger<Job>()
         val task = started(ledger, upload)
-        val ticket = ledger.update(0.0, card, cut).ticket(Keeper.SERVICE)
+        val ticket = ledger.update(0.0, card, copies).ticket(Keeper.SERVICE)
         assertEquals(listOf(Effect.Release(job, keepsCard = false)), ledger.expired(Keeper.JOB, task.jobTicket!!, StopReason.NETWORK))
         assertEquals(listOf(Effect.TellExpiring(task.id, StopReason.SYSTEM)), ledger.refused(Keeper.SERVICE, ticket))
         assertEquals(listOf(Effect.TellExpired(task.id, StopReason.SYSTEM)), ledger.flushed(task.id))
@@ -246,7 +232,7 @@ class HandOverTest {
     @Test
     fun `leaves the notification of a new task alone when the last one lets go`() {
         val ledger = WorkLedger<Job>()
-        val old = started(ledger, cut)
+        val old = started(ledger, copies)
         ledger.expired(Keeper.SERVICE, old.serviceTicket!!, StopReason.SYSTEM)
         started(ledger, upload)
         assertEquals(Effect.Release(service, keepsCard = true), ledger.flushed(old.id).first())

@@ -17,7 +17,6 @@ export type {
   CardTaps,
   ExpiredReason,
   KeeperState,
-  LocalKind,
   Transfer,
   WorkAction,
   WorkMode,

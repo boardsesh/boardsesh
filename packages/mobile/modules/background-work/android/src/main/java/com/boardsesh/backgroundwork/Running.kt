@@ -16,8 +16,4 @@ internal class RunningService(
     val startId: Int,
     val ticket: Int,
     val watch: ServiceWatch,
-    types: Int,
-) : Running() {
-    /** The kinds the system knows it by now (`ServiceTypes`). */
-    @Volatile var types: Int = types
-}
+) : Running()

@@ -319,7 +319,7 @@ describe('keeping the app running', () => {
     phone.native = native;
     const work = await load();
     expect([work.isAvailable(), work.isAvailable('local')]).toEqual([true, true]);
-    await expect(work.begin({ title: 'a', subtitle: 'b', needs: ['media'] })).resolves.toBe(true);
+    await expect(work.begin({ title: 'a', subtitle: 'b', needs: ['data'] })).resolves.toBe(true);
     // Its one task covers both, and there is nothing to ask for again.
     expect([work.keeperOf('transfer'), work.keeperOf('local')]).toEqual(['running', 'running']);
     work.retry();
@@ -335,7 +335,7 @@ describe('keeping the app running', () => {
     const stopListening = work.onKeeperChange(changed);
     work.retry();
     expect([work.keeperOf('transfer'), native.retry.mock.calls.length]).toEqual(['none', 0]);
-    await work.begin({ title: 'a', subtitle: 'b', needs: ['transfer', 'media'] });
+    await work.begin({ title: 'a', subtitle: 'b', needs: ['transfer', 'data'] });
     expect([work.keeperOf(), work.keeperOf('local')]).toEqual(['running', 'starting']);
     keepers = { running: ['transfer'], starting: [] };
     phone.listeners.get('onKeepersChange')?.({ id: 1 });

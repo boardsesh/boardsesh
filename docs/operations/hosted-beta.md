@@ -680,7 +680,7 @@ screen below adds to it.
     when Android says the climber stopped it, and `system` for everything else. The Stop in Android's task manager
     ends the whole app and says nothing.
   - **Work on the phone itself** can have a foreground service (`WorkForegroundService`), on every Android version and
-    without a network. A source says so with `mode: 'local'`, and `localKind: 'media'` when it works on photos or videos.
+    without a network. An import requests `dataSync` with `mode: 'local'` when copying picked videos.
     Posting is a transfer, so it still runs under the job and still gets nothing below Android 14. Only video import uses the
     service yet. The service runs while any source on the card is local, the job while any source transfers, and both
     share one notification. One that is no longer needed goes only once the other runs, and the app hears `onExpired`
@@ -688,8 +688,8 @@ screen below adds to it.
     local work goes on under the service (`WorkLedger.kt`). The service starts only with the app in front.
   - **A yes is about the source's own kind of work.** The system can start the job and refuse the service, or the other
     way round. `begin` and `isOnCard()` answer each source from its own one, and `onCardChange` tells when that changes.
-    So a cut beside an upload hears no when only the job runs, and its screen can say "Keep Boardsesh open until this
-    finishes." It stays on the card, so every source calls `end` when it is over, also after a no. An upload that goes
+    So an import beside an upload hears no when only the job runs, and its screen can say "Keep Boardsesh open until this
+    finishes." An import calls `end` after a refusal, before retrying. An upload that goes
     on under the service after losing its job counts as not kept running, to be on the safe side.
   - **A second try.** What was refused or lost is asked for again when the app comes to the front, at most once in ten
     seconds, and when the source calls `begin` again.

@@ -161,9 +161,8 @@ internal object WorkHub {
     fun onServiceStart(service: WorkForegroundService, startId: Int, ticket: Int) {
         val context = service.applicationContext
         val shown = synchronized(lock) { ledger.shown }
-        val types = ServiceTypes.of(shown.needs, Build.VERSION.SDK_INT)
-        val running = RunningService(service, startId, ticket, ServiceWatch(SystemClock.elapsedRealtime()), types)
-        val isPromoted = service.promote(WorkNotification.build(service, shown), types)
+        val running = RunningService(service, startId, ticket, ServiceWatch(SystemClock.elapsedRealtime()))
+        val isPromoted = service.promote(WorkNotification.build(service, shown))
         val (start, isHeld) = synchronized(lock) {
             val start = if (isPromoted) {
                 ledger.launched(Keeper.SERVICE, ticket, running)
@@ -329,8 +328,7 @@ internal object WorkHub {
 
     /**
      * The job and the service post under one id, so the climber sees one notification. The service posts new words the
-     * plain way: calling `startForeground` again from the background can be refused. Only another kind of service needs
-     * that call, so it waits for the app to be in front, and until then the service keeps the kinds it has.
+     * plain way because calling `startForeground` again from the background can be refused.
      */
     private fun show(context: Context, job: Running, shown: WorkLedger.Shown, isShared: Boolean) {
         val notification = WorkNotification.build(context, shown)
@@ -338,14 +336,7 @@ internal object WorkHub {
             is RunningJob -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 WorkNotification.show(job, notification, isShared)
             }
-            is RunningService -> {
-                val types = ServiceTypes.of(shown.needs, Build.VERSION.SDK_INT)
-                if (types != job.types && isInFront() && job.service.promote(notification, types)) {
-                    job.types = types
-                } else {
-                    WorkNotification.post(context, notification)
-                }
-            }
+            is RunningService -> WorkNotification.post(context, notification)
         }
     }
 

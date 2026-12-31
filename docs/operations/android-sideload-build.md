@@ -297,8 +297,8 @@ The Play upload is mandatory. A failure blocks the candidate and prevents the
 `build-android-*`/`fingerprint-android-*` tags from being written. If Play reports
 `You must let us know whether your app uses any Foreground Service permissions`,
 complete the Play Console declaration for
-the kind of service that is new, then rerun the workflow. The texts and videos for
-`FOREGROUND_SERVICE_MEDIA_PROCESSING` and `FOREGROUND_SERVICE_DATA_SYNC` are in
+the new service type, then rerun the workflow. The Data sync text and video instructions for
+`FOREGROUND_SERVICE_DATA_SYNC` are in
 [the store runbook](mobile-store-release.md#foreground-service-declaration).
 
 After Play accepts the upload, the workflow posts the versionCode and run URL to

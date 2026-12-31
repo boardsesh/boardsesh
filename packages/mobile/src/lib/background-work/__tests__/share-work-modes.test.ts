@@ -20,23 +20,15 @@ function fakeNative() {
 }
 
 const uploading = { title: 'Posting to Boardsesh', subtitle: 'Posting 1 of 2' };
-const cutting = { title: 'Saving your video', subtitle: '40%', mode: 'local', localKind: 'media' } as const;
+const importing = { title: 'Importing your videos', subtitle: '40%', mode: 'local' } as const;
 const unpacking = { title: 'Downloading Kilter', subtitle: 'Unpacking', mode: 'local' } as const;
 const lastNeeds = ({ update }: ReturnType<typeof fakeNative>['native']) => update.mock.lastCall?.[0].needs;
 
 describe('what the work on the shared card needs', () => {
-  it('takes work for a transfer unless it says it is local, and local work for data unless it says media', () => {
-    expect([needOf(), needOf('transfer', 'media'), needOf('local'), needOf('local', 'media')]).toEqual([
-      'transfer',
-      'transfer',
-      'data',
-      'media',
-    ]);
+  it('defaults to a transfer and requests data sync for local work', () => {
+    expect([needOf(), needOf('transfer'), needOf('local')]).toEqual(['transfer', 'transfer', 'data']);
     const card = { title: 'a', subtitle: 'b', fraction: 0 };
-    expect(mergedNeeds([card, { ...card, need: 'media' }, { ...card, need: 'transfer' }])).toEqual([
-      'transfer',
-      'media',
-    ]);
+    expect(mergedNeeds([card, { ...card, need: 'data' }, { ...card, need: 'transfer' }])).toEqual(['transfer', 'data']);
   });
 
   it('asks for a transfer when a source says nothing, as before there was a choice', async () => {
@@ -51,21 +43,21 @@ describe('what the work on the shared card needs', () => {
     const { native, answers } = fakeNative();
     const shared = shareWork(native);
     const posting = shared.source('posting');
-    const video = shared.source('cut');
-    const asked = video.begin(cutting);
+    const video = shared.source('import');
+    const asked = video.begin(importing);
     answers[0]?.(true);
     await asked;
-    expect(lastNeeds(native)).toEqual(['media']);
+    expect(lastNeeds(native)).toEqual(['data']);
     await posting.begin(uploading);
-    expect(lastNeeds(native)).toEqual(['media', 'transfer']);
+    expect(lastNeeds(native)).toEqual(['data', 'transfer']);
     // New words and progress keep the kind of work.
-    video.update({ title: 'Saving your video', subtitle: '60%', fraction: 0.6 });
-    expect(lastNeeds(native)).toEqual(['media', 'transfer']);
+    video.update({ title: 'Importing your videos', subtitle: '60%', fraction: 0.6 });
+    expect(lastNeeds(native)).toEqual(['data', 'transfer']);
     video.end(true);
     expect(lastNeeds(native)).toEqual(['transfer']);
     // The same source goes from sending to work on the phone.
-    await posting.begin({ ...uploading, mode: 'local', localKind: 'media' });
-    expect(lastNeeds(native)).toEqual(['media']);
+    await posting.begin({ ...uploading, mode: 'local' });
+    expect(lastNeeds(native)).toEqual(['data']);
     expect(native.begin).toHaveBeenCalledTimes(1);
     expect(native.end).not.toHaveBeenCalled();
   });

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -13,10 +14,8 @@ private const val TAG = "BackgroundWork"
 private const val WAKE_LOCK_TAG = "Boardsesh:BackgroundWork"
 
 /**
- * The foreground service that keeps the app running for work on the phone itself: unpacking a catalogue, cutting or
- * exporting a video, running a model. Unlike the transfer job it needs no network and runs on every Android version.
- * Like the job it does no work of its own (`WorkHub`, `JsTimers`). Declared in the manifest, with the two kinds it can
- * be, by `plugins/with-background-work.js`.
+ * Keeps the app running while the import copies picked videos into the archive. The service itself needs no
+ * network and does no work of its own (`WorkHub`, `JsTimers`). The manifest declares it as `dataSync`.
  *
  * It starts only from the climber's tap, with the app in front. Swiping the app away from Recents leaves it running,
  * as it does the job. When the process dies nothing starts it again: the work was in that process, and the app picks
@@ -58,10 +57,10 @@ class WorkForegroundService : Service() {
     }
 
     /** False when the system says no: the app left the screen meanwhile, or the kind of service isn't allowed. */
-    internal fun promote(notification: Notification, types: Int): Boolean =
+    internal fun promote(notification: Notification): Boolean =
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(WorkNotification.ID, notification, types)
+                startForeground(WorkNotification.ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
                 startForeground(WorkNotification.ID, notification)
             }
@@ -74,7 +73,7 @@ class WorkForegroundService : Service() {
 
     /**
      * A foreground service keeps the process, not the processor: with the screen off the phone would sleep in the
-     * middle of a cut. The system holds a wake lock for a job by itself; here it is ours to hold. `stop` and
+     * middle of a copy. The system holds a wake lock for a job by itself; here it is ours to hold. `stop` and
      * `onDestroy` let it go. The time limit is only for when neither comes.
      */
     internal fun stayAwake() {

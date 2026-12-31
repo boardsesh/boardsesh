@@ -150,8 +150,6 @@ export function keepImporting({ work, run: runs, copies, app, words, channel }: 
         channel: channel(),
         tapUrl: YOUR_VIDEOS_URL,
         mode: 'local',
-        // Not `media`: Google's kind for that is about converting videos, and this only copies them.
-        localKind: 'data',
       })
       .catch(() => false)
       .then((isBegun) => {

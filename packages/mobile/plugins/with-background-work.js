@@ -80,17 +80,12 @@ const ACTION_RECEIVER = 'com.boardsesh.backgroundwork.WorkActionReceiver';
 const JOB_PERMISSION = 'android.permission.RUN_USER_INITIATED_JOBS';
 const BIND_JOB_SERVICE = 'android.permission.BIND_JOB_SERVICE';
 
-// The foreground service for work that needs no network. `mediaProcessing` (Android 15 and later) is for photos and
-// videos, `dataSync` for other local work and for older versions (`ServiceTypes` in WorkNeeds.kt picks). A kind that
-// startForeground names must be in the manifest with its permission. Each one also needs a declaration in the Play
-// Console: docs/operations/mobile-store-release.md. The plain FOREGROUND_SERVICE permission is there for the board
-// session too, in app.config.ts. WAKE_LOCK keeps the processor going with the screen off, which the service doesn't.
+// Copying picked videos is a data sync operation. Keep this in step with WorkForegroundService.promote
+// and the Play declaration in docs/operations/mobile-store-release.md. WAKE_LOCK covers screen-off copies.
 const FOREGROUND_SERVICE = 'com.boardsesh.backgroundwork.WorkForegroundService';
-const FOREGROUND_SERVICE_TYPES = 'dataSync|mediaProcessing';
 const FOREGROUND_SERVICE_PERMISSIONS = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
-  'android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING',
   'android.permission.WAKE_LOCK',
 ];
 
@@ -136,7 +131,7 @@ function addWorkForegroundService(androidManifest) {
       $: {
         'android:name': FOREGROUND_SERVICE,
         'android:exported': 'false',
-        'android:foregroundServiceType': FOREGROUND_SERVICE_TYPES,
+        'android:foregroundServiceType': 'dataSync',
       },
     });
   }

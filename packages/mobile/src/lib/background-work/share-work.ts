@@ -17,7 +17,6 @@ import type {
   CardTaps,
   ExpiredReason,
   KeeperState,
-  LocalKind,
   Transfer,
   WorkAction,
   WorkMode,
@@ -33,7 +32,6 @@ export type {
   CardTaps,
   ExpiredReason,
   KeeperState,
-  LocalKind,
   Transfer,
   WorkAction,
   WorkMode,
@@ -65,8 +63,6 @@ export type NativeWork = {
 export type SourceRequest = Omit<WorkRequest, 'needs'> & {
   /** `transfer` when never named. Work that turns from one into the other asks again with the new one. */
   mode?: WorkMode;
-  /** For local work: `data` when left out. */
-  localKind?: LocalKind;
 };
 
 /** One source's way to the shared task. */
@@ -127,9 +123,8 @@ export function mergedTransfer(cards: readonly Card[]): Transfer | undefined {
   return { total, sent: sending.reduce((sum, { sent }) => sum + sent, 0) };
 }
 
-/** Work that doesn't say is a transfer, and local work that doesn't say what it is about is `data`. */
-export const needOf = (mode: WorkMode = 'transfer', localKind: LocalKind = 'data'): WorkNeed =>
-  mode === 'local' ? localKind : 'transfer';
+/** Transfers use the network job by default. Local imports request the data sync service. */
+export const needOf = (mode: WorkMode = 'transfer'): WorkNeed => (mode === 'local' ? 'data' : 'transfer');
 
 const modeOf = ({ need = 'transfer' }: Card): WorkMode => (need === 'transfer' ? 'transfer' : 'local');
 
@@ -331,7 +326,7 @@ export function shareWork(native: NativeWork) {
     source(name: string): WorkHandle {
       return {
         isAvailable: native.isAvailable,
-        async begin({ title, subtitle, channel, transfer, mode, localKind, ...taps }) {
+        async begin({ title, subtitle, channel, transfer, mode, ...taps }) {
           if (expiringNames) {
             // Nothing can join a task that ends, and no new one can start before it has.
             return false;
@@ -340,7 +335,7 @@ export function shareWork(native: NativeWork) {
           const isNew = before === undefined;
           const { tapUrl = before?.tapUrl, action = before?.action } = taps;
           // Like those, the kind of work stays until the source names another.
-          const need = before && mode === undefined ? before.need : needOf(mode, localKind);
+          const need = before && mode === undefined ? before.need : needOf(mode);
           cards.set(name, { title, subtitle, transfer, tapUrl, action, fraction: before?.fraction ?? 0, need });
           waiting.set(name, waiting.get(name) ?? new Set());
           if (phase === 'running') {

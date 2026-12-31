@@ -24,7 +24,7 @@ package com.boardsesh.backgroundwork
  */
 internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     /** What the notification shows, for the task with this number. */
-    data class Shown(val id: Int, val card: WorkCard, val units: Int, val needs: Set<WorkNeed>)
+    data class Shown(val id: Int, val card: WorkCard, val units: Int)
 
     sealed interface Effect<out Job> {
         /** Ask the system for this keeper, under this ticket. */
@@ -116,7 +116,7 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
 
     /** What the notification shows now, or showed last. */
     val shown: Shown
-        get() = Shown(task ?: lastTask, card, progress.completed, needs)
+        get() = Shown(task ?: lastTask, card, progress.completed)
 
     /** The number is the running task's. A tap on a notification can come after its task ended. */
     fun isRunning(id: Int): Boolean = isRunning && task == id
@@ -248,7 +248,6 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         val isOther = needs != this.needs
         this.needs = needs
         val moved = if (isOther || isRetry) retry() else emptyList()
-        // New needs show too: the service may have to name another kind.
         val shows = (isShownAnew || isOther) && moved.none { it is Effect.Show }
         return if (shows) showOnce() + moved else moved
     }

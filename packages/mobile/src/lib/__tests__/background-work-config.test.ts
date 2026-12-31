@@ -156,7 +156,7 @@ describe('background work native config', () => {
     ]);
   });
 
-  it('declares the foreground service with both kinds and their permissions once', () => {
+  it('declares only data sync for the import service and adds its permissions once', () => {
     const manifest: Manifest = {
       manifest: {
         'uses-permission': [{ $: { 'android:name': 'android.permission.FOREGROUND_SERVICE' } }],
@@ -167,7 +167,6 @@ describe('background work native config', () => {
     expect(twice.manifest['uses-permission']?.map(({ $ }) => $['android:name'])).toEqual([
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
-      'android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING',
       'android.permission.WAKE_LOCK',
     ]);
     expect(twice.manifest.application?.[0]?.service).toEqual([
@@ -175,7 +174,7 @@ describe('background work native config', () => {
         $: {
           'android:name': 'com.boardsesh.backgroundwork.WorkForegroundService',
           'android:exported': 'false',
-          'android:foregroundServiceType': 'dataSync|mediaProcessing',
+          'android:foregroundServiceType': 'dataSync',
         },
       },
     ]);
@@ -184,7 +183,12 @@ describe('background work native config', () => {
   // The names above are only words to the plugin. A renamed class would leave a job that never starts.
   it('names classes and identifiers that the native side has', () => {
     const module = new URL('../../../modules/background-work/', import.meta.url);
-    for (const name of [plugin.JOB_SERVICE, plugin.UPLOAD_JOB_SERVICE, plugin.FOREGROUND_SERVICE, plugin.ACTION_RECEIVER]) {
+    for (const name of [
+      plugin.JOB_SERVICE,
+      plugin.UPLOAD_JOB_SERVICE,
+      plugin.FOREGROUND_SERVICE,
+      plugin.ACTION_RECEIVER,
+    ]) {
       const source = readFileSync(new URL(`android/src/main/java/${name.replaceAll('.', '/')}.kt`, module), 'utf8');
       expect(source).toContain(`class ${name.split('.').at(-1)} : `);
     }

@@ -27,7 +27,7 @@ class WorkLedgerTest {
 
     /** With one keeper for each task its ticket and the task's number go up together. */
     private fun show(job: Job, id: Int, card: WorkCard, units: Int) =
-        Effect.Show(job, WorkLedger.Shown(id, card, units, transfer), isShared = false)
+        Effect.Show(job, WorkLedger.Shown(id, card, units), isShared = false)
 
     private fun started(ledger: WorkLedger<Job>, title: String = "Posting to Boardsesh", line: String = "Getting ready"): Int {
         val id = ledger.begin(WorkCard(title, line)).first.id

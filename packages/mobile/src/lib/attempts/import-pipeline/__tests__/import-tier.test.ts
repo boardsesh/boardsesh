@@ -26,7 +26,7 @@ vi.mock('../../../../../modules/background-work/src/index', () => ({
 import { importWork, postingWork } from '../../../background-work/shared-work';
 import { importTier, subscribeImportTier } from '../import-tier';
 
-const importing = { title: 'Importing 12 videos', subtitle: '0 of 12', mode: 'local', localKind: 'data' } as const;
+const importing = { title: 'Importing 12 videos', subtitle: '0 of 12', mode: 'local' } as const;
 const needsApp = { is: 'needs-app-open' };
 
 beforeEach(() => {
