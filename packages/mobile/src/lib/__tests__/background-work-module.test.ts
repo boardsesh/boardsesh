@@ -1,5 +1,4 @@
-// The JS side of modules/background-work. A browser, iOS below 26, Android below 14 and binaries from before the
-// module must see no change at all: every call says no and nothing reaches a native side.
+// The JS side of modules/background-work, including clients without native support for the requested mode.
 
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -272,6 +271,8 @@ describe('keeping the app running', () => {
       [0.6, withoutButton],
       [0.7, { ...withoutButton, tapUrl: 'com.boardsesh.app://you' }],
     ]);
+    // A transfer-only dev client cannot keep a local import running.
+    expect([work.isAvailable('local'), work.keeperOf('local'), work.keeperOf()]).toEqual([false, 'none', 'running']);
     // No GPU on Android, and none needed: the cut goes on while the job keeps the process.
     expect([work.isRunning(), work.canUseGpu(), work.keepsCutGoing()]).toEqual([true, false, true]);
 
@@ -295,7 +296,9 @@ describe('keeping the app running', () => {
 
   it('runs local work on Android below 14, where a transfer still gets a no', async () => {
     phone.os = 'android';
-    const native = { ...nativeOn(false, false), isLocalAvailable: () => true };
+    const native = nativeOn(false, false);
+    native.isLocalAvailable = () => true;
+    native.keepers = () => ({ running: ['local'], starting: [] });
     phone.native = native;
     const work = await load();
     expect([work.isAvailable(), work.isAvailable('transfer'), work.isAvailable('local')]).toEqual([false, false, true]);

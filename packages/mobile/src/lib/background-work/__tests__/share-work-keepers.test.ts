@@ -2,6 +2,8 @@
 // while the other runs, and each source hears about its own.
 
 import { describe, expect, it, vi } from 'vitest';
+import { keepPostsRunning } from '../../video-post/background-work';
+import { phone, run } from '../../video-post/__tests__/fake-card-phone';
 import { shareWork, type KeeperState, type NativeWork, type WorkMode } from '../share-work';
 
 /** Android's side by hand: whether the task began, and how each of its two keepers is. */
@@ -81,6 +83,29 @@ describe('an answer for each source from what keeps its own kind of work', () =>
     await settled();
     expect(heard).toEqual(['posting true', 'copy false']);
     expect([post.isOnCard(), copy.isOnCard(), copy.isBeginning()]).toEqual([true, false, false]);
+  });
+
+  it('drops a pending post on unmount so a refused transfer cannot strand the import service', async () => {
+    const { native, begins, set } = fakeAndroid();
+    const shared = shareWork(native);
+    const copy = shared.source('import');
+    const asked = copy.begin(importing);
+    begins({ local: 'running', transfer: 'starting' });
+    await asked;
+
+    const postingPhone = phone();
+    const post = shared.source('posting');
+    const stop = keepPostsRunning({ ...postingPhone.io, work: post });
+    await postingPhone.tap();
+    await postingPhone.posts(run());
+    expect(post.isBeginning()).toBe(true);
+    stop();
+    expect(native.update.mock.lastCall?.[0].needs).toEqual(['data']);
+    set({ transfer: 'none' });
+    await settled();
+    expect(copy.isOnCard()).toBe(true);
+    copy.end(true);
+    expect(native.end).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('waits for the service when a copy joins a running upload', async () => {

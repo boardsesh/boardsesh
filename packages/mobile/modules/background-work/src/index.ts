@@ -237,10 +237,13 @@ native?.addListener('onExpired', ({ id, reason }) => {
 
 /** This phone can keep the app running for this kind of work, once the climber starts it. */
 export const isAvailable = (mode: WorkMode = 'transfer'): boolean =>
-  ask(
-    (module) => (mode === 'local' && module.isLocalAvailable ? module.isLocalAvailable() : module.isAvailable()),
-    false,
-  );
+  ask((module) => {
+    if (mode === 'local' && Platform.OS === 'android') {
+      // Older dev clients only have the transfer job. They cannot confirm service coverage.
+      return !!module.keepers && module.isLocalAvailable?.() === true;
+    }
+    return module.isAvailable();
+  }, false);
 
 /** The work that runs now may use the GPU in the background, for a video cut. iOS only; false while nothing runs. */
 export const canUseGpu = (): boolean => running && ask((module) => module.canUseGpu(), false);
@@ -264,7 +267,7 @@ export function keeperOf(mode: WorkMode = 'transfer'): KeeperState {
     return 'none';
   }
   if (!native?.keepers) {
-    return 'running';
+    return mode === 'local' && Platform.OS === 'android' ? 'none' : 'running';
   }
   const keepers = ask((module) => module.keepers?.(), undefined);
   if (keepers?.running.includes(mode)) {

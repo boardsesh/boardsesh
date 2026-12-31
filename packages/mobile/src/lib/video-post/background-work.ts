@@ -173,9 +173,6 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       })
       .then((isBegun) => {
         if (isStopped) {
-          if (isBegun) {
-            work.end(false);
-          }
           return;
         }
         if (!isBegun) {
@@ -259,7 +256,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   return () => {
     isStopped = true;
     stops.forEach((stop) => stop());
-    if (phase === 'running' || phase === 'ending') {
+    if (phase !== 'idle') {
       work.end(phase === 'ending' && endsWith);
     }
     phase = 'idle';
