@@ -241,6 +241,21 @@ describe('PlayDrawerHeaderAccessibility', () => {
     );
   });
 
+  it('speaks the sends without calling an ungraded MoonBoard angle a project (#9447)', () => {
+    const model = modelWith({
+      boardName: 'moonboard',
+      angle: 25,
+      statsAngle: 25,
+      difficulty: '',
+      ascensionistCount: 2,
+      qualityAverage: null,
+    });
+    const { getByTestId } = render(createElement(PlayDrawerHeaderAccessibility, { ...baseProps, model }));
+    expect(getByTestId('play-drawer-header-accessibility').getAttribute('aria-label')).toBe(
+      'Hueco Madness, 2 sends, jwebxl',
+    );
+  });
+
   it('offers only the actions that have a handler', () => {
     const { getByTestId, rerender } = render(
       createElement(PlayDrawerHeaderAccessibility, { ...baseProps, model: modelWith() }),

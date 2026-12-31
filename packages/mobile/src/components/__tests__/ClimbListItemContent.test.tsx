@@ -233,17 +233,14 @@ const iconNames = (container: HTMLElement) =>
 const renderRow = () =>
   render(<ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />);
 
-const renderProjectRow = (climb: Record<string, unknown>, boardName: 'spray' | 'kilter' = 'spray') =>
-  render(
-    <ClimbListItemContent
-      climb={{ ...baseClimb, ...climb }}
-      boardName={boardName}
-      layoutId={1}
-      sizeId={1}
-      setIds="1"
-      angle={40}
-    />,
-  );
+const renderProjectRow = (
+  climb: Record<string, unknown>,
+  boardName: 'spray' | 'kilter' | 'moonboard' = 'spray',
+  angle = 40,
+) => {
+  const props = { climb: { ...baseClimb, ...climb }, boardName, layoutId: 1, sizeId: 1, setIds: '1', angle };
+  return render(<ClimbListItemContent {...props} />);
+};
 
 describe('ClimbListItemContent grade', () => {
   beforeEach(() => {
@@ -254,9 +251,7 @@ describe('ClimbListItemContent grade', () => {
 
   it('renders the label + colour resolveGrade returns (Boardsesh grade when active)', () => {
     resolveGrade.mockReturnValue({ label: 'V5', color: '#abcdef', isBoardsesh: true });
-    const { container } = render(
-      <ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />,
-    );
+    const { container } = renderRow();
     const node = gradeNode(container);
     expect(node?.textContent).toBe('V5');
     expect(node?.getAttribute('data-color')).toBe('#abcdef');
@@ -264,9 +259,7 @@ describe('ClimbListItemContent grade', () => {
 
   it('falls back to the legacy label + colour resolveGrade returns', () => {
     resolveGrade.mockReturnValue({ label: 'V4', color: '#111111', isBoardsesh: false });
-    const { container } = render(
-      <ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />,
-    );
+    const { container } = renderRow();
     const node = gradeNode(container);
     expect(node?.textContent).toBe('V4');
     expect(node?.getAttribute('data-color')).toBe('#111111');
@@ -289,9 +282,7 @@ describe('ClimbListItemContent grade', () => {
     };
     resolveGrade.mockReturnValue({ label: '', color: '#111111', isBoardsesh: false });
 
-    const { container } = render(
-      <ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />,
-    );
+    const { container } = renderRow();
 
     expect(resolveGrade).toHaveBeenCalledWith(expect.objectContaining({ difficulty: null }), 'kilter');
     expect(container.textContent).not.toContain('4.5★');
@@ -1302,6 +1293,14 @@ describe('ClimbListItemContent project chip (#5971)', () => {
     const { container } = renderProjectRow({ difficulty: '', boardseshDifficulty: null });
     expect(chip(container)).toBeNull();
     expect(gradeNode(container)?.textContent).not.toBe('');
+  });
+
+  it('keeps sends visible without a Project chip on an ungraded MoonBoard angle (#9447)', () => {
+    resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
+    const climb = { difficulty: '', boardseshDifficulty: null, statsAngle: 25, ascensionist_count: 2 };
+    const { container } = renderProjectRow(climb, 'moonboard', 25);
+    expect(detailLine(container)?.textContent).toContain('sends');
+    expect(chip(container)).toBeNull();
   });
 
   it('leaves an offline Kilter row with no stats yet blank, not a project', () => {

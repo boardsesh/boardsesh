@@ -14,6 +14,15 @@ describe('isProjectClimb (#5971)', () => {
     expect(isProjectClimb({ ...graded, boardName: 'kilter' })).toBe(false);
   });
 
+  it('distinguishes a missing MoonBoard grade from a problem with no sends (#9447)', () => {
+    const ungraded = { boardName: 'moonboard', gradeLabel: '' };
+    expect(isProjectClimb({ ...ungraded, ascensionistCount: 2 })).toBe(false);
+    expect(isProjectClimb({ ...ungraded, gradeLabel: null, ascensionistCount: 1 })).toBe(false);
+    expect(isProjectClimb({ ...ungraded, ascensionistCount: 0 })).toBe(true);
+    expect(isProjectClimb(ungraded)).toBe(true);
+    expect(isProjectClimb({ ...ungraded, statsKnown: false })).toBe(false);
+  });
+
   it('is a published climb with no grade to show', () => {
     expect(isProjectClimb({ gradeLabel: '' })).toBe(true);
     expect(isProjectClimb({ gradeLabel: null })).toBe(true);
