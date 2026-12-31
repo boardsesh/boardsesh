@@ -1,17 +1,7 @@
-// Fetching one wall and putting it in the registry.
-//
-// Split from `spray-wall-registry.ts` because that module is read on the DRAW
-// path — `board-details.ts`, `create-board-holds.ts`, both render-board
-// resolvers — and a GraphQL client there would drag `expo-secure-store` and the
-// whole auth chain into every one of their module graphs. The registry takes
-// this as an injected function instead (`setSprayWallLoader`), so the render
-// path can ASK for a wall without being able to reach the network itself.
-//
-// Two round trips, deliberately. `sprayWallRenderData` is keyed on the wall's
-// uuid; a board config carries only a layout id. `sprayWallByLayout` turns one
-// into the other, and it is a separate query so it can be cached hard: a wall's
-// uuid never changes, while its render payload carries presigned photo URLs that
-// expire in fifteen minutes and holds that change with every published version.
+// The registry is read on the render path. Inject this loader so the render
+// modules can request walls without pulling in the GraphQL client and auth.
+// Cache the layout lookup separately from render data. The wall's UUID is
+// stable, but photo URLs expire and holds change with each published version.
 
 import { getConnectivitySnapshot, subscribeConnectivity } from '../connectivity/connectivity-store';
 import { isNetworkError } from '@boardsesh/offline-sync/error-classification';
@@ -26,6 +16,10 @@ import {
   type SprayWallArchiveFields,
 } from '@boardsesh/graphql/operations/spray-walls';
 import type { SprayWall, SprayWallArt, SprayWallRenderData } from '@boardsesh/graphql/generated/graphql';
+import type { UserBoard } from '@boardsesh/shared-schema';
+import { trackSprayWallRequests } from './spray-wall-requests';
+import { activeSprayWallUuid } from './active-spray-wall';
+import { ACTIVE_BOARD_QUERY_KEY } from '../graphql/query-keys';
 import { getHttpClient } from '../graphql/client';
 import {
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
@@ -45,7 +39,6 @@ import {
   sprayWallViewerGeneration,
   unregisterSprayWall,
   sprayWallRemovalGeneration,
-  subscribeToSprayWalls,
   type SprayWallArchiveState,
   type SprayWallRenderSettingsValue,
   sprayWallLoaderGeneration,
@@ -66,8 +59,10 @@ type SprayWallByLayoutResponse = { sprayWallByLayout: SprayWall | null };
 type SprayWallRenderDataResponse = { sprayWallRenderData: SprayWallRenderData | null };
 type SprayWallArtResponse = { sprayWallArt: SprayWallArt | null };
 
-export const sprayWallByLayoutQueryKey = (layoutId: number | null) =>
-  ['sprayWallByLayout', layoutId, sprayPrivacyGeneration(layoutId ?? undefined)] as const;
+export function sprayWallByLayoutQueryKey(layoutId: number | null, wallUuid?: string) {
+  const key = ['sprayWallByLayout', layoutId, sprayPrivacyGeneration(layoutId ?? undefined)] as const;
+  return wallUuid ? ([...key, wallUuid.toLowerCase()] as const) : key;
+}
 export const sprayWallRenderDataQueryKey = (wallUuid: string | null) =>
   ['sprayWallRenderData', wallUuid, sprayPrivacyGeneration()] as const;
 
@@ -715,10 +710,13 @@ export function clearSprayWallArchiveAnswers(): void {
 
 /** The wall's uuid for a layout id, through React Query so two callers share one request. */
 export function fetchSprayWallUuid(queryClient: QueryClient, layoutId: number): Promise<string | null> {
+  const sprayWallUuid = activeSprayWallUuid(queryClient.getQueryData<UserBoard>(ACTIVE_BOARD_QUERY_KEY), layoutId);
+  const variables = sprayWallUuid ? { layoutId, sprayWallUuid } : { layoutId };
   return queryClient
     .fetchQuery({
-      queryKey: sprayWallByLayoutQueryKey(layoutId),
-      queryFn: () => getHttpClient().request<SprayWallByLayoutResponse>(GET_SPRAY_WALL_BY_LAYOUT, { layoutId }),
+      // A layout-only lookup can cache a miss before the active board hydrates.
+      queryKey: sprayWallByLayoutQueryKey(layoutId, sprayWallUuid),
+      queryFn: () => getHttpClient().request<SprayWallByLayoutResponse>(GET_SPRAY_WALL_BY_LAYOUT, variables),
       staleTime: WALL_IDENTITY_STALE_TIME_MS,
     })
     .then((response) => response.sprayWallByLayout?.uuid ?? null);
@@ -1154,26 +1152,12 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
   });
   unsubscribeQueryWithdrawal = unsubscribeWithdrawal;
   let active = true;
-  const requestedLayouts = new Map<number, { viewerGeneration: number; removalGeneration: number }>();
-  const pruneRemovedRequests = () => {
-    for (const [layoutId, requestedUnder] of requestedLayouts) {
-      if (
-        requestedUnder.viewerGeneration !== sprayWallViewerGeneration() ||
-        requestedUnder.removalGeneration !== sprayWallRemovalGeneration(layoutId)
-      ) {
-        requestedLayouts.delete(layoutId);
-      }
-    }
-  };
-  const unsubscribeRegistry = subscribeToSprayWalls(pruneRemovedRequests);
+  const requests = trackSprayWallRequests(queryClient);
   const loader = (layoutId: number, options?: { force?: boolean }) => {
     if (!active) {
       return Promise.resolve();
     }
-    requestedLayouts.set(layoutId, {
-      viewerGeneration: sprayWallViewerGeneration(),
-      removalGeneration: sprayWallRemovalGeneration(layoutId),
-    });
+    requests.record(layoutId);
     return loadSprayWall(queryClient, layoutId, options);
   };
   setSprayWallLoader(loader);
@@ -1185,8 +1169,7 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
     if (!reconnected) {
       return;
     }
-    pruneRemovedRequests();
-    for (const layoutId of requestedLayouts.keys()) {
+    for (const layoutId of requests.reconnectLayouts()) {
       void queryClient.invalidateQueries({ queryKey: sprayWallByLayoutQueryKey(layoutId) });
       refreshSprayWall(layoutId);
     }
@@ -1194,8 +1177,7 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
   return () => {
     active = false;
     unsubscribe();
-    unsubscribeRegistry();
-    requestedLayouts.clear();
+    requests.dispose();
     unsubscribeWithdrawal();
     if (unsubscribeQueryWithdrawal === unsubscribeWithdrawal) {
       unsubscribeQueryWithdrawal = undefined;

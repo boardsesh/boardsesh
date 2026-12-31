@@ -25,7 +25,9 @@ import { getCurrentUserStorageOwner, type UserStorageOwner } from '../user-stora
 import { authorizeActiveBoardProjection, currentActiveBoardProjection } from '../active-board-privacy';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 
-export const ACTIVE_BOARD_QUERY_KEY = ['activeBoard'] as const;
+import { ACTIVE_BOARD_QUERY_KEY } from './query-keys';
+
+export { ACTIVE_BOARD_QUERY_KEY };
 
 // Active-board writes can overlap even on one JS thread because persistence is
 // async. Record each write *intent* synchronously, before its first await, and

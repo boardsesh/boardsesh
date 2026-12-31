@@ -855,11 +855,11 @@ const deferredRequests = new Set<number>();
  *
  * `loadStates` cannot carry this on its own: a REVALIDATION leaves the state at
  * `ready` (the board is on screen and must not flash a placeholder), so without a
- * separate set the second row to ask would start a second load. React Query would
+ * separate map the second row to ask would start a second load. React Query would
  * still collapse the network call, but the bookkeeping either side of it would
  * run twice.
  */
-const inFlightLoads = new Set<number>();
+const inFlightLoads = new Map<number, { retryForViewer?: number }>();
 
 /** Injected so this module fetches nothing itself — see `setSprayWallLoader`. */
 type SprayWallLoader = (layoutId: number, options?: { force?: boolean }) => Promise<void>;
@@ -901,7 +901,8 @@ function markUnavailable(layoutId: number): void {
 export function settleSprayWallDiscoveryMiss(layoutId: number): void {
   if (walls.has(layoutId)) {
     unregisterSprayWall(layoutId);
-  } else {
+  } else if (!inFlightLoads.has(layoutId)) {
+    // Registry loads publish the miss in finally, once a subscriber can retry.
     markUnavailable(layoutId);
   }
 }
@@ -956,7 +957,7 @@ export function settleSprayWallRenderMiss(layoutId: number, wallUuid: string): v
  */
 export function setSprayWallLoader(loader: SprayWallLoader | null): void {
   loaderGeneration += 1;
-  for (const layoutId of inFlightLoads) {
+  for (const layoutId of inFlightLoads.keys()) {
     deferredRequests.add(layoutId);
   }
   inFlightLoads.clear();
@@ -994,26 +995,38 @@ export function getSprayWallLoadState(layoutId: number): SprayWallLoadState {
  * Re-fetch a wall whose cached payload is known to be useless, bypassing both the
  * retry cooldown and React Query's stale window.
  *
- * The one caller is the photo cache meeting an expired presigned signature. That
- * URL will 403 on every attempt for as long as the payload holding it is
- * considered fresh, so without this the board shows a placeholder until something
- * else happens to invalidate the query — which, on a wall nobody navigates away
- * from, is never.
+ * Used when a photo signature expires or a layout-only lookup missed before
+ * the active board supplied the wall's UUID.
  */
-export function refreshSprayWall(layoutId: number): void {
-  if (!sprayWallLoader || inFlightLoads.has(layoutId)) {
+export function refreshSprayWall(layoutId: number, options?: { retryOnMiss?: boolean }): void {
+  const pending = inFlightLoads.get(layoutId);
+  if (pending) {
+    // A shared link can authorize a preview while an older lookup still
+    // holds this slot. Retry once if it misses and the same viewer remains.
+    if (options?.retryOnMiss) {
+      pending.retryForViewer = sprayWallViewerGeneration();
+    }
     return;
   }
+  startSprayWallLoad(layoutId, true);
+}
 
+function startSprayWallLoad(layoutId: number, force: boolean): void {
+  if (!sprayWallLoader) {
+    return;
+  }
+  // Keep a registered wall visible throughout revalidation.
   if (!walls.has(layoutId)) {
     loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
   }
-  inFlightLoads.add(layoutId);
+  const pending: { retryForViewer?: number } = {};
+  inFlightLoads.set(layoutId, pending);
   const generation = sprayPrivacyGeneration(layoutId);
   const loaderEpoch = loaderGeneration;
-  void sprayWallLoader(layoutId, { force: true })
+  const load = force ? sprayWallLoader(layoutId, { force: true }) : sprayWallLoader(layoutId);
+  void load
     .catch(() => {
-      // Same as `ensureSprayWallLoaded`: every failure looks alike from here.
+      // The loader registers on success; every failure looks the same here.
     })
     .finally(() => {
       if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) {
@@ -1021,6 +1034,10 @@ export function refreshSprayWall(layoutId: number): void {
       }
       inFlightLoads.delete(layoutId);
       if (walls.has(layoutId)) {
+        return;
+      }
+      if (pending.retryForViewer === sprayWallViewerGeneration()) {
+        refreshSprayWall(layoutId);
         return;
       }
       markUnavailable(layoutId);
@@ -1069,32 +1086,7 @@ export function ensureSprayWallLoaded(layoutId: number): void {
     return;
   }
 
-  // A revalidation of a wall we already hold must not advertise itself as
-  // `loading`: the board is on screen and drawable, and a surface reading the
-  // state would flash its placeholder for a refresh nobody asked to see.
-  if (!registered) {
-    loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
-  }
-  inFlightLoads.add(layoutId);
-  const generation = sprayPrivacyGeneration(layoutId);
-  const loaderEpoch = loaderGeneration;
-  void sprayWallLoader(layoutId)
-    .catch(() => {
-      // The loader registers on success; every failure looks the same here.
-    })
-    .finally(() => {
-      if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) {
-        return;
-      }
-      inFlightLoads.delete(layoutId);
-      // `registerSprayWall` may already have moved this to `ready`; only a wall
-      // that did NOT arrive is marked unavailable. A revalidation that failed
-      // keeps the copy it has rather than blanking a board that still draws.
-      if (walls.has(layoutId)) {
-        return;
-      }
-      markUnavailable(layoutId);
-    });
+  startSprayWallLoad(layoutId, false);
 }
 
 /**

@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { boardLooselyMatches } from '../boards/board-matches';
 import { useActiveBoard } from '../graphql/use-active-board';
@@ -36,6 +37,8 @@ export type UsePlaylistRenderBoardResult = {
    *  be resolved. Individual rows may choose a different board to render a
    *  specific climb. */
   renderBoard: PlaylistRenderBoard | null;
+  /** Keep link access separate from the render config shared with filters and routes. */
+  activeBoard: UserBoard | null;
   /** Set when the board-switch banner should be shown. */
   banner: PlaylistBoardBanner | null;
 };
@@ -128,5 +131,5 @@ export function usePlaylistRenderBoard(
     };
   }, [mismatch, boardType, t, router]);
 
-  return { renderBoard, banner };
+  return { renderBoard, banner, activeBoard };
 }

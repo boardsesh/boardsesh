@@ -3,6 +3,8 @@ import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react
 import { offlineAwareRequest } from '../../lib/graphql/offline-request';
 import { SEARCH_CLIMBS, type SearchClimbsQueryResponse } from '../../lib/graphql/operations';
 import { SEARCH_CLIMBS_QUERY_KEY } from '../../lib/graphql/query-keys';
+import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { withActiveSprayWall } from '../../lib/spray/active-spray-wall';
 import { boardSearch } from '../../lib/which-climb/board-search';
 import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
 import type { BoardResults } from '../../lib/which-climb/which-climb-list';
@@ -23,6 +25,7 @@ export const isStuck = ({
  */
 export function useBoardSearches(boards: readonly SearchedBoard[], name: string) {
   const client = useQueryClient();
+  const { data: activeBoard } = useActiveBoard();
   const wanted = useMemo(() => JSON.stringify([name, ...boards.flatMap(({ holds }) => holds ?? [])]), [name, boards]);
   const [asked, setAsked] = useState({ wanted, pages: FIRST_PAGE_ONLY });
   const pages = asked.wanted === wanted ? asked.pages : FIRST_PAGE_ONLY;
@@ -34,10 +37,10 @@ export function useBoardSearches(boards: readonly SearchedBoard[], name: string)
           : Array.from({ length: pages.get(board.key) ?? 1 }, (_, page) => ({
               board,
               page,
-              input: boardSearch(board, name, page),
+              input: withActiveSprayWall(boardSearch(board, name, page), activeBoard),
             })),
       ),
-    [boards, name, pages],
+    [boards, name, pages, activeBoard],
   );
   const combine = useCallback(
     (answers: UseQueryResult<SearchClimbsQueryResponse>[]) => ({

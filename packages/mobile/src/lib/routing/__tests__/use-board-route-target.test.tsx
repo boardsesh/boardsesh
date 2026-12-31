@@ -445,14 +445,13 @@ describe('useBoardRouteTarget', () => {
     });
     fetchSprayWallBoardFromLink.mockResolvedValue(wallBoard);
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
-    render(
-      createElement(Harness, {
-        target: { kind: 'slug-climb', slug: 'public-wall', angle: 40, climbUuid: CLIMB_UUID },
-        wallUuid: WALL_UUID,
-      }),
-    );
+    const target = { kind: 'slug-climb', slug: wallBoard.slug, angle: 40, climbUuid: CLIMB_UUID } as const;
+    render(createElement(Harness, { target, wallUuid: WALL_UUID }));
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
+    expect(climbQueryVariables.current).toContainEqual(
+      expect.objectContaining({ climbUuid: CLIMB_UUID, layoutId: 4242, sprayWallUuid: WALL_UUID }),
+    );
     expect(setActiveBoard).not.toHaveBeenCalled();
     expect(openClimbInPlayDrawer).toHaveBeenCalledWith(
       {

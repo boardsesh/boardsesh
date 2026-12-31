@@ -6,10 +6,10 @@ import { offlineAwareRequest } from '../offline-request';
 import { SEARCH_CLIMBS, type SearchClimbsQueryResponse } from '../operations';
 import { INFINITE_SEARCH_CLIMBS_QUERY_KEY } from '../query-keys';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
-import { useGradeSourceSearchInput } from './search-grade-source';
+import { useSearchClimbsInput } from './search-climbs-input';
 import { resolveSearchCrossAngleStats } from './search-cross-angle-stats';
 
-type SearchClimbsBoardScope = Pick<ClimbSearchInput, 'boardName' | 'layoutId' | 'sizeId' | 'setIds'>;
+type SearchClimbsBoardScope = Pick<ClimbSearchInput, 'boardName' | 'layoutId' | 'sizeId' | 'setIds' | 'sprayWallUuid'>;
 
 type SearchClimbsCacheEntry = {
   state: { data: InfiniteData<SearchClimbsQueryResponse, number> | undefined };
@@ -88,7 +88,8 @@ export function keepSameBoardSearchResults<TData>(
     previousInput.boardName === boardScope.boardName &&
     previousInput.layoutId === boardScope.layoutId &&
     previousInput.sizeId === boardScope.sizeId &&
-    previousInput.setIds === boardScope.setIds;
+    previousInput.setIds === boardScope.setIds &&
+    previousInput.sprayWallUuid === boardScope.sprayWallUuid;
   return isSameBoard ? previousData : undefined;
 }
 
@@ -97,7 +98,8 @@ export function useInfiniteSearchClimbs(
   enabled = true,
   options?: InfiniteSearchClimbsOptions,
 ) {
-  const { boardName, layoutId, sizeId, setIds } = input;
+  const searchInput = useSearchClimbsInput(input);
+  const { boardName, layoutId, sizeId, setIds, sprayWallUuid } = searchInput;
   const { userId } = useStoredUserId(!!input.onlyFollowedAuthors);
   const keepPreviousResults = options?.keepPreviousResults === true && !input.onlyFollowedAuthors;
   // Memoized per board on purpose. While a placeholder is showing, React Query
@@ -108,12 +110,12 @@ export function useInfiniteSearchClimbs(
     if (!keepPreviousResults) {
       return undefined;
     }
-    const boardScope: SearchClimbsBoardScope = { boardName, layoutId, sizeId, setIds };
+    const boardScope: SearchClimbsBoardScope = { boardName, layoutId, sizeId, setIds, sprayWallUuid };
     return (
       previousData: InfiniteData<SearchClimbsQueryResponse, number> | undefined,
       previousQuery: { queryKey: QueryKey } | undefined,
     ) => keepSameBoardSearchResults(boardScope, previousData, previousQuery?.queryKey);
-  }, [keepPreviousResults, boardName, layoutId, sizeId, setIds]);
+  }, [keepPreviousResults, boardName, layoutId, sizeId, setIds, sprayWallUuid]);
 
   // Resolved here rather than at the call sites: this is the one choke point both
   // the climbs tab and the board preview go through, it rides `offlineAwareRequest`
@@ -128,16 +130,13 @@ export function useInfiniteSearchClimbs(
   // same board and the right behaviour.
   const crossAngleStatsFlagOn = useFeatureFlag('cross-angle-stats') === true;
   const crossAngleStats = resolveSearchCrossAngleStats(input, crossAngleStatsFlagOn);
-  // The grade source rides the input the same way, so flipping "Show Boardsesh
-  // grades" rotates the query key and refetches (issue #5643). Like the flag
-  // above it stays out of the placeholder's board scope.
-  const searchInput: ClimbSearchInput = useGradeSourceSearchInput({ ...input, crossAngleStats });
+  const pageInput = { ...searchInput, crossAngleStats };
   return useInfiniteQuery({
-    queryKey: [...getSearchClimbsQueryKey(searchInput), ...(input.onlyFollowedAuthors ? [userId] : [])],
+    queryKey: [...getSearchClimbsQueryKey(pageInput), ...(input.onlyFollowedAuthors ? [userId] : [])],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, {
-        input: { ...searchInput, page: pageParam },
+        input: { ...pageInput, page: pageParam },
       }),
     // getNextPageParam receives RAW pre-select pages in React Query v5.
     getNextPageParam: (lastPage, allPages) => (lastPage.searchClimbs.hasMore ? allPages.length : undefined),
