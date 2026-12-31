@@ -120,7 +120,19 @@ export const FittingBoardsSchema = ClimbTargetSchema.extend({
   tickUuid: TickUuid,
 });
 
-export const ClimbVideoBoardSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid });
+const WallSizeId = z
+  .number()
+  .int()
+  .nullish()
+  .transform((sizeId) => sizeId ?? null);
+/** Saying both is a mistake in the app, and there is no telling which one is meant. */
+const saysOnePlace = ({ boardUuid, wallSizeId }: { boardUuid?: string | null; wallSizeId: number | null }) =>
+  !boardUuid || wallSizeId === null;
+const SAY_ONE_PLACE = 'Give a board or a wall size, not both';
+
+export const ClimbVideoBoardSchema = z
+  .object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid, wallSizeId: WallSizeId })
+  .refine(saysOnePlace, SAY_ONE_PLACE);
 
 export const ClimbVideoLogSchema = z.object({ id: ClimbVideoIdSchema, tickUuid: TickUuid });
 
@@ -133,9 +145,11 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
   muted: z.boolean(),
   coverAtMs: Milliseconds.nullish().transform((cover) => cover ?? null),
   boardUuid: BoardUuid,
+  wallSizeId: WallSizeId,
   tickUuid: TickUuid,
 })
   .refine(isKnownAngle, 'This board has no such angle')
+  .refine(saysOnePlace, SAY_ONE_PLACE)
   .refine(
     ({ trimStartMs, trimEndMs }) =>
       trimEndMs === null || (trimEndMs > trimStartMs && trimEndMs - trimStartMs <= MAX_TRIM_MS),
@@ -214,7 +228,7 @@ export const ClimbVideoWatchesSchema = z
   .transform((watches) => watches.flatMap((watch) => ClimbVideoWatchSchema.safeParse(watch).data ?? []));
 
 type PostClimbVideoInput = z.infer<typeof PostClimbVideoInputSchema>;
-/** What makes it the same video when the phone asks again. The board and the log are none of that. */
-export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
+/** What makes it the same video when the phone asks again. The board, the wall size and the log are none of that. */
+export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'wallSizeId' | 'tickUuid'>;
 /** What the climber can change later. */
-export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
+export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'wallSizeId' | 'tickUuid'>;

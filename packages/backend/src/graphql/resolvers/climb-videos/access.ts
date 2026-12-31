@@ -20,6 +20,8 @@ const refusals = {
   CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
   /** Not theirs, not of the climb of the video, or not here yet. */
   CLIMB_VIDEO_LOG: 'Pick one of your own logs of this climb',
+  /** Not a size of the climb's layout, or one that the climb is too big for. */
+  CLIMB_VIDEO_SIZE: 'This climb does not fit that size',
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */

@@ -55,7 +55,7 @@ describe('the board of the log that a video is for', () => {
 
   it.each([undefined, null, ''])('is not looked for without a log (%j)', async (none) => {
     await log({ boardId: old.id });
-    await expect(choices(none)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(none)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     await logLately();
     const found = await choices(none);
     expect([found.loggedOnUuid, names(found)]).toEqual([lately.uuid, ['Lately']]);
@@ -71,7 +71,7 @@ describe('the board of the log that a video is for', () => {
       .update(userBoards)
       .set(await change())
       .where(eq(userBoards.id, old.id));
-    await expect(choices(tickUuid)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(tickUuid)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     await logLately();
     const found = await choices(tickUuid);
     expect([found.loggedOnUuid, names(found)]).toEqual([lately.uuid, ['Lately']]);
@@ -81,7 +81,7 @@ describe('the board of the log that a video is for', () => {
     const onWall = await world.addClimb(world.onWall);
     const [wall] = await db.select().from(userBoards).where(eq(userBoards.uuid, world.wall));
     const tickUuid = await log({ boardType: onWall.boardName, climbUuid: onWall.climbUuid, boardId: wall.id });
-    await expect(choices(tickUuid, onWall)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(tickUuid, onWall)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     await world.letOnWall([world.people.owner]);
     await expect(choices(tickUuid, onWall)).resolves.toMatchObject({ loggedOnUuid: world.wall });
   });
@@ -104,7 +104,7 @@ describe('the board of the log that a video is for', () => {
     const tickUuid = await log({ boardId: old.id });
     await expect(choices(tickUuid)).resolves.toMatchObject({ loggedOnUuid: old.uuid });
     await (side === 'blocks' ? blockUser(owner, setter) : blockUser(setter, owner));
-    await expect(choices(tickUuid)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(tickUuid)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
   });
 
   it('is there for who has more boards than fit in the list, which keeps its order', async () => {
@@ -126,7 +126,7 @@ describe('the board of the log that a video is for', () => {
 
   it('is the one of the past week for a log without a board', async () => {
     const tickUuid = await log();
-    await expect(choices(tickUuid)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(tickUuid)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     await logLately();
     await expect(choices(tickUuid)).resolves.toMatchObject({ loggedOnUuid: lately.uuid });
   });

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../auth/users';
 import { userBoards } from './boards';
 
@@ -44,6 +44,11 @@ export const hostedBetaVideos = pgTable(
     // Where it was filmed, if they said so. Who sees the name is decided on every read
     // (climbVideoBoardVisibleCondition). A merge of two boards moves it to the one that stays.
     boardId: bigint('board_id', { mode: 'number' }).references(() => userBoards.id, { onDelete: 'set null' }),
+
+    // The size of the wall (`user_boards.size_id`), from a climber who named no board. The climb
+    // has the rest of the setup. Never next to a board: who may not know which board it was
+    // would learn its size. Everybody who may watch the video sees this.
+    sizeId: integer('size_id'),
 
     // The log it is on (`boardsesh_ticks.uuid`). No foreign key, because the phone can name
     // a log that it hasn't sent yet, and a log can go first. It only counts when that log is
@@ -93,6 +98,7 @@ export const hostedBetaVideos = pgTable(
     workerConfirmed: boolean('worker_confirmed').default(true).notNull(),
   },
   (table) => [
+    check('hosted_beta_videos_board_or_size_check', sql`${table.boardId} IS NULL OR ${table.sizeId} IS NULL`),
     index('hosted_beta_videos_owner_idx').on(table.userId, table.boardName, table.climbUuid),
     index('hosted_beta_videos_climb_idx').on(table.boardName, table.climbUuid),
     index('hosted_beta_videos_cleanup_idx').on(table.cleanupAfter),

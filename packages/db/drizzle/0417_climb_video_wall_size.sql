@@ -1,0 +1,2 @@
+ALTER TABLE "hosted_beta_videos" ADD COLUMN "size_id" integer;--> statement-breakpoint
+ALTER TABLE "hosted_beta_videos" ADD CONSTRAINT "hosted_beta_videos_board_or_size_check" CHECK ("hosted_beta_videos"."board_id" IS NULL OR "hosted_beta_videos"."size_id" IS NULL);

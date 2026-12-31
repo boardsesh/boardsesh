@@ -18,6 +18,9 @@ let climber: ConnectionContext;
 let named: Record<string, unknown>;
 let own: Record<string, unknown>;
 
+/** The same board to pick from: only there does it say its size. */
+const onList = <Named>(board: Named) => ({ ...board, wallSize: { id: 10, label: '12×12 with kickboard' } });
+
 beforeEach(async () => {
   world = await climbVideoBoardWorld();
   board = await world.addBoard();
@@ -148,7 +151,7 @@ describe('the board on a video', () => {
         { ...world.on, alsoBoardUuids: [board.uuid] },
         climber,
       );
-      expect(boards).toEqual([{ ...own, seenBy: 'WITH_ACCESS' }]);
+      expect(boards).toEqual([onList({ ...own, seenBy: 'WITH_ACCESS' })]);
     },
   );
 
@@ -264,22 +267,22 @@ describe('the boards to pick from', () => {
     await world.addBoard({ name: 'Gone', ownerId: owner, deletedAt: new Date() });
     await db.insert(schema.boardFollows).values({ userId: owner, boardUuid: board.uuid });
     await db.insert(schema.userBoardActivity).values({ userId: owner, boardUuid: home.uuid, lastUsedAt: new Date() });
-    const theirs = { uuid: home.uuid, name: 'Home', gymUuid: null, gymName: null, seenBy: 'NOBODY' };
-    await expect(pick()).resolves.toEqual([theirs, own]);
+    const theirs = onList({ uuid: home.uuid, name: 'Home', gymUuid: null, gymName: null, seenBy: 'NOBODY' });
+    await expect(pick()).resolves.toEqual([theirs, onList(own)]);
   });
 
   it('take in the ones asked for that they may use', async () => {
     const closed = await world.addBoard({ name: 'Closed', isPublic: false });
     const tension = await world.addBoard({ name: 'Tension', boardType: 'tension' });
     await expect(pick()).resolves.toEqual([]);
-    await expect(pick(climber, [board.uuid, closed.uuid, tension.uuid, randomUUID()])).resolves.toEqual([own]);
+    await expect(pick(climber, [board.uuid, closed.uuid, tension.uuid, randomUUID()])).resolves.toEqual([onList(own)]);
   });
 
   it('say the same as the video will', async () => {
     await db.insert(userProfiles).values({ userId: world.people.owner, anonymousOnForeignBoards: true });
     const onVideo = await world.boardSeenBy(id, climber);
     expect(onVideo?.seenBy).toBe('NOBODY');
-    await expect(pick(climber, [board.uuid])).resolves.toEqual([onVideo]);
+    await expect(pick(climber, [board.uuid])).resolves.toEqual([onList(onVideo)]);
   });
 
   it('start with the one they logged it on', async () => {
@@ -287,15 +290,15 @@ describe('the boards to pick from', () => {
     const ago = (ms: number) => ({ climbedAt: new Date(Date.now() - ms).toISOString() });
     const closed = await world.addBoard({ isPublic: false });
     await log({ boardId: board.id, ...ago(8 * 24 * hour) });
-    await expect(choices(climber)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(climber)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     await log({ boardId: board.id, ...ago(3 * hour) });
     await log({ boardId: closed.id, userId: world.people.stranger });
-    await expect(choices(climber)).resolves.toEqual({ boards: [own], loggedOnUuid: board.uuid });
+    await expect(choices(climber)).resolves.toMatchObject({ boards: [onList(own)], loggedOnUuid: board.uuid });
     await log({ boardId: closed.id, ...ago(2 * hour) });
-    await expect(choices(climber)).resolves.toEqual({ boards: [], loggedOnUuid: null });
+    await expect(choices(climber)).resolves.toMatchObject({ boards: [], loggedOnUuid: null });
     // Without a board, that is what the newest log says.
     await log({ boardId: null, ...ago(hour) });
-    await expect(choices(climber, [board.uuid])).resolves.toEqual({ boards: [own], loggedOnUuid: null });
+    await expect(choices(climber, [board.uuid])).resolves.toMatchObject({ boards: [onList(own)], loggedOnUuid: null });
   });
 
   it('are none when signed out, or for a climb they can’t open', async () => {
@@ -305,6 +308,6 @@ describe('the boards to pick from', () => {
     expect(names(await pick(viewer(world.people.member), [world.wall], onWall))).toEqual(['Garage wall']);
     const draft = await world.addClimb({ isDraft: true });
     await expect(pick(climber, [board.uuid], draft)).resolves.toEqual([]);
-    await expect(pick(viewer(world.people.setter), [board.uuid], draft)).resolves.toEqual([own]);
+    await expect(pick(viewer(world.people.setter), [board.uuid], draft)).resolves.toEqual([onList(own)]);
   });
 });
