@@ -112,7 +112,7 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
     pick: null,
     working: t('attempts.import'),
     check: question ? `${t('check.position', check.position)}, ${question}` : null,
-    done: done.isReading ? null : savedWords,
+    done: done.isReading || done.saved === null ? null : savedWords,
   };
   useSpokenPlace(check.detour ? null : spoken[step], focused);
 
@@ -152,8 +152,10 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
         <DoneView
           archive={archive}
           saved={done.saved}
+          isAllPrivate={done.isAllPrivate}
           tiles={done.tiles}
           toPost={done.toPost}
+          isOnePerClimb={done.isOnePerClimb}
           toLog={done.toLog}
           toShare={done.toShare}
           leftToCheck={check.leftToCheck}

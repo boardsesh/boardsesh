@@ -1403,6 +1403,7 @@
       "lowPower": "Der Stromsparmodus ist an. Wir schauen uns das Ende deiner Videos an, sobald er aus ist.",
       "post_one": "{{count}} Begehung posten",
       "post_other": "{{count}} Begehungen posten",
+      "postNote": "Ein Video pro Boulder",
       "log_one": "{{count}} Begehung eintragen",
       "log_other": "{{count}} Begehungen eintragen",
       "more_one": "Noch {{count}} Video ansehen",

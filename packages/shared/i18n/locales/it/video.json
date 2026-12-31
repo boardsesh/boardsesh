@@ -1403,6 +1403,7 @@
       "lowPower": "Il Risparmio energetico è attivo. Guarderemo come finiscono i tuoi video quando lo disattivi.",
       "post_one": "Pubblica {{count}} ripetizione",
       "post_other": "Pubblica {{count}} ripetizioni",
+      "postNote": "Un video per blocco",
       "log_one": "Registra {{count}} ripetizione",
       "log_other": "Registra {{count}} ripetizioni",
       "more_one": "Controlla ancora {{count}} video",

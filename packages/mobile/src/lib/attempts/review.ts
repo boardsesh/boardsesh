@@ -6,6 +6,7 @@ import type { FiledBy } from './filed-by';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
 import { bringAlong, isUndated, sessionItCameFrom } from './review-session';
+import { notePart } from './import-pipeline/run-parts';
 import { filedSources, matchesTrimSource, reviewSources } from './review-sources';
 import {
   linkedBytes,
@@ -136,6 +137,7 @@ export async function stageTurn(archive: Archive, clip: ReviewClip, turn: Review
     }
     await stageReview(db, clip);
     await db.runAsync('INSERT OR IGNORE INTO review_turns(id) VALUES (?),(?)', [turn.originalId, clip.id]);
+    await notePart(db, turn.originalId, clip.id);
     bringAlong(turn.originalId, clip.id);
     return true;
   });

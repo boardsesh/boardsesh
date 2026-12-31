@@ -35,6 +35,7 @@ import { useWaitingClips } from '../attempts/use-waiting-clips';
 import { useCheckContext } from './use-check-context';
 import { useLeftoverTurns } from './use-leftover-turns';
 import { useRefusalWords } from './use-refusal-words';
+import { useRunParts } from './use-run-parts';
 
 type Options = {
   archive: Archive;
@@ -105,22 +106,24 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
   const [answered, setAnswered] = useState(0);
   /** Answered or saved in this visit. */
   const [settled, setSettled] = useState<readonly string[]>([]);
-  /** Cut out of a video of this visit. No run knows them, and they are asked about here too. */
-  const [parts, setParts] = useState<readonly string[]>([]);
+  /** Cut out of a video of this visit. The journal has these too, and the ones of an earlier visit. */
+  const [newParts, setParts] = useState<readonly string[]>([]);
+  // The run files none of them, so they are asked about here.
+  const parts = useRunParts(archive, isAboutRun ? runId : null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<LastAnswer | null>(null);
   const counts = useRef({ ...NO_COUNTS });
   const movedOn = useRef(-Infinity);
 
-  const isLoaded = waiting !== null && !isReading;
+  const isLoaded = waiting !== null && parts !== null && !isReading;
   const isRunKnown = runId !== null;
   const scope = useMemo(() => {
     if (isAboutRun && isRunKnown) {
-      return new Set([...ofRun, ...parts]);
+      return new Set([...ofRun, ...(parts ?? []), ...newParts]);
     }
     return hidden ? new Set(latest.current.map(({ id }) => id).filter((id) => !hidden.has(id))) : null;
     // `waiting` changes with `latest`.
-  }, [isAboutRun, isRunKnown, ofRun, parts, hidden, latest, waiting]);
+  }, [isAboutRun, isRunKnown, ofRun, parts, newParts, hidden, latest, waiting]);
   const queue = useMemo(() => buildQueue(waiting ?? [], context, pass), [waiting, context, pass]);
   const cards = useMemo(() => cardsFor(queue, waiting ?? [], scope), [queue, waiting, scope]);
   const card = isLoaded ? cards[0] : undefined;

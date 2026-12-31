@@ -9,6 +9,7 @@ import {
   tall,
   tick,
 } from '../../../lib/attempts/import-pipeline/__tests__/pipeline-phone';
+import { files } from '../../../lib/attempts/__tests__/linked-archive';
 import { pushBridge } from '../../../lib/attempts/import-pipeline/bridge';
 import { stopImport } from '../../../lib/attempts/import-job';
 
@@ -69,12 +70,13 @@ type World = Awaited<ReturnType<typeof aPhone>>;
 async function lastPage(world: World) {
   app.pipeline = world.pipeline;
   const context = { since: 0 };
+  const waiting = await world.archive.reviewClips();
   const { result, unmount } = renderHook(() =>
     useDone({
       archive: world.archive,
       run: world.run(),
       isAboutRun: true,
-      waiting: [],
+      waiting,
       settled: [],
       context,
       isShown: true,
@@ -114,4 +116,50 @@ it('has a tile for each of three videos, before a restart and after it', async (
   expect(await world.pipeline.resume()).toBe('nothing');
   expect(world.run()).toBeNull();
   expect(await lastPage(world)).toEqual(page);
+});
+
+it('keeps the parts of a split video on the page after it was closed, and after a restart', async () => {
+  const world = await aPhone();
+  await world.pipeline.start(linking(['whole', 'other'], { filmedAt: [0, 40] }));
+  await settle();
+  const [whole, other] = await world.archive.reviewClips();
+  const partOf = async (originalId: string, at: number) => {
+    const uri = `cache/${at}`;
+    files.set(uri, 1000);
+    const source = { uri, durationMs: 4000, width: 720, height: 1280, recordedAt: filmed + at };
+    const turn = { originalId, signal: new AbortController().signal, matchesOriginal: async () => true };
+    return (await world.archive.importForReview(source, turn)).id;
+  };
+  const first = await partOf(whole.id, 1000);
+  const second = await partOf(whole.id, 9000);
+  // Out of a part of it.
+  const third = await partOf(second, 12_000);
+  const save = { project: tall, outcome: 'send' as const };
+  await world.archive.finishReview([first, third], new Map([first, third].map((id) => [id, save])));
+  await world.tell('library');
+  // The other video, the one that was split and one of its parts still wait.
+  expect((await world.archive.reviewClips()).map(({ id }) => id).sort()).toEqual([whole.id, second, other.id].sort());
+  const page = {
+    saved: 2,
+    toPost: 1,
+    toLog: 0,
+    tiles: [
+      ['send', false],
+      ['send', false],
+    ],
+  };
+  expect(await lastPage(world)).toEqual(page);
+  world.restart();
+  await world.pipeline.resume();
+  await settle();
+  expect(await lastPage(world)).toEqual(page);
+  // Once nothing is left of it there is no run, and the journal is all there is.
+  await world.archive.finishReview(
+    [whole.id, other.id, second],
+    new Map([whole.id, other.id, second].map((id) => [id, { project: tall, outcome: 'try' as const }])),
+  );
+  await world.tell('library');
+  world.restart();
+  expect(await world.pipeline.resume()).toBe('nothing');
+  expect((await lastPage(world)).tiles).toHaveLength(5);
 });

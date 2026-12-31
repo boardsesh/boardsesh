@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { DoneTile as Tile } from '../../lib/attempts/import-wizard/done-rows';
@@ -7,11 +7,14 @@ import { realClimbName } from '../../lib/climb-name';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AppMenu } from '../AppMenu';
 import { AttemptStill } from '../attempts/AttemptStill';
+import { TILE_SIDE } from '../attempts/use-attempt-picture';
 import { useReviewText } from '../attempts/review-text';
 import { Icon } from '../Icon';
+import { LargeContentViewer } from '../LargeContentViewer';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { formatClock } from '../video-compare/format-clock';
 import { useAttemptGrade } from '../your-videos/AttemptGrade';
 import { useCheckText } from './use-check-text';
 
@@ -24,27 +27,33 @@ export type DoneTileProps = Tile & {
 };
 type ViewProps = DoneTileProps & { grade: { label: string; color: string } | null };
 
-/** Two lines of the name and one of the grade, so the outcomes of a row stand on one line. */
-const WORDS_HEIGHT = 62;
-const FOOT_HEIGHT = 44;
-/** The menu's target goes a little into the gap beside the tile, which leaves the outcome its room. */
-const MENU_OUTSET = 6;
-const MENU_ROOM = (Platform.OS === 'android' ? 48 : 44) - MENU_OUTSET;
-/** The outcome gets a little smaller before it is cut. */
-const SMALLEST_OUTCOME = 0.8;
+/** Each of the two lines under the still, at the default text size. */
+const LINE = 20;
+const TARGET = Platform.OS === 'android' ? 48 : 44;
+/** The menu's target goes into the gap beside the tile, so that its dots stand at the edge of the still. */
+const MENU_OUTSET = 12;
+/** What the dots themselves take of the line. */
+const MENU_ROOM = 20;
 
-type MenuProps = { id: string; label: string; onUndo: () => void; onUndoTrim: (() => void) | null };
+/** What the grid has no room for. A line of the menu, and said aloud with the tile. */
+type Fact = { label: string; systemIcon: string };
 
-function FiledMenu({ id, label, onUndo, onUndoTrim }: MenuProps) {
+type MenuProps = {
+  id: string;
+  label: string;
+  /** About how it was filed, over what can be taken back. */
+  facts: readonly Fact[];
+  onUndo: () => void;
+  onUndoTrim: (() => void) | null;
+};
+
+function FiledMenu({ id, label, facts, onUndo, onUndoTrim }: MenuProps) {
   const { t } = useTranslation('video');
-  const isTrimmed = onUndoTrim !== null;
-  const actions = useMemo(
-    () => [
-      { label: t('bulk.undo'), systemIcon: 'arrow.uturn.backward' },
-      ...(isTrimmed ? [{ label: t('check.undoTrim'), systemIcon: 'scissors' }] : []),
-    ],
-    [t, isTrimmed],
-  );
+  const rows = [
+    ...facts.map((fact) => ({ ...fact, disabled: true, run: null })),
+    { label: t('bulk.undo'), systemIcon: 'arrow.uturn.backward', dividerBefore: facts.length > 0, run: onUndo },
+    ...(onUndoTrim ? [{ label: t('check.undoTrim'), systemIcon: 'scissors', run: onUndoTrim }] : []),
+  ];
   return (
     <AppMenu
       iconName="more"
@@ -52,13 +61,16 @@ function FiledMenu({ id, label, onUndo, onUndoTrim }: MenuProps) {
       iconColor={colors.label}
       accessibilityLabel={label}
       menuKey={id}
-      actions={actions}
-      onSelectIndex={(index) => (index === 0 ? onUndo() : onUndoTrim?.())}
+      actions={rows.map(({ run: _run, ...action }) => action)}
+      onSelectIndex={(index) => rows[index]?.run?.()}
     />
   );
 }
 
-/** One saved video: its still, its climb and what it is. The words stand under the still, never on it. */
+/**
+ * One saved video: its still, and two lines under it that are as high for every video, so the rows stay even. The
+ * words are never on the still.
+ */
 export const DoneTileView = memo(function DoneTileView(props: ViewProps) {
   const { archive, clip, filed, grade, onOpen, onUndo, onUndoTrim } = props;
   const { t } = useTranslation('video');
@@ -72,70 +84,64 @@ export const DoneTileView = memo(function DoneTileView(props: ViewProps) {
   const time = undated ? t('bulk.unknown') : clock(recordedAt);
   const filmed = undated ? time : t('share.filmed', { when: time });
   const doubt = filed?.isDoubted && filed.doubtReason ? textOf(filed.doubtReason) : null;
+  const facts: Fact[] = [];
+  if (doubt) {
+    facts.push({ label: doubt, systemIcon: 'exclamationmark.triangle' });
+  }
+  if (filed) {
+    facts.push({ label: textOf(filed.reason), systemIcon: 'book' });
+    if (filed.trimmedMs !== null) {
+      const length = formatClock(filed.trimmedMs / 1000);
+      facts.push({ label: t('check.trimmed', { time: length }), systemIcon: 'info.circle' });
+    }
+  }
   const climb = [name, grade?.label].filter(Boolean).join(' ');
+  const line = LINE * Math.max(1, fontScale);
+  // Half of the menu's target is over the middle of the second line, and the other half is under it.
+  const under = Math.max(spacing[2], (TARGET - line) / 2);
+  const glyph = outcome === 'send' ? 'tick.fill' : 'circle';
   const open = () => onOpen(id);
   return (
-    <View>
-      <View>
-        <PressableSurface
-          onPress={open}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={[climb, what, filmed, doubt].filter(Boolean).join(', ')}
-          testID={`done-video-${id}`}
-        >
-          <AttemptStill archive={archive} attempt={clip} style={styles.still} />
-          <View style={{ minHeight: WORDS_HEIGHT * Math.max(1, fontScale) }}>
-            <Text variant="subheadline" emphasized color={colors.label} numberOfLines={2}>
-              {name}
+    <View style={{ paddingBottom: under }}>
+      <PressableSurface
+        onPress={open}
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={[climb, what, filmed, ...facts.map((fact) => fact.label)].filter(Boolean).join(', ')}
+        testID={`done-video-${id}`}
+      >
+        <AttemptStill archive={archive} attempt={clip} style={styles.still} longestSide={TILE_SIDE} />
+        <LargeContentViewer title={climb} onActivate={open}>
+          <Text variant="subheadline" emphasized color={colors.label} numberOfLines={1}>
+            {name}
+          </Text>
+        </LargeContentViewer>
+        <View style={[styles.second, { height: line }, filed && styles.besideMenu]}>
+          {grade ? (
+            <Text variant="subheadline" emphasized color={grade.color} style={styles.whole}>
+              {grade.label}
             </Text>
-            {grade ? (
-              <Text variant="subheadline" emphasized color={grade.color}>
-                {grade.label}
-              </Text>
-            ) : null}
-          </View>
-          <View style={[styles.foot, filed && styles.besideMenu]}>
-            <Icon name={outcome === 'send' ? 'tick.fill' : 'circle'} size={14} color={colors.label} />
-            <Text
-              variant="footnote"
-              color={colors.secondaryLabel}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={SMALLEST_OUTCOME}
-              style={styles.shrinks}
-            >
+          ) : null}
+          <View style={[styles.outcome, { height: line }]}>
+            <View style={[styles.glyph, { height: line }]}>
+              <Icon name={doubt ? 'warning' : glyph} size={13} color={colors.label} />
+            </View>
+            <Text variant="caption1" color={colors.secondaryLabel} style={[styles.whole, { lineHeight: LINE }]}>
               {what}
             </Text>
           </View>
-        </PressableSurface>
-        {filed ? (
-          <View style={styles.menu}>
-            <FiledMenu
-              id={id}
-              label={t('wizard.done.options', { name, time })}
-              onUndo={() => onUndo(id)}
-              onUndoTrim={filed.trimmedMs === null ? null : () => onUndoTrim(id)}
-            />
-          </View>
-        ) : null}
-      </View>
-      {doubt ? (
-        // Said with the video above, which a tap here opens too.
-        <PressableSurface
-          onPress={open}
-          feedback="opacity"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={styles.doubt}
-          testID={`done-doubt-${id}`}
-        >
-          <Icon name="warning" size={14} color={colors.label} />
-          <Text variant="footnote" emphasized color={colors.label} style={styles.shrinks}>
-            {doubt}
-          </Text>
-        </PressableSurface>
+        </View>
+      </PressableSurface>
+      {filed ? (
+        <View style={[styles.menu, { bottom: under + line / 2 - TARGET / 2 }]}>
+          <FiledMenu
+            id={id}
+            label={t('wizard.done.options', { name, time })}
+            facts={facts}
+            onUndo={() => onUndo(id)}
+            onUndoTrim={filed.trimmedMs === null ? null : () => onUndoTrim(id)}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -155,9 +161,12 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     marginBottom: spacing[1],
   },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: FOOT_HEIGHT },
+  second: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   besideMenu: { paddingRight: MENU_ROOM },
-  menu: { position: 'absolute', right: -MENU_OUTSET, bottom: 0, minHeight: FOOT_HEIGHT, justifyContent: 'center' },
-  shrinks: { flexShrink: 1 },
-  doubt: { flexDirection: 'row', gap: spacing[1], paddingBottom: spacing[2] },
+  // Never cut. The grade has the room first.
+  whole: { flexShrink: 0 },
+  // A word that has no room beside its glyph goes to a next line, which is out of sight. The glyph stays.
+  outcome: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 3, overflow: 'hidden' },
+  glyph: { justifyContent: 'center' },
+  menu: { position: 'absolute', right: -MENU_OUTSET, height: TARGET, justifyContent: 'center' },
 });

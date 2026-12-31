@@ -1403,6 +1403,7 @@
       "lowPower": "低电量模式已开启。关闭后，我们会查看视频的结尾。",
       "post_one": "发布 {{count}} 次完攀",
       "post_other": "发布 {{count}} 次完攀",
+      "postNote": "每条线路一个视频",
       "log_one": "记录 {{count}} 次完攀",
       "log_other": "记录 {{count}} 次完攀",
       "more_one": "再查看 {{count}} 个视频",

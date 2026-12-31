@@ -10,6 +10,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 // What there is to do besides answering: take the last answer back, remove a video, split one.
 
 const app = vi.hoisted(() => ({
+  parts: [] as string[],
   context: null as unknown,
   runId: null as string | null,
   pass: null as CheckPass | null,
@@ -34,6 +35,7 @@ vi.mock('../../../lib/attempts/import-pipeline/pipeline', () => ({
     snapshot: () => app.runId && { id: app.runId },
   },
 }));
+vi.mock('../use-run-parts', () => ({ useRunParts: (_archive: Archive, id: string | null) => (id ? app.parts : []) }));
 vi.mock('../use-check-context', () => ({ useCheckContext: () => ({ context: app.context, isReading: false }) }));
 vi.mock('../use-leftover-turns', () => ({ useLeftoverTurns: app.turns }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: app.track }));
@@ -293,6 +295,13 @@ describe('splitting a video', () => {
     expect(check().detour).toMatchObject({ is: 'split', clipId: 'old', answerId: 'split' });
     // The editor reads and cuts with the same parts of the phone.
     expect(app.turns.mock.lastCall?.[2]).toBe(false);
+  });
+
+  it('asks about the parts of an earlier visit too, with the videos of the run', async () => {
+    app.parts = ['part'];
+    const { check } = await open([onClimb('a', 0), onClimb('part', 5), onClimb('old', 90)], runOf('a'));
+    app.parts = [];
+    expect(check().cardCount).toBe(2);
   });
 
   it('leaves the videos of a run to the run', async () => {

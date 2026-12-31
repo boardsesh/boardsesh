@@ -44,6 +44,9 @@ vi.mock('../../../lib/long-tasks/hooks', () => ({ useTaskActions: () => ({}) }))
 vi.mock('../../../lib/video-post/send-batch', () => ({
   eligibleSend: ({ outcome }: { outcome: string }) => outcome === 'send',
 }));
+vi.mock('../../../lib/video-post/video-posts', () => ({
+  videoPosts: { isPosting: () => false, subscribe: () => () => {} },
+}));
 vi.mock('../../../lib/video-post/posted-sends', () => ({
   sendSlot: ({ project }: { project: { climbUuid: string } }) => project.climbUuid,
 }));

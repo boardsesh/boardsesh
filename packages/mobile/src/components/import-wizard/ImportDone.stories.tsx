@@ -34,9 +34,11 @@ type DoneProps = Parameters<typeof savedForStory>[0] & {
   undone?: string;
   refused?: readonly RefusalKey[];
   asksUndoAll?: boolean;
+  /** Others can see one of them. */
+  isPosted?: boolean;
 };
 
-function Done({ archive, canPost = true, last, undone, refused, asksUndoAll, ...props }: Scene & DoneProps) {
+function Done({ archive, canPost = true, last, undone, refused, asksUndoAll, isPosted, ...props }: Scene & DoneProps) {
   const { from, count, isTrimmed, isDoubted, isAttemptsOnly } = props;
   const { toLog = 0, toShare = 0, leftToCheck = 0, missed = 0 } = props;
   const { t } = useTranslation('video');
@@ -72,8 +74,10 @@ function Done({ archive, canPost = true, last, undone, refused, asksUndoAll, ...
       archive={archive}
       VideoTile={StoryTile}
       saved={tiles.length}
+      isAllPrivate={!isPosted}
       tiles={tiles}
       toPost={canPost ? sends.size : 0}
+      isOnePerClimb={sends.size < tiles.filter(({ clip }) => clip.outcome === 'send').length}
       toLog={toLog}
       toShare={toShare}
       leftToCheck={leftToCheck + takenBack.length}
@@ -111,6 +115,8 @@ const stories: StoryModule = {
     doubt: done('With a doubt', { count: 3, isDoubted: true }),
     undone: done('After Undo on one tile', { count: 3, undone: 'video-0' }),
     trimmed: done('Filed with a trim', { count: 3, isTrimmed: true }),
+    facts: done('Filed with a trim, and in doubt', { count: 3, isTrimmed: true, isDoubted: true }),
+    posted: done('With one that is posted', { count: 3, isPosted: true }),
     last: done('After the last answer', { count: 3, last: IMPORT_CLIMBS[0].name }),
     noPosting: done('Somebody who may not post', { count: 3, canPost: false }),
     refused: done('Undo refused', { count: 12, refused }),

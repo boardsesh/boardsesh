@@ -1403,6 +1403,7 @@
       "lowPower": "Low Power Mode is on. We look at how your videos end once it’s off.",
       "post_one": "Post {{count}} send",
       "post_other": "Post {{count}} sends",
+      "postNote": "One video per climb",
       "log_one": "Log {{count}} send",
       "log_other": "Log {{count}} sends",
       "more_one": "Check {{count}} more video",

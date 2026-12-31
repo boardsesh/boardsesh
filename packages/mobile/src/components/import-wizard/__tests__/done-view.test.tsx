@@ -70,17 +70,26 @@ vi.mock('../../ArtRow', () => ({
     ),
 }));
 vi.mock('../../BottomActionBar', () => ({
-  BottomActionBar: ({ actions }: { actions: { title: string; onPress: () => void; testID: string }[] }) =>
-    actions.map(({ title, onPress, testID }) => (
+  BottomActionBar: ({
+    actions,
+    note,
+  }: {
+    actions: { title: string; onPress: () => void; testID: string }[];
+    note: ReactNode;
+  }) => [
+    note,
+    ...actions.map(({ title, onPress, testID }) => (
       <button key={testID} data-testid={testID} onClick={onPress}>
         {title}
       </button>
     )),
+  ],
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children, testID }: Pressed) => <div data-testid={testID}>{children}</div>,
 }));
+vi.mock('../../LargeContentViewer', () => ({ LargeContentViewer: ({ children }: Container) => <>{children}</> }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ children, onPress, testID, accessibilityLabel }: Pressed) => (
     <button data-testid={testID} aria-label={accessibilityLabel} onClick={onPress}>
@@ -130,9 +139,11 @@ const spies = {
 };
 const nothing = {
   archive: {} as Archive,
-  saved: 0,
+  saved: 0 as number | null,
+  isAllPrivate: true,
   tiles: [],
   toPost: 0,
+  isOnePerClimb: false,
   toLog: 0,
   toShare: 0,
   leftToCheck: 0,
@@ -181,7 +192,7 @@ it('has the way back only on what was filed without a tap, by name and time', ()
   expect(tiles().map((tile) => menuOf(tile) !== null)).toEqual([true, false, true]);
   const menu = menuOf(tiles()[2])!;
   expect(menu.getAttribute('aria-label')).toBe(`wizard.done.options Fender Bender t${three.tiles[2].clip.recordedAt}`);
-  expect(menuItems(menu)).toEqual(['bulk.undo']);
+  expect(menuItems(menu)).toEqual(['bulk.logged', 'bulk.undo']);
   fireEvent.click(within(menu).getByText('bulk.undo'));
   expect(spies.onUndo).toHaveBeenCalledExactlyOnceWith('video-2');
   expect(spies.onOpen).not.toHaveBeenCalled();
@@ -189,19 +200,28 @@ it('has the way back only on what was filed without a tap, by name and time', ()
 
 it('gives the whole video back only where it was cut', () => {
   render(<DoneView {...three} tiles={savedForStory({ count: 4, isTrimmed: true })} />);
-  expect(tiles().map((tile) => within(tile).queryAllByRole('menuitem').length)).toEqual([2, 0, 2, 2]);
+  expect(tiles().map((tile) => within(tile).queryAllByRole('menuitem').length)).toEqual([4, 0, 4, 4]);
+  // Why it was filed and what is left of it: to read, in the menu and with the tile.
+  expect(menuItems(menuOf(tiles()[0])!)).toEqual(['bulk.logged', 'check.trimmed 0:14', 'bulk.undo', 'check.undoTrim']);
+  expect(screen.getByTestId('done-video-video-0').getAttribute('aria-label')).toContain(
+    ', bulk.logged, check.trimmed 0:14',
+  );
   fireEvent.click(within(menuOf(tiles()[0])!).getByText('check.undoTrim'));
   expect(spies.onUndoTrim).toHaveBeenCalledExactlyOnceWith('video-0');
   expect(spies.onUndo).not.toHaveBeenCalled();
 });
 
-it('says what the check doubts, on the tile and to a screen reader', () => {
+it('says what the check doubts, in the menu of the tile and to a screen reader', () => {
   render(<DoneView {...three} tiles={savedForStory({ count: 3, isDoubted: true })} />);
-  expect(within(tiles()[2]).getByText('bulk.checkFinish')).toBeTruthy();
+  // First in the menu, where a tap on it does nothing.
+  const menu = menuOf(tiles()[2])!;
+  expect(menuItems(menu)).toEqual(['bulk.checkFinish', 'bulk.logged', 'bulk.undo']);
+  fireEvent.click(within(menu).getByText('bulk.checkFinish'));
+  expect(spies.onUndo).not.toHaveBeenCalled();
+  fireEvent.click(within(menu).getByText('bulk.undo'));
+  expect(spies.onUndo).toHaveBeenCalledExactlyOnceWith('video-2');
   expect(screen.getByTestId('done-video-video-2').getAttribute('aria-label')).toContain('bulk.checkFinish');
   expect(screen.getAllByText('bulk.checkFinish')).toHaveLength(1);
-  fireEvent.click(screen.getByTestId('done-doubt-video-2'));
-  expect(spies.onOpen).toHaveBeenCalledExactlyOnceWith('video-2');
 });
 
 it('has no bar without a send to post, and posts nothing by itself', () => {
@@ -222,6 +242,9 @@ it('lists only what is left to do', () => {
   fireEvent.click(screen.getByTestId('done-log'));
   expect(spies.onLog).toHaveBeenCalledOnce();
   expect(spies.onCheck).not.toHaveBeenCalled();
+  // Over the grid, so a long one doesn't hide them.
+  const list = screen.getByRole('list');
+  expect(rows[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it('has what is about the whole import in the menu of the top bar', () => {
@@ -263,4 +286,26 @@ it('never leaves out that some did not come in', () => {
   fireEvent.click(screen.getByTestId('done-retry'));
   expect(onRetry).toHaveBeenCalledOnce();
   expect(screen.queryByText('bulk.arriving.lost 2')).toBeNull();
+});
+
+it('says that one video per climb is posted only where that leaves a send out', () => {
+  const page = render(<DoneView {...three} toPost={2} />);
+  expect(screen.queryByText('wizard.done.postNote')).toBeNull();
+  page.rerender(<DoneView {...three} toPost={2} isOnePerClimb />);
+  expect(screen.getByText('wizard.done.postNote')).toBeTruthy();
+  page.rerender(<DoneView {...three} isOnePerClimb />);
+  expect(screen.queryByText('wizard.done.postNote')).toBeNull();
+});
+
+it('says that only they can see them for as long as that is so', () => {
+  const page = render(<DoneView {...three} />);
+  expect(screen.getByText('wizard.done.private')).toBeTruthy();
+  page.rerender(<DoneView {...three} isAllPrivate={false} />);
+  expect(screen.queryByText('wizard.done.private')).toBeNull();
+});
+
+it('has no number before it is known', () => {
+  render(<DoneView {...nothing} saved={null} />);
+  expect(screen.getByRole('heading').textContent).toBe('attempts.import');
+  expect(screen.queryByText('wizard.done.private')).toBeNull();
 });

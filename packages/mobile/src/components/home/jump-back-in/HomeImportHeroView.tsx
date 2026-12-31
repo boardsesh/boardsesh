@@ -151,7 +151,7 @@ function OverBody({ state, stills, onOpen, onRetry, onPost, onHide }: HomeImport
   // The line keeps its room while the sends are being counted, and without any.
   const ready = toPost ? t('wizard.home.ready', { count: toPost }) : NO_WORDS;
   // So do the pictures.
-  const pictures = isDone && !stills.length ? Math.min(MOST_STILLS, state.saved) : stills.length;
+  const pictures = isDone && !stills.length ? Math.min(MOST_STILLS, state.places) : stills.length;
   const lines: Lines = {
     title: state.title,
     detail: state.kind === 'ended' ? state.status : ready,

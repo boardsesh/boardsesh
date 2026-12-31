@@ -4,7 +4,13 @@ import { doneTiles, savedIds, tileColumns } from '../done-rows';
 import type { FiledItem } from '../filed-videos';
 
 const clip = (id: string, recordedAt: number) => ({ id, recordedAt }) as Attempt;
-const filed = (id: string): FiledItem => ({ id, isDoubted: false, doubtReason: null, trimmedMs: null });
+const filed = (id: string): FiledItem => ({
+  id,
+  reason: { key: 'bulk.logged' },
+  isDoubted: false,
+  doubtReason: null,
+  trimmedMs: null,
+});
 
 it('has every saved video, in the order it was filmed, and knows which were filed without a tap', () => {
   const tiles = doneTiles([clip('late', 30), clip('early', 10), clip('between', 20)], [filed('late'), filed('gone')]);

@@ -45,8 +45,8 @@ const STATES = {
     canCheck: true,
   },
   question: { kind: 'question', title: 'One question for you' },
-  done: { kind: 'done', title: '12 videos saved', toPost: 6, saved: 12 },
-  nothingToPost: { kind: 'done', title: '12 videos saved', toPost: 0, saved: 12 },
+  done: { kind: 'done', title: '12 videos saved', toPost: 6, places: 12 },
+  nothingToPost: { kind: 'done', title: '12 videos saved', toPost: 0, places: 12 },
   failed: { kind: 'ended', title: 'No videos came in', status: 'Phone is full', canRetry: true },
   stopped: { kind: 'ended', title: 'Importing 12 videos', status: 'Stopped', canRetry: false },
 } as const satisfies Record<string, HomeImportState>;

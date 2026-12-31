@@ -1403,6 +1403,7 @@
       "lowPower": "El modo de bajo consumo está activado. Veremos cómo acaban tus vídeos cuando lo desactives.",
       "post_one": "Publicar {{count}} encadene",
       "post_other": "Publicar {{count}} encadenes",
+      "postNote": "Un vídeo por bloque",
       "log_one": "Registrar {{count}} encadene",
       "log_other": "Registrar {{count}} encadenes",
       "more_one": "Revisar {{count}} vídeo más",

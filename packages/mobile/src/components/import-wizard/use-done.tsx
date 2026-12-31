@@ -32,6 +32,7 @@ import { openOwnVideos } from '../video-player/open-video';
 import { fixedVideos } from '../video-player/own-videos';
 import { openSendsForInstagram } from '../video-post/open-post-video';
 import { useRefusalWords } from './use-refusal-words';
+import { useRunParts } from './use-run-parts';
 import { useSendsToPost } from './use-sends-to-post';
 
 type Options = {
@@ -56,7 +57,7 @@ const NO_IDS: readonly string[] = [];
 const NO_CLIPS: readonly Attempt[] = [];
 type Read = {
   filed: readonly FiledItem[];
-  /** All that the import brought in, from its journal. Empty while its run is known, which has them. */
+  /** All that the import brought in and what was cut out of that, from its journal. Empty while its run is known, which has them. */
   imported: readonly string[];
 };
 const NOTHING_READ: Read = { filed: [], imported: NO_IDS };
@@ -121,10 +122,11 @@ export function useDone({
   }, [isShown, load, revision, run?.filing.needsLook]);
 
   // Without its run, the journal still has what it brought in.
-  const ofImport = run ? idsToSort(run) : imported;
-  const { count, clips, covers, post } = useSendsToPost({
+  const parts = useRunParts(archive, run?.id ?? null);
+  const ofImport = run ? parts && [...idsToSort(run), ...parts] : read && imported;
+  const { count, clips, covers, isOnePerClimb, isAllPrivate, post } = useSendsToPost({
     archive,
-    videoIds: [...ofImport, ...settled],
+    videoIds: ofImport && [...ofImport, ...settled],
     waiting,
     isShown,
   });
@@ -193,12 +195,15 @@ export function useDone({
   return {
     /** Only until what the import filed is read. */
     isReading: isAboutRun && run === null && read === null,
+    /** How many. Null until that is known. */
     saved: count,
+    isAllPrivate,
     /** Each of those videos. */
     tiles,
     open: useStable(open),
     /** One video per climb. */
     toPost: covers.length,
+    isOnePerClimb,
     toLog: unlogged.length,
     toShare: reels.length,
     share: () => openSendsForInstagram(archive, reels),

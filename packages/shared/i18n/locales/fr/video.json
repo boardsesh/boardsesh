@@ -1403,6 +1403,7 @@
       "lowPower": "Le mode économie d’énergie est activé. On regardera la fin de tes vidéos quand il sera désactivé.",
       "post_one": "Publier {{count}} croix",
       "post_other": "Publier {{count}} croix",
+      "postNote": "Une vidéo par bloc",
       "log_one": "Noter {{count}} croix",
       "log_other": "Noter {{count}} croix",
       "more_one": "Vérifier encore {{count}} vidéo",

@@ -81,6 +81,7 @@ export function savedForStory({ from = 0, count = 3, isTrimmed, isDoubted, isAtt
     const filed: FiledItem | null = isFiled
       ? {
           id: clip.id,
+          reason: { key: 'bulk.logged', times: { time: clip.recordedAt + 60_000 } },
           isDoubted: isInDoubt,
           doubtReason: isInDoubt ? { key: 'bulk.checkFinish' } : null,
           trimmedMs: isTrimmed && index % 3 !== 1 ? 14_000 : null,

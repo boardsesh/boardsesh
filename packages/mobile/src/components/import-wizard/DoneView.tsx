@@ -20,15 +20,20 @@ import { InlineUndo } from './InlineUndo';
 import type { LastAnswerLine } from './use-last-answer';
 
 const GUTTER = spacing[4];
-const GAP = spacing[3];
+const GAP = spacing[2];
 const keyOf = ({ clip }: Tile) => clip.id;
 
 type Props = {
   archive: Archive;
-  saved: number;
+  /** Null until that is known. */
+  saved: number | null;
+  /** None of them is posted or on its way. */
+  isAllPrivate: boolean;
   /** All that is saved, in the order it was filmed. */
   tiles: readonly Tile[];
   toPost: number;
+  /** Some climb has more sends than the one that is posted of it. */
+  isOnePerClimb: boolean;
   toLog: number;
   /** Sends to look through for Instagram. */
   toShare: number;
@@ -76,11 +81,11 @@ function NextRow({ icon, title, note, onPress, testID }: RowProps) {
   );
 }
 
-/** What is left to do with the import. Only what there is, and nothing here happens by itself. */
+/** What is left to do with the import, over the grid so a long one doesn't hide it. Nothing here happens by itself. */
 function NextRows(props: Props) {
   const { toLog, leftToCheck, readyCount, missed, onLog, onCheck, onSaveReady, onRetry } = props;
   const { t } = useTranslation('video');
-  if (!toLog && !leftToCheck && !readyCount && !missed) {
+  if (!toLog && !leftToCheck && !readyCount && !(missed && onRetry)) {
     return null;
   }
   return (
@@ -104,9 +109,6 @@ function NextRows(props: Props) {
           onPress={onRetry}
           testID="done-retry"
         />
-      ) : null}
-      {missed && !onRetry ? (
-        <NextRow icon="warning" title={t('bulk.arriving.lost', { count: missed })} testID="done-missed" />
       ) : null}
       {readyCount ? (
         <NextRow
@@ -133,7 +135,21 @@ function SmallLine({ icon, children }: { icon: IconName; children: ReactNode }) 
 
 /** What came of an import: every video that was saved, and what there is to do with them next. */
 export function DoneView(props: Props) {
-  const { archive, saved, tiles, toPost, toShare, notice, last, isUndoing, VideoTile = DoneTile } = props;
+  const {
+    archive,
+    saved,
+    isAllPrivate,
+    tiles,
+    toPost,
+    isOnePerClimb,
+    toShare,
+    missed,
+    onRetry,
+    notice,
+    last,
+    isUndoing,
+    VideoTile = DoneTile,
+  } = props;
   const { onOpen, onUndo, onUndoTrim, onUndoAll, onPost, onShare, onSeeAll, onClose } = props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -162,10 +178,16 @@ export function DoneView(props: Props) {
     () => [{ title: t('wizard.done.post', { count: toPost }), onPress: onPost, testID: 'done-post' }],
     [t, toPost, onPost],
   );
+  const title = () => {
+    if (saved === null) {
+      return t('attempts.import');
+    }
+    return saved ? t('wizard.done.saved', { count: saved }) : t('wizard.done.none');
+  };
   return (
     <>
       <SheetTopBar
-        title={saved ? t('wizard.done.saved', { count: saved }) : t('wizard.done.none')}
+        title={title()}
         trailing={{
           label: common('actions.done'),
           kind: 'confirm',
@@ -199,7 +221,7 @@ export function DoneView(props: Props) {
             testID="import-done-list"
             ListHeaderComponent={
               <View style={styles.header}>
-                {saved ? <SmallLine icon="lock">{t('wizard.done.private')}</SmallLine> : null}
+                {saved && isAllPrivate ? <SmallLine icon="lock">{t('wizard.done.private')}</SmallLine> : null}
                 {notice ? <SmallLine icon="warning">{notice}</SmallLine> : null}
                 {last ? (
                   <InlineUndo
@@ -211,17 +233,35 @@ export function DoneView(props: Props) {
                     testID="done-last"
                   />
                 ) : null}
+                <NextRows {...props} />
               </View>
             }
             ListFooterComponent={
-              <View style={styles.footer}>
-                <NextRows {...props} />
-              </View>
+              missed && !onRetry ? (
+                <View style={styles.footer}>
+                  <InsetGroupedList>
+                    <NextRow icon="warning" title={t('bulk.arriving.lost', { count: missed })} testID="done-missed" />
+                  </InsetGroupedList>
+                </View>
+              ) : null
             }
           />
         ) : null}
       </View>
-      {toPost ? <BottomActionBar placement="screen" actions={postActions} testID="done-bar" /> : null}
+      {toPost ? (
+        <BottomActionBar
+          placement="screen"
+          actions={postActions}
+          note={
+            isOnePerClimb ? (
+              <Text variant="footnote" color={colors.secondaryLabel} style={styles.note}>
+                {t('wizard.done.postNote')}
+              </Text>
+            ) : null
+          }
+          testID="done-bar"
+        />
+      ) : null}
     </>
   );
 }
@@ -234,4 +274,5 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: GAP / 2, paddingTop: spacing[2] },
   line: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing[1] },
   words: { flexShrink: 1 },
+  note: { flex: 1, textAlign: 'center', paddingBottom: spacing[2] },
 });

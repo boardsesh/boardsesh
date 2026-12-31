@@ -88,9 +88,12 @@ vi.mock('../../../attempts/AttemptStill', () => ({
 vi.mock('../../../task-progress/task-words', () => ({
   useTaskWords: () => ({ title: () => 'title', status: () => 'status' }),
 }));
+vi.mock('../../../import-wizard/use-run-parts', () => ({ useRunParts: () => [] }));
 vi.mock('../../../import-wizard/use-sends-to-post', () => ({
   useSendsToPost: () => ({
-    ids: ['one', 'two'],
+    // One of them was deleted since.
+    ids: ['one', 'two', 'gone'],
+    count: phone.isSendsKnown ? 2 : null,
     clips: phone.waiting,
     covers: phone.sends,
     isKnown: phone.isSendsKnown,
@@ -238,7 +241,7 @@ describe('with an import of the wizard', () => {
     phone.sends = [clip('video-3')];
     importIs(importRun('ready'));
     await show();
-    expect(phone.view?.state).toEqual({ kind: 'done', title: 'wizard.done.saved 2', toPost: 1, saved: 2 });
+    expect(phone.view?.state).toEqual({ kind: 'done', title: 'wizard.done.saved 2', toPost: 1, places: 2 });
     expect(stills()).toEqual(['video-3']);
     phone.view?.onPost?.();
     expect(phone.post).toHaveBeenCalledOnce();
@@ -252,7 +255,7 @@ describe('with an import of the wizard', () => {
     phone.isSendsKnown = false;
     importIs(importRun('ready'));
     await show();
-    expect(phone.view?.state).toMatchObject({ kind: 'done', toPost: null, saved: 2 });
+    expect(phone.view?.state).toEqual({ kind: 'done', title: 'attempts.import', toPost: null, places: 3 });
     expect(stills()).toEqual([]);
   });
 
