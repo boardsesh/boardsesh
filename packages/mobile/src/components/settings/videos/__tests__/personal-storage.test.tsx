@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Archive } from '../../../../lib/attempts/use-archive';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { testCatalog } from '../../../../lib/attempts/__tests__/fixtures';
+import { Archive } from '../../../../lib/attempts/archive';
+import { PersonalSync } from '../../../../lib/attempts/personal-sync';
 import type { Attempt } from '../../../../lib/attempts/types';
 import { usePersonalCopies } from '../../../attempts/use-personal-copies';
 import { usePersonalTrouble } from '../personal-status';
@@ -10,6 +12,10 @@ import { usePersonalStorage } from '../use-personal-storage';
 const confirm = vi.hoisted(() => vi.fn());
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('expo-file-system', () => ({}));
+vi.mock('expo-sqlite', () => ({}));
+vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
+vi.mock('../../../../lib/local-user-id', () => ({}));
 vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
 
 function phone() {
@@ -24,6 +30,16 @@ function phone() {
   };
   const archive = { sync, current: vi.fn(() => true), download: vi.fn() };
   return { sync, archive: archive as unknown as Archive, current: archive.current, download: archive.download };
+}
+
+function disconnect(view: { result: { current: ReturnType<typeof usePersonalStorage> } }) {
+  return act(async () => {
+    const row = view.result.current?.rows.find(({ key }) => key === 'disconnect');
+    if (row?.kind !== 'button' || row.disabled) {
+      throw new Error('Disconnect button unavailable');
+    }
+    return row.onPress();
+  });
 }
 
 beforeEach(() => {
@@ -106,32 +122,79 @@ describe('Personal sync consent', () => {
     expect(sync.connect).not.toHaveBeenCalled();
   });
 
+  it.each(['active', 'pending', 'current'] as const)(
+    'lets me finish disconnecting when saving consent failed during %s sync',
+    async (status) => {
+      const { db, catalog } = await testCatalog();
+      const archive = new Archive(
+        'me',
+        'owner',
+        'private',
+        catalog,
+        () => true,
+        async () => db.close(),
+      );
+      onTestFinished(() => archive.close());
+      const provider = {
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        directory: vi.fn(),
+        checksum: vi.fn(),
+        list: vi.fn(),
+        put: vi.fn(),
+        get: vi.fn(),
+        remove: vi.fn(),
+      };
+      const sync = new PersonalSync(archive, provider);
+      archive.sync = sync;
+      db.exec("INSERT INTO preferences VALUES('sync','yes')");
+      await sync.start();
+      sync.status = status;
+      vi.spyOn(catalog.db, 'runAsync').mockRejectedValueOnce(new Error('locked'));
+
+      const videos = renderHook(() => usePersonalTrouble(archive));
+      const open = () => renderHook(() => usePersonalStorage(archive, 0));
+      const storage = open();
+      await disconnect(storage);
+      expect(sync.enabled).toBe(false);
+      expect(await catalog.setting('sync')).toBe('yes');
+      expect(provider.disconnect).not.toHaveBeenCalled();
+      expect(videos.result.current).toBe('failed');
+      expect(storage.result.current?.rows[0]).toMatchObject({ body: 'video:personal.failed' });
+
+      storage.unmount();
+      const reopened = open();
+      confirm.mockResolvedValueOnce(false);
+      await disconnect(reopened);
+      expect(await catalog.setting('sync')).toBe('yes');
+      expect(videos.result.current).toBe('failed');
+      await disconnect(reopened);
+      expect(await catalog.setting('sync')).toBe('no');
+      expect(provider.disconnect).toHaveBeenCalledExactlyOnceWith('owner');
+      expect(provider.connect).not.toHaveBeenCalled();
+      expect(reopened.result.current?.rows.map(({ key }) => key)).toEqual(['status', 'connect']);
+      expect(videos.result.current).toBeNull();
+    },
+  );
+
   it('keeps a failed action in sight on every page, until the next one starts', async () => {
     const { archive, sync } = phone();
     Object.assign(sync, { enabled: true, status: 'current' });
     const firstPage = renderHook(() => usePersonalTrouble(archive));
     const open = () => renderHook(() => usePersonalStorage(archive, 0));
-    const stop = (view: ReturnType<typeof open>) =>
-      act(async () => {
-        const row = view.result.current?.rows.find(({ key }) => key === 'disconnect');
-        if (row?.kind !== 'button') {
-          throw new Error('Disconnect button missing');
-        }
-        return row.onPress();
-      });
     expect(firstPage.result.current).toBeNull();
     sync.disconnect.mockRejectedValueOnce(new Error('locked'));
     const visit = open();
-    await stop(visit);
+    await disconnect(visit);
     expect(visit.result.current?.rows[0]).toMatchObject({ body: 'video:personal.failed' });
     expect(firstPage.result.current).toBe('failed');
     visit.unmount();
     const next = open();
     expect(next.result.current?.rows[0]).toMatchObject({ body: 'video:personal.failed' });
     confirm.mockResolvedValueOnce(false);
-    await stop(next);
+    await disconnect(next);
     expect(firstPage.result.current).toBe('failed');
-    await stop(next);
+    await disconnect(next);
     expect(next.result.current?.rows[0]).toMatchObject({ body: 'video:personal.current' });
     expect(firstPage.result.current).toBeNull();
     // Never the trouble of somebody else.

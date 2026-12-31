@@ -4,7 +4,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { formatStorageSize } from '../../../lib/format-storage-size';
 import { useConfirm } from '../../../providers/dialog-provider';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
-import { personalWords, setPersonalFailure, usePersonalStatus } from './personal-status';
+import { type PersonalAction, personalWords, setPersonalFailure, usePersonalStatus } from './personal-status';
 
 /** The OS owns transfer details. Show only our fixed status vocabulary, even on a picker error. */
 export function usePersonalStorage(archive: Archive | null, reclaimable: number): MoreSection | null {
@@ -13,7 +13,7 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
   const confirm = useConfirm();
   const [working, setWorking] = useState<{ archive: Archive; disconnecting: boolean } | null>(null);
   const inFlight = useRef<typeof working>(null);
-  const status = usePersonalStatus(archive);
+  const { status, failedAction } = usePersonalStatus(archive);
   const sync = archive?.sync;
   if (!archive || !sync || !status) {
     return null;
@@ -22,7 +22,7 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
   const note = process.env.EXPO_OS === 'ios' ? t('personal.icloud') : t('personal.folder');
   const isCurrent = () => archive.current() && archive.sync === sync;
 
-  const action = (key: 'retry' | 'connect' | 'disconnect', label: string, message?: string): MoreRow => ({
+  const action = (key: PersonalAction, label: string, message?: string): MoreRow => ({
     key,
     kind: 'button',
     label,
@@ -46,12 +46,12 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
           return;
         }
         if (isCurrent() && inFlight.current === operation) {
-          setPersonalFailure(archive, false);
+          setPersonalFailure(archive, null);
           await sync[key]();
         }
       } catch {
         if (isCurrent() && inFlight.current === operation) {
-          setPersonalFailure(archive, true);
+          setPersonalFailure(archive, key);
         }
       } finally {
         if (inFlight.current === operation) {
@@ -84,7 +84,8 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
       ),
     );
   }
-  if (sync.enabled || sync.status === 'active') {
+  // Disconnect stops transfers before saving consent. A failed write still needs a way to save it.
+  if (sync.enabled || sync.status === 'active' || failedAction === 'disconnect') {
     rows.push(action('disconnect', t('personal.disconnect'), t('personal.stop')));
   }
   return { key: 'personal', title: t('storage.provider'), rows, footer: note };

@@ -9,37 +9,40 @@ const TROUBLES = ['permission', 'space', 'unavailable', 'failed'] as const satis
 export type PersonalTrouble = (typeof TROUBLES)[number];
 
 /** The last thing they asked for here broke off. Kept until the next one, so every page about videos can say so. */
-const failures = new WeakSet<Archive>();
+export type PersonalAction = 'retry' | 'connect' | 'disconnect';
+const failures = new WeakMap<Archive, PersonalAction>();
 
-export function setPersonalFailure(archive: Archive, hasFailed: boolean) {
-  if (failures.has(archive) === hasFailed) {
+export function setPersonalFailure(archive: Archive, action: PersonalAction | null) {
+  if ((failures.get(archive) ?? null) === action) {
     return;
   }
-  if (hasFailed) {
-    failures.add(archive);
+  if (action) {
+    failures.set(archive, action);
   } else {
     failures.delete(archive);
   }
   notifyArchive();
 }
 
-function statusOf(archive: Archive | null): Status | null {
-  const status = archive?.sync?.status ?? null;
-  const looksFine = status === 'off' || status === 'current';
-  return archive && looksFine && failures.has(archive) ? 'failed' : status;
-}
-
-/** How personal storage does. Null without it. The archive changes in place, so this listens to it. */
-export const usePersonalStatus = (archive: Archive | null): Status | null =>
-  useSyncExternalStore(
+/** A failed settings action can leave the old sync status in place. Keep any more specific provider warning. */
+export function usePersonalStatus(archive: Archive | null) {
+  const status = useSyncExternalStore(
     subscribeArchive,
-    () => statusOf(archive),
+    () => archive?.sync?.status ?? null,
     () => null,
   );
+  const failedAction = useSyncExternalStore(
+    subscribeArchive,
+    () => (archive && failures.get(archive)) ?? null,
+    () => null,
+  );
+  const trouble: PersonalTrouble | null =
+    TROUBLES.find((reason) => reason === status) ?? (status && failedAction ? 'failed' : null);
+  return { status: trouble ?? status, trouble, failedAction };
+}
 
 export function usePersonalTrouble(archive: Archive | null): PersonalTrouble | null {
-  const status = usePersonalStatus(archive);
-  return TROUBLES.find((trouble) => trouble === status) ?? null;
+  return usePersonalStatus(archive).trouble;
 }
 
 /** Our own fixed words, also for an error of the provider. */
