@@ -16,8 +16,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('expo-router', () => ({ router: { push: mocks.push }, useRouter: () => ({ push: mocks.push }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, params?: { count?: number; setter?: string }) =>
-      params ? `${key}:${params.count ?? params.setter}` : key,
+    t: (key: string, params?: { count?: number; setter?: string; angle?: number }) =>
+      params ? `${key}:${params.count ?? params.setter ?? params.angle}` : key,
   }),
 }));
 vi.mock('react-native', () => ({
@@ -49,6 +49,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 vi.mock('../../Card', () => ({ Card: ({ children }: { children?: ReactNode }) => <section>{children}</section> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
+vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
 vi.mock('../../Icon', () => ({ Icon: () => <i /> }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
@@ -176,7 +177,7 @@ describe('NewClimbFeedCard', () => {
       { preview: true },
     );
     expect(getByText('V4')).not.toBeNull();
-    expect(getByText('40°')).not.toBeNull();
+    expect(getByText('compare.angle:40')).not.toBeNull();
   });
 
   it('renders no carousel for a lone climb', () => {
@@ -189,7 +190,7 @@ describe('NewClimbFeedCard', () => {
     // The hero's label is the slots it actually rendered, in order: no grade
     // between the name and the angle, and no separator left stranded.
     expect(getByRole('button', { name: /Fresh holds/ }).getAttribute('aria-label')).toBe('Fresh holds, 40°, Woods');
-    expect(getByText('40°')).not.toBeNull();
+    expect(getByText('compare.angle:40')).not.toBeNull();
   });
 
   it('keeps the grade ahead of the angle when there is one', () => {

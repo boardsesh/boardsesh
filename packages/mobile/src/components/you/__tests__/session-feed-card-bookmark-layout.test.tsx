@@ -34,9 +34,11 @@ vi.mock('../../PressableSurface', () => ({ PressableSurface: box('div') }));
 vi.mock('../../climb-actions/ClimbActionsPressable', () => ({ ClimbActionsPressable: box('div') }));
 vi.mock('../../Card', () => ({ Card: box('div') }));
 vi.mock('../../Text', () => ({ Text: box('span') }));
+vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
 vi.mock('../../Icon', () => ({ Icon: ({ size }: { size: number }) => createElement('i', { 'data-size': size }) }));
 vi.mock('expo-image', () => ({ Image: () => null }));
-const translation = { t: (key: string) => key };
+// Short, as it is: a key as wide as its name would put the angle under the grade.
+const translation = { t: (key: string) => (key === 'compare.angle' ? '35°' : key) };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
@@ -63,6 +65,7 @@ vi.mock('../../climb-later/ClimbLaterBookmark', async () => {
   };
 });
 
+import { FEED_HERO_MEDIA } from '../feed-hero-media';
 import { SessionFeedCard } from '../SessionFeedCard';
 
 /** What a card has inside its padding on a 375 pt phone. */
@@ -71,7 +74,7 @@ const LINE_HEIGHTS: Record<string, number> = { title3: 25, subheadline: 20, foot
 
 function leafSize(element: Element) {
   const { width, height } = JSON.parse(element.getAttribute('data-style') ?? '{}') as Record<string, number>;
-  if (width === 84 && height === 104) {
+  if (width === FEED_HERO_MEDIA.width && height === FEED_HERO_MEDIA.height) {
     // The art or the video, with what is drawn over it.
     return { width, height };
   }
@@ -111,7 +114,7 @@ function measure({ climbName, video }: Content) {
   const boxes = {
     height: boxOf(container).height,
     text: container.textContent,
-    grade: boxOf(screen.getByText('V4')),
+    name: boxOf(screen.getByText((_text, element) => element?.textContent === climbName && element.tagName === 'SPAN')),
     climb: button && boxOf(button.parentElement?.parentElement as Element),
     area: button && boxOf(button),
   };
@@ -137,14 +140,14 @@ describe.each(heroes)('the bookmark beside $hero', ({ video }) => {
   it.each([
     ['one line', 'Crimp ladder'],
     ['two lines', 'The long way\nround'],
-  ])('stands by the line with the grade, with a name on %s', (_lines, climbName) => {
-    const { height, text, grade, climb, area } = measure({ climbName, video });
+  ])('stands by the first line of a name on %s', (_lines, climbName) => {
+    const { height, text, name, climb, area } = measure({ climbName, video });
     expect(text?.includes('sessionFeedCard.betaEyebrow'.toUpperCase())).toBe(video !== undefined);
     expect(text?.includes('sessionFeedCard.betaBy')).toBe(video?.uploader ?? false);
     expect(text?.includes('@lena.climbs')).toBe(video?.handle ?? false);
 
     const middle = (part: { top: number; bottom: number } | null) => ((part?.top ?? 0) + (part?.bottom ?? 0)) / 2;
-    expect(Math.abs(middle(area) - middle(grade))).toBeLessThanOrEqual(8);
+    expect(Math.abs(middle(area) - (name.top + LINE_HEIGHTS.title3 / 2))).toBeLessThanOrEqual(8);
 
     // The whole touch area is beside the climb, and the card is as tall as without it.
     expect(area).toMatchObject({ width: 44, height: 44, right: climb?.right });

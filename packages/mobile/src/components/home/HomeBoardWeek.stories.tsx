@@ -12,7 +12,9 @@ const { board, climbs } = STORY_BOARDS['kilter-homewall-7x10'];
 type Row = BoardWeek['trending']['climbs'][number];
 
 function row(index: number, reason: Partial<Row['reason']>): Row {
-  const climb = climbs[index];
+  const recorded = climbs[index % climbs.length];
+  // The recording has three climbs, so New draws the same ones under uuids of its own.
+  const climb = index < climbs.length ? recorded : { ...recorded, uuid: `${recorded.uuid}-${index}` };
   return {
     climb: { ...climb, boardType: board.boardName, layoutId: board.layoutId } as unknown as Row['climb'],
     reason: {
@@ -40,7 +42,8 @@ const TRENDING = [
     followedClimberCount: 3,
     followedClimbers: [{ id: 'alex', displayName: 'Alex', avatarUrl: null }],
   }),
-  row(1, { tag: 'YOUR_PROJECT', count: 6 }),
+  // Graded at another angle than the board's, so the card says which.
+  row(1, { tag: 'YOUR_PROJECT', count: 6, topAngle: board.angle - 15 }),
   row(2, { tag: 'A_STEP_UP', countKind: 'ASCENTS', count: 24, usualCount: 8 }),
 ];
 const NEW = [

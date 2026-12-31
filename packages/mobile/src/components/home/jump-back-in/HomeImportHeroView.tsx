@@ -225,7 +225,7 @@ function Fan({ stills }: { stills: readonly ReactNode[] }) {
   const { systemColors } = useTheme();
   const shown = stills.length
     ? stills.slice(0, FAN.length)
-    : [<Icon key="none" name="video" size={22} color={systemColors.secondaryLabel} />];
+    : [<Icon key="none" name="video" size={26} color={systemColors.secondaryLabel} />];
   return (
     <View
       style={styles.fan}
@@ -268,9 +268,9 @@ const NO_WORDS = '\u00A0';
 
 /** From the front to the back. */
 const FAN = [
-  { left: 8, transform: [{ rotate: '-5deg' }] },
-  { left: 20, transform: [{ rotate: '2deg' }] },
-  { left: 32, transform: [{ rotate: '9deg' }] },
+  { left: 10, transform: [{ rotate: '-5deg' }] },
+  { left: 24, transform: [{ rotate: '2deg' }] },
+  { left: 38, transform: [{ rotate: '9deg' }] },
 ];
 
 const styles = StyleSheet.create({
@@ -292,12 +292,12 @@ const styles = StyleSheet.create({
     marginTop: -spacing[3],
     marginEnd: -spacing[3],
   },
-  fan: { width: 104, height: 130, flexShrink: 0 },
+  fan: { width: 128, height: 160, flexShrink: 0 },
   sheet: {
     position: 'absolute',
-    top: 8,
-    width: 64,
-    height: 114,
+    top: 10,
+    width: 78,
+    height: 140,
     borderRadius: borderRadius.md,
     overflow: 'hidden',
     alignItems: 'center',

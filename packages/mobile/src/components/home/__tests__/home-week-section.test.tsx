@@ -9,7 +9,10 @@ import type { ActivityTick } from '../../../db/queries/get-activity-ticks-local'
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const drawer = vi.hoisted(() => ({ openPlayDrawer: vi.fn(), openClimb: vi.fn() }));
 
+const text = vi.hoisted(() => ({ fontScale: 1 }));
+
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: text.fontScale }),
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
@@ -17,11 +20,18 @@ vi.mock('react-native', () => ({
     children,
     testID,
     accessibilityLabel,
+    style,
   }: {
     children?: ReactNode;
     testID?: string;
     accessibilityLabel?: string;
-  }) => createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
+    style?: { flexDirection?: string };
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-direction': style?.flexDirection },
+      children,
+    ),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
 vi.mock('react-i18next', () => ({
@@ -47,10 +57,6 @@ vi.mock('../../Card', () => ({
   Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../StatusPill', () => ({
-  StatusPill: ({ label, testID }: { label: string; testID?: string }) =>
-    createElement('span', { 'data-testid': testID }, label),
-}));
 vi.mock('../../Text', () => ({
   Text: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('p', { 'data-testid': testID }, children),
@@ -92,6 +98,7 @@ const summaryOf = (ticks: ActivityTick[]) => buildWeekSummary(ticks, { today: TO
 
 beforeEach(() => {
   drawer.openClimb.mockClear();
+  text.fontScale = 1;
 });
 
 afterEach(() => {
@@ -129,6 +136,18 @@ describe('HomeWeekCard', () => {
     );
     expect(screen.getAllByTestId('home-week-day-active')).toHaveLength(2);
     expect(screen.queryByTestId('home-week-record')).toBeNull();
+  });
+
+  it('puts the run under the title at large text, whole', () => {
+    text.fontScale = 1.35;
+    render(
+      createElement(HomeWeekCard, {
+        summary: summaryOf([tick('2026-11-10', 'send', 22), tick('2026-11-16', 'send', 22)]),
+      }),
+    );
+    expect(screen.getByTestId('home-week-headline').getAttribute('data-direction')).toBeNull();
+    expect(screen.getByTestId('home-week-totals')).toBeTruthy();
+    expect(screen.getByTestId('home-week-running').textContent).toContain('{"count":2}');
   });
 
   it('reads a week with nothing logged yet as a start, keeping the run', () => {

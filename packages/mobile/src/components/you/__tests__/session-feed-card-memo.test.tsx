@@ -83,6 +83,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', async (importOrigin
 }));
 vi.mock('../../../lib/tick-to-climb', () => ({ tickToClimb: heroMocks.tickToClimb }));
 
+vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
@@ -202,6 +203,20 @@ describe('SessionFeedCard React.memo', () => {
     rerender(<SessionFeedCard {...props} voteSummary={{ upvotes: 4, userVote: 1 }} />);
     expect(renderCounter.count).toBe(2);
   });
+});
+
+it('writes the board as its maker does', () => {
+  const hardestSend = { boardType: 'kilter', climbName: 'Jolly Roger', status: 'send', attemptCount: 3 };
+  const { container } = render(
+    <SessionFeedCard
+      session={makeSession({ boardTypes: ['kilter'], hardestSend: hardestSend as SessionFeedItem['hardestSend'] })}
+      onOpenComments={onOpenComments}
+      onPress={onPress}
+      onOpenClimb={onOpenClimb}
+    />,
+  );
+  expect(container.textContent).toContain('Kilter');
+  expect(container.textContent).not.toContain('kilter');
 });
 
 it('opens the comments with whose day it is', () => {

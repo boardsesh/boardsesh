@@ -10,6 +10,7 @@ import {
   estimateClimbListWidth,
   sanitiseClimbListLayout,
   sizedThumbnailRenderWidth,
+  artCardRenderWidth,
 } from '../climb-list-thumbnail-metrics';
 
 vi.mock('react-native', () => ({
@@ -177,6 +178,12 @@ describe('climbListThumbnailRenderWidth: the overlay cache key', () => {
   it('leaves the sized cells on their shipped 5× widths', () => {
     expect(sizedThumbnailRenderWidth(84)).toBe(420);
     expect(sizedThumbnailRenderWidth(64)).toBe(400);
+  });
+
+  it('draws an album-art card at its own pixels, or from the list’s entry where that is enough', () => {
+    expect(artCardRenderWidth(148, 3)).toBe(444);
+    expect(artCardRenderWidth(148, 2)).toBe(400);
+    expect(artCardRenderWidth(104, 3)).toBe(400);
   });
 });
 

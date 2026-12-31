@@ -6,20 +6,20 @@ import { nowMs } from './clock';
  * What this phone keeps for the crew rings on Home, for the one account it names. Every account boundary forgets
  * it (`clearAccountScopedCaches`).
  *
- * - `hadRings`: whether the row had anything last time. A cold start then holds its place, so the answer doesn't
- *   push Home down.
+ * - `hadRings`: whether the row had anything last time, undefined when this phone doesn't know. A cold start holds the
+ *   row's place unless there was nobody, so the answer doesn't push Home down.
  * - `marks`: per climber the newest video they had when their ring was opened, as the server wrote its time. They
  *   count only while the watch history is off: the server then calls everything unwatched, and no ring would ever
  *   clear. They are made either way, because this phone can be the last to hear that the history went off. They
  *   never leave the phone.
  */
-export type CrewRingsMemory = { hadRings: boolean; marks: Readonly<Record<string, string>> };
+export type CrewRingsMemory = { hadRings: boolean | undefined; marks: Readonly<Record<string, string>> };
 type Kept = CrewRingsMemory & { account: string };
 type MemoryStorage = Pick<ReturnType<typeof createMMKV>, 'getString' | 'set' | 'remove'>;
 
 const STORAGE_ID = 'boardsesh-crew-rings-v1';
 const KEY = 'rings';
-const NOTHING: CrewRingsMemory = { hadRings: false, marks: {} };
+const NOTHING: CrewRingsMemory = { hadRings: undefined, marks: {} };
 /** The server only lists videos of 14 days, so an older mark can't hide anything. */
 const MARK_KEPT_MS = 15 * 24 * 60 * 60_000;
 
@@ -54,7 +54,8 @@ function readKept(): Kept | null {
           Object.entries(stored.marks).filter((mark): mark is [string, string] => typeof mark[1] === 'string'),
         )
       : {};
-    return { account: stored.account, hadRings: stored.hadRings === true, marks };
+    const hadRings = typeof stored.hadRings === 'boolean' ? stored.hadRings : undefined;
+    return { account: stored.account, hadRings, marks };
   } catch {
     return null;
   }
@@ -83,6 +84,9 @@ export function readCrewRingsMemory(account: string | undefined): CrewRingsMemor
   const memory = current();
   return memory !== null && memory.account === account ? memory : NOTHING;
 }
+
+/** For the first frame, when the account is still being read. The record goes with every sign-out, so it is theirs. */
+export const hadRingsLastTime = (): boolean | undefined => current()?.hadRings;
 
 export function rememberHadRings(account: string, hadRings: boolean): void {
   const { hadRings: before, marks } = readCrewRingsMemory(account);

@@ -1,3 +1,4 @@
+import { boardTypeLabel } from '@boardsesh/board-constants';
 import type { BetaLink, BoardName, SessionFeedItem, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import { isBetaVideoUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { Image } from 'expo-image';
@@ -32,9 +33,10 @@ import type { WorkoutHeadlineView } from '../session/workout/types';
 import { Text } from '../Text';
 import { AvatarGroup } from './AvatarGroup';
 import { FeedSocialRow } from './FeedSocialRow';
-import { gradeBadgeColor } from './profile-chart-colors';
 import { SessionFeedCardView } from './SessionFeedCardView';
-import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from './SessionFeedHeroView';
+import { FEED_HERO_MEDIA, SESSION_HERO_BOOKMARK_TOP } from './feed-hero-media';
+import { GradeLine } from './GradeLine';
+import { SessionFeedHeroView } from './SessionFeedHeroView';
 import { SessionGradeStrip } from './SessionGradeStrip';
 import { SessionVideos } from './SessionVideos';
 import type { OpenFeedThread } from './use-feed-thread';
@@ -49,9 +51,6 @@ type SessionFeedCardProps = {
   /** The workout the session was climbed to (#6903): one line under the header. */
   workoutHeadline?: WorkoutHeadlineView;
 };
-
-/** Hero media cell — sized for a portrait beta thumbnail / enlarged board art. */
-const HERO_MEDIA = { width: 84, height: 104 } as const;
 
 function formatDuration(minutes: number): string {
   if (minutes < 60) {
@@ -97,10 +96,11 @@ export const SessionFeedCard = memo(function SessionFeedCard({
 
   const primaryBoard = session.boardTypes[0] ?? null;
   const metaLine = compactJoin([
+    primaryBoard ? boardTypeLabel(primaryBoard) : null,
     formatRelativeTime(session.lastTickAt),
-    session.durationMinutes != null && session.durationMinutes > 0 ? formatDuration(session.durationMinutes) : null,
-    primaryBoard,
   ]);
+  const duration =
+    session.durationMinutes != null && session.durationMinutes > 0 ? formatDuration(session.durationMinutes) : null;
 
   const hardestSend = session.hardestSend ?? null;
   // The hardest grade belongs to the hardest send, so it reads on that send's board.
@@ -215,15 +215,16 @@ export const SessionFeedCard = memo(function SessionFeedCard({
       session={session}
       metaLine={metaLine}
       displayHardestGrade={displayHardestGrade}
-      isHardestInLine={videos.length > 0}
+      duration={duration}
       onPress={handleCardPress}
       workoutHeadline={workoutHeadline}
-      avatars={<AvatarGroup participants={session.participants} size={36} />}
+      avatars={<AvatarGroup participants={session.participants} size={40} fallback="monogram" />}
       gradeStrip={
         <SessionGradeStrip
           distribution={session.gradeDistribution}
           totalSends={session.totalSends}
           boardName={getSoleBoardType(session.boardTypes)}
+          isLine
         />
       }
       hero={
@@ -262,6 +263,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           upvotes={voteSummary?.upvotes ?? session.upvotes}
           userVote={voteSummary?.userVote ?? null}
           commentCount={session.commentCount}
+          isLabelled
           onOpenComments={(entityId) => onOpenComments(entityId, session.socialEntityType, session.ownerUserId)}
         />
       }
@@ -273,7 +275,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
 const betaHandle = (betaLink: BetaLink) => betaLink.foreign_username?.trim() || null;
 
 /** `bookmarkTop` of `CardClimbWithBookmark`, for no, one and two lines under the name: with fewer, the name stands lower. */
-const BETA_BOOKMARK_TOPS = [42, 32, 24] as const;
+const BETA_BOOKMARK_TOPS = [47, 36, 27] as const;
 
 function betaHeroBookmarkTop(betaLink: BetaLink, uploaderName: string | null): number {
   const handle = betaHandle(betaLink);
@@ -337,19 +339,10 @@ const BetaHero = memo(function BetaHero({
         <Text variant="caption1" color={brandColors.primary} style={styles.betaEyebrow}>
           {t('sessionFeedCard.betaEyebrow').toUpperCase()}
         </Text>
-        <View style={styles.nameRow}>
-          <Text variant="title3" numberOfLines={2} style={styles.flex}>
-            {tick.climbName ?? t('sessionFeedCard.unknownClimb')}
-          </Text>
-          {displayGrade ? (
-            <Text
-              variant="title3"
-              style={[styles.gradeText, { color: gradeBadgeColor(tick.difficultyName ?? displayGrade) }]}
-            >
-              {displayGrade}
-            </Text>
-          ) : null}
-        </View>
+        <Text variant="title3" emphasized numberOfLines={2}>
+          {tick.climbName ?? t('sessionFeedCard.unknownClimb')}
+        </Text>
+        <GradeLine grade={displayGrade} difficulty={tick.difficultyName} angle={tick.angle} />
         {uploaderName ? (
           <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
             {t('sessionFeedCard.betaBy', { name: uploaderName })}
@@ -385,7 +378,7 @@ const HeroSend = memo(function HeroSend({ tick }: { tick: SessionFeedTickHighlig
             sizeId={boardConfig.sizeId}
             setIds={boardConfig.setIds.join(',')}
             mirrored={tick.isMirror}
-            size={HERO_MEDIA}
+            size={FEED_HERO_MEDIA}
           />
         ) : undefined
       }
@@ -394,23 +387,20 @@ const HeroSend = memo(function HeroSend({ tick }: { tick: SessionFeedTickHighlig
 });
 
 const styles = StyleSheet.create({
-  wrapper: { marginHorizontal: spacing[4], marginTop: spacing[3] },
   heroPressable: {
     margin: -spacing[1],
     padding: spacing[1],
     borderRadius: borderRadius.md,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  headerText: { flex: 1 },
-  title: { fontWeight: '600' },
-  metaLine: { marginTop: 2 },
-  statEmphasis: { fontWeight: '600' },
-  workoutChip: { marginTop: spacing[2] },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
-  hero: { flexDirection: 'row', gap: spacing[3], marginTop: spacing[2] },
-  media: { width: HERO_MEDIA.width, height: HERO_MEDIA.height, borderRadius: borderRadius.md },
+  hero: { flexDirection: 'row', gap: spacing[4], marginTop: spacing[3] },
+  media: { width: FEED_HERO_MEDIA.width, height: FEED_HERO_MEDIA.height, borderRadius: borderRadius.md },
   mediaFallback: { alignItems: 'center', justifyContent: 'center' },
-  betaMedia: { width: HERO_MEDIA.width, height: HERO_MEDIA.height, borderRadius: borderRadius.md, overflow: 'hidden' },
+  betaMedia: {
+    width: FEED_HERO_MEDIA.width,
+    height: FEED_HERO_MEDIA.height,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+  },
   playOverlay: {
     position: 'absolute',
     top: 0,
@@ -442,12 +432,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroDetails: { flex: 1, gap: spacing[1], justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  gradeText: { fontWeight: '700' },
   betaEyebrow: { fontWeight: '700', letterSpacing: 0.6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  statusText: { fontWeight: '600' },
-  divider: { height: StyleSheet.hairlineWidth, marginTop: spacing[2] },
-  footer: { marginTop: spacing[2] },
-  flex: { flex: 1 },
 });

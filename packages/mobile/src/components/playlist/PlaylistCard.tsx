@@ -39,6 +39,7 @@ export type PlaylistCardProps = PlaylistCoverRenderProps &
     /** The muted line under the title: grade first, then who made it (or the board). */
     muted: DiscoverMutedLine;
     onPress: () => void;
+    testID?: string;
   };
 
 /**
@@ -60,6 +61,7 @@ export const PlaylistCard = memo(function PlaylistCard({
   mixKind,
   muted,
   onPress,
+  testID,
   ...cover
 }: PlaylistCardProps) {
   const { t, i18n } = useTranslation('playlists');
@@ -103,6 +105,7 @@ export const PlaylistCard = memo(function PlaylistCard({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={[styles.card, { width: artSize }]}
+      testID={testID}
     >
       <PlaylistCoverArt
         coverId={coverId}

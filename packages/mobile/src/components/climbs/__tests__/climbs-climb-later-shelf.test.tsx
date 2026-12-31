@@ -34,6 +34,7 @@ const box = ({ children, testID, accessibilityLabel, style }: Box & { style?: un
 };
 
 vi.mock('react-native', () => ({
+  PixelRatio: { get: () => 3 },
   View: box,
   Platform: { OS: 'ios' },
   useWindowDimensions: () => ({ fontScale: mocks.fontScale }),

@@ -21,6 +21,8 @@ export type ProjectClimbView = {
   frames: string | null;
   /** Null when neither the phone nor the server knows the climb's board: the row cannot open it. */
   boardConfig: PlaylistBoardConfig | null;
+  /** The climb's own grade, for a climber who gave none. Null without the server's answer. */
+  difficulty: number | null;
   /** No board yet, and the phone or the server may still give one. */
   isResolving?: boolean;
 };
@@ -104,18 +106,20 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
       const key = projectKey(latest.boardType, latest.climbUuid);
       const local = localByKey.get(key);
       const server = serverByKey.get(key);
+      const difficulty = server?.consensusDifficulty ?? null;
       const name = latest.climbName ?? server?.climbName ?? null;
       if (local) {
         views.set(key, {
           name,
+          difficulty,
           frames: local.frames,
           boardConfig: getBoardConfigForClimb(local.boardType, local.layoutId, local.compatibleSizeIds),
         });
       } else if (server) {
-        views.set(key, { name, frames: server.frames ?? null, boardConfig: feedBoardConfig(server) });
+        views.set(key, { name, difficulty, frames: server.frames ?? null, boardConfig: feedBoardConfig(server) });
       } else {
         const isResolving = isReadingPhone || isAskingServer;
-        views.set(key, { name, frames: null, boardConfig: null, ...(isResolving ? { isResolving } : {}) });
+        views.set(key, { name, difficulty, frames: null, boardConfig: null, ...(isResolving ? { isResolving } : {}) });
       }
     }
     return views;

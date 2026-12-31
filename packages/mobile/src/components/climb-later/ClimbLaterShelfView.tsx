@@ -1,13 +1,11 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { memo, useCallback, useMemo } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useBoldText } from '../../hooks/use-bold-text';
 import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { textStyles as fallbackTextStyles } from '../../theme/typography';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 import { ClimbArtCard, climbArtForWidth, type ClimbArtThumbnail } from '../ClimbArtCard';
 import { Icon } from '../Icon';
@@ -15,7 +13,7 @@ import { PressableSurface } from '../PressableSurface';
 import { ShelfDismissButton } from '../ShelfDismissButton';
 import { ShelfSection } from '../ShelfHeader';
 import { Text } from '../Text';
-import { savedLineHeight } from './saved-line-height';
+import { useClimbCardDetailHeight } from '../use-climb-card-detail-height';
 
 /** Three across a phone, like the gym's "New here?" cards. */
 const CARD_ART = climbArtForWidth(104);
@@ -90,23 +88,6 @@ const ClimbLaterCard = memo(function ClimbLaterCard({
   );
 });
 
-/** The room every card keeps for where a climb was saved, at the climber's text size. */
-function useSavedLineRoom(climbs: readonly ClimbLaterShelfClimb[]): number {
-  const { t } = useTranslation('common');
-  const { textStyles } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const boldText = useBoldText();
-  return useMemo(() => {
-    const lines = climbs.flatMap(({ savedAngle }) =>
-      savedAngle === null ? [] : [t('climbLater.shelf.savedAt', { angle: savedAngle })],
-    );
-    const { fontSize = fallbackTextStyles.caption1.fontSize, lineHeight = fallbackTextStyles.caption1.lineHeight } =
-      textStyles.caption1;
-    const reading = { fontScale, platform: Platform.OS, boldText };
-    return savedLineHeight(lines, CARD_ART.width, { fontSize, lineHeight }, reading);
-  }, [climbs, t, textStyles, fontScale, boldText]);
-}
-
 /** The last tile, a card's size: the whole list, on every board. */
 const SeeAllCard = memo(function SeeAllCard({ count, onPress }: { count: number; onPress: () => void }) {
   const { t } = useTranslation('common');
@@ -170,7 +151,14 @@ export const ClimbLaterShelfView = memo(function ClimbLaterShelfView({
     const cards: ShelfItem[] = climbs.map((climb, position) => ({ kind: 'climb', climb, position }));
     return savedCount > climbs.length ? [...cards, { kind: 'all', count: savedCount }] : cards;
   }, [climbs, savedCount]);
-  const savedLineRoom = useSavedLineRoom(climbs);
+  const savedLines = useMemo(
+    () =>
+      climbs.map(({ savedAngle }) =>
+        savedAngle === null ? [] : [t('climbLater.shelf.savedAt', { angle: savedAngle })],
+      ),
+    [climbs, t],
+  );
+  const savedLineRoom = useClimbCardDetailHeight(savedLines, CARD_ART.width);
   const handleSeeAll = useCallback(() => {
     hapticLight();
     onSeeAll();

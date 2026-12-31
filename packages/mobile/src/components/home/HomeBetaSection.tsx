@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
-import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
+import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { useVideoFeed } from '../climb-videos/use-video-feed';
 import { openVideo } from '../video-player/open-video';
@@ -21,6 +21,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { HOME_BETA_CARD_SIZE, HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb } from './HomeBetaShelf';
 import { homeBetaItems } from './home-beta-items';
+import { useLinkGrades } from './use-link-grades';
 import { useLinksFirst } from './use-links-first';
 
 // One page, never more: the shelf is a glance, not a feed.
@@ -77,6 +78,7 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     hasLinks: enabled && links.length > 0,
   });
   const items = useMemo(() => homeBetaItems(posted, links, linksFirst), [posted, links, linksFirst]);
+  const linkGrades = useLinkGrades(links, enabled);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);
@@ -109,7 +111,9 @@ export const HomeBetaSection = memo(function HomeBetaSection({
       ? t('mobile.home.sections.beta.titleNamed', { board: boardTypeLabel(boardType) })
       : t('mobile.home.sections.beta.title');
   const blockedOffline = offline.isBlocked && (offline.reason === 'offline' || offline.reason === 'offline_mode');
-  const shelf = <HomeBetaShelf items={items} onOpenVideo={openPosted} onOpenClimb={openClimb} />;
+  const shelf = (
+    <HomeBetaShelf items={items} linkGrades={linkGrades} onOpenVideo={openPosted} onOpenClimb={openClimb} />
+  );
 
   let body;
   if (first) {
@@ -186,7 +190,7 @@ function StateRow({
 
 const styles = StyleSheet.create({
   section: {
-    paddingBottom: spacing[5],
+    paddingBottom: SHELF_SECTION_GAP,
   },
   body: {
     paddingTop: SHELF_HEADER_CONTENT_GAP,

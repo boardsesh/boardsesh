@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { WeekDay, WeekSummary } from '@boardsesh/profile-stats';
@@ -13,20 +13,22 @@ import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigatio
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
-import { StatusPill } from '../StatusPill';
+import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { Text } from '../Text';
 import { localDateFromDayKey } from '../you/activity-heatmap-model';
-import { HomeSectionFrame } from './HomeSectionFrame';
 import { useWeekSummary } from './use-week-summary';
 
-const DOT_SIZE = 28;
+const DOT_SIZE = 30;
 const TODAY_RING = 2;
-/** A run of one week is just this week; the pill shows from the second. */
+/** A run of one week is just this week; the words show from the second. */
 const MIN_WEEKS_SHOWN = 2;
+/** From here the weeks never fit beside the title, so they have a line of their own. */
+const STACKED_FONT_SCALE = 1.35;
 const NARROW_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'narrow' };
 const LONG_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'long' };
 
@@ -42,14 +44,13 @@ const LONG_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'long' };
  */
 export const HomeWeekSection = memo(function HomeWeekSection() {
   const summary = useWeekSummary(true);
-  const { t } = useTranslation('feed');
   if (!summary) {
     return null;
   }
   return (
-    <HomeSectionFrame title={t('mobile.home.sections.week.title')} testID="home-section-week">
+    <View style={styles.section} testID="home-section-week">
       <HomeWeekCard summary={summary} />
-    </HomeSectionFrame>
+    </View>
   );
 });
 
@@ -81,14 +82,23 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
   const { systemColors } = useTheme();
   const { formatGradeByDifficultyId } = useGradeFormat();
   const { record, hardestSend } = summary;
+  const isStacked = useWindowDimensions().fontScale >= STACKED_FONT_SCALE;
 
+  const title = (
+    <Text variant="title2" emphasized accessibilityRole="header" color={systemColors.label}>
+      {t('mobile.home.sections.week.title')}
+    </Text>
+  );
   // Quiet, and only a start line: dots would be a row of blanks.
   if (summary.isEmpty || summary.isDormant) {
     return (
       <Card>
-        <Text variant="body" color={systemColors.secondaryLabel} testID="home-week-start">
-          {t('mobile.home.sections.week.empty')}
-        </Text>
+        <View style={styles.empty}>
+          {title}
+          <Text variant="body" color={systemColors.secondaryLabel} testID="home-week-start">
+            {t('mobile.home.sections.week.empty')}
+          </Text>
+        </View>
       </Card>
     );
   }
@@ -160,33 +170,33 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
   };
   return (
     <Card>
-      <View style={styles.headline}>
-        <View style={styles.totals}>
-          {/* A week with nothing logged yet reads as a start, never as "0 sessions". */}
-          {summary.sessions > 0 ? (
-            <Text variant="headline" color={systemColors.label} testID="home-week-totals">
-              {totals}
-            </Text>
-          ) : (
-            <Text variant="body" color={systemColors.secondaryLabel} testID="home-week-start">
-              {t('mobile.home.sections.week.empty')}
-            </Text>
-          )}
-          {/* Wraps rather than truncates: a V-grade is never cut. */}
-          {hardestGrade ? (
-            <Text variant="subheadline" color={systemColors.secondaryLabel} testID="home-week-hardest">
-              {t('mobile.home.sections.week.hardest', { grade: hardestGrade })}
-            </Text>
-          ) : null}
-        </View>
+      <View style={isStacked ? styles.headlineStacked : styles.headline} testID="home-week-headline">
+        {title}
         {summary.weeksRunning >= MIN_WEEKS_SHOWN ? (
-          <StatusPill
-            label={t('mobile.home.sections.week.weeksRunning', { count: summary.weeksRunning })}
-            testID="home-week-running"
-          />
+          <Text variant="footnote" color={systemColors.secondaryLabel} testID="home-week-running">
+            {t('mobile.home.sections.week.weeksRunning', { count: summary.weeksRunning })}
+          </Text>
         ) : null}
       </View>
       <WeekDots days={summary.days} />
+      <View style={styles.totals}>
+        {/* A week with nothing logged yet reads as a start, never as "0 sessions". */}
+        {summary.sessions > 0 ? (
+          <Text variant="subheadline" emphasized color={systemColors.label} testID="home-week-totals">
+            {totals}
+          </Text>
+        ) : (
+          <Text variant="subheadline" color={systemColors.secondaryLabel} testID="home-week-start">
+            {t('mobile.home.sections.week.empty')}
+          </Text>
+        )}
+        {/* Wraps rather than truncates: a V-grade is never cut. */}
+        {hardestGrade ? (
+          <Text variant="subheadline" color={systemColors.secondaryLabel} testID="home-week-hardest">
+            {t('mobile.home.sections.week.hardest', { grade: hardestGrade })}
+          </Text>
+        ) : null}
+      </View>
       {resolveHomeWeekCard()}
     </Card>
   );
@@ -194,7 +204,7 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
 
 const WeekDots = memo(function WeekDots({ days }: { days: readonly WeekDay[] }) {
   const { t, i18n } = useTranslation('feed');
-  const { chartColors, brandColors, systemColors } = useTheme();
+  const { brandColors, systemColors } = useTheme();
   const locale = i18n.language;
   const labels = useMemo(() => {
     const narrow = getCachedDateTimeFormat(locale, NARROW_WEEKDAY);
@@ -209,6 +219,12 @@ const WeekDots = memo(function WeekDots({ days }: { days: readonly WeekDay[] }) 
     });
   }, [days, locale, t]);
 
+  const resolveInk = ({ active, isToday }: WeekDay) => {
+    if (active) {
+      return brandColors.onAccent;
+    }
+    return isToday ? systemColors.label : systemColors.secondaryLabel;
+  };
   return (
     <View style={styles.dots} testID="home-week-dots">
       {days.map((day, index) => (
@@ -222,14 +238,20 @@ const WeekDots = memo(function WeekDots({ days }: { days: readonly WeekDay[] }) 
           <View
             style={[
               styles.dot,
-              { backgroundColor: day.active ? chartColors.accent : systemColors.tertiaryFill },
-              day.isToday ? { borderWidth: TODAY_RING, borderColor: brandColors.accent } : null,
+              { backgroundColor: day.active ? brandColors.accent : systemColors.tertiaryFill },
+              day.isToday ? { borderWidth: TODAY_RING, borderColor: systemColors.label } : null,
               day.isFuture ? styles.future : null,
             ]}
-          />
-          <Text variant="caption2" color={day.isToday ? systemColors.label : systemColors.secondaryLabel}>
-            {labels[index].letter}
-          </Text>
+          >
+            <Text
+              variant="caption1"
+              emphasized
+              color={resolveInk(day)}
+              maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
+            >
+              {labels[index].letter}
+            </Text>
+          </View>
         </View>
       ))}
     </View>
@@ -237,14 +259,23 @@ const WeekDots = memo(function WeekDots({ days }: { days: readonly WeekDay[] }) 
 });
 
 const styles = StyleSheet.create({
+  section: { paddingHorizontal: spacing[4], paddingBottom: SHELF_SECTION_GAP },
+  empty: { gap: spacing[2] },
   headline: {
     flexDirection: 'row',
+    // Many weeks go under the title before they squeeze it.
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: spacing[3],
+    rowGap: spacing[1],
+  },
+  headlineStacked: {
     alignItems: 'flex-start',
-    gap: spacing[2],
+    gap: spacing[1],
   },
   totals: {
-    flex: 1,
-    minWidth: 0,
+    paddingTop: spacing[3],
     gap: spacing[1],
   },
   dots: {
@@ -254,12 +285,13 @@ const styles = StyleSheet.create({
   },
   day: {
     alignItems: 'center',
-    gap: spacing[1],
   },
   dot: {
     width: DOT_SIZE,
     height: DOT_SIZE,
     borderRadius: DOT_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   future: {
     opacity: 0.5,

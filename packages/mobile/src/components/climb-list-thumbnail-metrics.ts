@@ -193,6 +193,15 @@ export function sizedThumbnailRenderWidth(cellWidth: number): number {
 }
 
 /**
+ * Overlay + background width for an album-art card: its own pixels, never under the
+ * list's 400. A 104pt card is 312px at 3×, so it paints from the climb list's cached
+ * render; a 148pt card is 444px there and the list's 400 at 2×.
+ */
+export function artCardRenderWidth(cardWidth: number, pixelRatio: number): number {
+  return Math.max(LIST_RENDER_WIDTH_FLOOR, Math.ceil(cardWidth * pixelRatio));
+}
+
+/**
  * The thumbnail size of the rows below. The Climbs list provides the size its
  * column count picked; every other host of the row visual (queue, playlists,
  * sheets, the Settings preview) reads the one-column default.

@@ -72,12 +72,12 @@
           "climbersMonth_other": "本月 {{count}} 位攀爬者",
           "usual": "通常 {{usual}}",
           "setterFollowed": "来自你关注的定线员",
-          "followedUnnamed_one": "你关注的 {{count}} 位攀爬者试过",
-          "followedUnnamed_other": "你关注的 {{count}} 位攀爬者试过",
-          "followedTried_one": "{{names}} 试过",
-          "followedTried_other": "{{names}} 试过",
+          "followedUnnamed_one": "你关注的 {{count}} 位攀爬者记录过",
+          "followedUnnamed_other": "你关注的 {{count}} 位攀爬者记录过",
+          "followedLogged_one": "{{names}} 记录过",
+          "followedLogged_other": "{{names}} 记录过",
           "tags": {
-            "yourProject": "你的项目",
+            "yourProject": "你的磕线目标",
             "inRange": "在你的水平",
             "stepUp": "进阶一级",
             "atBest": "你的极限"
@@ -168,7 +168,7 @@
         "seen": "{{name}}，没有新视频，重看视频"
       },
       "tiles": {
-        "topProject": "首要项目",
+        "topProject": "首要磕线目标",
         "newBeta": "新 Beta",
         "newBetaPill": "新"
       }
@@ -306,7 +306,6 @@
     "flashesCount_one": "{{count}} 次 Flash",
     "flashesCount_other": "{{count}} 次 Flash",
     "hardestGrade": "最高难度 {{grade}}",
-    "hardestInLine": "最高难度 {{grade}}",
     "status": {
       "flash": "Flash",
       "send": "完攀",

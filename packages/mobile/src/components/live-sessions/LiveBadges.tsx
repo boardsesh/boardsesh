@@ -20,10 +20,13 @@ export const LiveGradeChip = memo(function LiveGradeChip({
   rawGrade,
   label,
   color,
+  maxFontSizeMultiplier = CHROME_LABEL_MAX_FONT_SCALE,
 }: {
   rawGrade: string;
   label: string;
   color?: string;
+  /** Where the grade stops growing with the climber's text size. */
+  maxFontSizeMultiplier?: number;
 }) {
   const fill = color ?? getGradeColor(rawGrade) ?? DEFAULT_GRADE_COLOR;
   return (
@@ -31,7 +34,7 @@ export const LiveGradeChip = memo(function LiveGradeChip({
       <Text
         variant="caption1"
         color={readableTextColor(fill)}
-        maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={styles.bold}
       >
         {label}

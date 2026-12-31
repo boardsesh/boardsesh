@@ -68,37 +68,8 @@ vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () =
 vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ openPlayDrawer: mocks.openPlayDrawer }),
 }));
-vi.mock('../../InsetGroupedList', () => ({
-  InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-}));
-vi.mock('../HomeSectionFrame', () => ({
-  HomeSectionFrame: ({ title, testID, children }: { title: string; testID: string; children?: ReactNode }) =>
-    createElement('section', { 'data-testid': testID, 'aria-label': title }, children),
-}));
-vi.mock('../HomeSeeAllRow', () => ({
-  HomeSeeAllRow: ({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) =>
-    createElement('button', { onClick: onPress, 'data-testid': testID }, label),
-}));
-vi.mock('../../ClimbListThumbnail', () => ({
-  ClimbListThumbnail: ({ boardName, sizeId, mirrored }: { boardName: string; sizeId: number; mirrored?: boolean }) =>
-    createElement('i', { 'data-testid': 'art' }, `${boardName} ${sizeId}${mirrored ? ' mirrored' : ''}`),
-}));
-vi.mock('../../ArtRow', () => ({
-  ArtRow: (row: {
-    art: ReactNode;
-    title: string;
-    subtitle: string;
-    accessibilityLabel: string;
-    onPress: () => void;
-    testID: string;
-  }) =>
-    createElement(
-      'button',
-      { onClick: row.onPress, 'data-testid': row.testID, title: row.title, 'aria-label': row.accessibilityLabel },
-      row.art,
-      createElement('span', null, row.subtitle),
-    ),
-}));
+vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
+vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
 
 import { STORY_BOARDS } from '../../../dev/fixtures/boards';
 import { toQueueClimbs } from '../../../lib/climb-types';
@@ -227,7 +198,7 @@ describe('draws nothing and asks for nothing', () => {
   });
 });
 
-describe('the rows', () => {
+describe('the cards', () => {
   it('are the last three saves, each on its board with its angle, with no request', async () => {
     await Promise.all([homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb].map((climb) => onPhone(climb)));
     hold(
@@ -238,12 +209,12 @@ describe('the rows', () => {
     );
     show();
     await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, homewallClimb.uuid, moonboardClimb.uuid]));
-    const texts = screen.getAllByTestId(/^home-climb-later-(?!all)/).map((row) => row.textContent);
+    const texts = screen.getAllByTestId(/^home-climb-later-(?!all)/).map((card) => card.textContent);
     // Saved at 30, graded at 40: the grade says so. The climber's own board opens at its own 40.
-    expect(texts[0]).toMatch(/^tension \d+.+ setAngleMarker\(40\) · [^·]+\nsavedAt\(30\)$/);
-    expect(texts[1]).toMatch(new RegExp(`^kilter ${HOMEWALL.board.sizeId}.+ · [^·]+\nsavedAt\\(20\\)$`));
+    expect(texts[0]).toMatch(/ \| setAngleMarker\(40\) \| [^|]+ \| savedAt\(30\)$/);
+    expect(texts[1]).toMatch(/^[^|]+ \| [^|]+ \| [^|]+ \| savedAt\(20\)$/);
     expect(texts[1]).not.toContain('setAngleMarker');
-    expect(texts[2]).toMatch(/^moonboard \d+.+ · [^·]+\nsavedAt\(25\)$/);
+    expect(texts[2]).toMatch(/ \| setAngleMarker\(40\) \| [^|]+ \| savedAt\(25\)$/);
     // Spoken as one sentence, with no line break or separator in it.
     expect(screen.getByTestId(rowId(homewallClimb)).getAttribute('aria-label')).toMatch(
       new RegExp(`^${homewallClimb.name}, [^·\\n]+, [^·\\n]+, savedAt\\(20\\)$`),
@@ -251,6 +222,18 @@ describe('the rows', () => {
     expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
     await settle();
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('leave out the board and the angle on the cards while they are all the climber’s own, and still say them', async () => {
+    await onPhone(homewallClimb);
+    await onPhone(otherHomewallClimb);
+    hold(saveOf(homewallClimb, 2, 40), saveOf(otherHomewallClimb, 1, 20));
+    show();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const cardOf = (climb: Climb) => screen.getByTestId(rowId(climb));
+    expect(cardOf(homewallClimb).textContent).toMatch(/^[^|]+ \| [^|]+$/);
+    expect(cardOf(homewallClimb).getAttribute('aria-label')).toContain('savedAt(40)');
+    expect(cardOf(otherHomewallClimb).textContent).toMatch(/^[^|]+ \| [^|]+ \| savedAt\(20\)$/);
   });
 
   it('lose a climb once it is sent, and the next save takes its place, with no request', async () => {

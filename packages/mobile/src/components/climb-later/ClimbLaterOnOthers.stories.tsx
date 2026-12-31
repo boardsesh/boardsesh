@@ -24,13 +24,13 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { spacing } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
 import { Card } from '../Card';
-import { NEW_CLIMB_THUMBNAIL_SIZE, NewClimbHeroView } from '../feed/NewClimbHeroView';
+import { NewClimbHeroView } from '../feed/NewClimbHeroView';
 import { PressableSurface } from '../PressableSurface';
 import { formatAttemptText, SessionTickRowView, type SessionTickRowViewProps } from '../session/SessionTickRowView';
 import { STORY_FEED_SESSION } from '../session/workout/workout-story-fixtures';
 import { LogbookSessionCardCell } from '../you/logbook-sessions/LogbookSessionCardCell';
 import { LogbookRowView, type LogbookRowViewProps } from '../you/LogbookRowView';
-import { gradeBadgeColor } from '../you/profile-chart-colors';
+import { FEED_HERO_MEDIA } from '../you/feed-hero-media';
 import { ClimbLaterBookmarkSpace, ClimbLaterBookmarkView } from './ClimbLaterBookmarkView';
 
 type Look = 'before' | 'after';
@@ -156,8 +156,8 @@ function NewClimbStory(controls: StoryRenderControls) {
             <NewClimbHeroView
               climbName={climb.name}
               grade={formatStoryGrade(climb.difficulty)}
-              gradeColor={gradeBadgeColor(climb.difficulty)}
-              angle={`${BOARD.board.angle}°`}
+              difficulty={climb.difficulty}
+              angle={BOARD.board.angle}
               boardName="Kilter"
               onPress={noop}
               bookmark={cardBookmark(look)}
@@ -166,7 +166,7 @@ function NewClimbStory(controls: StoryRenderControls) {
                   {...BOARD.board}
                   climbUuid={artId(look, climb.uuid)}
                   frames={climb.frames}
-                  size={NEW_CLIMB_THUMBNAIL_SIZE}
+                  size={FEED_HERO_MEDIA}
                 />
               }
             />

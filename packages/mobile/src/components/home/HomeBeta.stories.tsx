@@ -7,6 +7,7 @@ import { useAllThere } from '../../dev/stories/VideoPageScene';
 import { ToastProvider } from '../../providers/toast-provider';
 import { SHELF_HEADER_CONTENT_GAP, ShelfHeader } from '../ShelfHeader';
 import { HomeStory } from './Home.stories';
+import { linkGradeKey, type LinkGrades } from './link-grades';
 import { HomeBetaShelf, type HomeBetaItem } from './HomeBetaShelf';
 
 // Fresh beta on Home with videos posted here (#9148). Every picture is one flat colour.
@@ -30,7 +31,7 @@ const POSTED = [
   posted('three', 'Robin', 'The Long Way Round the Corner', 12),
   posted('four', 'Maximiliana Featherstonehaugh', 'Pocket Change', 71),
 ];
-const LINKED: HomeBetaItem = {
+const LINKED: Extract<HomeBetaItem, { kind: 'link' }> = {
   kind: 'link',
   video: {
     climbName: 'Warm Hands',
@@ -50,6 +51,8 @@ const LINKED: HomeBetaItem = {
   },
 };
 
+const LINK_GRADES: LinkGrades = new Map([[linkGradeKey(LINKED.video), '6c/V5']]);
+
 function BetaShelf({ items }: { items: readonly HomeBetaItem[] }) {
   const { t } = useTranslation('feed');
   return (
@@ -59,7 +62,7 @@ function BetaShelf({ items }: { items: readonly HomeBetaItem[] }) {
         action={{ label: t('mobile.home.sections.beta.watchAll'), onPress: noop }}
       />
       <View style={{ paddingTop: SHELF_HEADER_CONTENT_GAP }}>
-        <HomeBetaShelf items={items} onOpenVideo={noop} onOpenClimb={noop} />
+        <HomeBetaShelf items={items} linkGrades={LINK_GRADES} onOpenVideo={noop} onOpenClimb={noop} />
       </View>
     </ToastProvider>
   );

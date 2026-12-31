@@ -1,3 +1,4 @@
+import { boardTypeLabel } from '@boardsesh/board-constants';
 import { formatGrade } from '@boardsesh/play-view';
 import type { SessionFeedItem } from '@boardsesh/shared-schema';
 import { useCallback, useState, type ReactNode } from 'react';
@@ -8,7 +9,8 @@ import type { WorkoutHeadlineView } from '../../components/session/workout/types
 import { AvatarGroup } from '../../components/you/AvatarGroup';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
 import { SessionFeedCardView } from '../../components/you/SessionFeedCardView';
-import { SESSION_HERO_BOOKMARK_TOP, SessionFeedHeroView } from '../../components/you/SessionFeedHeroView';
+import { SESSION_HERO_BOOKMARK_TOP } from '../../components/you/feed-hero-media';
+import { SessionFeedHeroView } from '../../components/you/SessionFeedHeroView';
 import { SessionGradeStripView } from '../../components/you/SessionGradeStripView';
 import { SessionVideosView } from '../../components/you/SessionVideosView';
 import type { SessionVideos } from '../../lib/climb-videos/session-videos';
@@ -56,23 +58,22 @@ export function SessionFeedStoryCard({
   return (
     <SessionFeedCardView
       session={session}
-      metaLine={[t('summary.minutes', { count: session.durationMinutes ?? 74 }), session.boardTypes[0]]
-        .filter(Boolean)
-        .join(' · ')}
+      metaLine={session.boardTypes.map(boardTypeLabel).join(' · ')}
+      duration={t('summary.minutes', { count: session.durationMinutes ?? 74 })}
       displayHardestGrade={formatStoryGrade(
         session.hardestGrade,
         session.hardestSend?.boardType ?? session.boardTypes[0],
       )}
-      isHardestInLine={Boolean(videos?.videos.length)}
       onPress={noop}
       workoutHeadline={workoutHeadline}
-      avatars={<AvatarGroup participants={session.participants} size={36} interactive={false} />}
+      avatars={<AvatarGroup participants={session.participants} size={40} fallback="monogram" interactive={false} />}
       gradeStrip={
         <SessionGradeStripView
           distribution={session.gradeDistribution}
           totalSends={session.totalSends}
           boardName={session.boardTypes[0]}
           formatAnyBoardGrade={formatStoryGrade}
+          isLine
         />
       }
       hero={
@@ -89,6 +90,7 @@ export function SessionFeedStoryCard({
           commentCount={session.commentCount}
           onVote={toggleVote}
           onOpenComments={noop}
+          isLabelled
         />
       }
     />

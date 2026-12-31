@@ -6,19 +6,19 @@ import { CardClimbWithBookmark } from '../climb-later/ClimbLaterBookmarkView';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
+import { FEED_HERO_MEDIA } from '../you/feed-hero-media';
+import { GradeLine } from '../you/GradeLine';
 
-/** Matches SessionFeedCard's hero media, so the two cards line up in the feed. */
-export const NEW_CLIMB_THUMBNAIL_SIZE = { width: 84, height: 104 };
-
-/** With one line fewer under the name, the name stands lower. */
-const BOOKMARK_TOP_WITHOUT_ANGLE = spacing[3];
+/** `bookmarkTop` of `CardClimbWithBookmark`. With one line fewer under the name, the name stands lower. */
+const BOOKMARK_TOP = 14;
+const BOOKMARK_TOP_WITHOUT_GRADE_LINE = 26;
 
 export type NewClimbHeroViewProps = {
   climbName: string | null | undefined;
   grade: string | null;
-  gradeColor: string | undefined;
-  /** Angle and board are separate lines, not a joined string: an ungraded climb never collapses into a bare "30°". */
-  angle: string | null;
+  /** The grade as the board has it, for its colour. */
+  difficulty: string | null | undefined;
+  angle: number | null;
   boardName: string;
   onPress: () => void;
   /** The board art. Without it the card draws a plain tile. */
@@ -26,11 +26,11 @@ export type NewClimbHeroViewProps = {
   bookmark?: ReactNode;
 };
 
-/** One climb of a new-climb card: board art, name, grade on the right, angle and board. */
+/** One climb of a new-climb card, as the session card draws its hardest send: board art, name, grade, angle and board. */
 export function NewClimbHeroView({
   climbName,
   grade,
-  gradeColor,
+  difficulty,
   angle,
   boardName,
   onPress,
@@ -38,13 +38,19 @@ export function NewClimbHeroView({
   bookmark,
 }: NewClimbHeroViewProps) {
   const { systemColors } = useTheme();
+  const hasGradeLine = grade !== null || angle !== null;
   return (
-    <CardClimbWithBookmark bookmark={bookmark} bookmarkTop={angle ? 0 : BOOKMARK_TOP_WITHOUT_ANGLE}>
+    <CardClimbWithBookmark
+      bookmark={bookmark}
+      bookmarkTop={hasGradeLine ? BOOKMARK_TOP : BOOKMARK_TOP_WITHOUT_GRADE_LINE}
+    >
       <PressableSurface
         onPress={onPress}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={[climbName, grade, angle, boardName].filter(Boolean).join(', ')}
+        accessibilityLabel={[climbName, grade, angle === null ? null : `${angle}°`, boardName]
+          .filter(Boolean)
+          .join(', ')}
         style={newClimbHeroStyles.pressable}
       >
         <View style={newClimbHeroStyles.hero}>
@@ -54,21 +60,10 @@ export function NewClimbHeroView({
             </View>
           )}
           <View style={styles.details}>
-            <View style={styles.nameRow}>
-              <Text variant="title3" numberOfLines={2} style={styles.flex}>
-                {climbName}
-              </Text>
-              {grade ? (
-                <Text variant="title3" style={[styles.gradeText, { color: gradeColor }]}>
-                  {grade}
-                </Text>
-              ) : null}
-            </View>
-            {angle ? (
-              <Text variant="body" color={systemColors.secondaryLabel} numberOfLines={1}>
-                {angle}
-              </Text>
-            ) : null}
+            <Text variant="title3" emphasized numberOfLines={2}>
+              {climbName}
+            </Text>
+            <GradeLine grade={grade} difficulty={difficulty} angle={angle} />
             <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
               {boardName}
             </Text>
@@ -82,19 +77,16 @@ export function NewClimbHeroView({
 /** Shared with the card's "See all" page, which takes the same place in the rail. */
 export const newClimbHeroStyles = StyleSheet.create({
   pressable: { margin: -spacing[1], padding: spacing[1], borderRadius: borderRadius.md },
-  hero: { flexDirection: 'row', gap: spacing[3], minHeight: NEW_CLIMB_THUMBNAIL_SIZE.height },
+  hero: { flexDirection: 'row', gap: spacing[4], minHeight: FEED_HERO_MEDIA.height },
 });
 
 const styles = StyleSheet.create({
   mediaFallback: {
-    width: NEW_CLIMB_THUMBNAIL_SIZE.width,
-    height: NEW_CLIMB_THUMBNAIL_SIZE.height,
+    width: FEED_HERO_MEDIA.width,
+    height: FEED_HERO_MEDIA.height,
     borderRadius: borderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   details: { flex: 1, gap: spacing[1], justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  gradeText: { fontWeight: '700' },
-  flex: { flex: 1 },
 });

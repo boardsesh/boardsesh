@@ -75,26 +75,19 @@ vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer: mocks.openClimb }));
 vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: mocks.push }) }));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
-vi.mock('../../InsetGroupedList', () => ({
-  InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-}));
-vi.mock('../../StatusPill', () => ({ StatusPill: ({ label }: { label: string }) => createElement('b', null, label) }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('h3', null, children),
 }));
-vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
-vi.mock('../HomeSectionFrame', () => ({
-  HomeSectionFrame: ({ title, testID, children }: { title: string; testID: string; children?: ReactNode }) =>
+vi.mock('../../ShelfHeader', () => ({
+  SHELF_HEADER_CONTENT_GAP: 8,
+  ShelfSection: ({ title, testID, children }: { title: string; testID: string; children?: ReactNode }) =>
     createElement('section', { 'data-testid': testID, 'aria-label': title }, children),
 }));
-vi.mock('../HomeSeeAllRow', () => ({
-  HomeSeeAllRow: ({ onPress, testID }: { onPress: () => void; testID: string }) =>
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ onPress, testID }: { onPress: () => void; testID: string }) =>
     createElement('button', { onClick: onPress, 'data-testid': testID }),
 }));
-vi.mock('../../ArtRow', () => ({
-  ArtRow: (row: { title: string; subtitle: string; status?: ReactNode; onPress: () => void; testID: string }) =>
-    createElement('button', { onClick: row.onPress, 'data-testid': row.testID }, row.title, row.status, row.subtitle),
-}));
+vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
 
 import { HomeBoardWeekSection } from '../board-week/HomeBoardWeekSection';
 
@@ -143,7 +136,7 @@ describe('This week on your board', () => {
     });
   });
 
-  it('draws three rows a list at most', async () => {
+  it('draws three climbs a list at most', async () => {
     answer(
       ['a', 'b', 'c', 'd'].map((uuid) => weekRow(uuid)),
       [],
@@ -268,14 +261,14 @@ describe('This week on your board', () => {
   });
 
   it.each([
-    ['the stats are from another angle than the board', 20, 30, 'V5 mobile.climbRow.setAngleMarker(20)'],
+    ['the stats are from another angle than the board', 20, 30, 'V5, mobile.climbRow.setAngleMarker(20)'],
     ['the stats are at the angle of the board', 40, 30, 'V5'],
   ])('marks the grade with its own angle when %s', async (_name, statsAngle, topAngle, grade) => {
     const row = weekRow('t1', { topAngle });
     answer([{ ...row, climb: { ...row.climb, statsAngle } }], []);
     render(section());
-    const text = (await screen.findByTestId('home-board-week-climb-t1')).textContent;
-    expect(text).toContain(`${grade} · mobile.home.sections.boardWeek.`);
+    const text = (await screen.findByTestId('home-board-week-climb-t1')).getAttribute('aria-label');
+    expect(text).toContain(`${grade}, mobile.home.sections.boardWeek.`);
     if (grade === 'V5') {
       expect(text).not.toContain('setAngleMarker');
     }

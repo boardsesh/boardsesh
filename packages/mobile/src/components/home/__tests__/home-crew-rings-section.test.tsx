@@ -10,6 +10,7 @@ const { app } = vi.hoisted(() => ({
   app: {
     isAuthenticated: true,
     isFocused: true,
+    isReadingAccount: false,
     isOffline: false,
     canWatch: true,
     isHistoryOff: false,
@@ -81,7 +82,10 @@ vi.mock('../../../providers/queue-provider', () => ({ useQueueSessionId: () => (
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
-  useStoredUserId: (enabled: boolean) => ({ userId: enabled ? 'me' : undefined, isLoading: false }),
+  useStoredUserId: (enabled: boolean) => ({
+    userId: enabled && !app.isReadingAccount ? 'me' : undefined,
+    isLoading: app.isReadingAccount,
+  }),
 }));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => app.isOffline }));
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({
@@ -172,6 +176,7 @@ beforeEach(() => {
   Object.assign(app, {
     isAuthenticated: true,
     isFocused: true,
+    isReadingAccount: false,
     isOffline: false,
     canWatch: true,
     isHistoryOff: false,
@@ -241,10 +246,10 @@ describe('the crew rings on Home', () => {
     expect(app.askVideos).not.toHaveBeenCalled();
   });
 
-  it('holds its place while it waits only when there were rings last time, and skips the count then', async () => {
+  it('holds its place while it waits, and skips the count when there were rings last time', async () => {
     app.sessions = undefined;
     open();
-    expect(screen.queryByTestId('home-crew-rings-loading')).toBeNull();
+    expect(screen.getByTestId('home-crew-rings-loading')).toBeTruthy();
     cleanup();
     rememberHadRings('me', true);
     open();
@@ -252,11 +257,22 @@ describe('the crew rings on Home', () => {
     expect(app.asksFollows).toBe(false);
   });
 
+  it('holds no place when there was nobody last time, also with the account still being read', async () => {
+    rememberHadRings('me', false);
+    app.isReadingAccount = true;
+    app.sessions = undefined;
+    open();
+    expect(screen.queryByTestId('home-crew-rings-loading')).toBeNull();
+  });
+
   it('draws nobody as live without a signal', async () => {
     app.sessions = [liveSession('s1', ['maya'])];
     app.serverRings = [videoRing('kim', [21])];
     app.isOffline = true;
     open();
+    await waitFor(() => expect(app.askVideos).toHaveBeenCalled());
+    await act(async () => {});
+    [false, true].forEach((isFocused) => focus(isFocused));
     await waitFor(() => expect(labels()).toEqual(['kim Surname, 1 new video, play']));
   });
 
@@ -329,11 +345,12 @@ describe('a row that comes late', () => {
     // A mark that changes nothing on screen draws the section again, as a poll would.
     act(() => goneVideos.hideClimber(`somebody-${app.track.mock.calls.length}-${sessions.length}`));
   };
+  const appTurns = (next: string) => act(() => app.appState.forEach((listener) => listener(next)));
   const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
   it.each([
     ['the next visit', () => (focus(false), focus(true))],
-    ['the app coming back', () => act(() => app.appState.forEach((listener) => listener('active')))],
+    ['the app coming back', () => ['background', 'active'].forEach(appTurns)],
     ['a pull', () => act(() => ringsWerePulled())],
   ])('waits for %s, so Climb stays where the thumb is', async (_moment, comes) => {
     open();

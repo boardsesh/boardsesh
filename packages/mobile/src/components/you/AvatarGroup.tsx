@@ -1,5 +1,5 @@
 import { View, StyleSheet, type ColorValue } from 'react-native';
-import { Avatar } from '../Avatar';
+import { Avatar, type AvatarFallback } from '../Avatar';
 import { PressableAvatar } from '../PressableAvatar';
 import { Text } from '../Text';
 import { avatarFallbackFill, avatarFallbackInk } from '../../theme/colors';
@@ -13,6 +13,8 @@ type Participant = { userId?: string | null; displayName?: string | null; avatar
 type AvatarGroupProps = {
   participants: Participant[];
   size?: number;
+  /** What shows with no photo. Defaults to `initials`. */
+  fallback?: AvatarFallback;
   max?: number;
   /**
    * The real roster size when `participants` is a capped sample (a live session
@@ -36,6 +38,7 @@ type AvatarGroupProps = {
 export function AvatarGroup({
   participants,
   size = 32,
+  fallback,
   max = 3,
   total,
   interactive = true,
@@ -57,9 +60,16 @@ export function AvatarGroup({
         uri={participant?.avatarUrl}
         name={participant?.displayName}
         size={size}
+        fallback={fallback}
       />
     ) : (
-      <Avatar testID={participant?.testID} uri={participant?.avatarUrl} name={participant?.displayName} size={size} />
+      <Avatar
+        testID={participant?.testID}
+        uri={participant?.avatarUrl}
+        name={participant?.displayName}
+        size={size}
+        fallback={fallback}
+      />
     );
 
   const isHighlighted = (participant: Participant | undefined): boolean =>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { rememberedBoardCardHeight } from '../../../lib/home-board-card-memory';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, spacing } from '../../../theme/tokens';
 import { ART_SLOTS } from '../../art-slot';
@@ -10,6 +11,7 @@ import { Icon } from '../../Icon';
 import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
+import { guessedBoardCardHeight } from './board-card-place-height';
 import type { HomeBoardCardState } from './home-board-card-model';
 
 export type HomeBoardCardViewProps = {
@@ -49,18 +51,7 @@ export function HomeBoardCardView({
   const { systemColors, brandColors } = useTheme();
 
   if (state.kind === 'loading') {
-    return (
-      <Card>
-        <View
-          style={styles.loading}
-          accessible
-          accessibilityLabel={tCommon('actions.loading')}
-          testID="home-board-loading"
-        >
-          <View style={[styles.slot, { backgroundColor: systemColors.fill }]} />
-        </View>
-      </Card>
-    );
+    return <BoardCardPlace />;
   }
 
   if (state.kind !== 'board') {
@@ -189,6 +180,21 @@ export function HomeBoardCardView({
   );
 }
 
+/** The card's box until the board is read: as tall as the card was last time, so the sections under it stay put. */
+function BoardCardPlace() {
+  const { t } = useTranslation('common');
+  const { systemColors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const height = rememberedBoardCardHeight(width, fontScale) ?? guessedBoardCardHeight(fontScale, Platform.OS);
+  return (
+    <Card style={{ height }}>
+      <View accessible accessibilityLabel={t('actions.loading')} testID="home-board-loading">
+        <View style={[styles.slot, { backgroundColor: systemColors.fill }]} />
+      </View>
+    </Card>
+  );
+}
+
 const DOT_SIZE = 8;
 
 const styles = StyleSheet.create({
@@ -196,10 +202,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[4],
-  },
-  // As tall as the default card with its two buttons, so the sections under it stay put.
-  loading: {
-    minHeight: 216,
   },
   slot: {
     ...ART_SLOTS.large,

@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ButtonProps } from '../../Button.types';
+import type { BoardWeek } from '../board-week/use-board-week';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), navigate: vi.fn() }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -14,6 +15,7 @@ const state = vi.hoisted(() => ({
   smartCounts: undefined as Array<{ type: string; count: number }> | undefined,
   countsInput: [] as Array<{ token: string | null; isAuthenticated: boolean }>,
   userId: 'user-1' as string | undefined,
+  week: null as BoardWeek | null,
   now: new Date(2026, 9, 28, 12).getTime(),
 }));
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,6 +68,7 @@ vi.mock('@boardsesh/playlists-react', () => ({
     return { data: state.smartCounts };
   },
 }));
+vi.mock('../board-week/use-board-week', () => ({ useBoardWeek: () => state.week }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: state.sessionId, undoScope: '' }),
@@ -107,7 +110,41 @@ vi.mock('../../PressableSurface', () => ({
   }) =>
     createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, children),
 }));
-vi.mock('../../playlist/PlaylistPreviewSquare', () => ({ PlaylistPreviewSquare: () => null }));
+vi.mock('../../ShelfHeader', () => ({ SHELF_HEADER_CONTENT_GAP: 8, SHELF_SECTION_GAP: 28, ShelfHeader: () => null }));
+vi.mock('../../playlist/PlaylistShelf', () => ({
+  PlaylistShelf: <Item,>(shelf: {
+    title: string;
+    items: readonly Item[];
+    renderItem: (row: { item: Item; index: number }) => ReactNode;
+    keyExtractor: (item: Item) => string;
+    actionLabel: string;
+    onActionPress: () => void;
+    actionTestID: string;
+  }) =>
+    createElement(
+      'section',
+      null,
+      createElement('h2', null, shelf.title),
+      createElement('button', { onClick: shelf.onActionPress, 'data-testid': shelf.actionTestID }, shelf.actionLabel),
+      ...shelf.items.map((item, index) =>
+        createElement('div', { key: shelf.keyExtractor(item) }, shelf.renderItem({ item, index })),
+      ),
+    ),
+}));
+vi.mock('../../playlist/DiscoverPlaylistCard', () => ({
+  DiscoverSmartPlaylistCard: (card: {
+    smartType: string;
+    name: string;
+    mutedDetail: string | null;
+    onOpen: (smartType: string) => void;
+    testID: string;
+  }) =>
+    createElement('button', {
+      onClick: () => card.onOpen(card.smartType),
+      'aria-label': [card.name, card.mutedDetail].filter(Boolean).join(', '),
+      'data-testid': card.testID,
+    }),
+}));
 vi.mock('../../session-screen/in-session/SessionTimer', () => ({
   SessionTimer: ({ startedAt }: { startedAt: string | null }) =>
     startedAt ? createElement('time', { 'data-testid': 'session-timer' }, startedAt) : null,
@@ -128,6 +165,7 @@ beforeEach(() => {
   state.backgrounded = false;
   state.smartCounts = undefined;
   state.countsInput = [];
+  state.week = null;
   state.userId = 'user-1';
   state.now = new Date(2026, 9, 28, 12).getTime();
   resetEndedWorkoutStoreForTests();
@@ -240,6 +278,12 @@ describe('HomeSessionSection', () => {
 });
 
 describe('HomePlaylistsSection', () => {
+  it('leads with a list that has no quick tile, so the first cover repeats nothing', () => {
+    render(createElement(HomePlaylistsSection));
+    const covers = screen.getAllByTestId(/^home-playlists-(?!all)/).map((cover) => cover.getAttribute('data-testid'));
+    expect(covers).toEqual(['home-playlists-hidden-gems', 'home-playlists-fresh', 'home-playlists-at-your-level']);
+  });
+
   it('lists At your level, Hidden gems and Fresh without counts while they are unknown', () => {
     render(createElement(HomePlaylistsSection));
     expect(screen.getByTestId('home-playlists-at-your-level').getAttribute('aria-label')).toBe(
@@ -253,6 +297,35 @@ describe('HomePlaylistsSection', () => {
     expect(screen.queryByTestId('home-playlists-projects')).toBeNull();
     expect(screen.getByText('mobile.home.sections.playlists.title')).toBeTruthy();
     expect(state.countsInput.at(-1)).toEqual({ token: 'token-1', tokenLoading: false, isAuthenticated: true });
+  });
+
+  const COUNTS = [
+    { type: 'RECOMMENDED_AT_LEVEL', count: 12 },
+    { type: 'RECOMMENDED_FRESH', count: 0 },
+  ];
+  const labelOf = (testId: string) => screen.getByTestId(testId).getAttribute('aria-label');
+  const openedParams = (testId: string) => {
+    fireEvent.click(screen.getByTestId(testId));
+    return router.push.mock.calls.at(-1)?.[0].params;
+  };
+
+  it('counts and opens New for the board on the card once This week on your board has it, and only New', () => {
+    state.smartCounts = COUNTS;
+    const board = { uuid: 'board-1', sizeId: 10, angle: 40 };
+    state.week = { board, new: { totalCount: 3 } } as BoardWeek;
+    render(createElement(HomePlaylistsSection));
+    expect(labelOf('home-playlists-fresh')).toBe('library.smart.fresh.title, detail.climbCount {"count":3}');
+    expect(labelOf('home-playlists-at-your-level')).toContain('{"count":12}');
+    const scoped = { type: 'RECOMMENDED_FRESH', source: 'home', boardUuid: 'board-1', sizeId: 10, angle: 40 };
+    expect(openedParams('home-playlists-fresh')).toEqual(scoped);
+    expect(openedParams('home-playlists-at-your-level')).toEqual({ type: 'RECOMMENDED_AT_LEVEL', source: 'home' });
+  });
+
+  it('leaves the board of New to the server without it, for the count and the list', () => {
+    state.smartCounts = COUNTS;
+    render(createElement(HomePlaylistsSection));
+    expect(labelOf('home-playlists-fresh')).toBe('library.smart.fresh.title, detail.climbCount {"count":0}');
+    expect(openedParams('home-playlists-fresh')).toEqual({ type: 'RECOMMENDED_FRESH', source: 'home' });
   });
 
   it('adds the counts once they load', () => {

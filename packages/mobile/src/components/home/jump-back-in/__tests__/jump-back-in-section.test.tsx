@@ -8,7 +8,8 @@ vi.mock('react-native', () => ({
     createElement('div', { 'data-testid': props.testID }, props.children),
   StyleSheet: { create: (styles: unknown) => styles },
 }));
-vi.mock('../../../../theme/tokens', () => ({ spacing: { 4: 16, 5: 20 } }));
+vi.mock('../../../../theme/tokens', () => ({ spacing: { 3: 12, 4: 16 } }));
+vi.mock('../../../ShelfHeader', () => import('../../../../../test/shelf-section-stub'));
 vi.mock('../HomeBoardCard', () => ({ HomeBoardCard: () => createElement('p', null, 'board card') }));
 vi.mock('../HomeImportHero', () => ({ HomeImportHero: () => createElement('p', null, 'import card') }));
 vi.mock('../HomeQuickTiles', () => ({ HomeQuickTiles: () => createElement('p', null, 'quick tiles') }));

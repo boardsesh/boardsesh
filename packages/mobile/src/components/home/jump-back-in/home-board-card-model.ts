@@ -1,4 +1,5 @@
-import { formatBoardDisplayName } from '@boardsesh/board-config';
+import { formatBoardDisplayName, toBoardName } from '@boardsesh/board-config';
+import { getProductSize } from '@boardsesh/board-constants';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { isQuietSession, type LiveCardModel } from '../../live-sessions/live-session-model';
 
@@ -25,7 +26,13 @@ export type HomeBoardCardState =
   /** `climbingHere` is 0 for nobody, and while the climber is in a session themselves. */
   | { kind: 'board'; summary: HomeBoardSummary; session: HomeBoardSession | null; climbingHere: number };
 
-type SummaryBoard = Pick<UserBoard, 'name' | 'boardType' | 'gymName' | 'sizeName' | 'angle'>;
+type SummaryBoard = Pick<UserBoard, 'name' | 'boardType' | 'gymName' | 'sizeId' | 'sizeName' | 'angle'>;
+
+/** The server sends no `sizeName`, so the size comes from the board table in the app. */
+function sizeNameOf({ boardType, sizeId, sizeName }: SummaryBoard): string | null {
+  const boardName = toBoardName(boardType);
+  return sizeName || (boardName && getProductSize(boardName, sizeId)?.name) || null;
+}
 
 /**
  * The stored board can lack its name and gym (a cold start reads a trimmed
@@ -43,7 +50,7 @@ export function homeBoardSummary(board: SummaryBoard): HomeBoardSummary {
   const name = board.name.trim() || formatBoardDisplayName(board.boardType);
   const gymName = board.gymName?.trim();
   // A gym board is often named after its gym; the size says more than the name twice.
-  const place = gymName && gymName !== name ? gymName : board.sizeName;
+  const place = gymName && gymName !== name ? gymName : sizeNameOf(board);
   const angle = board.angle == null ? null : `${board.angle}°`;
   return { name, detail: [place, angle].filter((part): part is string => !!part).join(' · ') };
 }

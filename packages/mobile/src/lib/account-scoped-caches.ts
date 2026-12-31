@@ -12,6 +12,8 @@ import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearHeaderProfile } from './header-profile-store';
 import { hiddenImportCard } from './attempts/hidden-import-card';
+import { forgetBoardCardHeight } from './home-board-card-memory';
+import { forgetQuickTiles } from './home-quick-tiles-memory';
 import { showFreshBetaByDefault } from './home-sections';
 import { longTasks } from './long-tasks/registry';
 import { forgetProjectBetaSeen } from './project-beta-seen';
@@ -52,6 +54,10 @@ export function clearAccountScopedCaches(): void {
   clearPointsShelfMemory();
   // Whose videos this account opened from the crew rings, and whether it had any rings.
   forgetCrewRings();
+  // Which of Home's quick tiles this account had.
+  forgetQuickTiles();
+  // How tall this account's board card was.
+  forgetBoardCardHeight();
   // Which videos this account watched and still had to send.
   videoWatches.forget();
   // Which of its projects' new videos this account opened from Home.

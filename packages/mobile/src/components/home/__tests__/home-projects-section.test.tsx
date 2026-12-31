@@ -74,13 +74,26 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
 }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ onPress, testID }: { onPress: () => void; testID?: string }) =>
+    createElement('button', { onClick: onPress, 'data-testid': testID }),
+}));
 vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   insetGroupedRowStyles: { row: {}, text: {} },
 }));
 vi.mock('../HomeSectionFrame', () => ({
-  HomeSectionFrame: ({ title, testID, children }: { title: string; testID: string; children?: ReactNode }) =>
-    createElement('section', { 'data-testid': testID, 'aria-label': title }, children),
+  HomeSectionFrame: ({
+    title,
+    testID,
+    trailing,
+    children,
+  }: {
+    title: string;
+    testID: string;
+    trailing?: ReactNode;
+    children?: ReactNode;
+  }) => createElement('section', { 'data-testid': testID, 'aria-label': title }, trailing, children),
 }));
 vi.mock('../../ArtRow', () => ({
   ArtRow: ({
@@ -100,20 +113,6 @@ vi.mock('../../ArtRow', () => ({
       createElement('span', { 'data-testid': `${testID}-title` }, title),
       createElement('span', { 'data-testid': `${testID}-subtitle` }, subtitle),
     ),
-}));
-vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    testID,
-  }: {
-    children?: ReactNode;
-    onPress: () => void;
-    accessibilityLabel?: string;
-    testID?: string;
-  }) =>
-    createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, children),
 }));
 
 import { HomeProjectsSection } from '../HomeProjectsSection';
@@ -239,6 +238,13 @@ describe('HomeProjectsSection', () => {
       expect.objectContaining({ climbUuid: 'a', layoutId: 1, sizeId: 7, setIds: '1,20' }),
       { openPlayDrawer: drawer.openPlayDrawer, router },
     );
+  });
+
+  it("shows the climb's own grade when the climber gave none", () => {
+    state.ticks = [tick('a', '2026-11-01T18:00:00Z', 'attempt', { difficulty: null })];
+    state.attempts = [{ climbUuid: 'a', boardType: 'kilter', climbName: 'A', layoutId: 1, consensusDifficulty: 21 }];
+    render(createElement(HomeProjectsSection));
+    expect(screen.getByTestId('home-project-a-subtitle').textContent).toBe('V5 · 1 tries');
   });
 
   it('does not ask the server when the phone knows every row', () => {

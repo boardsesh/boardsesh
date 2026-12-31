@@ -6,7 +6,7 @@ import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { crewVideoRingsKey, VIDEO_LIST_STALE_MS } from '../../lib/climb-videos/video-lists';
-import { rememberHadRings, useCrewRingsMemory } from '../../lib/crew-rings-memory';
+import { hadRingsLastTime, rememberHadRings, useCrewRingsMemory } from '../../lib/crew-rings-memory';
 import { useFollowedLiveSessions } from '../../lib/graphql/hooks/use-live-sessions';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { crewVideoRings, type CrewVideoRing } from '../../lib/video-post/climb-video-requests';
@@ -39,7 +39,7 @@ export type CrewRingsOutcome = 'answered' | 'error' | 'offline' | 'following_nob
 export type CrewRings = {
   viewerId: string | undefined;
   rings: readonly CrewRingItem[];
-  /** The first answers are on their way, and there were rings last time: the row keeps its place. */
+  /** It isn't known yet whether there is anybody, and last time doesn't say there was nobody. */
   isHoldingPlace: boolean;
   /** How asking went. Null while it isn't known yet. */
   outcome: CrewRingsOutcome | null;
@@ -54,7 +54,7 @@ export function useCrewRings(): CrewRings {
   const generation = useAuthGeneration();
   const isFocused = useIsFocused();
   const isOffline = useIsOffline();
-  const { userId } = useStoredUserId(isAuthenticated);
+  const { userId, isLoading: isViewerLoading } = useStoredUserId(isAuthenticated);
   const viewerId = isAuthenticated ? userId : undefined;
   const { hadRings, marks } = useCrewRingsMemory(viewerId);
 
@@ -63,7 +63,7 @@ export function useCrewRings(): CrewRings {
   const follows = usePublicProfile(viewerId, isFocused && !hadRings);
   const followingCount = follows.data?.followingCount;
   const followsSomebody =
-    followingCount === undefined ? hadRings || follows.isSuccess || follows.isError : followingCount > 0;
+    followingCount === undefined ? hadRings === true || follows.isSuccess || follows.isError : followingCount > 0;
   const asks = viewerId !== undefined && followsSomebody;
 
   const live = useFollowedLiveSessions(asks);
@@ -100,10 +100,18 @@ export function useCrewRings(): CrewRings {
   const isSettled = asks && !isOffline && live.isSuccess && (asksVideos ? videos.isSuccess : !isAsking);
   const hasRings = rings.length > 0;
   useEffect(() => {
-    if (isSettled && viewerId !== undefined) {
+    if (viewerId !== undefined && (isSettled || followingCount === 0)) {
       rememberHadRings(viewerId, hasRings);
     }
-  }, [isSettled, viewerId, hasRings]);
+  }, [isSettled, followingCount, viewerId, hasRings]);
+
+  // From the first frame, before even the account is read: a row that comes later would push Climb down.
+  const isWaitingForWho = isAuthenticated && viewerId === undefined && isViewerLoading;
+  const isWaitingForCount = viewerId !== undefined && !asks && followingCount === undefined;
+  const isHoldingPlace =
+    !isOffline &&
+    (isWaitingForWho ? hadRingsLastTime() : hadRings) !== false &&
+    (isWaitingForWho || isWaitingForCount || isWaiting);
 
   const outcomeNow = (): CrewRingsOutcome | null => {
     if (viewerId === undefined) {
@@ -124,7 +132,7 @@ export function useCrewRings(): CrewRings {
   return {
     viewerId,
     rings: isWaiting ? NO_RINGS : rings,
-    isHoldingPlace: isWaiting && hadRings,
+    isHoldingPlace,
     outcome: outcomeNow(),
   };
 }

@@ -6,6 +6,7 @@ import type { ClimbProject } from '@boardsesh/profile-stats';
 import { ArtRow } from '../ArtRow';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { InsetGroupedList } from '../InsetGroupedList';
+import { TextAction } from '../TextAction';
 import { ART_SLOTS } from '../art-slot';
 import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -18,20 +19,20 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { HomeSectionFrame } from './HomeSectionFrame';
-import { HomeSeeAllRow } from './HomeSeeAllRow';
 import { openProjectClimb } from './open-project-climb';
 import { projectKey, useProjectClimbs, type ProjectClimbView } from './use-project-climbs';
 import { NO_PROJECTS, useShownProjects } from './use-shown-projects';
 
 /** Module-level so `ClimbListThumbnail`'s memo can bail. */
-const THUMBNAIL_SIZE = ART_SLOTS.large;
+const THUMBNAIL_SIZE = ART_SLOTS.regular;
 
 type Project = ClimbProject<ActivityTick>;
 
 /**
  * "Back to your projects" (#7691): the climbs the climber tried and has not
  * sent, the latest tried first, one tap from the wall. Same rule as the Projects
- * smart playlist, which See all opens. From the ticks on this phone, so it is
+ * smart playlist, which See all opens. The one list of climbs on Home: how many
+ * tries went in is what brings a climber back, and it reads down a column. From the ticks on this phone, so it is
  * there on a cold start and with no signal, and a send takes its climb off.
  *
  * Names, holds and boards come from the board catalogue on this phone, else
@@ -84,9 +85,25 @@ export const HomeProjectsSectionView = memo(function HomeProjectsSectionView({
   Thumbnail?: ThumbnailComponent;
 }) {
   const { t } = useTranslation('feed');
+  const title = t('mobile.home.sections.projects.title');
+  const seeAll = t('mobile.home.sections.projects.seeAll');
   return (
-    <HomeSectionFrame title={t('mobile.home.sections.projects.title')} testID="home-section-projects">
-      <InsetGroupedList separatorInset="large">
+    <HomeSectionFrame
+      title={title}
+      trailing={
+        <TextAction
+          label={seeAll}
+          accessibilityLabel={`${seeAll}, ${title}`}
+          onPress={onOpenAll}
+          chevron
+          // Its list is 8pt below: the target leans up, away from it.
+          reach="up"
+          testID="home-projects-all"
+        />
+      }
+      testID="home-section-projects"
+    >
+      <InsetGroupedList separatorInset="regular">
         {projects.map((project) => {
           const key = projectKey(project.latest.boardType, project.latest.climbUuid);
           return (
@@ -99,11 +116,6 @@ export const HomeProjectsSectionView = memo(function HomeProjectsSectionView({
             />
           );
         })}
-        <HomeSeeAllRow
-          label={t('mobile.home.sections.projects.seeAll')}
-          onPress={onOpenAll}
-          testID="home-projects-all"
-        />
       </InsetGroupedList>
     </HomeSectionFrame>
   );
@@ -155,8 +167,9 @@ const ProjectRow = memo(function ProjectRow({
 
   const name = view?.name ?? t('mobile.home.sections.projects.unknownClimb');
   // The grade leads, so a long line cuts the tries, never the grade.
+  const difficulty = latest.difficulty ?? view?.difficulty ?? null;
   const subtitle = [
-    latest.difficulty === null ? null : formatGradeByDifficultyId(latest.difficulty, latest.boardType),
+    difficulty === null ? null : formatGradeByDifficultyId(difficulty, latest.boardType),
     t('mobile.home.sections.projects.tries', { count: tries }),
   ]
     .filter((part): part is string => !!part)
@@ -164,7 +177,7 @@ const ProjectRow = memo(function ProjectRow({
   return (
     <ArtRow
       art={thumbnail}
-      artSize="large"
+      artSize="regular"
       title={name}
       subtitle={subtitle}
       // Without the climb's board (from the phone or the server) there is no
@@ -179,8 +192,8 @@ const ProjectRow = memo(function ProjectRow({
 
 const styles = StyleSheet.create({
   placeholder: {
-    width: ART_SLOTS.large.width,
-    height: ART_SLOTS.large.height,
+    width: ART_SLOTS.regular.width,
+    height: ART_SLOTS.regular.height,
     borderRadius: borderRadius.sm,
   },
 });

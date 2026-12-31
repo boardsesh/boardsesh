@@ -6,7 +6,7 @@ import es from '../../../../../shared/i18n/locales/es/feed.json';
 import fr from '../../../../../shared/i18n/locales/fr/feed.json';
 import it_ from '../../../../../shared/i18n/locales/it/feed.json';
 import zhCN from '../../../../../shared/i18n/locales/zh-CN/feed.json';
-import { boardWeekReasonLines, boardWeekTagLabel } from '../board-week/board-week-reason';
+import { boardWeekReason, boardWeekTagLabel } from '../board-week/board-week-reason';
 import { weekRow } from './board-week-fixture';
 
 let t: TFunction<'feed'>;
@@ -16,33 +16,33 @@ beforeAll(async () => {
   t = i18n.getFixedT('en-US', 'feed');
 });
 
-type Reason = Parameters<typeof boardWeekReasonLines>[1];
-const lines = (reason: Partial<Reason>, step: Parameters<typeof boardWeekReasonLines>[2] = 'WEEK_AT_LEVEL') =>
-  boardWeekReasonLines('V5', weekRow('a', reason).reason, step, t);
+type Reason = Parameters<typeof boardWeekReason>[0];
+const lines = (reason: Partial<Reason>, step: Parameters<typeof boardWeekReason>[1] = 'WEEK_AT_LEVEL') =>
+  boardWeekReason(weekRow('a', reason).reason, step, t).spoken;
 
 describe('why a climb is on the list', () => {
   it.each([
-    ['CLIMBERS', 'WEEK_AT_LEVEL', 'V5 · 9 climbers this week · usually 2'],
-    ['ASCENTS', 'WEEK_AT_LEVEL', 'V5 · 9 ascents this week · usually 2'],
-    ['CLIMBERS', 'MONTH_AT_LEVEL', 'V5 · 9 climbers this month · usually 2'],
-    ['ASCENTS', 'MONTH_ALL_GRADES', 'V5 · 9 ascents this month · usually 2'],
+    ['CLIMBERS', 'WEEK_AT_LEVEL', '9 climbers this week · usually 2'],
+    ['ASCENTS', 'WEEK_AT_LEVEL', '9 ascents this week · usually 2'],
+    ['CLIMBERS', 'MONTH_AT_LEVEL', '9 climbers this month · usually 2'],
+    ['ASCENTS', 'MONTH_ALL_GRADES', '9 ascents this month · usually 2'],
   ] as const)('says what Trending counted: %s, %s', (countKind, step, expected) => {
     expect(lines({ countKind }, step)).toEqual([expected]);
   });
 
   it('counts one in the singular and leaves out a usual of under one', () => {
-    expect(lines({ count: 1, usualCount: 0.3 })).toEqual(['V5 · 1 climber this week']);
+    expect(lines({ count: 1, usualCount: 0.3 })).toEqual(['1 climber this week']);
   });
 
   it('counts everything on New, with no usual', () => {
     expect(lines({ isNew: true, countKind: 'ASCENTS', count: 12, usualCount: null }, 'MONTH_AT_LEVEL')).toEqual([
-      'V5 · 12 ascents',
+      '12 ascents',
     ]);
     expect(lines({ isNew: true, count: 3, usualCount: null, isSetterFollowed: true })).toEqual([
-      'V5 · 3 climbers · by a setter you follow',
+      '3 climbers · by a setter you follow',
     ]);
     expect(lines({ isNew: true, countKind: 'ASCENTS', count: 0, usualCount: null, isSetterFollowed: true })).toEqual([
-      'V5 · New from a setter you follow',
+      'New from a setter you follow',
     ]);
   });
 
@@ -52,11 +52,13 @@ describe('why a climb is on the list', () => {
       displayName,
       avatarUrl: null,
     }));
-    expect(lines({ followedClimberCount: 5, followedClimbers })[1]).toBe('Alex, Sam, Kim +2 tried it');
-    expect(lines({ followedClimberCount: 1, followedClimbers: followedClimbers.slice(0, 1) })[1]).toBe('Alex tried it');
+    expect(lines({ followedClimberCount: 5, followedClimbers })[1]).toBe('Alex, Sam, Kim +2 logged\u00a0it');
+    expect(lines({ followedClimberCount: 1, followedClimbers: followedClimbers.slice(0, 1) })[1]).toBe(
+      'Alex logged\u00a0it',
+    );
     expect(
       lines({ followedClimberCount: 2, followedClimbers: [{ id: 'x', displayName: null, avatarUrl: null }] })[1],
-    ).toBe('2 climbers you follow tried it');
+    ).toBe('2 climbers you follow logged\u00a0it');
   });
 
   it.each([
@@ -70,15 +72,21 @@ describe('why a climb is on the list', () => {
     await i18n.init({ lng: locale, ns: 'feed', defaultNS: 'feed', resources: { [locale]: { feed: catalogue } } });
     const localised = i18n.getFixedT(locale, 'feed');
     const said = [1, 9].map((count) =>
-      boardWeekReasonLines('V5', weekRow('a', { count, usualCount: null }).reason, 'WEEK_AT_LEVEL', localised),
+      boardWeekReason(weekRow('a', { count, usualCount: null }).reason, 'WEEK_AT_LEVEL', localised),
     );
-    expect(said).toEqual([[`V5 · ${one}`], [`V5 · ${several}`]]);
+    expect(said).toEqual([one, several].map((words) => ({ short: words, spoken: [words] })));
   });
 
-  it('leaves out a grade nobody gave', () => {
-    expect(boardWeekReasonLines(null, weekRow('a').reason, 'WEEK_AT_LEVEL', t)).toEqual([
-      '9 climbers this week · usually 2',
-    ]);
+  it('has room for one line on a card: who logged it before how many did', () => {
+    const { reason } = weekRow('a', {
+      followedClimberCount: 1,
+      followedClimbers: [{ id: 'alex', displayName: 'Alex', avatarUrl: null }],
+    });
+    expect(boardWeekReason(reason, 'WEEK_AT_LEVEL', t)).toEqual({
+      short: 'Alex logged\u00a0it',
+      spoken: ['9 climbers this week · usually 2', 'Alex logged\u00a0it'],
+    });
+    expect(boardWeekReason(weekRow('a').reason, 'WEEK_AT_LEVEL', t).short).toBe('9 climbers this week · usually 2');
   });
 
   it.each([

@@ -62,32 +62,6 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
 }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
-vi.mock('../../InsetGroupedList', () => ({
-  InsetGroupedList: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  insetGroupedRowStyles: { row: {}, text: {} },
-}));
-vi.mock('../HomeSectionFrame', () => ({
-  HomeSectionFrame: ({
-    title,
-    caption,
-    trailing,
-    testID,
-    children,
-  }: {
-    title: string;
-    caption?: string;
-    trailing?: ReactNode;
-    testID: string;
-    children?: ReactNode;
-  }) =>
-    createElement(
-      'section',
-      { 'data-testid': testID, 'aria-label': title },
-      createElement('h2', { 'data-testid': `${testID}-caption` }, caption),
-      trailing,
-      children,
-    ),
-}));
 vi.mock('../../TextAction', () => ({
   TextAction: ({
     label,
@@ -101,42 +75,10 @@ vi.mock('../../TextAction', () => ({
     testID?: string;
   }) => createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, label),
 }));
-vi.mock('../../ArtRow', () => ({
-  ArtRow: ({
-    title,
-    eyebrow,
-    subtitle,
-    onPress,
-    testID,
-  }: {
-    title: string;
-    eyebrow?: string;
-    subtitle?: string;
-    onPress?: () => void;
-    testID?: string;
-  }) =>
-    createElement(
-      'button',
-      { onClick: onPress, 'data-testid': testID },
-      createElement('span', { 'data-testid': `${testID}-eyebrow` }, eyebrow),
-      createElement('span', { 'data-testid': `${testID}-title` }, title),
-      createElement('span', { 'data-testid': `${testID}-subtitle` }, subtitle),
-    ),
-}));
-vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    testID,
-  }: {
-    children?: ReactNode;
-    onPress: () => void;
-    accessibilityLabel?: string;
-    testID?: string;
-  }) =>
-    createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, children),
-}));
+vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
+vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
+// The rows of its See all list, not on Home.
+vi.mock('../../ArtRow', () => ({ ArtRow: () => null }));
 
 import { resetNewBenchmarksSeenForTests } from '../../../lib/new-benchmarks-seen';
 import { HomeNewBenchmarksSection } from '../HomeNewBenchmarksSection';
@@ -227,7 +169,7 @@ describe('HomeNewBenchmarksSection', () => {
     expect(state.hookArgs.at(-1)).toEqual({ enabled: true, perBoard: 3 });
   });
 
-  it("shows three Kilter rows under Kilter's word, with date, grade, angle and setter", () => {
+  it("shows three Kilter cards under Kilter's word, with date, grade, angle and setter", () => {
     state.shelves = [shelf('k')];
     renderSection();
     expect(screen.getByTestId(SECTION).getAttribute('aria-label')).toBe(
@@ -240,12 +182,12 @@ describe('HomeNewBenchmarksSection', () => {
       .getAllByTestId(/^home-new-benchmark-[a-z]$/)
       .map((element) => element.getAttribute('data-testid'));
     expect(rowIds).toEqual(['home-new-benchmark-a', 'home-new-benchmark-b', 'home-new-benchmark-c']);
-    expect(screen.getByTestId('home-new-benchmark-a-eyebrow').textContent).toBe(
-      'mobile.home.sections.newBenchmarks.eyebrowVerified {"date":"28 Nov"}',
-    );
-    expect(screen.getByTestId('home-new-benchmark-a-subtitle').textContent).toBe('V5 · 45° · setter');
+    const eyebrow = 'mobile.home.sections.newBenchmarks.eyebrowVerified {"date":"28 Nov"}';
+    const card = screen.getByTestId('home-new-benchmark-a');
+    expect(card.textContent).toBe(`Name a | V5 | 45° | ${eyebrow}`);
+    expect(card.getAttribute('aria-label')).toBe(`Name a, ${eyebrow}, V5 · 45° · setter`);
     expect(screen.getByTestId('home-new-benchmarks-all').getAttribute('aria-label')).toBe(
-      'mobile.home.sections.newBenchmarks.seeAll {"count":4}',
+      'mobile.home.sections.newBenchmarks.seeAll {"count":4}, mobile.home.sections.newBenchmarks.titleVerified',
     );
   });
 
@@ -255,7 +197,7 @@ describe('HomeNewBenchmarksSection', () => {
     expect(screen.getByTestId(SECTION).getAttribute('aria-label')).toBe(
       'mobile.home.sections.newBenchmarks.titleBenchmarks',
     );
-    expect(screen.getByTestId('home-new-benchmark-a-eyebrow').textContent).toContain('eyebrowBenchmark');
+    expect(screen.getByTestId('home-new-benchmark-a').textContent).toContain('eyebrowBenchmark');
     cleanup();
     state.shelves = [shelf('k', {}, ['a']), shelf('m', { benchmarkTerm: 'benchmark' }, ['x'])];
     renderSection();

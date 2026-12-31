@@ -116,7 +116,7 @@ disappears for the rest of the launch after a sign-out.
 | Create Climb Set Active | create-climb-form.tsx:747                                          | `boardLayout`                                                                                                         | User toggled active during create                                                                                                           |
 | Beta Video Added        | attach-beta-link-form.tsx:137                                      | `boardType`, `climbUuid`, `platform` (youtube/vimeo)                                                                  | User attached beta video link                                                                                                               |
 | Beta Video Link Clicked | boardsesh-beta-card.tsx:56                                         | `boardType`, `climbUuid`, `platform`                                                                                  | User clicked embedded video                                                                                                                 |
-| Beta Video Opened | open-video.ts (`betaVideoOpened`) | `source` (home_project_beta/home_fresh_beta/feed_card/climb/logbook/profile/your_videos/notice/other; crew_ring reserved), `board_name`, `is_own` | App only, with the climber's own Allow: a video posted here was opened, never which |
+| Beta Video Opened | open-video.ts (`betaVideoOpened`) | `source` (home_project_beta/home_fresh_beta/feed_card/crew_ring/climb/logbook/profile/your_videos/notice/other), `board_name`, `is_own` | App only, with the climber's own Allow: a video posted here was opened, never which |
 
 ### 2.3 Logbook / Ticks / Ascents (6 events)
 
@@ -963,6 +963,36 @@ of At your gym: `gym` (See gym), `today`, `comp`, `noticeReport` and `noticeRemo
 
 Expected volume is small: a climber taps a pick a handful of times while new to a gym. Hiding the shelf and
 bringing it back send no event.
+
+## Home (mobile, #9611)
+
+Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, `Home Climb Tapped`) and sent through the
+app's consent-gated `track`. None carries an id, a name or a climb.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Home Climb Tapped` | `board_name` (the board type), `has_session` | Climb or Keep climbing on the board card, once the board is picked |
+| `Home Section Tapped` | `section`, `target` (table below) | A tap inside one of Home's sections or its year recap notice |
+
+| `section` | `target` |
+| --- | --- |
+| `rings` | `video` (with `surface: 'home_rings'` and the ring counts; see below) |
+| `jumpBackIn` | `start`, `open`; the import card's `importCheck`, `importWorking`, `importDone`, `post`, `importRetry`, `importHide`; the quick tiles' `topProject`, `climbLater`, `atLevel`, `yourVideos` |
+| `projectBeta` | `watch`, `climb` |
+| `week` | `record` |
+| `boardWeek` | `trendingClimb`, `newClimb`, `trendingAll`, `newAll` |
+| `gym` | `gym`, `pick`, `today`, `comp`, `noticeReport`, `noticeRemove` |
+| `projects` | `climb`, `all` |
+| `climbLater` | `climb`, `all` |
+| `newBenchmarks` | `climb`, `all`, `seen` |
+| `playlists` | `RECOMMENDED_AT_LEVEL`, `RECOMMENDED_HIDDEN_GEMS`, `RECOMMENDED_FRESH`, `all` |
+| `session` | `open` |
+| `yearRecap` | `play`, `close` |
+
+Other events Home takes part in: `Start Session Prompt Tapped` (`surface` and `variant` `home_board_card`), `Video Import
+Started` with `surface: 'home'` (a new import started from the import card), `Beta Video Opened` with `source`
+`home_project_beta`, `home_fresh_beta`, `crew_ring` or `feed_card` (a still on a session card), `Smart Playlist Opened`
+with `source: 'home'`, and `Gym Pick Opened` with `surface: 'home'`.
 
 ## Crew rings on Home (mobile, #9611)
 

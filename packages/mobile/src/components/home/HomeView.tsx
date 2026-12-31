@@ -15,7 +15,10 @@ import { OfflineStateView } from '../OfflineStateView';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { EmptyState } from '../EmptyState';
+import { FEED_HERO_MEDIA } from '../you/feed-hero-media';
+import { homeTouchHandlers } from './home-touch';
 
+const NO_FEED_ITEMS: CrewFeedItem[] = [];
 const INITIAL_FEED_SKELETON_KEYS = ['home-feed-skeleton-1', 'home-feed-skeleton-2', 'home-feed-skeleton-3'];
 const NEXT_PAGE_FEED_SKELETON_KEYS = ['home-feed-footer-skeleton-1', 'home-feed-footer-skeleton-2'];
 const keyExtractor = (item: CrewFeedItem) => item.id;
@@ -116,7 +119,11 @@ export function HomeView({
         />
       );
     }
-    if (feed.isLoading || !feedReady) {
+    // Its cards would stand where the sections above are about to be.
+    if (!feedReady) {
+      return null;
+    }
+    if (feed.isLoading) {
       return <ActivitySkeletonList skeletonKeys={INITIAL_FEED_SKELETON_KEYS} />;
     }
     if (feed.isError) {
@@ -162,12 +169,16 @@ export function HomeView({
     return null;
   };
   return (
-    <View testID="home-screen" style={[styles.flex, { backgroundColor: systemColors.background }]}>
+    <View
+      testID="home-screen"
+      style={[styles.flex, { backgroundColor: systemColors.background }]}
+      {...homeTouchHandlers}
+    >
       <ContentRenderMarker route="/home" count={feedItems.length} />
       <ReadableColumn style={styles.flex}>
         <FlashList
           ref={listRef}
-          data={feedItems}
+          data={feedReady ? feedItems : NO_FEED_ITEMS}
           getItemType={getItemType}
           extraData={listExtraData}
           renderItem={renderItem}
@@ -231,6 +242,7 @@ function ActivityCardSkeleton() {
           </View>
         </View>
 
+        <View style={[styles.skeletonStats, blockStyle]} />
         <View style={styles.skeletonBody}>
           <View style={[styles.skeletonThumbnail, blockStyle]} />
           <View style={styles.skeletonDetails}>
@@ -290,14 +302,20 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     opacity: 0.4,
   },
+  skeletonStats: {
+    width: '58%',
+    height: 36,
+    marginTop: spacing[3],
+    borderRadius: borderRadius.md,
+    opacity: 0.4,
+  },
   skeletonBody: {
     flexDirection: 'row',
-    gap: spacing[3],
+    gap: spacing[4],
     paddingTop: spacing[3],
   },
   skeletonThumbnail: {
-    width: 76,
-    height: 96,
+    ...FEED_HERO_MEDIA,
     borderRadius: borderRadius.md,
     opacity: 0.55,
   },

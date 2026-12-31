@@ -18,22 +18,23 @@ import { projectKey, type ProjectClimbView } from './use-project-climbs';
 const noop = () => {};
 
 /** A climb saved on a story board, as `useClimbLaterShelf` hands it on. */
-function savedOn(boardKey: string, { savedAngle, opensAt = savedAngle }: SavedOptions) {
+function savedOn(boardKey: string, { savedAngle, opensAt = savedAngle, gradedAt = opensAt }: SavedOptions) {
   const { board, climbs } = STORY_BOARDS[boardKey];
   const climb: Climb = {
     ...toQueueClimbs(climbs)[0],
     boardType: board.boardName,
     layoutId: board.layoutId,
     angle: opensAt,
-    statsAngle: opensAt,
+    statsAngle: gradedAt,
   };
   return { climb, board: { ...board, angle: opensAt }, savedAngle } satisfies ClimbLaterShelfRow;
 }
-type SavedOptions = { savedAngle: number; opensAt?: number };
+type SavedOptions = { savedAngle: number; opensAt?: number; gradedAt?: number };
 
 /** The climber's Homewall is at 40 and the climb was saved at 25: it opens at 40. */
 const ON_MY_BOARD = savedOn('kilter-homewall-7x10', { savedAngle: 25, opensAt: 40 });
-const TENSION = savedOn('tension-2-mirror', { savedAngle: 30 });
+/** Nobody logged it at 30, so its grade is from another angle and says so. */
+const TENSION = savedOn('tension-2-mirror', { savedAngle: 30, gradedAt: 40 });
 const MOONBOARD = savedOn('moonboard-2024', { savedAngle: 40 });
 const THREE = [TENSION, ON_MY_BOARD, MOONBOARD];
 
@@ -62,7 +63,10 @@ const PROJECT_VIEWS: ReadonlyMap<string, ProjectClimbView> = new Map(
       sizeId,
       setIds: setIds.split(',').map(Number),
     };
-    return [projectKey(boardName, climb.uuid), { name: climb.name, frames: climb.frames, boardConfig }];
+    return [
+      projectKey(boardName, climb.uuid),
+      { name: climb.name, difficulty: null, frames: climb.frames, boardConfig },
+    ];
   }),
 );
 

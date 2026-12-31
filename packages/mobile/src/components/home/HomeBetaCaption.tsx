@@ -123,18 +123,24 @@ export const PostedCaption = memo(function PostedCaption({
   );
 });
 
-/** A video on Instagram or TikTok: its list has no grade, likes or replies. */
+/** A video on Instagram or TikTok: it has no likes or replies, and its climb's grade is asked for apart. */
 export const LinkedCaption = memo(function LinkedCaption({
   video,
+  difficulty,
   onOpen,
 }: {
   video: RecentBetaVideo;
+  /** The climb's grade as the server names it. Null while it isn't known, or when it has none. */
+  difficulty: string | null;
   onOpen: (() => void) | null;
 }) {
+  const { formatGrade } = useGradeFormat();
+  const gradeLabel = formatGrade(difficulty, video.boardType);
   const username = video.betaLink.foreign_username?.trim();
   return (
     <Caption
       climbName={video.climbName}
+      grade={gradeLabel ? { label: gradeLabel, color: getGradeColor(difficulty) } : null}
       climber={username ? `@${username}` : null}
       angle={video.betaLink.angle}
       onOpen={onOpen}

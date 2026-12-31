@@ -137,12 +137,7 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
   for (const key of QUICK_TILE_KEYS) {
     const slot = slots[key];
     if (slot) {
-      const element =
-        slot === 'tile' ? (
-          build[key]()
-        ) : (
-          <QuickTilePlaceholder isBlank={slot === 'gap'} testID={`home-tile-${slot}-${key}`} />
-        );
+      const element = slot === 'tile' ? build[key]() : <QuickTilePlaceholder testID={`home-tile-placeholder-${key}`} />;
       tiles.push({ key, element });
     }
   }
@@ -152,6 +147,7 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
       tiles={tiles}
       style={styles.bleed}
       testID="home-quick-tiles"
+      fillsLastRow
       rowTestID="home-quick-tiles-row"
       fontScale={fontScale}
     />
@@ -171,12 +167,13 @@ const SmartListArt = memo(function SmartListArt({ preset }: { preset: ReturnType
   ) : null;
 });
 
+/** The app's teal, so the tile stands in the row of covers as one of them. */
 const VideosArt = memo(function VideosArt() {
-  const { systemColors } = useTheme();
-  const artStyle = useMemo(() => [styles.videosArt, { backgroundColor: systemColors.fill }], [systemColors.fill]);
+  const { brandColors } = useTheme();
+  const artStyle = useMemo(() => [styles.videosArt, { backgroundColor: brandColors.accent }], [brandColors.accent]);
   return (
     <View style={artStyle}>
-      <Icon name="video.fill" size={20} color={systemColors.label} />
+      <Icon name="video.fill" size={24} color={brandColors.onAccent} />
     </View>
   );
 });
