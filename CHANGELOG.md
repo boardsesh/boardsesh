@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Posting several videos? See which board and audience each one gets ([#9738](https://github.com/boardsesh/boardsesh/pull/9738))
+  Leave one video out when you pick a board or who can watch
 - Find likely sends, replay finishes and trim your beta videos on Android. ([#9569](https://github.com/boardsesh/boardsesh/pull/9569))
   Left the camera running? Find breaks between tries and choose where to split.
 - No saved board? Pick the wall size when you post a video ([#9722](https://github.com/boardsesh/boardsesh/pull/9722))
@@ -20,6 +22,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Trending no longer disappears for your whole board when one of its lists has to wait. ([#9734](https://github.com/boardsesh/boardsesh/pull/9734))
 - Tap a climber’s name to follow them from their profile again. ([#9732](https://github.com/boardsesh/boardsesh/pull/9732))
 - You can retry disconnecting video storage if your phone couldn’t save the change. ([#9717](https://github.com/boardsesh/boardsesh/pull/9717))
 - Fewer freezes when browsing climbs on Android 17. ([#9677](https://github.com/boardsesh/boardsesh/pull/9677))

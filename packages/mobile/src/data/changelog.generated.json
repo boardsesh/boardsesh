@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2027-01-01T08:33:46.756Z",
+  "generatedAt": "2027-01-01T09:11:01.272Z",
   "entries": [
+    {
+      "prNumber": 9738,
+      "category": "new",
+      "title": "Posting several videos? See which board and audience each one gets",
+      "mergedAt": "2027-01-01T09:04:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9738",
+      "body": "Leave one video out when you pick a board or who can watch"
+    },
+    {
+      "prNumber": 9734,
+      "category": "fixed",
+      "title": "Trending no longer disappears for your whole board when one of its lists has to wait.",
+      "mergedAt": "2027-01-01T09:04:16Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9734"
+    },
     {
       "prNumber": 9569,
       "category": "new",
@@ -13785,6 +13800,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2027-01-01T07:37:18Z",
+      "sha": "324b44bd13bd9eb2a9c254ad33c96fa7e9a66453",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "9917101ce0fd323815c5a3ece0377a85f15f508e"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2027-01-01T06:56:53Z",
