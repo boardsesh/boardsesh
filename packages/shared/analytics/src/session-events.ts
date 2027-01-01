@@ -42,10 +42,10 @@ export const SESSION_EVENTS = {
   // counts. 'withheld' has the counts of rings that were found too late to be
   // drawn on that visit: they show on the next one or after a pull. Before the
   // rings the rail sent 'home_rail', which counted session cards; the join
-  // `source` from Home still says 'home_rail'. Start Session Prompt Tapped
-  // { surface, variant } is the empty-state invitation; Home's board card
-  // (#9611) sends it with surface and variant 'home_board_card'. Until then
-  // Home's Session card (#6289) sent 'home_session_card'.
+  // `source` from Home still says 'home_rail'. The board sheet records an
+  // 'empty' view without showing a prompt. Only Home's board card (#9611) sends
+  // Start Session Prompt Tapped with surface and variant 'home_board_card'.
+  // Home's Session card (#6289) previously sent 'home_session_card'.
   LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
   LiveSessionCardTapped: 'Live Session Card Tapped',
   LiveSessionJoined: 'Live Session Joined',

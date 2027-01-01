@@ -307,11 +307,7 @@ function NowOnTheWallPanelComponent(
   const boardConfigSignatureRef = useRef(boardConfigSignature);
   boardConfigSignatureRef.current = boardConfigSignature;
 
-  const { currentClimb, holder } = useBoardPresenceCurrent();
-  // Whoever is connected to the board now, not whoever lit the last climb: that
-  // climber may have left an hour ago.
-  const holderName = holder?.displayName?.trim() || null;
-  const holderUserId = holder?.userId ?? null;
+  const { currentClimb } = useBoardPresenceCurrent();
   const { history, stats } = useBoardPresenceFeed();
   const { refresh } = useBoardPresenceActions();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -937,14 +933,12 @@ function NowOnTheWallPanelComponent(
             Wall display for a tablet mounted at the board. */}
         {variant === 'sheet' ? <WallDisplayEntry onBeforeNavigate={leaveSheet} /> : null}
         {/* Sheet only: the column variant is also the wall-mounted iPad kiosk,
-            where a passer-by's "Join" or "Start" would act on the kiosk's
+            where a passer-by's "Join" would act on the kiosk's
             account. */}
         {variant === 'sheet' ? (
           <BoardLiveSessionsBlock
             boardId={boardPresenceBoardId}
             boardUuid={boardPresenceBoardUuid}
-            holderName={holderName}
-            holderUserId={holderUserId}
             onBeforeNavigate={leaveSheet}
           />
         ) : null}
@@ -1040,8 +1034,6 @@ function NowOnTheWallPanelComponent(
     gymWallsExpanded,
     boardPresenceBoardId,
     boardPresenceBoardUuid,
-    holderName,
-    holderUserId,
     leaveSheet,
   ]);
 

@@ -24,7 +24,6 @@ const presence = vi.hoisted(() => ({
   currentClimb: null as BoardPresenceClimb | null,
   history: [] as BoardPresenceClimb[],
   stats: null as BoardPresenceStats | null,
-  holder: null as { userId?: string | null; displayName?: string | null } | null,
   refresh: vi.fn(),
 }));
 
@@ -194,7 +193,6 @@ vi.mock('@boardsesh/board-presence-react', () => ({
     currentClimb: presence.currentClimb,
     previousClimb: null,
     undoTarget: null,
-    holder: presence.holder,
     isLive: true,
   }),
   useBoardPresenceFeed: () => ({ history: presence.history, stats: presence.stats }),
@@ -378,7 +376,6 @@ describe('NowOnTheWallPanel', () => {
   beforeEach(() => {
     cardSurface.background = '#f2f2f7';
     presence.currentClimb = null;
-    presence.holder = null;
     presence.history = [];
     presence.stats = null;
     safeArea.insets = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -528,30 +525,11 @@ describe('NowOnTheWallPanel', () => {
     expect(queryByLabelText('mobile.boardDetail.spray.resetWall')).toBeNull();
   });
 
-  it('mounts the live-sessions block in the sheet with the board id and whoever holds the board now', () => {
+  it('mounts the live-sessions block in the sheet with the board id', () => {
     liveSessionsBlock.props = [];
-    // The last climb was lit by someone who has since left; the holder is who is here.
-    presence.currentClimb = {
-      climbUuid: 'climb-1',
-      name: 'Legion',
-      grade: 'V3',
-      sentAt: '2026-09-16T10:00:00.000Z',
-      seq: 4,
-      sentByDisplayName: 'Old Lighter',
-      sentByUserId: 'old',
-    };
-    presence.holder = { userId: 'jonah', displayName: '  Jonah W. ' };
     const { container } = render(panelElement({ variant: 'sheet' }));
     expect(container.querySelector('[data-live-sessions-block]')).not.toBeNull();
-    expect(liveSessionsBlock.props.at(-1)).toEqual(
-      expect.objectContaining({ boardId: 123, holderName: 'Jonah W.', holderUserId: 'jonah' }),
-    );
-  });
-
-  it('gives the block no name when nobody holds the board', () => {
-    liveSessionsBlock.props = [];
-    render(panelElement({ variant: 'sheet' }));
-    expect(liveSessionsBlock.props.at(-1)).toEqual(expect.objectContaining({ holderName: null, holderUserId: null }));
+    expect(liveSessionsBlock.props.at(-1)).toEqual(expect.objectContaining({ boardId: 123 }));
   });
 
   it('closes the sheet and waits for it to settle before the block routes away', async () => {
@@ -815,7 +793,6 @@ describe('NowOnTheWallPanel history row times', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-08T08:40:00.000Z'));
     presence.currentClimb = null;
-    presence.holder = null;
     presence.stats = null;
     presence.history = [
       makeClimb('kilter-import', 3, {

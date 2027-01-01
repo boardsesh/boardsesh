@@ -29,8 +29,6 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
-vi.mock('../../Avatar', () => ({ Avatar: () => null }));
-vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../you/AvatarGroup', () => ({ AvatarGroup: () => null }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({
@@ -51,7 +49,7 @@ vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
 vi.mock('../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({ useBoardLiveSessions: () => state.query }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useProfile: () => ({ data: { id: 'viewer', displayName: 'Vic Viewer', avatarUrl: null } }),
+  useProfile: () => ({ data: { id: 'viewer' } }),
 }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => state.offline }));
 vi.mock('../../../hooks/use-grade-format', () => ({
@@ -62,7 +60,7 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({
   spacing: { 1: 4, 2: 8, 3: 12, 4: 16 },
-  borderRadius: { lg: 12, full: 999 },
+  borderRadius: { lg: 12 },
 }));
 const pulse = vi.hoisted(() => ({ driver: vi.fn() }));
 vi.mock('../LiveDot', () => ({ useLivePulseDriver: pulse.driver }));
@@ -104,16 +102,8 @@ function success(cards: LiveCardModel[]): FakeQuery {
   return { status: 'success', fetchStatus: 'idle', isSuccess: true, data: cards };
 }
 
-function renderBlock(props: Partial<Parameters<typeof BoardLiveSessionsBlock>[0]> = {}) {
-  return render(
-    createElement(BoardLiveSessionsBlock, {
-      boardId: 7,
-      holderName: null,
-      holderUserId: null,
-      onBeforeNavigate: spies.close,
-      ...props,
-    }),
-  );
+function renderBlock() {
+  return render(createElement(BoardLiveSessionsBlock, { boardId: 7, onBeforeNavigate: spies.close }));
 }
 
 beforeEach(() => {
@@ -146,32 +136,15 @@ describe('BoardLiveSessionsBlock', () => {
     });
   });
 
-  it('invites the climber to start one when nobody is in a session', async () => {
-    const { getByTestId, container } = renderBlock();
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyTitle');
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyBody');
-    fireEvent.click(getByTestId('board-live-sessions-start'));
-    expect(spies.track).toHaveBeenCalledWith(SHARED_EVENTS.StartSessionPromptTapped, {
-      surface: 'board_sheet',
-      variant: 'board_sheet',
-    });
-    expect(spies.close).toHaveBeenCalled();
-    await waitFor(() => expect(spies.navigate).toHaveBeenCalledWith('/(tabs)/record'));
-  });
-
-  it('names who is on the wall, unless it is the viewer', () => {
-    const { container, unmount } = renderBlock({ holderName: 'Jonah W.', holderUserId: 'jonah' });
-    expect(container.textContent).toContain('mobile.liveSessions.board.emptyBodyLitBy(Jonah W.)');
-    unmount();
-
-    const self = renderBlock({ holderName: 'Vic Viewer', holderUserId: 'viewer' });
-    expect(self.container.textContent).not.toContain('emptyBodyLitBy');
-  });
-
-  it('renders nothing when the viewer is already in a session and nobody else is live', () => {
-    state.queueSessionId = 'mine';
+  it.each([null, 'mine'])('hides the empty block and records one view (queue session %s)', (sessionId) => {
+    state.queueSessionId = sessionId;
     const { container } = renderBlock();
-    expect(container.textContent).toBe('');
+    expect(container.firstChild).toBeNull();
+    expect(spies.track).toHaveBeenCalledExactlyOnceWith(SHARED_EVENTS.LiveSessionsShelfViewed, {
+      surface: 'board_sheet',
+      count: 0,
+      state: 'empty',
+    });
   });
 
   it('lists up to three sessions and counts the rest', () => {

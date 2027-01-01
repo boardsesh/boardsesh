@@ -197,11 +197,7 @@
       "board": {
         "header": "In arrampicata qui ora",
         "more_one": "{{count}} altro",
-        "more_other": "{{count}} altri",
-        "emptyTitle": "Nessuno è in session qui.",
-        "emptyBody": "Iniziane una e chiunque sia al pannello può unirsi.",
-        "emptyBodyLitBy": "{{name}} è in parete. Inizia una session e {{name}} potrà unirsi alla tua coda.",
-        "emptyCta": "Inizia una session qui"
+        "more_other": "{{count}} altri"
       },
       "a11y": {
         "namesOthers_one": "{{name}} e {{count}} altro",

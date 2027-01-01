@@ -197,11 +197,7 @@
       "board": {
         "header": "正在这里攀爬",
         "more_one": "还有 {{count}} 个",
-        "more_other": "还有 {{count}} 个",
-        "emptyTitle": "这里还没有人在进行攀爬活动。",
-        "emptyBody": "发起一场活动，这面岩壁的其他人都可以加入。",
-        "emptyBodyLitBy": "{{name}} 正在这面墙上攀爬。发起一场活动，{{name}} 就能加入你的队列。",
-        "emptyCta": "在这里开始攀爬活动"
+        "more_other": "还有 {{count}} 个"
       },
       "a11y": {
         "namesOthers_one": "{{name}} 和其他 {{count}} 人",

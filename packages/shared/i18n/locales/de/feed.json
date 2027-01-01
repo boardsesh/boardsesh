@@ -197,11 +197,7 @@
       "board": {
         "header": "Gerade hier am Klettern",
         "more_one": "{{count}} weitere",
-        "more_other": "{{count}} weitere",
-        "emptyTitle": "Hier läuft gerade keine Session.",
-        "emptyBody": "Starte eine, dann kann jede*r an dieser Wand beitreten.",
-        "emptyBodyLitBy": "{{name}} ist an der Wand. Starte eine Session, dann kann {{name}} deiner Warteschlange beitreten.",
-        "emptyCta": "Hier eine Session starten"
+        "more_other": "{{count}} weitere"
       },
       "a11y": {
         "namesOthers_one": "{{name}} und {{count}} weitere Person",

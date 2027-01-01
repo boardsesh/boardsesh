@@ -1,15 +1,12 @@
 // "Climbing here now" in the board sheet: live sessions on the wall the climber
 // is standing at. Self-subscribing and memoised so the panel's list header only
-// rebuilds on the board id and who holds the board, not on every poll of this
-// query.
+// rebuilds on the board id, not on every poll of this query.
 
 import { memo, useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { Avatar } from '../Avatar';
-import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { AvatarGroup } from '../you/AvatarGroup';
@@ -39,15 +36,11 @@ import { elapsedShort, liveNamesCopy, startedSpoken } from './live-session-copy'
 export const BOARD_LIVE_SESSIONS_MAX_ROWS = 3;
 const EMPTY_CARDS: LiveCardModel[] = [];
 const ROW_AVATAR_SIZE = 32;
-const ACTION_HEIGHT = 44;
 
 export type BoardLiveSessionsBlockProps = {
   /** The board-presence board id; null renders nothing. */
   boardId: number | null;
   boardUuid?: string | null;
-  /** Who is connected to the board right now, when the sheet knows. */
-  holderName: string | null;
-  holderUserId: string | null;
   /**
    * Close the sheet and wait for it to settle before routing away: pushing the
    * native /join modal mid-dismiss is the handoff docs/mobile/mobile-sheets-vs-routes.md
@@ -149,13 +142,7 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
   );
 });
 
-function BoardLiveSessionsBlockComponent({
-  boardId,
-  boardUuid = null,
-  holderName,
-  holderUserId,
-  onBeforeNavigate,
-}: BoardLiveSessionsBlockProps) {
+function BoardLiveSessionsBlockComponent({ boardId, boardUuid = null, onBeforeNavigate }: BoardLiveSessionsBlockProps) {
   const { t } = useTranslation('feed');
   const colors = useLiveSessionColors();
   const backgrounded = useIsAppBackgrounded();
@@ -170,7 +157,6 @@ function BoardLiveSessionsBlockComponent({
   const offline = useOfflineQueryState(query);
   const cards = query.data ?? EMPTY_CARDS;
   const hasRows = cards.length > 0;
-  const viewerInSession = queueSessionId != null || cards.some((card) => card.viewerIsMember);
 
   const nowMs = useElapsedClock(hasRows && !backgrounded, startedAtKeyFor(cards));
   // Only sessions with somebody connected pulse; a quiet row's dot is static.
@@ -245,69 +231,11 @@ function BoardLiveSessionsBlockComponent({
     [leaveSheetThen],
   );
 
-  const handleStartPress = useCallback(() => {
-    hapticLight();
-    track(SHARED_EVENTS.StartSessionPromptTapped, { surface: 'board_sheet', variant: 'board_sheet' });
-    void leaveSheetThen(() => router.navigate('/(tabs)/record'));
-  }, [leaveSheetThen]);
-
-  // Nothing before the first answer, and nothing on error or offline with no
-  // answer yet: a sheet must not jump. Once rows have loaded, a failed poll
-  // keeps them on screen rather than blinking the block away.
-  if (query.data === undefined) {
-    return null;
-  }
-  if (!hasRows && viewerInSession) {
-    return null;
-  }
-
-  const header = (
-    <Text variant="footnote" color={colors.meta} style={styles.sectionHeader}>
-      {t('mobile.liveSessions.board.header')}
-    </Text>
-  );
-
+  // Nothing without a live session, which covers the wait for the first answer:
+  // a sheet must not jump. Once rows have loaded, a failed poll keeps them on
+  // screen rather than blinking the block away.
   if (!hasRows) {
-    const namedClimber = holderName && holderUserId !== viewerUserId ? holderName : null;
-    const body = namedClimber
-      ? t('mobile.liveSessions.board.emptyBodyLitBy', { name: namedClimber })
-      : t('mobile.liveSessions.board.emptyBody');
-    return (
-      <View testID="board-live-sessions-empty">
-        {header}
-        <View style={[styles.emptyBlock, { backgroundColor: colors.surface }]}>
-          <View style={styles.emptyTop}>
-            <View style={styles.seats} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Avatar uri={profile?.avatarUrl} name={profile?.displayName} size={ROW_AVATAR_SIZE} />
-              <View style={[styles.openSeat, { borderColor: colors.meta }]}>
-                <Icon name="plus" size={12} color={colors.meta} />
-              </View>
-            </View>
-            <View style={styles.rowText}>
-              <Text emphasized variant="subheadline" color={colors.label}>
-                {t('mobile.liveSessions.board.emptyTitle')}
-              </Text>
-              <Text variant="footnote" color={colors.meta}>
-                {body}
-              </Text>
-            </View>
-          </View>
-          <PressableSurface
-            testID="board-live-sessions-start"
-            onPress={handleStartPress}
-            feedback="scale"
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.liveSessions.board.emptyCta')}
-            style={[styles.startButton, { backgroundColor: colors.tintFill, borderColor: colors.tintBorder }]}
-          >
-            <Icon name="record" size={18} color={colors.tintInk} />
-            <Text emphasized variant="subheadline" color={colors.tintInk}>
-              {t('mobile.liveSessions.board.emptyCta')}
-            </Text>
-          </PressableSurface>
-        </View>
-      </View>
-    );
+    return null;
   }
 
   const shown = cards.slice(0, BOARD_LIVE_SESSIONS_MAX_ROWS);
@@ -315,7 +243,9 @@ function BoardLiveSessionsBlockComponent({
 
   return (
     <View testID="board-live-sessions">
-      {header}
+      <Text variant="footnote" color={colors.meta} style={styles.sectionHeader}>
+        {t('mobile.liveSessions.board.header')}
+      </Text>
       <View style={styles.rows}>
         {shown.map((card) => (
           <BoardLiveSessionRow
@@ -377,38 +307,5 @@ const styles = StyleSheet.create({
   noShrink: { flexShrink: 0 },
   more: {
     paddingHorizontal: spacing[1],
-  },
-  emptyBlock: {
-    marginHorizontal: spacing[4],
-    padding: spacing[3],
-    borderRadius: borderRadius.lg,
-    gap: spacing[3],
-  },
-  emptyTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing[3],
-  },
-  seats: {
-    flexDirection: 'row',
-    gap: spacing[1],
-  },
-  openSeat: {
-    width: ROW_AVATAR_SIZE,
-    height: ROW_AVATAR_SIZE,
-    borderRadius: ROW_AVATAR_SIZE / 2,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  startButton: {
-    minHeight: ACTION_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[2],
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
   },
 });

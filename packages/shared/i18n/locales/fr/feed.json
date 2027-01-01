@@ -197,11 +197,7 @@
       "board": {
         "header": "En train de grimper ici",
         "more_one": "{{count}} de plus",
-        "more_other": "{{count}} de plus",
-        "emptyTitle": "Personne n'est en session ici.",
-        "emptyBody": "Démarres-en une et tout le monde à ce mur pourra la rejoindre.",
-        "emptyBodyLitBy": "{{name}} est sur le mur. Démarre une session et {{name}} pourra rejoindre ta file d'attente.",
-        "emptyCta": "Démarrer une session ici"
+        "more_other": "{{count}} de plus"
       },
       "a11y": {
         "namesOthers_one": "{{name}} et {{count}} autre",
