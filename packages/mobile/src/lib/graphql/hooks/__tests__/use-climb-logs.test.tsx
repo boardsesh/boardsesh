@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useClimbLogs and useClimbLogsPreview read everyone's logs on a climb. These
+// useClimbLogs and useClimbLogsPreview read relevant logs on a climb. These
 // pin what the list relies on: the filters go to the server, one page per
 // request, a key per filter set and per viewer, network only, and an older
 // server reads as "no rows" rather than as a broken sheet.
@@ -12,11 +12,15 @@ import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   offlineAwareRequest: vi.fn(),
+  signedIn: true,
   viewerId: 'viewer' as string | undefined,
 }));
 
 vi.mock('../../client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../offline-request', () => ({ offlineAwareRequest: mocks.offlineAwareRequest }));
+vi.mock('@boardsesh/board-react', () => ({
+  useBoardAdapter: () => ({ isAuthenticated: mocks.signedIn }),
+}));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: mocks.viewerId, isLoading: false }),
 }));
@@ -56,6 +60,8 @@ async function expectNoRequest() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.request.mockReset();
+  mocks.signedIn = true;
   mocks.viewerId = 'viewer';
   mocks.request.mockResolvedValue(page(['log-1']));
 });
@@ -206,6 +212,123 @@ describe('useClimbLogs', () => {
 
 describe('useClimbLogsPreview', () => {
   const previewArgs = { boardName: 'kilter', climbUuid: 'c1', enabled: true };
+
+  it('drops both lists on sign-out even while the device retains the old ID', async () => {
+    const { wrapper } = createHarness();
+    const { result, rerender } = renderHook(
+      () => ({ list: useClimbLogs(listArgs()), card: useClimbLogsPreview(previewArgs) }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.list.data).toBeDefined());
+    await waitFor(() => expect(result.current.card.data).toBeDefined());
+
+    mocks.request.mockClear();
+    mocks.signedIn = false;
+    rerender();
+    expect(result.current.list.data).toBeUndefined();
+    expect(result.current.card.data).toBeUndefined();
+    await expectNoRequest();
+  });
+
+  it('shares the preview and filtered reads on an immediate revisit by the same viewer only', async () => {
+    const { wrapper } = createHarness();
+    function useLists() {
+      return [useClimbLogsPreview(previewArgs), useClimbLogs(listArgs()), useClimbLogs(listArgs({ withNotes: true }))];
+    }
+    const first = renderHook(useLists, { wrapper });
+    await waitFor(() => expect(first.result.current.every((query) => query.isSuccess)).toBe(true));
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+    first.unmount();
+    const again = renderHook(useLists, { wrapper });
+    expect(again.result.current.every((query) => !query.isFetching && query.isSuccess)).toBe(true);
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+    mocks.viewerId = 'another';
+    again.rerender();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(6));
+  });
+
+  it('hides spray rows during a new access check and after a denial', async () => {
+    const { wrapper } = createHarness();
+    const read = () => ({
+      preview: useClimbLogsPreview({ ...previewArgs, boardName: 'spray' }),
+      list: useClimbLogs(listArgs({ boardName: 'spray' })),
+    });
+    const first = renderHook(read, { wrapper });
+    await waitFor(() => {
+      expect(first.result.current.preview.data).toHaveLength(1);
+      expect(first.result.current.list.data?.pages[0]?.items).toHaveLength(1);
+    });
+    first.unmount();
+
+    let deny!: (reason: Error) => void;
+    const check = new Promise((_, reject) => {
+      deny = reject;
+    });
+    mocks.request.mockReturnValue(check);
+    const { result } = renderHook(read, { wrapper });
+    expect(result.current.preview.data).toBeUndefined();
+    expect(result.current.list.data).toBeUndefined();
+    expect(result.current.list.isLoading).toBe(true);
+    await act(async () => deny(new Error('Access denied')));
+    await waitFor(() => {
+      expect(result.current.preview.isError).toBe(true);
+      expect(result.current.list.isError).toBe(true);
+    });
+    expect(result.current.preview.data).toBeUndefined();
+    expect(result.current.list.data).toBeUndefined();
+  });
+
+  it('rechecks a spray preview when a disabled drawer is still mounted', async () => {
+    const { wrapper } = createHarness();
+    const args = { ...previewArgs, boardName: 'spray' };
+    const drawer = renderHook((enabled: boolean) => useClimbLogsPreview({ ...args, enabled }), {
+      wrapper,
+      initialProps: true,
+    });
+    await waitFor(() => expect(drawer.result.current.data).toHaveLength(1));
+    drawer.rerender(false);
+    mocks.request.mockResolvedValueOnce(page([]));
+    const card = renderHook(() => useClimbLogsPreview(args), { wrapper });
+    expect(card.result.current.data).toBeUndefined();
+    await waitFor(() => expect(card.result.current.data).toEqual([]));
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains authorized spray rows while loading the next page', async () => {
+    let resolvePage!: (value: ReturnType<typeof page>) => void;
+    const pending = new Promise<ReturnType<typeof page>>((resolve) => {
+      resolvePage = resolve;
+    });
+    mocks.request.mockResolvedValueOnce(page(['first'], 'next')).mockReturnValueOnce(pending);
+    const { wrapper } = createHarness();
+    const { result } = renderHook(() => useClimbLogs(listArgs({ boardName: 'spray' })), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    expect(result.current.isFetchingNextPage).toBe(false);
+    act(() => {
+      void result.current.fetchNextPage();
+    });
+    await waitFor(() => expect(result.current.isFetchingNextPage).toBe(true));
+    expect(result.current.data?.pages[0]?.items).toEqual([{ uuid: 'first' }]);
+    await act(async () => resolvePage(page(['second'])));
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+  });
+
+  it('rechecks spray access on each visit and shares one request with the drawer', async () => {
+    const { wrapper } = createHarness();
+    const sprayArgs = { ...previewArgs, boardName: 'spray' };
+    const drawer = renderHook(() => useClimbLogsPreview(sprayArgs), { wrapper });
+    await waitFor(() => expect(drawer.result.current.data).toHaveLength(1));
+    const card = renderHook(() => useClimbLogsPreview(sprayArgs), { wrapper });
+    expect(card.result.current.data).toHaveLength(1);
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    card.unmount();
+    drawer.unmount();
+
+    mocks.request.mockResolvedValue(page([]));
+    const next = renderHook(() => useClimbLogsPreview(sprayArgs), { wrapper });
+    await waitFor(() => expect(next.result.current.data).toEqual([]));
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
 
   it('asks for the newest six from everyone else, at every angle', async () => {
     mocks.request.mockResolvedValue(page(['log-1', 'log-2']));

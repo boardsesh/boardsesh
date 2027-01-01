@@ -2,8 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-// useYouProfileData composes three React Query hooks + the pure
-// deriveProfileViewModel. These tests cover its *filter-state* logic
+// useYouProfileData composes three aggregate queries. Test the filter controls
 // (board/timeframe selectors + hasActiveFilters + the loading gate), so the
 // data hooks are stubbed to a settled, empty shape and the view model runs on
 // no ticks. Mock at the module boundary so no real query / network / grade
@@ -11,7 +10,7 @@ import { renderHook, act } from '@testing-library/react';
 const settledQuery = { data: undefined, isPending: false, isRefetching: false, refetch: vi.fn() };
 
 vi.mock('../use-you-data', () => ({
-  useAllBoardsTicks: vi.fn(() => ({ ...settledQuery, data: {} })),
+  useProfileCharts: vi.fn(() => ({ ...settledQuery, data: { layoutNames: [] } })),
   useUserProfileStats: vi.fn(() => ({ ...settledQuery, data: null })),
   useUserClimbPercentile: vi.fn(() => ({ ...settledQuery, data: null })),
 }));
@@ -22,7 +21,7 @@ vi.mock('../../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ gradeFormat: 'v-grade' }),
 }));
 
-import { useUserProfileStats } from '../use-you-data';
+import { useProfileCharts, useUserProfileStats } from '../use-you-data';
 import { profileTotalsStatus, useYouProfileData } from '../use-you-profile-data';
 
 describe('useYouProfileData filter state', () => {
@@ -77,6 +76,25 @@ describe('useYouProfileData filter state', () => {
     expect(result.current.comparisonMode).toBe('yearOverYear');
   });
 
+  it('asks for charts in the chosen board, period and grade format', () => {
+    const { result } = renderHook(() => useYouProfileData('user-1'));
+    act(() => {
+      result.current.setSelectedBoard('kilter');
+      result.current.setTimeframe('lastWeek');
+      result.current.setComparisonMode('yearOverYear');
+    });
+    expect(useProfileCharts).toHaveBeenLastCalledWith(
+      'user-1',
+      {
+        period: 'allTime',
+        boardType: 'kilter',
+        timeZone: expect.any(String),
+        charts: { timeframe: 'lastWeek', comparisonMode: 'yearOverYear', gradeFormat: 'v-grade' },
+      },
+      { onScreen: true },
+    );
+  });
+
   it('reports loading until a userId is available', () => {
     const { result, rerender } = renderHook(({ userId }) => useYouProfileData(userId), {
       initialProps: { userId: undefined as string | undefined },
@@ -114,6 +132,40 @@ describe('profileTotalsStatus', () => {
 });
 
 describe('useYouProfileData totals gate', () => {
+  it.each([
+    { status: 'success', fetchStatus: 'paused', reason: 'offline', placeholder: true },
+    { status: 'error', fetchStatus: 'idle', reason: 'error', placeholder: false },
+  ])(
+    'offers a retry on chart $reason even with loaded profile totals',
+    ({ status, fetchStatus, reason, placeholder }) => {
+      const refetch = vi.fn();
+      vi.mocked(useProfileCharts).mockReturnValueOnce({
+        ...settledQuery,
+        refetch,
+        status,
+        fetchStatus,
+        isPlaceholderData: placeholder,
+        isFetching: false,
+        data: placeholder ? { activityCount: 18, layoutNames: [] } : undefined,
+        error: placeholder ? null : new Error('Cannot query field "charts"'),
+      } as unknown as ReturnType<typeof useProfileCharts>);
+      vi.mocked(useUserProfileStats).mockReturnValueOnce({
+        ...settledQuery,
+        status: 'success',
+        fetchStatus: 'idle',
+        data: { totalDistinctClimbs: 23, layoutStats: [] },
+      } as unknown as ReturnType<typeof useUserProfileStats>);
+      const { result } = renderHook(() => useYouProfileData('user-1'));
+      expect(result.current.totalsStatus).toBe('ready');
+      expect(result.current.activityCount).toBeNull();
+      expect(result.current.loading).toBe(false);
+      expect(result.current.refreshing).toBe(false);
+      expect(result.current.offline).toMatchObject({ isBlocked: true, reason });
+      act(() => result.current.refetch());
+      expect(refetch).toHaveBeenCalledOnce();
+    },
+  );
+
   it('does not hold the whole tab on a spinner while only the totals are pending', () => {
     vi.mocked(useUserProfileStats).mockReturnValueOnce({
       ...settledQuery,

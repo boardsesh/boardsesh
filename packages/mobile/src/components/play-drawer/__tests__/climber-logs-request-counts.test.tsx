@@ -29,7 +29,10 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
-vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [], isLoading: false }) }));
+vi.mock('@boardsesh/board-react', () => ({
+  useLogbook: () => ({ logbook: [], isLoading: false }),
+  useBoardAdapter: () => ({ isAuthenticated: viewer.signedIn }),
+}));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Text', () => ({

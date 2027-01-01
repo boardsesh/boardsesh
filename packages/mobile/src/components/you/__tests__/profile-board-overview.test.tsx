@@ -199,7 +199,7 @@ function makeData(overrides: Partial<YouData> = {}): YouData {
     selectedBoard: 'all',
     timeframe: 'all',
     hasActiveFilters: false,
-    filteredLogbook: [],
+    activityCount: 0,
     hardestSend: null,
     hardestFlash: null,
     percentile: null,

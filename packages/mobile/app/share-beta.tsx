@@ -130,6 +130,7 @@ function ShareBetaScreen() {
           link: attachLink,
           angle: ascent.angle,
           tickUuid: ascent.uuid,
+          confirmPublicBeta: true,
         },
         {
           onSuccess: () => {

@@ -63,7 +63,7 @@ vi.mock('../../../../offline/outbox-store', () => ({
 }));
 vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
 vi.mock('../../../../db', () => ({ getDatabaseHandle: () => ({}) }));
-
+vi.mock('@boardsesh/board-react', () => ({ useBoardAdapter: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'me', isLoading: false }),
 }));

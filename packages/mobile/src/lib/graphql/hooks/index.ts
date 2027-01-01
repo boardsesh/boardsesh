@@ -1800,7 +1800,7 @@ export function useAttachBetaLink() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: AttachBetaLinkMutationVariables['input']) =>
+    mutationFn: (input: AttachBetaLinkMutationVariables['input'] & { confirmPublicBeta: true }) =>
       getHttpClient().request<AttachBetaLinkMutationResponse, AttachBetaLinkMutationVariables>(ATTACH_BETA_LINK, {
         input,
       }),
@@ -1816,7 +1816,6 @@ export { useInfiniteSearchClimbs } from './use-infinite-search-climbs';
 export { useBetaLinkPreview } from './use-beta-link-preview';
 export { useMobileClimbActionsData } from './use-mobile-climb-actions-data';
 export {
-  useAllBoardsTicks,
   useUserProfileStats,
   useUserClimbPercentile,
   useUserAscentsFeed,

@@ -379,8 +379,8 @@
       "foldSends_other": "{{count}} autres croix en 1 essai",
       "foldSendsAtAngle_one": "{{count}} autre croix en 1 essai à {{angle}}°",
       "foldSendsAtAngle_other": "{{count}} autres croix en 1 essai à {{angle}}°",
-      "seeAll": "Voir toutes les entrées",
-      "footerA11y": "{{summary}}. Voir toutes les entrées.",
+      "seeAll": "Voir les entrées",
+      "footerA11y": "{{summary}}. Voir les entrées.",
       "alsoSent": "Aussi enchaîné :",
       "sentIt": "Enchaîné :",
       "triedNoSend": "Pas enchaîné :",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}, {{result}}. Ouvre son profil.",
       "unknownClimber": "Grimpeur",
       "everyone": {
-        "title": "Tout le monde",
-        "titleAtAngle": "Tout le monde à {{angle}}°",
+        "title": "Autres grimpeurs",
+        "titleAtAngle": "Autres à {{angle}}°",
         "sortHint": "Les plus récentes d'abord",
-        "empty": "Personne d'autre n'a encore essayé ce bloc.",
+        "empty": "Aucune entrée à afficher ici pour le moment.",
         "loadMore": "Voir plus d'entrées",
         "loadMoreError": "Impossible de charger plus d'entrées."
       },
       "fallthrough": {
-        "latestFromEveryone": "Dernières entrées de tout le monde"
+        "latestFromEveryone": "Dernières entrées des autres grimpeurs"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "Impossible d'ouvrir Instagram",
       "shareBackInstructions": "Une fois le reel publié, appuie sur Partager et choisis Boardsesh, ou colle le lien ci-dessus.",
       "pasteSectionLabel": "Tu as déjà un lien ?",
-      "collapsedEmpty": "Aucune pour l'instant"
+      "collapsedEmpty": "Aucune pour l'instant",
+      "publicNotice": "Toute personne qui peut ouvrir ce bloc verra ton lien et ton nom, même si ton compte est privé. Tes notes, tes essais et la date gardent la visibilité de ton entrée."
     },
     "angleSelector": {
       "title": "Choisir l'angle",
