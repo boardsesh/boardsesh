@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2027-01-01T09:11:01.272Z",
+  "generatedAt": "2027-01-01T22:46:14.756Z",
   "entries": [
+    {
+      "prNumber": 9685,
+      "category": "new",
+      "title": "Browse recent climbs on public profiles and sign in for older logs.",
+      "mergedAt": "2027-01-01T22:43:14Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9685",
+      "body": "When public sharing launches, everyone can see your name on published beta for public climbs, including earlier videos from private accounts. Your log and notes keep their own audience."
+    },
     {
       "prNumber": 9738,
       "category": "new",

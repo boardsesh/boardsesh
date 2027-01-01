@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Browse recent climbs on public profiles and sign in for older logs. ([#9685](https://github.com/boardsesh/boardsesh/pull/9685))
+  When public sharing launches, everyone can see your name on published beta for public climbs, including earlier videos from private accounts. Your log and notes keep their own audience.
 - Posting several videos? See which board and audience each one gets ([#9738](https://github.com/boardsesh/boardsesh/pull/9738))
   Leave one video out when you pick a board or who can watch
 - Find likely sends, replay finishes and trim your beta videos on Android. ([#9569](https://github.com/boardsesh/boardsesh/pull/9569))
