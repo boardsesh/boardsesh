@@ -39,10 +39,10 @@ import {
 const pickV5 = () => savePickedLevel(VIEWER, KILTER, { minDifficultyId: 20, maxDifficultyId: 21 }, db);
 const NOTHING = { step: null, grades: null, totalCount: 0, climbs: [] };
 
-async function addThreeRising(): Promise<void> {
-  await addRising('most', 30);
-  await addRising('more', 20);
-  await addRising('some', 10);
+async function addThreeRising(windows = [7, 28]): Promise<void> {
+  await addRising('most', 30, { windows });
+  await addRising('more', 20, { windows });
+  await addRising('some', 10, { windows });
 }
 
 beforeEach(async () => {
@@ -73,6 +73,20 @@ describe('before the table can be trusted', () => {
 
     await finishTrendingRun({ nights: 7 });
     expect(namesOf((await weekOnBoard()).trending)).toEqual(['from-the-apps', 'most', 'more', 'some']);
+  });
+
+  it('hides only the window whose rows are over 48 hours old', async () => {
+    await finishTrendingRun();
+    for (const [index, name] of ['one', 'two', 'three'].entries()) {
+      await addRising(`month-${name}`, 50 - index, { windows: [28], hoursAgo: 49 });
+    }
+    expect((await weekOnBoard()).trending).toEqual(NOTHING);
+
+    await pickV5();
+    await addThreeRising([7]);
+    const { trending } = await weekOnBoard();
+    expect(trending).toMatchObject({ step: 'WEEK_AT_LEVEL', totalCount: 3 });
+    expect(namesOf(trending)).toEqual(['most', 'more', 'some']);
   });
 
   it('is empty when nothing rises', async () => {

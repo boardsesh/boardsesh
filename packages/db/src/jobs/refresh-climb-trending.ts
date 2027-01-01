@@ -8,14 +8,15 @@
  *      first run backfills that table from the weekly history snapshots, in
  *      short steps that survive an interrupted run (climb-trending-ascents.ts).
  *   2. Work out each window for all boards in one read.
- *   3. Per board, write the difference with what is stored.
+ *   3. Per board, replace the stored rows, except on a layout and window where
+ *      the breaker tripped.
  *
  * Reads go through `db`, every write batch through `transact`. A run cut off
  * anywhere leaves finished batches behind; folding a batch again writes
  * nothing, so the next run picks up where this one stopped. A board is marked
  * computed in the same batch as its rows.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, not } from 'drizzle-orm';
 import { AURORA_BOARDS, SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
 import { boardClimbTrending, boardClimbTrendingRuns, type BoardClimbTrending } from '../schema/app/climb-trending';
 import {
@@ -61,101 +62,75 @@ export type ClimbTrendingBoardResult = {
   recorded: number;
   /** Rising climbs per window length in days. */
   rising: Record<number, number>;
-  /** Trending rows inserted or updated. */
+  /** Rising climbs stored, unchanged ones included. */
   written: number;
+  /** Rows of climbs that stopped rising. */
   removed: number;
-  /** Too many climbs rose at once, so the board kept its rows and its old `computed_at`. */
-  breakerTripped: boolean;
+  /** Too many climbs rose at once here, so these kept their rows and the old `computed_at` on them. */
+  heldBack: HeldBackList[];
 };
 
+/** One list a reader can ask for: a layout over one window. */
+type TrendingList = Pick<BoardClimbTrending, 'layoutId' | 'windowDays'>;
+
+export type HeldBackList = TrendingList & { rising: number; limit: number };
+
+function listKey({ layoutId, windowDays }: TrendingList): string {
+  return `${layoutId}:${windowDays}`;
+}
+
 /** The layouts and windows where more climbs rose than a real week can explain. */
-function breakerTrips(rising: readonly RisingClimbRow[]): string[] {
-  const groups = new Map<string, { count: number; limit: number }>();
+function findHeldBack(rising: readonly RisingClimbRow[]): HeldBackList[] {
+  const lists = new Map<string, HeldBackList>();
   for (const { layoutId, windowDays, activeClimbs } of rising) {
-    const key = `layout ${layoutId}, ${windowDays} days`;
-    const group = groups.get(key) ?? { count: 0, limit: risingBreakerThreshold(activeClimbs) };
-    group.count += 1;
-    groups.set(key, group);
+    const key = listKey({ layoutId, windowDays });
+    const list = lists.get(key) ?? { layoutId, windowDays, rising: 0, limit: risingBreakerThreshold(activeClimbs) };
+    list.rising += 1;
+    lists.set(key, list);
   }
-  return [...groups].flatMap(([key, { count, limit }]) =>
-    count > limit ? [`${key}: ${count} rising, limit ${limit}`] : [],
-  );
+  return [...lists.values()].filter((list) => list.rising > list.limit);
 }
 
-function trendingKey(row: Pick<BoardClimbTrending, 'layoutId' | 'windowDays' | 'climbUuid'>): string {
-  return `${row.layoutId}:${row.windowDays}:${row.climbUuid}`;
-}
-
-function sameRow(stored: BoardClimbTrending, rising: RisingClimb): boolean {
-  return (
-    stored.climbers === rising.climbers &&
-    stored.expected === rising.expected &&
-    stored.source === rising.source &&
-    stored.sends === rising.sends &&
-    stored.days === rising.days &&
-    stored.topAngle === rising.topAngle
-  );
-}
-
-/** Make the board's stored rows equal `rising`, touching only the ones that differ, and mark the board computed. */
+/**
+ * Replace the board's stored rows with `rising`, and mark the board computed.
+ * The lists in `heldBack` are left alone. Every stored row gets this run's
+ * `computed_at`, changed or not: readers tell by it that its list is fresh.
+ */
 async function storeRising(
   transaction: JobDatabase,
   board: BoardName,
   rising: readonly RisingClimb[],
+  heldBack: readonly TrendingList[],
   now: Date,
 ): Promise<{ written: number; removed: number }> {
-  const stored = await transaction.select().from(boardClimbTrending).where(eq(boardClimbTrending.boardType, board));
-  const storedByKey = new Map(stored.map((row) => [trendingKey(row), row]));
-  const risingKeys = new Set(rising.map(trendingKey));
-
-  // Before the inserts: a climb that moved layout has its old row removed here
-  // and its new one written below.
-  const gone = stored.filter((row) => !risingKeys.has(trendingKey(row)));
-  for (const windowDays of new Set(gone.map((row) => row.windowDays))) {
-    await transaction.delete(boardClimbTrending).where(
+  const previous = await transaction
+    .delete(boardClimbTrending)
+    .where(
       and(
         eq(boardClimbTrending.boardType, board),
-        eq(boardClimbTrending.windowDays, windowDays),
-        inArray(
-          boardClimbTrending.climbUuid,
-          gone.filter((row) => row.windowDays === windowDays).map((row) => row.climbUuid),
+        ...heldBack.map(({ layoutId, windowDays }) =>
+          not(and(eq(boardClimbTrending.layoutId, layoutId), eq(boardClimbTrending.windowDays, windowDays))!),
         ),
       ),
-    );
-  }
-
-  const changed = rising.filter((row) => {
-    const previous = storedByKey.get(trendingKey(row));
-    return !previous || !sameRow(previous, row);
-  });
-  for (let start = 0; start < changed.length; start += WRITE_BATCH) {
+    )
+    .returning({
+      layoutId: boardClimbTrending.layoutId,
+      windowDays: boardClimbTrending.windowDays,
+      climbUuid: boardClimbTrending.climbUuid,
+    });
+  for (let start = 0; start < rising.length; start += WRITE_BATCH) {
     await transaction
       .insert(boardClimbTrending)
-      .values(changed.slice(start, start + WRITE_BATCH).map((row) => ({ ...row, computedAt: now })))
-      .onConflictDoUpdate({
-        target: [
-          boardClimbTrending.boardType,
-          boardClimbTrending.layoutId,
-          boardClimbTrending.windowDays,
-          boardClimbTrending.climbUuid,
-        ],
-        set: {
-          climbers: sql`excluded.climbers`,
-          expected: sql`excluded.expected`,
-          source: sql`excluded.source`,
-          sends: sql`excluded.sends`,
-          days: sql`excluded.days`,
-          topAngle: sql`excluded.top_angle`,
-          computedAt: now,
-        },
-      });
+      .values(rising.slice(start, start + WRITE_BATCH).map((row) => ({ ...row, computedAt: now })));
   }
 
   await transaction
     .insert(boardClimbTrendingRuns)
     .values({ boardType: board, computedAt: now })
     .onConflictDoUpdate({ target: boardClimbTrendingRuns.boardType, set: { computedAt: now } });
-  return { written: changed.length, removed: gone.length };
+  const stillRising = new Set(rising.map((row) => `${listKey(row)}:${row.climbUuid}`));
+  const removed = previous.filter((row) => !stillRising.has(`${listKey(row)}:${row.climbUuid}`));
+  return { written: rising.length, removed: removed.length };
 }
 
 export async function runRefreshClimbTrending(
@@ -215,13 +190,21 @@ export async function runRefreshClimbTrending(
   for (const board of boards) {
     signal.throwIfAborted();
     const boardRising = rising.filter((row) => row.boardType === board);
-    const trips = breakerTrips(boardRising);
-    let stored = { written: 0, removed: 0 };
-    if (trips.length > 0) {
-      log.warn(`[trending] ${board}: breaker tripped, keeping the previous rows (${trips.join('; ')})`);
-    } else {
-      const rows = boardRising.map(({ activeClimbs: _activeClimbs, ...row }): RisingClimb => row);
-      stored = await boundedWrite(recording, (transaction) => storeRising(transaction, board, rows, now));
+    const heldBack = findHeldBack(boardRising);
+    const heldBackKeys = new Set(heldBack.map(listKey));
+    const rows = boardRising
+      .filter((row) => !heldBackKeys.has(listKey(row)))
+      .map(({ activeClimbs: _activeClimbs, ...row }): RisingClimb => row);
+    const stored = await boundedWrite(recording, (transaction) => storeRising(transaction, board, rows, heldBack, now));
+    if (heldBack.length > 0) {
+      const lists = heldBack.map(
+        ({ layoutId, windowDays, rising: count, limit }) =>
+          `layout ${layoutId}, ${windowDays} days: ${count} rising, limit ${limit}`,
+      );
+      log.warn(
+        `[trending] ${board}: breaker tripped, keeping the previous rows of ${lists.join('; ')}. ` +
+          `Stored ${stored.written} rows on its other layouts and windows`,
+      );
     }
     const result: ClimbTrendingBoardResult = {
       board,
@@ -230,7 +213,7 @@ export async function runRefreshClimbTrending(
         TRENDING_WINDOWS.map(({ days }) => [days, boardRising.filter((row) => row.windowDays === days).length]),
       ),
       ...stored,
-      breakerTripped: trips.length > 0,
+      heldBack,
     };
     results.push(result);
     log.info(

@@ -52,9 +52,9 @@ A synced board's app counts are used for a window only when the record has no ho
 
 ## The tables
 
-- **`board_climb_trending`**: one row per rising climb and window: `climbers`, `expected` (2 decimals), `source`, `sends`, `days`, `top_angle`, `computed_at`. A climb that stops rising loses its row. `days` counts days with one of our logs, so it is 0 when only the apps saw the climb. `computed_at` is when the row last changed.
+- **`board_climb_trending`**: one row per rising climb and window: `climbers`, `expected` (2 decimals), `source`, `sends`, `days`, `top_angle`, `computed_at`. A climb that stops rising loses its row. `days` counts days with one of our logs, so it is 0 when only the apps saw the climb. `computed_at` is the run that stored the row, changed or not, so all rows of a layout and window have the same one.
 - **`board_climb_ascent_days`**: the daily record of `ascensionist_count`, one row per climb, angle and day the count changed. The weekly `board_climb_stats_history` is too coarse for a 7-day window.
-- **`board_climb_trending_runs`**: one row per board type. `computed_at` is the last finished computation, `daily_since` the first day of the unbroken nightly record, `stats_updated_through` how far the job has read `board_climb_stats`.
+- **`board_climb_trending_runs`**: one row per board type. `computed_at` is the last finished run, also when [the breaker](#the-breaker) held something back, `daily_since` the first day of the unbroken nightly record, `stats_updated_through` how far the job has read `board_climb_stats`.
 
 They are side tables for the reason `board_climb_popularity` is one: a write to `board_climbs` bumps `sync_seq`, and every device pulls the climb again. Clearing a board for an Aurora re-import (`clear-aurora-board.ts`) empties all three for that board.
 
@@ -70,8 +70,8 @@ They are side tables for the reason `board_climb_popularity` is one: a write to 
 ### Reading it
 
 1. Join `board_climb_trending_runs` on `board_type` and use the shared conditions from `@boardsesh/db/queries`. Do not write your own.
-   - `trendingBoardReadyCondition()`: the board was computed in the last 48 hours. False means "not ready", not "nothing is rising". True with no rows means nothing is rising.
-   - `trendingRowReadyCondition()`: the same, and an `app` row has 7 nightly runs behind it. Until then a board only has the weekly history, and a "7-day" gain can hold up to two weeks.
+   - `trendingBoardReadyCondition()`: the job finished for the board type in the last 48 hours. False means "not ready", not "nothing is rising". True with no rows means nothing is rising, or that the breaker has held that layout and window back since its first run.
+   - `trendingRowReadyCondition()`: the same, the row itself was stored in the last 48 hours, and an `app` row has 7 nightly runs behind it. Every read of rows needs this one: a layout and window the breaker holds back goes stale while the rest of the board stays. Until the 7 runs are there a board only has the weekly history, and a "7-day" gain can hold up to two weeks.
 2. Filter on `(board_type, layout_id, window_days)`, the start of the primary key.
 3. Join `board_climbs` and check the climb is still public. One hidden today keeps its row until the next run. A deleted climb's rows go with it.
 4. Order by `climbers - expected`, then `sends`, then the climb's quality.
@@ -127,7 +127,7 @@ Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switch
 2. For each synced board: fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late). The last batch sets `stats_updated_through`.
 3. On Sundays, delete recorded days older than 98 days. The newest row of every key stays, because tomorrow's count is compared with it.
 4. Compute each window for all boards in one read.
-5. For each board type, write the difference with the stored rows in one transaction with `computed_at`.
+5. For each board type, replace the stored rows in one transaction with the run mark, except where the breaker tripped. The largest board, Tension, had 834 rows on 1 January 2027.
 
 **Write batches are small.** No heartbeat lands while a write batch is open ([background-workers.md](../backend/background-workers.md)), so a batch covers at most 25,000 history ids, 2,000 stats rows of a first run or 50,000 deletes, and a statement in one is cancelled after 200 s. A finished batch stays. An unfinished backfill goes on at the newest day on record: the days before it are complete, and folding that day again writes only what is missing.
 
@@ -135,9 +135,21 @@ Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switch
 
 **Reads are limited too.** Each has 300 s, and the job stops waiting when the attempt is lost. The worker runs one batch job at a time and its heartbeat lands during a read, so without the limit a hung read would hold up the 07:15 snapshot export until the 1 hour lease ends.
 
-A second run on the same day writes nothing but the run marks. The job loads only the rising rows; everything else stays in Postgres.
+A second run on the same day records no counts and stores the same rows again. The job loads only the rising rows; everything else stays in Postgres.
 
-**The breaker.** When more than max(200, 5% of the climbs climbed in the window) rise on one layout, the counts are wrong, not the week. The board type keeps its previous rows and its old `computed_at`, and the job logs `breaker tripped`. After 48 hours the readers stop showing the board. The same limits guard [new-benchmarks.md](new-benchmarks.md).
+### The breaker
+
+When more than max(200, 5% of the climbs climbed in the window) rise on one layout in one window, the job does not trust that list. It keeps the previous rows of **that layout and window**, with their old `computed_at`, and stores every other layout and window of the board type as usual. The run mark moves on too, because the job did finish.
+
+A list that keeps tripping goes stale by itself: after 48 hours `trendingRowReadyCondition()` hides its rows and the rest of the board stays. One that tripped on its first run has no rows. It comes back on the first run it passes.
+
+The log names each one and says what was stored:
+
+`[trending] tension: breaker tripped, keeping the previous rows of layout 11, 28 days: 317 rising, limit 315. Stored … rows on its other layouts and windows`
+
+Until January 2027 one trip held back the whole board type (#9730). On Tension's first run, 317 climbs rose on layout 11 over 28 days against a limit of 315, and the board got 0 rows. The second run (06:50 UTC, 1 January) had 316 against 316, passed, and stored 834 rows.
+
+The same limits guard [new-benchmarks.md](new-benchmarks.md), with its own scope.
 
 ### Cost
 
@@ -187,9 +199,9 @@ Check a change to either on a freshly truncated table, not only on a full one.
 
 ### After that
 
-- **Check a run:** `SELECT * FROM board_climb_trending_runs`. A `computed_at` older than a day means the job is failing or the breaker tripped; the log says which.
+- **Check a run:** `SELECT * FROM board_climb_trending_runs`. A `computed_at` older than a day means the job is failing. Then look for lists the breaker holds back: `SELECT board_type, layout_id, window_days, max(computed_at), count(*) FROM board_climb_trending GROUP BY 1, 2, 3`. One older than its board's run mark is held back. One that never passed has no rows; the log names it.
 - **Turn it off:** set `CLIMB_TRENDING_SCHEDULE=off` on the backend, then redeploy. `BATCH_FAMILIES_DISABLED` works too, and is also read by the backend at boot, never by the worker. Readers stop showing the lists after 48 hours.
 - **Turn it on again:** nothing to clean up. The hole keeps app counts out of the windows until it is behind them; to skip the wait, rebuild.
 - **Rebuild a board:** delete its rows from `board_climb_ascent_days` and `board_climb_trending_runs`, then run the job. Delete from both: with only the run mark gone, the job takes the board for a half-finished backfill. The backfill reads the weekly history again.
-- **The breaker keeps tripping:** look at the climbs that gained most in `board_climb_ascent_days` for that day. A merge or a repair without aliases is the usual cause. Set `gained` to 0 on those rows, then run the job.
-- **Change the rule:** the thresholds and windows are constants in `rising.ts`, the guards on gains in `ascent-days.ts`. The next run rewrites the rows that differ. A longer baseline also needs older days than the 98 kept.
+- **The breaker keeps tripping:** only the layout and window in the log line is affected. Look at the climbs that gained most in `board_climb_ascent_days` for that day. A merge or a repair without aliases is the usual cause. Set `gained` to 0 on those rows, then run the job.
+- **Change the rule:** the thresholds and windows are constants in `rising.ts`, the guards on gains in `ascent-days.ts`. The next run stores the new rows. A longer baseline also needs older days than the 98 kept.

@@ -2,7 +2,7 @@
  * What must NOT make a climb rise in the nightly trending job
  * (docs/data/trending.md): one person, one evening, a young climb climbed at a
  * steady rate, a merge, a repair, a hole in the counts. The rule itself is
- * covered in climb-trending.test.ts.
+ * covered in climb-trending.test.ts, the breaker in climb-trending-breaker.test.ts.
  */
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -175,31 +175,6 @@ describe('counts that move without climbing', () => {
     expect(await gainsOf('merged')).toEqual([0, 0]);
     expect(await gainsOf('repaired')).toEqual([0, 0]);
     expect(await gainsOf('dipped')).toEqual([0, 0, 0]);
-  });
-
-  it('keeps the previous rows and mark when far too many climbs rise at once', async () => {
-    await seedSteadyBoard();
-    await insertClimb('tension', 'riser');
-    await insertAppCounts('tension', 'riser', weekly(20, 1, 12));
-    const crowd = Array.from({ length: 201 }, (_, index) => `crowd-${index}`);
-    for (const name of crowd) {
-      await insertClimb('tension', name);
-      await insertAppCounts('tension', name, weekly(20, 0, 0));
-    }
-    await run('tension');
-    const before = await trending('tension');
-    expect(before).toMatchObject([{ climb: 'riser' }]);
-
-    for (const name of crowd) {
-      await syncCount('tension', name, 45, { night: nightAfter(1) });
-    }
-    const warn = vi.fn();
-    const result = await run('tension', nightAfter(1), { log: { info: () => {}, warn } });
-
-    expect(result).toMatchObject({ breakerTripped: true, recorded: 201, written: 0, removed: 0 });
-    expect(await trending('tension')).toEqual(before);
-    expect((await runMark('tension')).computedAt).toEqual(NIGHT);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('breaker tripped'));
   });
 });
 
