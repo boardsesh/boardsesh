@@ -66,6 +66,16 @@ internal class AttemptFiles(private val filesDir: File, val owner: String) {
         }
     }
 
+    fun movie(id: String): File {
+        val name = "$id.mp4"
+        if (!accepts(name)) failed(AttemptFailure.PERMISSION)
+        val file = File(directory, name)
+        if (file.canonicalFile != File(directory.canonicalFile, name) || !file.isFile) {
+            failed(AttemptFailure.PERMISSION)
+        }
+        return file
+    }
+
     fun local(uri: String): File {
         val file = File(URI(uri)).canonicalFile
         if (!file.path.startsWith(directory.canonicalPath + File.separator)) failed(AttemptFailure.PERMISSION)

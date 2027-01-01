@@ -22,7 +22,7 @@ export function speakForScan(speaker: SpokenFor): () => void {
 }
 
 /**
- * Tells a climber who is in another app, or has the phone locked, that the iPhone has checked their videos. Only with
+ * Tells a climber who is in another app, or has the phone locked, that their phone has checked their videos. Only with
  * notifications already on: this never asks for them. Counts only: never a climb, a video or a time.
  */
 export async function showScanDoneNotice(words: ScanNoticeWords): Promise<void> {

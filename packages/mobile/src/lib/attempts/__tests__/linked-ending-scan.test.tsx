@@ -30,8 +30,8 @@ const earlier = { trimStartMs: 191_000, trimReleaseMs: 212_125, trimEndMs: 214_6
 const trim = { startMs: earlier.trimStartMs, endMs: earlier.trimEndMs };
 const manual = { priority: 'check', needsConfirmation: true };
 
-it('drops a completed turn scan stopped during the final Photos version check', async () => {
-  const { archive, read, openVideo, release, look } = phone();
+it.each([undefined, 'scan'])('drops a turn scan stopped during final verification (%s)', async (handle) => {
+  const { archive, read, openVideo, release, look } = phone(handle);
   const stop = new AbortController();
   native.reviewTurns.mockResolvedValueOnce({ count: 0, durationMs: clip.durationMs });
   look.mockImplementationOnce(async () => {
@@ -40,7 +40,7 @@ it('drops a completed turn scan stopped during the final Photos version check', 
   });
   expect(await readTurns(archive, read(), stop.signal)).toBeUndefined();
   expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
-  expect(native.reviewTurns).toHaveBeenCalledWith('reservation', 'account', clip.id, opened.uri);
+  expect(native.reviewTurns).toHaveBeenCalledWith('reservation', 'account', clip.id, handle ?? opened.uri);
   expect(release).toHaveBeenCalledTimes(1);
 });
 
@@ -222,31 +222,34 @@ it('drops an earlier possible send when the linked video changes', async () => {
   expect(result.current?.trims).toBeUndefined();
 });
 
-it('keeps the local Photos opening through Vision, then saves only the accepted edit', async () => {
-  const { mount, read, openVideo, release, uri, row } = phone();
-  native.reviewOpenEnding.mockImplementationOnce(async () => {
-    expect(release).not.toHaveBeenCalled();
-    return earlier;
-  });
-  const { result, rerender } = mount();
-  expect(openVideo).not.toHaveBeenCalled();
-  await act(async () => result.current?.start());
-  expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
-  expect(native.reviewOpenEnding).toHaveBeenCalledWith('reservation', opened.uri);
-  expect(release).toHaveBeenCalledOnce();
-  expect(uri).not.toHaveBeenCalled();
-  expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, trim });
-  act(() => result.current?.trims?.apply());
-  const answered = [{ ...read(), outcome: 'try' as const }];
-  rerender(answered);
-  const saved = acceptedReadings(readClips(answered, new Map(), new Map()), result.current?.trims?.selected);
-  expect(saved.get(clip.id)).toMatchObject({ trim, trimRevision: read().sourceRevision });
-  row.libraryLink = 'replacement';
-  rerender([read()]);
-  expect(result.current?.trims).toBeUndefined();
-  expect(result.current?.hints.size).toBe(0);
-  expect(result.current?.checked).toBe(0);
-});
+it.each([undefined, 'scan'])(
+  'holds the opening through review and saves only the accepted edit (%s)',
+  async (handle) => {
+    const { mount, read, openVideo, release, uri, row } = phone(handle);
+    native.reviewOpenEnding.mockImplementationOnce(async () => {
+      expect(release).not.toHaveBeenCalled();
+      return earlier;
+    });
+    const { result, rerender } = mount();
+    expect(openVideo).not.toHaveBeenCalled();
+    await act(async () => result.current?.start());
+    expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
+    expect(native.reviewOpenEnding).toHaveBeenCalledWith('reservation', handle ?? opened.uri);
+    expect(release).toHaveBeenCalledOnce();
+    expect(uri).not.toHaveBeenCalled();
+    expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, trim });
+    act(() => result.current?.trims?.apply());
+    const answered = [{ ...read(), outcome: 'try' as const }];
+    rerender(answered);
+    const saved = acceptedReadings(readClips(answered, new Map(), new Map()), result.current?.trims?.selected);
+    expect(saved.get(clip.id)).toMatchObject({ trim, trimRevision: read().sourceRevision });
+    row.libraryLink = 'replacement';
+    rerender([read()]);
+    expect(result.current?.trims).toBeUndefined();
+    expect(result.current?.hints.size).toBe(0);
+    expect(result.current?.checked).toBe(0);
+  },
+);
 
 it.each(['Photos', 'archive'])(
   'skips an unreadable %s clip until a completed retry or a manual answer',
@@ -353,8 +356,8 @@ it('skips iCloud without a download and retries only that video after it becomes
   expect(release).toHaveBeenCalledTimes(2);
 });
 
-it.each(['opening', 'scanning'])('stops while %s a Photos video and ignores late results', async (phase) => {
-  const { mount, release, openVideo } = phone();
+it.each(['opening', 'scanning', 'reopening'])('cancels a linked video while %s', async (phase) => {
+  const { mount, release, openVideo } = phone(phase === 'reopening' ? 'scan' : undefined);
   const opening = Promise.withResolvers<typeof opened>();
   const reading = Promise.withResolvers<EndingReading>();
   if (phase === 'opening') {
@@ -371,7 +374,7 @@ it.each(['opening', 'scanning'])('stops while %s a Photos video and ignores late
     expect(release).toHaveBeenCalledOnce();
     expect(native.reserveEnding).not.toHaveBeenCalled();
   } else {
-    expect(release).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(phase === 'reopening' ? 1 : 0);
     expect(native.cancelEnding).toHaveBeenCalledWith('reservation');
   }
   await act(async () => {

@@ -6,6 +6,16 @@ import { MAX_BYTES, allowlistEntryFor, evaluate, formatBytes } from './check-lar
 const under = MAX_BYTES - 1;
 const over = MAX_BYTES + 1;
 
+void test('only the bundled Android model at its reviewed size may exceed the limit', () => {
+  const filePath = 'packages/mobile/modules/attempt-storage/android/src/main/assets/movenet-multipose.tflite';
+  const sizeBytes = 9_585_276;
+  const changed = { filePath, sizeBytes: sizeBytes + 1 };
+  const duplicate = { filePath: filePath + '.old', sizeBytes };
+  const { allowedLarge, violations } = evaluate([{ filePath, sizeBytes }, changed, duplicate]);
+  assert.equal(allowedLarge.length, 1);
+  assert.deepEqual(violations, [changed, duplicate]);
+});
+
 void test('allowlistEntryFor matches allowlisted prefixes', () => {
   assert.ok(allowlistEntryFor('packages/moonboard-ocr/src/__tests__/fixtures/IMG_0958.PNG'));
   assert.ok(allowlistEntryFor('packages/mobile/modules/board-renderer/ios/x.a'));

@@ -85,6 +85,8 @@ export class VideoLibraryError extends Error {
  * The `uri` can hold the file name the video has in the climber's library. Keep it out of logs and crash reports.
  */
 export type OpenVideo = {
+  /** Android only. Opaque, valid only until this opening is released. Never persist it. */
+  scanHandle?: string;
   uri: string;
   durationMs: number;
   isCopy: boolean;

@@ -94,6 +94,7 @@ class VideoLibraryModule : Module() {
         AsyncFunction("fromSharedIds") { _: List<String> -> null }
 
         OnDestroy {
+            openings.close()
             // What has begun still ends, above all a save.
             work.shutdown()
             pictures.shutdown()
@@ -125,6 +126,7 @@ class VideoLibraryModule : Module() {
     private fun open(context: Context, handle: String, uri: Uri): Map<String, Any> {
         val signal = openings.begin(handle) ?: throw LibraryException(LibraryFailure.CANCELLED)
         val durationMs = try {
+            if (VideoPlace.of(uri) != VideoPlace.PHONE) throw LibraryException(LibraryFailure.UNREADABLE)
             durationOf(context, uri, signal)
         } catch (failure: Exception) {
             // A release makes the phone fail in all kinds of ways.
@@ -132,14 +134,18 @@ class VideoLibraryModule : Module() {
             openings.release(handle)
             throw failure
         }
-        if (!openings.isWanted(handle)) throw LibraryException(LibraryFailure.CANCELLED)
-        return mapOf("uri" to uri.toString(), "durationMs" to durationMs, "isCopy" to false)
+        val scanHandle = openings.ready(handle, signal, uri, durationMs)
+            ?: throw LibraryException(LibraryFailure.CANCELLED)
+        return mapOf("uri" to uri.toString(), "durationMs" to durationMs, "isCopy" to false, "scanHandle" to scanHandle)
     }
 
     /** Of a video that can really be opened. */
     private fun durationOf(context: Context, uri: Uri, signal: CancellationSignal): Long {
         // First, because opening one that is left only in the cloud would fetch it from there.
         val video = VideoLibraryReader(context.contentResolver, signal).here(uri)
+        // A MediaStore row can round off a frame. Cuts and breaks use the opened movie's own timeline.
+        VideoFrames(context.contentResolver, signal).measure(uri)?.let { return it.measures.durationMs }
+        // The player can support formats the metadata retriever does not. Still verify the original opens.
         openPatiently { context.contentResolver.openAsFilmed(uri, signal) }.close()
         return video.measures.durationMs
     }

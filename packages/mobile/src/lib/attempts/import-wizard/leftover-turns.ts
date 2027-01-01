@@ -1,8 +1,8 @@
 import { addLowPowerModeListener, isLowPowerModeEnabledAsync } from 'expo-battery';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { isAtWork } from '../../long-tasks/adapters/import-run-phases';
 import type { Archive } from '../archive';
-import { canSplit } from '../can-split';
+import { canFindTries, canSplit } from '../can-split';
 import type { CheckContext } from '../check-questions/types';
 import { endingScan } from '../ending-scan-engine';
 import { importPipeline } from '../import-pipeline/pipeline';
@@ -15,7 +15,7 @@ type Listen = (listener: () => void) => () => void;
 export type LeftoverPorts = {
   phone: TurnPorts;
   isInFront: () => boolean;
-  subscribeFront: Listen;
+  subscribeAppState: Listen;
   isLowPower: () => Promise<boolean>;
   subscribeLowPower: Listen;
   /** Another check reads videos, or the climber stopped or paused one. Then this one waits for it. */
@@ -53,7 +53,7 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   };
   const canStart = () => shown > 0 && ports.isInFront() && !ports.isBusy() && !isStopped();
   const onRoom: Listen = (goOn) => {
-    const leaves = [ports.subscribeFront(goOn), ports.subscribeBusy(goOn)];
+    const leaves = [ports.subscribeAppState(goOn), ports.subscribeBusy(goOn)];
     listeners.add(goOn);
     return () => {
       leaves.forEach((leave) => leave());
@@ -63,7 +63,13 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   const checkOf = (archive: Archive) => {
     if (current?.archive !== archive) {
       current?.check.close();
-      const app = { isInFront: canStart, subscribeFront: onRoom, isLowPower: ports.isLowPower };
+      const subscribeAway: Listen = (interrupt) =>
+        ports.subscribeAppState(() => {
+          if (!ports.isInFront()) {
+            interrupt();
+          }
+        });
+      const app = { isInFront: canStart, subscribeFront: onRoom, subscribeAway, isLowPower: ports.isLowPower };
       current = { archive, check: new TurnCheck(archive, ports.phone, app, tell) };
     }
     return current.check;
@@ -81,7 +87,13 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   return {
     found: (archive: Archive): Found => (current?.archive === archive ? current.check.found : NONE),
     bring: (archive: Archive, clips: readonly ReviewClip[]) => {
-      checkOf(archive).bring(clips);
+      const check = checkOf(archive);
+      const before = check.found;
+      check.bring(clips);
+      // An edit invalidates old suggestions even when a new read must wait.
+      if (check.found !== before) {
+        tell();
+      }
       goOn();
     },
     /** The questions are on screen until the returned function is called. */
@@ -131,26 +143,25 @@ function isOtherCheckBusy() {
   return isRunning || run?.status === 'stopped' || run?.isPaused === true || (atWork !== null && isAtWork(atWork));
 }
 
-/** Null where nothing can look for them: Android. */
-export const leftoverTurns =
-  Platform.OS === 'ios'
-    ? createLeftoverTurns({
-        phone: { canRead: canSplit, read: readTurns },
-        isInFront: () => AppState.currentState === 'active',
-        subscribeFront: (listener) => {
-          const subscription = AppState.addEventListener('change', listener);
-          return () => subscription.remove();
-        },
-        isLowPower: isLowPowerModeEnabledAsync,
-        subscribeLowPower: (listener) => {
-          const subscription = addLowPowerModeListener(listener);
-          return () => subscription.remove();
-        },
-        isBusy: isOtherCheckBusy,
-        stoppedRun: () => importPipeline.stoppedRun(),
-        subscribeBusy: (listener) => {
-          const leaves = [endingScan.subscribe(listener), importPipeline.subscribe(listener)];
-          return () => leaves.forEach((leave) => leave());
-        },
-      })
-    : null;
+/** An older native build might have no scanner. */
+export const leftoverTurns = canFindTries()
+  ? createLeftoverTurns({
+      phone: { canRead: canSplit, read: readTurns },
+      isInFront: () => AppState.currentState === 'active',
+      subscribeAppState: (listener) => {
+        const subscription = AppState.addEventListener('change', listener);
+        return () => subscription.remove();
+      },
+      isLowPower: isLowPowerModeEnabledAsync,
+      subscribeLowPower: (listener) => {
+        const subscription = addLowPowerModeListener(listener);
+        return () => subscription.remove();
+      },
+      isBusy: isOtherCheckBusy,
+      stoppedRun: () => importPipeline.stoppedRun(),
+      subscribeBusy: (listener) => {
+        const leaves = [endingScan.subscribe(listener), importPipeline.subscribe(listener)];
+        return () => leaves.forEach((leave) => leave());
+      },
+    })
+  : null;

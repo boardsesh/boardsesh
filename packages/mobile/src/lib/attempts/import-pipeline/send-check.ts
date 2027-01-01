@@ -13,7 +13,7 @@ export const checkAgainMs = 60_000;
 /** After Vision stopped again on the same video. */
 const longestWaitMs = 4 * checkAgainMs;
 
-/** What the check of how videos end asks of the phone. Only iOS has one. */
+/** What the check of how videos end asks of the phone. */
 export type CheckPorts = {
   scan: Pick<
     typeof endingScan,

@@ -2,13 +2,13 @@ import { onlineManager } from '@tanstack/react-query';
 import { addLowPowerModeListener, isLowPowerModeEnabledAsync } from 'expo-battery';
 import { randomUUID } from 'expo-crypto';
 import { Paths } from 'expo-file-system';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { videoIntake } from '../../../../modules/video-intake/src';
 import { videoLibrary } from '../../../../modules/video-intake/src/library';
 import { getDatabaseHandle } from '../../../db';
 import { readVideoTicksLocal } from '../../../db/queries/video-ticks-local';
 import { videoPosts } from '../../video-post/video-posts';
-import { canSplit } from '../can-split';
+import { canFindTries, canSplit } from '../can-split';
 import { subscribeArchive } from '../changes';
 import { cloudDownloads } from '../cloud-downloads';
 import { canCheckEndings, endingScan } from '../ending-scan-engine';
@@ -56,18 +56,16 @@ export const importPipeline = createImportPipeline({
     readSessionLogNames,
   },
   isPosting: videoPosts.isPosting,
-  // Android has no check of how videos end yet.
-  check:
-    Platform.OS === 'ios' && canCheckEndings()
-      ? {
-          scan: endingScan,
-          turns: { canRead: canSplit, read: readTurns },
-          isLowPower: isLowPowerModeEnabledAsync,
-          subscribeLowPower: (listener) => {
-            const subscription = addLowPowerModeListener(listener);
-            return () => subscription.remove();
-          },
-          subscribeAway: onAppState('background'),
-        }
-      : null,
+  check: canCheckEndings()
+    ? {
+        scan: endingScan,
+        turns: canFindTries() ? { canRead: canSplit, read: readTurns } : undefined,
+        isLowPower: isLowPowerModeEnabledAsync,
+        subscribeLowPower: (listener) => {
+          const subscription = addLowPowerModeListener(listener);
+          return () => subscription.remove();
+        },
+        subscribeAway: onAppState('background'),
+      }
+    : null,
 });

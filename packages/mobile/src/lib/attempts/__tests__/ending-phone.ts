@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { OpenVideo } from '../../../../modules/video-intake/src/library-contract';
 import type { CatalogDb } from '../catalog';
 import type { ReviewClip } from '../review';
 import { reviewSources } from '../review-sources';
@@ -30,7 +31,7 @@ export const clip: ReviewClip = {
 const version = versionText({ durationMs: clip.durationMs });
 export const opened = { uri: 'local-asset', durationMs: clip.durationMs, isCopy: false };
 
-export function phone() {
+export function phone(scanHandle?: string) {
   const row = { id: clip.id, version, link: 'here', libraryLink: 'first', copy: null };
   const db = { getFirstAsync: async () => row } as unknown as CatalogDb;
   const read = (): ReviewClip => ({
@@ -40,7 +41,7 @@ export function phone() {
     sourceRevision: reviewSources(db, [row])(clip.id),
   });
   const release = vi.fn();
-  const openVideo = vi.fn(() => ({ opened: Promise.resolve(opened), release }));
+  const openVideo = vi.fn(() => ({ opened: Promise.resolve<OpenVideo>({ ...opened, scanHandle }), release }));
   const look = vi.fn(async () => new Set([clip.id]));
   const current = vi.fn(() => true);
   const uri = vi.fn(() => 'local-file');

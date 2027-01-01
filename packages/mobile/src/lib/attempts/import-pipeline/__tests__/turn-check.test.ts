@@ -119,7 +119,9 @@ it('waits for the app, for whatever else needs the phone, and after Vision stopp
   await readAll();
   expect(looks).toHaveLength(1);
   await world.go('background');
-  await looks[0].answer({ breaks: 'failed', issue: 'interrupted' });
+  expect(looks[0].signal.aborted).toBe(true);
+  await looks[0].answer(twoTries);
+  expect(world.run()?.turns?.size ?? 0).toBe(0);
   expect(looks).toHaveLength(1);
   const letGo = needPhone();
   await world.go('active');
@@ -139,6 +141,24 @@ it('waits for the app, for whatever else needs the phone, and after Vision stopp
   expect(looks).toHaveLength(4);
   expect(world.run()).toMatchObject({ phase: 'ready' });
   expect(world.saved()).toHaveLength(1);
+});
+
+it('keeps its own reservation but yields to a new camera or tester request', async () => {
+  const world = await anIPhone();
+  await bringIn(world, [LONG]);
+  await readAll();
+  const letGo = needPhone(looks[0].signal);
+  expect(looks[0].signal.aborted).toBe(false);
+  const releaseCamera = needPhone();
+  expect(looks[0].signal.aborted).toBe(true);
+  letGo();
+  await looks[0].answer(twoTries);
+  expect(looks).toHaveLength(1);
+  releaseCamera();
+  await settle();
+  expect(looks[1].id).toBe(looks[0].id);
+  await looks[1].answer(oneTry);
+  expect(world.run()?.turns?.size ?? 0).toBe(0);
 });
 
 it('does not look in Low Power Mode, and stops with the run', async () => {

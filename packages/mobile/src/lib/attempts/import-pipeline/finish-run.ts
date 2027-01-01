@@ -71,7 +71,7 @@ function expectTurns(record: RunRecord, ports: PipelinePorts) {
   const { check } = ports;
   if (check?.turns) {
     const { isInFront, subscribeFront } = ports;
-    const app = { isInFront, subscribeFront, isLowPower: check.isLowPower };
+    const app = { isInFront, subscribeFront, subscribeAway: check.subscribeAway, isLowPower: check.isLowPower };
     record.turns ??= new TurnCheck(record.archive, check.turns, app, onFound(record, ports));
     if (record.hasStoppedCheck) {
       record.turns.letGo();

@@ -1217,6 +1217,11 @@ Boardsesh already declared `connectedDevice` for board sessions. Version 3.0.0 a
 `WorkForegroundService` in `packages/mobile/modules/background-work` uses only `dataSync` on Android 10 and later.
 Earlier versions use the two-argument foreground service API.
 
+**Check Media processing before the first release with Android finish checks.** The scan adds
+`FOREGROUND_SERVICE_MEDIA_PROCESSING`. Verify its declaration in Play Console. For a demo on Android 15 or later,
+start a finish check from **Your videos**, leave Boardsesh once the scan starts, then tap its progress notification
+to return. The scan runs separately from copying videos. On Android 10 through 14 it uses `dataSync`.
+
 **Use the live import wizard for Data sync.** Every Android import that needs to copy a video requests the service
 with the app in front. A selection that can be linked in full starts no service. Film a release build with real copies.
 On the Android 16 Pixel, the picker showed “Preparing your selected media” before it returned to Boardsesh. That

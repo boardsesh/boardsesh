@@ -1,6 +1,6 @@
 // Opt-in tester tool within Developer > Video links. It does not use the archive, logbook or posting queue.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AppState, ScrollView, type ScrollViewInstance, View } from 'react-native';
+import { AppState, Platform, ScrollView, type ScrollViewInstance, View } from 'react-native';
 import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
@@ -15,7 +15,12 @@ import {
   finishSoftware,
   summarizeFinishes,
 } from '../../lib/video-links/finish-summary';
-import { type FinishBatch, measureFinishes, pickFinishBatch } from '../../lib/video-links/measure-finishes';
+import {
+  type FinishBatch,
+  measureFinishes,
+  pickFinishBatch,
+  retainFinishLinks,
+} from '../../lib/video-links/measure-finishes';
 import { canRepeatInBackground, repeatInBackground } from '../../lib/video-links/repeat-in-background';
 import { useTheme } from '../../providers/theme-provider';
 import { Button } from '../Button';
@@ -35,8 +40,8 @@ function version() {
   const app = Application.nativeApplicationVersion ?? 'unknown';
   const device = [
     'Boardsesh ' + app + ' (' + build + ')',
-    Device.modelName ?? 'iPhone',
-    'iOS ' + (Device.osVersion ?? 'unknown'),
+    Device.modelName ?? 'Unknown phone',
+    (Platform.OS === 'android' ? 'Android ' : 'iOS ') + (Device.osVersion ?? 'unknown'),
   ].join(' · ');
   return [device, finishSoftware(readMobileReleaseContext())].join('\n');
 }
@@ -62,6 +67,7 @@ export function FinishCheck({ back }: { back: () => void }) {
   useKeepAwakeWhile(running, 'time-finish-checks');
 
   useLayoutEffect(() => {
+    void retainFinishLinks();
     const change = AppState.addEventListener('change', (state) => {
       if (state !== 'active' && !backgroundJob.current) {
         scanningJob.current?.abort();
@@ -71,6 +77,7 @@ export function FinishCheck({ back }: { back: () => void }) {
       change.remove();
       scanningJob.current?.abort();
       pickingJob.current?.abort();
+      void retainFinishLinks();
       scanningJob.current = null;
       backgroundJob.current = null;
       pickingJob.current = null;
@@ -87,6 +94,7 @@ export function FinishCheck({ back }: { back: () => void }) {
     copyJob.current = null;
     setPicking(true);
     setNote('');
+    let keep = batch;
     const previous = batch ? ' Previous selection kept.' : '';
     try {
       const result = await pickFinishBatch(job.signal);
@@ -108,6 +116,7 @@ export function FinishCheck({ back }: { back: () => void }) {
           setNote('Pick only sends from this batch, leaving at least one attempt.' + previous);
         }
       } else {
+        keep = result;
         setBatch(result);
         setAnswers(undefined);
         setStarted(false);
@@ -120,6 +129,7 @@ export function FinishCheck({ back }: { back: () => void }) {
       }
     } finally {
       if (pickingJob.current === job) {
+        void retainFinishLinks(keep);
         pickingJob.current = null;
         setPicking(false);
       }

@@ -3,7 +3,7 @@
 // The pipeline's journal brings a run back after a restart with the id it had, so the row does too, and no row is saved
 // (`saved-tasks.ts`). docs/mobile/long-running-tasks.md has the states.
 
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { subscribeArchive } from '../../attempts/changes';
 import { cloudDownloads } from '../../attempts/cloud-downloads';
 import { endingScan, type ScanRunStatus } from '../../attempts/ending-scan-engine';
@@ -12,6 +12,7 @@ import { importTier, subscribeImportTier } from '../../attempts/import-pipeline/
 import { importPipeline } from '../../attempts/import-pipeline/pipeline';
 import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { currentArchive } from '../../attempts/use-archive';
+import { canLeaveScan } from '../../attempts/scan-away';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { isAtWork } from './import-run-phases';
@@ -110,7 +111,7 @@ const theApp = (): ImportRunIO => ({
   files: filesOf,
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,
-  isKeptRunning: () => Platform.OS === 'ios' && (scanWork.isOnCard() || scanWork.isBeginning()),
+  isKeptRunning: canLeaveScan,
   importTier,
   subscribeAround: (listener) => {
     const app = AppState.addEventListener('change', listener);

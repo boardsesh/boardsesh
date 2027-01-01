@@ -36,17 +36,17 @@ export type EndingReading = {
  * Rejects with a fixed code, never a provider exception or a path.
  */
 export interface AttemptStorage {
-  /** Opt-in iOS test only. The peak covers this app process since launch. */
+  /** Opt-in tester measurement only. The peak covers this app process since launch. */
   readFinishMemory?(): { currentBytes: number; lifetimePeakBytes?: number } | null;
   endingNeedsCooling?(): boolean;
-  /** Optional iOS-only local review, available with the model in the native build. */
+  /** Optional local review, available with the model in the native build. */
   reserveEnding?(): string;
   cancelEnding?(token: string): void;
-  /** Optional iOS turn review. Opening is a live Photos handle or null for an archive movie. */
+  /** Optional turn review. Opening is a live library handle or null for an archive movie. */
   reviewTurns?(token: string, owner: string, id: string, opening: string | null): Promise<Record<string, number>>;
   /** Empty results need manual review. An interrupted scanner can retry the same clip. */
   reviewEnding?(token: string, owner: string, id: string): Promise<EndingReading>;
-  /** Only a locally open Photos video from video-intake. Keep it open until the check returns. */
+  /** Only a locally open library video from video-intake. Keep it open until the check returns. */
   reviewOpenEnding?(token: string, uri: string): Promise<EndingReading>;
   directory(owner: string): Promise<string>;
   checksum(owner: string, sourceUri: string): Promise<string>;

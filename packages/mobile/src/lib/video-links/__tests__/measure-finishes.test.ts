@@ -5,17 +5,20 @@ import {
   type OpenVideo,
   type VideoLink,
 } from '../../../../modules/video-intake/src/library-contract';
+import { isPhoneNeeded } from '../../attempts/scan-rests';
 import { summarizeFinishes } from '../finish-summary';
-import { canMeasureFinishes, measureFinishes, pickFinishBatch } from '../measure-finishes';
+import { canMeasureFinishes, measureFinishes, pickFinishBatch, retainFinishLinks } from '../measure-finishes';
 
 const scanner = vi.hoisted(() => ({
   readFinishMemory: vi.fn(),
   endingNeedsCooling: vi.fn(() => false),
   reserveEnding: vi.fn(() => 'reservation'),
   cancelEnding: vi.fn(),
-  reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
+  reviewOpenEnding: vi.fn<() => Promise<EndingReading & { device?: number }>>(),
 }));
 const photos = vi.hoisted(() => ({
+  held: vi.fn(),
+  forget: vi.fn(),
   access: vi.fn(),
   ask: vi.fn(),
   link: vi.fn(),
@@ -345,7 +348,8 @@ it('cancels an opening immediately and exactly once when leaving', async () => {
   expect(scanner.reserveEnding).not.toHaveBeenCalled();
 });
 
-it('cancels the exact reservation and retains the movie until the reader finishes', async () => {
+it.each([undefined, 'android'])('cancels the reservation and any pending provider open (%s)', async (scanHandle) => {
+  photos.open.mockReturnValueOnce({ opened: Promise.resolve({ ...movie, scanHandle }), release });
   const controller = new AbortController();
   const waiting = Promise.withResolvers<EndingReading>();
   const started = Promise.withResolvers<void>();
@@ -355,9 +359,11 @@ it('cancels the exact reservation and retains the movie until the reader finishe
   });
   const pending = run(controller.signal);
   await started.promise;
+  expect(isPhoneNeeded()).toBe(true);
   controller.abort();
+  expect(isPhoneNeeded()).toBe(false);
   expect(scanner.cancelEnding).toHaveBeenCalledExactlyOnceWith('reservation');
-  expect(release).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(scanHandle ? 1 : 0);
   waiting.resolve({ anchorMs: 23112, rank: 1 });
   expect(await pending).toMatchObject({ status: 'stopped', samples: [], skipped: 1 });
   expect(release).toHaveBeenCalledOnce();
@@ -399,4 +405,33 @@ it('omits battery estimates across charger changes or missing readings', async (
   });
   expect((await run()).batteryDrop).toBeUndefined();
   expect(remove).toHaveBeenCalledTimes(2);
+});
+
+it('releases only discarded tester grants, then the selection on close', async () => {
+  photos.held.mockResolvedValueOnce([one.link, two.link]).mockResolvedValueOnce([one.link]);
+  await retainFinishLinks({ requested: 1, videos: [one] });
+  expect(photos.forget).toHaveBeenCalledWith('finish-timings', [two.link]);
+  await retainFinishLinks();
+  expect(photos.forget).toHaveBeenLastCalledWith('finish-timings', [one.link]);
+});
+
+it('uses the specific Android scan handle instead of its shared playback URI', async () => {
+  photos.open.mockImplementation(() => ({ opened: Promise.resolve({ ...movie, scanHandle: 'own-opening' }), release }));
+  scanner.reviewOpenEnding.mockResolvedValue({ device: 3 });
+  const measurement = await run();
+  expect(scanner.reviewOpenEnding).toHaveBeenCalledWith('reservation', 'own-opening');
+  expect(measurement.samples[0].policy?.device).toBe('androidCpu');
+});
+
+it('makes an active review rest until a cancelled tester run releases the reader', async () => {
+  const stop = new AbortController();
+  const resting = vi.fn();
+  scanner.reviewOpenEnding.mockImplementationOnce(async () => {
+    resting(isPhoneNeeded());
+    stop.abort();
+    return {};
+  });
+  expect((await run(stop.signal)).status).toBe('stopped');
+  expect(resting).toHaveBeenCalledWith(true);
+  expect(isPhoneNeeded()).toBe(false);
 });

@@ -2,12 +2,12 @@ import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { isVideoCutAvailable } from '../../../modules/video-cut/src';
 import type { ReviewClip } from './review';
 
-/** Whether this phone can look for the tries in a video, and cut them out of it. */
-export const canSplit = ({ durationMs, missing, link, sourceRevision }: ReviewClip) =>
+/** Older builds can open an import without the native reader or cutter. */
+export const canFindTries = () =>
   !!attemptStorage?.reviewTurns &&
   !!attemptStorage.reserveEnding &&
   !!attemptStorage.cancelEnding &&
-  isVideoCutAvailable() &&
-  durationMs >= 2000 &&
-  !missing &&
-  (!link || (link === 'here' && !!sourceRevision));
+  isVideoCutAvailable();
+
+export const canSplit = ({ durationMs, missing, link, sourceRevision }: ReviewClip) =>
+  canFindTries() && durationMs >= 2000 && !missing && (!link || (link === 'here' && !!sourceRevision));

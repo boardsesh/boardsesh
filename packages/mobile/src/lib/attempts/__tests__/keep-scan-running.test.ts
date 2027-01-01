@@ -78,7 +78,7 @@ beforeEach(() => {
 });
 const tap = (checked = 0, total = 12) => (running = scanRun.begin({ checked, total }));
 
-describe('the card while the iPhone checks how videos end', () => {
+describe('the card while the phone checks how videos end', () => {
   it('counts the videos checked', () => {
     expect(scanFraction({ checked: 3, total: 12 })).toBe(0.25);
     expect(scanFraction({ checked: 0, total: 0 })).toBe(0);
@@ -112,6 +112,18 @@ describe('the card while the iPhone checks how videos end', () => {
     expect(shown.filter((fraction) => fraction < 0.25).at(-1)).toBe(0.225);
     scanRun.end(run, { finished: true, checked: 4, likely: 0 });
     running = null;
+    expect(ticking()).toBe(0);
+    stop();
+  });
+
+  it('releases a late grant if an automatic import has replaced the tapped scan', async () => {
+    const { work, answer, ticking, stop } = phone();
+    const tapped = tap();
+    scanRun.end(tapped, { finished: false, checked: 0, likely: 0 });
+    running = scanRun.begin({ checked: 0, total: 1, isByItself: true });
+    await answer(true);
+    expect(work.end).toHaveBeenCalledExactlyOnceWith(false);
+    expect(work.update).not.toHaveBeenCalled();
     expect(ticking()).toBe(0);
     stop();
   });

@@ -78,7 +78,7 @@ function LinkTimings() {
         shows no names, dates or ids.
       </Text>
 
-      {Platform.OS === 'ios' && canMeasureFinishes() ? (
+      {canMeasureFinishes() ? (
         <Button
           title="Time finish checks"
           variant="tonal"

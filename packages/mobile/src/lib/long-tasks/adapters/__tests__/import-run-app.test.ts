@@ -9,6 +9,8 @@ const app = vi.hoisted(() => ({
   items: new Map<string, object>(),
   job: null as object | null,
   isOnCard: false,
+  pending: false,
+  scanListeners: new Set<() => void>(),
   hasImportService: false,
   serviceListeners: new Set<() => void>(),
   hears: { run: new Set<() => void>(), archive: new Set<() => void>(), queue: new Set<() => void>() },
@@ -41,7 +43,7 @@ vi.mock('../../../attempts/ending-scan-engine', () => ({
 }));
 vi.mock('../../../background-work/shared-work', () => ({
   importWork: { isOnCard: () => app.hasImportService, onCardChange: listenTo(app.serviceListeners) },
-  scanWork: { isOnCard: () => app.isOnCard, isBeginning: () => false, onCardChange: () => () => {} },
+  scanWork: { isOnCard: () => app.isOnCard, isBeginning: () => app.pending, onCardChange: listenTo(app.scanListeners) },
 }));
 vi.mock('../../../attempts/use-archive', () => ({ currentArchive: () => app.archive }));
 vi.mock('../../../attempts/changes', async (load) => ({
@@ -74,6 +76,7 @@ const start = (run: ImportRun) => {
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(app, { os: 'ios', run: null, archive: { owner: 'alex' }, job: null, isOnCard: false });
+  app.pending = false;
   app.hasImportService = false;
   app.items = new Map();
   longTasks.setOwner('alex');
@@ -121,12 +124,24 @@ it('updates the Working step as Android grants and withdraws the service without
   expect(app.serviceListeners.size).toBe(0);
 });
 
-it('is only on the system card on iOS', () => {
+it.each([true, false])('waits for the Android scan service before promising background work (grant %s)', (granted) => {
+  app.os = 'android';
+  app.pending = true;
+  start(checkingRun(1, 12));
+  expect(row()?.tier).toEqual({ is: 'needs-app-open' });
+  app.pending = false;
+  app.isOnCard = granted;
+  tell(app.scanListeners);
+  expect(row()?.tier).toEqual(granted ? { is: 'keeps-going', via: 'system-card' } : { is: 'needs-app-open' });
+});
+
+it.each(['ios', 'android'])('reports the live scan grant on %s', (os) => {
+  app.os = os;
   app.isOnCard = true;
   start(checkingRun(1, 12));
   expect(row()?.tier).toEqual({ is: 'keeps-going', via: 'system-card' });
   leave();
-  app.os = 'android';
+  app.isOnCard = false;
   start(checkingRun(1, 12));
   expect(row()?.tier).toEqual({ is: 'needs-app-open' });
 });

@@ -4,17 +4,18 @@ import type { CheckContext } from '../check-questions/types';
 import type { readTurns } from '../read-ending';
 import type { ReviewClip } from '../review';
 import { VisionStops } from '../scan-loop';
-import { isPhoneNeeded, subscribePhoneNeeded } from '../scan-rests';
+import { isPhoneNeeded, onOtherPhoneRequest, subscribePhoneNeeded } from '../scan-rests';
 import { sameTurnSource, type TurnSuggestions } from '../turns';
 
 /** How long a phone that is too hot, or whose Vision stopped, is left alone before the next try. */
 export const lookAgainMs = 60_000;
 
-/** What looking for several tries in one video asks of the phone. Only iOS can. */
+/** What looking for several tries in one video asks of the phone. */
 export type TurnPorts = { canRead: (clip: ReviewClip) => boolean; read: typeof readTurns };
 type AppPorts = {
   isInFront: () => boolean;
   subscribeFront: (onFront: () => void) => () => void;
+  subscribeAway: (onAway: () => void) => () => void;
   isLowPower: () => Promise<boolean>;
 };
 type Found = NonNullable<CheckContext['turns']>;
@@ -102,18 +103,30 @@ export class TurnCheck {
     while (this.hasLeft() && (await this.isReady())) {
       // Answered or taken out while it waited.
       const [clip] = this.left();
-      if (!clip) {
+      if (!clip || signal.aborted || !this.archive.current()) {
         break;
+      }
+      if (!this.app.isInFront() || isPhoneNeeded()) {
+        continue;
       }
       const look = new AbortController();
       this.look = look;
-      const scan = await this.phone.read(this.archive, clip, look.signal, LONGEST_MS).catch(() => undefined);
-      this.look = null;
+      const interrupt = () => look.abort();
+      const leaveApp = this.app.subscribeAway(interrupt);
+      const leavePhone = onOtherPhoneRequest(look.signal, interrupt);
+      let scan;
+      try {
+        scan = await this.phone.read(this.archive, clip, look.signal, LONGEST_MS).catch(() => undefined);
+      } finally {
+        leavePhone();
+        leaveApp();
+        this.look = null;
+      }
       if (signal.aborted || !this.archive.current()) {
         break;
       }
-      if (look.signal.aborted) {
-        // Interrupted. It is read again from the start once there is room.
+      if (look.signal.aborted || !this.waiting.some((current) => sameTurnSource(current, clip))) {
+        // An interrupted read or an edit during it says nothing about the movie that is waiting now.
         continue;
       }
       const isHot = scan?.breaks === 'cooling';

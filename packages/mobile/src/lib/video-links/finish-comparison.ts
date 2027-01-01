@@ -2,7 +2,9 @@ import { completeMeasurement, intervals, validFinishMarks } from './finish-accur
 import type { FinishMeasurement, FinishSample } from './finish-summary';
 
 export const foregroundBaseline = (run: FinishMeasurement) =>
-  completeMeasurement(run) && run.samples.every(({ policy }) => policy?.device === 'automatic');
+  completeMeasurement(run) &&
+  (run.samples.every(({ policy }) => policy?.device === 'automatic') ||
+    run.samples.every(({ policy }) => policy?.device === 'androidCpu'));
 
 function nativeTime({ samples }: FinishMeasurement) {
   return (samples.reduce((sum, { scanMs }) => sum + scanMs, 0) / 1000).toFixed(1);
@@ -57,13 +59,14 @@ export function compareBackground(
   answers?: readonly boolean[],
 ): string | undefined {
   const device = again.samples[0]?.policy?.device;
+  const android = first.samples[0]?.policy?.device === 'androidCpu';
   if (
     !foregroundBaseline(first) ||
     !completeMeasurement(again) ||
     first.requested !== again.requested ||
     first.group !== again.group ||
     !validFinishMarks(first, answers) ||
-    (device !== 'cpu' && device !== 'neuralEngine')
+    (android ? device !== 'androidCpu' : device !== 'cpu' && device !== 'neuralEngine')
   ) {
     return undefined;
   }
@@ -80,7 +83,8 @@ export function compareBackground(
     const after = again.samples[index];
     if (
       !before.policy ||
-      after.policy?.device !== device ||
+      !after.policy ||
+      after.policy.device !== device ||
       before.durationMs !== after.durationMs ||
       before.policy.openedMs !== after.policy.openedMs
     ) {
@@ -117,8 +121,8 @@ export function compareBackground(
     }
   }
   return [
-    `Background repeat · ${first.requested} videos · ${device === 'cpu' ? 'CPU' : 'Prefer Neural Engine'}`,
-    `Native calls · Vision default ${nativeTime(first)} s · background ${nativeTime(again)} s`,
+    `Background repeat · ${first.requested} videos · ${device === 'neuralEngine' ? 'Prefer Neural Engine' : 'CPU'}`,
+    `Native calls · ${android ? 'MoveNet CPU' : 'Vision default'} ${nativeTime(first)} s · background ${nativeTime(again)} s`,
     `Scores · ${paired} paired · ${lost} lost · ${gained} gained · ${first.requested - paired - lost - gained} absent on both`,
     `Threshold crossings · 0.3 × ${crossed[0]} · 0.5 × ${crossed[1]} · 0.8 × ${crossed[2]}`,
     `Changed · ${priority} priorities · ${top} top decisions · ${prompts} logged attempt prompts`,

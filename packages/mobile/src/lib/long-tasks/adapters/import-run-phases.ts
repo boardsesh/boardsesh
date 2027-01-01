@@ -3,7 +3,7 @@ import type { ImportRun, PhaseCount, RunPhase, WorkPhase } from '../../attempts/
 import { cloudWords } from './cloud-download-words';
 import { runWords } from './import-run-words';
 
-/** `checking` looks at how the videos end. Only iOS can. */
+/** `checking` looks at how the videos end. */
 type KnownPhase = WorkPhase | 'checking';
 type Step = { id: string; weight: number; words: (count: PhaseCount | undefined) => Words };
 

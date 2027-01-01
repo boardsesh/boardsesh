@@ -7,6 +7,7 @@
   "android": {
     "modules": [
       "com.boardsesh.backgroundwork.BackgroundWorkModule",
+      "com.boardsesh.backgroundwork.MediaScanModule",
       "com.boardsesh.backgroundwork.upload.PartUploadModule"
     ]
   }

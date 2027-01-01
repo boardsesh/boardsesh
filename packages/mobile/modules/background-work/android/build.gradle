@@ -12,7 +12,7 @@ android {
   namespace 'com.boardsesh.backgroundwork'
 
   defaultConfig {
-    // The transfer job needs Android 14 (API 34). The foreground service runs on all.
+    // Transfer jobs need Android 14. Imports run on all supported versions and media scans on Android 10+.
     minSdk 24
     // Required by expo-module-gradle-plugin's publication setup.
     versionCode 1

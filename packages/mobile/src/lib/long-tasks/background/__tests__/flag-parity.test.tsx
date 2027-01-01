@@ -12,6 +12,7 @@ const phone = vi.hoisted(() => ({
   currentState: 'active',
   listeners: new Set<(state: string) => void>(),
   work: null as unknown,
+  media: null as unknown,
 }));
 const posting = vi.hoisted(() => ({ now: null as unknown, listeners: new Set<() => void>() }));
 vi.mock('react-native', () => ({
@@ -38,6 +39,21 @@ vi.mock('../../../../../modules/background-work/src/index', async () => {
   const work = create();
   phone.work = work;
   return { ...work.native, keepsCutGoing: () => false };
+});
+// Metro resolves the separate media service only in an Android bundle. This test switches platforms at runtime.
+vi.mock('../../../background-work/shared-work', async (load) => {
+  const original = await load<typeof import('../../../background-work/shared-work')>();
+  const { fakeNativeWork: create } = await import('../../../background-work/__tests__/fake-native-work');
+  const { shareWork } = await import('../../../background-work/share-work');
+  const media = create();
+  phone.media = media;
+  const scan = shareWork(media.native).source('scan');
+  return {
+    ...original,
+    get scanWork() {
+      return phone.os === 'android' ? scan : original.scanWork;
+    },
+  };
 });
 vi.mock('../../../video-post/use-posting-now', () => ({
   postingRun: {
@@ -172,13 +188,19 @@ describe('with the flag on', () => {
     expect(postingPhone().halt).toBeNull();
   });
 
-  it('has a check of endings on an iPhone only', async () => {
-    await post(true, 'android');
+  it.each([true, false])('keeps an import-owned Android scan independent from posting (flag %s)', async (enabled) => {
+    await post(enabled, 'android');
+    const media = phone.media as ReturnType<typeof fakeNativeWork>;
+    // An import owns the scan, so there is no standalone ending-scan row.
     const check = scanRun.begin({ checked: 1, total: 4 });
-    longTasks.upsert(task('s', { kind: 'ending-scan' }));
     await settle();
-    expect(system.native.update.mock.lastCall?.[0].title).toBe('postingNow.title');
+    expect(media.native.begin).toHaveBeenCalledOnce();
+    expect(media.native.begin.mock.calls[0][0]).toMatchObject({
+      title: 'bulk.cardTitle',
+      channel: 'backgroundWork.channel',
+    });
     scanRun.end(check, { finished: false, checked: 1, likely: 0 });
-    longTasks.remove('s');
+    expect(media.native.end).toHaveBeenCalledOnce();
+    expect(system.native.end).not.toHaveBeenCalled();
   });
 });

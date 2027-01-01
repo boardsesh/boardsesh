@@ -7,9 +7,9 @@ import { whileScanRests } from './scan-rests';
 import { turnBreaks, type TurnResult } from './turns';
 import type { Archive } from './use-archive';
 
-/** The processor a video was read on (`PoseCompute.swift`), in the order of the native codes. */
-export type ReadDevice = 'automatic' | 'cpu' | 'neuralEngine';
-const DEVICES: readonly ReadDevice[] = ['automatic', 'cpu', 'neuralEngine'];
+/** The processor a video was read on (iOS Vision or Android MoveNet), in the order of the native codes. */
+export type ReadDevice = 'automatic' | 'cpu' | 'neuralEngine' | 'androidCpu';
+const DEVICES: readonly ReadDevice[] = ['automatic', 'cpu', 'neuralEngine', 'androidCpu'];
 /**
  * What the native side says beside a reading. `movedAway`: the read started in front and the app went to the
  * background before it was done, so native stopped it and kept nothing of it.
@@ -54,7 +54,7 @@ export function finishDurationMs(listed: number, video: OpenVideo) {
   return matchesPlayback(listed, video) ? Math.min(listed, video.durationMs) : undefined;
 }
 
-/** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
+/** Android reopens the provider with the same cancellation signal. Vision retains the asset until it stops. */
 async function readPhotos<T>(
   archive: Archive,
   clip: ReviewClip,
@@ -76,7 +76,9 @@ async function readPhotos<T>(
   signal.addEventListener('abort', close, { once: true });
   try {
     const video = await opening.opened;
-    signal.removeEventListener('abort', close);
+    if (!video.scanHandle) {
+      signal.removeEventListener('abort', close);
+    }
     if (signal.aborted || !archive.current()) {
       return undefined;
     }
@@ -84,7 +86,7 @@ async function readPhotos<T>(
     if (durationMs === undefined) {
       return 'duration' as const;
     }
-    const raw = await read(video.uri, video.durationMs);
+    const raw = await read(video.scanHandle ?? video.uri, video.durationMs);
     if (!raw || signal.aborted || !archive.current()) {
       return undefined;
     }
