@@ -176,6 +176,17 @@ left out. The capsule and the controls under the bar are always custom views.
 
 iOS 18 and the Material variant keep the glass capsules.
 
+### The board and gym are named in the list, not the bar
+
+The iOS bars keep the board's name out of the title slot: the capsule needs that room for the climb
+on the wall, and a bar title cannot fit a board and a gym on a phone. But a climber then had nothing
+on a root screen that said which board, at which gym, they were on. So Climbs names both in the
+first row of its list ("TB2 · TOOLBOX Climbing ›", `ClimbsPlaceRow`), on iOS and Android. It is one
+line of secondary subheadline text, it scrolls away with the list, and the whole line (44pt, 48dp on
+Android) opens the gym's page. It is list content: never move it into the navigation bar, pin it
+under the bar or draw it over a board. A board with no gym to open is named in plain text on both platforms.
+The Material title slot, like the iOS one, is reserved for the climb on the wall.
+
 ### Controls pinned under the bar
 
 Some root tabs pin a block of controls under the UIKit navigation bar: Climbs has its filter chips,

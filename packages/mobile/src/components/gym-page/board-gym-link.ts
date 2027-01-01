@@ -1,5 +1,7 @@
+import type { Gym, UserBoard } from '@boardsesh/shared-schema';
+
 // Whether a surface showing a board may link to its gym's page: Home's "Your
-// board" card, the Climbs "New here?" caption and the wall panel's other boards.
+// board" card, the Climbs "New here?" caption and the wall panel's title.
 // The same rule as the board detail sheet's inline check (BoardDetailSheet.tsx).
 
 /** The gym fields a board carries (`UserBoard`). */
@@ -26,4 +28,19 @@ export function boardGymLink(board: BoardGymFields | null | undefined): BoardGym
     return null;
   }
   return { gymUuid, gymName };
+}
+
+/**
+ * Whether the board is at a real gym that is on the map. A home wall with a typed location has a private gym of its
+ * owner's on the server (`createBoard`), so this is the server's rule for home walls (`homeWallCondition` in
+ * friends-board-listing.ts), and unlisted gyms are out as well. Anything unknown is a no.
+ */
+export function isListedBoardGym(
+  gym: Pick<Gym, 'isPublic' | 'isListed' | 'ownerId'> | null | undefined,
+  { ownerId }: Pick<UserBoard, 'ownerId'>,
+): boolean {
+  if (!gym?.isListed) {
+    return false;
+  }
+  return gym.isPublic || (!!gym.ownerId && !!ownerId && gym.ownerId !== ownerId);
 }

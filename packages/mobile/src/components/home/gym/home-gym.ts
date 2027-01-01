@@ -1,4 +1,4 @@
-import type { Gym, UserBoard } from '@boardsesh/shared-schema';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardGymLink, type BoardGymLink } from '../../gym-page/board-gym-link';
 
 export type HomeGym = BoardGymLink & {
@@ -26,17 +26,4 @@ export function homeGym(board: UserBoard | null, boards: readonly UserBoard[]): 
   return link && { ...link, board: placed };
 }
 
-/**
- * Whether the board is at a real gym that is on the map. A home wall with a typed location has a private gym of its
- * owner's on the server (`createBoard`), so this is the server's rule for home walls (`homeWallCondition` in
- * friends-board-listing.ts), and unlisted gyms are out as well. Anything unknown is a no.
- */
-export function isGymForHome(
-  gym: Pick<Gym, 'isPublic' | 'isListed' | 'ownerId'> | null | undefined,
-  { ownerId }: Pick<UserBoard, 'ownerId'>,
-): boolean {
-  if (!gym?.isListed) {
-    return false;
-  }
-  return gym.isPublic || (!!gym.ownerId && !!ownerId && gym.ownerId !== ownerId);
-}
+export { isListedBoardGym as isGymForHome } from '../../gym-page/board-gym-link';

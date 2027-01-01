@@ -11,6 +11,7 @@ import { SprayWallArchivedBanner } from '../spray-wall/SprayWallArchivedBanner';
 import { spacing } from '../../theme/tokens';
 import { ClimbsClimbLaterShelf } from './ClimbsClimbLaterShelf';
 import { ClimbsGymPicksShelf } from './ClimbsGymPicksShelf';
+import { ClimbsPlaceRow } from './ClimbsPlaceRow';
 
 export type ClimbsListHeaderCardsProps = {
   /** The bound board, or none while it resolves or when nothing is bound. */
@@ -22,8 +23,8 @@ export type ClimbsListHeaderCardsProps = {
 };
 
 /**
- * The cards above the climb list, top to bottom: the Climb later shelf and the
- * gym's "New here?" shelf, or else the first-connect card, the archived spray
+ * What heads the climb list, top to bottom: the board and gym line, the Climb
+ * later shelf and the gym's "New here?" shelf, or else the first-connect card, the archived spray
  * wall banner, then the one-shot tips. `useClimbsOnboarding` decides which tips
  * are due. Both shelves may show; while either does, the card and tips wait.
  */
@@ -72,6 +73,7 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
   }
   return (
     <>
+      <ClimbsPlaceRow board={board} />
       {climbLaterShelf}
       {leadCard}
       <SprayWallArchivedBanner

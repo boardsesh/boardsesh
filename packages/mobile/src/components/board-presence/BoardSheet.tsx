@@ -189,7 +189,7 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   const managed = useManagedSheet({ sheetRef, onFullyDismissed: handleFullyDismissed });
   const dismissAndWait = managed.handle.dismissAndWait;
 
-  // The gym link under the other boards at this gym (`GymWallSwitcher`).
+  // The gym link under the board's name (`BoardGymLine`).
   const openGymPage = useOpenGymFromBoardSheet(dismissAndWait, invalidatePanelActions);
 
   useImperativeHandle(

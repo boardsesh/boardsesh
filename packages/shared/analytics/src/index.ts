@@ -411,6 +411,9 @@ export {
   type GymPickOpenedProps,
 } from './gym-pick-events';
 
+// Links to a gym's page (mobile). Out of SHARED_EVENTS: www has none.
+export * from './gym-link-events';
+
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.
 export {
   COMPARE_EVENTS,

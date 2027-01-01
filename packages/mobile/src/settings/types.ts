@@ -326,6 +326,8 @@ export type AppSettings = VideoSettings & {
    * first guess that turns out wrong changes the column count once.
    */
   climbListLayout: ClimbListLayoutPreference;
+  /** The board and gym line at the top of Climbs (`ClimbsPlaceRow`). Synchronous, so the list never jumps at launch. */
+  climbsPlaceRowShown: boolean;
   /**
    * Legacy first/last-only player buttons (#7000), retained for OTA rollback.
    * Imported by the V3 preference store only while V3 is physically absent;

@@ -6,10 +6,6 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardConfigLabel, disambiguateBoardSubtitles, stripGymNamePrefix } from '@boardsesh/board-config';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
 import { Text } from '../Text';
-import { Icon } from '../Icon';
-import { NavigationChevron } from '../NavigationChevron';
-import { boardGymLink } from '../gym-page/board-gym-link';
-import { useBoardSheetGymLink } from './board-sheet-gym-link';
 import { AccessoryClimbThumbnail } from '../queue-control/AccessoryClimbThumbnail';
 import { useBoardRecentClimb } from '../../lib/graphql/hooks/use-board-recent-climb';
 import { useTheme } from '../../providers/theme-provider';
@@ -41,7 +37,8 @@ export type GymWallSwitcherProps = {
  *
  * Renders nothing at all when there is nothing to switch to: one board at the
  * gym, or a home wall with no gym at all, where "walk over to the other one" is
- * simply false. Not an empty state, not a disabled row — the sheet looks exactly
+ * simply false. The way to the gym's own page is the line under the sheet's title
+ * (`BoardGymLine`), not here. Not an empty state, not a disabled row — the sheet looks exactly
  * as it did before.
  *
  * Owns its own query rather than taking rows as a prop, so the roster resolving
@@ -57,14 +54,6 @@ function GymWallSwitcherComponent({ activeBoard, onSelectBoard, style }: GymWall
   const { systemColors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const { data: gymBoards } = useGymBoards(activeBoard?.gymUuid ?? null);
-  const openGymPage = useBoardSheetGymLink();
-  const gymLink = openGymPage ? boardGymLink(activeBoard) : null;
-  const linkedGymUuid = gymLink?.gymUuid ?? null;
-  const handleOpenGym = useCallback(() => {
-    if (linkedGymUuid && openGymPage) {
-      openGymPage(linkedGymUuid);
-    }
-  }, [linkedGymUuid, openGymPage]);
 
   const siblings = useMemo(
     () => (gymBoards ?? []).filter((board) => board.uuid !== activeBoard?.uuid),
@@ -113,24 +102,6 @@ function GymWallSwitcherComponent({ activeBoard, onSelectBoard, style }: GymWall
           <Text variant="subheadline" color={systemColors.accent}>
             {t('mobile.boardPresence.gymWalls.showAll', { count: siblings.length })}
           </Text>
-        </PressableSurface>
-      ) : null}
-
-      {/* The gym's own page, for the rest of what it has: hours, picks, every board. */}
-      {gymLink ? (
-        <PressableSurface
-          onPress={handleOpenGym}
-          feedback="opacity"
-          accessibilityRole="link"
-          accessibilityLabel={t('boards:mobile.boardDetail.atGym', { gym: gymLink.gymName })}
-          accessibilityHint={t('boards:mobile.gyms.seeGym')}
-          style={styles.gymLink}
-        >
-          <Icon name="gym" size={18} color={systemColors.secondaryLabel} />
-          <Text variant="subheadline" color={systemColors.label} numberOfLines={1} style={styles.gymLinkLabel}>
-            {t('boards:mobile.boardDetail.atGym', { gym: gymLink.gymName })}
-          </Text>
-          <NavigationChevron />
         </PressableSurface>
       ) : null}
     </View>
@@ -275,16 +246,6 @@ const styles = StyleSheet.create({
   },
   showAll: {
     paddingVertical: spacing[2],
-  },
-  gymLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    minHeight: 44,
-    paddingHorizontal: spacing[3],
-  },
-  gymLinkLabel: {
-    flex: 1,
   },
 });
 

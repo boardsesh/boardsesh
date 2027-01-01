@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CLIMB_ROW_DISPLAY, CLIMB_ROW_FIELD_IDS, matchClimbRowPreset } from '../../../../lib/climb-row-display';
 import { buildClimbListSettingsModel, climbRowPresetLabel } from '../climb-list-settings-model';
 const translate = (key: string) => key;
+const PLACE_ROW = { enabled: true, onChange: () => {} };
 
 describe('Climb list settings model', () => {
   it('exposes every switch once, with preview before the controls', () => {
@@ -13,6 +14,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key)).toEqual([
@@ -21,10 +23,11 @@ describe('Climb list settings model', () => {
       'underName',
       'yourClimbing',
       'actions',
+      'placeRow',
     ]);
     expect(model.sections[0].rows[0]).toMatchObject({ kind: 'custom', height: 177, content: 'example' });
     const fields = model.sections.flatMap((section) => section.rows).filter((row) => row.kind === 'toggle');
-    expect(fields.map((row) => row.key).sort()).toEqual([...CLIMB_ROW_FIELD_IDS].sort());
+    expect(fields.map((row) => row.key).sort()).toEqual([...CLIMB_ROW_FIELD_IDS, 'climbsPlaceRow'].sort());
   });
   it('reflects and writes a handmade mix without touching grade preferences', () => {
     const setField = vi.fn();
@@ -37,6 +40,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     const setter = model.sections.flatMap((section) => section.rows).find((row) => row.key === 'setter');
@@ -64,6 +68,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: { value: 'two', onChange },
       tabBarSearch: null,
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key).slice(0, 2)).toEqual(['preview', 'layout']);
@@ -89,6 +94,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     expect(model.sections.some((section) => section.key === 'layout')).toBe(false);
@@ -103,6 +109,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: null,
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     expect(model.sections.map((section) => section.key)).not.toContain('tabBar');
@@ -117,6 +124,7 @@ describe('Climb list settings model', () => {
       previewHeight: 177,
       layout: null,
       tabBarSearch: { enabled: true, onChange },
+      placeRow: PLACE_ROW,
       climbLaterShelf: null,
     });
     const section = model.sections.at(-1);
@@ -134,7 +142,7 @@ describe('Climb list settings model', () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
-  it('has the way back for a hidden Climb later shelf right after Actions, and not signed out', () => {
+  it('has the way back for a hidden Climb later shelf after the place row, and not signed out', () => {
     const onChange = vi.fn();
     const build = (climbLaterShelf: Parameters<typeof buildClimbListSettingsModel>[0]['climbLaterShelf']) =>
       buildClimbListSettingsModel({
@@ -145,11 +153,12 @@ describe('Climb list settings model', () => {
         previewHeight: 177,
         layout: null,
         tabBarSearch: null,
+        placeRow: PLACE_ROW,
         climbLaterShelf,
       });
     expect(build(null).sections.map((section) => section.key)).not.toContain('climbLater');
     const { sections } = build({ enabled: false, onChange });
-    expect(sections.map((section) => section.key).slice(-2)).toEqual(['actions', 'climbLater']);
+    expect(sections.map((section) => section.key).slice(-2)).toEqual(['placeRow', 'climbLater']);
     const row = sections.at(-1)?.rows[0];
     if (row?.kind !== 'toggle') {
       throw new Error('Missing Climb later switch');
@@ -161,5 +170,27 @@ describe('Climb list settings model', () => {
     });
     row.onValueChange(true);
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('shows and hides the board and gym line above the list', () => {
+    const onChange = vi.fn();
+    const { sections } = buildClimbListSettingsModel({
+      display: DEFAULT_CLIMB_ROW_DISPLAY,
+      t: translate,
+      setField: vi.fn(),
+      preview: null,
+      previewHeight: 177,
+      layout: null,
+      tabBarSearch: null,
+      placeRow: { enabled: true, onChange },
+      climbLaterShelf: null,
+    });
+    const row = sections.find((section) => section.key === 'placeRow')?.rows[0];
+    if (row?.kind !== 'toggle') {
+      throw new Error('Missing place row switch');
+    }
+    expect(row).toMatchObject({ label: 'mobile.settings.climbList.placeRow.title', value: true });
+    row.onValueChange(false);
+    expect(onChange).toHaveBeenCalledWith(false);
   });
 });

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type ViteUserConfigExport, type ViteUserConfigFn } from 'vite-plus';
+import { defineConfig, type ViteUserConfigExport, type ViteUserConfigFn } from 'vitest/config';
 import webConfiguration from '../vite.config';
 
 async function resolveWebConfiguration(

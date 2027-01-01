@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   otaLeaveBlockedUpdateId: null,
   climbRowDisplayV1: null,
   climbListLayout: 'two',
+  climbsPlaceRowShown: true,
   playerButtonsV2: null,
   playerButtonsV3: null,
   playerButtonsV4: null,

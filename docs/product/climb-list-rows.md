@@ -69,6 +69,10 @@ Each supported list groups UUIDs by board and calls `useLogbook` once per board 
 
 Recency reads the clock inside a memo. It refreshes when the progress, locale or font scale changes, or when the row remounts; a row left mounted through midnight has no timer. The progress text caps at font scale 1.3, and recency drops before the outcome as space gets tighter. Direction statuses remain in the spoken label.
 
+## The line above the rows
+
+"Board and gym at the top" shows or hides the place row that heads the Climbs list ([climb list](../mobile/screens/05-climb-list.md#place-row)). It is `climbsPlaceRowShown` in the synchronous settings store, on by default. It is not a row field: presets and Custom leave it alone, and it reports `Setting Changed` with `page: climbList`, `key: placeRow`.
+
 ## Adding a switch
 
 1. Add its field and default to `climb-row-display.ts`; spell it out in every preset.

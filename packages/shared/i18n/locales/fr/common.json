@@ -661,7 +661,11 @@
         "samplePlaylistOne": "Projets",
         "samplePlaylistTwo": "Échauffement",
         "playlistTagsDescription": "Voyez dans quelles playlists se trouve chaque bloc, directement dans la liste.",
-        "quickActionsDescription": "Ajoute un bouton ⋮ à chaque bloc qui ouvre file, croix, listes et plus. Tu peux toujours appuyer longuement à la place."
+        "quickActionsDescription": "Ajoute un bouton ⋮ à chaque bloc qui ouvre file, croix, listes et plus. Tu peux toujours appuyer longuement à la place.",
+        "placeRow": {
+          "title": "Board et salle en haut",
+          "description": "La première ligne de Blocs dit sur quelle board tu es et ouvre la page de ta salle."
+        }
       },
       "playerButtons": {
         "title": "Boutons",
