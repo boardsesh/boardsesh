@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "Connecte-toi pour voir les entrées précédentes",
   "crewLoadMore": "Voir plus d’activité",
   "activityFeed": {
     "signInPrompt": "Connectez-vous pour suivre les grimpeurs de votre crew."
@@ -234,6 +235,7 @@
     "urlPlaceholder": "URL Instagram ou TikTok",
     "urlLabel": "URL de la vidéo beta",
     "urlLabelForClimb": "URL de la vidéo beta pour {{name}}",
+    "publicNotice": "J’accepte que toute personne qui peut ouvrir ce bloc voie mon lien et mon nom, même si mon compte est privé. Mes notes, mes essais et la date gardent la visibilité de mon entrée.",
     "defaultHelper": "Collez l'URL d'un reel/post Instagram public ou d'une vidéo TikTok pour partager votre beta.",
     "cancel": "Annuler",
     "copyAndOpenInstagram": "Copier et ouvrir Instagram",

@@ -49,6 +49,14 @@ const serverError = (code: string, extensions = {}) =>
 beforeEach(() => vi.clearAllMocks());
 
 describe('asking to post', () => {
+  it('only confirms public posting for a video approved after the notice', async () => {
+    requests.postClimbVideo.mockResolvedValue(upload);
+    await climbVideoServer.post({ ...post, confirmPublicBeta: true });
+    expect(requests.postClimbVideo.mock.calls[0][0].confirmPublicBeta).toBe(true);
+    await climbVideoServer.post(post);
+    expect(requests.postClimbVideo.mock.calls[1][0].confirmPublicBeta).toBeUndefined();
+  });
+
   it('sends the same words every time, and nothing about the phone', async () => {
     requests.postClimbVideo.mockResolvedValue(upload);
     await climbVideoServer.post(post);
@@ -230,6 +238,7 @@ describe('explainTrouble', () => {
     ['CLIMB_VIDEO_RULES', { kind: 'refused', reason: 'rules' }],
     ['CLIMB_VIDEO_POSTING_STOPPED', { kind: 'refused', reason: 'stopped' }],
     ['CLIMB_VIDEO_ID_REUSED', { kind: 'refused', reason: 'internal' }],
+    ['PUBLIC_BETA_CONFIRMATION_REQUIRED', { kind: 'refused', reason: 'public-confirmation' }],
     ['CLIMB_VIDEO_UNAVAILABLE', { kind: 'refused', reason: 'unavailable' }],
     ['GRAPHQL_VALIDATION_FAILED', { kind: 'refused', reason: 'unavailable' }],
     ['INTERNAL_SERVER_ERROR', { kind: 'dropped' }],

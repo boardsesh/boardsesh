@@ -29,6 +29,7 @@ export function AudienceOfSends({ logs, isSaving, hasFailed, onPick }: AudienceO
   if (!audience || audience === 'unknown') {
     return null;
   }
+  const hasSavedLog = logs.some(({ picker }) => picker?.kind === 'log');
   const isStale = logs.some(({ picker }) => picker?.kind === 'new' && picker.privacy.revisionChanged);
   return (
     <View>
@@ -36,9 +37,9 @@ export function AudienceOfSends({ logs, isSaving, hasFailed, onPick }: AudienceO
       <AudiencePicker
         audience={audience}
         options={SOCIAL_AUDIENCES}
-        confirmPublic={settings?.isPrivate}
-        reconfirmPublic={isStale}
-        disabled={isSaving || (effectiveOffline && logs.some(({ picker }) => picker?.kind === 'log'))}
+        confirmPublic={hasSavedLog || settings?.isPrivate}
+        reconfirmPublic={hasSavedLog || isStale}
+        disabled={isSaving || (effectiveOffline && hasSavedLog)}
         defaultExpanded
         onChange={onPick}
       />

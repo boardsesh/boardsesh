@@ -19,7 +19,10 @@ const MINUTE = 60_000;
 const STREAM = '.m3u8';
 const UNAVAILABLE = 'This video isn’t available';
 const closed = vi.fn();
-const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+const settled = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
 const unavailable = () => screen.queryByRole('region', { name: UNAVAILABLE });
 
 async function open(id: string | undefined) {
@@ -92,15 +95,12 @@ describe('a link to one video', () => {
     expect(unavailable()).toBeTruthy();
   });
 
-  it('waits for the sign-in before it asks', async () => {
+  it('asks for a public video even when signed out', async () => {
     app.isSignedIn = false;
     app.linked = async (id) => row({ id });
-    const { rerender } = await open(ID);
-    expect(app.linkedAsked).toEqual([]);
-    app.isSignedIn = true;
-    rerender(<VideoScreen id={ID} onClose={closed} />);
-    await settled();
+    await open(ID);
     expect(app.linkedAsked).toEqual([ID]);
+    expect(screen.getByLabelText('Video by Kim')).toBeTruthy();
   });
 
   it('asks again for the next account, and never shows the answer for the one before', async () => {

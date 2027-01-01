@@ -10,7 +10,7 @@ The app shows it in two places: [Fresh beta on Home, and the player](#in-the-app
 
 A type of board has a feed once there are **30 videos** on it, from **8 climbers**, **5 of them posted in the last 14 days**. Until then `openForHome` is false and there are no items. Nothing says why, and no numbers are sent.
 
-- Only videos that anybody may watch count, signed out too. So the answer is the same for everyone, and a private account or a private wall never shows in it.
+- Only videos that anybody may watch count, signed out too. Published videos from private accounts count after the [public beta rollout](../operations/hosted-beta.md#enabling-public-beta). A video on a private wall stays out.
 - The answer is kept in Redis for five minutes, one yes or no per type of board. Without Redis it is worked out every time.
 - It looks at the newest 500 videos at most.
 - It is asked on every page. When a board falls under the bar, a feed somebody is in the middle of ends too.
@@ -18,7 +18,7 @@ A type of board has a feed once there are **30 videos** on it, from **8 climbers
 
 ## Who sees what
 
-`climbVideoWatchableCondition` decides, as for every other way to a video: blocks, reports, private accounts, private walls, hidden climbs and take-downs. The [table](../operations/hosted-beta.md#watching-videos-on-a-climb) says who that is. The feed also leaves out the climber's own videos and other types of board.
+`climbVideoWatchableCondition` decides, as for every other way to a video: blocks, reports, private walls, hidden climbs and take-downs. The [table](../operations/hosted-beta.md#watching-videos-on-a-climb) says who that is. The feed also leaves out the climber's own videos and other types of board.
 
 There is one gate, `onlyWatchable` in `packages/backend/src/graphql/resolvers/climb-videos/feed.ts`. On every page the whole list goes through it, whether a ranker made it or a phone sent it back. What it stops isn't in the next cursor either.
 
@@ -110,7 +110,7 @@ Home's section, in `packages/mobile/src/components/home/`. [Home](../mobile/scre
 `crewVideoRings(first)` gives the climbers that somebody follows who posted a video in the last 14 days, for a row of avatars with a ring around whoever has something unwatched. It has nothing to do with the feed above: no bar, no ranker, no cursor, and videos of every type of board. It is in `packages/backend/src/graphql/resolvers/climb-videos/crew-rings.ts`. The app draws them at the top of Home ([Crew rings](../mobile/screens/02-home.md#crew-rings)).
 
 - **Who is in it:** at most 20 climbers. Those with something unwatched come first, then whoever posted last. Somebody whose videos are all watched stays in, with `unwatchedCount: 0`. Somebody without a video that this viewer may watch isn't in it.
-- **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. So a video on a log goes by who that log is for, blocks work both ways, and a number never gives away a video that they can't open.
+- **Who may watch** is up to `climbVideoWatchableCondition`, in the query that counts and again in `listVideos`. The linked log has its own audience. Blocks work both ways, and counts exclude videos the viewer cannot open.
 - **Names** are those of the feed: whoever posted a video is named on it. A climber who goes unnamed on somebody else's Spraywall is named on their video there, as in every list, and `logUuid` stays empty so that nobody can tell which log is theirs.
 - **`videos`** has at most five, newest first. When there are more, unwatched ones get the places: with the newest five alone, an older one could keep the ring on and never be there to open. `unwatchedCount` counts all of them, so it can be more than five.
 - **`unwatchedVideoIds`** says which of `videos` are unwatched, so an app can start at the first of them. A phone sends what was watched up to 10 seconds late, so back on Home the app sends it at once and asks for the rings again when the server has taken it (`onWatchesSent`).

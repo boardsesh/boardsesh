@@ -11,9 +11,9 @@ const linkOf = ({ betaLink }: RecentBetaVideo) => betaLink;
 export type UserVideoItem = VideoCardItem<RecentBetaVideo>;
 
 /** A climber's videos for their profile and the See all grid: the ones posted here first, then the links. */
-export function useUserVideos(userId: string | null | undefined, pageSize?: number) {
+export function useUserVideos(userId: string | null | undefined, pageSize?: number, restrictedProfile = false) {
   const linked = useUserBetaLinks(userId, pageSize);
-  const hosted = useHostedOfClimber(userId, pageSize);
+  const hosted = useHostedOfClimber(userId, pageSize, restrictedProfile);
   const { posts, rows, gone, canWatch, isWaiting, hasMore } = hosted;
   const { videos: known, loadMore: loadMoreLinks, refetch: refetchLinks } = linked;
   const links = useMemo(() => known.filter(({ betaLink }) => !isLinkHidden(gone, betaLink)), [known, gone]);

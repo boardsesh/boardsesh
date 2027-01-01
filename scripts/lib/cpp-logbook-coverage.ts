@@ -15,6 +15,7 @@ import {
   findUnpseudonymisedPersonFields,
   REDACTED_PER_RUN_VALUE,
   normalizeDocument,
+  replayCompatibleFixtureResponse,
   type GraphqlFixtureFile,
   type ScreenshotFixtureManifest,
 } from './screenshot-fixtures';
@@ -146,9 +147,7 @@ function assertRequest(
     !Number.isFinite(Date.parse(fixture.recordedAt)) ||
     Date.parse(fixture.recordedAt) > Date.parse(manifest.frozenNow) ||
     fixture.operationName !== expected.operationName ||
-    normalizeDocument(fixture.query) !== normalizeDocument(expected.query) ||
     canonicalJson(fixture.variables) !== canonicalJson(expected.variables) ||
-    key.documentHash !== expected.documentHash ||
     key.variablesHash !== expected.variablesHash ||
     fixture.documentHash !== key.documentHash ||
     fixture.variablesHash !== key.variablesHash ||
@@ -156,6 +155,14 @@ function assertRequest(
     entries[0].documentHash !== key.documentHash ||
     entries[0].file !== `graphql/${key.operationName}/${key.variablesHash.slice(0, 16)}.json`
   ) {
+    fail();
+  }
+  // Retained pages predate the pagination fields. Validate their recorded
+  // bytes first, then require the same selection adapter as offline replay.
+  const exact =
+    key.documentHash === expected.documentHash &&
+    normalizeDocument(fixture.query) === normalizeDocument(expected.query);
+  if (!exact && !replayCompatibleFixtureResponse(expected.query, fixture)) {
     fail();
   }
 }

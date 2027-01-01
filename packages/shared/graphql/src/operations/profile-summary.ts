@@ -2,6 +2,7 @@ import { gql } from 'graphql-request';
 import type {
   CreateProfileRecapShareLinkMutation,
   CreateProfileRecapShareLinkMutationVariables,
+  GetProfileChartsQuery,
   GetProfileSummaryQuery,
   GetProfileSummaryQueryVariables,
 } from '../generated/graphql';
@@ -227,3 +228,97 @@ export const CREATE_PROFILE_RECAP_SHARE_LINK = gql`
 
 export type CreateProfileRecapShareLinkMutationResponse = CreateProfileRecapShareLinkMutation;
 export type CreateProfileRecapShareLinkVariables = CreateProfileRecapShareLinkMutationVariables;
+
+/** One aggregate read for every board. The response carries no logbook rows. */
+export const GET_PROFILE_CHARTS = gql`
+  fragment ProfileChartBars on ProfileChartBar {
+    key
+    label
+    segments {
+      key
+      label
+      value
+    }
+  }
+
+  query GetProfileCharts($userId: ID!, $input: ProfileSummaryInput!) {
+    profileSummary(userId: $userId, input: $input) {
+      charts {
+        activityCount
+        layoutNames {
+          key
+          label
+        }
+        weeklyBars {
+          ...ProfileChartBars
+        }
+        overviewBars {
+          ...ProfileChartBars
+        }
+        aggregatedStackedBars {
+          bars {
+            ...ProfileChartBars
+          }
+          legend {
+            key
+            label
+          }
+        }
+        aggregatedFlashRedpointBars {
+          key
+          label
+          values {
+            key
+            label
+            value
+          }
+        }
+        vPointsTimeline {
+          weekLabels
+          series {
+            layoutKey
+            displayName
+            data
+          }
+          totalPoints
+        }
+        activityHeatmap {
+          weeks
+          startDate
+          endDate
+          maxCount
+          days {
+            date
+            count
+          }
+        }
+        hardestSend {
+          label
+          difficulty
+        }
+        hardestFlash {
+          label
+          difficulty
+        }
+        periodComparison {
+          mode
+          current {
+            sends
+            startDate
+            endDate
+          }
+          previous {
+            sends
+            startDate
+            endDate
+          }
+          sendsDelta
+          sendsPercentChange
+        }
+      }
+    }
+  }
+`;
+
+export type GetProfileChartsQueryResponse = GetProfileChartsQuery;
+export type ProfileChartData = NonNullable<GetProfileChartsQuery['profileSummary']['charts']>;

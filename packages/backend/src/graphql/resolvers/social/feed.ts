@@ -1,3 +1,4 @@
+import { discoveryTickCondition } from '../shared/discovery-ticks';
 import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import type { GraphQLResolveInfo } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -136,8 +137,8 @@ export const socialFeedQueries = {
       .limit(limit + 1)
       .offset(offset);
 
-    const hasMore = results.length > limit;
-    const resultRows = hasMore ? results.slice(0, limit) : results;
+    const hasMore = results.length > limit && offset + limit <= 1000;
+    const resultRows = results.slice(0, limit);
 
     const items = resultRows.map(
       ({
@@ -253,18 +254,18 @@ export const socialFeedQueries = {
           // reachable without signing in, so the viewer may be absent entirely.
           sprayClimbVisibilityCondition(
             { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-            ctx?.userId,
+            ctx?.isAuthenticated ? ctx.userId : null,
           ),
-          sprayTickClimbExistsCondition(ctx?.userId),
-          tickPrivacyCondition(ctx?.isAuthenticated ? ctx.userId : null),
+          sprayTickClimbExistsCondition(ctx?.isAuthenticated ? ctx.userId : null),
+          await discoveryTickCondition(ctx?.isAuthenticated ? ctx.userId : null),
         ),
       )
       .orderBy(desc(dbSchema.boardseshTicks.climbedAt), desc(dbSchema.boardseshTicks.id))
       .limit(limit + 1)
       .offset(offset);
 
-    const hasMore = results.length > limit;
-    const resultRows = hasMore ? results.slice(0, limit) : results;
+    const hasMore = results.length > limit && offset + limit <= 1000;
+    const resultRows = results.slice(0, limit);
 
     const items = resultRows.map(
       ({

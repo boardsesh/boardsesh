@@ -1,9 +1,4 @@
-/**
- * Real-DB coverage for the Logbook's session headers (epic #8761): the ascent
- * feeds' `sessionId` per row and `sessions[]` per page. A session id is its
- * invite link, so only the climber or a viewer the session is listed for gets
- * it, and the totals count only this climber's ticks the viewer may read.
- */
+// Session ids double as invites. Test listings and the climber's readable totals together.
 import { beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import type * as GraphQLModule from 'graphql';
@@ -356,6 +351,11 @@ describe('another viewer', () => {
     for (const reader of [STRANGER, null]) {
       const page = await flatFeed(reader);
       expect(page.items.map((item) => item.uuid)).not.toContain(HIDDEN_TICK);
+      if (!reader) {
+        expect(page.sessions).toEqual([]);
+        expect(page.items.every((item) => item.sessionId == null)).toBe(true);
+        continue;
+      }
       expect(summary(page, INFERRED_SESSION)).toMatchObject({
         tickCount: 1,
         totalFlashes: 0,
@@ -383,7 +383,7 @@ describe('a session the climber does not host, and a private account', () => {
     }
   });
 
-  it('gives a private account’s public tick no session, except to a follower', async () => {
+  it('keeps private profile lists closed even if a single log was shared', async () => {
     await db.insert(dbSchema.userProfiles).values({ userId: PRIVATE_CLIMBER, isPrivate: true, privacyRevision: 2 });
     await db.insert(dbSchema.userFollows).values({ followerId: JOINER, followingId: PRIVATE_CLIMBER });
     await insertSession('logbook-sessions-open', { createdBy: CREWMATE, name: 'Open night' });
@@ -398,8 +398,7 @@ describe('a session the climber does not host, and a private account', () => {
     });
     for (const reader of [STRANGER, null]) {
       const page = await flatFeed(reader, {}, PRIVATE_CLIMBER);
-      expect(page.items.map((item) => item.uuid)).toEqual([tickUuid]);
-      expect(rowSession(page, tickUuid)).toBeNull();
+      expect(page.items).toEqual([]);
       expect(page.sessions).toEqual([]);
     }
     for (const reader of [JOINER, PRIVATE_CLIMBER]) {

@@ -61,7 +61,7 @@ const pageModule = await import('@/app/(site)/profile/[user_id]/page');
 const BASE_SUMMARY = {
   displayName: 'Marco' as string | null,
   topBoardType: null as string | null,
-  hardestSend: null as { climbName: string; grade: string | null } | null,
+  highestGrade: null as string | null,
   sentClimbCount: 0,
   sentBoardTypes: [] as string[],
   version: 'v1',
@@ -138,12 +138,12 @@ describe('profile page route', () => {
     expect(metadata.title).toEqual({ absolute: "Marco's Climbing Sessions | Boardsesh" });
   });
 
-  it('names the hardest send in the share preview and keeps the search title', async () => {
+  it('shares the highest grade without naming a climb and keeps the search title', async () => {
     profilePageTestState.getProfileOgSummaryMock.mockResolvedValue({
       ...BASE_SUMMARY,
       displayName: 'Reuben Amini',
       topBoardType: 'kilter',
-      hardestSend: { climbName: 'Swooped', grade: '7b/V8' },
+      highestGrade: '7b/V8',
       sentClimbCount: 212,
       sentBoardTypes: ['kilter', 'tension'],
     });
@@ -153,9 +153,7 @@ describe('profile page route', () => {
 
     expect(metadata.title).toEqual({ absolute: "Reuben Amini's Kilter Sessions | Boardsesh" });
     expect(metadata.openGraph?.title).toBe('Reuben Amini sent 7b/V8');
-    expect(metadata.openGraph?.description).toBe(
-      'Swooped is the hardest of 212 climbs sent on Kilter and Tension. See the logbook.',
-    );
+    expect(metadata.openGraph?.description).toBe('212 climbs sent on Kilter and Tension. See the logbook.');
     expect(image.url).toBe(`https://ws.boardsesh.com/og/profile?user_id=user-1&v=${BOARD_RENDER_VERSION}-v1`);
   });
 
@@ -220,8 +218,6 @@ describe('profile page route', () => {
     });
     profilePageTestState.fetchProfileStatsDataMock.mockResolvedValue({
       initialProfileStats: null,
-      initialAllBoardsTicks: {},
-      initialLogbook: [],
     });
 
     await pageModule.default({

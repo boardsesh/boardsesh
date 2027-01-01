@@ -22,6 +22,7 @@ type StatsFilterDrawerProps = {
   onClose: () => void;
   selectedBoard: string;
   onBoardChange: (board: string) => void;
+  allowCustomDates: boolean;
   timeframe: UnifiedTimeframeType;
   onTimeframeChange: (timeframe: UnifiedTimeframeType) => void;
   fromDate: string;
@@ -36,6 +37,7 @@ export default function StatsFilterDrawer({
   onClose,
   selectedBoard,
   onBoardChange,
+  allowCustomDates,
   timeframe,
   onTimeframeChange,
   fromDate,
@@ -93,15 +95,17 @@ export default function StatsFilterDrawer({
             fullWidth
             sx={{ flexWrap: 'wrap' }}
           >
-            {unifiedTimeframeOptions.map((opt) => (
-              <ToggleButton key={opt.value} value={opt.value}>
-                {opt.label}
-              </ToggleButton>
-            ))}
+            {unifiedTimeframeOptions
+              .filter((opt) => allowCustomDates || opt.value !== 'custom')
+              .map((opt) => (
+                <ToggleButton key={opt.value} value={opt.value}>
+                  {opt.label}
+                </ToggleButton>
+              ))}
           </ToggleButtonGroup>
         </Box>
 
-        {timeframe === 'custom' && (
+        {allowCustomDates && timeframe === 'custom' && (
           <DatePickerProvider>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <MuiDatePicker

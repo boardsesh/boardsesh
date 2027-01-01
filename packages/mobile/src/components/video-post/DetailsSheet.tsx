@@ -12,7 +12,7 @@ export type DetailsSheetProps = {
   /** A new one each time it opens. */
   opening: object;
   visible: boolean;
-  /** Of who can watch. They go on without the sheet. */
+  /** Log audience changes keep saving after the sheet closes. */
   saves: AudienceSaves;
   onEdited: (ids: readonly string[]) => void;
   onClose: () => void;

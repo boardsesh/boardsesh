@@ -11,8 +11,6 @@
       "titleWithBoard": "{{board}}-Sessions von {{name}}",
       "ogTitleSent": "{{name}} hat {{grade}} getoppt",
       "ogTitleNoSends": "{{name}} auf Boardsesh",
-      "ogDescriptionHardest_one": "{{climb}} ist die erste Begehung an {{boards}}. Sieh dir das Routenbuch an.",
-      "ogDescriptionHardest_other": "{{climb}} ist die schwerste von {{count}} Begehungen an {{boards}}. Sieh dir das Routenbuch an.",
       "ogDescriptionCount_one": "{{count}} Begehung an {{boards}}. Sieh dir das Routenbuch an.",
       "ogDescriptionCount_other": "{{count}} Begehungen an {{boards}}. Sieh dir das Routenbuch an.",
       "ogDescriptionNoSends": "Noch keine Begehungen eingetragen. Sieh dir das Profil an."

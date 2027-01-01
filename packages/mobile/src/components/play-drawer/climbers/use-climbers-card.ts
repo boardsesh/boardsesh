@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { flattenClimbLogPages, useClimbLogs, useLikeMeClimbLogs } from '../../../lib/graphql/hooks/use-climb-logs';
+import { readGraphqlRateLimit } from '../../../lib/graphql/extract-error-message';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import {
   offlineReasonFor,
@@ -20,7 +21,7 @@ const NO_LOGS: readonly ClimberLog[] = [];
 
 export type ClimbersCardState =
   | { status: 'loading' }
-  | { status: 'blocked'; reason: OfflineQueryReason; retry: () => void }
+  | { status: 'blocked'; reason: OfflineQueryReason; retry: () => void; retryAfterSeconds?: number }
   /** Signed in with no account id to ask as: nothing honest to show. */
   | { status: 'unavailable' }
   | { status: 'ready'; plan: ClimbersCardPlan; count: number | null };
@@ -97,7 +98,8 @@ export function useClimbersCard({
   }
   if (!plan) {
     if (offline.isBlocked && offline.reason) {
-      return { status: 'blocked', reason: offline.reason, retry };
+      const retryAfterSeconds = readGraphqlRateLimit(everyone.error)?.retryAfterSeconds ?? undefined;
+      return { status: 'blocked', reason: offline.reason, retry, retryAfterSeconds };
     }
     return isAuthenticated && !viewerId && !viewerIdLoading ? { status: 'unavailable' } : { status: 'loading' };
   }

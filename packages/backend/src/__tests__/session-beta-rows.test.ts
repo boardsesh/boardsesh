@@ -30,8 +30,13 @@ describe.each([
     expect(countOf(textOf(betaLinkShownCondition(viewerId, clip)), join)).toBe(1);
   });
 
-  it('are under the rule of the log they are shown with when they have none of their own', () => {
-    expect(join).toContain(`(bl.tick_uuid IS NOT NULL OR ${textOf(tickPrivacyCondition(viewerId, log))})`);
+  it('never matches an old detached log by board or angle', () => {
+    expect(join).toMatch(/bl\.tick_uuid IS NULL\s+AND bl\.board_id IS NULL/);
+  });
+
+  it('always require access to the log they are shown with', () => {
+    expect(join).toContain(`AND ${textOf(tickPrivacyCondition(viewerId, log))}`);
+    expect(join).not.toContain('bl.tick_uuid IS NOT NULL OR');
   });
 
   it('only name tables as the query around them does', () => {

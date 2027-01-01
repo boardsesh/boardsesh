@@ -216,10 +216,10 @@ export const POST_CLIMB_VIDEO = gql`
   }
 `;
 
-/** Send the `rulesVersion` of `GET_CLIMB_VIDEO_ACCESS`, once the climber agreed. */
+/** Send the bundled text version independently of the version the server requested. */
 export const ACCEPT_CLIMB_VIDEO_RULES = gql`
-  mutation AcceptClimbVideoRules($version: Int!) {
-    acceptClimbVideoRules(version: $version)
+  mutation AcceptClimbVideoRules($version: Int!, $displayedVersion: Int!) {
+    acceptClimbVideoRules(version: $version, displayedVersion: $displayedVersion)
   }
 `;
 

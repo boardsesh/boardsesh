@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "Accedi per vedere le salite precedenti",
   "crewLoadMore": "Vedi altre attività",
   "activityFeed": {
     "signInPrompt": "Accedi per vedere un feed personalizzato dei climber che segui."
@@ -234,6 +235,7 @@
     "urlPlaceholder": "URL di Instagram o TikTok",
     "urlLabel": "URL del video della beta",
     "urlLabelForClimb": "URL del video della beta per {{name}}",
+    "publicNotice": "Accetto che chiunque possa aprire questo blocco veda il mio link e il mio nome, anche se il mio account è privato. Le note, i tentativi e la data mantengono la visibilità della salita.",
     "defaultHelper": "Incolla l'URL di un reel/post pubblico di Instagram o di TikTok così gli altri possono vedere la tua beta.",
     "cancel": "Annulla",
     "copyAndOpenInstagram": "Copia e apri Instagram",

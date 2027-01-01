@@ -6,6 +6,10 @@ import { getWorkerDatabaseUrl, setupWorkerDatabase } from './worker-db';
 // stability window (rows younger than N seconds are deferred to the next pull)
 // would hide every fixture. Must be set before sync/queries.ts is imported.
 process.env.SYNC_STABILITY_WINDOW_SECONDS = '0';
+// Test the pre-rollout defaults even in a developer shell configured for a
+// later phase. Rollout tests opt into each phase explicitly with vi.stubEnv.
+delete process.env.LOGBOOK_CLIENT_ROLLOUT_AT;
+delete process.env.BOARDSESH_PUBLIC_BETA;
 // Stable test-only key for opaque authenticated session participant IDs.
 process.env.NEXTAUTH_SECRET ??= 'boardsesh-test-session-identity-secret';
 // Stable test-only HMAC key for a staged deleted account's address digest.

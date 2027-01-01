@@ -29,6 +29,7 @@ export function useSentWords({ status, percent }: Sent): SentWords | null {
     internal: t('sent.reason.internal'),
     removed: t('sent.reason.removed'),
     unavailable: t('sent.reason.unavailable'),
+    'public-confirmation': t('sent.reason.publicConfirmation'),
     'slot-taken': t('archivePublish.occupied'),
     limit: t('sent.reason.limit'),
     rules: t('sent.reason.rules'),

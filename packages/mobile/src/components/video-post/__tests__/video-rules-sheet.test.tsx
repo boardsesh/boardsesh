@@ -5,6 +5,7 @@ import type { RulesTrouble } from '../../../lib/video-post/video-rules';
 
 const app = vi.hoisted(() => ({
   account: 1,
+  version: 3,
   isOffline: false,
   /** How agreeing ends. Null is a yes. */
   agree: async (): Promise<RulesTrouble | null> => null,
@@ -38,7 +39,7 @@ vi.mock('../../../lib/video-post/video-rules', () => ({
   videoRulesUrl: (language: string) => `rules in ${language}`,
 }));
 vi.mock('../use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ rulesAccepted: false, rulesVersion: 3 }),
+  useClimbVideoAccess: () => ({ rulesAccepted: false, rulesVersion: app.version }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -75,7 +76,7 @@ async function open() {
 }
 
 beforeEach(() => {
-  Object.assign(app, { account: 1, isOffline: false, agree: async () => null, asked: [], links: [] });
+  Object.assign(app, { account: 1, version: 3, isOffline: false, agree: async () => null, asked: [], links: [] });
   pick.mockClear();
 });
 afterEach(cleanup);
@@ -85,7 +86,9 @@ describe('Before you post', () => {
     await open();
     const text = screen.getByRole('dialog').textContent;
     expect(text).toContain('Before you post');
-    expect(text).toContain('Videos and comments are public, unless your account or the Spraywall is private.');
+    expect(text).toContain(
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private. Wall restrictions and the privacy settings on logs and comments still apply.',
+    );
     expect(text).toContain('Climbers who can watch your video can share it next to one of theirs.');
     expect(text).toContain('Ask everyone you can recognise. For kids, ask a parent.');
     expect(text).toContain('Climbers can report a video or a comment. We take down ones that break the rules.');
@@ -119,6 +122,14 @@ describe('Before you post', () => {
     app.agree = async () => null;
     await tap('Agree');
     expect(pick).toHaveBeenCalledOnce();
+  });
+
+  it('asks for an app update instead of accepting rules the app cannot show', async () => {
+    app.version = 99;
+    await open();
+    expect(screen.getByRole('alert').textContent).toContain('Update Boardsesh');
+    expect(button('Agree').disabled).toBe(true);
+    expect(app.asked).toEqual([]);
   });
 
   it('asks once for two quick taps', async () => {

@@ -12,6 +12,7 @@ import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from '../webso
 import { CLIENT_PLATFORM_HEADER, type ConnectionContext } from '@boardsesh/shared-schema';
 import { CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
 import { operationLimitsPlugin } from './query-validation';
+import { activityQuotaPlugin } from './activity-execution';
 import { LoggedStack } from '../utils/logged-stack';
 import { logger } from '../utils/logger';
 import { wasErrorReported } from '../utils/sentry-dedupe';
@@ -221,6 +222,7 @@ export function createYogaInstance() {
     // once-a-minute usage summary (services/client-usage.ts); it gates nothing.
     plugins: [
       operationLimitsPlugin(),
+      activityQuotaPlugin(),
       responseCompressionPlugin(),
       clientUsagePlugin(),
       appleAdsTokenPrivacyPlugin(),

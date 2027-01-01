@@ -13,6 +13,8 @@ import { useUserVideos, type UserVideoItem } from '../../../src/components/climb
 import { VideoGridCell } from '../../../src/components/climb-videos/VideoGridCell';
 import { usePostingSheet } from '../../../src/components/video-post/use-posting-sheet';
 import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
+import { usePrivacyCredentialScope } from '../../../src/hooks/use-privacy-scoped-state';
+import { useIsBlocked } from '../../../src/lib/user-blocks/use-blocked-users';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -32,18 +34,30 @@ const kindOf = ({ kind }: UserVideoItem) => kind;
  */
 export default function UserBetaScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
+  const blocked = useIsBlocked(userId);
+  const scope = usePrivacyCredentialScope();
+  // The linked videos use a local page store. Retire it immediately on a
+  // block, a change of account, or navigation to another profile.
+  return <UserBetaGrid key={JSON.stringify([userId, scope, blocked])} userId={userId} blocked={blocked} />;
+}
+
+function UserBetaGrid({ userId, blocked }: { userId: string; blocked: boolean | undefined }) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const navigation = useNavigation();
   const bottomChrome = useBottomChromeMetrics();
   const paddingBottom = bottomChrome.scrollBottomPadding + spacing[4];
 
+  // This route can open directly, without the profile's access decision.
+  // Always reauthorize the grid and the player it opens.
+  const restrictedProfile = true;
   const { items, canWatch, isLoading, isLoadingMore, hasError, loadMore, refetch } = useUserVideos(
-    userId,
+    blocked === false ? userId : undefined,
     GRID_PAGE_SIZE,
+    restrictedProfile,
   );
   const { open: showPosting, sheet } = usePostingSheet();
-  const open = useOpenClimberVideo(userId, items, GRID_PAGE_SIZE, showPosting);
+  const open = useOpenClimberVideo(userId, items, GRID_PAGE_SIZE, showPosting, restrictedProfile);
 
   // Solid native header with a title + back button (the root stack defaults to
   // headerShown: false), matching the "See all" playlist screen.
@@ -81,7 +95,7 @@ export default function UserBetaScreen() {
     data: items.length > 0 ? items : undefined,
   });
 
-  if (isLoading && items.length === 0) {
+  if (blocked === undefined || (isLoading && items.length === 0)) {
     return (
       <View style={[styles.flex, styles.centered, { backgroundColor: systemColors.background }]}>
         <ActivityIndicator size="large" />

@@ -9,7 +9,7 @@ import {
   buildFlashRedpointBars,
   buildStatisticsSummary,
   buildVPointsTimeline,
-} from '../chart-data-builders';
+} from './chart-fixtures';
 import type { LogbookEntry } from '../profile-constants';
 
 dayjs.extend(isoWeek);

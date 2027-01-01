@@ -35,10 +35,9 @@ import { refreshClimbPages } from './climb-pages';
 import { workThrough } from './work-through';
 
 /**
- * Which log a video is on, and who may watch it once it is on none. A video on a log has
- * the audience of the log (`climbVideoAudienceCondition`), so to put it on one or to take
- * it off can open it to more people. Only its climber does that. Whatever the server does
- * by itself keeps a video as closed as it was, or closes it further.
+ * Assigning a video never changes its log's audience. Keep the older video
+ * audience records consistent during rollout and for rollback. Automatic
+ * reassignment must still preserve or narrow those records.
  *
  * Everything here takes the log first and then the video, as whoever deletes a log does.
  */

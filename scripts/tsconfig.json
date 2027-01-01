@@ -269,6 +269,8 @@
     "__tests__/screenshot-backend-cli.test.ts",
     "__tests__/screenshot-fixtures.test.ts",
     "__tests__/screenshot-tick-replay.test.ts",
+    "__tests__/screenshot-profile-charts.test.ts",
+    "__tests__/screenshot-logbook-page.test.ts",
     "__tests__/screenshot-fixtures-merge.test.ts",
     "__tests__/screenshot-fixtures-pseudonymise.test.ts",
     "assert-screenshot-dimensions.ts",

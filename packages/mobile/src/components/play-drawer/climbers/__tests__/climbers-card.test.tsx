@@ -81,9 +81,9 @@ const kinds = () => server.inputs.map(kindOf).sort();
 
 beforeEach(() => {
   server = createClimbLogsServer([
-    serverLog('Mika', { comment: 'Heel hook on the start jug.', upvotes: 3, commentCount: 2, sharedSends: 41 }),
+    serverLog('Mika', { comment: 'Heel hook on the start jug.', upvotes: 3, commentCount: 2, sharedSends: 61 }),
     serverLog('Tomas', { comment: 'Harder if you are short.' }),
-    serverLog('Jonas', { sharedSends: 38 }),
+    serverLog('Jonas', { sharedSends: 58 }),
     serverLog('Sofia'),
   ]);
   network.request = server.request as unknown as typeof network.request;
@@ -124,20 +124,20 @@ describe('the Climbers card', () => {
   it('shows climbers who send what the viewer sends, once each', async () => {
     renderCard();
     expect(await screen.findByText('Climb like you')).not.toBeNull();
-    expect(screen.getByRole('button', { name: /^Jonas, 38 shared sends/ })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Jonas, 58 shared sends/ })).not.toBeNull();
     // Mika shares more, but is on the card already with a note.
     expect(screen.getAllByRole('button', { name: /^Mika/ })).toHaveLength(1);
   });
 
   it('says whether a climber with no note is followed, and how it went, on a cell too', async () => {
     follows.userIds = ['Jonas', 'Sofia'];
-    server.logs = [serverLog('Jonas', { sharedSends: 38 }), serverLog('Sofia')];
+    server.logs = [serverLog('Jonas', { sharedSends: 58 }), serverLog('Sofia')];
     renderCard();
     // Jonas is on the card as one of the newest logs, with what he shares on the visible line.
-    expect(await screen.findByText('38 shared sends · Following')).not.toBeNull();
+    expect(await screen.findByText('58 shared sends · Following')).not.toBeNull();
     expect(screen.getByText('Sent in 2 · 40° · Following')).not.toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Jonas, 38 shared sends, Sent in 2 · 40°, Following\. / }),
+      screen.getByRole('button', { name: /^Jonas, 58 shared sends, Sent in 2 · 40°, Following\. / }),
     ).not.toBeNull();
   });
 
@@ -167,7 +167,7 @@ describe('the Climbers card', () => {
   it('says so when nobody else has logged it', async () => {
     server.logs = [];
     renderCard();
-    expect(await screen.findByText('No one else has logged this yet.')).not.toBeNull();
+    expect(await screen.findByText('No logs to show here yet.')).not.toBeNull();
   });
 
   it('asks three things at once, and only once the climb has settled', async () => {
@@ -260,12 +260,12 @@ describe('the Climbers card on a server with no climbLogs query', () => {
     const view = renderCard();
     await waitFor(() => expect(climbLogsSupport()).toBe('none'));
     await act(async () => {});
-    expect(screen.queryByText('No one else has logged this yet.')).toBeNull();
+    expect(screen.queryByText('No logs to show here yet.')).toBeNull();
 
     // The same climb again once the answer has expired: the page it left behind says nothing either.
     resetClimbLogsSupportForTests();
     view.update({ angle: 45 });
-    expect(screen.queryByText('No one else has logged this yet.')).toBeNull();
+    expect(screen.queryByText('No logs to show here yet.')).toBeNull();
   });
 });
 
@@ -274,12 +274,10 @@ describe('the Climbers card signed out', () => {
     viewer.userId = undefined;
   });
 
-  it('reads the same, asks for no ranking, and leads a like to sign-in', async () => {
+  it('offers sign-in without asking for rows, notes or rankings', () => {
     const { actions } = renderCard({ isAuthenticated: false, viewerHasLogged: false });
-    expect(await screen.findByText('Heel hook on the start jug.')).not.toBeNull();
-    expect(kinds()).toEqual(['everyone', 'withNotes']);
-
-    fireEvent.click(screen.getAllByRole('button', { name: /^Like, / })[0]);
+    expect(kinds()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to see climbers' }));
     expect(actions.onSignIn).toHaveBeenCalledOnce();
     expect(vote.mutate).not.toHaveBeenCalled();
   });
@@ -311,6 +309,15 @@ describe('the Climbers card on a spray wall', () => {
 });
 
 describe('the Climbers card with no answer', () => {
+  it('shows the server delay when a reader needs to wait', async () => {
+    network.request = vi.fn().mockRejectedValue({
+      response: { errors: [{ extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 17 } }] },
+    });
+    renderCard();
+    expect(await screen.findByText('Too many attempts. Try again in 17 s.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('says the request failed and tries again when asked', async () => {
     server.failing = () => true;
     renderCard();

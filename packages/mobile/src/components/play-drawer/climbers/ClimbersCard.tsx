@@ -1,11 +1,9 @@
-// The player's Climbers card: everybody who logged this climb, newest notes
-// first. It always opens on everybody. Most climbers follow nobody, so a list
-// that led with the people you follow would open empty; following somebody, or
-// sharing sends with them, is a mark on their row instead.
-//
-// What may be shown (spray-wall privacy above all) is decided by the server on
-// every request. Nothing here is stored on the phone or read offline.
+// Server-side relevance follows the reader. Never mount the list or its
+// video queries while signed out.
 import { memo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CardActionRow } from '../../CardActionRow';
+import { Text } from '../../Text';
 import { ClimberLogSocial } from './ClimberLogSocial';
 import { ClimbersBlocked } from './ClimbersBlocked';
 import { ClimbersCardView } from './ClimbersCardView';
@@ -36,7 +34,23 @@ type ClimbersCardProps = {
 
 const noop = () => {};
 
-export const ClimbersCard = memo(function ClimbersCard({
+export const ClimbersCard = memo(function ClimbersCard(props: ClimbersCardProps) {
+  const { t } = useTranslation('session');
+  if (!props.isAuthenticated) {
+    const title = t('mobile.climberLogs.signIn');
+    return props.actions ? (
+      <CardActionRow
+        align="start"
+        primary={{ title, variant: 'tonal', size: 'small', onPress: props.actions.onSignIn }}
+      />
+    ) : (
+      <Text variant="subheadline">{title}</Text>
+    );
+  }
+  return <SignedInClimbersCard {...props} />;
+});
+
+function SignedInClimbersCard({
   climbUuid,
   boardName,
   angle,
@@ -50,7 +64,6 @@ export const ClimbersCard = memo(function ClimbersCard({
   const words = useLogWords(boardName, angle, climbGradeId);
   const onOpenThread = actions?.onOpenThread;
   const onOpenProfile = actions?.onOpenProfile;
-  const onSignIn = isAuthenticated ? undefined : actions?.onSignIn;
 
   const openThread = useCallback(
     (log: ClimberLog) => onOpenThread?.(log, 'card', climbUuid),
@@ -73,13 +86,13 @@ export const ClimbersCard = memo(function ClimbersCard({
     leaveClimb: actions?.leaveClimb,
   });
   const renderSocial = useCallback(
-    (entry: ClimberEntry) => <ClimberLogSocial log={entry.log} onOpenThread={openThread} onSignIn={onSignIn} />,
-    [openThread, onSignIn],
+    (entry: ClimberEntry) => <ClimberLogSocial log={entry.log} onOpenThread={openThread} />,
+    [openThread],
   );
 
   switch (card.status) {
     case 'blocked':
-      return <ClimbersBlocked reason={card.reason} onRetry={card.retry} />;
+      return <ClimbersBlocked reason={card.reason} onRetry={card.retry} retryAfterSeconds={card.retryAfterSeconds} />;
     case 'loading':
       return <ClimbersSkeleton />;
     case 'unavailable':
@@ -97,4 +110,4 @@ export const ClimbersCard = memo(function ClimbersCard({
         />
       );
   }
-});
+}

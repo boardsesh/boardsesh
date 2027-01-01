@@ -1,10 +1,12 @@
 import { alias } from 'drizzle-orm/pg-core';
 import { betaPrivacyCondition } from '../shared/beta-privacy';
-import { canViewUserActivity, visibleBoardIdentityIds } from '../../../services/privacy';
+import { canViewUserActivity } from '../../../services/privacy';
+import { isBlockedBetween } from '../../../services/block-checks';
+import { withVisibleBetaBoards } from './visible-links';
 import { GraphQLError } from 'graphql';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { publicBetaEnabled, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { eq, and, desc, isNotNull, like, or, sql } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { fetchInstagramMeta, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
@@ -204,30 +206,6 @@ function makeLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promis
       next();
     }
   };
-}
-
-/**
- * A beta link follows its author; the board it was filmed on is named only to
- * people who may see that board, and to the beta's author. One query per page.
- */
-async function withVisibleBetaBoards<T extends { boardId: number | null }>(
-  items: readonly T[],
-  viewerId: string | null | undefined,
-  authorOf: (item: T) => string | null = () => null,
-): Promise<T[]> {
-  const visible = await visibleBoardIdentityIds(
-    items.map((item) => item.boardId),
-    viewerId,
-  );
-  return items.map((item) => {
-    if (item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)) {
-      return item;
-    }
-    return {
-      ...item,
-      boardId: null,
-    };
-  });
 }
 
 async function enrichRowSafe(row: Row): Promise<BetaLinkResult | null> {
@@ -694,13 +672,10 @@ export const betaLinkQueries = {
       if (isKayaClimbUrl(r.link)) {
         continue;
       }
-      // The CTE filters `thumbnail LIKE '/static/beta-link-thumbnails/%'`,
-      // so every cached row's thumbnail is already on our static prefix —
-      // no isOurS3Url() re-check needed in this path.
       filtered.push({
         betaLink: {
           climbUuid: r.climb_uuid,
-          link: normalizeBetaVideoUrl(r.link),
+          link: r.link,
           foreignUsername: r.foreign_username,
           angle: r.angle,
           thumbnail: r.thumbnail,
@@ -718,12 +693,13 @@ export const betaLinkQueries = {
         break;
       }
     }
-    const betaLinks = await withVisibleBetaBoards(
-      filtered.map((item) => item.betaLink),
-      ctx?.userId,
-      (item) => authorsByLink.get(item) ?? null,
-    );
-    return filtered.map((item, index) => ({ ...item, betaLink: betaLinks[index] }));
+    const links = filtered.map((item) => item.betaLink);
+    const betaLinks = await withVisibleBetaBoards(links, ctx?.userId, (item) => authorsByLink.get(item) ?? null);
+    // Match the exact stored attachment before removing Instagram tracking parameters.
+    return filtered.map((item, index) => ({
+      ...item,
+      betaLink: { ...betaLinks[index], link: normalizeBetaVideoUrl(item.betaLink.link) },
+    }));
   },
 
   // Powers the profile-page "Their beta" slider. Returns videos this user
@@ -739,7 +715,8 @@ export const betaLinkQueries = {
     { userId, limit, offset }: { userId: string; limit?: number | null; offset?: number | null },
     ctx: ConnectionContext,
   ): Promise<RecentBetaLinkResult[]> => {
-    if (!(await canViewUserActivity(ctx?.userId, userId))) {
+    const seesActivity = await canViewUserActivity(ctx?.userId, userId);
+    if (!seesActivity && (!publicBetaEnabled() || (await isBlockedBetween(ctx?.userId, userId)))) {
       return [];
     }
     const cappedLimit = Math.min(Math.max(limit ?? USER_BETA_LINKS_DEFAULT_LIMIT, 1), USER_BETA_LINKS_MAX_LIMIT);
@@ -757,7 +734,7 @@ export const betaLinkQueries = {
       .from(dbSchema.userProfiles)
       .where(eq(dbSchema.userProfiles.userId, userId))
       .limit(1);
-    const igHandle = extractInstagramHandle(profileRows[0]?.instagramUrl ?? null);
+    const igHandle = seesActivity ? extractInstagramHandle(profileRows[0]?.instagramUrl ?? null) : null;
 
     const rows = await db
       .select({

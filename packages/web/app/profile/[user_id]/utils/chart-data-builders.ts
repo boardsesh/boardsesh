@@ -1,30 +1,17 @@
 import {
-  filterLogbookByTimeframe,
-  buildAggregatedStackedBars as buildAggregatedStackedBarsRaw,
-  buildWeeklyBars as buildWeeklyBarsRaw,
-  buildFlashRedpointBars as buildFlashRedpointBarsRaw,
-  buildAggregatedFlashRedpointBars as buildAggregatedFlashRedpointBarsRaw,
-  buildVPointsTimeline as buildVPointsTimelineRaw,
+  type buildAggregatedStackedBars as buildAggregatedStackedBarsRaw,
+  type buildWeeklyBars as buildWeeklyBarsRaw,
+  type buildFlashRedpointBars as buildFlashRedpointBarsRaw,
+  type buildVPointsTimeline as buildVPointsTimelineRaw,
   buildStatisticsSummary as buildStatisticsSummaryRaw,
   parseLayoutKey,
-  type LogbookEntry,
-  type UnifiedTimeframeType,
 } from '@boardsesh/profile-stats';
 import type { GetUserProfileStatsQueryResponse } from '@boardsesh/graphql/operations';
 import type { CssBarChartBar, GroupedBar } from '@/app/components/charts/css-bar-chart';
-import { type GradeDisplayFormat } from '@/app/lib/grade-colors';
+import type { GradeDisplayFormat } from '@/app/lib/grade-colors';
 import { getGradeChartColor, getLayoutColor } from './profile-constants';
 
-// The aggregation logic lives in @boardsesh/profile-stats (renderer-agnostic,
-// keyed by gradeKey/layoutKey/flash|redpoint, no colors). This module is the
-// WEB adapter: it calls the shared raw builders and maps the keys back to the
-// web's design-token colors, reconstructing the exact CssBarChartBar /
-// GroupedBar / VPointsTimelineData / LayoutPercentage shapes the chart
-// components already consume.
-
-// Re-export the (color-less) timeframe filter unchanged.
-export { filterLogbookByTimeframe };
-
+// The server computes the series. This adapter adds the web palette.
 // Flash/redpoint legend colours (60% opacity). Scheme-neutral mid-tones so the bars
 // read on both light and dark surfaces — these feed chart data (not CSS), so a
 // scheme-aware var() can't be used.
@@ -43,14 +30,7 @@ export type LayoutLegendEntry = {
   color: string;
 };
 
-export function buildAggregatedStackedBars(
-  allBoardsTicks: Record<string, LogbookEntry[]>,
-  timeframe: UnifiedTimeframeType,
-  gradeFormat: GradeDisplayFormat = 'v-grade',
-  fromDate?: string,
-  toDate?: string,
-): { bars: CssBarChartBar[]; legendEntries: LayoutLegendEntry[] } | null {
-  const raw = buildAggregatedStackedBarsRaw(allBoardsTicks, timeframe, gradeFormat, fromDate, toDate);
+export function colorStackedBars(raw: ReturnType<typeof buildAggregatedStackedBarsRaw>) {
   if (!raw) {
     return null;
   }
@@ -75,13 +55,7 @@ export function buildAggregatedStackedBars(
 
 // ── Weekly stacked bars ─────────────────────────────────────────────
 
-export function buildWeeklyBars(
-  filteredLogbook: LogbookEntry[],
-  fromDate?: string,
-  toDate?: string,
-  gradeFormat: GradeDisplayFormat = 'v-grade',
-): CssBarChartBar[] | null {
-  const raw = buildWeeklyBarsRaw(filteredLogbook, fromDate, toDate, gradeFormat);
+export function colorWeeklyBars(raw: ReturnType<typeof buildWeeklyBarsRaw>) {
   if (!raw) {
     return null;
   }
@@ -99,7 +73,7 @@ export function buildWeeklyBars(
 
 // ── Flash vs Redpoint grouped bars ──────────────────────────────────
 
-function colorGroupedBars(raw: ReturnType<typeof buildFlashRedpointBarsRaw>): GroupedBar[] | null {
+export function colorGroupedBars(raw: ReturnType<typeof buildFlashRedpointBarsRaw>): GroupedBar[] | null {
   if (!raw) {
     return null;
   }
@@ -112,25 +86,6 @@ function colorGroupedBars(raw: ReturnType<typeof buildFlashRedpointBarsRaw>): Gr
       label: value.label,
     })),
   }));
-}
-
-export function buildFlashRedpointBars(
-  filteredLogbook: LogbookEntry[],
-  gradeFormat: GradeDisplayFormat = 'v-grade',
-): GroupedBar[] | null {
-  return colorGroupedBars(buildFlashRedpointBarsRaw(filteredLogbook, gradeFormat));
-}
-
-export function buildAggregatedFlashRedpointBars(
-  allBoardsTicks: Record<string, LogbookEntry[]>,
-  timeframe: UnifiedTimeframeType,
-  gradeFormat: GradeDisplayFormat = 'v-grade',
-  fromDate?: string,
-  toDate?: string,
-): GroupedBar[] | null {
-  return colorGroupedBars(
-    buildAggregatedFlashRedpointBarsRaw(allBoardsTicks, timeframe, gradeFormat, fromDate, toDate),
-  );
 }
 
 // ── V-Points stacked area timeline ──────────────────────────────────
@@ -149,13 +104,7 @@ export type VPointsTimelineData = {
   totalPoints: number;
 };
 
-export function buildVPointsTimeline(
-  allBoardsTicks: Record<string, LogbookEntry[]>,
-  timeframe: UnifiedTimeframeType,
-  fromDate?: string,
-  toDate?: string,
-): VPointsTimelineData | null {
-  const raw = buildVPointsTimelineRaw(allBoardsTicks, timeframe, fromDate, toDate);
+export function colorVPointsTimeline(raw: ReturnType<typeof buildVPointsTimelineRaw>) {
   if (!raw) {
     return null;
   }

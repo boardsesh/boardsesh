@@ -1,3 +1,4 @@
+import { requirePublicBetaNotice, tickWithApprovedBeta } from '../shared/beta-publication';
 import { setContentPrivacy, betaPrivacyEntityId, resourceAccessCondition } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
 import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -629,7 +630,7 @@ export const tickMutations = {
     requireAuthenticated(ctx);
 
     // Validate input with business rules
-    const validatedInput = validateInput(SaveTickInputSchema, input, 'input');
+    const validatedInput = validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input');
 
     const userId = ctx.userId!;
     logger.info(
@@ -1260,21 +1261,14 @@ export const tickMutations = {
     requireAuthenticated(ctx);
 
     const validated = validateInput(AttachBetaLinkInputSchema, input, 'input');
+    requirePublicBetaNotice(validated.confirmPublicBeta, validated.privacy?.audience);
     // Resolve /share/ links to the reel permalink and strip ?igsh=, so dedup and storage use the reel.
     const normalizedLink = await canonicalizeBetaVideoUrl(ctx, validated.link);
     const userId = ctx.userId!;
     const now = new Date().toISOString();
 
-    // Each attachBetaLink call burns 2 rate-limit tokens (effective ceiling:
-    // 15 link-attaches/min per user, not 30):
-    //   1. Here — gates the tick-context DB probe so an authenticated caller
-    //      cannot enumerate tick UUIDs for free by watching which error code
-    //      comes back (TICK_NOT_FOUND vs FORBIDDEN vs BETA_LINK_TICK_MISMATCH).
-    //   2. Inside validateAndEnrichBetaLinkInsert — gates the cross-climb dedup
-    //      probe and the outbound IG validation fetch.
-    // Both burns are intentional. 15 link-attaches/min is well above legitimate
-    // use; the two-token cost is a side effect of the gating architecture, not
-    // a deliberate rate ceiling, but 15/min is still the effective limit.
+    // Charge the tick lookup and validateAndEnrichBetaLinkInsert separately.
+    // The two checks together permit 15 link attachments per minute.
     await applyRateLimit(ctx, 30, 'beta-link-validation');
     await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId);
 

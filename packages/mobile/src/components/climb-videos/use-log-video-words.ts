@@ -1,13 +1,11 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogVideos } from '../../lib/climb-videos/log-videos';
-import { audienceWord } from './audience-word';
 import { useVideoWords } from './use-video-words';
 
 export type LogVideoWords = {
   /**
-   * Said with the row: how many, how many of those are private, who can watch the climber's own when not everyone
-   * can, and how a single one of theirs is doing.
+   * The number of videos, private clips, the log audience, and progress for a single video.
    */
   label: string;
   /** What the tap does. */
@@ -33,7 +31,13 @@ export function useLogVideoWords(): (videos: LogVideos) => LogVideoWords {
           : t('log.somePrivate', { count: privateCount, videos: all });
       };
       const progress = total === 1 && front.kind === 'posted' ? words(front.video)?.spoken : null;
-      const label = [count(), audienceWord(videos.audience, t), progress].filter(Boolean).join(', ');
+      let logAudience = null;
+      if (videos.audience === 'only_me') {
+        logAudience = t('post.privateLog');
+      } else if (videos.audience === 'followers') {
+        logAudience = t('post.followers');
+      }
+      const label = [count(), logAudience, progress].filter(Boolean).join(', ');
       const action = total === 1 ? t('log.play') : t('log.show');
       return { label, action, button: [action, label].join(', ') };
     },

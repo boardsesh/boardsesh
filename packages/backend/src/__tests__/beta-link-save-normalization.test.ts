@@ -136,6 +136,7 @@ describe('save-side Instagram URL normalization', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('attachBetaLink stores the link and shortcode stripped of the igsh param', async () => {
@@ -182,6 +183,32 @@ describe('save-side Instagram URL normalization', () => {
     stubShareRedirect();
     const input = { boardType: 'kilter', climbUuid: '00000000-0000-0000-0000-000000000000', link: SHARE_LINK };
     await expect(tickMutations.attachBetaLink(undefined, { input }, ctx)).resolves.toBe(true);
+    expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
+  });
+
+  it.each(['notice', 'public'])('saveTick in %s skips unconfirmed links and keeps the log', async (mode) => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', mode);
+    stubShareRedirect();
+    const input = {
+      boardType: 'kilter',
+      climbUuid: '00000000-0000-0000-0000-000000000000',
+      angle: 40,
+      isMirror: false,
+      status: 'send',
+      attemptCount: 1,
+      isBenchmark: false,
+      comment: 'Kept my log',
+      climbedAt: new Date().toISOString(),
+      videoUrl: SHARE_LINK,
+    };
+    const save = (extra = {}) => tickMutations.saveTick(undefined, { input: { ...input, ...extra } }, ctx);
+    await expect(save()).resolves.toMatchObject({ status: 'send', comment: input.comment });
+    const unsupported = { confirmPublicBeta: false, videoUrl: 'unsupported' };
+    await expect(save(unsupported)).resolves.toMatchObject({ status: 'send' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(betaInsert.current).toBeNull();
+
+    await save({ confirmPublicBeta: true });
     expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
   });
 

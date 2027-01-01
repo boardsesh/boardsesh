@@ -36,6 +36,7 @@ export function featuredSends(
   summary: ProfileSummary,
   facts: readonly ProfileTickFact[],
   hiddenClimbKeys: ReadonlySet<string>,
+  restricted = false,
 ): FeaturedSends {
   const recapTopSend = summary.recap?.topSend ?? null;
   const yearRecap = summary.yearRecap?.status === 'ready' ? summary.yearRecap.recap : null;
@@ -43,7 +44,7 @@ export function featuredSends(
   const headlinesHidden = [...summary.topSends, ...(recapTopSend ? [recapTopSend] : []), ...yearTopSends].some((send) =>
     hiddenClimbKeys.has(climbKeyOf(send)),
   );
-  if (!headlinesHidden) {
+  if (!restricted && !headlinesHidden) {
     return { topSends: summary.topSends, recapTopSend, yearTopSends };
   }
 

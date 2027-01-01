@@ -274,7 +274,9 @@
   "post": {
     "post": "Publicar",
     "everyone": "Todos lo ven",
-    "followers": "Solo lo ven tus seguidores",
+    "publicNotice": "En un bloque público, cualquiera puede ver tu vídeo de beta y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro.",
+    "privateLog": "Solo tú ves el registro",
+    "followers": "Solo tus seguidores ven el registro",
     "people": "Asegúrate de que a quien se reconozca le parezca bien.",
     "tooLongWithBoard": "Con el plafón antes pasa de 60 segundos, demasiado para un reel. Recorta un poco el vídeo.",
     "trim": "Recortar",
@@ -379,6 +381,7 @@
       "internal": "Algo ha fallado por nuestra parte.",
       "removed": "Este vídeo se ha eliminado.",
       "unavailable": "Ahora mismo no se pueden publicar vídeos.",
+      "publicConfirmation": "Comprueba que conservas el original. Quita esta subida y vuelve a publicar el vídeo para confirmar que quieres compartirlo públicamente.",
       "limit": "Has llegado al límite de vídeos. Inténtalo mañana o elimina uno antiguo.",
       "keptDropping": "La conexión se cortaba todo el rato.",
       "fileGone": "Este vídeo ya no está en este teléfono. Vuelve a elegirlo.",
@@ -507,7 +510,8 @@
     "byAccess": "Quien tenga acceso",
     "byMaybe": "Quizá todos",
     "spokenSize": "{{width}} por {{height}}",
-    "sizeGone": "Este bloque no cabe en ese tamaño. Elige otro."
+    "sizeGone": "Este bloque no cabe en ese tamaño. Elige otro.",
+    "publicBoard": "Tu vídeo puede mostrar los nombres del plafón y del rocódromo. Aquí puedes cambiarlos u ocultarlos."
   },
   "pager": {
     "next": "Vídeo siguiente",
@@ -552,6 +556,7 @@
     "deleteAll": "Eliminar todas las comparaciones",
     "deleteAllTitle": "¿Eliminar todas las comparaciones?",
     "deleteAllBody": "También se borran los movimientos que alineaste. Los vídeos de tus fotos se quedan.",
+    "publicNotice": "En un bloque público, cualquiera puede ver tu vídeo de beta y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro. Puedes borrar tu vídeo o escribir a legal@boardsesh.com para pedir ayuda con la eliminación de un vídeo o enlace.",
     "watching": "Lo que ves",
     "watched": "Recordar lo que he visto",
     "watchedWhy": "Así podemos mostrarte vídeos que aún no has visto. Nadie más puede ver lo que has visto.",
@@ -619,12 +624,13 @@
   "rules": {
     "title": "Antes de publicar",
     "agree": "Aceptar",
-    "public": "Los vídeos y los comentarios son públicos, salvo que tu cuenta o el Spraywall sean privados.",
+    "public": "En un bloque público, cualquiera puede ver tu vídeo de beta y tu nombre, aunque tu cuenta sea privada. Se mantienen las restricciones del Spraywall y los ajustes de privacidad de los registros y comentarios.",
     "share": "Quien puede ver tu vídeo puede compartirlo junto a uno suyo.",
     "people": "Pide permiso a todos los que se reconozcan. Si son menores, a su padre o madre.",
     "reports": "Cualquiera puede denunciar un vídeo o un comentario. Retiramos los que incumplen las normas.",
     "read": "Leer las normas",
     "see": "Ver las normas",
+    "update": "Actualiza Boardsesh para leer y aceptar las nuevas normas.",
     "newer": "Las normas acaban de cambiar. Léelas y acepta después.",
     "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
     "failed": "No se ha guardado. Inténtalo de nuevo.",
@@ -895,11 +901,11 @@
   "sendBatch": {
     "choose": "Elige los encadenes que vas a publicar",
     "empty": "Ahora mismo no hay encadenes para publicar desde este móvil.",
-    "confirm": "Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte. Si publicas ahora, podrías usar datos móviles.",
+    "confirm": "En un bloque público, cualquiera puede ver tu vídeo de beta y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro. Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte. Si publicas ahora, podrías usar datos móviles.",
     "postOnWifi": "Publicar con wifi",
     "skipped": "Este no se ha publicado. Puede que ya esté en el bloque.",
     "whoWall": "Lo ve quien pueda ver este Spraywall",
-    "whoLog": "Lo ve quien pueda ver tu registro",
+    "whoLog": "Comprueba quién ve el registro",
     "whoClimbers": "Se podrá ver en el bloque",
     "logChanged": "Su registro o tus ajustes de privacidad han cambiado. Mira este vídeo de nuevo.",
     "title_one": "¿Publicar {{count}} vídeo?",
@@ -1072,7 +1078,7 @@
     "fitting": "Aquí solo salen los registros con el mismo ángulo y sentido.",
     "noneFit": "Ninguno de tus registros tiene este ángulo y sentido.",
     "mixed": "Para ponerlos en un registro, elige vídeos con el mismo ángulo y sentido.",
-    "fits": "Lo pondremos en el registro que encaje. Si no hay ninguno, tus ajustes de privacidad deciden quién puede verlo.",
+    "fits": "Vincularemos el vídeo a un registro que encaje sin cambiar quién puede verlo.",
     "cameFrom": "Va en el registro desde el que has venido.",
     "beingSaved": "Aún se está guardando",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1269,7 @@
     "empty": "Aún no hay vídeos",
     "emptyBody": "Importa vídeos desde tus fotos o grábalos en un bloque. Solo los ves tú hasta que publiques uno.",
     "logAndBoard": "Registro y plafón",
-    "whoWatches": "Quién puede verlo",
+    "whoWatches": "Quién puede ver este registro",
     "wholeClip": "Mostrar toda la imagen"
   },
   "crop": {

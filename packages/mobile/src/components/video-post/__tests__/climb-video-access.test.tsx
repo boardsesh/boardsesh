@@ -114,8 +114,14 @@ describe('useClimbVideoAccess', () => {
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
   });
 
+  it('asks for guest playback without inheriting posting rights or persisting the answer', async () => {
+    phone.isAuthenticated = false;
+    const { result } = ask();
+    await waitFor(() => expect(result.current).toEqual({ ...NOTHING, canWatch: true, commentsOpen: true }));
+    expect(phone.kept.size).toBe(0);
+  });
+
   it.each([
-    ['is signed out', { isAuthenticated: false }],
     ['is still being signed in', { isLoading: true }],
     ['has an app without the video player', { hasPlayer: false }],
   ])('is nothing, and asks nothing, for someone who %s', async (_who, changes) => {

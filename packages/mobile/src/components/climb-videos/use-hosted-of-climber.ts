@@ -16,22 +16,26 @@ const PAGE_SIZE = 20;
  * The videos a climber posted here, a page at a time. Asks nothing for whoever can't watch them. Two that ask
  * for the same page size share one list, so the player goes on where the shelf or the grid stopped.
  */
-export function useHostedOfClimber(userId: string | null | undefined, limit = PAGE_SIZE) {
+export function useHostedOfClimber(userId: string | null | undefined, limit = PAGE_SIZE, restrictedProfile = false) {
   const { canWatch, isAsking } = useClimbVideoAccess();
   const { userId: viewer } = useStoredUserId(true);
   const generation = useAuthGeneration();
+  const key = userVideosKey(generation, userId, limit);
   const query = useInfiniteQuery({
-    queryKey: userVideosKey(generation, userId, limit),
+    // An in-flight follower request must never answer a restricted shelf.
+    queryKey: restrictedProfile ? [...key, 'restricted'] : key,
     queryFn: ({ pageParam }) => userVideos(userId ?? '', limit, pageParam),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.length < limit ? undefined : pages.length * limit),
     enabled: canWatch && Boolean(userId),
-    staleTime: VIDEO_LIST_STALE_MS,
+    staleTime: restrictedProfile ? 0 : VIDEO_LIST_STALE_MS,
   });
   const { data, isLoading, isError, isRefetching, failureCount, hasNextPage, fetchNextPage, refetch } = query;
   const posts = useAllVideoPosts(Boolean(userId) && viewer === userId);
   const gone = useGoneVideos();
-  const rows = useMemo(() => (canWatch ? data?.pages.flat() : undefined) ?? NO_ROWS, [canWatch, data]);
+  const fresh = !restrictedProfile || (query.isFetchedAfterMount && query.isSuccess);
+  const showRows = canWatch && fresh;
+  const rows = useMemo(() => (showRows ? data?.pages.flat() : undefined) ?? NO_ROWS, [showRows, data]);
   const loadMore = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
   return {
     posts,
@@ -39,10 +43,10 @@ export function useHostedOfClimber(userId: string | null | undefined, limit = PA
     gone,
     canWatch,
     /** The first failure is enough to go on without them: the retries can take a while. */
-    isWaiting: isAsking || (canWatch && isLoading && failureCount === 0),
+    isWaiting: isAsking || (canWatch && (isLoading || (!fresh && query.isFetching)) && failureCount === 0),
     /** The first page is in, or there is none to come. */
-    isKnown: !isAsking && (!canWatch || data !== undefined),
-    hasMore: canWatch && hasNextPage && !isError,
+    isKnown: !isAsking && (!canWatch || (fresh && data !== undefined)),
+    hasMore: showRows && hasNextPage && !isError,
     isLoadingMore: query.isFetchingNextPage,
     isError: canWatch && isError,
     isRefetching: canWatch && isRefetching,

@@ -86,6 +86,9 @@ describe('profileSummary on a private account', () => {
     expect(summary.totals.ticks).toBe(await visibleTickCount(viewer));
     expect(summary.angles.map((angle) => angle.angle)).toEqual([30, 40]);
     expect(summary.totals.hasImportedTicks).toBeNull();
+    expect(summary.topSends).toEqual([]);
+    expect(summary.recap?.topSend).toBeNull();
+    expect(summary.recap?.sessions).toEqual([]);
   });
 
   it('shows an empty summary, not an error, when nothing is public', async () => {

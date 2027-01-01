@@ -2,6 +2,7 @@ import type {
   LogbookAscentFeedItem,
   LogbookAscentsFeedResponse,
   LogbookGroupedAscentsFeedResponse,
+  LogbookSessionSummary,
 } from '@boardsesh/graphql/operations';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import { describe, expect, it } from 'vitest';
@@ -105,6 +106,33 @@ describe('buildLogbookRows, grouped feed', () => {
     );
     expect(logbookEntries(rows).map((entry) => entry.uuid)).toEqual(['tick-1']);
     expect(logbookEntries(rows)[0].groupTries).toBe(1);
+  });
+
+  it('keeps filtered session totals open across fragments of the same repeat group', () => {
+    const recent = tick({ uuid: 'recent', sessionId: 'session' });
+    const earlier = tick({ uuid: 'earlier', climbedAt: '2026-06-15T10:00:00.000Z' });
+    const first = groupedPage([recent]);
+    first.userGroupedAscentsFeed.sessions = [
+      {
+        sessionId: 'session',
+        firstTickAt: '2026-06-15T12:00:00.000Z',
+        lastTickAt: recent.climbedAt,
+        wallLabels: ['Test Board'],
+        climbCount: 2,
+      } as LogbookSessionSummary,
+    ];
+    const rows = buildLogbookRows(
+      input({
+        groupedMode: true,
+        sessionMode: true,
+        narrowed: true,
+        groupedHasMore: true,
+        groupedPages: [first, groupedPage([earlier])],
+      }),
+    );
+    expect(rows.find((row) => row.type === 'session-header')).toMatchObject({
+      header: { complete: false, filterCount: { matched: null, total: 2 } },
+    });
   });
 
   it('orders units newest first and holds the last day open while more pages wait', () => {

@@ -35,8 +35,11 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     isOwnProfile: false,
     selectedBoard: 'all',
     setSelectedBoard: vi.fn(),
-    allBoardsTicks: {},
-    filteredLogbook: [],
+    overviewBars: null,
+    activityCount: 0,
+    allowCustomDates: true,
+    refreshingCharts: false,
+    chartFailure: null,
     unifiedTimeframe: 'all' as const,
     setUnifiedTimeframe: vi.fn(),
     fromDate: '',
@@ -71,19 +74,28 @@ describe('AnalyticsContent', () => {
     expect(screen.getByTestId('board-stats-section')).toBeTruthy();
   });
 
+  it('keeps the mounted charts visible while a filter is loading', () => {
+    const { rerender } = render(<AnalyticsContent userId="user-2" />);
+    const initial = screen.getByTestId('stats-summary');
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ refreshingCharts: true }));
+    rerender(<AnalyticsContent userId="user-2" />);
+    expect(screen.getByTestId('stats-summary')).toBe(initial);
+    expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('replaces a paused chart with a retry instead of reporting an empty result', () => {
+    const retry = vi.fn();
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ chartFailure: { offline: true, retry } }));
+    render(<AnalyticsContent userId="user-2" />);
+    expect(screen.queryByTestId('stats-summary')).toBeNull();
+    screen.getByRole('button').click();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it('passes weekly bars into StatsSummary and not BoardStatsSection', () => {
     mockUseProfileData.mockReturnValue(
       mockProfileDataReturn({
-        filteredLogbook: [
-          {
-            climbed_at: new Date().toISOString(),
-            difficulty: 10,
-            tries: 1,
-            angle: 40,
-            status: 'send',
-            climbUuid: 'climb-1',
-          },
-        ],
+        activityCount: 1,
         weeklyBars: [{ key: '2026-W1', label: 'W1', segments: [{ value: 2, color: '#ccc', label: 'V3' }] }],
       }),
     );

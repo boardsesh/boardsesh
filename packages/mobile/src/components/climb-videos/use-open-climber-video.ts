@@ -11,6 +11,7 @@ export function useOpenClimberVideo(
   pageSize: number | undefined,
   /** For one that isn't up yet. */
   showPosting: () => void,
+  restrictedProfile = false,
 ): (video: ShownVideo) => void {
   const latest = useRef(items);
   latest.current = items;
@@ -20,9 +21,12 @@ export function useOpenClimberVideo(
         ? showPosting()
         : openVideo({
             video,
-            list: { videos: videosOf(latest.current), from: { kind: 'climber', userId, pageSize } },
+            list: {
+              videos: videosOf(latest.current),
+              from: { kind: 'climber', userId, pageSize, restrictedProfile },
+            },
             source: 'profile',
           }),
-    [userId, pageSize, showPosting],
+    [userId, pageSize, showPosting, restrictedProfile],
   );
 }

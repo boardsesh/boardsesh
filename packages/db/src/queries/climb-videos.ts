@@ -8,6 +8,24 @@ import { notBlockedCondition, ownedOrPublicClimbCondition } from './privacy';
 
 type ViewerId = string | null | undefined;
 
+// Only an unset switch permits older clients to post without confirmation. A typo
+// keeps the earlier read rules and requires the notice, even for a blank value.
+let reportedInvalidMode = false;
+function publicBetaMode() {
+  const mode = process.env.BOARDSESH_PUBLIC_BETA;
+  if (mode === undefined || mode === 'notice' || mode === 'public') {
+    return mode;
+  }
+  if (!reportedInvalidMode) {
+    console.error('Invalid BOARDSESH_PUBLIC_BETA. Using notice mode.');
+    reportedInvalidMode = true;
+  }
+  return 'notice';
+}
+
+export const publicBetaEnabled = () => publicBetaMode() === 'public';
+export const publicBetaNotice = () => publicBetaMode() !== undefined;
+
 const isOwn = (viewerId: ViewerId) => sql`COALESCE(${videos.userId} = ${viewerId ?? null}, false)`;
 
 // For good, whatever an admin decided. They were told that they won't see it again.
@@ -43,7 +61,7 @@ const onClimbSeenBy = (viewerId: ViewerId, also: SQL) => sql`EXISTS (SELECT 1 FR
  *
  * | The video | Who may watch |
  * |---|---|
- * | on a climb that is published, listed and not hidden | whoever its log is for, or the climber's activity when it is on none (`climbVideoAudienceCondition`) |
+ * | on a climb that is published, listed and not hidden | everyone after the public posting rollout, subject to blocks and moderation |
  * | on a private spray wall | also has to be able to see the wall, its own climber too |
  * | hidden or taken down, or on a climb that is a draft, unlisted, hidden or withdrawn | its climber |
  * | reported by this viewer | not this viewer |
@@ -57,8 +75,11 @@ const onClimbSeenBy = (viewerId: ViewerId, also: SQL) => sql`EXISTS (SELECT 1 FR
  * joins: Drizzle leaves the table name off the columns of a plain select.
  */
 export function climbVideoWatchableCondition(viewerId: ViewerId): SQL<boolean> {
+  const audience = publicBetaEnabled()
+    ? notBlockedCondition(videos.userId, viewerId)
+    : climbVideoAudienceCondition(viewerId);
   const isOpenToOthers = sql`(${videos.awaitingSince} IS NULL AND ${videos.hiddenAt} IS NULL
-    AND NOT ${reportedBy(viewerId)} AND ${climbVideoAudienceCondition(viewerId)} AND ${isOnOpenClimb()})`;
+    AND NOT ${reportedBy(viewerId)} AND ${audience} AND ${isOnOpenClimb()})`;
   return sql<boolean>`(${isPostedWithFiles}
     AND ${onClimbSeenBy(viewerId, sql`(${isOwn(viewerId)} OR ${isOpenToOthers})`)})`;
 }

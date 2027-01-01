@@ -28,7 +28,6 @@ import { useMyBoards } from '@/app/hooks/use-my-boards';
 import { useBoardDetailsMap } from '@/app/hooks/use-board-details-map';
 import { getBoardImageDetailsForBoard } from '@/app/lib/board-image-details';
 
-import { useSessionDetail } from '@/app/hooks/use-session-detail';
 import { themeTokens } from '@/app/theme/theme-config';
 import type { Climb, BoardImageDetails } from '@/app/lib/types';
 import SessionOverviewPanel from './session-overview-panel';
@@ -43,7 +42,7 @@ import SessionWorkoutClimbs from './session-workout-climbs';
 import { buildWorkoutClimbGroups, pickWorkout, tickToClimb, toWorkoutView } from './session-workout';
 
 type SessionDetailContentProps = {
-  session: SessionDetail | null;
+  session: SessionDetail;
   sessionId?: string;
   /** The server-rendered `sessionWorkouts` answer (#6903). Empty for a session with no workout. */
   workouts?: SessionWorkoutResult[] | null;
@@ -303,7 +302,7 @@ function SessionTickItem({
 }
 
 export default function SessionDetailContent({
-  session: initialSession,
+  session,
   sessionId: sessionIdProp,
   workouts: initialWorkouts = null,
   fallbackBoardDetails = null,
@@ -317,14 +316,8 @@ export default function SessionDetailContent({
   const deleteTick = useDeleteTick();
   const { showMessage } = useSnackbar();
 
-  const { session: hookSession } = useSessionDetail({
-    sessionId: sessionIdProp ?? initialSession?.sessionId,
-    initialData: initialSession,
-  });
-
-  const session = hookSession;
   const workoutResults = useSessionWorkouts({
-    sessionId: sessionIdProp ?? initialSession?.sessionId,
+    sessionId: sessionIdProp ?? session.sessionId,
     initialData: initialWorkouts,
   });
   const { formatGrade } = useGradeFormat();
@@ -333,28 +326,28 @@ export default function SessionDetailContent({
 
   const { boards: myBoards } = useMyBoards(true);
 
-  // Derive values from session with null-safe defaults so hooks below can run unconditionally.
-  // The actual null check / early return happens after all hooks are called.
-  const sessionId = session?.sessionId ?? '';
-  // Daily groups are synthetic (daily:<userId>:<date>); no social entity exists behind that id.
-  const isDailyGroup = session?.sessionType === 'daily_highlight' || sessionId.startsWith('daily:');
-  const sessionName = session?.sessionName;
-  const participants = session?.participants ?? [];
-  const totalSends = session?.totalSends ?? 0;
-  const totalFlashes = session?.totalFlashes ?? 0;
-  const totalAttempts = session?.totalAttempts ?? 0;
-  const tickCount = session?.tickCount ?? 0;
-  const gradeDistribution = session?.gradeDistribution ?? [];
-  const boardTypes = session?.boardTypes ?? [];
-  const hardestGrade = session?.hardestGrade;
-  const firstTickAt = session?.firstTickAt ?? '';
-  const durationMinutes = session?.durationMinutes;
-  const goal = session?.goal;
-  const notes = session?.notes;
-  const ticks = session?.ticks ?? [];
-  const upvotes = session?.upvotes ?? 0;
-  const downvotes = session?.downvotes ?? 0;
-  const commentCount = session?.commentCount ?? 0;
+  const {
+    sessionId,
+    sessionName,
+    participants,
+    totalSends,
+    totalFlashes,
+    totalAttempts,
+    tickCount,
+    gradeDistribution,
+    boardTypes,
+    hardestGrade,
+    firstTickAt,
+    durationMinutes,
+    goal,
+    notes,
+    ticks,
+    upvotes,
+    downvotes,
+    commentCount,
+  } = session;
+  // Daily groups have no social entity.
+  const isDailyGroup = session.sessionType === 'daily_highlight' || sessionId.startsWith('daily:');
 
   // Still read: the own-tick delete affordance is gated on it. Owner-only
   // writes (rename, recap) live in the app — see SessionEditSheet.
@@ -507,20 +500,6 @@ export default function SessionDetailContent({
   );
 
   const noopLoadMore = useCallback(() => {}, []);
-
-  if (!session) {
-    return (
-      <Box sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-          <IconButton component={LocaleLink} href="/">
-            <ArrowBackOutlined />
-          </IconButton>
-          <Typography variant="h6">{t('detail.notFound.title')}</Typography>
-        </Box>
-        <Typography color="text.secondary">{t('detail.notFound.subtitle')}</Typography>
-      </Box>
-    );
-  }
 
   return (
     <Box

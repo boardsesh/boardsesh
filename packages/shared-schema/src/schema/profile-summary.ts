@@ -19,7 +19,123 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     soFar
   }
 
+  enum ProfileChartComparisonMode {
+    trailing
+    yearOverYear
+  }
+
+  input ProfileChartInput {
+    "all, lastYear, lastMonth, lastWeek, today or custom"
+    timeframe: String!
+    "v-grade, font or both"
+    gradeFormat: String!
+    comparisonMode: ProfileChartComparisonMode!
+    fromDate: String
+    toDate: String
+    angle: Int
+  }
+
+  type ProfileChartKey {
+    key: String!
+    label: String!
+  }
+
+  type ProfileChartSegment {
+    key: String!
+    label: String!
+    value: Int!
+  }
+
+  type ProfileChartBar {
+    key: String!
+    label: String!
+    segments: [ProfileChartSegment!]!
+  }
+
+  type ProfileChartStack {
+    bars: [ProfileChartBar!]!
+    legend: [ProfileChartKey!]!
+  }
+
+  enum ProfileChartSendType {
+    flash
+    redpoint
+  }
+
+  type ProfileChartSendValue {
+    key: ProfileChartSendType!
+    label: String!
+    value: Int!
+  }
+
+  type ProfileChartSendBar {
+    key: String!
+    label: String!
+    values: [ProfileChartSendValue!]!
+  }
+
+  type ProfileChartSeries {
+    layoutKey: String!
+    displayName: String!
+    data: [Int!]!
+  }
+
+  type ProfileChartPoints {
+    weekLabels: [String!]!
+    series: [ProfileChartSeries!]!
+    totalPoints: Int!
+  }
+
+  type ProfileChartDay {
+    date: String!
+    count: Int!
+  }
+
+  type ProfileChartHeatmap {
+    weeks: Int!
+    startDate: String!
+    endDate: String!
+    maxCount: Int!
+    days: [ProfileChartDay!]!
+  }
+
+  type ProfileChartPeriod {
+    sends: Int!
+    startDate: String!
+    endDate: String!
+  }
+
+  type ProfileChartComparison {
+    mode: ProfileChartComparisonMode!
+    current: ProfileChartPeriod!
+    previous: ProfileChartPeriod!
+    sendsDelta: Int!
+    sendsPercentChange: Float
+  }
+
+  type ProfileChartGrade {
+    label: String!
+    difficulty: Int!
+  }
+
+  "Aggregates for the Progress and Statistics charts. No log entries or climb identifiers."
+  type ProfileCharts {
+    activityCount: Int!
+    layoutNames: [ProfileChartKey!]!
+    weeklyBars: [ProfileChartBar!]
+    overviewBars: [ProfileChartBar!]
+    aggregatedStackedBars: ProfileChartStack
+    aggregatedFlashRedpointBars: [ProfileChartSendBar!]
+    vPointsTimeline: ProfileChartPoints
+    activityHeatmap: ProfileChartHeatmap
+    hardestSend: ProfileChartGrade
+    hardestFlash: ProfileChartGrade
+    periodComparison: ProfileChartComparison
+  }
+
   input ProfileSummaryInput {
+    "Optional Progress chart controls, using the summary board, layout and time zone."
+    charts: ProfileChartInput
     period: ProfileSummaryPeriod!
     "YYYY-MM, read when period is month. Missing means the viewer's current local month."
     month: String
@@ -298,6 +414,8 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
 
   "Everything the Profile tab draws for one scope."
   type ProfileSummary {
+    "Available when input.charts is supplied. Chart dates follow its timeframe independently of the recap period."
+    charts: ProfileCharts
     scope: ProfileSummaryScope!
     hero: ProfileHeroSentence!
     totals: ProfileSummaryTotals!

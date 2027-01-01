@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "Inicia sesión para ver registros anteriores",
   "crewLoadMore": "Ver más actividad",
   "activityFeed": {
     "signInPrompt": "Inicia sesión para ver un feed de los escaladores que sigues."
@@ -234,6 +235,7 @@
     "urlPlaceholder": "URL de Instagram o TikTok",
     "urlLabel": "URL del vídeo de beta",
     "urlLabelForClimb": "URL del vídeo de beta para {{name}}",
+    "publicNotice": "Acepto que cualquiera que pueda abrir este bloque vea mi enlace y mi nombre, aunque mi cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro.",
     "defaultHelper": "Pega una URL pública de Instagram (reel/post) o TikTok para que otros vean tu beta.",
     "cancel": "Cancelar",
     "steps": {

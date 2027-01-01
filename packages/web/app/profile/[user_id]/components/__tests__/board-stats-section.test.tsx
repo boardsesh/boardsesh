@@ -30,7 +30,7 @@ vi.mock('../../profile-page.module.css', () => ({
 const defaultProps = {
   selectedBoard: 'kilter',
   loading: false,
-  filteredLogbook: [],
+  activityCount: 0,
   isOwnProfile: false,
 };
 
@@ -80,20 +80,10 @@ describe('BoardStatsSection empty state conditional rendering', () => {
     expect(screen.queryByTestId('board-import-prompt')).toBeNull();
   });
 
-  it('renders nothing when filtered logbook has data', () => {
-    const logbookEntry = {
-      climbed_at: '2024-01-01',
-      difficulty: 10,
-      tries: 1,
-      angle: 40,
-      status: 'send' as const,
-      climbUuid: 'uuid-1',
-    };
-
+  it.each([1, null])('skips empty state for existing or unavailable activity (%s)', (activityCount) => {
     const { container } = render(
-      <BoardStatsSection {...defaultProps} isOwnProfile selectedBoard="kilter" filteredLogbook={[logbookEntry]} />,
+      <BoardStatsSection {...defaultProps} isOwnProfile selectedBoard="kilter" activityCount={activityCount} />,
     );
-
     expect(container.innerHTML).toBe('');
     expect(screen.queryByTestId('board-import-prompt')).toBeNull();
     expect(screen.queryByText('No climbing data for this period')).toBeNull();

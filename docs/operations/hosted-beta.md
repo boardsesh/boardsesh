@@ -273,12 +273,11 @@ Every video on a climb belongs in the logbook of its climber (`hosted_beta_video
 **A video is on a log** when the log it names is there and is of the same climber
 (`climbVideoOnLogCondition` in `packages/db/src/queries/climb-video-logs.ts`). There is no foreign key, because a
 video can be here before its log. That the log is also of the same climb is checked when a video goes on a log that is
-here. A log that comes later can turn out to be of another climb or board. Then the video is as closed as that log, and
-the cleanup job puts it on a fitting one, or on none with the audience of that log.
+here. A log that comes later can turn out to be of another climb or board. The cleanup job moves it to a fitting log or detaches it. This never changes who can read a log.
 
 | When | What happens |
 |---|---|
-| `postClimbVideo` with `tickUuid` | It goes on that log, also when the log isn't here yet. An older app sends none, and gets the log that fits best |
+| `postClimbVideo` with `tickUuid` | It goes on that log, also when the log isn't here yet. With no log specified the server looks for one that fits |
 | The log it names is no log of theirs on this climb | The log that fits best, and otherwise none. It is never refused for this |
 | `setClimbVideoLog(videoId, tickUuid)` | The climber puts it on another log of theirs on this climb. Anything else is `CLIMB_VIDEO_LOG` |
 | `deleteTick(uuid)` | Its videos stay up, on no log |
@@ -291,38 +290,57 @@ the cleanup job puts it on a fitting one, or on none with the audience of that l
 - **A video whose log is there, for the same climb, is never moved by the server**, so it can't go back and forth.
 - **It is not a part of which video this is.** The same input with another log, or with none, still resumes the
   upload and keeps the log of the first request.
-- **`ClimbVideo.logUuid`** says which log it is on, to whoever may watch the video. It is null when it is on none, and
-  while the log it names isn't here. The queue of the admins leaves it out.
+- **`ClimbVideo.logUuid`** is returned only when the viewer can read the log and may know its author. It is null for a missing, private or anonymous log. The queue of the admins leaves it out.
 - **What the cleanup job costs.** It looks at the 1,000 videos around a random id, so a minute costs the same however
   many there are: 7 to 15 ms with 20,000 and with 60,000 made-up videos. At most 50 get a log in one minute.
 - **Deleting an account and [merging boards](../boards/board-merge-tombstones.md)** need nothing for this. The first
   deletes the videos too, and the second doesn't change the climb.
 
-#### One audience for both
+#### Public beta and private logs
 
-A video on a log has the audience of the log. There is no second setting: `climbVideoAudienceCondition` reads the log
-every time somebody asks for the video, so a log that goes to "Only me" takes its videos along at once.
+In public mode every published beta video on a public climb is public, including older posts and external
+links from private accounts. This includes an earlier Only me choice and a video waiting for its log to
+sync. Hosted posting had not shipped to customers when this policy was chosen. There is no per-row
+consent migration. Access to the climb and wall, moderation, reports, blocks, the watching switch and
+approval by a person filmed by a friend still apply. Private originals, drafts, unfinished uploads and
+pilot clips stay private.
 
-| The video | Who it is for |
-|---|---|
-| Is on a log | Whoever may read the log |
-| Names a log that isn't here, or isn't theirs | Its climber alone |
-| Is on no log | What `content_privacy` says for the type `beta` and the id of the video, and without a row what the account says |
+The log keeps its audience. Posting, changing a video's log and automatic matching never publish a log.
+The video gets no log ID, log comments or likes from a log the viewer cannot read. External links omit
+the log ID, board and angle copied from a restricted log. Only the author can change the log audience,
+using the log controls. In public mode `contentAudience(beta)` reports Public. Older players interpret
+`canEdit: false` on their own hosted post as a missing log and poll every ten seconds, so the server
+returns `canEdit: true` to the signed-in owner of that post. This compatibility value grants no write
+permission. `setContentAudience(beta)` refuses changes before resolving the linked log. Existing
+audience rows remain available for rollback.
 
-- **To change it**, change the log. `setContentAudience` and `contentAudience` with a video's id (`beta`) write and
-  read the setting of its log. When Aurora gave us one send twice, `setContentAudience` changes both logs, as
-  `updateTick` does, because the video can be on the one that the logbook hides. For a video whose log isn't here the first is `CLIMB_VIDEO_LOG`, and the second says
-  "Only me" and that it can't be changed. Put it on another log first.
-- **The server never opens a video up.** When its log goes, the video keeps the audience that the log had, in a `beta`
-  row, before it lets go. A log that is found for it later is no more open than that. Without one it stays on none.
-- **Older apps.** One that names no log gets the log that fits best, with that log's audience. So a climber whose
-  newest log here is "Only me" gets a video that only they can watch, until they open the log up.
-- **Only the climber opens it up**, with `setClimbVideoLog` or by changing the log.
-- **A log that never comes** leaves its video with its climber alone, however long it takes. Nobody can know
-  whom the log was for. The day it comes, the video is right by itself. The app has to move or delete the videos of a
-  log that it throws away before it was ever sent.
-- **Links that are out** go on for up to two hours after an audience got smaller, as for an account that goes
-  private.
+#### Enabling public beta
+
+The server does not enforce the order below. Check every backend instance before proceeding. A direct
+switch to `public` opens all published posts at once. Mixed settings give inconsistent reads and posting
+requirements. An invalid value, including a blank, logs an error once per process and uses `notice`.
+
+Review historical external links, including links detached from deleted logs. If they still carry a board,
+the public view hides the board and angle and excludes them from inferred session matches. An angle
+without a board is indistinguishable from an angle the author supplied directly.
+
+1. Deploy the new input fields and rules before updating clients. Leave `BOARDSESH_PUBLIC_BETA` unset
+   to keep the earlier video audience checks. Verify the watching switch for signed-out users independently.
+2. Ship the public posting notice on web and native, including supported native backports. Set
+   `BOARDSESH_PUBLIC_BETA=notice` on all backend instances. Reads keep the earlier audience. New uploads,
+   retries and explicit link attachments require `confirmPublicBeta: true`. Without it, the server returns
+   `PUBLIC_BETA_CONFIRMATION_REQUIRED`. An older `saveTick` still saves the log and skips its unconfirmed
+   `videoUrl` without fetching it. An unconfirmed queued video needs a fresh decision by its author.
+3. Notify affected authors before opening older posts, including external links and private accounts.
+   Explain when a tagged board or gym name can appear on a public video and how to remove the tag.
+   Give them time to remove posts or contact legal@boardsesh.com for help. Include any videos published
+   during the transition and allow outstanding signed upload links to expire. Verify completed removals,
+   test anonymous and blocked reads, then obtain release approval. The in-app notice alone cannot reach
+   every author.
+4. Set `BOARDSESH_PUBLIC_BETA=public` consistently. Refresh recent beta links and invalidate cached climb
+   pages. Check signed-out playback, blocked accounts, restricted walls and a video on an Only me log.
+5. To roll back use `notice` and refresh those caches again. Issued playback URLs may work until they expire
+   (up to two hours). Saved copies cannot be recalled.
 
 ### A video for a friend
 
@@ -367,11 +385,9 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 2. If not, **is it on for this account?** That is how testers get in, by their `users.id`.
 
 - **Signed out, only the first question counts.** Somebody without an account can watch when the watching
-  flag is at 100% without conditions, and never before. Private accounts and private spray walls stay closed to
-  them then too, see the table below. Nobody posts without an account.
+  flag is at 100% without conditions, and never before. Private spray walls stay closed to them. The table below covers published beta after rollout. Nobody posts without an account.
 - **www says how many.** `publicClimbRelatedContent` gives `hostedVideoCount`: the videos on the climb, at every
-  angle, that somebody who is signed out may watch (`climbVideoWatchableCondition(null)`, so private accounts, logs
-  for followers, hidden climbs and taken-down videos are not counted). It is 0 until the watching flag is on for
+  angle, that somebody who is signed out may watch (`climbVideoWatchableCondition(null)`, so hidden climbs and taken-down videos are excluded). It is 0 until the watching flag is on for
   everyone, as it is for them, and 0 on a spray wall, which www never shows. Only the number, never a link: the
   climb page's "Watch the videos" fetches the list (the newest 50) and the links in the browser after a press
   ([public-page-design.md](../web/public-page-design.md#what-the-app-module-sells)), and `/video?id=` plays one
@@ -393,8 +409,8 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
   it commits, for at most 5 seconds (`lock_timeout`). After that it gives up without a refresh and logs
   `[HostedBeta] Climb pages not refreshed`. One such wait per transaction, and one refresh per climb, also when both
   logs of one send change.
-  Not refreshed, so such a page can show 0 for up to 30 days: a climber whose whole account stops being private (that
-  would be every climb they have a video on), and a video that waited for its log and counts once the log is saved.
+  During the notice period a change to an entire account or a late log can leave a cached zero for
+  up to 30 days. Refresh cached pages when switching to public beta.
 - **While PostHog doesn't answer, www gets no count.** When the watching flag can't be read (no answer, or an
   unusable `POSTHOG_HOST`), `hostedVideoStatus` is `unavailable`, not a count of 0, and www doesn't keep the page.
   Otherwise every climb page rendered during the outage would keep 0 for 30 days, and nothing would refresh them when
@@ -425,13 +441,16 @@ Before a first video, or a first comment on one, a climber agrees to the rules o
 can post.
 
 - `CLIMB_VIDEO_RULES_VERSION` in `packages/shared-schema/src/climb-video-rules.ts` is the version that counts.
-  The app shows the rules and sends that number with `acceptClimbVideoRules`. Any other number fails with
-  `CLIMB_VIDEO_RULES`, so nobody agrees to a text they didn't see.
+  The app sends that number and the version of its bundled text with `acceptClimbVideoRules`.
+  Both must match. Echoing version 4 without `displayedVersion` or showing an earlier text fails
+  with `CLIMB_VIDEO_RULES` and records no acceptance. A rules receipt never
+  proves that the climber saw the public sharing notice or approved a particular video.
 - `climb_video_rules_acceptances` keeps the account, the version and the time. Agreeing twice keeps the first
   time. The rows go with the account.
 - **To change the rules**, change the text in all languages. Raise the version in the same change when climbers
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
-  need that. An app that is out already sends the number the server names, so it keeps working.
+  need that. Ship the matching bundle so it can send the new text version in `displayedVersion`.
+  If the server needs a newer version, the app asks for an update and disables Agree.
 - Version 2, of 25 December 2026, added comments.
 - Version 3, of 28 December 2026, says that climbers who can watch a video can share it next to one of their own
   ([Compare tries](../product/compare-tries.md#sharing)). Someone who posted under an older version agrees to that
@@ -439,7 +458,8 @@ can post.
 - A comment on a log with a video asks for them too, but only in an app that can show them: it sends
   `canShowVideoRules` with `addComment`. 2.9.1 and older and www don't, and their comments on such a log go up without
   the rules, also under the video. [What that leaves refused](../product/video-comments.md#who-may-read-and-write).
-- A video that the server already has can go on under the version of its day.
+- Version 4 explains that posted beta is public even on private accounts. Both `notice` and `public` require
+  explicit confirmation for each upload request in addition to accepting the rules.
 
 ### Limits
 
@@ -520,17 +540,14 @@ that has a link, one the server doesn't have yet), the app adds it to the climb 
 link is of the climber's own video. The app sends it from "Already posted a reel?", from the menu of their own log and for a shared video that they put on a log. Such a link without a log goes on their
 only send of the climb, at any angle. With several sends, or none, it stays off every log. "Add beta video" on a climb
 doesn't send it, because that can be anybody's reel: without `isOwnVideo` and without a log, a link never goes on one.
-It also stays off when their only send has a link already, and when the send is for followers or "Only me": a link on a log
-is only for whoever may read the log.
+It also stays off when their only send has a link already or the send is for followers or "Only me". Explicitly attaching a link leaves the log audience unchanged.
 
 One condition decides who may watch, for all six: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
 
 | Video | Who may watch |
 |---|---|
-| Of a normal account | Everyone who can open the climb |
-| Of a private account | Approved followers |
-| On a log for followers or for "Only me" | [Whoever may read the log](#one-audience-for-both). Its climber always |
+| Published on a public climb, including a private account or a restricted log | Everyone, subject to the rules below. [The log keeps its audience](#public-beta-and-private-logs) |
 | On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name, the layout and the grade of the climb, to delete it |
 | On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
 | Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
@@ -577,11 +594,11 @@ videos.
 ### Another log for a video
 
 **Change log** in the ⋯ menu of their own live video opens the same list without **New log** (`use-change-log.tsx`).
-`setClimbVideoLog` moves the video, and with it who can watch, the likes and the comments that show under it. When
-more people can see the picked log, or when we couldn't check, a dialog says so first. A saved attempt that this video
-was posted from moves along on this phone and keeps its `postId`.
+`setClimbVideoLog` moves the video. Likes and comments appear together only to viewers who can open both.
+The app retains its warning for a server still using log-based video visibility. A local saved attempt moves
+with its post and keeps its `postId`.
 
-Deleting a log keeps its videos, with the audience they had. The server puts them on another log when one fits, and
+Deleting a log keeps its published videos. The server puts them on another log when one fits, and
 otherwise they are on none. The phone asks how many there are (`videosOnLogs()`, 1.5 seconds at most) before it asks
 "Delete?". It only does that for a climber who can watch videos and has posted any (`useVideosOnLogs()`, which finds
 that out when the logbook opens), so nobody else waits. Only when the dialog said that the videos go too does
@@ -610,8 +627,10 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
-A climber who deletes a video leaves its likes and comments on its log. When the row of a video goes, `forgetVideo`
-deletes the likes and comments that are still on it, the likes on those and the notices about them first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+In public mode, deleting a video transfers its likes, comments and notices to the attached log only when
+both the video and log are publicly readable and the log may identify the climber. Otherwise `forgetVideo`
+removes the video's conversation and leaves the log's own conversation intact. Earlier modes retain the
+shared log audience. No foreign key links these rows to the video, so every deletion path must clean them up.
 A like holds the video's row until it is written, so none can land after that. The code is
 `likes.ts` and `thread-likes.ts` in `packages/backend/src/services/hosted-beta`.
 
@@ -893,15 +912,15 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
 - **Post** is two pages. [The look](../product/attempt-archive.md#posting-saved-sends-together) has the video, its
   climb with the grade and the angle, one row of tools (Crop, the strip, the sound and ⋯) and **Next**. The details
-  (`SendDetails.tsx`) have the log, who can watch and the board, and **Post**. There are no stickers, no cover to
+  (`SendDetails.tsx`) show the public video notice, the log and its audience, the board and **Post**. There are no stickers, no cover to
   choose and no tabs. The picture of a video is the middle of the trim. Trim and sound are data
   (`@boardsesh/video-edit`), and the sound starts off. A tap on the video plays
   and pauses it. The file goes up as it was picked, unless it is [large](#a-large-video) or [cropped](#cropping-a-video).
   A session that ends takes this screen with it, and the picked video too.
-- **The details** say the log and when it was under the climb, then who can watch and the board, each with a row that
+- **The details** say the log and when it was under the climb, then who can read the log and the board, each with a row that
   opens its own choice (`DetailsSheet.tsx`). While the logbook loads, when it didn't load, for a log that the logbook
   doesn't have yet, and for one that is still being saved it says that instead. Where nothing can be changed a row is
-  only words. A board that nobody chose says **Choose**, and Post works without an answer. ⋯ → **Change log** on the
+  only words. A board that nobody chose says **Choose board**, and Post works without an answer. ⋯ → **Change log** on the
   look opens the logs (`PlaceSheet`).
 - **The log** (`use-log-to-post.ts`, #9295). A video is on one log of its
   climber, and `logToPost()` in `lib/video-post/log-to-post.ts` picks it. The first of these that there is:
@@ -917,8 +936,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   server doesn't pick for it either, so while the logbook loads Post waits too.
 
   The sheet has the climber's logs here. The climb then goes up at the angle and the way round of that log, not of the
-  board now. While the logbook hasn't loaded the details say "We’ll put it on the log that fits. Without one, your privacy
-  settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that
+  board now. While the logbook loads the details explain that a matching log keeps its audience. A log they came from that
   the server says is gone doesn't count. The phone asks, because its own logbook can be older than the list they came
   from. A log that is still being saved has a name (`temp-…`) that only the phone knows, so Post waits for that.
 - **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline
@@ -933,35 +951,26 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   ([offline-sync.md](../data/offline-sync.md)), so the video can be up before its log is, and the server can still
   refuse the log. What it would refuse is checked before Post: the first send of a Spraywall climb without a grade, and
   an audience that was chosen before the privacy settings changed. When the phone can't keep the log, nothing is
-  posted. When the server refuses it later, only the climber can watch the video. The player gets who can watch from
-  the server (`useVideoAudience()`), says "Only you" until it's on a log, and looks again every 10 seconds. When this
-  phone knows that the log was refused, or ran out of tries (`useIsLogRefused()`), they say that the log didn't save
-  and point at **Change log**. The server keeps the name of a log that isn't there to itself, so after a restart nobody
-  can say which one it was, and they only say "Only you until it's on a log". The player asks for the page on screen
-  only. The log itself stays under Sync issues in Settings. The phone never throws away a log it hasn't sent, except
-  when the account signs out. Then the video still says "Only you", and **Change log** is there too.
+  posted. If the server later refuses the log, the posted video remains public on a public climb. No log
+  identifier is exposed while the log is missing. The author can resolve the log under Sync issues in Settings
+  or choose **Change log**.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
-  longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.ts`). When the privacy settings change
+  longer changes the log or who can read it (`pin` and `begin` in `use-log-to-post.ts`). When the privacy settings change
   after that they have to choose who can see a new log again, also when they come back to one of several. **Post 3**
   asks the server who can see each log right before its question, and once more when that video is cut. A log
   that opens up after the yes keeps its video back until they say yes again, and the others go on.
-- **Who can watch** is who can see the log: the two share one setting. The details say it, and the sheet of that row has the app's own
-  picker. For a log that is there it changes that log. For a new one it goes along with the save itself, so the log
-  never is open for a moment. A climb that isn't public and a spray wall make it fewer people still. A private account
-  doesn't: a new log starts at followers there, and a log that is open to everyone is open to everyone. While nobody
-  has told this phone who can see the log the screen says "Whoever can see your log can watch", and never "everyone".
-- **An older server** doesn't know `tickUuid` or `ClimbVideo.logUuid`. The phone asks again without them, except for a
-  video on a log that is not for everyone (`isBoundToLog`): that one isn't posted there, because that server would show
-  it to all. When the page doesn't know the log either, it sends `tickUuid: null`, so that such a server refuses.
+- **Who can see this log** changes the log only. Posting warns that videos on public climbs are public even
+  on a private account. Opening a restricted log from the composer requires separate confirmation. A new log
+  on a private account defaults to followers. Its audience is written in the same transaction as the log.
+- **An older server** without `confirmPublicBeta` rejects a new post. Deploy the backend first.
 - **The board** (`use-board-to-post.ts`). It starts with the board of the log, when they came from **Add video** in the
-  Logbook. Until the server names it, or when the log has none, the row says **Choose** and guesses nothing.
+  Logbook. Until the server names it, or when the log has none, the row says **Choose board** and guesses nothing.
   Without a log it is the board of the live session, then the active one, and each only when its type and layout are
-  the climb's. Location is never used. For a board that not everyone may see, the row also says what climbers see
-  instead. That comes from the server, so without a signal the row says what it depends on. The sheet has the climber's
-  boards that fit, and **Don't show a board**. A climber without a board that fits can say [how big
+  the climb's. Location is never used. The row warns when the board and gym names could be public,
+  including while the server is unreachable. The sheet says who can see each name and offers **Don't show a board**. A climber without a board that fits can say [how big
   the wall was](#the-size-of-the-wall-without-a-board), and hears nothing about boards where there is no size to say. The
-  queue saves the uuids of the board and the log and the id of the size with the video. A record from before has none, and is still sent. The
-  version of a record stays 1, so an older app reads it too.
+  queue saves the uuids of the board and the log and the id of the size with the video. The queue
+  remembers public confirmation only for a post approved in the updated app.
 - **After Post** the screen closes, back to where they came from, for one video and for several. It has nothing more to do:
   - **One owner.** `videoPosts` has everything from the yes on. What still has to be cut, checked once more and logged is a
     job in `lib/video-post/post-jobs.ts`, one at a time (`draft-job.ts` for a picked video, `send-jobs.ts` for several
@@ -1355,8 +1364,8 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   (`plugins/android-app-links.js`). On iOS the app
   claims every www path and opens it itself.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
-  a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
-  go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.
+  a log, the log keeps its own likes and comments. The video's conversation transfers only when the audience
+  and attribution checks above permit it.
   One that is still in this phone's queue is taken back by the queue. The card goes at once, and stays gone
   when an older answer from the server still has it (`gone-videos.ts`).
 - **Deleted on another phone.** `REMOVED` means that, and never that we took a video down: that one stays
@@ -1433,16 +1442,15 @@ thread.
   again every 45 minutes, because a link to a picture runs out after an hour at the earliest. A picture that fails is a
   plain card that still opens the video.
 - **In the climb's own player** the climb's list of videos names the log of each (`logUuid`), so there is no request
-  for it. A climber with a video of their own on the climb asks `logExtras` once, for who can watch it.
+  for it. A climber can check who can read the log through `logExtras`.
 - **Without watching**, signed out, or with **Videos** off in the Logbook's view options, there is no picture and no room
   is kept. The Logbook still asks for the likes and comments, unless **Likes and comments** is off too. A climber who can't watch still sees their own saved attempts.
 - **An older server** doesn't know `logExtras` or `logUuid`. The app remembers that for 15 minutes and leaves the rows
   as they were. Every list of videos is asked for again without `logUuid` (`ask-for-videos.ts`).
 - **Privacy.** After a climber changes who sees a log, on this phone, the pictures and the lists of videos on screen ask again.
-  Links to a video that are out run out by themselves. A posted video on a log that not everyone sees keeps its play mark. VoiceOver
-  says "Only you" or "Followers" with the climber's own picture (`audience` of `logExtras`, which the server gives for
-  your own logs only). A row for several logs says it when they all agree. Their video says it under the climb in the
-  player, from `useVideoAudience()`: that also knows when the log isn't there yet.
+  Previously issued playback links expire on their own. The audience of a log in `logExtras` applies to its notes and
+  results. The player reads the video’s own visibility with `useVideoAudience()`. Once public beta is enabled, the video
+  stays public even when the linked log is restricted or has yet to sync.
 
 ## Reports, blocks and the rules
 

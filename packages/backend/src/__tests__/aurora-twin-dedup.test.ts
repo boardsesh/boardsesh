@@ -216,11 +216,12 @@ const authenticatedContext: ConnectionContext = {
   userId: USER_ID,
 };
 
-/** aurora_ids the public per-user tick list (the You page's source) shows. */
+type ProviderTick = Pick<typeof dbSchema.boardseshTicks.$inferSelect, 'auroraId'>;
+
+/** Only the owner receives the provider ids used to identify twin survivors. */
 async function visibleAuroraIds(): Promise<Array<string | null>> {
-  const rows = (await tickQueries.userTicks(null, { userId: USER_ID, boardType: BOARD })) as Array<{
-    auroraId: string | null;
-  }>;
+  const input = { userId: USER_ID, boardType: BOARD };
+  const rows = (await tickQueries.userTicks(null, input, authenticatedContext)) as ProviderTick[];
   return rows.map((row) => row.auroraId).sort(byAuroraId);
 }
 
@@ -340,13 +341,8 @@ describe('#3535 Aurora-side duplicate ascents', () => {
     await insertTick({ auroraId: 'aur-1' });
 
     // The mobile/web client read, keyed on the connection's own user.
-    const authenticatedContext = { userId: USER_ID, isAuthenticated: true } as unknown as Parameters<
-      typeof tickQueries.ticks
-    >[2];
-    const rows = (await tickQueries.ticks(null, { input: { boardType: BOARD } }, authenticatedContext)) as Array<{
-      auroraId: string | null;
-    }>;
-
+    const input = { boardType: BOARD };
+    const rows = (await tickQueries.ticks(null, { input }, authenticatedContext)) as ProviderTick[];
     expect(rows.map((row) => row.auroraId)).toEqual(['aur-1']);
   });
 
@@ -638,11 +634,12 @@ describe('#3535 Aurora-side duplicate ascents', () => {
     const tickUuids = [survivorUuid, twinUuid];
 
     await db.insert(dbSchema.boardBetaLinks).values(
-      tickUuids.map((tickUuid) => ({
+      tickUuids.map((tickUuid, index) => ({
         boardType: BOARD,
         climbUuid: CLIMB_UUID,
         link: `https://example.com/${tickUuid}`,
         tickUuid,
+        boardId: boardRows[index].id,
         angle: ANGLE,
       })),
     );
@@ -719,12 +716,13 @@ describe('#3535 Aurora-side duplicate ascents', () => {
     `);
     expect(dependentCounts).toEqual([{ comments: 0, votes: 0, vote_counts: 0, feed_items: 0, notifications: 0 }]);
     const betaRows = await db.execute(sql`
-      SELECT tick_uuid, angle FROM board_beta_links WHERE climb_uuid = ${CLIMB_UUID} ORDER BY link
+      SELECT link, tick_uuid, board_id, angle FROM board_beta_links WHERE climb_uuid = ${CLIMB_UUID} ORDER BY link
     `);
-    expect(betaRows).toEqual([
-      { tick_uuid: null, angle: ANGLE },
-      { tick_uuid: null, angle: ANGLE },
-    ]);
+    expect(betaRows).toEqual(
+      [...tickUuids]
+        .sort()
+        .map((id) => ({ link: `https://example.com/${id}`, tick_uuid: null, board_id: null, angle: null })),
+    );
     const sessions = await db.execute(sql`
       SELECT id, last_activity > '2020-01-01'::timestamp AS touched
       FROM board_sessions WHERE id LIKE 'twin3535-session-%' ORDER BY id

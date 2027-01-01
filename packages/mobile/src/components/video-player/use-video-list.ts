@@ -72,9 +72,9 @@ export function useClimbVideoList(
 export function useClimberVideoList(
   opened: ShownVideo,
   list: VideoList,
-  { userId, pageSize }: Extract<VideosFrom, { kind: 'climber' }>,
+  { userId, pageSize, restrictedProfile }: Extract<VideosFrom, { kind: 'climber' }>,
 ): LiveList {
-  const hosted = useHostedOfClimber(userId, pageSize);
+  const hosted = useHostedOfClimber(userId, pageSize, restrictedProfile);
   const { posts, rows, gone, isKnown, hasMore, isLoadingMore, isError, isRefetching, loadMore, refetch } = hosted;
   const live = useMemo(
     () => videosOf(mergeVideos({ posts, rows, gone, links: NO_LINKS, linkKey: noKey, linkOf })),

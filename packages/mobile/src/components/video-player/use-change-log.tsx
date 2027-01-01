@@ -35,7 +35,7 @@ export type ChangeLog = {
   sheet: ReactNode;
 };
 
-/** "Change log" on one of the climber's own videos: the likes, the comments and who can watch follow the log. */
+/** Keep the audience warning for a video served under the earlier, log-based policy. */
 export function useChangeLog(
   video: ShownVideo,
   generation: number,

@@ -28,7 +28,7 @@ export type LogVideos = {
    * where it is. Your videos has it.
    */
   hasUncounted: boolean;
-  /** Who can watch the posted ones, for their own climber. Null when nobody said, or when their logs differ. */
+  /** Who can read the log, for its own climber. Null when unknown or when the logs differ. */
   audience: PrivacyAudience | null;
 };
 

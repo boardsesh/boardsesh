@@ -6,20 +6,19 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/app/components/ui/empty-state';
 import BoardImportPrompt from '@/app/components/board-entity/board-import-prompt';
 import { AURORA_BOARDS, type AuroraBoardName } from '@boardsesh/shared-schema';
-import type { LogbookEntry } from '../utils/profile-constants';
 import styles from '../profile-page.module.css';
 
 type BoardStatsSectionProps = {
   selectedBoard: string;
   loading: boolean;
-  filteredLogbook: LogbookEntry[];
+  activityCount: number | null;
   isOwnProfile: boolean;
 };
 
 export default function BoardStatsSection({
   selectedBoard,
   loading,
-  filteredLogbook,
+  activityCount,
   isOwnProfile,
 }: BoardStatsSectionProps) {
   const { t } = useTranslation('profile');
@@ -31,7 +30,7 @@ export default function BoardStatsSection({
     );
   }
 
-  if (filteredLogbook.length > 0) {
+  if (activityCount !== 0) {
     return null;
   }
 

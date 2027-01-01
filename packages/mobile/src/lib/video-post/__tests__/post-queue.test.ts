@@ -8,6 +8,7 @@ import {
   nextUp,
   stepPosts,
   takeBackAll,
+  wakePosts,
   type PostEvent,
 } from '../post-queue';
 import type { PhoneState, VideoPost } from '../video-post';
@@ -83,6 +84,16 @@ describe('stepPosts', () => {
   it('never says 100 percent before it is live', () => {
     expect(stepPosts([post()], { type: 'progress', id: 'a', percent: 100, landed: 0 })[0].percent).toBe(99);
   });
+});
+
+it('keeps an unconfirmed upload intact without retrying it on restart or granting consent', () => {
+  const pending = post({ boardUuid: 'board', logUuid: 'log', isBoundToLog: true });
+  const failed = stepPosts([pending], { type: 'failed', id: pending.id, reason: 'public-confirmation' });
+  const awake = wakePosts(failed, () => true);
+  expect(awake).toEqual([{ ...pending, stage: { kind: 'failed', reason: 'public-confirmation' } }]);
+  expect(awake[0]).not.toHaveProperty('confirmPublicBeta');
+  expect(nextUp(awake, phone(), true)).toBeNull();
+  expect(stepPosts(awake, { type: 'try-again', id: pending.id, newId: 'b' })).toBe(awake);
 });
 
 describe('what holds a video back', () => {

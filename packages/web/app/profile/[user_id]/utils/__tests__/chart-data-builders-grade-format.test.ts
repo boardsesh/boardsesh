@@ -4,7 +4,7 @@ import {
   buildWeeklyBars,
   buildFlashRedpointBars,
   buildStatisticsSummary,
-} from '../chart-data-builders';
+} from './chart-fixtures';
 import type { LogbookEntry } from '../profile-constants';
 
 vi.mock('@/app/lib/board-data', () => ({

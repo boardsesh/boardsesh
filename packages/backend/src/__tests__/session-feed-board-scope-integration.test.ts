@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vite-plus/test';
 import { eq, sql } from 'drizzle-orm';
 import { boardseshTicks } from '@boardsesh/db/schema';
-import type { SessionFeedItem } from '@boardsesh/shared-schema';
+import type { ConnectionContext, SessionFeedItem } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 
@@ -44,7 +44,10 @@ type SessionFeedResult = {
 };
 
 const callFeed = (input: Record<string, unknown>) =>
-  sessionFeedQueries.sessionGroupedFeed(null, { input }) as Promise<SessionFeedResult>;
+  sessionFeedQueries.sessionGroupedFeed(null, { input }, {
+    isAuthenticated: true,
+    userId: CLIMBER_USER_ID,
+  } as ConnectionContext) as Promise<SessionFeedResult>;
 
 const insertUser = async (id: string) => {
   await db.execute(sql`

@@ -32,6 +32,12 @@ const parseAll = (...posts: unknown[]) => parseVideoPosts(JSON.stringify(posts),
 const parse = (...posts: unknown[]) => parseAll(...posts).posts;
 
 describe('parseVideoPosts', () => {
+  it('retains an explicit confirmation across retries without upgrading an old queued post', () => {
+    expect(parse({ ...saved, confirmPublicBeta: true })[0].confirmPublicBeta).toBe(true);
+    expect(parse(saved)[0].confirmPublicBeta).toBeUndefined();
+    expect(parse({ ...saved, confirmPublicBeta: 'true' })[0].confirmPublicBeta).toBeUndefined();
+  });
+
   it('reads back what was saved, in order', () => {
     const failed: VideoPost = {
       ...saved,

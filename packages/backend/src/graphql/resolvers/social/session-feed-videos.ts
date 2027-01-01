@@ -7,6 +7,7 @@ import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { isWatchingOpenFor } from '../../../services/hosted-beta/switches';
 import { listVideos } from '../climb-videos/list';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { dailyCardTickSql } from '../shared/daily-card-visibility';
 import { isFieldSelected, selectedFieldNamesAt } from '../shared/selected-fields';
 import { tickScopeFilter, type DailyHighlightKey, type SessionFeedFilterOptions } from './session-feed-scope';
@@ -30,13 +31,13 @@ export function asksForCardVideos(info: GraphQLResolveInfo | undefined, cardPath
  * by card. They come per climber, because the caller still leaves out whoever the card
  * doesn't name, and the count has to follow. One query for the page.
  *
- * On the primary, like every other list of videos: a log that was just closed takes its
- * video along at once.
+ * Read the primary so a restricted log disappears from the card immediately,
+ * even if its video is public on the climb.
  */
 export async function findCardVideos(
   sessionIds: string[],
   dailyKeys: DailyHighlightKey[],
-  { boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
+  { cardTick, boardIdFilter, userIdFilter, snapshotAt }: SessionFeedFilterOptions,
   viewerId: string | null,
 ): Promise<Map<string, CardVideo[]>> {
   if ((sessionIds.length === 0 && dailyKeys.length === 0) || !(await isWatchingOpenFor(viewerId))) {
@@ -73,7 +74,9 @@ export async function findCardVideos(
     .where(
       and(
         or(isInSession, isOnDay),
+        cardTick,
         sql`(true ${tickScopeFilter(boardIdFilter, snapshotAt)})`,
+        tickPrivacyCondition(viewerId, logs),
         climbVideoWatchableCondition(viewerId),
       ),
     )

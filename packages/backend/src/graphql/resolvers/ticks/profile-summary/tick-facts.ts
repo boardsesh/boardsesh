@@ -4,7 +4,8 @@ import { withSerialPlan } from '@boardsesh/db/queries';
 import type { ProfileTickFact } from '@boardsesh/profile-stats';
 import { db } from '../../../../db/client';
 import { consensusDifficultyExpr } from '../../shared/sql-expressions';
-import { logbookClimbJoinVisibility, logbookTickRowConditions } from '../logbook-visibility';
+import { historyCondition } from '../guest-preview';
+import { logbookBoardJoin, logbookClimbJoinVisibility, logbookTickRowConditions } from '../logbook-visibility';
 
 /**
  * Newest ticks read for one summary. Past it, "all time" means the newest
@@ -22,6 +23,10 @@ export const PROFILE_SUMMARY_MAX_TICKS = 20_000;
 /** One visible tick: the builders' fact plus what the resolver needs beside it. */
 export type ProfileFactRow = {
   fact: ProfileTickFact;
+  /** Separate whole-history statistics from the individual events we may show. */
+  showIndividual: boolean;
+  boardDisplayName?: string | null;
+  loggedDifficulty?: number | null;
   /** `boardsesh_ticks.board_id`: the wall it was logged on, for the top-send board art. */
   boardId: number | null;
   /** The climb row joined: it exists and the viewer may see it. Only such climbs get frames. */
@@ -111,8 +116,12 @@ export async function selectProfileTickFacts(
   userId: string,
   viewerUserId: string | null,
   window?: ProfileFactsWindow,
+  includeCharts = false,
+  includeIndividual = true,
 ): Promise<ProfileFactRow[]> {
-  const rows = await withSerialPlan(db, (tx) => profileTickFactsQuery(tx, userId, viewerUserId, window));
+  const rows = await withSerialPlan(db, (tx) =>
+    profileTickFactsQuery(tx, userId, viewerUserId, window, includeCharts, includeIndividual),
+  );
   return rows.map(toFactRow);
 }
 
@@ -146,10 +155,13 @@ export function profileTickFactsQuery(
   userId: string,
   viewerUserId: string | null,
   window?: ProfileFactsWindow,
+  includeCharts = false,
+  includeIndividual = true,
 ) {
-  return executor
+  const query = executor
     .select({
       uuid: ticks.uuid,
+      showIndividual: includeIndividual ? sql<boolean>`${historyCondition(userId, viewerUserId)}` : sql<boolean>`false`,
       boardType: ticks.boardType,
       layoutId: dbSchema.boardClimbs.layoutId,
       climbUuid: canonicalClimbUuid,
@@ -159,6 +171,8 @@ export function profileTickFactsQuery(
       angle: ticks.angle,
       isMirror: ticks.isMirror,
       difficulty: effectiveDifficulty,
+      loggedDifficulty: ticks.difficulty,
+      boardDisplayName: includeCharts ? dbSchema.userBoards.name : sql<null>`NULL`,
       status: ticks.status,
       attemptCount: ticks.attemptCount,
       climbedAt: ticks.climbedAt,
@@ -179,8 +193,13 @@ export function profileTickFactsQuery(
         eq(ticks.angle, dbSchema.boardClimbStats.angle),
       ),
     )
+    .$dynamic();
+  if (includeCharts) {
+    query.leftJoin(dbSchema.userBoards, and(eq(ticks.boardType, 'spray'), logbookBoardJoin(viewerUserId)));
+  }
+  return query
     .where(and(...logbookTickRowConditions(userId, viewerUserId), ...windowConditions(window)))
-    .orderBy(desc(ticks.climbedAt))
+    .orderBy(desc(ticks.climbedAt), desc(ticks.id))
     .limit(PROFILE_SUMMARY_MAX_TICKS);
 }
 
@@ -208,6 +227,9 @@ function toFactRow(row: FactQueryRow): ProfileFactRow {
       origin: row.origin,
     },
     boardId: row.boardId ?? null,
+    showIndividual: row.showIndividual === true,
+    boardDisplayName: row.boardDisplayName ?? null,
+    loggedDifficulty: finiteOrNull(row.loggedDifficulty),
     climbVisible: row.joinedClimbUuid != null,
     climbIsHidden: row.climbIsHidden === true,
   };

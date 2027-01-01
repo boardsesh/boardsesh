@@ -71,6 +71,7 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     wallSizeId: sizeId(saved.wallSizeId),
     logUuid: text(saved.logUuid) && !isBeingSaved(saved.logUuid) ? saved.logUuid : null,
     isBoundToLog: saved.isBoundToLog === true,
+    ...(saved.confirmPublicBeta === true && { confirmPublicBeta: true as const }),
     edit,
     clipMs,
     file,

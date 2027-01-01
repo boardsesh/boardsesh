@@ -17,8 +17,7 @@
 //
 // One shape is not a board URL: a climb video, `/video?id={uuid}`. Its id is in
 // the query, so it is matched on the whole string and in exactly one form
-// (`video-link-path.ts`). It never opens anonymously either: the video screen
-// sends a signed-out visitor to login with it as `next`.
+// (`video-link-path.ts`). The backend authorizes the video for that viewer.
 
 import { hasControlCharacter, isSameOriginPath } from './same-origin-path';
 import { stripLocalePrefix } from './strip-locale-prefix';

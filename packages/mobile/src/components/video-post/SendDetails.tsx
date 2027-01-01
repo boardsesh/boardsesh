@@ -75,7 +75,7 @@ type SendDetailsProps = {
 
 type Open = { kind: 'watchers' | 'board'; ids: readonly string[] };
 
-/** The last page before Post: what goes up, who can watch it, and the board that it names. */
+/** The last page before Post: what goes up, who can read each log, and the board each video names. */
 export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited, above, onPost }: SendDetailsProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
@@ -182,6 +182,11 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
                     key={`board-${group[0].id}`}
                     answer={answer}
                     isMissing={isOpen}
+                    note={
+                      group.some(({ place: { board } }) => board?.seenBy === 'EVERYONE' || board?.seenBy === null)
+                        ? t('place.publicBoard')
+                        : undefined
+                    }
                     {...rowAbout(group, boards.length, 'location', [t('place.board'), spokenSize(answer, t)])}
                     onPress={() => openSheet('board', group)}
                     testID="details-board"
@@ -200,6 +205,16 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
       {number > 0 ? (
         <PostBar
           page="details"
+          note={
+            <Text
+              variant="footnote"
+              color={storyColors.secondaryLabel}
+              maxFontSizeMultiplier={2}
+              style={styles.publicNotice}
+            >
+              {t('post.publicNotice')}
+            </Text>
+          }
           title={number > 1 ? t('yours.post', { number }) : t('post.post')}
           onPress={onPost}
           isLoading={isBusy || saves.isSaving || placed.some(({ place }) => isOnItsWay(place))}
@@ -279,4 +294,5 @@ const styles = StyleSheet.create({
   icon: { width: 36, alignItems: 'center' },
   more: { flex: 1 },
   note: { paddingHorizontal: spacing[4] },
+  publicNotice: { flex: 1, textAlign: 'center', paddingBottom: spacing[2] },
 });

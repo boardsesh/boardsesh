@@ -45,14 +45,14 @@ export type PlaceToPost = {
   layoutId?: number;
   /** What they can pick, or null when no board of theirs fits and there is no size to say. */
   boards: BoardToPost['choices'];
-  /** Who can watch, in words. */
+  /** Log audience or climb restrictions, in words. */
   watchers: string;
   /** To change that, or null where they can't. */
   picker: LogToPost['picker'];
   /** Opens the sheet with all of it, or null when there is nothing to change. */
   onChange: (() => void) | null;
   newLog: NewLogFormProps | null;
-  /** What it goes on and who can watch are known. How a new log went can still be open. */
+  /** The log and its audience are known. How a new log went can still be open. */
   isSettled: boolean;
   /** It is not settled, and only they can do something about that. */
   needsAnswer: boolean;
@@ -76,7 +76,7 @@ function isSameLog({ uuid, newUuid, form, audience }: ApprovedLog, now: LogToPos
 }
 
 /**
- * What a new video goes on, who can watch because of that, and where it was. One of `several` never leaves its log
+ * What a new video goes on, who can see the log, and where it was. One of `several` never leaves its log
  * to the server, and opens again with what they said yes to.
  */
 export function usePlaceToPost(

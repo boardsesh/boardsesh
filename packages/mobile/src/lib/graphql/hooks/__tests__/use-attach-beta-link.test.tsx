@@ -35,7 +35,12 @@ describe('a link that was added from a log', () => {
   const link = 'https://www.instagram.com/reel/Mine/';
   const onClimb = { boardType: 'kilter', climbUuid: 'climb-1', link, isOwnVideo: true };
   const refuse = (code: string) => request.mockRejectedValueOnce({ response: { errors: [{ extensions: { code } }] } });
-  const sent = () => request.mock.calls.map(([, { input }]) => input);
+  const sent = () =>
+    request.mock.calls.map(([, { input }]) => {
+      const { confirmPublicBeta, ...linkInput } = input;
+      expect(confirmPublicBeta).toBe(true);
+      return linkInput;
+    });
   function attach(options?: Parameters<typeof useAttachBetaLink>[0]) {
     const client = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (

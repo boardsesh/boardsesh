@@ -17,19 +17,19 @@ const ASKING: ColdVideo = { kind: 'asking' };
 const UNAVAILABLE: ColdVideo = { kind: 'unavailable' };
 
 /**
- * Asks the server for one video by the id in a link. Only while `isSignedIn`: the server refuses whoever isn't, and
- * a signed-out browser is sent to sign in first. An id that isn't a lower-case UUID is never sent.
+ * Wait for the auth state before asking for a video. A signed-out answer is a guest read.
+ * An id that isn't a lower-case UUID is never sent.
  *
  * An answer belongs to the account that asked. When another one signs in, as from another tab on the web, the
  * answer goes and the server is asked again for the new one: an answer that was on its way is dropped, and one
  * already shown never stays on screen for somebody else.
  */
-export function useColdVideo(id: string, isSignedIn: boolean): ColdVideo {
+export function useColdVideo(id: string, authReady: boolean): ColdVideo {
   const isWellFormed = isVideoId(id);
   const generation = useAuthGeneration();
   const [answer, setAnswer] = useState<{ id: string; generation: number; video: ColdVideo } | null>(null);
   useEffect(() => {
-    if (!isWellFormed || !isSignedIn) {
+    if (!isWellFormed || !authReady) {
       return;
     }
     let isCurrent = true;
@@ -46,7 +46,7 @@ export function useColdVideo(id: string, isSignedIn: boolean): ColdVideo {
     return () => {
       isCurrent = false;
     };
-  }, [id, isWellFormed, isSignedIn, generation]);
+  }, [id, isWellFormed, authReady, generation]);
   if (!isWellFormed) {
     return UNAVAILABLE;
   }

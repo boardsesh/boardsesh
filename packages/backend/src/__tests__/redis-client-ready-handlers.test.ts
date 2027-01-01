@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 type RedisEventHandler = (...arguments_: unknown[]) => void;
 
 type FakeRedisInstance = {
+  retryStrategy: (attempt: number) => number | null;
   emit: (event: string, ...arguments_: unknown[]) => void;
 };
 
@@ -18,7 +19,9 @@ vi.mock('ioredis', () => {
   class FakeRedis {
     private readonly handlers = new Map<string, RedisEventHandler[]>();
 
-    constructor() {
+    readonly retryStrategy: FakeRedisInstance['retryStrategy'];
+    constructor(_: string, options: Pick<FakeRedisInstance, 'retryStrategy'>) {
+      this.retryStrategy = options.retryStrategy;
       redisMockState.instances.push(this);
     }
 
@@ -76,6 +79,20 @@ afterEach(() => {
 });
 
 describe('RedisClientManager recovery readiness', () => {
+  it('keeps trying all three connections through a prolonged outage', async () => {
+    const { RedisClientManager } = await import('../redis/client');
+    const manager = new RedisClientManager();
+    const ready = manager.connect();
+    expect(redisMockState.instances).toHaveLength(3);
+    for (const instance of redisMockState.instances) {
+      expect(instance.retryStrategy(1)).toBe(1000);
+      expect(instance.retryStrategy(100)).toBe(5000);
+      instance.emit('ready');
+    }
+    await expect(ready).resolves.toBe(true);
+    await manager.disconnect();
+  });
+
   it('includes a handler registered while the current readiness barrier is in flight', async () => {
     const { RedisClientManager } = await import('../redis/client');
     const manager = new RedisClientManager();

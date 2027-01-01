@@ -1,3 +1,4 @@
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { describe, it, expect, beforeEach, afterAll } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
@@ -39,7 +40,10 @@ type SessionFeedResult = {
 };
 
 const callFeed = (input: Record<string, unknown>) =>
-  sessionFeedQueries.sessionGroupedFeed(null, { input }) as Promise<SessionFeedResult>;
+  sessionFeedQueries.sessionGroupedFeed(null, { input }, {
+    isAuthenticated: true,
+    userId: OWNER_USER_ID,
+  } as ConnectionContext) as Promise<SessionFeedResult>;
 
 const insertUser = async (id: string) => {
   await db.execute(sql`

@@ -390,6 +390,10 @@ function fallbackValue(argName: string, type: GraphQLType): unknown {
   if (argName === 'limit' || argName === 'pageSize' || argName === 'first') {
     return 20;
   }
+  // Seeding angle also opts profileSummary into Progress charts.
+  if (argName === 'timeframe' || argName === 'gradeFormat') {
+    return argName === 'timeframe' ? 'all' : 'v-grade';
+  }
   if (argName === 'page') {
     return 1;
   }
@@ -629,6 +633,7 @@ let rows: SweepRow[] = [];
  */
 const DEFAULT_SELECTION_DEPTH = 2;
 const SELECTION_DEPTH: Record<string, number> = {
+  'Query.profileSummary': 3, // charts.layoutNames
   'Query.sessionGroupedFeed': 4,
   'Query.sessionDetail': 3,
   // A workout names its climbs at `stages.climbs`.
@@ -1285,6 +1290,8 @@ describe('the spray-wall visibility sweep', () => {
       'Query.climbRevisions',
       'Query.searchClimbs',
       'Query.userTicks',
+      'Query.userTicksPage',
+      'Query.profileSummary',
       'Query.boardDiscovery',
       'Query.publicClimbRelatedContent',
       'Query.sessionRestoreBoardPath',
@@ -1852,19 +1859,8 @@ describe('references to a hard-deleted spray climb', () => {
               ${ORPHAN_TICK_COMMENT}, now(), now(), now())
     `);
 
-    // A session made of NOTHING but a log on the deleted climb, so a reader that
-    // answers per session can be asked whether it leaves an empty shell behind.
-    // Same climb and grade as the log above, so no profile count moves.
-    await db.execute(sql`
-      INSERT INTO board_sessions (id, board_path, created_by_user_id, name, board_id, status, started_at, created_at, last_activity)
-      VALUES (${orphanOnlySessionId}, ${`spray/${world.layoutId}/${world.sizeId}/1/${ANGLE}`}, ${OWNER}, 'Orphan-only session',
-              ${world.boardId}, 'active', now() - interval '1 hour', now(), now())
-      ON CONFLICT (id) DO NOTHING
-    `);
-    await db.execute(sql`
-      INSERT INTO board_session_participants (session_id, user_id, joined_at) VALUES (${orphanOnlySessionId}, ${OWNER}, now())
-      ON CONFLICT DO NOTHING
-    `);
+    // reseedSessionRows created this second session. Its only tick is on the
+    // deleted climb, so the feed must drop the whole card.
     await db.execute(sql`
       INSERT INTO boardsesh_ticks (uuid, user_id, climb_uuid, board_type, angle, status, difficulty, quality,
                                    attempt_count, is_mirror, is_benchmark, session_id, board_id,
@@ -2104,11 +2100,7 @@ describe('references to a hard-deleted spray climb', () => {
       ];
       await reseedSessionRows();
       for (const row of rows) {
-        const perViewer = {} as Record<ViewerName, Outcome>;
-        for (const viewer of VIEWERS) {
-          perViewer[viewer.name] = await runRow(row, viewer.ctx);
-        }
-        orphanOutcomes.set(row.key, perViewer);
+        orphanOutcomes.set(row.key, await captureViewers(row));
       }
     }, 600_000);
 
@@ -2133,38 +2125,41 @@ describe('references to a hard-deleted spray climb', () => {
       const seenByOwner = rows
         .filter((row) => findSentinels(orphanOutcomes.get(row.key)!.owner.data, orphanSentinels).length > 0)
         .map((row) => row.key);
-      expect(seenByOwner).toContain('Query.userTicks');
+      for (const key of ['Query.userTicks', 'Query.userTicksPage']) {
+        const raw = orphanOutcomes.get(key)!.owner;
+        expect(raw.errorMessages, key).toEqual([]);
+        expect(JSON.stringify(raw.data), key).toContain(ORPHAN_TICK_COMMENT);
+        expect(JSON.stringify(raw.data), key).toContain(ORPHAN_SESSION_TICK_COMMENT);
+      }
       for (const key of ['Query.userAscentsFeed', 'Query.userGroupedAscentsFeed', 'Query.sessionDetail']) {
         expect(seenByOwner, key).not.toContain(key);
       }
     });
 
     it('reached every session reader for the owner, so the pass above is not vacuous', () => {
-      const ownerData = (key: string) =>
-        orphanOutcomes.get(key)!.owner.data as Record<string, { sessions?: unknown[] } | null> | null;
-      expect(ownerData('Query.sessionDetail')?.sessionDetail, 'sessionDetail').not.toBeNull();
-      expect(ownerData('Query.sessionSummary')?.sessionSummary, 'sessionSummary').not.toBeNull();
-      expect(
-        ownerData('Query.sessionGroupedFeed')?.sessionGroupedFeed?.sessions?.length,
-        'sessionGroupedFeed',
-      ).toBeGreaterThan(0);
-      expect(ownerData('Query.gymStats')?.gymStats, 'gymStats').not.toBeNull();
-      // …and through the session cards the owner is shown their own log on the
-      // deleted climb: it is the hardest send of the sweep's session.
-      expect(findSentinels(ownerData('Query.sessionGroupedFeed'), orphanSentinels).join(' | ')).toContain(
-        'hardestSend',
-      );
+      const ownerData = (key: string) => orphanOutcomes.get(`Query.${key}`)!.owner.data;
+      expect(ownerData('sessionDetail')).toMatchObject({ sessionDetail: { sessionId: world.sessionId } });
+      expect(ownerData('sessionSummary')).toMatchObject({
+        sessionSummary: { hardestClimb: { climbUuid: orphanClimbUuid } },
+      });
+      expect(ownerData('gymStats')).toMatchObject({ gymStats: expect.any(Object) });
+      // The summary retains the owner's record. Cards rank only surviving climbs.
+      const feed = ownerData('sessionGroupedFeed');
+      expect(feed).toMatchObject({
+        sessionGroupedFeed: { sessions: [{ sessionId: world.sessionId, hardestSend: { comment: TICK_COMMENT } }] },
+      });
+      expect(findSentinels(feed, orphanSentinels)).toEqual([]);
     });
 
     it('sessionGroupedFeed picks the hardest send the viewer may see, not a nulled shell', async () => {
       await reseedSessionRows();
-      const cards = async (viewer: ViewerName) => {
+      const cards = async (viewer: ViewerName, userId?: string) => {
         const answer = (await ask(
           viewer,
           'query Orphan($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) ' +
             '{ sessions { sessionId tickCount hardestSend { uuid climbUuid climbName boardType comment } ' +
             'featuredBeta { tick { uuid climbUuid comment } betaLink { climbUuid link } } } } }',
-          { input: { userId: OWNER, limit: 50 } },
+          { input: { userId, limit: 50 } },
         )) as {
           sessionGroupedFeed: {
             sessions: Array<{ sessionId: string; hardestSend: { boardType: string; comment: string | null } | null }>;
@@ -2173,8 +2168,11 @@ describe('references to a hard-deleted spray climb', () => {
         return answer.sessionGroupedFeed.sessions;
       };
 
+      // Guests cannot open a profile's session feed. Exercise discovery too,
+      // where the public session must be present and both wall sessions absent.
+      expect(await cards('anonymous', OWNER)).toEqual([]);
       for (const viewer of ['anonymous', 'stranger'] as const) {
-        const sessions = await cards(viewer);
+        const sessions = await cards(viewer, viewer === 'anonymous' ? undefined : OWNER);
         // Nothing of the wall: not the live climb's log, not the deleted one's,
         // not the beta link. `sentinels` is the main sweep's list.
         expect(
@@ -2197,12 +2195,12 @@ describe('references to a hard-deleted spray climb', () => {
         ).toBeUndefined();
       }
 
-      const own = await cards('owner');
-      expect(own.find((session) => session.sessionId === world.sessionId)?.hardestSend?.comment).toBe(
-        ORPHAN_TICK_COMMENT,
-      );
-      // A user-scoped feed requires at least one readable parent climb to select
-      // the session. The raw logbook and numeric summary remain covered above.
+      const own = await cards('owner', OWNER);
+      expect(own.find((session) => session.sessionId === world.sessionId)).toMatchObject({
+        tickCount: 1,
+        hardestSend: { climbUuid: world.climbUuid, comment: TICK_COMMENT },
+      });
+      expect(findSentinels(own, orphanSentinels)).toEqual([]);
       expect(own.find((session) => session.sessionId === orphanOnlySessionId)).toBeUndefined();
     });
 
@@ -2324,17 +2322,17 @@ describe('references to a hard-deleted spray climb', () => {
 
     it('keeps missing catalogue-climb logs only in the author’s raw logbook', async () => {
       for (const viewer of VIEWERS) {
-        const ticks = await ask(
-          viewer.name,
-          'query Ghost($userId: ID!, $boardType: String!) { userTicks(userId: $userId, boardType: $boardType) { climbUuid comment } }',
-          { userId: OWNER, boardType: 'kilter' },
-        );
-        expect(JSON.stringify(ticks).includes(GHOST_KILTER_TICK_COMMENT), `${viewer.name}: userTicks`).toBe(
-          viewer.name === 'owner',
-        );
-        expect(JSON.stringify(ticks), `${viewer.name}: userTicks positive control`).toContain(
-          PUBLIC_KILTER_TICK_COMMENT,
-        );
+        for (const field of ['userTicks', 'userTicksPage']) {
+          const fields = field === 'userTicks' ? 'climbUuid comment' : 'items { climbUuid comment }';
+          const ticks = await ask(
+            viewer.name,
+            `query Ghost($userId: ID!) { ${field}(userId: $userId, boardType: "kilter") { ${fields} } }`,
+            { userId: OWNER },
+          );
+          const label = `${viewer.name}: ${field}`;
+          expect(JSON.stringify(ticks).includes(GHOST_KILTER_TICK_COMMENT), label).toBe(viewer.name === 'owner');
+          expect(JSON.stringify(ticks), label).toContain(PUBLIC_KILTER_TICK_COMMENT);
+        }
         const feed = await ask(
           viewer.name,
           'query Ghost($userId: ID!) { userAscentsFeed(userId: $userId) { items { climbName comment } } }',
@@ -2397,13 +2395,8 @@ describe('private spray social references and anonymous aggregates', () => {
     return outcome.data;
   }
 
-  /**
-   * The mixed session sits on the private wall's board and holds a catalogue log
-   * beside the wall's own. The wall never hides the session or the catalogue
-   * log (both follow their author); the spray wall rule hides only the wall's
-   * log. `setup.ts` truncates `board_sessions` before every test, so the feed
-   * case puts the row back.
-   */
+  // setup.ts clears sessions between tests. This one mixes a public catalogue
+  // send with two private-wall sends, each with a note eligible for discovery.
   async function restoreSession(): Promise<void> {
     await db
       .insert(dbSchema.boardSessions)
@@ -2412,6 +2405,7 @@ describe('private spray social references and anonymous aggregates', () => {
         boardPath: 'kilter/1/1/1/40',
         createdByUserId: OWNER,
         name: '6037 mixed session',
+        isPublic: true,
         boardId: world.boardId,
         status: 'active',
         startedAt: new Date(),
@@ -2434,6 +2428,7 @@ describe('private spray social references and anonymous aggregates', () => {
     await db.insert(dbSchema.boardseshTicks).values([
       {
         uuid: privateTickUuid,
+        comment: TICK_COMMENT,
         userId: OWNER,
         climbUuid: world.climbUuid,
         boardType: 'spray',
@@ -2447,6 +2442,7 @@ describe('private spray social references and anonymous aggregates', () => {
       },
       {
         uuid: publicTickUuid,
+        comment: PUBLIC_KILTER_SEND_COMMENT,
         userId: OWNER,
         climbUuid: publicClimbUuid,
         boardType: 'kilter',
@@ -2458,6 +2454,7 @@ describe('private spray social references and anonymous aggregates', () => {
       },
       {
         uuid: privateFriendTickUuid,
+        comment: TICK_COMMENT,
         userId: FRIEND,
         climbUuid: world.climbUuid,
         boardType: 'spray',
@@ -2716,23 +2713,35 @@ describe('private spray social references and anonymous aggregates', () => {
     }
   });
 
-  it('keeps aggregate sends while hiding named private-only participants and their counts', async () => {
-    await restoreSession();
-    const document =
-      'query Privacy($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) { sessions { sessionId totalSends tickCount participants { userId sends } } } }';
-    for (const viewer of privacyViewers) {
-      const answer = (await ask6037(viewer.ctx, document, { input: { limit: 50 } })) as {
-        sessionGroupedFeed: {
-          sessions: Array<{
-            sessionId: string;
-            totalSends: number;
-            tickCount: number;
-            participants: Array<{ userId: string; sends: number }>;
-          }>;
-        };
+  async function feedCards(ctx: ConnectionContext, userId?: string) {
+    const answer = (await ask6037(
+      ctx,
+      'query Privacy($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) ' +
+        '{ sessions { sessionId totalSends tickCount participants { userId sends } hardestSend { uuid } } } }',
+      { input: { limit: 50, includeDailyHighlights: !!userId, userId } },
+    )) as {
+      sessionGroupedFeed: {
+        sessions: Array<{
+          sessionId: string;
+          totalSends: number;
+          tickCount: number;
+          participants: Array<{ userId: string; sends: number }>;
+          hardestSend: { uuid: string } | null;
+        }>;
       };
-      const card = answer.sessionGroupedFeed.sessions.find((session) => session.sessionId === sessionId);
-      expect(card).toMatchObject({ totalSends: 3, tickCount: 3 });
+    };
+    return answer.sessionGroupedFeed.sessions;
+  }
+
+  it('counts readable sends on cards and keeps anonymous totals in the independent summary', async () => {
+    await restoreSession();
+    for (const viewer of privacyViewers) {
+      const card = (await feedCards(viewer.ctx)).find((session) => session.sessionId === sessionId);
+      const sends = viewer.name === 'owner' ? 3 : 1;
+      expect(card, viewer.name).toMatchObject({ totalSends: sends, tickCount: sends });
+      if (viewer.name !== 'owner') {
+        expect(card?.hardestSend, viewer.name).toEqual({ uuid: publicTickUuid });
+      }
       expect(card?.participants).toEqual(
         viewer.name === 'owner'
           ? [
@@ -2747,48 +2756,39 @@ describe('private spray social references and anonymous aggregates', () => {
         { id: sessionId },
       );
       expect(detail).toMatchObject({
-        sessionDetail: { totalSends: viewer.name === 'owner' ? 3 : 1, participants: card?.participants },
+        sessionDetail: { totalSends: sends, participants: card?.participants },
       });
       if (viewer.name !== 'owner') {
-        expect(JSON.stringify(detail)).not.toContain(privateTickUuid);
+        expect(detail).toMatchObject({ sessionDetail: { ticks: [{ uuid: publicTickUuid }] } });
       }
-      const summary = await generateSessionSummary(sessionId, viewer.name === 'owner' ? OWNER : null);
+      const summary = await generateSessionSummary(sessionId, viewer.ctx.isAuthenticated ? viewer.ctx.userId : null);
       expect(summary?.totalSends).toBe(3);
       expect(
         summary?.participants.map((participant) => ({ userId: participant.userId, sends: participant.sends })),
       ).toEqual(card?.participants);
     }
-  });
-  it('counts only readable logs on one climber’s daily card and drops a private-only day', async () => {
-    const document =
-      'query Privacy($input: ActivityFeedInput) { sessionGroupedFeed(input: $input) { sessions { sessionId totalSends tickCount participants { userId sends } } } }';
+    // Legacy private sessions stay unlisted even when they have a public send.
+    await db.update(dbSchema.boardSessions).set({ isPublic: false }).where(eq(dbSchema.boardSessions.id, sessionId));
     for (const viewer of privacyViewers) {
-      const answer = (await ask6037(viewer.ctx, document, {
-        input: { limit: 50, includeDailyHighlights: true, userId: OWNER },
-      })) as {
-        sessionGroupedFeed: {
-          sessions: Array<{
-            sessionId: string;
-            totalSends: number;
-            tickCount: number;
-            participants: Array<{ userId: string; sends: number }>;
-          }>;
-        };
-      };
-      const ownerCard = answer.sessionGroupedFeed.sessions.find(
-        (session) => session.sessionId === `daily:${OWNER}:2026-10-03`,
-      );
-      const friendAnswer = (await ask6037(viewer.ctx, document, {
-        input: { limit: 50, includeDailyHighlights: true, userId: FRIEND },
-      })) as typeof answer;
-      const friendCard = friendAnswer.sessionGroupedFeed.sessions.find(
-        (session) => session.sessionId === `daily:${FRIEND}:2026-10-03`,
-      );
-      // A feed scoped to one climber (`userId`) counts only the logs the viewer
-      // may read (`tickPrivacyCondition`), unlike the unscoped feed above. A
-      // daily card is that one climber's day, so its totals are their count:
-      // totals that kept the private log would hand out the number the
-      // participant row withholds.
+      const cards = await feedCards(viewer.ctx);
+      expect(
+        cards.some((card) => card.sessionId === sessionId),
+        viewer.name,
+      ).toBe(viewer.name === 'owner');
+    }
+  });
+
+  it('counts only readable logs on one climber’s daily card and drops a private-only day', async () => {
+    for (const viewer of privacyViewers) {
+      const ownerCards = await feedCards(viewer.ctx, OWNER);
+      const friendCards = await feedCards(viewer.ctx, FRIEND);
+      if (!viewer.ctx.isAuthenticated) {
+        expect(ownerCards, viewer.name).toEqual([]);
+        expect(friendCards, viewer.name).toEqual([]);
+        continue;
+      }
+      const ownerCard = ownerCards.find((session) => session.sessionId === `daily:${OWNER}:2026-10-03`);
+      const friendCard = friendCards.find((session) => session.sessionId === `daily:${FRIEND}:2026-10-03`);
       const readableSends = viewer.name === 'owner' ? 2 : 1;
       expect(ownerCard).toMatchObject({ totalSends: readableSends, tickCount: readableSends });
       expect(ownerCard?.participants).toEqual([{ userId: OWNER, sends: readableSends }]);

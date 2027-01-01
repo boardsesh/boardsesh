@@ -2138,7 +2138,43 @@ extend type Mutation {
   clearClimbLaterList(input: ClearClimbLaterListInput!): ClearClimbLaterListResult!
 }
 
+"Public projection of a log entry. Never carries account sync or provider metadata."
+type LogbookTick {
+  uuid: ID!
+  boardType: String!
+  climbUuid: String!
+  climbedAt: String!
+  status: TickStatus!
+  angle: Int!
+  isMirror: Boolean!
+  attemptCount: Int!
+  quality: Int
+  difficulty: Int
+  comment: String!
+  boardDisplayName: String
+}
+type UserTicksPage {
+  items: [LogbookTick!]!
+  nextCursor: String
+  requiresSignIn: Boolean!
+}
+extend type AscentFeedResult {
+  requiresSignIn: Boolean!
+}
+extend type GroupedAscentFeedResult {
+  requiresSignIn: Boolean!
+  "Position when the 100-entry ceiling splits a grouped page."
+  nextGroupPage: LogbookGroupPage
+}
+type LogbookGroupPage {
+  offset: Int!
+  groupItemOffset: Int!
+}
+extend input AscentFeedInput {
+  groupItemOffset: Int
+}
 extend type Query {
+  userTicksPage(userId: ID!, boardType: String, first: Int = 50, after: String): UserTicksPage!
   "The signed-in climber's current votes. Null when the feature is off."
   getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
   "Whether the signed-in climber should use synced opinions, even when the current page is empty."
@@ -2328,6 +2364,8 @@ input SaveTickInput {
   boardId: Int
   "Optional Instagram or TikTok video URL to attach as beta for the climb"
   videoUrl: String
+  "The author was told the published video is public even on a private account. Does not change the log."
+  confirmPublicBeta: Boolean
 }
 
 """
@@ -2392,6 +2430,8 @@ type BoardTickCount {
 Input for attaching an Instagram or TikTok video as beta for a climb.
 """
 input AttachBetaLinkInput {
+  "The author was told the published video is public even on a private account. Does not change the log."
+  confirmPublicBeta: Boolean
   privacy: PrivacyPublicationInput
   "Board type"
   boardType: String!
@@ -3152,8 +3192,24 @@ type SessionDetail {
   healthKitWorkoutId: String
 }
 
+"Grade-only session highlights for the share card, with no log identifiers."
+type SessionPreviewGrade {
+  boardType: String!
+  angle: Int!
+  status: String!
+  difficulty: Int!
+  difficultyName: String
+}
+
+extend type SessionDetail {
+  "The hardest successful grade and hardest overall grade, omitting duplicates."
+  previewGrades: [SessionPreviewGrade!]!
+  "Display names from the visible roster, with a blank space reserved for each unnamed climber."
+  previewNames: [String]!
+}
+
 """
-Input for one page of everyone's logs on a climb.
+Input for one page of relevant logs on a climb.
 """
 input ClimbLogsInput {
   "Board type (kilter, tension, moonboard, spray, ...)"
@@ -3166,12 +3222,12 @@ input ClimbLogsInput {
   withNotes: Boolean
   "Only flashes and sends."
   sendsOnly: Boolean
-  "Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous."
+  "Drop the caller's own logs and logs by people they follow."
   excludeFollowed: Boolean
-  "One row per climber: their newest log that passes the filters above."
+  "One row per other climber, their newest eligible log that passes the filters above."
   latestPerClimber: Boolean
   """
-  Signed-in callers only: climbers who sent the same climbs as the caller on
+  Climbers with at least 50 distinct sends in common with the caller on
   this board, most shared sends first, one row each. One page and no cursor.
   Empty when signed out and on spray walls.
   """
@@ -3183,7 +3239,7 @@ input ClimbLogsInput {
 }
 
 """
-One climber's log on a climb, as the public per-climb list returns it.
+One climber's log on a climb, as the signed-in per-climb list returns it.
 """
 type ClimbLogItem {
   "Tick UUID"
@@ -3313,7 +3369,123 @@ enum ProfileRecapKind {
   soFar
 }
 
+enum ProfileChartComparisonMode {
+  trailing
+  yearOverYear
+}
+
+input ProfileChartInput {
+  "all, lastYear, lastMonth, lastWeek, today or custom"
+  timeframe: String!
+  "v-grade, font or both"
+  gradeFormat: String!
+  comparisonMode: ProfileChartComparisonMode!
+  fromDate: String
+  toDate: String
+  angle: Int
+}
+
+type ProfileChartKey {
+  key: String!
+  label: String!
+}
+
+type ProfileChartSegment {
+  key: String!
+  label: String!
+  value: Int!
+}
+
+type ProfileChartBar {
+  key: String!
+  label: String!
+  segments: [ProfileChartSegment!]!
+}
+
+type ProfileChartStack {
+  bars: [ProfileChartBar!]!
+  legend: [ProfileChartKey!]!
+}
+
+enum ProfileChartSendType {
+  flash
+  redpoint
+}
+
+type ProfileChartSendValue {
+  key: ProfileChartSendType!
+  label: String!
+  value: Int!
+}
+
+type ProfileChartSendBar {
+  key: String!
+  label: String!
+  values: [ProfileChartSendValue!]!
+}
+
+type ProfileChartSeries {
+  layoutKey: String!
+  displayName: String!
+  data: [Int!]!
+}
+
+type ProfileChartPoints {
+  weekLabels: [String!]!
+  series: [ProfileChartSeries!]!
+  totalPoints: Int!
+}
+
+type ProfileChartDay {
+  date: String!
+  count: Int!
+}
+
+type ProfileChartHeatmap {
+  weeks: Int!
+  startDate: String!
+  endDate: String!
+  maxCount: Int!
+  days: [ProfileChartDay!]!
+}
+
+type ProfileChartPeriod {
+  sends: Int!
+  startDate: String!
+  endDate: String!
+}
+
+type ProfileChartComparison {
+  mode: ProfileChartComparisonMode!
+  current: ProfileChartPeriod!
+  previous: ProfileChartPeriod!
+  sendsDelta: Int!
+  sendsPercentChange: Float
+}
+
+type ProfileChartGrade {
+  label: String!
+  difficulty: Int!
+}
+
+"Aggregates for the Progress and Statistics charts. No log entries or climb identifiers."
+type ProfileCharts {
+  activityCount: Int!
+  layoutNames: [ProfileChartKey!]!
+  weeklyBars: [ProfileChartBar!]
+  overviewBars: [ProfileChartBar!]
+  aggregatedStackedBars: ProfileChartStack
+  aggregatedFlashRedpointBars: [ProfileChartSendBar!]
+  vPointsTimeline: ProfileChartPoints
+  activityHeatmap: ProfileChartHeatmap
+  hardestSend: ProfileChartGrade
+  hardestFlash: ProfileChartGrade
+  periodComparison: ProfileChartComparison
+}
+
 input ProfileSummaryInput {
+  "Optional Progress chart controls, using the summary board, layout and time zone."
+  charts: ProfileChartInput
   period: ProfileSummaryPeriod!
   "YYYY-MM, read when period is month. Missing means the viewer's current local month."
   month: String
@@ -3592,6 +3764,8 @@ type ProfileYearRecapResult {
 
 "Everything the Profile tab draws for one scope."
 type ProfileSummary {
+  "Available when input.charts is supplied. Chart dates follow its timeframe independently of the recap period."
+  charts: ProfileCharts
   scope: ProfileSummaryScope!
   hero: ProfileHeroSentence!
   totals: ProfileSummaryTotals!
@@ -8643,6 +8817,8 @@ A video and where it goes. Times are milliseconds on the clip's own clock. The
 part that is kept can be 60 seconds, measured generously as 61.
 """
 input PostClimbVideoInput {
+  "The author was told the published video is public even on a private account. Does not change the log."
+  confirmPublicBeta: Boolean
   "Made by the phone: a lower-case UUID. The same id with the same input is the same video."
   id: ID!
   boardName: String!
@@ -8988,10 +9164,11 @@ extend type Mutation {
   postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
   """
   The climber read the rules for videos and agrees. Once per version, and true
-  again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
-  counts now: ask climbVideoAccess again.
+  again after that. Send the version from climbVideoAccess and the version
+  of the displayed text bundled with this app. Missing or mismatched versions
+  fail with CLIMB_VIDEO_RULES.
   """
-  acceptClimbVideoRules(version: Int!): Boolean!
+  acceptClimbVideoRules(version: Int!, displayedVersion: Int): Boolean!
   "Delete your video for good. Also true when there is nothing to delete."
   deleteClimbVideo(id: ID!): Boolean!
   """
@@ -9026,8 +9203,8 @@ type LogExtras {
   """
   videoCount: Int!
   """
-  Who can read the log and watch its videos, with the climber's default when the log has
-  no audience of its own. Null for everybody but its own climber.
+  Who can read the log, with the climber's default when it has no audience of its own.
+  This does not restrict public beta. Null for everybody but its own climber.
   """
   audience: PrivacyAudience
   "The newest first, at most 10. Empty for whoever can't watch."
@@ -11962,9 +12139,9 @@ type Query {
   ticks(input: GetTicksInput!): [Tick!]!
 
   """
-  Get public ticks for any user by their ID.
+  Legacy chart read. Use profileSummary for charts or userTicksPage for history.
   """
-  userTicks(userId: ID!, boardType: String!): [Tick!]!
+  userTicks(userId: ID!, boardType: String!): [Tick!]! @deprecated(reason: "Use userTicksPage or profileSummary")
 
   """
   Per-board-type tick counts for a user, as a single grouped aggregate.
@@ -12228,9 +12405,9 @@ type Query {
   followingClimbAscents(input: FollowingClimbAscentsInput!): FollowingClimbAscentsResult!
 
   """
-  Everyone's logs on a specific climb, one page at a time. Public. Newest
-  first. A spray climb the caller cannot see answers like a climb nobody
-  logged.
+  Signed-in readers see relevant logs on a climb, newest first. Guests
+  get an empty page without a count. A private wall the caller cannot
+  access answers like a climb nobody logged.
   """
   climbLogs(input: ClimbLogsInput!): ClimbLogsResult!
 

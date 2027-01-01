@@ -1,26 +1,38 @@
-# Everyone's logs on a climb
+# Climbers on a climb
 
-How `climbLogs` answers "who has logged this climb, what did they say, and who
-climbs like me". Code: `packages/backend/src/graphql/resolvers/social/climb-logs.ts`,
-`climb-log-query.ts`, `climb-log-social.ts` and `shared-sends.ts`.
+The player's Climbers card and list use `climbLogs` in
+`packages/backend/src/graphql/resolvers/social/climb-logs.ts`.
+Guests see a sign-in prompt. An older app asking while signed out gets an
+empty page with no count.
 
 ## The rule
 
-The list starts with everybody. Followed climbers, notes and climbers like you are
-marks and sections on that list, never a filter that is on when it opens. 84% of
-climbers active in 30 days follow nobody (replica, 2026-12-24), so a list that opens
-on followed climbers opens empty.
+The reader must be able to see both the profile activity and the log under
+the [privacy rules](privacy.md).
+Another climber's log qualifies when at least one of these applies.
+
+- The reader follows the climber.
+- The log has a note from the climber. Blank text and replies do not count.
+- The log has a published beta video the reader and the public can watch.
+- The two climbers have [50 or more shared sends](#shared-sends).
+- This log is from a gym or physical board where the reader has logged on
+  three distinct days. The server checks the actual placement of both the log
+  and the visits. Guessed boards, imports and hidden places do not count.
+
+The list and count apply these rules before picking the newest log per
+climber, sorting or paging. This keeps a qualifying note visible when the
+same climber later logs the climb without a note.
 
 ## Reads
 
 - **A page of logs.** Newest first, keyset cursor. `latestPerClimber` gives one row
-  per climber: their newest log that passes the filters. A note can sit on an older
+  per other climber, with their newest qualifying log. A note can sit on an older
   log, so notes are read with `withNotes`, not by picking them out of the plain list.
-- **`climberCount`.** Climbers, not logs, with the same privacy rules and filters as
+- **`climberCount`.** Counts distinct climbers using the same privacy rules and filters as
   the page. First page only. It has a 2 s limit, and is null when it fails.
 - **`likeMe`.** Climbers on this climb who share sends with the caller, most first, at
   most 50, no cursor. `sharedSends` is set on this read only. A client that wants
-  "14 shared sends" on another row looks the climber up in this answer.
+  "54 shared sends" on another row looks the climber up in this answer.
 
 `climberCount` and the social fields each cost a statement, and only when the client
 selects them. Apps from before these fields pay nothing.
@@ -34,7 +46,7 @@ row. Replies have an audience of their own, so `commentCount` counts the ones th
 caller may read, which is also what the thread shows.
 
 A log and the climb videos on it have one conversation: `upvotes`, `userVote`, `commentCount` and the answer of `comments`
-have the likes and comments on both in them, for whoever can watch the videos. What that means for a like, a
+include likes and comments from both when the reader can see both and the link between them. What that means for a like, a
 reply and a deleted video is in
 [video-comments.md](video-comments.md#one-conversation-with-the-log).
 
@@ -43,8 +55,7 @@ comment on the log. They are different rows and never merged.
 
 ## Videos on a log
 
-A video is on one log of its climber, and both have one audience. How a video gets its log, and how it moves to
-another, is in [hosted-beta.md](../operations/hosted-beta.md#posting-a-video-from-a-climb).
+A published video can be public while its log is restricted. See the publication and linking rules in [hosted-beta.md](../operations/hosted-beta.md#posting-a-video-from-a-climb).
 
 Deleting a log with videos asks first, and the question says how many go with it. The phone sends
 `deleteTick(withVideos: true)` only for a log that the question counted videos on. When the phone couldn't count them,
@@ -52,47 +63,23 @@ the question doesn't mention videos and they stay with the audience they had, on
 
 ## Shared sends
 
-Two climbers share a send when both logged a flash or send on the same climb of the
-same board, at any angle.
+A send or flash by both climbers on the same board type and climb counts
+once, across angles and merged climb IDs. The climb must still be published,
+listed and visible in the catalogue. Attempts, spray walls, duplicate Aurora
+rows and the other climber's restricted ticks do not count. The other climber
+must allow the reader to see their activity.
 
-The ranking is counted per climber and board, kept in Redis for 12 hours, and holds
-500 climbers. Each climb page is matched against that list. Ranking everybody on one
-popular climb per page read 127,000 buffers for a climber with 656 sends.
+The server compares against the people who logged this climb using the
+primary database. Simultaneous requests for the same reader and climb share
+work only until it finishes. It checks the full overlap on the next request,
+so a change of audience can remove a match immediately.
 
-| Climber's sends on Kilter | Buffers | Time in memory |
-| --- | --- | --- |
-| 15 (median) | 3,900 | 25 ms |
-| 165 (9 in 10 have fewer) | 79,400 | 283 ms |
-| 1,000 (99 in 100 have fewer) | 32,500 | 840 ms |
-| 2,300+ (newest 1,000 compared) | 33,800 | 381 ms |
-
-Measured on the homelab replica on 2026-12-24, one climber each. Cold times are not
-measured; a cold page has cost 30 ms and more ([query costs](../operations/postgres-query-costs.md)).
-So the read has a 5 s limit, then compares the newest 100 sends instead. A list cut
-short like that is kept for ten minutes, not 12 hours. At most two lists are built at
-once per process, and a third climber waits up to 2 s.
-
-Whatever fails here, in `climberCount` or in the likes and replies, the logs still
-load: an empty section, no count, or zero likes.
-
-A climb is matched on the uuid the log carries. Two of 660,000 sends sat under a uuid
-merged into another climb (replica, 2026-12-24), and those are not matched.
-
-Privacy:
-
-- A log its author keeps to followers or to themselves is not counted. A count made
-  before they hid it can stand for up to 12 hours. It is a number, and the hidden log
-  itself disappears at once.
-- A private climber is listed only for people they let follow them. This is checked
-  again on every read, so going private or removing a follower takes effect at once.
-- Somebody else's draft is never compared, so a log on it cannot show who sent it.
-- A row still needs a log on this climb that the caller may read.
-- Spray walls have no shared sends. All walls are one board type, so a count would
-  add up sends from walls where that climber asked not to be named.
+Two comparisons run at once per process. If the read times out, the other
+reasons for showing a log still apply and the ranking is empty.
 
 ## In the app
 
-The player's Climbers card and its Everyone list are the readers. What each shows is in
+The Climbers card and list are described in
 [the logbook screen doc](../mobile/screens/19-logbook.md#the-players-climbers-card).
 
 - **An app talking to an older server.** GraphQL refuses the whole document over one
@@ -110,15 +97,17 @@ The player's Climbers card and its Everyone list are the readers. What each show
   log is not touched, one that does stays as old as it was, and a page still loading gets
   the change when it lands (`patch-query-data.ts`). A like or a comment on a video of that log
   [goes the same way](video-comments.md#on-a-log), through `one-conversation.ts`.
-- **What asks for the logs again.** Saving, editing or deleting your own log, so your row
-  never shows an old note. Following, unfollowing or a follow request said yes to at once,
-  because a private climber's logs are there only for the people they let follow them.
+- **What asks for the logs again.** The app reuses results for the same viewer for
+  30 seconds, except spray wall logs which it checks immediately. The server
+  rechecks eligibility on each request.
+  Saving, editing or deleting a log and changes to who you follow can also change
+  which rows qualify.
 - **Videos on a log.** A log with a video shows
   [a small picture](../operations/hosted-beta.md#the-picture-on-a-log), taken from the
   climb's list of videos, so the logs themselves say nothing about them. The app draws it
   only next to a log by the climber of the video, and never on an anonymous row.
-- **Your own log.** It is never in the list and never in the count, on the app's side:
-  the server counts you, and the app takes one off when your row is on the first page.
+- **Your own log.** The server excludes your rows and your name from the count
+  when the app asks for one row per climber. Your Logbook sits above this card.
 - **Anonymous on a spray wall.** The author id is made up for each log and the name is
   missing. Such a row has no profile, no follow button, no heart and no thread. The
   shared comment tables know nothing of that anonymity: a reply from that climber would

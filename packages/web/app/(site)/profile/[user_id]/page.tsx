@@ -7,7 +7,6 @@ import ProfilePageContent from '@/app/profile/[user_id]/profile-page-content';
 import ProfileJsonLd from '@/app/profile/[user_id]/profile-json-ld';
 import { getProfileData } from '@/app/profile/[user_id]/server-profile-data';
 import { fetchProfileStatsData } from '@/app/profile/[user_id]/server-profile-stats';
-import { getUserBetaLinks } from '@/app/lib/server-user-beta-links';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { createNoIndexMetadata, createPageMetadata } from '@/app/lib/seo/metadata';
 import { getProfileOgSummary, type ProfileOgSummary } from '@/app/lib/seo/dynamic-og-data';
@@ -23,10 +22,7 @@ type PageProps = {
 
 type ProfileTranslate = Awaited<ReturnType<typeof getServerTranslation>>['t'];
 
-/**
- * What a chat app shows above the card: the hardest send, as the card's hero
- * does. Separate from the search title, which leads with what people type.
- */
+// Share the highest public grade without a separate individual history read.
 function buildProfileShareCopy(
   summary: ProfileOgSummary,
   displayName: string,
@@ -37,17 +33,9 @@ function buildProfileShareCopy(
     summary.sentBoardTypes.map(boardTypeLabel),
   );
   const count = summary.sentClimbCount;
-  const { hardestSend } = summary;
-
-  if (hardestSend?.grade) {
-    return {
-      ogTitle: t('metadata.profile.ogTitleSent', { name: displayName, grade: hardestSend.grade }),
-      ogDescription: t('metadata.profile.ogDescriptionHardest', { count, climb: hardestSend.climbName, boards }),
-    };
-  }
-  const ogTitle = t('metadata.profile.ogTitleNoSends', { name: displayName });
-  // Sends with none to name: every one can be on a community-hidden climb,
-  // which a card never features but the public stats still count.
+  const ogTitle = summary.highestGrade
+    ? t('metadata.profile.ogTitleSent', { name: displayName, grade: summary.highestGrade })
+    : t('metadata.profile.ogTitleNoSends', { name: displayName });
   if (count > 0) {
     return { ogTitle, ogDescription: t('metadata.profile.ogDescriptionCount', { count, boards }) };
   }
@@ -131,9 +119,8 @@ export default async function ProfilePage({ params }: PageProps) {
   }
 
   const canViewActivity = initialProfile.canViewActivity !== false;
-  const [statsData, initialUserBeta, locale] = await Promise.all([
+  const [statsData, locale] = await Promise.all([
     canViewActivity ? fetchProfileStatsData(user_id) : undefined,
-    canViewActivity ? getUserBetaLinks(user_id) : undefined,
     getLocale(),
   ]);
 
@@ -153,10 +140,7 @@ export default async function ProfilePage({ params }: PageProps) {
         initialProfile={initialProfile}
         initialProfileStats={statsData?.initialProfileStats}
         initialPercentile={statsData?.initialPercentile}
-        initialAllBoardsTicks={statsData?.initialAllBoardsTicks}
-        initialLogbook={statsData?.initialLogbook}
         initialIsOwnProfile={viewerUserId === user_id}
-        initialUserBeta={initialUserBeta}
       />
     </I18nProvider>
   );

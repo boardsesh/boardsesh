@@ -19,6 +19,7 @@ type SavedTarget = Pick<VideoPostTarget, 'climb' | 'layoutId' | 'isBenchmark' | 
 
 /** One of their own archive, as they approved it. All that posting it takes is in here or still on the phone. */
 export type SavedSend = {
+  confirmPublicBeta?: true;
   attempt: Omit<Attempt, 'libraryItem'>;
   waitForWifi: boolean;
   /** Tells the video in their photos from another one. */
@@ -33,6 +34,7 @@ export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'c
   version: 1;
   /** Why it is not in the queue, once that was tried. */
   problem: JobProblem | null;
+  needsConfirmation?: true;
   /** Null for a video that this app cannot resume, including a temporary file from the picker. */
   send: SavedSend | null;
 };
@@ -88,6 +90,7 @@ export function savedSend(
   const { climb, layoutId, isBenchmark, isHidden } = target;
   const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
   return {
+    confirmPublicBeta: true,
     attempt: savedAttempt(attempt),
     waitForWifi,
     ...(source && { source }),
@@ -146,6 +149,11 @@ function parseLog(stored: unknown): SavedSend['log'] | null {
 }
 
 function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
+  // An old pre-upload draft was approved before the public posting notice.
+  // Leave it on the device for its author to review instead of automatically sending it.
+  if (fields(stored)?.confirmPublicBeta !== true) {
+    return null;
+  }
   const { attempt, source, boardUuid, wallSizeId, log: savedLog } = fields(stored) ?? {};
   const { link, version, isKept, isCopyOld, checkFinishBeforePost, local, cloud } = fields(attempt) ?? {};
   const log = parseLog(savedLog);
@@ -155,6 +163,7 @@ function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
   }
   try {
     return {
+      confirmPublicBeta: true,
       waitForWifi,
       attempt: {
         ...readClip(attempt),
@@ -196,6 +205,9 @@ function parseMarker(stored: unknown): PostMarker | null {
   }
   const edit = parseVideoEdit(savedEdit, clipMs);
   const { words, canTryAgain } = fields(problem) ?? {};
+  const original = wifiSend === undefined ? send : wifiSend;
+  const draft = fields(original);
+  const needsConfirmation = fields(stored)?.needsConfirmation === true || (draft && draft.confirmPublicBeta !== true);
   return (
     edit && {
       version,
@@ -206,7 +218,8 @@ function parseMarker(stored: unknown): PostMarker | null {
       clipMs,
       bytes,
       problem: typeof words === 'string' ? { words, canTryAgain: canTryAgain === true } : null,
-      send: wifiSend === undefined ? parseSend(send, false) : parseSend(wifiSend, true),
+      ...(needsConfirmation && { needsConfirmation: true as const }),
+      send: needsConfirmation ? null : parseSend(original, wifiSend !== undefined),
     }
   );
 }

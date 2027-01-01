@@ -1,4 +1,5 @@
 {
+  "olderLogsSignIn": "Sign in to see older logs",
   "crewLoadMore": "See more activity",
   "activityFeed": {
     "signInPrompt": "Sign in to see a personalized feed from climbers you follow."
@@ -234,6 +235,7 @@
     "urlPlaceholder": "Instagram or TikTok URL",
     "urlLabel": "Beta video URL",
     "urlLabelForClimb": "Beta video URL for {{name}}",
+    "publicNotice": "I agree to share this link and my name with anyone who can open this climb, even if my account is private. My log settings still apply to my notes, tries and date.",
     "defaultHelper": "Paste a public Instagram reel/post or TikTok URL so others can see your beta.",
     "cancel": "Cancel",
     "copyAndOpenInstagram": "Copy & open Instagram",

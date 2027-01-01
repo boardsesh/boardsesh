@@ -85,6 +85,11 @@ describe('the stories of Post', () => {
     ['post-send--outside-trim', 'This post includes parts outside your saved trim.'],
     ['post-send--needs-trim', 'Drag to pick up to 60 s'],
     ['post-send--not-cropped', 'crop'],
+    [
+      'approved-sends--one',
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private.',
+    ],
+    ['approved-sends--mixed', 'Your video can show the board and gym names.'],
     ['approved-sends--no-board', 'Choose board'],
     ['approved-sends--board', 'Kilter Fullride · Blochaus'],
     ['approved-sends--hidden', 'Kilter Board'],
@@ -95,7 +100,7 @@ describe('the stories of Post', () => {
     ['approved-sends--twelve', '+9'],
     ['approved-sends--new-log', 'FlashSendAttempt'],
     ['approved-sends--new-log', 'Tries 3'],
-    ['approved-sends--mixed', 'Only your followers can watch'],
+    ['approved-sends--mixed', 'Only your followers see the log'],
     ['approved-sends--log-changed', 'Check this video again.'],
     ['approved-sends--waiting', 'Not posted yet'],
     ['approved-sends--board', 'Posts this trim. Edits in Photos won’t change it.'],
@@ -204,11 +209,11 @@ describe('the details before Post', () => {
     expect(screen.getByTestId<HTMLButtonElement>('details-post').disabled).toBe(false);
   });
 
-  it('names the climbs of each row when not everybody can watch the same', () => {
+  it('names the climbs of each row when the log audiences differ', () => {
     show('approved-sends--mixed');
     expect(screen.getAllByTestId('details-watchers').map((row) => row.getAttribute('aria-label'))).toEqual([
       'Climbers can watch, 2 sends: Left Hand First, Fender Bender',
-      'Only your followers can watch, 1 send: Everything Is Better On The Other Side',
+      'Only your followers see the log, 1 send: Everything Is Better On The Other Side',
     ]);
     expect(screen.getAllByTestId('details-board')).toHaveLength(1);
   });

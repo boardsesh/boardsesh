@@ -88,7 +88,10 @@ describe('profileBenchmarks on a private account', () => {
   ])('counts the period across every board from the sends %s may see', async (_label, viewer, firstSends) => {
     const result = await profileBenchmarksFor(owner, { month: '2026-01' }, viewer);
     expect(result.period?.firstSends).toBe(firstSends);
-    expect(result.period?.examples).toHaveLength(Math.min(firstSends, 3));
+    // The aggregates include explicitly published sends. The private
+    // climber's identity still needs a grant before highlighting examples.
+    const mayReadHistory = viewer === owner || viewer === approved;
+    expect(result.period?.examples).toHaveLength(mayReadHistory ? Math.min(firstSends, 3) : 0);
   });
 
   it('answers with no setup, not an error, when nothing is public', async () => {

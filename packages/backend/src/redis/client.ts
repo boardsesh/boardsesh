@@ -164,45 +164,14 @@ export class RedisClientManager {
       this.cancelPendingConnection = cancelConnection;
       logger.info('[Redis] Connecting to Redis...');
 
-      // Create publisher connection
-      this.publisher = new Redis(REDIS_URL!, {
-        maxRetriesPerRequest: 3,
-        retryStrategy: (times) => {
-          if (times > 10) {
-            logger.error('[Redis] Max reconnection attempts reached');
-            return null; // Stop retrying
-          }
-          const delay = Math.min(times * 1000, 5000);
-          logger.info(`[Redis] Reconnecting in ${delay}ms (attempt ${times})`);
-          return delay;
-        },
-        lazyConnect: false,
-      });
-
-      // Create subscriber connection (required by ioredis - subscriber enters special mode)
-      this.subscriber = new Redis(REDIS_URL!, {
-        maxRetriesPerRequest: 3,
-        retryStrategy: (times) => {
-          if (times > 10) {
-            return null;
-          }
-          return Math.min(times * 1000, 5000);
-        },
-        lazyConnect: false,
-      });
-
-      // Create dedicated stream consumer connection for blocking XREADGROUP operations.
-      // This prevents blocking reads from starving the shared publisher connection.
-      this.streamConsumer = new Redis(REDIS_URL!, {
-        maxRetriesPerRequest: null, // Blocking reads should not be limited by retries
-        retryStrategy: (times) => {
-          if (times > 10) {
-            return null;
-          }
-          return Math.min(times * 1000, 5000);
-        },
-        lazyConnect: false,
-      });
+      // Keep recovering after a long outage. Bound the interval and command
+      // retries separately so the app can fail closed without a redeploy.
+      const retryStrategy = (times: number) => Math.min(times * 1000, 5000);
+      const options = { maxRetriesPerRequest: 3, retryStrategy, lazyConnect: false };
+      this.publisher = new Redis(REDIS_URL!, options);
+      this.subscriber = new Redis(REDIS_URL!, options);
+      // Blocking XREADGROUP uses a dedicated connection and no command retry cap.
+      this.streamConsumer = new Redis(REDIS_URL!, { ...options, maxRetriesPerRequest: null });
 
       let publisherReady = false;
       let subscriberReady = false;

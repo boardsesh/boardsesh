@@ -50,9 +50,14 @@ describe('privacy policy, videos on climbs', () => {
   it('says who watches, how long things are kept and what is stored about the rules', async () => {
     render(await PrivacyPolicyPage());
     expect(screen.getByRole('heading', { name: 'Videos you post' })).toBeTruthy();
-    expect(screen.getByText(/everyone who can open the climb can watch yours, also without an account/)).toBeTruthy();
+    expect(screen.getByText(/Last updated: January 1, 2027/)).toBeTruthy();
+    expect(
+      screen.getByText(/anyone who can open the climb can watch it and see your name, even if your account is private/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Your log settings still apply to your notes, tries and date/)).toBeTruthy();
+    expect(screen.queryByText(/This includes earlier posts/)).toBeNull();
     expect(screen.getByText(/can keep playing for them for up to two hours/)).toBeTruthy();
-    expect(screen.getByText(/If its owner makes the wall public, everyone can watch yours/)).toBeTruthy();
+    expect(screen.getByText(/If its owner makes the wall public, everyone can watch\./)).toBeTruthy();
     expect(
       screen.getByText(/that we took down, or that the owner of a spray wall took off their wall, is deleted after 30/),
     ).toBeTruthy();

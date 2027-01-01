@@ -152,7 +152,9 @@ it('lists a refiled send once without its earlier board or audience', async () =
   expect(barTitle()).toBe('2 sends');
   expect(result()).toMatch(/^Mountain a Not posted yetMountain b Sent in 4/);
   // Only one of them has a place, so its row needs no name.
-  expect(lists()[1]).toBe('Everyone can watchKilter Fullride · Blochaus');
+  expect(lists()[1]).toBe(
+    'Everyone can watchKilter Fullride · BlochausYour video can show the board and gym names. You can change or hide them here.',
+  );
 });
 
 it('keeps an unsaved trim on screen when an earlier send needs review again', async () => {

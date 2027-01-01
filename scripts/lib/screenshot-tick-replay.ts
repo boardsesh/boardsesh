@@ -93,3 +93,43 @@ export function replayClimbListGrades(
   }
   return { response: { ...response, data: { ...response.data, [root]: { ...list, climbs } } } };
 }
+
+/** The signed-in owner recordings use whole groups and the original numeric offsets. */
+export function replayLogbookPage(
+  operation: 'GetUserAscentsFeed' | 'GetUserGroupedAscentsFeed',
+  requested: string,
+  replay: (legacy: string) => { response: unknown } | null,
+) {
+  const grouped = operation === 'GetUserGroupedAscentsFeed';
+  const root = grouped ? 'userGroupedAscentsFeed' : 'userAscentsFeed';
+  const end = ' totalCount hasMore requiresSignIn } }';
+  if (!requested.endsWith(end) || requested.split('requiresSignIn').length !== 2) {
+    return null;
+  }
+  let legacy = requested.replace(end, ' totalCount hasMore } }');
+  if (grouped) {
+    const start = 'userGroupedAscentsFeed(userId: $userId, input: $input) {';
+    const page = ' nextGroupPage { offset groupItemOffset }';
+    if (!legacy.includes(start + page + ' groups {') || legacy.split('nextGroupPage').length !== 2) {
+      return null;
+    }
+    legacy = legacy.replace(page, '');
+  }
+  const response = replay(legacy)?.response;
+  if (!isObjectRow(response) || !isObjectRow(response.data) || 'errors' in response) {
+    return null;
+  }
+  const feed = response.data[root];
+  if (
+    !isObjectRow(feed) ||
+    !Array.isArray(feed[grouped ? 'groups' : 'items']) ||
+    typeof feed.hasMore !== 'boolean' ||
+    typeof feed.totalCount !== 'number' ||
+    'requiresSignIn' in feed ||
+    'nextGroupPage' in feed
+  ) {
+    return null;
+  }
+  const page = { ...feed, requiresSignIn: false, ...(grouped ? { nextGroupPage: null } : {}) };
+  return { response: { ...response, data: { ...response.data, [root]: page } } };
+}

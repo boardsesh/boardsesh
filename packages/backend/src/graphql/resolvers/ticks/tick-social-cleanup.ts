@@ -76,7 +76,8 @@ export async function deleteTickSocialRows(
   // recent-beta cache after commit.
   const detachedBetaLinks = await tx
     .update(dbSchema.boardBetaLinks)
-    .set({ tickUuid: null })
+    // Both fields came from the log. Detaching it must not publish them.
+    .set({ tickUuid: null, boardId: null, angle: null })
     .where(inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids))
     .returning({
       link: dbSchema.boardBetaLinks.link,

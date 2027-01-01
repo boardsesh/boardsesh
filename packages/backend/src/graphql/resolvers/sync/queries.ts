@@ -2,7 +2,6 @@ import {
   climbOpinionReadsEnabled,
   climbDraftVisibilityCondition,
   hidesWithdrawnClimbsBoardCondition,
-  privateSafeFirstAscentName,
   withdrawnCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
@@ -23,7 +22,7 @@ import { requireAuthenticated } from '../shared/helpers';
 import { isSprayBoardType, sprayLayoutIsReadableWithCapability } from '../climbs/spray-read-access';
 import { namingDuplicatesOnly } from './favorite-documents';
 import { normalizeRow, toIso, type RawRow } from './row-normalize';
-import { syncClimbDocuments } from './saved-climb';
+import { syncClimbDocuments, syncFirstAscentColumns } from './saved-climb';
 import { enrichSprayWallDocument } from './spray-wall-document';
 import { syncTickMutationGroup } from './tick-mutation-group';
 import { syncClimbLaterColumns, syncFavoriteColumns } from '../climb-later/saved-climbs';
@@ -752,13 +751,14 @@ export const syncQueries = {
       return emptySyncPage(cursor);
     }
 
+    const firstAscent = syncFirstAscentColumns(ctx.userId);
     return runScopedBoardRefSyncPage({
       viewerUserId: ctx.userId,
       snapshotClimbWatermark: supplementalWatermark,
       table: sql`board_climb_stats`,
       climbUuidColumn: sql`board_climb_stats.climb_uuid`,
       selectList: sql`board_type, climb_uuid, angle, display_difficulty, benchmark_difficulty,
-        ascensionist_count, difficulty_average, quality_average, ${privateSafeFirstAscentName({ boardType: sql`board_climb_stats.board_type`, climbUuid: sql`board_climb_stats.climb_uuid`, angle: sql`board_climb_stats.angle`, username: sql`board_climb_stats.fa_username` }, ctx.userId)} AS fa_username, fa_at, updated_at, sync_seq`,
+        ascensionist_count, difficulty_average, quality_average, ${firstAscent.fa_username} AS fa_username, ${firstAscent.fa_at} AS fa_at, updated_at, sync_seq`,
       updatedAtColumn: sql`board_climb_stats.updated_at`,
       seqColumn: sql`board_climb_stats.sync_seq`,
       boardType: validBoardType,

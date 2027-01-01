@@ -805,13 +805,7 @@ describe('activityFeed hides fanned-out rows for hidden climbs', () => {
     return feed.items.map((item) => item.entityId);
   };
 
-  const countStoredFeedRows = async () => {
-    const storedRows = await db
-      .select()
-      .from(dbSchema.feedItems)
-      .where(eq(dbSchema.feedItems.recipientId, FEED_READER));
-    return storedRows.length;
-  };
+  const countStoredFeedRows = () => db.$count(dbSchema.feedItems, eq(dbSchema.feedItems.recipientId, FEED_READER));
 
   const setReportedClimbHidden = (hidden: boolean) =>
     db.update(dbSchema.boardClimbs).set({ isHidden: hidden }).where(eq(dbSchema.boardClimbs.uuid, CLIMB_UUID));
@@ -833,6 +827,7 @@ describe('activityFeed hides fanned-out rows for hidden climbs', () => {
       ].map((tick) => ({
         ...tick,
         userId: FEED_ACTOR,
+        comment: 'Got the last move',
         boardType: BOARD_TYPE,
         angle: ANGLE,
         status: 'send' as const,

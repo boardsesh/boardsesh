@@ -3,13 +3,15 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-// Who can watch, for several sends with a log each. The logs are on the server, which can be slow, refuse one of them,
+// Who can read the logs for several sends. The logs are on the server, which can be slow, refuse one of them,
 // or save one without this phone hearing what it is now.
 
 type Save = { entityId: string; audience: string };
-const { server } = vi.hoisted(() => ({
+const { server, confirm } = vi.hoisted(() => ({
+  confirm: vi.fn(async () => true),
   server: {
     refuses: '',
+    newPrivateLogs: false,
     /** Saves, and the answer that the screen reads stays the old one. */
     isStale: false,
     saved: [] as string[],
@@ -20,6 +22,7 @@ const { server } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
@@ -29,7 +32,7 @@ vi.mock('@shopify/flash-list', async () => ({
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({ useConnectivity: () => ({ effectiveOffline: false }) }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
-  usePrivacySettings: () => ({ data: { enabled: true, isPrivate: false, privacyRevision: 3 } }),
+  usePrivacySettings: () => ({ data: { enabled: true, isPrivate: server.newPrivateLogs, privacyRevision: 3 } }),
   useSetContentAudience: () => ({
     mutateAsync: async ({ entityId: name, audience }: Save) => {
       if (server.isHeld) {
@@ -46,12 +49,19 @@ vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
   }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
-type PickerProps = { audience: string; disabled: boolean; onChange: (next: string) => void };
+type PickerProps = {
+  confirmPublic: boolean;
+  reconfirmPublic: boolean;
+  audience: string;
+  disabled: boolean;
+  onChange: (next: string) => void;
+};
 vi.mock('../../privacy/AudiencePicker', () => ({
   SOCIAL_AUDIENCES: [],
-  AudiencePicker: ({ audience, disabled, onChange }: PickerProps) => (
+  AudiencePicker: ({ audience, disabled, onChange, confirmPublic, reconfirmPublic }: PickerProps) => (
     <>
       <p>{`now ${audience}`}</p>
+      {confirmPublic && reconfirmPublic ? <p>Confirm before making logs public</p> : null}
       {['public', 'only_me'].map((next) => (
         <button key={next} disabled={disabled} onClick={() => onChange(next)}>
           {next}
@@ -99,7 +109,16 @@ function Page({ first }: { first: Record<string, string> }) {
         place: {
           log: { on: { kind: 'unseen' }, audience },
           watchers: audience,
-          picker: { kind: 'log', uuid: name },
+          picker: server.newPrivateLogs
+            ? {
+                kind: 'new',
+                privacy: {
+                  isPrivate: true,
+                  revisionChanged: false,
+                  chooseAudience: (next: string) => server.cache?.(name, next),
+                },
+              }
+            : { kind: 'log', uuid: name },
           newLog: null,
           problem: null,
           isReady: true,
@@ -140,8 +159,61 @@ const answerOne = async () => {
   await settled();
 };
 const isLocked = (role: string, name: string) => screen.getByRole<HTMLButtonElement>(role, { name }).disabled;
-beforeEach(() => void Object.assign(server, { refuses: '', isStale: false, isHeld: false, saved: [], held: [] }));
+beforeEach(
+  () =>
+    void Object.assign(server, {
+      refuses: '',
+      newPrivateLogs: false,
+      isStale: false,
+      isHeld: false,
+      saved: [],
+      held: [],
+    }),
+);
 afterEach(cleanup);
+
+it('requires confirmation even when a saved log belongs to a public profile', async () => {
+  await open({ A: 'only_me', B: 'only_me' });
+  await openRow(0);
+  expect(screen.getByText('Confirm before making logs public')).toBeTruthy();
+});
+
+it('keeps a newly private log private when undoing the change is declined', async () => {
+  await open({ A: 'public', B: 'public' });
+  await openRow(0);
+  await tap('button', 'only_me');
+  confirm.mockResolvedValueOnce(false);
+  await tap('togglebutton', 'B');
+  expect(server.saved).toEqual(['A only_me', 'B only_me']);
+  expect(screen.getByRole('togglebutton', { name: 'B' }).getAttribute('aria-checked')).toBe('true');
+});
+
+it('does not make an excluded log public on reselect without confirmation', async () => {
+  await open({ A: 'only_me', B: 'only_me' });
+  await openRow(0);
+  await tap('togglebutton', 'B');
+  await tap('button', 'public');
+  confirm.mockResolvedValueOnce(false);
+  await tap('togglebutton', 'B');
+  expect(server.saved).toEqual(['A public']);
+  await tap('togglebutton', 'B');
+  expect(server.saved).toEqual(['A public', 'B public']);
+});
+
+it('keeps an excluded new log on a private account restricted when confirmation is declined', async () => {
+  server.newPrivateLogs = true;
+  await open({ A: 'followers', B: 'followers' });
+  await openRow(0);
+  await tap('togglebutton', 'B');
+  await tap('button', 'public');
+  confirm.mockResolvedValueOnce(false);
+  await tap('togglebutton', 'B');
+  expect(screen.getByRole('togglebutton', { name: 'B' }).getAttribute('aria-checked')).toBe('false');
+  expect(screen.getAllByTestId('details-watchers').map((row) => row.getAttribute('aria-label'))).toEqual([
+    'public, 1 send: A',
+    'followers, 1 send: B',
+  ]);
+});
 
 it('saves one answer on both logs, and gives one back what it had', async () => {
   await open({ A: 'public', B: 'public' });

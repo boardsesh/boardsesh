@@ -5,6 +5,7 @@
  * user-blocks-conversations.test.ts, sessions in user-blocks-places.test.ts.
  */
 import { randomUUID } from 'node:crypto';
+import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
@@ -138,6 +139,14 @@ beforeAll(async () => {
       reason: 'Harder than it looks',
     });
   }
+  // Profile summaries and the shared-sends ranking both use this benchmark.
+  await insertBenchmarkClimb('blocks-benchmark', { 40: 18 }, { setterUsername: 'somebody-else' });
+  for (const userId of [ANNA, BEN]) {
+    await insertBenchmarkTick(`${userId}-benchmark-tick`, userId, 'blocks-benchmark');
+    await db
+      .insert(schema.userClimbPercentiles)
+      .values({ userId, totalDistinctClimbs: 2, percentile: 50, totalActiveUsers: 3 });
+  }
   // What the fan-out wrote for each follower before anybody blocked anybody.
   await db.insert(schema.feedItems).values(
     [ANNA, BEN, CARA].flatMap((recipientId) =>
@@ -160,23 +169,15 @@ afterAll(() => vi.unstubAllEnvs());
 describe('the logbook', () => {
   it('of a blocked person opens to nobody across the block', async () => {
     await expectHiddenBetween((viewerId, userId) =>
-      ask('userTicks', viewerId, { args: `userId: "${userId}", boardType: "kilter"` }),
+      ask('userTicks', viewerId, {
+        omit: ['createdAt', 'updatedAt'],
+        args: `userId: "${userId}", boardType: "kilter"`,
+      }),
     );
     for (const field of ['userAscentsFeed', 'userGroupedAscentsFeed']) {
       await expectHiddenBetween((viewerId, userId) =>
         ask(field, viewerId, { args: `userId: "${userId}", input: { limit: 10 }` }),
       );
-    }
-  });
-
-  // Every one of these is quietly empty for a climb nobody set and nobody benchmarked.
-  beforeAll(async () => {
-    await insertBenchmarkClimb('blocks-benchmark', { 40: 18 }, { setterUsername: 'somebody-else' });
-    for (const userId of [ANNA, BEN]) {
-      await insertBenchmarkTick(`${userId}-benchmark-tick`, userId, 'blocks-benchmark');
-      await db
-        .insert(schema.userClimbPercentiles)
-        .values({ userId, totalDistinctClimbs: 2, percentile: 50, totalActiveUsers: 3 });
     }
   });
 
@@ -197,7 +198,13 @@ describe('the logbook', () => {
     expect(await read(BEN, ANNA)).toEqual(empty);
     expect(await read(ANNA, BEN)).toEqual(empty);
     expect(await read(CARA, ANNA)).toEqual(open);
-    expect(await read(null, ANNA)).toEqual(open);
+    const guest = await read(null, ANNA);
+    if (field === 'profileSummary') {
+      const summary = open as { recap: Record<string, unknown> | null };
+      expect(guest).toEqual({ ...summary, recap: summary.recap ? { ...summary.recap, sessions: [] } : null });
+    } else {
+      expect(guest).toEqual(open);
+    }
   });
 
   it('answers the percentile as it does for a private account', async () => {
@@ -216,8 +223,9 @@ describe('the logbook', () => {
 
 describe('the page of a climb both logged', () => {
   it('leaves each out of the other’s logs', async () => {
-    await expectHiddenBetween((viewerId) =>
-      ask('climbLogs', viewerId, { args: `input: { boardType: "kilter", climbUuid: "${CLIMB}" }` }),
+    await expectHiddenBetween(
+      (viewerId) => ask('climbLogs', viewerId, { args: `input: { boardType: "kilter", climbUuid: "${CLIMB}" }` }),
+      { signedOut: false },
     );
     await expectHiddenBetween(
       (viewerId) =>
@@ -229,11 +237,32 @@ describe('the page of a climb both logged', () => {
   it('ranks neither among climbers like the other', async () => {
     const likeMe = (viewerId: string) =>
       ask('climbLogs', viewerId, { args: `input: { boardType: "kilter", climbUuid: "${CLIMB}", likeMe: true }` });
-    expect(await likeMe(ANNA)).toMatchObject({ items: [{ userId: BEN, sharedSends: 2 }] });
-    expect(await likeMe(BEN)).toMatchObject({ items: [{ userId: ANNA, sharedSends: 2 }] });
-    await block();
-    expect(await likeMe(ANNA)).toMatchObject({ items: [] });
-    expect(await likeMe(BEN)).toMatchObject({ items: [] });
+    const extra = Array.from({ length: 48 }, () => randomUUID());
+    const rows = [ANNA, BEN].flatMap((userId) =>
+      extra.map((climbUuid) => ({
+        uuid: randomUUID(),
+        userId,
+        boardType: 'kilter',
+        climbUuid,
+        angle: 40,
+        status: 'send' as const,
+        climbedAt: yesterday.toISOString(),
+      })),
+    );
+    await db
+      .insert(schema.boardClimbs)
+      .values(extra.map((uuid) => ({ uuid, boardType: 'kilter', layoutId: LAYOUT_ID, name: uuid, isListed: true })));
+    try {
+      await db.insert(schema.boardseshTicks).values(rows);
+      expect(await likeMe(ANNA)).toMatchObject({ items: [{ userId: BEN, sharedSends: 50 }] });
+      expect(await likeMe(BEN)).toMatchObject({ items: [{ userId: ANNA, sharedSends: 50 }] });
+      await block();
+      expect(await likeMe(ANNA)).toMatchObject({ items: [] });
+      expect(await likeMe(BEN)).toMatchObject({ items: [] });
+    } finally {
+      await db.delete(schema.boardseshTicks).where(inArray(schema.boardseshTicks.climbUuid, extra));
+      await db.delete(schema.boardClimbs).where(inArray(schema.boardClimbs.uuid, extra));
+    }
   });
 
   it('leaves each out of the other’s beta', async () => {

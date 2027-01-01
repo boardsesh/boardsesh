@@ -8,7 +8,7 @@ vi.mock('@/app/components/swipeable-drawer/swipeable-drawer', () => ({
   default: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
 }));
 
-function renderDrawer() {
+function renderDrawer(allowCustomDates = true) {
   const onFromDateChange = vi.fn();
   const onToDateChange = vi.fn();
   const result = render(
@@ -17,6 +17,7 @@ function renderDrawer() {
       onClose={vi.fn()}
       selectedBoard="all"
       onBoardChange={vi.fn()}
+      allowCustomDates={allowCustomDates}
       timeframe="custom"
       onTimeframeChange={vi.fn()}
       fromDate="2026-07-16"
@@ -29,6 +30,13 @@ function renderDrawer() {
 }
 
 describe('StatsFilterDrawer date controls', () => {
+  it('keeps the preset options and hides single day controls for guests', () => {
+    const { container } = renderDrawer(false);
+    expect(screen.queryByText('Custom')).toBeNull();
+    expect(screen.getAllByRole('button').length).toBeGreaterThan(1);
+    expect(container.querySelectorAll('input')).toHaveLength(0);
+  });
+
   it('renders custom dates with its own adapter outside the root theme provider', () => {
     const { container } = renderDrawer();
     const dates = Array.from(container.querySelectorAll('input')).map((input) => input.value);

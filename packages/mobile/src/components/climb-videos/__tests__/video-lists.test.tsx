@@ -39,6 +39,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos, linkId, linkVideoId } from '../../../lib/climb-videos/gone-videos';
+import { userVideosKey } from '../../../lib/climb-videos/video-lists';
 import { useBetaVideos } from '../use-beta-videos';
 import { useUserVideos } from '../use-user-videos';
 
@@ -221,6 +222,46 @@ describe('the videos of a climber', () => {
   const of = (userId: string) => renderHook(() => useUserVideos(userId, 2), { wrapper }).result;
   beforeEach(() => {
     phone.links.data = [linkOf('aaa')];
+  });
+
+  it.each([20, 30])(
+    'reauthorizes a restricted shelf or grid with page size %i before showing any rows',
+    async (limit) => {
+      phone.links.data = [];
+      const key = userVideosKey(1, 'kim', limit);
+      for (const cachedKey of [key, [...key, 'restricted']]) {
+        client.setQueryData(cachedKey, { pages: [[row({ id: 'old' })]], pageParams: [0] });
+      }
+      server.userVideos.mockResolvedValue([row({ id: 'public' })]);
+      const { result } = renderHook(() => useUserVideos('kim', limit, true), { wrapper });
+      expect(keys(result.current.items)).toEqual([]);
+      await settled();
+      expect(server.userVideos).toHaveBeenCalledWith('kim', limit, 0);
+      expect(keys(result.current.items)).toEqual(['public']);
+    },
+  );
+
+  it('hides cached restricted rows if the viewer cannot be reauthorized', async () => {
+    phone.links.data = [];
+    client.setQueryData([...userVideosKey(1, 'kim', 20), 'restricted'], {
+      pages: [[row({ id: 'old' })]],
+      pageParams: [0],
+    });
+    server.userVideos.mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(() => useUserVideos('kim', undefined, true), { wrapper });
+    await settled();
+    expect(result.current.hasError).toBe(true);
+    expect(result.current.items).toEqual([]);
+  });
+
+  it('does not reuse a follower request already running for this profile', async () => {
+    phone.links.data = [];
+    server.userVideos.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce([row({ id: 'public' })]);
+    const follower = renderHook(() => useUserVideos('kim'), { wrapper });
+    const restricted = renderHook(() => useUserVideos('kim', undefined, true), { wrapper });
+    expect(server.userVideos).toHaveBeenCalledTimes(2);
+    follower.unmount();
+    await waitFor(() => expect(keys(restricted.result.current.items)).toEqual(['public']));
   });
 
   it('come page by page, and the links after the last one', async () => {

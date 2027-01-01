@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vite-plus/test';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
 
@@ -20,8 +20,9 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({
   useWsAuthToken: () => ({ token: 'test-token' }),
 }));
 
+const request = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/client', () => ({
-  createGraphQLHttpClient: () => ({ request: vi.fn() }),
+  createGraphQLHttpClient: () => ({ request }),
 }));
 
 vi.mock('@boardsesh/graphql/operations', () => ({
@@ -53,6 +54,14 @@ function renderForm(props: Partial<React.ComponentProps<typeof AttachBetaLinkFor
 }
 
 describe('AttachBetaLinkForm — showStepsGuide', () => {
+  it.each([true, false])(
+    'shows the public link notice before submitting with the guide set to %s',
+    (showStepsGuide) => {
+      renderForm({ showStepsGuide });
+      expect(screen.getByText(/betaVideos.publicNotice/)).toBeTruthy();
+    },
+  );
+
   it('renders the three numbered step titles when showStepsGuide is true', () => {
     renderForm({ showStepsGuide: true });
 
@@ -104,5 +113,39 @@ describe('AttachBetaLinkForm — showStepsGuide', () => {
     expect(screen.getByText('1.')).toBeTruthy();
     expect(screen.getByText('2.')).toBeTruthy();
     expect(screen.getByText('3.')).toBeTruthy();
+  });
+});
+
+describe('public beta link confirmation', () => {
+  it.each([true, false])('requires confirmation for the link being shared, steps guide %s', async (showStepsGuide) => {
+    request.mockReset().mockResolvedValue({});
+    renderForm({ showStepsGuide });
+    const input = screen.getByRole('textbox');
+    const checkbox = screen.getByRole('checkbox', { name: 'betaVideos.publicNotice' });
+    const submit = screen.getByRole('button', { name: 'betaVideos.shareBeta' }) as HTMLButtonElement;
+
+    fireEvent.change(input, { target: { value: 'invalid URL' } });
+    expect(screen.getByText('Needs to be an Instagram or TikTok URL').textContent).toBe(
+      'Needs to be an Instagram or TikTok URL',
+    );
+    expect((checkbox as HTMLInputElement).disabled).toBe(true);
+
+    fireEvent.change(input, { target: { value: 'https://www.instagram.com/p/first/' } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(checkbox);
+    expect(submit.disabled).toBe(false);
+
+    const link = 'https://www.instagram.com/reel/second/';
+    fireEvent.change(input, { target: { value: link } });
+    expect(submit.disabled).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(checkbox);
+    fireEvent.click(submit);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledWith('ATTACH_BETA_LINK', {
+      input: expect.objectContaining({ link, climbUuid: 'climb-1', confirmPublicBeta: true }),
+    });
+    await waitFor(() => expect((checkbox as HTMLInputElement).checked).toBe(false));
   });
 });

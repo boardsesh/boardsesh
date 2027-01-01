@@ -1,6 +1,6 @@
 # Postgres query costs under the 4 GB cap
 
-This is the reference for what our Postgres queries cost and which changes cut that cost. Production Postgres runs under a 4 GB memory cap with 1,024 MiB of shared_buffers ([how the cap was set](railway-cost-reduction.md#pg18-primary-4-gb-cap-september-26)). Every number here comes from the September 2026 query-cost audit. Before you add a query, index or job that touches a large table, read the section for that area.
+This is the reference for what our Postgres queries cost and which changes cut that cost. Production Postgres runs under a 4 GB memory cap with 1,024 MiB of shared_buffers ([how the cap was set](railway-cost-reduction.md#pg18-primary-4-gb-cap-september-26)). Unless dated separately, numbers come from the September 2026 query-cost audit. Before you add a query, index or job that touches a large table, read the section for that area.
 
 Each number carries a tag that says where it came from. The tags are explained in [How this was measured](#how-this-was-measured).
 
@@ -17,6 +17,29 @@ Each number carries a tag that says where it came from. The tags are explained i
   - Added: at most about 100 MB (E).
   - Net projected change: about −0.77 GB on disk (E).
 - **Offline-only:** moving reads onto the device helps only three families much: stats history, recommendation counts and followed-setter counts. See [Offline-only candidates](#offline-only-candidates).
+
+## Profile and Home reads, 1 January 2027
+
+The following statement timings (R) come from the homelab standby with
+`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`, JIT off and no parallel workers.
+They are single samples on a changing cache, excluding network, rendering
+and card enrichment. Use production telemetry to establish percentiles.
+
+| Query | Earlier implementation | Revised implementation |
+| --- | ---: | ---: |
+| Shared sends, 657 distinct sends against a Kilter climb with 1,678 climbers | 4,306 ms, 1,071,147 buffer hits | 603 ms, 250,073 hits |
+| Home session ids and totals, guest, first 20 plus one | Stopped at 12 seconds | 32 ms, 28,571 hits |
+| Home session ids and totals, signed in, first 20 plus one | — | 35 ms, 31,221 hits |
+| Same queries at offset 1,000, guest and signed in | — | 562 and 576 ms |
+
+The overlap check counts distinct climbs. It only needs a preferred Aurora
+twin lookup for people who have a restricted tick on that board type.
+The two versions produced the same 229 matches and counts. Home walks the
+time index for each session’s latest eligible tick, then aggregates all
+eligible ticks for just those sessions. Both pages matched a full aggregation
+with the same cheap candidate filter, for guests and the signed-in reader.
+The comparisons used `EXCEPT ALL` in both directions within one read-only
+snapshot per sample. Only aggregate measurements were retained.
 
 ## Known recurring jobs that rewrote data
 

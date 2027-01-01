@@ -62,11 +62,23 @@ const statsColumns = {
   ascensionist_count: sql<string | null>`${boardClimbStats.ascensionistCount}::text`,
   difficulty_average: boardClimbStats.difficultyAverage,
   quality_average: boardClimbStats.qualityAverage,
-  fa_username: boardClimbStats.faUsername,
-  fa_at: boardClimbStats.faAt,
   updated_at: sql<string>`${boardClimbStats.updatedAt}::text`,
   sync_seq: sql<string>`${boardClimbStats.syncSeq}::text`,
 };
+
+// Ordinary pulls, snapshot supplements and the saved-climb mirror must
+// send the name and date of the same eligible send.
+export function syncFirstAscentColumns(viewerId: ConnectionContext['userId']) {
+  const stats = {
+    boardType: boardClimbStats.boardType,
+    climbUuid: boardClimbStats.climbUuid,
+    angle: boardClimbStats.angle,
+  };
+  return {
+    fa_username: privateSafeFirstAscentName({ ...stats, username: boardClimbStats.faUsername }, viewerId),
+    fa_at: privateSafeFirstAscentAt({ ...stats, at: boardClimbStats.faAt }, viewerId),
+  };
+}
 
 type SavedClimbScope = {
   boardType: string;
@@ -112,27 +124,7 @@ export async function syncClimbDocuments(
         return null;
       }
       const stats = await transaction
-        .select({
-          ...statsColumns,
-          fa_username: privateSafeFirstAscentName(
-            {
-              boardType: boardClimbStats.boardType,
-              climbUuid: boardClimbStats.climbUuid,
-              angle: boardClimbStats.angle,
-              username: boardClimbStats.faUsername,
-            },
-            ctx.userId,
-          ),
-          fa_at: privateSafeFirstAscentAt(
-            {
-              boardType: boardClimbStats.boardType,
-              climbUuid: boardClimbStats.climbUuid,
-              angle: boardClimbStats.angle,
-              at: boardClimbStats.faAt,
-            },
-            ctx.userId,
-          ),
-        })
+        .select({ ...statsColumns, ...syncFirstAscentColumns(ctx.userId) })
         .from(boardClimbStats)
         .where(and(eq(boardClimbStats.boardType, validBoardType), eq(boardClimbStats.climbUuid, validClimbUuid)));
       return { viewerId: ctx.userId!, climb: normalizeRow(climb), stats: stats.map(normalizeRow) };

@@ -18,13 +18,15 @@ export type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'] & {
 };
 
 const PAGE_SIZE = 20;
+// The card and full list share the same viewer-scoped results during a short visit.
+const VISIT_MS = 30_000;
 /** The most the server ranks for `likeMe`. It hands them back in one answer, with no cursor. */
 const LIKE_ME_LIMIT = 50;
 const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
 const UNSUPPORTED_PAGE: ClimbLogsPage = { ...EMPTY_PAGE, unsupported: true };
 
 /**
- * One page of everyone's logs.
+ * One page of relevant logs.
  *
  * An older server gets the document it knows: the logs come back without likes,
  * replies, shared sends or a climber count, and the caller shows none of those.
@@ -66,26 +68,23 @@ type ClimbLogsArgs = {
   angle?: number;
   withNotes: boolean;
   sendsOnly: boolean;
-  /** Signed out, the logs are readable and nothing in them is the viewer's. */
   isAuthenticated: boolean;
   enabled: boolean;
 };
 
 /**
  * Whose answer this is. Signed in, a read waits for the account id: it scopes
- * the cache key, so one account's likes never answer for another. Signed out
- * there is no id to wait for.
+ * the cache key, so one account's rows never answer for another.
  */
 function useLogsViewer(isAuthenticated: boolean): { viewerId: string | undefined; ready: boolean } {
   const { userId } = useStoredUserId(isAuthenticated);
   const viewerId = isAuthenticated ? userId : undefined;
-  return { viewerId, ready: !isAuthenticated || !!viewerId };
+  return { viewerId, ready: !!viewerId };
 }
 
 /**
- * Everyone's logs on one climb, one row per climber, newest first, a page of 20
- * per end-reach. Always everybody: the viewer's own log and the people they
- * follow are in it, and the caller decides what to do with them.
+ * Relevant logs, one row per other climber, newest first, a page of 20
+ * per end-reach. The server includes followed climbers.
  *
  * Network only, for the same reason as `useFollowingClimbLogs`: other climbers'
  * logs are never synced to the phone, and whether the viewer may see a spray
@@ -122,7 +121,7 @@ export function useClimbLogs({
       }),
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.cursor ?? undefined) : undefined),
     enabled: enabled && ready && !!climbUuid,
-    staleTime: 60_000,
+    staleTime: boardName === 'spray' ? 0 : VISIT_MS,
   });
 }
 
@@ -158,9 +157,7 @@ export function useLikeMeClimbLogs({
         limit: LIKE_ME_LIMIT,
       }),
     enabled: enabled && isAuthenticated && !!viewerId && !!climbUuid && boardName !== 'spray',
-    // The ranking is computed on the server per climber and board, and moves
-    // slowly. Likes and replies on these rows are patched in place.
-    staleTime: 5 * 60_000,
+    staleTime: VISIT_MS,
   });
 }
 

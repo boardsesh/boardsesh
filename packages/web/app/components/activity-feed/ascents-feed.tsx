@@ -2,6 +2,9 @@
 
 import React, { useMemo } from 'react';
 import { useLogbookDeleteMessage } from '@/app/hooks/use-logbook-delete-message';
+import MuiButton from '@mui/material/Button';
+import { useSessionUserId, useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import LocaleLink from '@/app/components/i18n/locale-link';
 import { useTranslation } from 'react-i18next';
 import MuiCard from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -17,9 +20,13 @@ import ElectricBoltOutlined from '@mui/icons-material/ElectricBoltOutlined';
 import { PersonFallingIcon } from '@/app/components/icons/person-falling-icon';
 import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { localeHref } from '@/app/lib/i18n/locale-href';
+import { useDocumentLocale } from '@/app/lib/i18n/document-locale-context';
 import type { TFunction } from 'i18next';
 import { formatTickRelativeTime, tickTimeMs } from '@/app/lib/format-tick-time';
+import { hasGraphqlErrorCode } from '@boardsesh/graphql/errors';
+import { shouldRetryQuery } from '@/app/lib/auth/session-guard';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import {
   GET_USER_GROUPED_ASCENTS_FEED,
@@ -275,42 +282,99 @@ const GroupedFeedItem: React.FC<{
   );
 };
 
+function isLegacyFeedError(error: unknown) {
+  return error instanceof Error && /Cannot query field "(?:nextGroupPage|requiresSignIn)"/.test(error.message);
+}
+
 export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10, isOwnProfile = false }) => {
   const { t } = useTranslation('feed');
   const deleteTick = useDeleteTick();
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } = useInfiniteQuery({
-    queryKey: ['ascentsFeed', userId, pageSize],
+  const viewerId = useSessionUserId();
+  const { token, isLoading: authLoading } = useWsAuthToken();
+  const queryClient = useQueryClient();
+  const locale = useDocumentLocale();
+  const missingToken = !!viewerId && !token;
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isLoading,
+    error,
+    refetch,
+  } = useInfiniteQuery({
+    queryKey: ['ascentsFeed', userId, pageSize, viewerId],
+    enabled: !authLoading && !missingToken,
+    retry: (count, cause) =>
+      !isLegacyFeedError(cause) && !hasGraphqlErrorCode(cause, 'RATE_LIMITED') && shouldRetryQuery(count, cause),
     queryFn: async ({ pageParam }) => {
-      const client = createGraphQLHttpClient(null);
+      const client = createGraphQLHttpClient(token);
       const variables: GetUserGroupedAscentsFeedQueryVariables = {
         userId,
-        input: { limit: pageSize, offset: pageParam },
+        input: { limit: pageSize, ...(pageParam.groupItemOffset ? pageParam : { offset: pageParam.offset }) },
       };
-      const response = await client.request<GetUserGroupedAscentsFeedQueryResponse>(
-        GET_USER_GROUPED_ASCENTS_FEED,
-        variables,
-      );
-      return response.userGroupedAscentsFeed;
+      const request = async (document: string) => {
+        const response = await client.request<GetUserGroupedAscentsFeedQueryResponse>(document, variables);
+        return response.userGroupedAscentsFeed;
+      };
+      try {
+        return await request(GET_USER_GROUPED_ASCENTS_FEED);
+      } catch (error) {
+        // Older servers neither limit guest history nor resume a partially read group.
+        if (!viewerId || !token || pageParam.groupItemOffset !== 0 || !isLegacyFeedError(error)) {
+          throw error;
+        }
+        return request(
+          GET_USER_GROUPED_ASCENTS_FEED.replace(/\s*nextGroupPage\s*\{\s*offset\s+groupItemOffset\s*\}/, '').replace(
+            /^[ \t]*requiresSignIn\n/m,
+            '',
+          ),
+        );
+      }
     },
-    initialPageParam: 0,
+    initialPageParam: { offset: 0, groupItemOffset: 0 },
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
       if (!lastPage.hasMore) {
         return undefined;
       }
-      return lastPageParam + lastPage.groups.length;
+      return lastPage.nextGroupPage ?? { offset: lastPageParam.offset + lastPage.groups.length, groupItemOffset: 0 };
     },
     staleTime: 60 * 1000,
   });
 
-  const groups: GroupedAscentFeedItem[] = useMemo(() => data?.pages.flatMap((p) => p.groups) ?? [], [data]);
+  const groups = useMemo(() => {
+    const merged = new Map<string, GroupedAscentFeedItem>();
+    for (const group of data?.pages.flatMap((page) => page.groups) ?? []) {
+      const previous = merged.get(group.key);
+      if (!previous) {
+        merged.set(group.key, group);
+        continue;
+      }
+      merged.set(group.key, {
+        ...previous,
+        items: [...previous.items, ...group.items],
+        sendCount: previous.sendCount + group.sendCount,
+        flashCount: previous.flashCount + group.flashCount,
+        attemptCount: previous.attemptCount + group.attemptCount,
+        bestQuality: Math.max(previous.bestQuality ?? 0, group.bestQuality ?? 0) || null,
+        latestComment: previous.latestComment ?? group.latestComment,
+      });
+    }
+    return [...merged.values()];
+  }, [data]);
 
+  // A failed continuation must not replay every earlier page, nor should
+  // the observer retry it automatically while the footer is still visible.
+  const loadMore = () => void fetchNextPage({ cancelRefetch: false });
   const { sentinelRef } = useInfiniteScroll({
-    onLoadMore: fetchNextPage,
-    hasMore: hasNextPage ?? false,
-    isFetching: isFetchingNextPage,
+    onLoadMore: loadMore,
+    hasMore: hasNextPage && !isFetchNextPageError,
+    isFetching,
   });
 
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return (
       <div className={styles.loading}>
         <CircularProgress />
@@ -318,8 +382,26 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
     );
   }
 
-  if (error) {
-    return <EmptyState description={t('errors.loadActivity')} />;
+  const profileUrl = localeHref(`/profile/${encodeURIComponent(userId)}`, locale);
+  const signIn = !viewerId && (
+    <MuiButton component={LocaleLink} href={`/auth/login?callbackUrl=${encodeURIComponent(profileUrl)}`}>
+      {t('olderLogsSignIn')}
+    </MuiButton>
+  );
+  if ((error && !isFetchNextPageError) || missingToken) {
+    const retry = () => {
+      if (missingToken) {
+        void queryClient.invalidateQueries({ queryKey: ['wsAuthToken'] });
+      } else {
+        void refetch();
+      }
+    };
+    return (
+      <EmptyState description={t('errors.loadActivity')}>
+        {!isLegacyFeedError(error) && <MuiButton onClick={retry}>{t('common:actions.retry')}</MuiButton>}
+        {signIn}
+      </EmptyState>
+    );
   }
 
   if (groups.length === 0) {
@@ -340,8 +422,26 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
         ))}
       </Box>
 
-      <Box ref={sentinelRef} sx={{ display: 'flex', justifyContent: 'center', py: 2, minHeight: 20 }}>
+      {data?.pages.at(-1)?.requiresSignIn && signIn}
+      <Box
+        ref={sentinelRef}
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 2, minHeight: 20 }}
+      >
         {isFetchingNextPage && <CircularProgress size={24} />}
+        {!isFetchingNextPage && isFetchNextPageError && (
+          <>
+            <MuiTypography role="alert">{t('errors.loadActivity')}</MuiTypography>
+            <MuiButton disabled={isFetching} onClick={loadMore}>
+              {t('common:actions.retry')}
+            </MuiButton>
+            {signIn}
+          </>
+        )}
+        {!isFetchingNextPage && !isFetchNextPageError && hasNextPage && (
+          <MuiButton disabled={isFetching} onClick={loadMore}>
+            {t('common:comment.showMore')}
+          </MuiButton>
+        )}
       </Box>
     </div>
   );

@@ -1,3 +1,4 @@
+import { discoveryTickCondition } from '../shared/discovery-ticks';
 import { eq, and, desc, sql, isNull, inArray } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
@@ -20,7 +21,6 @@ import {
   entityActorVisibilityCondition,
   socialEntityPrivacyCondition,
   commentPrivacyCondition,
-  tickPrivacyCondition,
 } from '../shared/activity-privacy';
 
 /** The climb uuid a feed row's metadata names, if any. Follows and sessions name none. */
@@ -209,7 +209,12 @@ export const activityFeedQueries = {
       }),
     ];
 
-    conditions.push(climbNotHiddenCondition(), commentNotDeletedCondition());
+    conditions.push(
+      climbNotHiddenCondition(),
+      commentNotDeletedCondition(),
+      sql`(${dbSchema.feedItems.entityType} <> 'tick' OR EXISTS (SELECT 1 FROM ${dbSchema.boardseshTicks}
+       WHERE ${dbSchema.boardseshTicks.uuid} = ${dbSchema.feedItems.entityId} AND ${await discoveryTickCondition(myUserId)}))`,
+    );
 
     // The same read-time treatment for a spray wall that went private.
     //
@@ -323,7 +328,7 @@ export const activityFeedQueries = {
     // Build conditions - only successful ascents for trending
     const conditions = [
       sql`${dbSchema.boardseshTicks.status} IN ('flash', 'send')`,
-      tickPrivacyCondition(ctx.isAuthenticated ? ctx.userId : null),
+      await discoveryTickCondition(ctx.isAuthenticated ? ctx.userId : null),
     ];
 
     // Board filter: require an active board and scope to ticks recorded for it.
@@ -365,7 +370,7 @@ export const activityFeedQueries = {
     conditions.push(
       sprayClimbVisibilityCondition(
         { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-        ctx?.userId,
+        ctx.isAuthenticated ? ctx.userId : null,
       ),
     );
 

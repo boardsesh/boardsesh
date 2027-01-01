@@ -9,6 +9,8 @@ import type { ProjectBeta } from '../project-beta';
 type Pressed = { children?: ReactNode; onPress?: () => void; testID?: string; accessibilityLabel?: string };
 
 const phone = vi.hoisted(() => ({
+  isAuthenticated: true,
+  isSigningIn: false,
   canWatch: true,
   isOffline: false,
   isFocused: true,
@@ -52,6 +54,9 @@ vi.mock('react-i18next', () => ({
     t: (key: string, options?: Record<string, unknown>) =>
       [key.split('.').at(-1), ...Object.values(options ?? {})].join(' '),
   }),
+}));
+vi.mock('../../../providers/auth-provider', () => ({
+  useAuth: () => ({ isAuthenticated: phone.isAuthenticated, isLoading: phone.isSigningIn }),
 }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => phone.generation }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
@@ -147,6 +152,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   forgetProjectBetaSeen();
   Object.assign(phone, {
+    isAuthenticated: true,
+    isSigningIn: false,
     canWatch: true,
     isOffline: false,
     isFocused: true,
@@ -187,7 +194,13 @@ describe('new beta for your projects', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it.each([{ canWatch: false }, { isOffline: true }, { projects: [] }])('asks nothing with %o', async (without) => {
+  it.each([
+    { isAuthenticated: false },
+    { isSigningIn: true },
+    { canWatch: false },
+    { isOffline: true },
+    { projects: [] },
+  ])('asks nothing with %o', async (without) => {
     Object.assign(phone, without);
     const { container } = render(section());
     await settle();

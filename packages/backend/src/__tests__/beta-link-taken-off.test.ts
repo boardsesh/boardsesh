@@ -35,6 +35,7 @@ import { tickQueries } from '../graphql/resolvers/ticks/queries';
 const { betaLinkRemovals, betaLinkReports, boardBetaLinks, boardseshTicks } = schema;
 
 const AUTHOR = 'taken-off-author';
+const PUBLIC_BOARD = 'taken-off-public-board';
 const VIEWER = 'taken-off-viewer';
 const OTHER = 'taken-off-other';
 const FIRST = 'taken-off-first';
@@ -68,9 +69,11 @@ function withVideoMark(logs: LogItem[]): string[] {
   return climbs(logs.filter(({ hasBetaVideo }) => hasBetaVideo));
 }
 async function feedCards(viewer: string | null, sessionsNamed: string) {
+  // Guests can see these cards on the public board. Profile session lists need sign-in.
+  const scope = viewer ? { userId: AUTHOR } : { boardUuid: PUBLIC_BOARD };
   const { sessions } = await sessionFeedQueries.sessionGroupedFeed(
     null,
-    { input: { userId: AUTHOR, includeDailyHighlights: true } },
+    { input: { ...scope, includeDailyHighlights: true } },
     contextOf(viewer),
   );
   const cards = sessions.filter(({ sessionId }) => sessionId.startsWith(sessionsNamed));
@@ -193,11 +196,28 @@ beforeEach(async () => {
   await db
     .insert(schema.boardSessions)
     .values(SESSIONS.map((id) => ({ id, boardPath: 'kilter/1/10/1,20/40', createdByUserId: AUTHOR, isPublic: true })));
+  const [board] = await db
+    .insert(schema.userBoards)
+    .values({
+      uuid: PUBLIC_BOARD,
+      slug: PUBLIC_BOARD,
+      ownerId: AUTHOR,
+      name: 'Public gym',
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+      setIds: '1,20',
+      isPublic: true,
+    })
+    .returning({ id: schema.userBoards.id });
   await db.insert(boardseshTicks).values(
     CLIMBS.map((climbUuid, index) => ({
       uuid: `taken-off-tick-${index + 1}`,
       climbUuid,
       sessionId: SESSIONS[index],
+      boardId: board.id,
+      // The card stays discoverable independently of whether the video survives.
+      comment: 'Used the heel hook',
       climbedAt: `2026-10-0${index + 1} 10:00:00`,
       userId: AUTHOR,
       boardType: 'kilter',

@@ -101,7 +101,7 @@ async function takeOff(tx: DbTransaction, removal: Removal): Promise<OnClimb[]> 
     });
   // A log can have one video. Let go of it, or its climber can't put another one on.
   const ticks = ownedLinks.flatMap(({ tickUuid }) => tickUuid ?? []);
-  await tx.update(links).set({ tickUuid: null }).where(inArray(links.tickUuid, ticks));
+  await tx.update(links).set({ tickUuid: null, boardId: null, angle: null }).where(inArray(links.tickUuid, ticks));
   if (reason === 'NOT_THE_CLIMB') {
     // A video can be on one climb. Without this it could never go on the right one.
     await tx

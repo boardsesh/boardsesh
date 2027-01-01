@@ -18,6 +18,7 @@ import {
   requirePrivacyControls,
   resourceAccess,
 } from '../../../services/privacy';
+import { isPublicBeta, requireEditableAudience } from '../shared/beta-publication';
 import { audienceInForce } from '../../../services/content-audience';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { lockReachableAccount } from '../../../services/user-blocks';
@@ -29,7 +30,7 @@ import {
 } from '../../../events/board-access-notifications';
 import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
-import { contentOwner, findAudienceHolder, holdLogsOfAudience, setAudienceOf } from './content-owner';
+import { contentOwner, findAudienceHolder, holdLogsOfAudience, fixedAudience, setAudienceOf } from './content-owner';
 import { notFound } from './errors';
 import {
   approvePrivacyFollowRequest,
@@ -235,10 +236,8 @@ export const privacyQueries = {
     asked: { entityType: PrivacyContentType | 'climb'; entityId: string },
     ctx: ConnectionContext,
   ) => {
-    // A published climb is public to everyone, so a climb has no audience to
-    // read or edit. The answer is the same for any uuid, so it discloses nothing.
-    if (asked.entityType === 'climb') {
-      return { audience: 'public', isExplicit: false, canEdit: false };
+    if (asked.entityType === 'climb' || isPublicBeta(asked.entityType)) {
+      return fixedAudience(asked, ctx.isAuthenticated ? ctx.userId : null);
     }
     const viewerId = actor(ctx);
     const holder = await findAudienceHolder(asked.entityType, asked.entityId, viewerId);
@@ -437,6 +436,7 @@ export const privacyMutations = {
   setContentAudience: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     const userId = await privacyActor(ctx);
     const publication = validateInput(publicationSchema, input, 'input');
+    requireEditableAudience(publication.entityType);
     if (publication.entityType === 'session') {
       throw new GraphQLError('Use session resource privacy settings', { extensions: { code: 'BAD_USER_INPUT' } });
     }

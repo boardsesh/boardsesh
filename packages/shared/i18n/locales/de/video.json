@@ -274,7 +274,9 @@
   "post": {
     "post": "Posten",
     "everyone": "Für alle",
-    "followers": "Nur deine Follower können es sehen",
+    "publicNotice": "Bei einem öffentlichen Boulder können alle dein Beta-Video ansehen und deinen Namen sehen, auch wenn dein Konto privat ist. Für deine Notizen, Versuche und das Datum gilt weiter die Sichtbarkeit des Eintrags.",
+    "privateLog": "Nur du siehst den Eintrag",
+    "followers": "Nur deine Follower sehen den Eintrag",
     "people": "Frag alle, die man erkennen kann, ob es für sie okay ist.",
     "tooLongWithBoard": "Mit dem Board davor sind es über 60 Sekunden, zu lang für Reels. Kürz das Video ein wenig.",
     "trim": "Kürzen",
@@ -379,6 +381,7 @@
       "internal": "Bei uns ist etwas schiefgelaufen.",
       "removed": "Dieses Video wurde gelöscht.",
       "unavailable": "Videos posten geht gerade nicht.",
+      "publicConfirmation": "Prüfe, ob du das Original noch hast. Entferne diesen Upload und poste das Video erneut, um die öffentliche Freigabe zu bestätigen.",
       "limit": "Du hast das Limit für Videos erreicht. Versuch es morgen wieder oder lösch ein älteres.",
       "keptDropping": "Die Verbindung ist immer wieder abgebrochen.",
       "fileGone": "Dieses Video ist nicht mehr auf diesem Handy. Wähl es noch mal aus.",
@@ -507,7 +510,8 @@
     "byAccess": "Nur mit Zugriff",
     "byMaybe": "Vielleicht alle",
     "spokenSize": "{{width}} mal {{height}}",
-    "sizeGone": "Dieser Boulder passt nicht auf diese Größe. Wähl eine andere."
+    "sizeGone": "Dieser Boulder passt nicht auf diese Größe. Wähl eine andere.",
+    "publicBoard": "Dein Video kann die Namen des Boards und der Halle zeigen. Hier kannst du sie ändern oder ausblenden."
   },
   "pager": {
     "next": "Nächstes Video",
@@ -552,6 +556,7 @@
     "deleteAll": "Alle Vergleiche löschen",
     "deleteAllTitle": "Alle Vergleiche löschen?",
     "deleteAllBody": "Deine abgeglichenen Züge gehen mit verloren. Die Videos in deinen Fotos bleiben.",
+    "publicNotice": "Bei einem öffentlichen Boulder können alle dein Beta-Video ansehen und deinen Namen sehen, auch wenn dein Konto privat ist. Für deine Notizen, Versuche und das Datum gilt weiter die Sichtbarkeit des Eintrags. Du kannst dein Video löschen oder dich an legal@boardsesh.com wenden, um ein Video oder einen Link entfernen zu lassen.",
     "watching": "Angesehene Videos",
     "watched": "Merken, was ich angesehen habe",
     "watchedWhy": "So können wir dir Videos zeigen, die du noch nicht kennst. Niemand sonst sieht, was du dir angesehen hast.",
@@ -619,12 +624,13 @@
   "rules": {
     "title": "Bevor du postest",
     "agree": "Zustimmen",
-    "public": "Videos und Kommentare sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
+    "public": "Bei einem öffentlichen Boulder können alle dein Beta-Video ansehen und deinen Namen sehen, auch wenn dein Konto privat ist. Die Zugriffsregeln der Spraywall und die Sichtbarkeit von Einträgen und Kommentaren gelten weiter.",
     "share": "Wer dein Video sehen kann, kann es neben einem eigenen teilen.",
     "people": "Frag alle, die man erkennen kann. Bei Kindern frag ein Elternteil.",
     "reports": "Alle können ein Video oder einen Kommentar melden. Was gegen die Regeln verstößt, entfernen wir.",
     "read": "Regeln lesen",
     "see": "Regeln ansehen",
+    "update": "Aktualisiere Boardsesh, um die neuen Regeln zu lesen und ihnen zuzustimmen.",
     "newer": "Die Regeln haben sich gerade geändert. Lies sie und stimm dann zu.",
     "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
     "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
@@ -895,11 +901,11 @@
   "sendBatch": {
     "choose": "Durchstiege zum Posten auswählen",
     "empty": "Auf diesem Handy gibt es gerade keine Durchstiege zum Posten.",
-    "confirm": "Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat. Wenn du jetzt postest, kann das mobile Daten verbrauchen.",
+    "confirm": "Bei einem öffentlichen Boulder können alle dein Beta-Video ansehen und deinen Namen sehen, auch wenn dein Konto privat ist. Für deine Notizen, Versuche und das Datum gilt weiter die Sichtbarkeit des Eintrags. Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat. Wenn du jetzt postest, kann das mobile Daten verbrauchen.",
     "postOnWifi": "Im WLAN posten",
     "skipped": "Dieses Video wurde nicht gepostet. Vielleicht ist es schon beim Boulder.",
     "whoWall": "Für alle, die diese Spraywall sehen können",
-    "whoLog": "Für alle, die deinen Eintrag sehen können",
+    "whoLog": "Prüfe, wer den Eintrag sieht",
     "whoClimbers": "Beim Boulder zu sehen",
     "logChanged": "Der Eintrag oder deine Privatsphäre-Einstellungen haben sich geändert. Sieh dir das Video noch mal an.",
     "title_one": "{{count}} Video posten?",
@@ -1072,7 +1078,7 @@
     "fitting": "Hier stehen nur Einträge mit gleichem Winkel und gleicher Richtung.",
     "noneFit": "Keiner deiner Einträge hat diesen Winkel und diese Richtung.",
     "mixed": "Wähle Videos mit gleichem Winkel und gleicher Richtung, um sie zu einem Eintrag zu legen.",
-    "fits": "Wir legen es zu dem Eintrag, der passt. Gibt es keinen, entscheiden deine Privatsphäre-Einstellungen, wer es sehen kann.",
+    "fits": "Wir hängen das Video an einen passenden Eintrag. Wer ihn sehen kann, bleibt gleich.",
     "cameFrom": "Es kommt zu dem Eintrag, von dem du kommst.",
     "beingSaved": "Wird noch gespeichert",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1269,7 @@
     "empty": "Noch keine Videos",
     "emptyBody": "Importier Videos aus deinen Fotos oder film sie bei einem Boulder. Nur du siehst sie, bis du eins postest.",
     "logAndBoard": "Eintrag und Board",
-    "whoWatches": "Wer es sehen kann",
+    "whoWatches": "Wer diesen Eintrag sieht",
     "wholeClip": "Ganzes Bild zeigen"
   },
   "crop": {

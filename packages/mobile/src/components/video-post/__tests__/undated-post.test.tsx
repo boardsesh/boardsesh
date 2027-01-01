@@ -61,7 +61,7 @@ it('stays on the log that it is on', async () => {
 it('never leaves the log to the server while the logbook is on its way', async () => {
   phone.fetched = new Set();
   const { again } = await open(null, {}, LOOSE);
-  expect([row(), post().disabled]).toEqual(['Getting your logs · 40° · Whoever can see your log can watch', true]);
+  expect([row(), post().disabled]).toEqual(['Getting your logs · 40° · Check who sees the log', true]);
   phone.fetched = new Set(['abc']);
   again();
   await settled();

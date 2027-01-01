@@ -12,6 +12,12 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   captureException: vi.fn(),
 }));
 
+// Isolate the failing resolver from the independent Redis admission check.
+vi.mock('../graphql/activity-quota', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../graphql/activity-quota')>()),
+  startActivityRead: async () => async () => {},
+}));
+
 vi.mock('../graphql/mask-error', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../graphql/mask-error')>()),
   shouldMaskDatabaseErrors: () => true,

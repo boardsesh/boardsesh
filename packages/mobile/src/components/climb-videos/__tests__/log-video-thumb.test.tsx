@@ -183,9 +183,9 @@ describe('what a screen reader says', () => {
     expect(said(joined([], [], [post({ percent: 43 })]))).toBe('Play video, 1 video, Posting yours.');
   });
 
-  it('is also who can watch it, when that is not everyone', () => {
-    expect(said(joined([myRow()], [], [], 'only_me'))).toBe('Play video, 1 video, Only you');
-    expect(said(joined([myRow()], [], [], 'followers'))).toBe('Play video, 1 video, Followers');
+  it('labels a restricted log separately from the public video', () => {
+    expect(said(joined([myRow()], [], [], 'only_me'))).toBe('Play video, 1 video, Only you see the log');
+    expect(said(joined([myRow()], [], [], 'followers'))).toBe('Play video, 1 video, Only your followers see the log');
     expect(said(joined([myRow()], [], [], 'public'))).toBe('Play video, 1 video');
     // It is posted, so it keeps the play mark: the lock is for what only this climber has.
     show(joined([myRow()], [], [], 'only_me'));

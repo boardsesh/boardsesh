@@ -67,7 +67,8 @@ async function talk() {
 }
 
 describe('when the climber deletes the video', () => {
-  it('its likes and comments go to the log, one like for each climber', async () => {
+  it.each([undefined, 'public'])('keeps the conversation on a public log in %s mode', async (mode) => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', mode);
     const { parent } = await talk();
     const { follower, stranger, member } = world.people;
     await expect(world.numbers('signedOut')).resolves.toEqual(world.same(3, false, 3));
@@ -169,6 +170,28 @@ describe('when the climber deletes the video', () => {
     await remove(videoId);
     await expect(leftOf(videoId)).resolves.toBe(0);
     await expect(leftOf(tickUuid)).resolves.toBe(0);
+  });
+
+  it.each(['only_me', 'followers'] as const)('keeps the public video thread off a %s log', async (audience) => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', 'public');
+    await world.setAudience(world.tickUuid, audience);
+    await world.giveComment(world.log, 'owner', 'the log');
+    await world.giveComment(world.video, 'stranger', 'the video');
+    await world.giveLike(world.video, 'stranger');
+    await expect(world.read(world.video, 'stranger')).resolves.toEqual(['the video']);
+    await remove();
+    await expect(leftOf(world.videoId)).resolves.toBe(0);
+    await expect(world.likesAt(world.log)).resolves.toEqual([]);
+    await expect(world.read(world.log, 'owner')).resolves.toEqual(['the log']);
+  });
+
+  it('does not transfer a restricted video thread onto a public log', async () => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', 'public');
+    await world.giveComment(world.video, 'owner', 'on my video');
+    await db.update(schema.boardClimbs).set({ isHidden: true }).where(eq(schema.boardClimbs.uuid, world.on.climbUuid));
+    await remove();
+    await expect(leftOf(world.videoId)).resolves.toBe(0);
+    await expect(leftOf(world.tickUuid)).resolves.toBe(0);
   });
 
   it('goes to a log that nobody else may read, and stays closed there', async () => {

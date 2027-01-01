@@ -49,6 +49,9 @@ describe('the video rules', () => {
   // Somebody else decides both, so the climber who posts has to know.
   it('says what the owner of a spray wall can do with a video on it', async () => {
     render(await VideoRulesPage());
+    expect(screen.getByText(/watch it and see your name, even if your account is private/)).toBeTruthy();
+    expect(screen.getByText(/Your log settings still apply to your notes, tries and date/)).toBeTruthy();
+    expect(screen.queryByText(/This includes earlier posts/)).toBeNull();
     expect(screen.getByText(/If its owner makes the wall public, everyone can watch/)).toBeTruthy();
     expect(screen.getByText(/take your video off their wall.*We delete it 30 days later/)).toBeTruthy();
   });

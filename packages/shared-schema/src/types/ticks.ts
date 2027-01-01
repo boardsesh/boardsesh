@@ -119,6 +119,7 @@ export type SaveTickInput = TickOpinionIntent & {
   // board-config resolution if it doesn't match the payload.
   boardId?: number | null;
   videoUrl?: string | null;
+  confirmPublicBeta?: boolean;
 };
 
 export type GetTicksInput = {
@@ -127,6 +128,7 @@ export type GetTicksInput = {
 };
 
 export type AttachBetaLinkInput = {
+  confirmPublicBeta?: boolean;
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   boardType: string;
   climbUuid: string;

@@ -28,6 +28,12 @@ const wallOfLog = (logs: LogColumns) => sql`(SELECT log_wall_board.id FROM board
     JOIN user_boards log_wall_board ON log_wall_board.uuid = log_wall.board_uuid
   WHERE log_climb.board_type = 'spray' AND log_climb.uuid = ${logs.climbUuid} LIMIT 1)`;
 
+/** A video names its author. It must never identify a climber whose log is anonymous on this wall. */
+export function videoLogAttributionCondition(viewerId: ViewerId, logs: LogColumns): SQL<boolean> {
+  return sql<boolean>`(${logs.boardType} <> 'spray'
+    OR NOT ${anonymousOnBoardCondition(logs.userId, wallOfLog(logs), viewerId)})`;
+}
+
 /**
  * This viewer sees the video and this log as one: it is on the log, and the log says who
  * climbed it. A climber who stays anonymous on walls of others has a made-up name on
@@ -38,14 +44,11 @@ const wallOfLog = (logs: LogColumns) => sql`(SELECT log_wall_board.id FROM board
  * same queries as `climbVideoOnLogCondition`.
  */
 export function climbVideoLogCondition(viewerId: ViewerId, logs: LogColumns = boardseshTicks): SQL<boolean> {
-  // A climb of the other boards is on no one wall, so its logs always say who.
-  const isNamed = sql`(${logs.boardType} <> 'spray'
-    OR NOT ${anonymousOnBoardCondition(logs.userId, wallOfLog(logs), viewerId)})`;
-  return sql<boolean>`(${climbVideoOnLogCondition(logs)} AND ${isNamed})`;
+  return sql<boolean>`(${climbVideoOnLogCondition(logs)} AND ${videoLogAttributionCondition(viewerId, logs)})`;
 }
 
 /**
- * The audience of the video lets this viewer in, and that is all it says: use
+ * During rollout and rollback only, the audience of the video lets this viewer in. Use
  * `climbVideoWatchableCondition` for who may watch.
  *
  * | The video | Its audience |

@@ -54,6 +54,12 @@ export function useAnswerScope<Answer>({
   return {
     isTicked: (id: string) => !out.has(id),
     canToggle: (id: string) => canToggle(scope, id, ids) && !(out.has(id) && given && !canHave(id, given.answer)),
+    // A toggle can restore an old answer or apply the group's current one.
+    changeOnToggle: (id: string) => {
+      const before = answersOf(scope, isSame, without).get(id);
+      const after = answersOf(toggled(scope, id, ids), isSame, without).get(id);
+      return before === after ? null : { before, after };
+    },
     toggle: (id: string) => change(toggled(scope, id, ids), false),
     give: (answer: Answer) => change({ ...scope, given: { answer } }, true),
   };

@@ -5,6 +5,7 @@ import { createYoga } from 'graphql-yoga';
 import { describe, expect, it } from 'vite-plus/test';
 import { typeDefs } from '@boardsesh/shared-schema';
 import { maskDatabaseError } from '../../graphql/mask-error';
+import { tickWithApprovedBeta } from '../../graphql/resolvers/shared/beta-publication';
 import { validateInput } from '../../validation/schemas/primitives';
 import { SaveTickInputSchema } from '../../validation/schemas/ticks';
 import { currentGarminFunction } from './garmin-source';
@@ -98,7 +99,7 @@ describe('current Garmin saveTick reply classification over the real /graphql tr
   it('acknowledges only the stored tick for the sent UUID, including a repeated UUID', async () => {
     const saved = await exchange(body(), (input) => {
       // The real schema accepts exactly what the watch builds.
-      validateInput(SaveTickInputSchema, input, 'input');
+      validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input');
       return { uuid: input.uuid };
     });
     expect(saved.code).toBe(200);
@@ -113,7 +114,7 @@ describe('current Garmin saveTick reply classification over the real /graphql tr
     const wallUuid = '0b5a8f0e-6a2d-4f43-9d1e-2b7c3e8f9a10';
     const inputs: Record<string, unknown>[] = [];
     const accept = (input: Record<string, unknown>) => {
-      validateInput(SaveTickInputSchema, input, 'input');
+      validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input');
       inputs.push(input);
       return { uuid: input.uuid };
     };
@@ -160,13 +161,13 @@ describe('current Garmin saveTick reply classification over the real /graphql tr
 
     // The real input schema: an impossible climbedAt is refused without a code.
     const invalid = await exchange(body(slimState, 'not-a-date'), (input) => {
-      validateInput(SaveTickInputSchema, input, 'input');
+      validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input');
       return { uuid: input.uuid };
     });
     expect(invalid.code).toBe(200);
     expect(JSON.stringify(invalid.reply)).not.toContain('"code"');
     expect(watch.rejectionReason(invalid.code, invalid.reply)).toBe('INVALID_INPUT');
-    expect(mutations).toContain("validateInput(SaveTickInputSchema, input, 'input')");
+    expect(mutations).toContain("validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input')");
 
     // The real SaveTickInput type: session state without a board type or
     // angle cannot coerce, and only that tick is at fault.

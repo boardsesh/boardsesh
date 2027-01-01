@@ -10,7 +10,7 @@ import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutline';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { EmptyState } from '@/app/components/ui/empty-state';
-import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import { useWsAuthToken, useSessionUserId } from '@/app/hooks/use-ws-auth-token';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import { GET_SESSION_GROUPED_FEED, type GetSessionGroupedFeedQueryResponse } from '@boardsesh/graphql/operations';
 import type { SessionFeedItem, SessionFeedResult } from '@boardsesh/shared-schema';
@@ -45,7 +45,8 @@ export default function ActivityFeed({
 
   const hasInitialData = !!initialFeedResult && initialFeedResult.sessions.length > 0;
 
-  const queryKey = ['sessionFeed', boardUuid, userId] as const;
+  const viewerId = useSessionUserId();
+  const queryKey = ['sessionFeed', boardUuid, userId, viewerId] as const;
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error, refetch } = useInfiniteQuery<
     SessionFeedPage,

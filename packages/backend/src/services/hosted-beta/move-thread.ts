@@ -1,6 +1,11 @@
 import { and, eq, exists, isNull, notExists, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { climbVideoLogCondition, climbVideoOnLogCondition } from '@boardsesh/db/queries';
+import {
+  climbVideoLogCondition,
+  climbVideoOnLogCondition,
+  climbVideoWatchableCondition,
+  publicBetaEnabled,
+} from '@boardsesh/db/queries';
 import {
   boardseshTicks as logs,
   commentReports,
@@ -15,10 +20,10 @@ import { db } from '../../db/client';
 import { isAtPlace } from '../../graphql/resolvers/shared/social-places';
 import { lockAccounts } from '../lock-accounts';
 import { refreshClimbPages, type Climb } from './climb-pages';
-import { onLog, onVideo } from './log-thread';
+import { isReadableLog, onLog, onVideo } from './log-thread';
 import { holdLikeCounts } from './thread-likes';
 
-// A climber who deletes a video keeps its likes and comments on the log it was on
+// A climber who deletes a video keeps a shared conversation on its log
 // (docs/product/video-comments.md, "One conversation with the log").
 
 const MOST_TRIES = 5;
@@ -151,14 +156,15 @@ function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; was
     if (video.tickUuid !== seen.tickUuid) {
       return { isDone: false, wasTheirs: true };
     }
-    // Not from a video that is hidden: nobody finds its thread, and somebody may still have
-    // to look at it. And not to a log that doesn't say who climbed it: the comments could.
-    // Then it all goes with the video, in `forgetVideo`.
+    // A public video and a private log can have separate conversations. Only
+    // transfer when both are public and attribution is safe. Otherwise the
+    // video's own comments, likes and notices leave with it in forgetVideo.
+    const bothPublic = publicBetaEnabled() ? and(isReadableLog(null), climbVideoWatchableCondition(null)) : undefined;
     const [log] = await tx
       .select({ uuid: logs.uuid })
       .from(videos)
       .innerJoin(logs, climbVideoLogCondition(null))
-      .where(and(eq(videos.id, id), isNull(videos.hiddenAt)));
+      .where(and(eq(videos.id, id), isNull(videos.hiddenAt), bothPublic));
     if (log) {
       await moveLikes(tx, id, log.uuid);
       await moveComments(tx, id, log.uuid);
@@ -170,8 +176,8 @@ function tryToDetach(id: string, userId: string): Promise<{ isDone: boolean; was
 }
 
 /**
- * Takes a video from its climber, so the sweep deletes it, and leaves its conversation on
- * the log. False when this climber has no such video.
+ * Detaches a video for deletion, leaving a shared conversation on its log when safe.
+ * False when this climber has no such video.
  */
 export async function detachOwnVideo(id: string, userId: string): Promise<boolean> {
   for (let tries = 0; tries < MOST_TRIES; tries += 1) {

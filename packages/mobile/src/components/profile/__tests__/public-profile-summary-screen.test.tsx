@@ -75,6 +75,10 @@ vi.mock('../../../theme/top-bar', () => ({}));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => createElement('p', null, 'offline') }));
+vi.mock('../../you/ProfileBetaShelf', () => ({
+  ProfileBetaShelf: ({ userId, restrictedProfile }: { userId: string; restrictedProfile?: boolean }) =>
+    createElement('p', null, restrictedProfile ? `beta for ${userId}` : 'follower shelf'),
+}));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({
   PublicProfileHeaderBlock: (props: { profile: { id: string }; currentUserId: string | undefined }) => {
     seen.headers.push(props);
@@ -128,6 +132,7 @@ describe('PublicProfileSummaryScreen', () => {
     const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
     expect(getByText('header')).toBeTruthy();
     expect(getByText('privacy.privateAccount')).toBeTruthy();
+    expect(getByText('beta for priya')).toBeTruthy();
     expect(seen.headers.at(-1)).toMatchObject({ profile: { id: 'priya' }, currentUserId: 'me' });
     expect(seen.screens).toEqual([]);
   });
@@ -135,9 +140,10 @@ describe('PublicProfileSummaryScreen', () => {
   it('is about the block, and nothing of theirs, for a climber they blocked', () => {
     state.blocked = true;
     // The server answers like for a private profile. That one has a Follow button.
-    state.privacy = { canViewActivity: false, isPrivate: false };
-    const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
+    state.privacy = { canViewActivity: false, isPrivate: true };
+    const { getByText, queryByText } = render(<PublicProfileSummaryScreen userId="priya" />);
     expect(getByText('blocked')).toBeTruthy();
+    expect(queryByText('beta for priya')).toBeNull();
     expect([seen.headers, seen.screens]).toEqual([[], []]);
   });
 
@@ -161,6 +167,13 @@ describe('PublicProfileSummaryScreen', () => {
     state.privacy = { canViewActivity: true, isPrivate: false };
     rerender(<PublicProfileSummaryScreen userId="priya" />);
     expect(getByText('profile')).toBeTruthy();
+  });
+
+  it('keeps activity closed when only the public profile has loaded', () => {
+    state.privacy = undefined;
+    const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('mobile.profile.errorTitle')).toBeTruthy();
+    expect(seen.screens).toEqual([]);
   });
 
   it('shows the offline placard instead of a spinner that never ends', () => {

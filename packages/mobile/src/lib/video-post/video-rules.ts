@@ -15,7 +15,7 @@ export function videoRulesUrl(language: string): string {
 }
 
 /** `newer`: another version of the rules counts since a moment ago, so that is the one to read. */
-export type RulesTrouble = 'newer' | 'busy' | 'failed';
+export type RulesTrouble = 'update' | 'newer' | 'busy' | 'failed';
 
 type Client = Pick<QueryClient, 'cancelQueries' | 'setQueryData' | 'invalidateQueries'>;
 

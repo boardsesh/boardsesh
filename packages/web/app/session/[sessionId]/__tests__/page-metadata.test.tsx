@@ -1,4 +1,6 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import { NOT_FOUND_SESSION_OG_SUMMARY, makeSessionOgSummary } from '@/app/__test-helpers__/session-og-summary';
 
@@ -28,7 +30,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('graphql-request', () => ({
-  gql: (strings: TemplateStringsArray, ...values: unknown[]) =>
+  gql: (strings: TemplateStringsArray, ...values: string[]) =>
     strings.reduce((result, chunk, index) => result + chunk + (values[index] ?? ''), ''),
   GraphQLClient: vi.fn(function () {
     return { request: vi.fn() };
@@ -40,6 +42,9 @@ vi.mock('@/app/lib/graphql/client', () => ({
 }));
 
 vi.mock('../session-detail-content', () => ({ default: () => null }));
+vi.mock('@/app/hooks/use-session-detail', () => ({
+  useSessionDetail: () => ({ session: null, isLoading: true, isError: false }),
+}));
 
 vi.mock('@/app/lib/backend-url', () => ({
   getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com',
@@ -50,6 +55,7 @@ vi.mock('@/app/lib/seo/dynamic-og-data', () => ({
 }));
 
 const { GraphQLClient } = await import('graphql-request');
+const { GET_SESSION_WORKOUTS } = await import('@boardsesh/graphql/operations/session-workouts');
 const pageModule = await import('@/app/(site)/session/[sessionId]/page');
 const { getSessionOgSummary } = await import('@/app/lib/seo/dynamic-og-data');
 const getSessionOgSummaryMock = vi.mocked(getSessionOgSummary);
@@ -233,23 +239,51 @@ describe('session page metadata', () => {
     expect(getOpenGraphImageUrl(image) ?? '').not.toContain(secretRecap);
   });
 
-  it('bounds the session detail fetch with a deadline', async () => {
-    await pageModule.default({ params: Promise.resolve({ sessionId: 'session-deadline' }) });
-
-    expect(vi.mocked(GraphQLClient)).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+  it('renders the public summary and no private recap in the first HTML', async () => {
+    getSessionOgSummaryMock.mockResolvedValue({
+      ...makeSessionOgSummary({ sessionName: 'A good day', participantNames: ['Mia'], totalSends: 3 }),
+      notes: 'private text',
+    } as Awaited<ReturnType<typeof getSessionOgSummary>>);
+    const html = renderToStaticMarkup(await pageModule.default({ params: Promise.resolve({ sessionId: 'public' }) }));
+    expect(html).toContain('<h1>A good day</h1>');
+    expect(html).toContain('Mia');
+    expect(html).toContain('3 sends');
+    expect(html).not.toContain('private text');
   });
 
-  it('rethrows a deadline on the detail fetch instead of rendering not-found', async () => {
+  it('requests only workouts on the server with a deadline and leaves session results to the viewer', async () => {
+    const request = vi.fn().mockResolvedValue({ sessionWorkouts: [] });
+    vi.mocked(GraphQLClient)
+      .mockClear()
+      .mockImplementationOnce(function () {
+        return { request };
+      } as never);
+    const sessionId = 'session-deadline';
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const page = await pageModule.default({ params: Promise.resolve({ sessionId }) });
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(SSR_AUTHENTICATED_FETCH_TIMEOUT_MS);
+      expect(GraphQLClient).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(GraphQLClient).mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value);
+      expect(request).toHaveBeenCalledExactlyOnceWith(GET_SESSION_WORKOUTS, { sessionId });
+      expect(page).toMatchObject({ props: { children: { props: { sessionId, workouts: [] } } } });
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('still renders the session shell when the optional workouts time out', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(GraphQLClient).mockImplementationOnce(function () {
       return { request: vi.fn().mockRejectedValue(new DOMException('timed out', 'TimeoutError')) };
     } as never);
-
-    await expect(pageModule.default({ params: Promise.resolve({ sessionId: 'session-slow' }) })).rejects.toMatchObject({
-      name: 'TimeoutError',
-    });
+    const sessionId = 'session-slow';
+    try {
+      const page = await pageModule.default({ params: Promise.resolve({ sessionId }) });
+      expect(page).toMatchObject({ props: { children: { props: { sessionId, workouts: [] } } } });
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('falls back to not-found metadata when the summary read fails', async () => {

@@ -274,7 +274,9 @@
   "post": {
     "post": "Publier",
     "everyone": "Visible par tous",
-    "followers": "Visible par tes abonnés seulement",
+    "publicNotice": "Sur un bloc public, tout le monde peut voir ta vidéo de beta et ton nom, même si ton compte est privé. Tes notes, tes essais et la date gardent la visibilité de ton entrée.",
+    "privateLog": "Toi seul vois cette entrée",
+    "followers": "Seuls tes abonnés voient cette entrée",
     "people": "Vérifie que les personnes reconnaissables sont d’accord.",
     "tooLongWithBoard": "Avec la board au début, ça dépasse 60 secondes, trop long pour un reel. Raccourcis un peu la vidéo.",
     "trim": "Couper",
@@ -379,6 +381,7 @@
       "internal": "Un problème est survenu de notre côté.",
       "removed": "Cette vidéo a été supprimée.",
       "unavailable": "Impossible de publier des vidéos pour le moment.",
+      "publicConfirmation": "Vérifie que tu as encore l’original. Retire cet envoi et publie à nouveau la vidéo pour confirmer le partage public.",
       "limit": "Tu as atteint la limite de vidéos. Réessaie demain, ou supprimes-en une plus ancienne.",
       "keptDropping": "La connexion n’a pas arrêté de couper.",
       "fileGone": "Cette vidéo n’est plus sur ce téléphone. Choisis-la à nouveau.",
@@ -507,7 +510,8 @@
     "byAccess": "Grimpeurs avec accès",
     "byMaybe": "Peut-être tous",
     "spokenSize": "{{width}} sur {{height}}",
-    "sizeGone": "Ce bloc ne tient pas sur cette taille. Choisis-en une autre."
+    "sizeGone": "Ce bloc ne tient pas sur cette taille. Choisis-en une autre.",
+    "publicBoard": "Ta vidéo peut afficher le nom de la board et de la salle. Tu peux les changer ou les masquer ici."
   },
   "pager": {
     "next": "Vidéo suivante",
@@ -552,6 +556,7 @@
     "deleteAll": "Supprimer toutes les comparaisons",
     "deleteAllTitle": "Supprimer toutes les comparaisons ?",
     "deleteAllBody": "Les mouvements que tu as calés disparaissent avec. Les vidéos de tes photos restent.",
+    "publicNotice": "Sur un bloc public, tout le monde peut voir ta vidéo de beta et ton nom, même si ton compte est privé. Tes notes, tes essais et la date gardent la visibilité de ton entrée. Tu peux supprimer ta vidéo ou demander de l’aide à legal@boardsesh.com pour retirer une vidéo ou un lien.",
     "watching": "Vidéos regardées",
     "watched": "Retenir ce que j’ai regardé",
     "watchedWhy": "Pour te montrer des vidéos que tu n’as pas encore vues. Personne d’autre ne peut voir ce que tu as regardé.",
@@ -619,12 +624,13 @@
   "rules": {
     "title": "Avant de publier",
     "agree": "Accepter",
-    "public": "Les vidéos et les commentaires sont publics, sauf si ton compte ou le Spraywall est privé.",
+    "public": "Sur un bloc public, tout le monde peut voir ta vidéo de beta et ton nom, même si ton compte est privé. Les restrictions du Spraywall et la visibilité des entrées et des commentaires restent en place.",
     "share": "Les personnes qui peuvent voir ta vidéo peuvent la partager à côté d’une des leurs.",
     "people": "Demande à toutes les personnes reconnaissables. Pour un enfant, demande à un parent.",
     "reports": "Tout le monde peut signaler une vidéo ou un commentaire. Nous retirons ce qui enfreint les règles.",
     "read": "Lire les règles",
     "see": "Voir les règles",
+    "update": "Mets à jour Boardsesh pour lire et accepter les nouvelles règles.",
     "newer": "Les règles viennent de changer. Lis-les, puis accepte.",
     "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
     "failed": "Ça n’a pas été enregistré. Réessaie.",
@@ -895,11 +901,11 @@
   "sendBatch": {
     "choose": "Choisir les croix à publier",
     "empty": "Aucune croix à publier depuis ce téléphone pour le moment.",
-    "confirm": "Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé. Si tu publies maintenant, tu risques d’utiliser tes données mobiles.",
+    "confirm": "Sur un bloc public, tout le monde peut voir ta vidéo de beta et ton nom, même si ton compte est privé. Tes notes, tes essais et la date gardent la visibilité de ton entrée. Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé. Si tu publies maintenant, tu risques d’utiliser tes données mobiles.",
     "postOnWifi": "Publier en Wi-Fi",
     "skipped": "Celle-ci n’a pas été publiée. Elle est peut-être déjà sur le bloc.",
     "whoWall": "Visible par ceux qui voient ce Spraywall",
-    "whoLog": "Visible par ceux qui voient ton entrée",
+    "whoLog": "Vérifie qui voit cette entrée",
     "whoClimbers": "Visible sur le bloc",
     "logChanged": "Son entrée ou tes réglages de confidentialité ont changé. Regarde cette vidéo à nouveau.",
     "title_one": "Publier {{count}} vidéo ?",
@@ -1072,7 +1078,7 @@
     "fitting": "Seules les entrées au même angle et dans le même sens sont ici.",
     "noneFit": "Aucune de tes entrées n’a cet angle et ce sens.",
     "mixed": "Pour les mettre sur une entrée, choisis des vidéos au même angle et dans le même sens.",
-    "fits": "On la mettra sur l’entrée qui correspond. S’il n’y en a pas, tes réglages de confidentialité décident qui peut la voir.",
+    "fits": "Nous associerons la vidéo à une entrée qui correspond sans changer sa visibilité.",
     "cameFrom": "Elle va sur l’entrée d’où tu viens.",
     "beingSaved": "Enregistrement en cours",
     "resultAt": "{{result}} · {{angle}}°",
@@ -1263,7 +1269,7 @@
     "empty": "Pas encore de vidéos",
     "emptyBody": "Importe des vidéos depuis tes photos ou filme-les sur un bloc. Toi seul·e les vois tant que tu n’en publies pas.",
     "logAndBoard": "Entrée et board",
-    "whoWatches": "Qui peut la voir",
+    "whoWatches": "Qui peut voir cette entrée",
     "wholeClip": "Montrer toute l’image"
   },
   "crop": {

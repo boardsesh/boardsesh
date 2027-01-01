@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { Climb } from '@boardsesh/shared-schema';
 import { climbLogThreadOpened, type ClimbLogThreadSurface } from '@boardsesh/analytics';
 import { usePrivacyScopedState } from '../../../hooks/use-privacy-scoped-state';
@@ -55,7 +55,7 @@ export function useClimbersSheets({
 }) {
   const { boardName, angle } = boardConfig;
   const displayedClimbUuid = displayedClimb?.uuid ?? null;
-  const [everyoneClimbUuid, setEveryoneClimbUuid] = useState<string | null>(null);
+  const [everyoneClimbUuid, setEveryoneClimbUuid] = usePrivacyScopedState<string>(null);
   // Dropped with the account, like the player's other sheets' targets.
   const [thread, setThread] = usePrivacyScopedState<LogThreadTarget>(null);
 
@@ -67,8 +67,11 @@ export function useClimbersSheets({
     setThread(null);
   }
 
-  const onSeeAll = useCallback(() => setEveryoneClimbUuid(displayedClimbUuid), [displayedClimbUuid]);
-  const closeEveryone = useCallback(() => setEveryoneClimbUuid(null), []);
+  const onSeeAll = useCallback(
+    () => setEveryoneClimbUuid(displayedClimbUuid),
+    [displayedClimbUuid, setEveryoneClimbUuid],
+  );
+  const closeEveryone = useCallback(() => setEveryoneClimbUuid(null), [setEveryoneClimbUuid]);
   const onOpenThread = useCallback(
     (log: ClimberLog, surface: ClimbLogThreadSurface, drawnClimbUuid: string) => {
       if (displayedClimb && drawnClimbUuid === displayedClimb.uuid) {

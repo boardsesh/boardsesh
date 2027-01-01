@@ -1,6 +1,6 @@
 export const climbLogsTypeDefs = /* GraphQL */ `
   """
-  Input for one page of everyone's logs on a climb.
+  Input for one page of relevant logs on a climb.
   """
   input ClimbLogsInput {
     "Board type (kilter, tension, moonboard, spray, ...)"
@@ -13,12 +13,12 @@ export const climbLogsTypeDefs = /* GraphQL */ `
     withNotes: Boolean
     "Only flashes and sends."
     sendsOnly: Boolean
-    "Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous."
+    "Drop the caller's own logs and logs by people they follow."
     excludeFollowed: Boolean
-    "One row per climber: their newest log that passes the filters above."
+    "One row per other climber, their newest eligible log that passes the filters above."
     latestPerClimber: Boolean
     """
-    Signed-in callers only: climbers who sent the same climbs as the caller on
+    Climbers with at least 50 distinct sends in common with the caller on
     this board, most shared sends first, one row each. One page and no cursor.
     Empty when signed out and on spray walls.
     """
@@ -30,7 +30,7 @@ export const climbLogsTypeDefs = /* GraphQL */ `
   }
 
   """
-  One climber's log on a climb, as the public per-climb list returns it.
+  One climber's log on a climb, as the signed-in per-climb list returns it.
   """
   type ClimbLogItem {
     "Tick UUID"

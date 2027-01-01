@@ -14,19 +14,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.mock('../utils/rate-limiter', () => ({ checkRateLimit: vi.fn(), resetAllRateLimits: vi.fn() }));
 vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn().mockResolvedValue(undefined) }));
-// No list outlives its test. The key is kept, so a test can check its scope.
-const cacheKeys = vi.hoisted(() => [] as string[]);
-const cachedLists = vi.hoisted(() => new Map<string, unknown>());
-vi.mock('../utils/redis-read-through', () => ({
-  readThroughRedis: async ({ key, load }: { key: string; load: () => Promise<unknown> }) => {
-    cacheKeys.push(key);
-    if (!cachedLists.has(key)) {
-      cachedLists.set(key, await load());
-    }
-    return cachedLists.get(key);
-  },
-}));
-
 // The CJS copy the schema was built with, as in climb-logs.test.ts.
 const { execute, parse } = createRequire(import.meta.url)('graphql') as typeof GraphQLModule;
 const { db } = await import('../db/client');
@@ -134,8 +121,6 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  cacheKeys.length = 0;
-  cachedLists.clear();
   await db.execute(sql`DELETE FROM votes WHERE entity_id LIKE 'cls-%'`);
   await db.execute(sql`DELETE FROM vote_counts WHERE entity_id LIKE 'cls-%'`);
   await db.execute(sql`DELETE FROM comments WHERE entity_id LIKE 'cls-%'`);
@@ -146,13 +131,23 @@ beforeEach(async () => {
   await db.execute(sql`DELETE FROM board_climbs WHERE uuid LIKE 'cls-%'`);
   await db.execute(sql`DELETE FROM spray_walls WHERE board_uuid LIKE 'cls-%'`);
   await db.execute(sql`DELETE FROM user_boards WHERE uuid LIKE 'cls-%'`);
-  for (const uuid of [CLIMB, ...OTHER_CLIMBS]) {
-    await db.execute(sql`
-      INSERT INTO board_climbs (uuid, board_type, layout_id, name, frames, frames_count, is_draft, is_listed, created_at)
-      VALUES (${uuid}, ${BOARD}, 1, ${uuid}, 'p1r1', 1, false, true, '2024-01-01')
-    `);
-  }
+  await seedClimbs([CLIMB, ...OTHER_CLIMBS]);
 });
+
+function seedClimbs(uuids: string[]) {
+  return db.insert(dbSchema.boardClimbs).values(
+    uuids.map((uuid) => ({
+      uuid,
+      boardType: BOARD,
+      layoutId: 1,
+      name: uuid,
+      frames: 'p1r1',
+      isDraft: false,
+      isListed: true,
+      createdAt: '2024-01-01',
+    })),
+  );
+}
 
 describe('likes and replies on a log', () => {
   const like = (userId: string, entityId: string) =>
@@ -161,8 +156,8 @@ describe('likes and replies on a log', () => {
     db.insert(dbSchema.comments).values({ uuid, userId, entityType: 'tick', entityId, body: 'Same here', deletedAt });
 
   it("counts each log's own likes and says which one the caller liked", async () => {
-    const liked = await logClimb(TWIN);
-    const plain = await logClimb(SOME);
+    const liked = await logClimb(TWIN, { comment: 'Heel hook' });
+    const plain = await logClimb(SOME, { comment: 'Match' });
     await like(VIEWER, liked);
     await like(NONE, liked);
     // The test schema has no vote_counts trigger: write the tally it would keep.
@@ -173,12 +168,11 @@ describe('likes and replies on a log', () => {
     const byUuid = new Map((await ask(VIEWER)).items.map((item) => [item.uuid, item]));
     expect(byUuid.get(liked)).toMatchObject({ upvotes: 2, userVote: 1 });
     expect(byUuid.get(plain)).toMatchObject({ upvotes: 0, userVote: 0 });
-    // Signed out: the count is public, the like belongs to nobody.
-    expect((await ask(null)).items.find((item) => item.uuid === liked)).toMatchObject({ upvotes: 2, userVote: 0 });
+    expect(await ask(null)).toMatchObject({ items: [], climberCount: null });
   });
 
   it('counts replies the caller may read, and never a deleted one', async () => {
-    const log = await logClimb(TWIN);
+    const log = await logClimb(TWIN, { comment: 'Heel hook' });
     await reply(SOME, log, 'cls-reply-1');
     await reply(SOME, log, 'cls-reply-2', new Date());
     await reply(NONE, log, 'cls-reply-3');
@@ -194,7 +188,7 @@ describe('likes and replies on a log', () => {
 
 describe('an app from before likes and replies', () => {
   it('pays for no extra statement', async () => {
-    const log = await logClimb(TWIN);
+    const log = await logClimb(TWIN, { comment: 'Heel hook' });
     const select = vi.spyOn(db, 'select');
     const transaction = vi.spyOn(db, 'transaction');
     try {
@@ -206,8 +200,20 @@ describe('an app from before likes and replies', () => {
         variableValues: { input: { boardType: BOARD, climbUuid: CLIMB } },
         contextValue: { connectionId: 'conn-old', isAuthenticated: false } as unknown as ConnectionContext,
       });
-      // The climber count is the only read here that opens a transaction.
+      // The legacy anonymous document must not reach the database.
       expect(transaction).not.toHaveBeenCalled();
+      const legacy = await execute({
+        schema,
+        document: parse('query ($input: ClimbLogsInput!) { climbLogs(input: $input) { items { uuid } hasMore } }'),
+        variableValues: { input: { boardType: BOARD, climbUuid: CLIMB } },
+        contextValue: { connectionId: 'conn-old', isAuthenticated: true, userId: VIEWER },
+      });
+      expect(legacy.errors).toBeUndefined();
+      expect(legacy.data?.climbLogs).toMatchObject({ items: [{ uuid: log }] });
+      // One live overlap read, one page. No social counts or distinct-person count.
+      expect(transaction).toHaveBeenCalledTimes(2);
+      const { checkRateLimit } = await import('../utils/rate-limiter');
+      expect(checkRateLimit).toHaveBeenCalledWith(`${VIEWER}:climbLogs`, 180);
     } finally {
       select.mockRestore();
       transaction.mockRestore();
@@ -217,10 +223,10 @@ describe('an app from before likes and replies', () => {
 
 describe('climberCount', () => {
   it('is null when the count fails, and the logs still load', async () => {
-    const log = await logClimb(TWIN);
+    const log = await logClimb(TWIN, { comment: 'Heel hook' });
     const transaction = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('statement timeout'));
     try {
-      const answer = await ask(VIEWER);
+      const answer = await ask(VIEWER, { withNotes: true });
       expect(answer.climberCount).toBeNull();
       expect(answer.items.map((item) => item.uuid)).toEqual([log]);
     } finally {
@@ -246,6 +252,7 @@ describe('climberCount', () => {
   });
 
   it('counts climbers, not logs, and follows the filters', async () => {
+    await db.insert(dbSchema.userFollows).values({ followerId: VIEWER, followingId: TWIN });
     await logClimb(TWIN);
     await logClimb(TWIN);
     await logClimb(SOME, { comment: 'reachy' });
@@ -255,15 +262,15 @@ describe('climberCount', () => {
   });
 
   it('leaves out a log the caller may not read', async () => {
-    await logClimb(TWIN);
+    await logClimb(TWIN, { comment: 'Heel hook' });
     await keepPrivate(await logClimb(SOME), SOME);
 
     expect((await ask(VIEWER)).climberCount).toBe(1);
   });
 
   it('is only answered on the first page', async () => {
-    await logClimb(TWIN);
-    await logClimb(SOME);
+    await logClimb(TWIN, { comment: 'Heel hook' });
+    await logClimb(SOME, { comment: 'Match' });
     const first = await ask(VIEWER, { limit: 1 });
 
     expect((await ask(VIEWER, { limit: 1, cursor: first.cursor })).climberCount).toBeNull();
@@ -271,6 +278,36 @@ describe('climberCount', () => {
 });
 
 describe('likeMe', () => {
+  beforeEach(async () => {
+    // One shared climb short of the cut. A flash at a different angle counts.
+    await seedClimbs(Array.from({ length: 49 }, (_, index) => `cls-base-${index + 1}`));
+    await db.execute(sql`
+      INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at)
+      SELECT 'cls-base-' || climber || num, climber, 'kilter', 'cls-base-' || num,
+             CASE WHEN climber = ${VIEWER} THEN 20 ELSE 45 END, 'flash', '2026-05-01'
+      FROM unnest(ARRAY[${VIEWER}, ${TWIN}, ${SOME}, ${PRIVATE}]::text[]) AS climber
+      CROSS JOIN generate_series(1, 49) AS num
+    `);
+  });
+
+  it('requires 50 distinct shared sends in both lists and revokes access when one is hidden', async () => {
+    await logClimb(VIEWER, { climbUuid: 'cls-a' });
+    await logClimb(TWIN, { climbUuid: 'cls-a', status: 'attempt' });
+    await logClimb(TWIN, { climbUuid: 'cls-base-49', angle: 40 });
+    await logClimb(TWIN, { climbUuid: 'cls-a', boardType: 'tension' });
+    const log = await logClimb(TWIN);
+    expect(await ask(VIEWER)).toMatchObject({ items: [], climberCount: 0 });
+    expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
+
+    const fiftieth = await logClimb(TWIN, { climbUuid: 'cls-a' });
+    expect(await ask(VIEWER)).toMatchObject({ items: [{ uuid: log, sharedSends: null }], climberCount: 1 });
+    expect((await ask(VIEWER, { likeMe: true })).items).toMatchObject([{ uuid: log, sharedSends: 50 }]);
+
+    await keepPrivate(fiftieth, TWIN);
+    expect(await ask(VIEWER, { latestPerClimber: true })).toMatchObject({ items: [], climberCount: 0 });
+    expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
+  });
+
   it('ranks climbers on this climb by the sends they share with the caller', async () => {
     await sendAll(VIEWER, OTHER_CLIMBS);
     await sendAll(TWIN, OTHER_CLIMBS);
@@ -282,11 +319,11 @@ describe('likeMe', () => {
     const answer = await ask(VIEWER, { likeMe: true });
 
     expect(answer.items.map(({ uuid, sharedSends }) => ({ uuid, sharedSends }))).toEqual([
-      { uuid: twinLog, sharedSends: 3 },
-      { uuid: someLog, sharedSends: 1 },
+      { uuid: twinLog, sharedSends: 52 },
+      { uuid: someLog, sharedSends: 50 },
     ]);
     expect(answer).toMatchObject({ cursor: null, hasMore: false, climberCount: null });
-    expect(cacheKeys).toEqual([`boardsesh:shared-sends:v1:${BOARD}:${VIEWER}`]);
+    expect((await ask(VIEWER, { likeMe: true, limit: 1 })).items[0].uuid).toBe(twinLog);
   });
 
   it('counts a climb once however often it was sent, and an attempt never', async () => {
@@ -295,7 +332,23 @@ describe('likeMe', () => {
     await logClimb(TWIN, { climbUuid: 'cls-b', status: 'attempt' });
     await logClimb(TWIN);
 
-    expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.sharedSends)).toEqual([1]);
+    expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.sharedSends)).toEqual([50]);
+  });
+
+  it('recognises logs under an old UUID and counts a merged climb only once', async () => {
+    await db.insert(dbSchema.boardClimbAliases).values(
+      [CLIMB, 'cls-a'].map((canonicalUuid) => ({
+        boardType: BOARD,
+        canonicalUuid,
+        aliasUuid: canonicalUuid + '-old',
+        source: 'aurora',
+      })),
+    );
+    await sendAll(VIEWER, ['cls-a-old', 'cls-a']);
+    await sendAll(TWIN, ['cls-a-old', 'cls-a']);
+    const log = await logClimb(TWIN, { climbUuid: CLIMB + '-old' });
+    expect(await ask(VIEWER)).toMatchObject({ items: [{ uuid: log }], climberCount: 1 });
+    expect((await ask(VIEWER, { likeMe: true })).items).toMatchObject([{ uuid: log, sharedSends: 50 }]);
   });
 
   it('gives each climber one row, their newest log here, with the other filters applied', async () => {
@@ -314,7 +367,7 @@ describe('likeMe', () => {
     await keepPrivate(await logClimb(TWIN, { climbUuid: 'cls-b' }), TWIN);
     await logClimb(TWIN);
 
-    expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.sharedSends)).toEqual([1]);
+    expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.sharedSends)).toEqual([50]);
   });
 
   it('lists a private climber only for somebody they let follow them', async () => {
@@ -322,41 +375,58 @@ describe('likeMe', () => {
     await sendAll(VIEWER, ['cls-a']);
     await sendAll(PRIVATE, ['cls-a']);
     // Readable by everybody, so the log's own privacy cannot be what hides them.
-    await republish(await logClimb(PRIVATE), PRIVATE);
+    await republish(await logClimb(PRIVATE, { comment: 'Public note' }), PRIVATE);
 
-    expect((await ask(VIEWER)).items.map((item) => item.userId)).toEqual([PRIVATE]);
+    expect(await ask(VIEWER)).toMatchObject({ items: [], climberCount: 0 });
+    expect((await ask(VIEWER, { withNotes: true })).items).toEqual([]);
     expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
-    // Left out of the stored list too, not only off this page.
-    expect([...cachedLists.values()]).toEqual([{ rows: [], complete: true }]);
     await db.insert(dbSchema.userFollows).values({ followerId: VIEWER, followingId: PRIVATE });
-    cachedLists.clear();
     expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.userId)).toEqual([PRIVATE]);
   });
 
-  it('drops a climber who went private after the list was cached', async () => {
+  it('drops a climber who went private between two requests', async () => {
     await sendAll(VIEWER, ['cls-a']);
     await sendAll(TWIN, ['cls-a']);
-    const log = await logClimb(TWIN);
+    const log = await logClimb(TWIN, { comment: 'Public note' });
     expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.uuid)).toEqual([log]);
 
     await goPrivate(TWIN);
     await republish(log, TWIN);
 
-    expect((await ask(VIEWER)).items.map((item) => item.uuid)).toEqual([log]);
+    expect(await ask(VIEWER)).toMatchObject({ items: [], climberCount: 0 });
     expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
   });
 
-  it("never compares somebody else's draft, and does compare a climb we have no row for", async () => {
-    await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${TWIN} WHERE uuid = 'cls-a'`);
+  it.each([
+    ['missing', sql`DELETE FROM board_climbs WHERE uuid = 'cls-a'`],
+    ['draft', sql`UPDATE board_climbs SET is_draft = true, user_id = ${TWIN} WHERE uuid = 'cls-a'`],
+    ['unlisted', sql`UPDATE board_climbs SET is_listed = false WHERE uuid = 'cls-a'`],
+    ['hidden', sql`UPDATE board_climbs SET is_hidden = true WHERE uuid = 'cls-a'`],
+  ] as const)('revokes access when the fiftieth climb is %s', async (_, change) => {
     await sendAll(VIEWER, ['cls-a']);
     await sendAll(TWIN, ['cls-a']);
-    await logClimb(TWIN);
+    const log = await logClimb(TWIN);
+    expect((await ask(VIEWER, { likeMe: true })).items).toMatchObject([{ uuid: log, sharedSends: 50 }]);
+    await db.execute(change);
+    expect(await ask(VIEWER)).toMatchObject({ items: [], climberCount: 0 });
     expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
+  });
 
-    await sendAll(VIEWER, ['cls-not-synced-yet']);
-    await sendAll(TWIN, ['cls-not-synced-yet']);
-    cachedLists.clear();
-    expect((await ask(VIEWER, { likeMe: true })).items.map((item) => item.sharedSends)).toEqual([1]);
+  it('cannot count a suppressed Aurora twin when its surviving send is private', async () => {
+    await sendAll(VIEWER, ['cls-a']);
+    const twin = {
+      climbUuid: 'cls-a',
+      origin: 'aurora_pull' as const,
+      auroraType: 'ascents' as const,
+      climbedAt: '2026-05-01T18:00:00.000Z',
+    };
+    const kept = await logClimb(TWIN, { ...twin, auroraId: 'cls-aurora-1' });
+    await logClimb(TWIN, { ...twin, auroraId: 'cls-aurora-2' });
+    const log = await logClimb(TWIN);
+    expect((await ask(VIEWER, { likeMe: true })).items).toMatchObject([{ uuid: log, sharedSends: 50 }]);
+    await keepPrivate(kept, TWIN);
+    expect(await ask(VIEWER)).toMatchObject({ items: [], climberCount: 0 });
+    expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
   });
 
   it('is empty signed out, with no sends, and on a spray wall', async () => {
@@ -365,9 +435,7 @@ describe('likeMe', () => {
 
     expect((await ask(null, { likeMe: true })).items).toEqual([]);
     expect((await ask(VIEWER, { likeMe: true })).items).toEqual([]);
-    cacheKeys.length = 0;
     expect((await ask(VIEWER, { likeMe: true, boardType: 'spray' })).items).toEqual([]);
-    expect(cacheKeys).toEqual([]);
   });
 
   it('leaves shared sends off every other read', async () => {
@@ -376,6 +444,5 @@ describe('likeMe', () => {
     await logClimb(TWIN);
 
     expect((await ask(VIEWER)).items.map((item) => item.sharedSends)).toEqual([null]);
-    expect(cacheKeys).toEqual([]);
   });
 });

@@ -2263,12 +2263,12 @@ describe('a private wall\u2019s climbs are not readable through the climb API', 
   // and has to ride in the WHERE. They select the climb's name and frames, and the
   // epic decided private-wall ticks are the owner's logbook alone.
 
-  /** A published climb on a private wall, with a tick on it by the owner. */
+  /** An author's note makes the send eligible for discovery if the wall permits it. */
   async function tickOnAPrivateWall(overrides: Record<string, unknown> = {}) {
     const { wall, climbUuid } = await wallWithAClimb(overrides);
     await db.execute(sql`
-      INSERT INTO boardsesh_ticks (uuid, user_id, climb_uuid, board_type, angle, status, climbed_at, created_at, updated_at)
-      VALUES (${uuidv4()}, ${OWNER}, ${climbUuid}, 'spray', 40, 'send', now(), now(), now())
+      INSERT INTO boardsesh_ticks (uuid, user_id, climb_uuid, board_type, angle, status, comment, climbed_at, created_at, updated_at)
+      VALUES (${uuidv4()}, ${OWNER}, ${climbUuid}, 'spray', 40, 'send', 'Heel hook', now(), now(), now())
     `);
     return { wall, climbUuid };
   }
@@ -2303,7 +2303,7 @@ describe('a private wall\u2019s climbs are not readable through the climb API', 
     expect(feed.items.map((item) => item.climbUuid)).not.toContain(climbUuid);
   });
 
-  it('trendingFeed hides it, and that one is unauthenticated and rate-limit free', async () => {
+  it('trendingFeed hides the private wall even when the author wrote a note', async () => {
     const { climbUuid } = await tickOnAPrivateWall();
     const read = async (viewer: string | null) =>
       (

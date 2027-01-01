@@ -12,6 +12,7 @@ import { favoritesTypeDefs } from './favorites';
 import { boardLevelTypeDefs } from './board-level';
 import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
+import { sessionPreviewTypeDefs } from './session-preview';
 import { activityFeedTypeDefs } from './activity-feed';
 import { crewFeedTypeDefs } from './crew-feed';
 import { climbLogsTypeDefs } from './climb-logs';
@@ -106,6 +107,7 @@ export const typeDefs = [
   ticksTypeDefs,
   crewFeedTypeDefs,
   activityFeedTypeDefs,
+  sessionPreviewTypeDefs,
   climbLogsTypeDefs,
   profileStatsTypeDefs,
   profileSummaryTypeDefs,

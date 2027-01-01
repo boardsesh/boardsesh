@@ -176,7 +176,11 @@ describe('taking a link off', () => {
     async (reason) => {
       const { owner, on } = world;
       const [log, legacyLog] = [await world.addLog(), await world.addLog()];
-      await db.update(schema.boardBetaLinks).set({ tickUuid: log });
+      const [board] = await db
+        .select({ id: schema.userBoards.id })
+        .from(schema.userBoards)
+        .where(eq(schema.userBoards.uuid, world.wall));
+      await db.update(schema.boardBetaLinks).set({ tickUuid: log, boardId: board.id, angle: 40 });
       // From before a link knew who added it, on another climb.
       const other = await world.addClimb();
       await world.addSyncedLink(other);
@@ -196,6 +200,7 @@ describe('taking a link off', () => {
         ...(isEverywhere ? [{ climbUuid: other.climbUuid, tickUuid: legacyLog, reason }] : []),
       ]);
       expect((await world.rowsOn(other))[0].tickUuid).toBe(isEverywhere ? null : legacyLog);
+      expect(await world.rowsOn()).toMatchObject([{ tickUuid: null, boardId: null, angle: null }]);
       await expect(attach(owner, on, next, log)).resolves.toBe(true);
       const logs = Object.fromEntries((await world.rowsOn()).map(({ link, tickUuid }) => [link, tickUuid]));
       expect(logs).toEqual({ [LINK]: null, [next]: log });

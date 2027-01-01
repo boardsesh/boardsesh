@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('public previews reauthorize through the backend', () => {
   it.each(['daily:owner:2026-09-10', 'daily:board:wall:tick'])('skips the live roster for %s', async (sessionId) => {
     execute.mockResolvedValueOnce({
-      sessionDetail: { participants: [], boardTypes: [], totalSends: 1, gradeDistribution: [], ticks: [] },
+      sessionDetail: { previewNames: [], boardTypes: [], totalSends: 1, gradeDistribution: [], previewGrades: [] },
     });
     expect(await getSessionOgSummary(sessionId)).toMatchObject({ found: true, totalSends: 1, isLive: false });
     expect(execute).toHaveBeenCalledWith(expect.stringContaining('session(sessionId: $sessionId) @skip(if: $daily)'), {
@@ -42,7 +42,7 @@ describe('public previews reauthorize through the backend', () => {
     expect(anonymousStats).not.toHaveBeenCalled();
   });
 
-  it("reads the card's own documents: stats with consensus grades and the hardest visible send", async () => {
+  it('uses aggregate stats without downloading individual logs', async () => {
     webProfile.mockResolvedValueOnce({ displayName: 'Alex', avatarUrl: null, isPrivate: false });
     const cardStats = {
       totalDistinctClimbs: 14,
@@ -56,14 +56,6 @@ describe('public previews reauthorize through the backend', () => {
       ...cardStats,
       layoutStats: cardStats.layoutStats.map((layout) => ({ ...layout, layoutId: 1, layoutKey: layout.boardType })),
     });
-    execute.mockResolvedValueOnce({
-      userAscentsFeed: {
-        items: [
-          { climbUuid: 'c1', climbName: 'Swooped', boardType: 'kilter', difficulty: null, consensusDifficulty: 23.6 },
-        ],
-      },
-    });
-
     const result = await getProfileOgSummary('owner');
 
     expect(result).toMatchObject({
@@ -71,26 +63,20 @@ describe('public previews reauthorize through the backend', () => {
       topBoardType: 'kilter',
       sentBoardTypes: ['kilter', 'tension'],
       sentClimbCount: 14,
-      // No logged grade, so the consensus (rounded to 24) stands in.
-      hardestSend: { climbName: 'Swooped', grade: '7b/V8' },
-      version: buildOgContentVersion('Alex', null, cardStats, 'c1', 24),
+      highestGrade: '7b/V8',
+      version: buildOgContentVersion('Alex', null, cardStats, null, null),
     });
     expect(anonymousStats).toHaveBeenCalledExactlyOnceWith('owner');
-    const [[document, variables]] = execute.mock.calls;
-    expect(String(document)).not.toContain('userProfileStats');
-    expect(variables).toMatchObject({
-      input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true },
-    });
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('leaves the name to the page when the climber has none, instead of inventing one', async () => {
     webProfile.mockResolvedValueOnce({ displayName: '  ', avatarUrl: null, isPrivate: false });
     anonymousStats.mockResolvedValueOnce({ totalDistinctClimbs: 0, layoutStats: [] });
-    execute.mockResolvedValueOnce({ userAscentsFeed: { items: [] } });
 
     expect(await getProfileOgSummary('owner')).toMatchObject({
       displayName: null,
-      hardestSend: null,
+      highestGrade: null,
       topBoardType: null,
     });
   });
@@ -121,7 +107,7 @@ describe('public previews reauthorize through the backend', () => {
         lastTickAt: '2026-01-01',
         boardTypes: ['kilter'],
         gradeDistribution: [{ grade: '5c/V2', flash: 2, send: 5 }],
-        participants: [{ displayName: 'Alex' }, { displayName: null }],
+        previewNames: ['Alex', null],
       },
     });
     expect(await getSessionOgSummary('public-session')).toMatchObject({
@@ -199,15 +185,9 @@ describe('public previews reauthorize through the backend', () => {
         lastTickAt: '2026-01-01',
         boardTypes: ['kilter'],
         gradeDistribution: [],
-        participants: [{ displayName: 'Zara' }],
-        ticks: [
-          {
-            boardType: 'kilter',
-            angle: 40,
-            status: 'flash',
-            difficulty: 16,
-            difficultyName: '6a/V3',
-          },
+        previewNames: ['Zara'],
+        tickCount: 3,
+        previewGrades: [
           {
             boardType: 'kilter',
             angle: 45,

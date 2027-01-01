@@ -15,7 +15,6 @@ import type { GetCommunityStatsQueryResponse } from '@boardsesh/graphql/operatio
 import type {
   GetUserClimbPercentileQueryResponse,
   GetUserProfileStatsQueryResponse,
-  GetUserTicksQueryResponse,
 } from '@boardsesh/graphql/operations/ticks';
 
 // Re-export uncached authenticated server functions so existing imports
@@ -271,40 +270,6 @@ export async function cachedUserClimbPercentile(
       await getServerAuthToken(),
     );
     return result.userClimbPercentile;
-  } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) {
-      throw error;
-    }
-    return null;
-  }
-}
-
-/**
- * Cached server-side fetch of user ticks for a specific board type (public, no auth needed).
- */
-export async function cachedUserTicks(
-  userId: string,
-  boardType: string,
-): Promise<GetUserTicksQueryResponse['userTicks'] | null> {
-  return serverUserTicks(userId, boardType);
-}
-
-/**
- * Uncached counterpart of {@link cachedUserTicks} for /you. Logging a tick
- * must show up on the user's own dashboard immediately.
- */
-export async function serverUserTicks(
-  userId: string,
-  boardType: string,
-): Promise<GetUserTicksQueryResponse['userTicks'] | null> {
-  const { GET_USER_TICKS } = await import('@boardsesh/graphql/operations/ticks');
-  try {
-    const result = await executeAuthenticatedGraphQL<GetUserTicksQueryResponse>(
-      GET_USER_TICKS,
-      { userId, boardType },
-      await getServerAuthToken(),
-    );
-    return result.userTicks;
   } catch (error) {
     if (error instanceof CredentialAuthorityUnavailable) {
       throw error;

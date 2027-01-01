@@ -8,6 +8,7 @@ const collapse = vi.hoisted(() => ({ expanded: true }));
 const videos = vi.hoisted(() => ({
   items: [] as unknown[],
   calls: 0,
+  restricted: false,
 }));
 const opened = vi.hoisted(() => vi.fn());
 
@@ -24,7 +25,8 @@ vi.mock('../../../lib/beta-shelf-collapse', () => ({
   useBetaShelfCollapse: () => ({ expanded: collapse.expanded, toggle: vi.fn(), loaded: true }),
 }));
 vi.mock('../../climb-videos/use-user-videos', () => ({
-  useUserVideos: () => {
+  useUserVideos: (_id: string, _limit: number | undefined, restricted: boolean) => {
+    videos.restricted = restricted;
     videos.calls += 1;
     return { items: videos.items, isLoading: false, isLoadingMore: false, loadMore: vi.fn() };
   },
@@ -122,6 +124,14 @@ describe('ProfileBetaShelf collapse', () => {
     expect(queryByTestId('section-header')).toBeNull();
   });
 
+  it('keeps the private profile video restriction when the player opens', () => {
+    videos.items = [videoItem('public')];
+    const view = render(createElement(ProfileBetaShelf, { userId: 'user-1', restrictedProfile: true }));
+    expect(videos.restricted).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'public' }));
+    expect(opened.mock.calls[0][0].list.from).toMatchObject({ userId: 'user-1', restrictedProfile: true });
+  });
+
   it('shows the videos posted here in the same shelf, and opens them in the player', () => {
     videos.items = [videoItem('video-1'), linkItem('https://www.instagram.com/reel/aaa/')];
     const { getByRole, getByTestId } = render(createElement(ProfileBetaShelf, { userId: 'user-1' }));
@@ -133,7 +143,7 @@ describe('ProfileBetaShelf collapse', () => {
       video: { id: 'video-1', stage: { kind: 'live' } },
       list: {
         videos: [{ id: 'video-1', stage: { kind: 'live' } }],
-        from: { kind: 'climber', userId: 'user-1', pageSize: undefined },
+        from: { kind: 'climber', userId: 'user-1', pageSize: undefined, restrictedProfile: false },
       },
       source: 'profile',
     });

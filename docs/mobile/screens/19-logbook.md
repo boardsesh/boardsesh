@@ -181,14 +181,12 @@ state has a story in `LogbookProject.stories.tsx`.
 
 ## The player's Climbers card
 
-The drawer's `climberLogs` section, titled "Climbers", is everybody else's logs on the
-climb (`packages/mobile/src/components/play-drawer/climbers/`). What the server answers,
-and why the list opens on everybody, is in
-[everyone's logs on a climb](../../product/climb-logs.md).
+The drawer's `climberLogs` section shows a sign-in prompt to guests.
+Signed-in readers see [relevant logs on the climb](../../product/climb-logs.md)
+and a count of the climbers whose logs qualify.
 
-- It always opens on everybody, newest first. "Following" and "14 shared sends" are marks
-  on a row. They never decide who is listed or in what order.
-- The header carries how many other climbers logged it, for a screen reader too.
+- The card shows recent notes first. A row can include “Following” and “54 shared sends”.
+- The header announces the same count to screen readers.
 - Two notes, or three when you have not logged the climb. Each has the climber, the
   result, the log's own angle, their grade when it differs from the climb's at your angle,
   then the note.
@@ -198,21 +196,21 @@ and why the list opens on everybody, is in
   "Following". Screen readers hear the result as well.
 - A log with a video has its picture at the end of the row. The logs two to a line have none.
 - Nobody is listed twice, and your own log is not listed. It has the card above.
-- "See all N climbers" opens the Everyone list.
+- "See all N climbers" opens the Climbers list.
 
-The card asks for nothing until the climb has settled and the section is on screen. Then
+The card waits for sign-in, a settled climb and the section to be on screen. Then
 three requests go out together: the newest logs with the count, the newest logs with a
 note, and the climbers like you. Only the first can hold the card back. Without the second,
 notes come from the first page. Without the third, "Climb like you" is not there. The third
-is not sent signed out or on a spray wall.
+is skipped on a spray wall.
 
 A server with no `climbLogs` query at all has nobody to list, so the section is not drawn
 (`useClimbLogsServed`). It never says that nobody logged the climb on a guess.
 
-### The Everyone list
+### The Climbers list
 
 `EveryoneSheet.tsx` is a virtualized list. It opens with no chip on, and one end reach asks
-for one page. Climbers with a note come first, then "Everyone else" two to a line, or one
+for one page. Climbers with a note come first, then other climbers two to a line, or one
 at large text sizes. A log with a video and no note gets a line of its own there, for its picture. The second read starts only when the notes have no more pages.
 
 - Chips: Like you, With notes, the board's angle, and Sends only. They filter on the
@@ -239,10 +237,10 @@ top. Any log has one, with a note or without. The heart sits on the row as well.
   shows the numbers of the row you tapped.
 - The bar names the climb, grade first: a long name is cut, the grade never is.
 - iOS presents one sheet per presenter. From the card the thread is a sheet of the player;
-  from the Everyone list it is mounted inside that list, with the list as its parent.
+  from the Climbers list it is mounted inside that list, with the list as its parent.
 - Opening a profile, or signing in, closes the sheets first and then moves on. A route
   pushed under an open sheet cannot be seen.
-- Signed out, rows and comments are readable. The heart and the comment line go to sign-in, and nothing says Reply.
+- Signing out closes the list and clears the open thread. Guests see a sign-in button on the card.
 - On an older server, or when a climber on a spray wall is anonymous, there is no thread.
   On an older server a tap opens the climber's profile instead.
 
@@ -272,4 +270,8 @@ User-initiated export is a separate settings task documented in
 - `deleteTick` / `DELETE_TICK` -- Deletes a tick in Boardsesh. The app explains [what stays in the original board app](../../data/ascents-and-attempts.md#deleting-an-entry-from-a-connected-board) for connected board types.
 - `attachBetaLink` -- Attaches a beta video URL to a tick.
 - `followingClimbAscents` / `GET_FOLLOWING_CLIMB_ASCENTS` -- The 100 newest logs from followed users on a specific climb, plus `hasMore` and a `summary` of climber and sender counts (overall and per angle) that covers all of them. Signed-in only, 120 requests a minute.
-- `climbLogs` / `GET_CLIMB_LOGS` -- Everyone's logs on a specific climb, newest first, 1 to 50 per page with a keyset cursor. Optional filters: angle, notes only, sends only, one row per climber, and (signed in) leaving out your own logs and the people you follow, or `likeMe` for the climbers who share sends with you. Each row has its likes, your vote and its replies; the first page has `climberCount`. Public, 60 requests a minute.
+- `climbLogs` / `GET_CLIMB_LOGS` returns [relevant logs](../../product/climb-logs.md)
+  to signed-in readers, newest first, 1 to 50 per page with a keyset cursor.
+  Filters include angle, notes only, sends only, one row per other climber and
+  excluding follows. The first page can include `climberCount`. The separate
+  `likeMe` ranking requires 50 distinct shared climbs. The limit is 60 requests per minute.

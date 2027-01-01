@@ -252,14 +252,13 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
 ];
 
 /**
- * Operations the app stopped sending that the pinned set still holds. Nothing
- * asks for these recordings, so they change no picture, and only a new hosted
- * set can leave them out. Delete an entry with the first set recorded without
- * it, together with its `BATCHED_OPERATIONS` row; the drift test fails until then.
+ * Operations the app stopped sending that the pinned set still holds. Delete
+ * each entry with the first set recorded without it and any batch replay row.
  *
  * `Favorites`: the climb rows read the Climb later list since #6002.
+ * `GetUserTicks`: the old owner logbook is evidence for GetProfileCharts replay.
  */
-export const RETIRED_OPERATIONS: readonly string[] = ['Favorites'];
+export const RETIRED_OPERATIONS: readonly string[] = ['Favorites', 'GetUserTicks'];
 
 /** Aurora wall feed entries trigger the otherwise unsent grade query. */
 export const containsAuroraDisplay = (input: unknown): boolean => {

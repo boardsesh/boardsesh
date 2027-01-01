@@ -1,6 +1,7 @@
 // Every request about climb videos. Those about reports are in `climb-video-report-requests.ts`. What each
 // field means is written down in the schema, `packages/shared-schema/src/schema/climb-videos.ts`.
 
+import { CLIMB_VIDEO_RULES_VERSION } from '@boardsesh/shared-schema';
 import {
   ACCEPT_CLIMB_VIDEO_RULES,
   DELETE_CLIMB_VIDEO,
@@ -52,7 +53,10 @@ export type {
  * of the wall and the log are no part of that, and go along only when there is one. A board and a size never go together. A log of null is for a post that must not reach
  * a server that knows of no logs.
  */
-export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
+export type PostClimbVideoInput = ServerAnswer<
+  Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid' | 'confirmPublicBeta'>
+> & {
+  confirmPublicBeta?: boolean;
   boardUuid?: string;
   wallSizeId?: number;
   tickUuid?: string | null;
@@ -103,6 +107,7 @@ export async function climbVideoAccess(): Promise<ClimbVideoAccess> {
 export async function acceptClimbVideoRules(version: number): Promise<boolean> {
   const answer = await getHttpClient().request<{ acceptClimbVideoRules: boolean }>(ACCEPT_CLIMB_VIDEO_RULES, {
     version,
+    displayedVersion: CLIMB_VIDEO_RULES_VERSION,
   });
   return answer.acceptClimbVideoRules;
 }

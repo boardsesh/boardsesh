@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,7 +56,10 @@ function swipes() {
   );
   return {
     client,
-    waits: (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms))),
+    waits: (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      }),
     goesTo: (active: number) => rerender({ active }),
     has: () => [result.current.videos.length, result.current.rest],
     asked: () => server.userVideos.mock.calls.map(([, , offset]) => offset),
@@ -64,6 +67,29 @@ function swipes() {
 }
 
 describe('the videos of a climber, near the end of the page they came with', () => {
+  it('keeps cached follower rows out of the player opened from a restricted shelf', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const key = userVideosKey(1, 'kim', 5);
+    for (const cachedKey of [key, [...key, 'restricted']]) {
+      client.setQueryData(cachedKey, { pages: [rows(5, 1)], pageParams: [0] });
+    }
+    server.userVideos.mockReset().mockResolvedValue(rows(0, 2));
+    const opened = shownRow(rows(0, 1)[0]);
+    const restricted = { ...from, restrictedProfile: true };
+    const { result } = renderHook(
+      () => useClimberVideoList(opened, { videos: [opened], from: restricted }, restricted),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    expect(result.current.videos.map(({ id }) => id)).toEqual(['video-0']);
+    await waitFor(() => expect(result.current.rest).toBe('all'));
+    expect(result.current.videos.map(({ id }) => id)).toEqual(['video-0', 'video-1']);
+    client.clear();
+  });
+
   it('go on with the next page, asked for once', async () => {
     const { waits, goesTo, has, asked } = swipes();
     await waits(5);

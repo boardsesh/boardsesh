@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import ProfilePageContent from '../profile-page-content';
 import { useProfileData } from '../hooks/use-profile-data';
@@ -28,14 +29,8 @@ vi.mock('../hooks/use-profile-data', () => ({
   useProfileData: vi.fn(),
 }));
 
-const mockBuildWeeklyBars = vi.fn(
-  (): Array<{
-    label: string;
-    segments: Array<{ value: number; color: string; label: string }>;
-  }> => [],
-);
-vi.mock('../utils/chart-data-builders', () => ({
-  buildWeeklyBars: () => mockBuildWeeklyBars(),
+vi.mock('@/app/components/activity-feed/ascents-feed', () => ({
+  AscentsFeed: () => <div data-testid="profile-logbook" />,
 }));
 
 vi.mock('../components/user-card', () => ({
@@ -110,8 +105,11 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     isOwnProfile: false,
     selectedBoard: 'all',
     setSelectedBoard: vi.fn(),
-    allBoardsTicks: {},
-    filteredLogbook: [],
+    overviewBars: null,
+    activityCount: 0,
+    allowCustomDates: true,
+    refreshingCharts: false,
+    chartFailure: null,
     unifiedTimeframe: 'all' as const,
     setUnifiedTimeframe: vi.fn(),
     fromDate: '',
@@ -186,7 +184,7 @@ describe('ProfilePageContent', () => {
     expect(screen.getByTestId('profile-header-share-injector').getAttribute('data-display-name')).toBe('Test Climber');
   });
 
-  it('withholds beta until the profile is confirmed and drops a superseded seed', () => {
+  it('withholds beta until the profile is confirmed and always fetches it in the browser', () => {
     const initialProfile = makeProfile();
     const { rerender } = render(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
     expect(screen.queryByTestId('profile-beta')).toBeNull();
@@ -195,7 +193,41 @@ describe('ProfilePageContent', () => {
     expect(screen.getByTestId('profile-beta').textContent).toBe('refresh');
     mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: initialProfile, canSeedActivity: true }));
     rerender(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
-    expect(screen.getByTestId('profile-beta').textContent).toBe('seed');
+    expect(screen.getByTestId('profile-beta').textContent).toBe('refresh');
+  });
+
+  it('shows only the public beta shelf alongside a private account card', () => {
+    const profile = makeProfile({ isPrivate: true, canViewActivity: false });
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile }));
+    render(<ProfilePageContent userId="user-2" />);
+    expect(screen.getByTestId('profile-beta')).toBeTruthy();
+    expect(screen.queryByTestId('profile-logbook')).toBeNull();
+    expect(screen.queryByTestId('nav-card-statistics')).toBeNull();
+    expect(screen.queryByTestId('nav-card-sessions')).toBeNull();
+  });
+
+  it('renders public send totals and board names before the charts arrive', () => {
+    const layout = {
+      layoutKey: 'kilter-1',
+      layoutId: 1,
+      boardType: 'kilter',
+      displayName: 'Kilter',
+      color: 'red',
+      count: 6,
+      grades: {},
+      percentage: 50,
+    };
+    mockUseProfileData.mockReturnValue(
+      mockProfileDataReturn({
+        profile: makeProfile(),
+        statisticsSummary: {
+          totalAscents: 12,
+          layoutPercentages: [layout, { ...layout, layoutKey: 'kilter-2', layoutId: 2 }],
+        },
+      }),
+    );
+    const html = renderToStaticMarkup(<ProfilePageContent userId="user-2" />);
+    expect(html).toContain('12 climbs sent on Kilter. See the logbook.');
   });
 
   it('renders Statistics and Sessions navigation cards', () => {
@@ -228,26 +260,11 @@ describe('ProfilePageContent', () => {
     expect(screen.getByTestId('nav-card-created-climbs').getAttribute('data-href')).toBe('/profile/user-2/climbs');
   });
 
-  it('renders overview chart when tick data is available', () => {
+  it('renders the server-aggregated overview chart', () => {
     const profile = makeProfile();
-    const allBoardsTicks = {
-      kilter: [
-        {
-          climbed_at: new Date().toISOString(),
-          difficulty: 15,
-          tries: 1,
-          angle: 40,
-          status: 'send' as const,
-          climbUuid: 'c1',
-        },
-      ],
-    };
-    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile, allBoardsTicks }));
-
-    mockBuildWeeklyBars.mockReturnValue([{ label: 'W1', segments: [{ value: 3, color: '#ccc', label: 'V3' }] }]);
-
-    render(<ProfilePageContent userId="user-2" initialAllBoardsTicks={allBoardsTicks} />);
-
+    const overviewBars = [{ key: '2026-W1', label: 'W1', segments: [{ value: 3, color: '#ccc', label: 'V3' }] }];
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile, overviewBars }));
+    render(<ProfilePageContent userId="user-2" />);
     expect(screen.getByTestId('overview-chart')).toBeTruthy();
   });
 

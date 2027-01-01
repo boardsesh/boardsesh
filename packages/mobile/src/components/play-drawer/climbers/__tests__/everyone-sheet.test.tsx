@@ -181,9 +181,9 @@ const reachEnd = () => act(async () => list.props.onEndReached());
 
 beforeEach(() => {
   server = createClimbLogsServer([
-    serverLog('Mika', { comment: 'Heel hook.', sharedSends: 41 }),
+    serverLog('Mika', { comment: 'Heel hook.', sharedSends: 61 }),
     serverLog('Sofia'),
-    serverLog('Jonas', { sharedSends: 38, angle: 45 }),
+    serverLog('Jonas', { sharedSends: 58, angle: 45 }),
     serverLog('Tomas', { comment: 'Harder if you are short.', status: 'attempt' }),
     serverLog('me', { comment: 'My words.' }),
   ]);
@@ -261,7 +261,7 @@ describe('the Everyone list', () => {
   it('offers no filters to clear on a climb nobody else has logged', async () => {
     server.logs = [];
     renderSheet();
-    expect(await screen.findByText('No one else has logged this yet.')).not.toBeNull();
+    expect(await screen.findByText('No logs to show here yet.')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
@@ -353,7 +353,7 @@ describe('the Everyone list', () => {
     server.failing = () => true;
     renderSheet();
     expect(await screen.findByText(/saved on your phone/)).not.toBeNull();
-    expect(screen.queryByText('No one else has logged this yet.')).toBeNull();
+    expect(screen.queryByText('No logs to show here yet.')).toBeNull();
   });
 });
 
@@ -371,15 +371,12 @@ describe('climbers like you', () => {
     renderSheet();
     await row('Sofia');
     fireEvent.click(chip('Like you'));
-    expect(await screen.findByText('No one here has sent the same climbs as you yet.')).not.toBeNull();
+    expect(await screen.findByText('No climbers here share 50 sends with you yet.')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Clear filters' })).not.toBeNull();
   });
 
-  it.each([
-    ['signed out', { isAuthenticated: false }],
-    ['on a spray wall', { boardName: 'spray' }],
-  ])('is not offered %s', async (_label, overrides) => {
-    renderSheet(overrides);
+  it('is not offered on a spray wall', async () => {
+    renderSheet({ boardName: 'spray' });
     await row('Mika');
     expect(screen.queryByRole('button', { name: 'Like you' })).toBeNull();
     expect(server.inputs.some((input) => input.likeMe)).toBe(false);
@@ -453,12 +450,12 @@ describe('a thread opened from inside the list', () => {
     await act(async () => {});
   });
 
-  it('leads a signed-out like to sign-in once the list has gone', async () => {
-    const { onSignIn } = renderSheet({ isAuthenticated: false });
+  it('hides the list immediately on sign-out and sends no guest queries', async () => {
+    const view = renderSheet();
     await row('Mika');
-    fireEvent.click(screen.getAllByRole('button', { name: /^Like, / })[0]);
-    expect(onSignIn).not.toHaveBeenCalled();
-    act(() => sheet.onFullyDismissed?.());
-    expect(onSignIn).toHaveBeenCalledOnce();
+    const before = server.inputs.length;
+    view.update({ isAuthenticated: false });
+    expect(screen.queryByTestId('everyone-sheet')).toBeNull();
+    expect(server.inputs).toHaveLength(before);
   });
 });

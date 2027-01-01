@@ -5,21 +5,7 @@ import type { GetUserTicksQuery, UpdateTickInput as GeneratedUpdateTickInput } f
 
 export * from './tick-opinions';
 
-export const GET_USER_TICKS = gql`
-  query GetUserTicks($userId: ID!, $boardType: String!) {
-    userTicks(userId: $userId, boardType: $boardType) {
-      climbUuid
-      angle
-      status
-      attemptCount
-      difficulty
-      effectiveDifficulty
-      climbedAt
-      layoutId
-      boardDisplayName
-    }
-  }
-`;
+export { GET_USER_TICKS, GET_USER_TICKS_PAGE } from './tick-pages';
 
 // Lightweight per-board tick counts — one grouped aggregate instead of a full
 // GET_USER_TICKS list per board type. Used to infer the home feed's default
@@ -216,6 +202,7 @@ export type GetUserAscentsFeedQueryVariables = {
   input?: {
     limit?: number;
     offset?: number;
+    groupItemOffset?: number;
     boardType?: string;
     boardTypes?: string[];
     layoutIds?: number[];
@@ -344,6 +331,10 @@ export type GetUserAscentCaptionMatchesQueryResponse = {
 export const GET_USER_GROUPED_ASCENTS_FEED = gql`
   query GetUserGroupedAscentsFeed($userId: ID!, $input: AscentFeedInput) {
     userGroupedAscentsFeed(userId: $userId, input: $input) {
+      nextGroupPage {
+        offset
+        groupItemOffset
+      }
       groups {
         key
         climbUuid
@@ -407,6 +398,7 @@ export const GET_USER_GROUPED_ASCENTS_FEED = gql`
       }
       totalCount
       hasMore
+      requiresSignIn
     }
   }
 `;
@@ -445,6 +437,7 @@ export type GetUserGroupedAscentsFeedQueryVariables = {
   input?: {
     limit?: number;
     offset?: number;
+    groupItemOffset?: number;
   };
 };
 
@@ -452,8 +445,10 @@ export type GetUserGroupedAscentsFeedQueryVariables = {
 export type GetUserGroupedAscentsFeedQueryResponse = {
   userGroupedAscentsFeed: {
     groups: GroupedAscentFeedItem[];
+    nextGroupPage?: { offset: number; groupItemOffset: number } | null;
     totalCount: number;
     hasMore: boolean;
+    requiresSignIn?: boolean;
   };
 };
 
@@ -602,9 +597,9 @@ type _UpdateTickValueCompat = [UpdateTickInput] extends [GeneratedUpdateTickInpu
 const _noMissingUpdateTickField: _NoMissingUpdateTickField = true;
 const _noExtraUpdateTickField: _NoExtraUpdateTickField = true;
 const _updateTickValueCompat: _UpdateTickValueCompat = true;
-void _noMissingUpdateTickField;
-void _noExtraUpdateTickField;
-void _updateTickValueCompat;
+_noMissingUpdateTickField;
+_noExtraUpdateTickField;
+_updateTickValueCompat;
 
 export type UpdateTickVariables = {
   uuid: string;

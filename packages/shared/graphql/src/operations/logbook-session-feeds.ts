@@ -86,6 +86,10 @@ export const GET_USER_ASCENTS_FEED_WITH_SESSIONS = gql`
 export const GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS = gql`
   query GetUserGroupedAscentsFeedWithSessions($userId: ID!, $input: AscentFeedInput) {
     userGroupedAscentsFeed(userId: $userId, input: $input) {
+      nextGroupPage {
+        offset
+        groupItemOffset
+      }
       groups {
         key
         climbUuid

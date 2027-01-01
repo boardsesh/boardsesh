@@ -6,10 +6,12 @@ slices of the same epic.
 
 ## What the feeds send
 
-`userAscentsFeed` and `userGroupedAscentsFeed` are still paged by tick (offset,
-20 a page), and filters, search and sort work as before. Two fields were added.
-Both are additive, so older apps that do not ask for them see no change and the
-server does no extra work for them.
+The flat and grouped feeds keep the existing filters and sort orders. The
+flat feed pages by tick. A grouped page starts at a group offset and returns
+at most 100 entries. When `nextGroupPage` is present, send both its `offset`
+and `groupItemOffset` on the next read and merge equal group keys. This lets
+a long projecting day continue without dropping attempts. See
+[profile activity](profile-activity.md) for guest access and older clients.
 
 - `AscentFeedItem.sessionId`: the session the tick was logged in, or null.
 - `AscentFeedItem.importedFrom`: the service the tick was imported from, as a
@@ -59,23 +61,17 @@ feed already hands it out.
 
 1. The climber reading their own logbook gets the id of every session their
    ticks are in.
-2. Any other viewer, signed in or not, gets an id only when
-   `listedSessionCondition` passes for them: the session's own audience without
-   the unlisted link, plus its host and anyone who joined it. A private or
-   unlisted session they did not join gives `sessionId: null` on the row and no
-   summary, so its name and numbers never reach them. The climber's account
-   must also let the viewer see its activity (`userActivityVisibilityCondition`,
-   the check that empties a private account's Sessions feed for a non-follower):
-   a private account can make one tick public, and that tick shows on its row
-   without a session.
+2. Signed-in readers must be allowed to view both the account and the
+   session under `listedSessionCondition`. Guests see no session ids or
+   summaries in a profile preview. Public links to real sessions keep their
+   own audience checks when opened directly.
 3. Counts include only this climber's ticks that the viewer may read, through
    the same conditions the feed rows use (`buildAscentTickConditions` and
    `buildAscentClimbConditions` with no filter): the tick author's audience, the
    climb's draft and listing rule, the spray wall rule, and Aurora twins counted
    once. A crewmate's ticks and hidden ticks are never counted.
    `participantCount` is the one crew number; it counts climbers, not ticks,
-   under `sessionTickVisibleCondition`, the rule the session card's participant
-   list uses.
+   under ordinary tick privacy. Joining a session does not widen a logbook.
 4. `exportId` is never read or sent.
 5. Only a signed-in caller counts as a viewer for these checks.
 

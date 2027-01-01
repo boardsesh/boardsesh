@@ -386,6 +386,7 @@
       }
     },
     "climberLogs": {
+      "signIn": "Inicia sesión para ver a los escaladores",
       "title": "Escaladores",
       "climberCount_one": "{{formattedCount}} escalador",
       "climberCount_other": "{{formattedCount}} escaladores",
@@ -401,7 +402,7 @@
       "likeCount_other": "{{count}} me gusta",
       "quiet": "Nadie ha contado todavía cómo se escala.",
       "likeYouHeading": "Escalan como tú",
-      "likeYouEmpty": "Aquí nadie ha encadenado todavía los mismos bloques que tú.",
+      "likeYouEmpty": "Aquí aún no hay nadie con 50 encadenes en común contigo.",
       "notesHeading": "Notas",
       "seeAll": "Ver todos los escaladores",
       "seeAllCount_one": "Ver {{formattedCount}} escalador",
@@ -417,10 +418,10 @@
       "openLogA11y": "{{name}}, {{result}}. Abre el registro y sus comentarios.",
       "unknownClimber": "Escalador",
       "everyone": {
-        "title": "Los demás",
+        "title": "Escaladores",
         "sortHint": "Más recientes primero",
         "sharedHint": "Más encadenes en común primero",
-        "empty": "Nadie más ha registrado este bloque todavía.",
+        "empty": "Aún no hay registros para mostrar aquí.",
         "loadMore": "Ver más registros",
         "loadMoreError": "No se han podido cargar más registros."
       },
@@ -488,6 +489,7 @@
       "cardLabelWithUser": "Video beta de @{{username}}",
       "cardLabel": "Video beta",
       "openError": "No se pudo abrir este enlace",
+      "publicNotice": "Cualquiera que pueda abrir este bloque verá tu enlace y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro.",
       "urlInvalid": "Debe ser una URL de Instagram o TikTok",
       "shareTargetTitle": "Adjunta tu beta",
       "shareTargetPrompt": "Toca el bloque que escalaste",

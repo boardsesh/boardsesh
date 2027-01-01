@@ -80,6 +80,7 @@ export const climbVideoServer: PostEngineIO['server'] = {
         isMirror: climb.isMirror,
         bytes,
         ...toPostInput(edit, clipMs),
+        ...(post.confirmPublicBeta && { confirmPublicBeta: true }),
         ...whereItWas(post),
         // Null leaves it to the server which log, and still makes one that knows of none say so.
         ...(logUuid !== null || isBoundToLog ? { tickUuid: logUuid } : null),
@@ -122,6 +123,9 @@ export function explainTrouble(error: unknown): Trouble {
   // The server knows this id as another video. Only a new id can help, which is what "internal" gets.
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_ID_REUSED')) {
     return { kind: 'refused', reason: 'internal' };
+  }
+  if (hasGraphqlErrorCode(error, 'PUBLIC_BETA_CONFIRMATION_REQUIRED')) {
+    return { kind: 'refused', reason: 'public-confirmation' };
   }
   const isRefused =
     hasGraphqlErrorCode(error, 'CLIMB_VIDEO_UNAVAILABLE') ||
