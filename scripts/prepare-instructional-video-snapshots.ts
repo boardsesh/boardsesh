@@ -80,13 +80,11 @@ async function main(): Promise<void> {
   try {
     await client.send(new HeadBucketCommand({ Bucket: TUTORIAL_SNAPSHOT_BUCKET }));
   } catch (error: unknown) {
-    if (
-      !(
-        error instanceof Error &&
-        '$metadata' in error &&
-        (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
-      )
-    ) {
+    if (!(
+      error instanceof Error &&
+      '$metadata' in error &&
+      (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
+    )) {
       throw error;
     }
     await client.send(new CreateBucketCommand({ Bucket: TUTORIAL_SNAPSHOT_BUCKET }));
