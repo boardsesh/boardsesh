@@ -43,8 +43,8 @@ export function ClimbOfRecordings({ archive, chosen, match, previous, recent, is
   );
   const current = evidence === 'chosen' ? project : null;
   const known = useMemo(
-    () => ({ current, match, previous, recent, isMatching }),
-    [current, match, previous, recent, isMatching],
+    () => ({ current, match, previous, recent, isMatching, filmedMs: clip.filmedMs }),
+    [current, match, previous, recent, isMatching, clip.filmedMs],
   );
   const still = <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.still} />;
   const renderHolds = useCallback(
