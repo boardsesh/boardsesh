@@ -19,7 +19,8 @@ export type AppMenuAction = {
   disabled?: boolean;
   /**
    * SF Symbol name shown on the native iOS dropdown row (e.g. `person.2.fill`).
-   * iOS-only: the Android Compose menu has no SF Symbols, so it's ignored there.
+   * Android draws the Material icon `MENU_ROW_ICONS` lists for that symbol, so a
+   * symbol no menu has used yet needs an entry there. Web ignores it.
    */
   systemIcon?: string;
   /**

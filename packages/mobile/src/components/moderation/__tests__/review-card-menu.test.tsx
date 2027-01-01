@@ -82,7 +82,7 @@ vi.mock('../../../providers/theme-provider', async () => {
 });
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../AppMenu', () => ({ AppMenu: (props: AppMenuProps) => menu.AppMenu && <menu.AppMenu {...props} /> }));
-vi.mock('../../AppMenu.icons.android', () => ({ MORE_VERT_ICON: 1, ADD_ICON: 2, SHARE_ICON: 3 }));
+vi.mock('../../AppMenu.icons.android', () => ({ MORE_VERT_ICON: 1, ADD_ICON: 2, SHARE_ICON: 3, MENU_ROW_ICONS: {} }));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => null }));
 vi.mock('../../climb-videos/VideoCardFace', () => ({ VideoCardFace: () => null, VideoCardCorner: () => null }));

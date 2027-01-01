@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, createRef, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import type { AppMenuHandle } from '../AppMenu.types';
+import type { AppMenuAction, AppMenuHandle } from '../AppMenu.types';
 
 // The Compose tree can't mount under vitest, so each Compose primitive renders as
 // a tagged DOM node: enough to tell an IconButton from a Text.
@@ -142,7 +142,12 @@ vi.mock('../../providers/theme-provider', async () => {
   return { useTheme: () => theme };
 });
 
-vi.mock('../AppMenu.icons.android', () => ({ MORE_VERT_ICON: 1, ADD_ICON: 2, SHARE_ICON: 3 }));
+vi.mock('../AppMenu.icons.android', () => ({
+  MORE_VERT_ICON: 1,
+  ADD_ICON: 2,
+  SHARE_ICON: 3,
+  MENU_ROW_ICONS: { trash: 4, flag: 5 },
+}));
 
 import { AppMenu } from '../AppMenu.android';
 import { makeThemeMock } from '../../test/theme-mock';
@@ -400,6 +405,43 @@ describe('AppMenu (Android) palette rows', () => {
     expect(items).toHaveLength(3);
     fireEvent.click(items[1] as Element);
     expect(onSelectIndex).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('AppMenu (Android) row icons', () => {
+  const rowIcons = (actions: AppMenuAction[]) => {
+    const { container } = render(
+      createElement(AppMenu, { iconName: 'more', accessibilityLabel: 'More', actions, onSelectIndex: vi.fn() }),
+    );
+    return [...container.querySelectorAll('[data-item]')].map((item) => {
+      const icon = item.querySelector('[data-compose-icon]');
+      return icon && { source: icon.getAttribute('data-compose-icon'), tint: icon.getAttribute('data-tint') };
+    });
+  };
+
+  it("leads each row with its action's icon: quiet, or in the colour of a destructive or disabled label", () => {
+    const { m3, systemColors } = makeThemeMock({ variant: 'material' });
+    expect(
+      rowIcons([
+        { label: 'Report', systemIcon: 'flag' },
+        { label: 'Delete', systemIcon: 'trash', destructive: true },
+        { label: 'Report', systemIcon: 'flag', disabled: true },
+      ]),
+    ).toEqual([
+      { source: '5', tint: systemColors.secondaryLabel },
+      { source: '4', tint: m3.error },
+      { source: '5', tint: systemColors.tertiaryLabel },
+    ]);
+  });
+
+  it('draws none for a row without one, for a symbol it has no icon for, or beside the ✓', () => {
+    expect(
+      rowIcons([
+        { label: 'Plain' },
+        { label: 'Unknown', systemIcon: 'not.a.symbol' },
+        { label: 'Picked', systemIcon: 'flag', selected: true },
+      ]),
+    ).toEqual([null, null, null]);
   });
 });
 

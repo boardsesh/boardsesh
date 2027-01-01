@@ -3,8 +3,8 @@
 // re-creation) with the real Compose dropdown — M3 ripple, elevation, open/close
 // motion for free. The anchor is a flat `Text` + caret trigger
 // or, in icon mode, an M3 IconButton (a 24dp more_vert in a 48dp
-// target) for the overflow family and a bare glyph for the rest; the active row shows a leading ✓
-// (no SF Symbols on Android), destructive rows take the `m3.error` text colour,
+// target) for the overflow family and a bare glyph for the rest; a row leads with its
+// action's icon (`MENU_ROW_ICONS`), or a ✓ on the active row. Destructive rows take the `m3.error` colour,
 // disabled rows are `enabled={false}` and `dividerBefore` draws an M3
 // `HorizontalDivider` above its row. Controlled `expanded` state, closed on each
 // select.
@@ -37,7 +37,7 @@ import { spacing } from '../theme/tokens';
 import { topBarByVariant } from '../theme/top-bar';
 import { androidAnchorIcon, anchorGlyphForIcon, isMenuActionSelectable, resolveMenuActions } from './AppMenu.logic';
 import type { AppMenuProps } from './AppMenu.types';
-import { ADD_ICON, MORE_VERT_ICON, SHARE_ICON } from './AppMenu.icons.android';
+import { ADD_ICON, MENU_ROW_ICONS, MORE_VERT_ICON, SHARE_ICON } from './AppMenu.icons.android';
 
 // Down-caret glyph: the Compose `Icon` needs a vector-drawable source and @expo/ui
 // bundles none for a chevron, so a muted glyph stands in (mirrors MoreForm's `›`).
@@ -111,7 +111,7 @@ export function AppMenu(props: AppMenuProps) {
   // back to a default that's dark-on-dark when the in-app theme differs from the OS
   // scheme (the bug this fixes). Sourced from `useTheme()`, which is scheme-aware.
   const labelColor = systemColors.label as string;
-  const caretColor = systemColors.secondaryLabel as string;
+  const quietColor = systemColors.secondaryLabel as string;
   // Same reason a disabled row needs its own colour here: `disabledTextColor` only
   // reaches the item's default content, not the `Text` we hand to its slot.
   const disabledColor = systemColors.tertiaryLabel as string;
@@ -136,6 +136,10 @@ export function AppMenu(props: AppMenuProps) {
           return labelColor;
         };
         const itemColor = resolveItemColor();
+        const { systemIcon } = actions[index];
+        const rowIcon = systemIcon ? MENU_ROW_ICONS[systemIcon] : undefined;
+        // M3 sets a plain row's icon quieter than its label.
+        const isPlainRow = !action.isDisabled && !action.isDestructive;
         // One pick per tap: the ticked row's `selectable` and its own click
         // run the same pick, and a tap that reaches both reports it once.
         let picked = false;
@@ -177,6 +181,11 @@ export function AppMenu(props: AppMenuProps) {
                   <Text color={brandAccentColor(brandColors)}>✓</Text>
                 </DropdownMenuItem.LeadingIcon>
               ) : null}
+              {!action.showCheck && rowIcon ? (
+                <DropdownMenuItem.LeadingIcon>
+                  <Icon source={rowIcon} size={24} tint={isPlainRow ? quietColor : itemColor} />
+                </DropdownMenuItem.LeadingIcon>
+              ) : null}
               <DropdownMenuItem.Text>
                 <Text color={itemColor}>{action.label}</Text>
               </DropdownMenuItem.Text>
@@ -199,7 +208,7 @@ export function AppMenu(props: AppMenuProps) {
             <Icon
               source={ANCHOR_ICONS[anchorIcon]}
               size={topBarByVariant.material.glyphSize}
-              tint={props.iconColor ?? caretColor}
+              tint={props.iconColor ?? quietColor}
             />
           </IconButton>
         );
@@ -248,7 +257,7 @@ export function AppMenu(props: AppMenuProps) {
               style={{
                 typography: 'titleMedium',
               }}
-              color={caretColor}
+              color={quietColor}
             >
               {` ${CARET}`}
             </Text>
