@@ -44,12 +44,7 @@ export default function PlaceSheet({
           <AudienceChoice picker={picker} disabled={false} />
         </>
       ) : null}
-      {choices ? (
-        <>
-          <SectionHeader title={t('place.which')} />
-          <BoardOptions boardName={boardName} {...choices} />
-        </>
-      ) : null}
+      {choices ? <BoardOptions boardName={boardName} {...choices} /> : null}
     </VideoLogSheet>
   );
 }

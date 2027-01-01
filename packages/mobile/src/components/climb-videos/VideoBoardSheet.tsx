@@ -4,7 +4,6 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { InlineSheetError } from '../InlineSheetError';
 import { ModalSheet } from '../ModalSheet';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { BoardOptions, type BoardOptionsProps } from './BoardOptions';
@@ -35,7 +34,8 @@ export default function VideoBoardSheet({
   return (
     <ModalSheet
       visible={visible}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // As tall as what there is to pick, so the sizes under their boards are in sight.
+      enableDynamicSizing
       androidContentSized
       onDisplaced={onClose}
       onClose={onClose}

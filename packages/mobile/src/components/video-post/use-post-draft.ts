@@ -10,10 +10,12 @@ import { dropVideoDraft, type VideoDraft } from './open-post-video';
 import type { LogToPost } from './use-log-to-post';
 import type { ApprovedPlace } from './use-place-to-post';
 
-type Place = { boardUuid: string | null; logUuid: string | null; approve: () => ApprovedPlace | null } & Pick<
-  LogToPost,
-  'begin'
->;
+type Place = {
+  boardUuid: string | null;
+  wallSizeId: number | null;
+  logUuid: string | null;
+  approve: () => ApprovedPlace | null;
+} & Pick<LogToPost, 'begin'>;
 
 /**
  * Posts the picked video, once, and closes the screen: from then on its job has the file. Until then the picker's
@@ -22,7 +24,7 @@ type Place = { boardUuid: string | null; logUuid: string | null; approve: () => 
 export function usePostDraft(
   draftId: string,
   draft: VideoDraft,
-  { boardUuid, logUuid, approve, begin }: Place,
+  { boardUuid, wallSizeId, logUuid, approve, begin }: Place,
   generation: number,
   onPosted: () => void,
 ) {
@@ -59,11 +61,13 @@ export function usePostDraft(
       trackVideoImport(videoPostConfirmed({ count: 1, surface: archive ? 'library' : 'climb' }));
       const place = archive ? approve() : null;
       const approved = archive && place ? { ...place, attempt: archive.attempt } : null;
-      videoPostActions.add([draftJob({ draft, edit, boardUuid, logUuid, approved, settle: begin(), generation, t })]);
+      videoPostActions.add([
+        draftJob({ draft, edit, boardUuid, wallSizeId, logUuid, approved, settle: begin(), generation, t }),
+      ]);
       lender?.onPosted();
       onPosted();
     },
-    [archive, draft, boardUuid, logUuid, approve, begin, generation, t, lender, onPosted],
+    [archive, draft, boardUuid, wallSizeId, logUuid, approve, begin, generation, t, lender, onPosted],
   );
   return { isPosted, post };
 }

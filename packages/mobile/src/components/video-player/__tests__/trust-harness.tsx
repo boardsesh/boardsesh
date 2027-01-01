@@ -110,6 +110,7 @@ vi.mock(
   '../../ActivityIndicator',
   async () => (await import('../../video-post/__tests__/fake-native')).controls.ActivityIndicator,
 );
+vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
 vi.mock('../../Button', async () => (await import('./fake-sheets')).sheets.Button);
 vi.mock(
   '../../InlineSheetError',

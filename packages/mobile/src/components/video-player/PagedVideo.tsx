@@ -233,11 +233,11 @@ export const PagedVideo = memo(function PagedVideo({
   });
   const { open: changeBoard, ...boardChange } = useChangeBoard(video, generation, !review);
   const where = useVideoPlace(video, boardChange);
-  const { board: filmedOn, namesLostBoard } = boardChange;
+  const { board: filmedOn, wallSize, namesLostBoard } = boardChange;
   useEffect(() => {
     // With the board and the log they gave it, or a page they come back to would have the old ones again.
-    seen.video.current = { ...onLog, board: filmedOn, namesLostBoard };
-  }, [seen, onLog, filmedOn, namesLostBoard]);
+    seen.video.current = { ...onLog, board: filmedOn, wallSize, namesLostBoard };
+  }, [seen, onLog, filmedOn, wallSize, namesLostBoard]);
   const isSocial = isLive && source.kind !== 'gone' && !review;
   const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
   const isHidden = trust.isHidden || isGone;

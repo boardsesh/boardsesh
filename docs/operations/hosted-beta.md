@@ -195,11 +195,14 @@ A video can say on which board it was filmed (`hosted_beta_videos.board_id`, #91
 
 Its climber sees the name of a board they can still open. `seenBy` tells them, and nobody else, who sees it too:
 
-| `seenBy` | The board | The app says |
-|---|---|---|
-| `EVERYONE` | Shows, and is public | "Shows on your video" |
-| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" |
-| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" |
+| `seenBy` | The board | The app says | In the list of boards |
+|---|---|---|---|
+| `EVERYONE` | Shows, and is public | Nothing | "Everyone sees it" |
+| `WITH_ACCESS` | Shows, but is unlisted, for followers or by invitation | "Climbers without access only see Kilter Board" | "Climbers with access" |
+| `NOBODY` | Has one of the reasons above to stay hidden from everybody | "Climbers only see Kilter Board" | "Only you" |
+
+Every board in the list says who sees it before the tap, because a tap in **Change board** saves it. While the server
+has not answered, a board that the phone alone knows of can say "Maybe everyone".
 
 A climber can lose access to a board that others still see on their video. Then `board` is null for them and
 `namesLostBoard` is true. The app says so without the name, and "Don't show a board" in Change board takes it
@@ -210,7 +213,7 @@ rules as any other viewer.
 
 A climber who has no board saved, or doesn't know which one it was, can say how big the wall was
 (`hosted_beta_videos.size_id`). The climb already has the type, the layout and the angle, so the size is all that is
-missing. The app doesn't ask for it yet. The code is `packages/backend/src/graphql/resolvers/climb-videos/wall-sizes.ts`.
+missing. The code is `packages/backend/src/graphql/resolvers/climb-videos/wall-sizes.ts`.
 
 - **A board or a size, never both.** The size of a hidden board would say something about that board. The check
   `hosted_beta_videos_board_or_size_check` holds it for whoever writes the row, and a read says no size next to a board.
@@ -232,13 +235,22 @@ missing. The app doesn't ask for it yet. The code is `packages/backend/src/graph
   whole catalogue. The setup pickers in the app keep the longer `setupSizeLabel()`. The names aren't translated. An app
   that wants that can go by the id.
 
-**For the app, when it asks for a size:**
+**In the app** the sizes are in the same sheet as their boards (`BoardOptions.tsx`): **Your boards**, **Another wall**
+and **Don't show a board**, one row each, and a tap is the answer. Without sizes there is no **Another wall**. A size
+and **Don't show a board** say nothing about who sees them. When a server refuses the size of a post, the app remembers
+that, offers no sizes, and one that was picked is an open question again. The posting details, **Change board** and the names on the video show it as
+"Kilter Homewall · 10×12" (`sizedWall()`), with no gym to open. A screen reader says "10 by 12" (`spokenSize()`).
 
-1. Show the `wallSize` in the server's answer, never the size that was tapped. One that doesn't fit is dropped when the
+1. It shows the `wallSize` in the server's answer, never the size that was tapped. One that doesn't fit is dropped when the
    video is posted, without an error.
 2. The size on a video can be missing from `wallSizes`, when the climb has changed since. Sending it again is
-   `CLIMB_VIDEO_SIZE`. So the picker needs a row for the current size that isn't in the list, and picking that row
-   sends nothing.
+   `CLIMB_VIDEO_SIZE`. So the current size, or the current board, has a row on top when it isn't in the list. Picking
+   that row sends nothing, and it is gone once they picked another one.
+3. The app never picks a size. One they picked before posting stays when they change the log, and goes when the new list
+   is without it.
+4. On `CLIMB_VIDEO_SIZE` the sheet stays open, says so and asks for the list again.
+5. A server from before sizes refuses the fields. `askForVideos` asks again without them and remembers that for 15
+   minutes, so there is no **Another wall**. A post drops `wallSizeId` and still goes up on its log.
 
 **What doesn't touch it.** A merge of two boards moves videos with a board, and those have no size. When the row of a
 board goes, its videos end up with neither. The export of a climber's data has neither the board nor the size, and
@@ -945,8 +957,9 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   Without a log it is the board of the live session, then the active one, and each only when its type and layout are
   the climb's. Location is never used. For a board that not everyone may see, the row also says what climbers see
   instead. That comes from the server, so without a signal the row says what it depends on. The sheet has the climber's
-  boards that fit, and **Don't show a board**. A climber without a board that fits hears nothing about boards. The
-  queue saves the uuids of the board and the log with the video. A record from before has none, and is still sent. The
+  boards that fit, and **Don't show a board**. A climber without a board that fits can say [how big
+  the wall was](#the-size-of-the-wall-without-a-board), and hears nothing about boards where there is no size to say. The
+  queue saves the uuids of the board and the log and the id of the size with the video. A record from before has none, and is still sent. The
   version of a record stays 1, so an older app reads it too.
 - **After Post** the screen closes, back to where they came from, for one video and for several. It has nothing more to do:
   - **One owner.** `videoPosts` has everything from the yes on. What still has to be cut, checked once more and logged is a
@@ -1969,7 +1982,7 @@ key. A deploy that starts by itself takes a changed secret along too, so don't l
 key may have leaked. For one video, delete it.
 
 **Rolling the backend back** below a version that added a field to `ClimbVideo` breaks every list of videos and
-the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far, and `wallSize` once an app asks for it). Fix it forward, or roll
+the admins' queue in apps that already ask for it (`board`, `layoutId`, `likeCount` and `wallSize` so far). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
 `parentCommentUuid`, so below the version that has those it breaks for everybody. And the app sends

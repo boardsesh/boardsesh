@@ -7,13 +7,18 @@ const REMEMBER_FOR_MS = 15 * 60_000;
  */
 export function createServerRefusal(field: RegExp) {
   let refusedAt: number | null = null;
+  const remember = (now: number = Date.now()) => {
+    refusedAt = now;
+  };
   return {
+    /** It was told in another way, such as by a refused input field. */
+    remember,
     isRefused: (now: number = Date.now()): boolean => refusedAt !== null && now - refusedAt < REMEMBER_FOR_MS,
     /** Whether this error is that refusal. It is remembered then. */
     learn(error: unknown, now: number = Date.now()): boolean {
       const isRefusal = error instanceof Error && field.test(error.message);
       if (isRefusal) {
-        refusedAt = now;
+        remember(now);
       }
       return isRefusal;
     },
@@ -34,6 +39,12 @@ export const logUuidRefusal = createServerRefusal(/Cannot query field \\?"logUui
 
 /** The server is from before a video named the links it stands in for. Those keep their cards then. */
 export const linksElsewhereRefusal = createServerRefusal(/Cannot query field \\?"linksElsewhere\\?"/);
+
+/**
+ * The server is from before the size of a wall. Its videos then only say which board, and there are no sizes to pick.
+ * Both fields came at once.
+ */
+export const wallSizeRefusal = createServerRefusal(/Cannot query field \\?"wallSizes?\\?"/);
 
 /** The server is from before `climbVideoBoards` took a log. It goes by the newest log of the past week then. */
 export const boardOfLogRefusal = createServerRefusal(/Unknown argument \\?"tickUuid\\?"/);

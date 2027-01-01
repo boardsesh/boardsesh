@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
-import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import type { ClimbVideoBoard, ClimbVideoWallSize } from '../../lib/video-post/climb-video-requests';
+import { isSamePlace } from './approved-place';
 import type { Audience } from './audience';
 import type { NewLogFormProps } from './NewLogForm';
 import type { VideoDraft } from './open-post-video';
@@ -18,6 +19,8 @@ const PlaceSheet = lazy(() => import('./PlaceSheet'));
 export type ApprovedPlace = {
   log: ApprovedLog;
   board: ClimbVideoBoard | null;
+  /** Instead of a board. */
+  wallSize: ClimbVideoWallSize | null;
   /** They were never asked for the board, so no board is not their answer. */
   isBoardOpen?: true;
 };
@@ -28,11 +31,16 @@ export type PlaceToPost = {
   audience: Audience;
   log: LogToPost;
   board: ClimbVideoBoard | null;
+  /** How big the wall was, when they said that instead of a board. */
+  wallSize: ClimbVideoWallSize | null;
   /** Whether the server has answered about the boards. */
   boardList: BoardToPost['list'];
+  /** Nobody has said which board it was, also when the server has yet to say what there is to pick. */
+  isBoardOpen: boolean;
   /** The type of the board, which everybody sees. */
   boardName: string;
-  /** What they can pick, or null when they have no board that fits. */
+  layoutId?: number;
+  /** What they can pick, or null when no board of theirs fits and there is no size to say. */
   boards: BoardToPost['choices'];
   /** Who can watch, in words. */
   watchers: string;
@@ -81,10 +89,13 @@ export function usePlaceToPost(
   const [before] = useState(approved);
   const {
     board,
+    wallSize,
     boardName,
+    layoutId,
     list: boardList,
+    isOpen: isBoardOpen,
     choices,
-  } = useBoardToPost(picked, log.existingUuid, pin, before?.isBoardOpen ? undefined : before?.board);
+  } = useBoardToPost(picked, log.existingUuid, pin, before && !before.isBoardOpen ? before : undefined);
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked);
   const target = useMemo(
@@ -108,7 +119,7 @@ export function usePlaceToPost(
   }, [pin, open]);
   const isSettled = !log.isWaiting && !mustChoose;
   // A board that comes in by itself is no other answer than none was.
-  const isSameBoard = !!approved?.isBoardOpen || (approved?.board?.uuid ?? null) === (board?.uuid ?? null);
+  const isSameBoard = !!approved?.isBoardOpen || isSamePlace(approved, { board, wallSize });
   const problem = () => {
     if (log.needsGrade) {
       return t('log.needsGrade');
@@ -120,8 +131,11 @@ export function usePlaceToPost(
     audience,
     log,
     board,
+    wallSize,
     boardList,
+    isBoardOpen,
     boardName,
+    layoutId,
     boards: choices,
     watchers: audiences[audience],
     picker: shownPicker,

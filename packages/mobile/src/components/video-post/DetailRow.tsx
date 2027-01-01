@@ -1,4 +1,6 @@
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { spokenSize } from '../../lib/climb-videos/video-place';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
@@ -22,6 +24,7 @@ type DetailRowProps = {
 
 /** One thing about what is posted, with its answer at the end. */
 export function DetailRow({ icon, title, about, value, isMissing = false, onPress, testID }: DetailRowProps) {
+  const { t } = useTranslation('video');
   const content = (
     <>
       <View style={styles.icon}>
@@ -61,7 +64,7 @@ export function DetailRow({ icon, title, about, value, isMissing = false, onPres
       onPress={onPress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={[title, value, about].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, value && spokenSize(value, t), about].filter(Boolean).join(', ')}
       style={insetGroupedRowStyles.row}
       testID={testID}
     >

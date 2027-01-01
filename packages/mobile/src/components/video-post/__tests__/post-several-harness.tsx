@@ -176,13 +176,16 @@ vi.mock('../use-place-to-post', () => ({
     return {
       target: approved?.log.target ?? { ...target, isHidden: false },
       board: phone.board,
+      wallSize: null,
       boardList: 'ready',
+      isBoardOpen: false,
       boardName: 'kilter',
       boards: phone.board && {
         list: 'ready',
         boards: [phone.board],
         chosenUuid: phone.board.uuid,
         onPick: () => {},
+        onPickSize: () => {},
         onAskAgain: () => {},
       },
       watchers: 'Everyone can watch',

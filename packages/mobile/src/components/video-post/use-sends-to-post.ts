@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { videoPlace } from '../../lib/climb-videos/video-place';
+import { sizedWall, videoPlace } from '../../lib/climb-videos/video-place';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend, type ApprovedSend } from '../../lib/video-post/send-batch';
@@ -131,14 +131,16 @@ export function useSendsToPost(
   const askAbout = async (sends: readonly BatchChoice[], latest: Awaited<ReturnType<typeof askAgain>>) => {
     const names = new Map<string, string[]>();
     const asked = sends.flatMap((item) => {
-      const { attempt, log, board } = item;
+      const { attempt, log, board, wallSize } = item;
       const now = latest.get(attempt.id);
       if (!now || now.needsReview) {
         return [];
       }
       const who = audiences[now.who];
       // The post names its board, also of one that had no page.
-      const place = board && videoPlace(board, attempt.boardName, t);
+      const place = wallSize
+        ? sizedWall(attempt.boardName, attempt.layoutId, wallSize)
+        : board && videoPlace(board, attempt.boardName, t);
       // It can have been found since they said yes.
       const name = nameOf((clips.find(({ id }) => id === attempt.id) ?? attempt).climbName);
       names.set(who, [...(names.get(who) ?? []), place ? `${name} (${place})` : name]);

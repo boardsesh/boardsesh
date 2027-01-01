@@ -25,16 +25,20 @@ export const withPick = (picks: BoardPicks, ids: readonly string[]): BoardPicks 
 
 /**
  * One row for the same answer to the same question. Two answers that came out the same stay two rows, or changing one
- * of them would change the other as well. What they can't pick a board for has no row.
+ * of them would change the other as well. What has neither a board nor a size to pick has no row.
  */
 export const byBoard = (sends: readonly Placed[], picks: BoardPicks) =>
   groupBy(
     sends.filter(({ place }) => place.boards !== null),
-    ({ id, place: { boardName, boards } }) =>
+    ({ id, place: { boardName, layoutId, boards } }) =>
       JSON.stringify([
         picks.get(id) ?? null,
         boardName,
+        // Two layouts can share the ids of their sizes, and the row names the layout.
+        layoutId ?? null,
         boards?.chosenUuid ?? String(boards?.chosenUuid),
+        boards?.chosenSizeId ?? null,
         boards?.boards.map(({ uuid }) => uuid).sort(),
+        boards?.sizes?.map(({ id }) => id).sort(),
       ]),
   );

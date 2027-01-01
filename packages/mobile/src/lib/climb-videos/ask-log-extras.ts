@@ -1,5 +1,5 @@
 import { GET_LOG_EXTRAS } from '@boardsesh/graphql/operations/log-extras';
-import { getHttpClient } from '../graphql/client';
+import { askWithoutWallSize } from '../video-post/ask-for-videos';
 import { listening } from '../video-post/climb-video-requests';
 import type { LogExtras } from './log-extras';
 import { logExtrasRefusal } from './server-refuses';
@@ -14,7 +14,7 @@ export async function askLogExtras(tickUuids: readonly string[]): Promise<readon
   }
   const hear = listening();
   try {
-    const { logExtras } = await getHttpClient().request<{ logExtras: readonly LogExtras[] }>(GET_LOG_EXTRAS, {
+    const { logExtras } = await askWithoutWallSize<{ logExtras: readonly LogExtras[] }>(GET_LOG_EXTRAS, {
       tickUuids,
     });
     hear(logExtras.flatMap(({ videos }) => videos));

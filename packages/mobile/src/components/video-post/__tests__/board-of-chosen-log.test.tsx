@@ -1,135 +1,16 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClimbVideoBoard, ClimbVideoBoardChoices } from '../../../lib/video-post/climb-video-requests';
-import type { BoardToPost } from '../use-board-to-post';
+import { act, cleanup } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listed, open, phone, serverAnswer, settled, TARGET, type Asked } from './place-harness';
+import { wallSizeRefusal } from '../../../lib/climb-videos/server-refuses';
+import { approvedPlace } from '../approved-place';
 
-// The log and the board of one post together, with the server, the logbook and the account as fakes.
-
-type Asked = [boardName: string, climbUuid: string, also: readonly string[], tickUuid: string | null];
-const { phone } = vi.hoisted(() => ({
-  phone: {
-    asked: [] as unknown[],
-    answer: async (_asked: unknown[]): Promise<unknown> => null,
-    logs: [] as unknown[],
-    savedOn: [] as unknown[],
-    /** The boards in the sheet. */
-    sheet: null as unknown,
-  },
-}));
-vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
-vi.mock('expo-crypto', () => ({ randomUUID: () => 'new-log' }));
-vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
+// The sheet is there all the time.
 vi.mock('../../../hooks/use-deferred-sheet-data', () => ({
   useDeferredSheetData: () => ({ data: true, visible: true, open: () => {}, close: () => {}, clearIfClosed: () => {} }),
 }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useBoardBySlug: () => ({ data: undefined }) }));
-vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: { enabled: false } }) }));
-vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
-vi.mock('../../../lib/video-post/climb-video-requests', () => ({
-  climbVideoBoards: (...asked: unknown[]) => {
-    phone.asked.push(asked);
-    return phone.answer(asked);
-  },
-}));
-vi.mock('../../../providers/queue/queue-contexts', () => ({ useSessionBoardPath: () => '' }));
-vi.mock('../../climb-videos/use-climb-logs', () => ({
-  useClimbLogs: () => ({ logs: phone.logs, list: 'ready', askAgain: () => {} }),
-}));
-vi.mock('../../play-drawer/use-spray-tick-stats', () => ({ useSprayTickStats: () => ({ requiresGrade: false }) }));
-vi.mock('../../privacy/use-publication-audience', () => ({
-  usePublicationAudience: () => ({ enabled: false, audience: 'public', revisionChanged: false }),
-}));
-vi.mock('../PlaceSheet', () => ({
-  default: ({ board }: { board: unknown }) => {
-    phone.sheet = board;
-    return null;
-  },
-}));
-vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
-vi.mock('../use-log-audience', () => ({
-  useIsLogGone: () => false,
-  useLogAudience: () => ({ audience: 'public', canChange: false }),
-}));
-vi.mock('../use-new-log-day', () => ({ useNewLogDay: () => ({}) }));
-vi.mock('../use-post-audience', () => ({ usePostAudience: () => 'public' }));
-vi.mock('../use-save-new-log', () => ({
-  useSaveNewLog:
-    () =>
-    async ({ boardUuid }: { boardUuid: string | null }) =>
-      phone.savedOn.push(boardUuid),
-}));
-vi.mock('../use-short-audience', () => ({ useShortAudience: () => ({}) }));
 
-import { climbLog } from '../../../dev/fixtures/climb-logs';
-import { usePlaceToPost, type ApprovedPlace, type PlaceToPost } from '../use-place-to-post';
-
-const listed = (uuid: string): ClimbVideoBoard => ({
-  uuid,
-  name: `Board ${uuid}`,
-  gymUuid: null,
-  gymName: null,
-  seenBy: 'NOBODY',
-});
-/** Each log was on a board of its own, which is only in the list for that log, or for who names it. */
-const BOARD_OF: Record<string, string> = { 'log-x': 'x', 'log-y': 'y' };
-const serverAnswer = ([, , also, tickUuid]: Asked): ClimbVideoBoardChoices => {
-  const loggedOnUuid = (tickUuid && BOARD_OF[tickUuid]) ?? null;
-  const uuids = new Set(['home', ...also, ...(loggedOnUuid ? [loggedOnUuid] : [])]);
-  return { boards: [...uuids].map(listed), loggedOnUuid };
-};
-const settled = () =>
-  act(async () => {
-    await vi.dynamicImportSettled();
-    await new Promise((resolve) => setTimeout(resolve));
-  });
-
-async function open(approved: ApprovedPlace | null = null) {
-  const target = {
-    climb: { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false },
-    layoutId: 1,
-    isFromLog: true,
-    logUuids: ['log-x'],
-    difficulty: null,
-    isHidden: false,
-    sticker: null,
-    caption: '',
-  };
-  let place!: PlaceToPost;
-  function Page() {
-    place = usePlaceToPost({ target, filmedMs: null }, approved && { approved });
-    return place.sheet;
-  }
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Page />
-    </QueryClientProvider>,
-  );
-  await settled();
-  const after = async (change: () => void) => {
-    act(change);
-    await settled();
-  };
-  return {
-    place: () => place,
-    board: () => place.board?.uuid ?? null,
-    pickLog: (uuid: string | null) => after(() => place.log.choices.onPick(uuid)),
-    pickBoard: (uuid: string | null) => after(() => (phone.sheet as BoardToPost).choices?.onPick(uuid)),
-    listed: () => (phone.sheet as BoardToPost).choices?.boards.map((board) => board.uuid),
-  };
-}
-
-beforeEach(() => {
-  Object.assign(phone, {
-    asked: [],
-    answer: async (asked: unknown[]) => serverAnswer(asked as Asked),
-    logs: ['log-x', 'log-y', 'temp-1'].map((uuid, index) => climbLog(uuid, 1000 * (index + 1), { climb_uuid: 'abc' })),
-    savedOn: [],
-    sheet: null,
-  });
-});
-afterEach(cleanup);
+afterEach(() => wallSizeRefusal.forget());
 
 describe('the board of a new video', () => {
   it('follows the log that they choose', async () => {
@@ -196,9 +77,122 @@ describe('the board of a new video', () => {
 
   it('is still what they approved earlier, also when it is of another log', async () => {
     const first = await open(null);
-    const approved = { log: first.place().log.approve()!, board: listed('y') };
+    const approved = { log: first.place().log.approve()!, board: listed('y'), wallSize: null };
     cleanup();
     const again = await open(approved);
     expect([again.board(), again.place().isAsApproved]).toEqual(['y', true]);
+  });
+});
+
+describe('how big the wall was', () => {
+  const SIZES = [
+    { id: 25, label: '10×12 · Full Ride' },
+    { id: 17, label: '7×10 · Full Ride' },
+  ];
+
+  it('is never a guess, and a board of theirs still is', async () => {
+    phone.sizes = SIZES;
+    const page = await open();
+    expect([page.board(), page.size(), page.choices()?.sizes]).toEqual(['x', null, SIZES]);
+    await page.pickLog(null);
+    expect([page.board(), page.size(), page.choices()?.chosenUuid]).toEqual([null, null, undefined]);
+  });
+
+  it('stays what they said, whatever log they choose after it, also while the server looks for its boards', async () => {
+    phone.sizes = SIZES;
+    const page = await open();
+    await page.pickSize(17);
+    const answer = phone.answer;
+    phone.answer = () => new Promise(() => {});
+    await page.pickLog('log-y');
+    expect([page.board(), page.size(), page.choices()?.sizes]).toEqual([null, 17, [SIZES[1]]]);
+    phone.answer = answer;
+    for (const log of ['temp-1', null, 'log-x']) {
+      await page.pickLog(log);
+      expect([log, page.board(), page.size()]).toEqual([log, null, 17]);
+    }
+  });
+
+  it('goes when they pick a board, or none, and takes the board away itself', async () => {
+    phone.sizes = SIZES;
+    const page = await open();
+    await page.pickSize(25);
+    expect([page.board(), page.size(), page.choices()?.chosenUuid]).toEqual([null, 25, null]);
+    await page.pickBoard('home');
+    expect([page.board(), page.size(), page.choices()?.chosenSizeId]).toEqual(['home', null, null]);
+    await page.pickSize(17);
+    await page.pickBoard(null);
+    expect([page.board(), page.size(), page.choices()?.chosenUuid]).toEqual([null, null, null]);
+  });
+
+  it('is open again when the climb does not fit there any more, and nothing goes along', async () => {
+    phone.sizes = SIZES;
+    const page = await open();
+    await page.pickSize(17);
+    phone.sizes = SIZES.slice(0, 1);
+    await page.pickLog('log-y');
+    expect([page.board(), page.size(), page.choices()?.chosenUuid]).toEqual([null, null, undefined]);
+  });
+
+  it('is still an open question when they went on before the server answered', async () => {
+    phone.sizes = SIZES;
+    const { answer } = phone;
+    phone.answer = () => new Promise(() => {});
+    const first = await open(null, { ...TARGET, isFromLog: false });
+    expect([first.board(), first.choices()]).toEqual([null, null]);
+    const approved = approvedPlace(first.place());
+    expect(approved).toMatchObject({ board: null, wallSize: null, isBoardOpen: true });
+    cleanup();
+    phone.answer = answer;
+    const again = await open(approved, { ...TARGET, isFromLog: false });
+    expect([again.choices()?.sizes, again.choices()?.chosenUuid]).toEqual([SIZES, undefined]);
+  });
+
+  it('stays "Don’t show a board" when that was the answer, also while the server looks', async () => {
+    const first = await open();
+    await first.pickBoard(null);
+    const approved = approvedPlace(first.place());
+    cleanup();
+    phone.answer = () => new Promise(() => {});
+    const again = await open(approved);
+    expect(again.place().isBoardOpen).toBe(false);
+  });
+
+  it.each([
+    ['a board of theirs', ['home']],
+    ['no board', []],
+  ])('is an open question on a server that went back to before sizes, with %s to pick', async (_what, boards) => {
+    phone.sizes = SIZES;
+    phone.answer = async () => ({ boards: boards.map(listed), loggedOnUuid: null, wallSizes: SIZES });
+    const page = await open();
+    await page.pickSize(17);
+    // What a post hears that went up with one.
+    wallSizeRefusal.remember();
+    await page.pickLog('log-y');
+    expect([page.size(), page.place().isBoardOpen, page.choices()]).toEqual([
+      null,
+      true,
+      expect.objectContaining({ sizes: null, chosenUuid: undefined, chosenSizeId: null }),
+    ]);
+    await page.pickBoard(null);
+    expect([page.place().isBoardOpen, page.choices()?.chosenUuid]).toEqual([false, null]);
+  });
+
+  it('can’t be one that is not in the list', async () => {
+    phone.sizes = SIZES;
+    const page = await open();
+    await page.pickSize(99);
+    expect([page.board(), page.size()]).toEqual(['x', null]);
+  });
+
+  it('is still what they approved earlier', async () => {
+    phone.sizes = SIZES;
+    const first = await open(null);
+    const approved = { log: first.place().log.approve()!, board: null, wallSize: SIZES[0] };
+    cleanup();
+    const again = await open(approved);
+    expect([again.board(), again.size(), again.place().isAsApproved]).toEqual([null, 25, true]);
+    await again.pickSize(17);
+    expect(again.place().isAsApproved).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { defaultEdit } from '@boardsesh/video-edit';
-import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import type { ClimbVideoBoard, ClimbVideoWallSize } from '../../lib/video-post/climb-video-requests';
 import type { ShownVideo, TakenDown, VideoStage } from '../../lib/climb-videos/shown-video';
 
 // One flat colour stands in for the footage of a video, here and in its poster. 9:16, like every real one.
@@ -50,6 +50,15 @@ export const CREW_BOARD: ClimbVideoBoard = {
   seenBy: 'WITH_ACCESS',
 };
 
+/** The sizes of the Kilter Homewall, as the server names them. */
+export const HOMEWALL_SIZES: readonly ClimbVideoWallSize[] = [
+  { id: 25, label: '10×12 · Full Ride' },
+  { id: 17, label: '7×10 · Full Ride' },
+  { id: 21, label: '10×10 · Full Ride' },
+];
+/** On a video that names no board. */
+export const WALL_SIZE: ClimbVideoWallSize = { id: 10, label: '12×12 with kickboard' };
+
 /** Somebody else's video. */
 export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   id: 'story-theirs',
@@ -60,6 +69,7 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   isMine: false,
   climber: { id: 'story-morgan', displayName: 'Morgan', avatarUrl: null },
   board: NAMED_BOARD,
+  wallSize: null,
   namesLostBoard: false,
   seconds: 24,
   size: { width: 720, height: 1280 },

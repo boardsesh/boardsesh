@@ -57,6 +57,10 @@ export default function DetailsSheet({ kind, sends, visible, onEdited, onClose, 
               onEdited();
               sends.forEach(({ place }) => place.boards?.onPick(uuid));
             }}
+            onPickSize={(wallSizeId) => {
+              onEdited();
+              sends.forEach(({ place }) => place.boards?.onPickSize(wallSizeId));
+            }}
           />
         ) : null}
       </View>

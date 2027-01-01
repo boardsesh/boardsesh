@@ -27,7 +27,13 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
     >
       {options.map((option) => (
         <View key={option.value}>
-          <RadioButton.Item value={option.value} label={option.label} disabled={option.disabled} position="leading" />
+          <RadioButton.Item
+            value={option.value}
+            label={option.label}
+            accessibilityLabel={option.spokenLabel}
+            disabled={option.disabled}
+            position="leading"
+          />
           {option.description ? (
             <Text variant="bodySmall" style={[styles.description, { color: systemColors.secondaryLabel as string }]}>
               {option.description}

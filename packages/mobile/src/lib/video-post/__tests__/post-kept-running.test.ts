@@ -13,6 +13,7 @@ const post = (change: Partial<VideoPost> = {}): VideoPost => ({
   owner: 'alex',
   climb: CLIMB,
   boardUuid: null,
+  wallSizeId: null,
   logUuid: null,
   isBoundToLog: false,
   edit: defaultEdit(20_000),

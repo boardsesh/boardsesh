@@ -81,6 +81,7 @@ vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
+vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../play-drawer/climbers/FollowClimberButtonView', () => ({
   FollowClimberButtonView: ({ name }: { name: string }) => <button>{`Follow ${name}`}</button>,
@@ -105,6 +106,7 @@ vi.mock('../../video-compare/CompareTopBar', async () => (await import('./fake-a
 
 import { FLAT_STILL, theirVideo } from '../../../dev/fixtures/videos';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
+import whichBoard from '../../climb-videos/VideoBoardSheet.stories';
 import cards from '../../climb-videos/VideoCards.stories';
 import feed from '../VideoFeed.stories';
 import pager from '../VideoPager.stories';
@@ -112,6 +114,7 @@ import player from '../VideoScreen.stories';
 
 const registry = buildStoryRegistry([
   { path: 'climb-videos/VideoCards.stories.tsx', module: cards },
+  { path: 'climb-videos/VideoBoardSheet.stories.tsx', module: whichBoard },
   { path: 'video-player/VideoScreen.stories.tsx', module: player },
   { path: 'video-player/VideoPager.stories.tsx', module: pager },
   { path: 'video-player/VideoFeed.stories.tsx', module: feed },
@@ -162,6 +165,38 @@ describe('the stories of the video cards', () => {
   );
 });
 
+describe('the stories of Change board', () => {
+  const [mine, sizes] = [
+    'Your boardsKilter Fullride · BlochausTraining room · BlochausGarage 40',
+    'Another wall10×12 · Full Ride7×10 · Full Ride10×10 · Full Ride',
+  ];
+  it.each([
+    ['boards-and-sizes', `Which board?${mine}${sizes}Don’t show a board`],
+    ['sizes-only', `Which board?${sizes}Don’t show a board`],
+    // What it says now is on top, in no section, and not among the others.
+    ['lost-size', `Which board?10×10 · Full Ride${mine}Another wall10×12 · Full Ride7×10 · Full RideDon’t`],
+    ['lost-board', `Which board?Kilter Fullride · Blochaus${sizes}Don’t show a board`],
+    ['one-size', `Which board?${mine}Don’t show a board`],
+    ['long-names', 'Another wallFull WallHalf KickboardNo KickboardShortShort & NarrowDon’t show a board'],
+  ])('%s shows "%s"', (key, words) => {
+    expect(read(`video-board-sheet--${key}`)).toContain(words);
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(1);
+  });
+
+  it('says of every board who sees it, before the tap, and nothing under a size or none', () => {
+    read('video-board-sheet--boards-and-sizes');
+    const said = screen.getAllByRole('radio').map(({ title }) => title);
+    expect(said).toEqual(['Everyone sees it', 'Climbers with access', 'Only you', '', '', '', '']);
+  });
+
+  it('has no way back to one that can’t be picked, once they left it', () => {
+    read('video-board-sheet--lost-size');
+    fireEvent.click(screen.getByRole('radio', { name: '7×10 · Full Ride' }));
+    expect(screen.queryByRole('radio', { name: '10×10 · Full Ride' })).toBeNull();
+    expect(screen.getByRole('radio', { checked: true }).textContent).toBe('7×10 · Full Ride');
+  });
+});
+
 describe('the stories of the player', () => {
   it.each([
     ['playing', '7 of 24go to 91×'],
@@ -183,6 +218,7 @@ describe('the stories of the player', () => {
     ['yours-no-board', '40°Kilter BoardLikeCommentsCompare'],
     ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
     ['unnamed', '40°Kilter BoardLikeCommentsCompare'],
+    ['sized', '40°Kilter Original · 12×12 with kickboardLikeCommentsCompare'],
     ['yours-with-crew', 'Training room · BlochausClimbers without access only see Kilter Board'],
     ['yours-lost', 'Kilter BoardThis video names a board you can’t open anymore. Others may still see it.'],
     ['yours-at-home', '40°Garage 40Climbers only see Kilter Board'],

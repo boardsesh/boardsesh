@@ -21,6 +21,7 @@ type Get = { id: string; use: (file: VideoFile) => Promise<void> };
 
 type TrustRequest =
   | 'setClimbVideoBoard'
+  | 'setClimbVideoWallSize'
   | 'climbVideoBoards'
   | 'reportClimbVideo'
   | 'appealClimbVideo'
@@ -233,6 +234,7 @@ export const modules = {
     },
     climbVideoBoards: request('climbVideoBoards'),
     setClimbVideoBoard: request('setClimbVideoBoard'),
+    setClimbVideoWallSize: request('setClimbVideoWallSize'),
     deleteClimbVideo: (id: string) => {
       app.deleted.push(id);
       return app.remove();

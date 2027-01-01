@@ -28,7 +28,9 @@ vi.mock('../../graphql/client', () => ({
         if (server.refuses.test('$tickUuid')) {
           throw new Error('Unknown argument "tickUuid" on field "Query.climbVideoBoards".');
         }
-        const unknown = ['logUuid', 'linksElsewhere'].filter((field) => server.refuses?.test(field));
+        const unknown = ['logUuid', 'linksElsewhere', 'wallSize', 'wallSizes'].filter((field) =>
+          server.refuses?.test(field),
+        );
         throw new Error(unknown.map((field) => `Cannot query field "${field}" on type "ClimbVideo".`).join(' '));
       }
       return server.answer;
@@ -41,7 +43,12 @@ vi.mock('../../auth-store', () => ({
 }));
 
 import { postFates } from '../../climb-videos/post-fates';
-import { boardOfLogRefusal, linksElsewhereRefusal, logUuidRefusal } from '../../climb-videos/server-refuses';
+import {
+  boardOfLogRefusal,
+  linksElsewhereRefusal,
+  logUuidRefusal,
+  wallSizeRefusal,
+} from '../../climb-videos/server-refuses';
 import { videoCommentCounts } from '../../climb-videos/video-comment-counts';
 import { videoLikes } from '../../climb-videos/video-likes';
 import { videoLogs } from '../../climb-videos/video-logs';
@@ -84,10 +91,10 @@ const post: requests.PostClimbVideoInput = {
 
 /**
  * The fields of an object type that a request leaves out, which the app's own types say are always there.
- * `linksElsewhere` isn't: only the lists have it. Nor is `largePosterUrl`, which only the crew feed asks for,
- * or the size of a wall, which nothing asks for yet.
+ * `linksElsewhere` isn't: only the lists have it. Nor is `largePosterUrl`, which only the crew feed asks for.
+ * A board has a size as well, but whoever sees the board has no use for that.
  */
-const NOT_ALWAYS = ['linksElsewhere', 'largePosterUrl', 'wallSize', 'wallSizes'];
+const NOT_ALWAYS = ['ClimbVideo.linksElsewhere', 'ClimbVideo.largePosterUrl', 'ClimbVideoBoard.wallSize'];
 function leftOut(document: DocumentNode) {
   const typeInfo = new TypeInfo(schema);
   const missing: string[] = [];
@@ -103,8 +110,9 @@ function leftOut(document: DocumentNode) {
         const asked = selections.map((field) => (field.kind === 'Field' ? field.name.value : ''));
         missing.push(
           ...Object.keys(type.getFields())
-            .filter((field) => !asked.includes(field) && !NOT_ALWAYS.includes(field))
-            .map((field) => `${type.name}.${field}`),
+            .filter((field) => !asked.includes(field))
+            .map((field) => `${type.name}.${field}`)
+            .filter((field) => !NOT_ALWAYS.includes(field)),
         );
       },
     }),
@@ -118,6 +126,7 @@ beforeEach(() => {
   logUuidRefusal.forget();
   linksElsewhereRefusal.forget();
   boardOfLogRefusal.forget();
+  wallSizeRefusal.forget();
   videoLogs.clear();
   videoCommentCounts.clear();
 });
@@ -148,6 +157,7 @@ describe('requests about climb videos, reports and blocks', () => {
       { boardName: 'kilter', climbUuid: 'abc', alsoBoardUuids: [], tickUuid: 'tick-1' },
     ],
     ['setClimbVideoBoard', () => requests.setClimbVideoBoard('one', null), { id: 'one', boardUuid: null }],
+    ['setClimbVideoBoard', () => requests.setClimbVideoWallSize('one', 10), { id: 'one', wallSizeId: 10 }],
     ['deleteClimbVideo', () => requests.deleteClimbVideo('one'), { id: 'one' }],
     [
       'reportClimbVideo',

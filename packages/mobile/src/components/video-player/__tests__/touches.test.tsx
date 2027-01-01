@@ -172,12 +172,12 @@ describe('a finger on what stands over the video', () => {
     expect(climb.touch.to - climb.touch.from).toBeGreaterThanOrEqual(40);
   });
 
-  it('keeps a long gym on one line', () => {
-    for (const gym of [null, GYM]) {
-      names({ place: 'Kilter Fullride · Blochaus', gym });
-      expect(screen.getByText('Kilter Fullride · Blochaus').getAttribute('data-lines')).toBe('1');
-      cleanup();
-    }
+  it.each([
+    ['keeps a long gym on one line', 'Kilter Fullride · Blochaus', GYM, '1'],
+    ['has a second line for the size of a wall', 'Kilter Original · 12×12 with kickboard', null, '2'],
+  ])('%s', (_what, place, gym, lines) => {
+    names({ place, gym });
+    expect(screen.getByText(place).getAttribute('data-lines')).toBe(lines);
   });
 
   it('has no place to open while it says how the video is doing', () => {

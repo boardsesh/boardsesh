@@ -4,6 +4,7 @@ import {
   isPermanentRejection,
 } from '@boardsesh/offline-sync/error-classification';
 import { toPostInput } from '@boardsesh/video-edit';
+import { wallSizeRefusal } from '../climb-videos/server-refuses';
 import {
   isExpectedAuthError,
   isGraphqlValidationFailedError,
@@ -37,13 +38,20 @@ export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, uploa
 }
 
 /**
- * A server from before videos had a log refuses the field, and gets the video without it. Not when that log is
- * for fewer people than everyone, or nobody knows: that server would show the video to all. Then it isn't posted.
+ * A server from before videos had a log or a size of wall refuses that field, and gets the video without it. Not when
+ * the log is for fewer people than everyone, or nobody knows: that server would show the video to all. Then it isn't
+ * posted.
  */
-async function sendOnLog(input: PostClimbVideoInput, isBoundToLog: boolean): Promise<ClimbVideoUpload> {
+async function sendWithout(input: PostClimbVideoInput, isBoundToLog: boolean): Promise<ClimbVideoUpload> {
   try {
     return await postClimbVideo(input);
   } catch (error) {
+    if (input.wallSizeId !== undefined && graphqlErrorRejectsUnknownInputField(error, 'wallSizeId')) {
+      // From here on nobody is offered a size, and one that was picked is an open question again.
+      wallSizeRefusal.remember();
+      const { wallSizeId: _unknown, ...withoutSize } = input;
+      return sendWithout(withoutSize, isBoundToLog);
+    }
     if (isBoundToLog || input.tickUuid == null || !graphqlErrorRejectsUnknownInputField(error, 'tickUuid')) {
       throw error;
     }
@@ -52,10 +60,18 @@ async function sendOnLog(input: PostClimbVideoInput, isBoundToLog: boolean): Pro
   }
 }
 
+/** Never both: the server refuses that. */
+function whereItWas({ boardUuid, wallSizeId }: Pick<VideoPost, 'boardUuid' | 'wallSizeId'>) {
+  if (boardUuid !== null) {
+    return { boardUuid };
+  }
+  return wallSizeId === null ? null : { wallSizeId };
+}
+
 export const climbVideoServer: PostEngineIO['server'] = {
   async post(post) {
-    const { id, climb, boardUuid, logUuid, isBoundToLog, edit, clipMs, bytes } = post;
-    const upload = await sendOnLog(
+    const { id, climb, logUuid, isBoundToLog, edit, clipMs, bytes } = post;
+    const upload = await sendWithout(
       {
         id,
         boardName: climb.boardName,
@@ -64,7 +80,7 @@ export const climbVideoServer: PostEngineIO['server'] = {
         isMirror: climb.isMirror,
         bytes,
         ...toPostInput(edit, clipMs),
-        ...(boardUuid === null ? null : { boardUuid }),
+        ...whereItWas(post),
         // Null leaves it to the server which log, and still makes one that knows of none say so.
         ...(logUuid !== null || isBoundToLog ? { tickUuid: logUuid } : null),
       },

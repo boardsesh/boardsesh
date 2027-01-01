@@ -55,7 +55,10 @@ export type PostEngineIO = {
 };
 
 export type NewPost = Partial<Pick<VideoPost, 'id'>> &
-  Pick<VideoPost, 'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut' | 'attempt'> & {
+  Pick<
+    VideoPost,
+    'climb' | 'boardUuid' | 'wallSizeId' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut' | 'attempt'
+  > & {
     /** Check before taking a copy. Never persisted or sent to the server. */
     expectedOwner?: string;
     /** Wait for Wi-Fi even when this upload alone is small. */

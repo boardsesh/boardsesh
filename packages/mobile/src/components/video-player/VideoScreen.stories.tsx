@@ -1,4 +1,12 @@
-import { CREW_BOARD, HOME_WALL, NAMED_BOARD, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
+import {
+  CREW_BOARD,
+  HOME_WALL,
+  NAMED_BOARD,
+  ownVideo,
+  takenDown,
+  theirVideo,
+  WALL_SIZE,
+} from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule } from '../../dev/stories/types';
 import { VideoPageScene, type VideoMoment, type VideoPageSceneProps } from '../../dev/stories/VideoPageScene';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
@@ -76,6 +84,9 @@ const stories: StoryModule = {
     atGym: player('On a named board in a gym', theirs, 'playing', { at }),
     atLongGym: player('In a gym with a long name', longGym, 'playing', { at }),
     unnamed: player('On a board without a name', theirVideo({ board: null }), 'playing', { at }),
+    sized: player('It only says how big the wall was', theirVideo({ board: null, wallSize: WALL_SIZE }), 'playing', {
+      at,
+    }),
     yours: player('Yours', ownVideo({ kind: 'live' }), 'playing', { at }),
     yoursOnlyYou: player('Yours: on a log that only you see', ownVideo({ kind: 'live' }), 'playing', {
       at,

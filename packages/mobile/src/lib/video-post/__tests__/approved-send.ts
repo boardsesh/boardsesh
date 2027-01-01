@@ -39,6 +39,7 @@ export const choice = (id: string, log: Partial<ApprovedSend['log']> = {}): Appr
     attempt: video(id),
     edit: { ...defaultEdit(16000), trim: { startMs: 3000, endMs: 10000 }, muted: true },
     board: null,
+    wallSize: null,
     log: {
       uuid,
       newUuid: `new-${id}`,

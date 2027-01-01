@@ -6,6 +6,7 @@ import type {
   ClimbVideoBoard,
   ClimbVideoClimber,
   ClimbVideoRemovedReason,
+  ClimbVideoWallSize,
 } from '../video-post/climb-video-requests';
 import type { PostStatus } from '../video-post/post-queue';
 import type { PostView } from '../video-post/post-views';
@@ -52,6 +53,8 @@ export type ShownVideo = {
   climber: ClimbVideoClimber | null;
   /** Where it was filmed. Null when nobody said, and when this viewer may not know. */
   board: ClimbVideoBoard | null;
+  /** How big the wall was, when its climber gave that and no board. */
+  wallSize: ClimbVideoWallSize | null;
   /** It names a board that its climber can't open any more. Others may still see that name. */
   namesLostBoard: boolean;
   /** The log it is on, for whoever may read that. */
@@ -119,6 +122,8 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   isMine: post !== null || row?.isMine === true,
   climber: row?.climber ?? null,
   board: row?.board ?? null,
+  // Not in a list from an older server, or one kept by an older app.
+  wallSize: row?.wallSize ?? null,
   namesLostBoard: row?.namesLostBoard ?? false,
   // The server can have put it on another log. A list kept by an older app says nothing about logs.
   logUuid: (row ? row.logUuid : post?.logUuid) ?? null,

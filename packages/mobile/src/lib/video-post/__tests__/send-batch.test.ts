@@ -52,6 +52,7 @@ describe('posting approved edits', () => {
       uri: 'cut-source-a',
       climb: { boardName: 'kilter', uuid: 'climb-a', name: 'Mountain', angle: 35, isMirror: true },
       boardUuid: null,
+      wallSizeId: null,
       logUuid: 'log-a',
       isBoundToLog: false,
       clipMs: 7000,
@@ -67,6 +68,17 @@ describe('posting approved edits', () => {
     ]);
     expect(phone.release).toHaveBeenCalledTimes(2);
     expect(batch.onQueued).toHaveBeenCalledTimes(2);
+  });
+
+  it('says how big the wall was instead of a board, with each video its own', async () => {
+    const { batch } = setup();
+    const [first, second] = batch.selected;
+    batch.selected = [{ ...first, wallSize: { id: 25, label: '10×12' } }, second];
+    await queueSends(batch);
+    expect(phone.queue.mock.calls.map(([sent]) => [sent.boardUuid, sent.wallSizeId])).toEqual([
+      [null, 25],
+      [null, null],
+    ]);
   });
 
   it.each(['cancel', 'sign out', 'new climb', 'trim change', 'moved to queue', 'untrimmed'] as const)(

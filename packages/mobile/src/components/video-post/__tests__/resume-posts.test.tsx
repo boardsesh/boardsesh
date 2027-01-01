@@ -32,6 +32,7 @@ vi.mock('../use-batch-logs', () => ({ useBatchLogs: () => ({ askAgain: async () 
 
 import type { ApprovedLog } from '../use-log-to-post';
 import type { Attempt } from '../../../lib/attempts/types';
+import type { ApprovedSend } from '../../../lib/video-post/send-batch';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { choice } from '../../../lib/video-post/__tests__/approved-send';
 import { fakeStorage } from '../../../lib/video-post/__tests__/fake-storage';
@@ -69,11 +70,11 @@ type PendingLog = Partial<ApprovedLog> & { waitForWifi?: boolean };
 function postAndClose(...logs: PendingLog[]) {
   return postVideosAndClose({}, logs);
 }
-function postVideosAndClose(changes: Partial<Attempt>, logs: PendingLog[]) {
+function postVideosAndClose(changes: Partial<Attempt>, logs: PendingLog[], wallSize: ApprovedSend['wallSize'] = null) {
   launch();
   const sends = logs.map(({ waitForWifi, ...log }, index) => {
     const approved = choice(index === 0 ? 'a' : 'b', log);
-    return { ...approved, waitForWifi, attempt: { ...approved.attempt, ...changes, id: uuid(index + 1) } };
+    return { ...approved, wallSize, waitForWifi, attempt: { ...approved.attempt, ...changes, id: uuid(index + 1) } };
   });
   const rows = new Map(sends.map(({ attempt }) => [attempt.id, attempt]));
   current.batch.archive.catalog.byIds = async ([id]) => [rows.get(id)].filter((row): row is Attempt => !!row);
@@ -158,6 +159,13 @@ it('posts what was left once, under the ids it had, and looks once for all of th
   launch();
   await open();
   expect(phone.queue).toHaveBeenCalledTimes(2);
+});
+
+it('still says how big the wall was', async () => {
+  const rows = postVideosAndClose({}, [{}], { id: 25, label: '10×12' });
+  expect(rows.size).toBe(1);
+  await open();
+  expect(phone.queue.mock.calls.map(([sent]) => [sent.boardUuid, sent.wallSizeId])).toEqual([[null, 25]]);
 });
 
 it('saves the new log that they made for it, for the people they chose', async () => {

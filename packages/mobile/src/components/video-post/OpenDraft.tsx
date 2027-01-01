@@ -22,7 +22,7 @@ export function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
   // The account that picked it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
   const place = usePlaceToPost(picked);
-  const { target, log, board } = place;
+  const { target, log, board, wallSize } = place;
   const draft = useMemo(() => ({ ...picked, target }), [picked, target]);
   const { archive, video } = draft;
   const latestPlace = useRef(place);
@@ -33,6 +33,7 @@ export function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
     draft,
     {
       boardUuid: board?.uuid ?? null,
+      wallSizeId: wallSize?.id ?? null,
       logUuid: log.choices.chosenUuid ?? null,
       approve,
       begin: log.begin,

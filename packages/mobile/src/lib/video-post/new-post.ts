@@ -9,6 +9,7 @@ export const newVideoPost = (input: NewPost, kept: Kept): VideoPost => ({
   ...kept,
   climb: input.climb,
   boardUuid: input.boardUuid,
+  wallSizeId: input.wallSizeId,
   logUuid: input.logUuid,
   isBoundToLog: input.isBoundToLog,
   edit: input.edit,

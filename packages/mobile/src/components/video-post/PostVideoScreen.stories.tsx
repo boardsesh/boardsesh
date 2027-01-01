@@ -88,6 +88,7 @@ function PlaceStory({
           chosenUuid: boardUuid,
           list: boards,
           onPick: setBoardUuid,
+          onPickSize: noop,
           onAskAgain: noop,
         },
       }}

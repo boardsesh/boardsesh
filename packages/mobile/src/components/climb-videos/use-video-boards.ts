@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
+import { wallSizeRefusal } from '../../lib/climb-videos/server-refuses';
 import { climbVideoBoards } from '../../lib/video-post/climb-video-requests';
 
 const STALE_AFTER_MS = 60_000;
@@ -17,9 +19,12 @@ export function useVideoBoards(
     enabled,
     staleTime: STALE_AFTER_MS,
   });
+  // An answer from before the server went back to an older version still has them, and that one can't keep a size.
+  const hasNoSizes = wallSizeRefusal.isRefused();
+  const choices = useMemo(() => (data && hasNoSizes ? { ...data, wallSizes: null } : data), [data, hasNoSizes]);
   return {
     /** Null until it has answered. */
-    choices: data ?? null,
+    choices: choices ?? null,
     /** No signal counts: then the question waits, and says nothing. */
     hasFailed: !data && fetchStatus !== 'fetching' && (isError || fetchStatus === 'paused'),
     askAgain: refetch,

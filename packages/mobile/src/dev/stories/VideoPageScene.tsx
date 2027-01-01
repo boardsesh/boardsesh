@@ -331,6 +331,7 @@ export function VideoPageScene({
           problem={t('place.notSaved')}
           visible
           onPick={noop}
+          onPickSize={noop}
           onAskAgain={noop}
           onClose={noop}
           onFullyDismissed={noop}

@@ -491,7 +491,6 @@
     "unsure": "Steht bei deinem Video, wenn die Halle öffentlich ist",
     "none": "Kein Board anzeigen",
     "spraywall": "Spraywall",
-    "whatShows": "Andere sehen das Board und die Halle, wenn beide öffentlich sind.",
     "lost": "Dieses Video nennt ein Board, das du nicht mehr öffnen kannst. Andere sehen es vielleicht noch.",
     "noneFit": "Keins deiner Boards hat diesen Boulder.",
     "loading": "Deine Boards werden geladen",
@@ -500,7 +499,14 @@
     "notSaved": "Das wurde nicht gespeichert. Versuch’s noch mal.",
     "change": "Board ändern",
     "board": "Board",
-    "choose": "Auswählen"
+    "choose": "Auswählen",
+    "yours": "Deine Boards",
+    "sizes": "Anderes Board",
+    "byEveryone": "Alle sehen es",
+    "byAccess": "Nur mit Zugriff",
+    "byMaybe": "Vielleicht alle",
+    "spokenSize": "{{width}} mal {{height}}",
+    "sizeGone": "Dieser Boulder passt nicht auf diese Größe. Wähl eine andere."
   },
   "pager": {
     "next": "Nächstes Video",

@@ -21,6 +21,7 @@ type DraftToPost = {
   draft: VideoDraft;
   edit: VideoEdit;
   boardUuid: string | null;
+  wallSizeId: number | null;
   /** The log that the screen says, saved when it is a new one. */
   settle: ReturnType<LogToPost['begin']>;
   logUuid: string | null;
@@ -38,7 +39,17 @@ type DraftToPost = {
  * A new log is saved right before that, or put in the phone's own queue. When neither works the video goes
  * nowhere: without its log it could be open to more people than the climber chose.
  */
-export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, generation, t }: DraftToPost): PostJob {
+export function draftJob({
+  draft,
+  edit,
+  boardUuid,
+  wallSizeId,
+  settle,
+  logUuid,
+  approved,
+  generation,
+  t,
+}: DraftToPost): PostJob {
   const { video, bytes, archive, target } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
@@ -75,6 +86,7 @@ export function draftJob({ draft, edit, boardUuid, settle, logUuid, approved, ge
       uri: sentUri,
       climb: on.climb,
       boardUuid,
+      wallSizeId,
       logUuid: uuid,
       isBoundToLog: audience !== 'public',
       edit: sentEdit,

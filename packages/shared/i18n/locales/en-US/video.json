@@ -491,7 +491,6 @@
     "unsure": "Shows on your video if its gym is public",
     "none": "Don’t show a board",
     "spraywall": "Spraywall",
-    "whatShows": "Climbers see the board and its gym if both are public.",
     "lost": "This video names a board you can’t open anymore. Others may still see it.",
     "noneFit": "None of your boards have this climb.",
     "loading": "Getting your boards",
@@ -500,7 +499,14 @@
     "notSaved": "That didn’t save. Try again.",
     "change": "Change board",
     "board": "Board",
-    "choose": "Choose"
+    "choose": "Choose",
+    "yours": "Your boards",
+    "sizes": "Another wall",
+    "byEveryone": "Everyone sees it",
+    "byAccess": "Climbers with access",
+    "byMaybe": "Maybe everyone",
+    "spokenSize": "{{width}} by {{height}}",
+    "sizeGone": "This climb doesn’t fit that size. Pick another one."
   },
   "pager": {
     "next": "Next video",

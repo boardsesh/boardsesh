@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
-import { videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
+import { sizedWall, videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
@@ -30,7 +30,17 @@ const DetailsSheet = lazy(() => import('./DetailsSheet'));
 /** The part of a place that this page shows and changes. */
 export type PlaceOnDetails = Pick<
   PlaceToPost,
-  'log' | 'newLog' | 'problem' | 'isReady' | 'watchers' | 'picker' | 'board' | 'boardName' | 'boards'
+  | 'log'
+  | 'newLog'
+  | 'problem'
+  | 'isReady'
+  | 'watchers'
+  | 'picker'
+  | 'board'
+  | 'wallSize'
+  | 'boardName'
+  | 'layoutId'
+  | 'boards'
 >;
 
 export type SendDetail = {
@@ -114,11 +124,13 @@ export function SendDetails({
   // One that is no send yet has its own words. What is only a video is counted as one.
   const areSends = placed.every(({ place }) => isOnASend(place.log.on, place.newLog?.form.status));
   const counted = (count: number) => (areSends ? t('sendBatch.sends', { count }) : t('bulk.videos', { count }));
-  /** What a row is about: how many when that is more than one, and which when there are more rows. */
+  /** Which sends a row is about, and how many. Nothing for a row about all of them. */
   const about = (group: typeof placed, groups: number) =>
-    [group.length > 1 && counted(group.length), groups > 1 && group.map(({ name }) => nameOf(name)).join(', ')]
-      .filter(Boolean)
-      .join(' · ');
+    groups > 1
+      ? [group.length > 1 && counted(group.length), group.map(({ name }) => nameOf(name)).join(', ')]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
   return (
     <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar title={counted(sends.length)} leading={{ ...leading, disabled: isBusy }} />
@@ -144,7 +156,8 @@ export function SendDetails({
                 />
               ))}
               {boards.map((group) => {
-                const { board, boardName, boards: choices } = group[0].place;
+                const { board, wallSize, boardName, layoutId, boards: choices } = group[0].place;
+                const place = wallSize ? sizedWall(boardName, layoutId, wallSize) : videoPlace(board, boardName, t);
                 const isOpen = board === null && choices?.chosenUuid === undefined;
                 return (
                   <DetailRow
@@ -154,7 +167,7 @@ export function SendDetails({
                     about={[about(group, boards.length), board && whoSees(board, boardName, t)]
                       .filter(Boolean)
                       .join('\n')}
-                    value={isOpen ? t('place.choose') : videoPlace(board, boardName, t)}
+                    value={isOpen ? t('place.choose') : place}
                     isMissing={isOpen}
                     onPress={() => openSheet('board', group)}
                     testID="details-board"

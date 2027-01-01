@@ -15,6 +15,7 @@ export type {
   ClimbVideoPlaybackItem,
   ClimbVideoState,
   ClimbVideoUpload,
+  ClimbVideoWallSize,
   CrewVideoRing,
   LogExtras,
   PostClimbVideoInput,
@@ -73,6 +74,10 @@ export const CLIMB_VIDEO_FIELDS = gql`
       seenBy
     }
     namesLostBoard
+    wallSize {
+      id
+      label
+    }
     likeCount
     viewerLiked
     commentCount
@@ -231,7 +236,7 @@ export const REMOVE_COMMENT_FROM_CLIMB_VIDEO = gql`
   }
 `;
 
-/** Which boards a video of this climb can name, and which of them climbers get to see. */
+/** Which boards a video of this climb can name, which of them climbers get to see, and the sizes of wall for one without a board. */
 export const GET_CLIMB_VIDEO_BOARDS = gql`
   query ClimbVideoBoards($boardName: String!, $climbUuid: String!, $alsoBoardUuids: [ID!]) {
     climbVideoBoards(boardName: $boardName, climbUuid: $climbUuid, alsoBoardUuids: $alsoBoardUuids) {
@@ -243,6 +248,10 @@ export const GET_CLIMB_VIDEO_BOARDS = gql`
         seenBy
       }
       loggedOnUuid
+      wallSizes {
+        id
+        label
+      }
     }
   }
 `;
@@ -267,6 +276,10 @@ export const GET_CLIMB_VIDEO_BOARDS_FOR_LOG = gql`
         seenBy
       }
       loggedOnUuid
+      wallSizes {
+        id
+        label
+      }
     }
   }
 `;
@@ -274,6 +287,16 @@ export const GET_CLIMB_VIDEO_BOARDS_FOR_LOG = gql`
 export const SET_CLIMB_VIDEO_BOARD = gql`
   mutation SetClimbVideoBoard($id: ID!, $boardUuid: ID) {
     setClimbVideoBoard(id: $id, boardUuid: $boardUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Says how big the wall was instead of which board. A document of its own, because an older server refuses the argument. */
+export const SET_CLIMB_VIDEO_WALL_SIZE = gql`
+  mutation SetClimbVideoWallSize($id: ID!, $wallSizeId: Int!) {
+    setClimbVideoBoard(id: $id, wallSizeId: $wallSizeId) {
       ...ClimbVideoFields
     }
   }

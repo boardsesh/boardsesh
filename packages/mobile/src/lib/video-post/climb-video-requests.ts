@@ -18,6 +18,7 @@ import {
   POST_CLIMB_VIDEO,
   SET_CLIMB_VIDEO_BOARD,
   SET_CLIMB_VIDEO_LOG,
+  SET_CLIMB_VIDEO_WALL_SIZE,
   type ClimbVideo as SchemaClimbVideo,
   type ClimbVideoAccess as SchemaClimbVideoAccess,
   type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
@@ -25,6 +26,7 @@ import {
   type ClimbVideoFeed as SchemaClimbVideoFeed,
   type ClimbVideoPlayback as SchemaClimbVideoPlayback,
   type ClimbVideoUpload as SchemaClimbVideoUpload,
+  type ClimbVideoWallSize as SchemaClimbVideoWallSize,
   type CrewVideoRing as SchemaCrewVideoRing,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
@@ -46,26 +48,34 @@ export type {
 } from '@boardsesh/graphql/operations/climb-video-reports';
 
 /**
- * Every field is sent, also one without a value: the same post again has to be the same input. The board and
- * the log are no part of that, and go along only when there is one. A log of null is for a post that must not reach
+ * Every field is sent, also one without a value: the same post again has to be the same input. The board, the size
+ * of the wall and the log are no part of that, and go along only when there is one. A board and a size never go together. A log of null is for a post that must not reach
  * a server that knows of no logs.
  */
 export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
   boardUuid?: string;
+  wallSizeId?: number;
   tickUuid?: string | null;
 };
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
+/** A size that the climb's layout comes in, such as "12×14" or "Full Wall". The label is not translated. */
+export type ClimbVideoWallSize = ServerAnswer<SchemaClimbVideoWallSize>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
   /** `posterUrl` in full size. Only the crew feed asks for it. */
   largePosterUrl?: string | null;
   /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;
+  /** How big the wall was, when its climber gave that and no board. Missing from an older server. */
+  wallSize?: ClimbVideoWallSize | null;
   /** Links to the same send. Only the lists of videos have them, and not those of an older server. */
   linksElsewhere?: readonly string[];
 };
 export type ClimbVideoClimber = ClimbVideo['climber'];
-export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices>;
+export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices> & {
+  /** Null when there is nothing to choose, and missing from an older server. Never a suggestion. */
+  wallSizes?: readonly ClimbVideoWallSize[] | null;
+};
 export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
 /** The links are keys: they run out at `expiresAt`, and are never kept or logged. */
 export type ClimbVideoPlayback = ServerAnswer<SchemaClimbVideoPlayback>;
@@ -228,7 +238,7 @@ export async function deleteClimbVideo(id: string): Promise<boolean> {
 }
 
 /**
- * The boards this climber can name on a video of this climb. Those of `alsoBoardUuids` only if they may use them.
+ * The boards this climber can name on a video of this climb, and the sizes of wall for one without a board. Those of `alsoBoardUuids` only if they may use them.
  * `tickUuid` is the log that the video is for, and `loggedOnUuid` is the board of that one if it has any.
  */
 export async function climbVideoBoards(
@@ -238,7 +248,7 @@ export async function climbVideoBoards(
   tickUuid: string | null = null,
 ): Promise<ClimbVideoBoardChoices> {
   const ask = async (document: string, variables: object) =>
-    (await getHttpClient().request<{ climbVideoBoards: ClimbVideoBoardChoices }>(document, variables)).climbVideoBoards;
+    (await askForVideos<{ climbVideoBoards: ClimbVideoBoardChoices }>(document, variables)).climbVideoBoards;
   const ofClimb = { boardName, climbUuid, alsoBoardUuids };
   if (tickUuid !== null && !boardOfLogRefusal.isRefused()) {
     try {
@@ -252,12 +262,18 @@ export async function climbVideoBoards(
   return ask(GET_CLIMB_VIDEO_BOARDS, ofClimb);
 }
 
-/** Null takes the board off. So does one the server no longer takes, so go by the board in the answer. */
+/** Null takes the board off, and the size. So does one the server no longer takes, so go by what is in the answer. */
 export async function setClimbVideoBoard(id: string, boardUuid: string | null): Promise<ClimbVideo> {
   const answer = await askForVideos<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
     id,
     boardUuid,
   });
+  return answer.setClimbVideoBoard;
+}
+
+/** Takes the board off. A size that the climb doesn't fit on is refused with `CLIMB_VIDEO_SIZE`. */
+export async function setClimbVideoWallSize(id: string, wallSizeId: number): Promise<ClimbVideo> {
+  const answer = await askForVideos<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_WALL_SIZE, { id, wallSizeId });
   return answer.setClimbVideoBoard;
 }
 

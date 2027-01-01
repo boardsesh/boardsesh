@@ -10,7 +10,7 @@ import { matchesPost, parsePostSource, type PostSource } from '../attempts/post-
 import { readClip, type Attempt, type LinkState } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
 import { isBeingSaved } from './log-to-post';
-import { fields, finite, isId, parseClimb, text } from './parse-video-post';
+import { fields, finite, isId, parseClimb, sizeId, text } from './parse-video-post';
 import type { JobProblem } from './post-jobs';
 import type { PostView } from './post-views';
 import type { SendToPost } from './send-batch';
@@ -24,6 +24,8 @@ export type SavedSend = {
   /** Tells the video in their photos from another one. */
   source?: PostSource;
   boardUuid: string | null;
+  /** Null in one that an older app wrote down, too. */
+  wallSizeId: number | null;
   log: Omit<ApprovedLog, 'settle' | 'target'> & { target: SavedTarget };
 };
 
@@ -77,7 +79,7 @@ function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
 }
 
 export function savedSend(
-  { attempt, board, log }: Omit<SendToPost, 'edit'>,
+  { attempt, board, wallSize, log }: Omit<SendToPost, 'edit'>,
   before?: PostSource,
   waitForWifi = false,
 ): SavedSend {
@@ -90,6 +92,7 @@ export function savedSend(
     waitForWifi,
     ...(source && { source }),
     boardUuid: board?.uuid ?? null,
+    wallSizeId: wallSize?.id ?? null,
     log: {
       uuid,
       newUuid,
@@ -143,7 +146,7 @@ function parseLog(stored: unknown): SavedSend['log'] | null {
 }
 
 function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
-  const { attempt, source, boardUuid, log: savedLog } = fields(stored) ?? {};
+  const { attempt, source, boardUuid, wallSizeId, log: savedLog } = fields(stored) ?? {};
   const { link, version, isKept, isCopyOld, checkFinishBeforePost, local, cloud } = fields(attempt) ?? {};
   const log = parseLog(savedLog);
   const known = parsePostSource(source);
@@ -165,6 +168,7 @@ function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
       },
       ...(known && { source: known }),
       boardUuid: text(boardUuid) ? boardUuid : null,
+      wallSizeId: sizeId(wallSizeId),
       log,
     };
   } catch {

@@ -283,6 +283,7 @@ export function startApp({
         uri,
         climb: CLIMB,
         boardUuid: null,
+        wallSizeId: null,
         logUuid: null,
         isBoundToLog: false,
         edit: defaultEdit(20_000),
