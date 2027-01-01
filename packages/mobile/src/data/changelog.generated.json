@@ -1,6 +1,123 @@
 {
-  "generatedAt": "2026-12-31T09:49:57.434Z",
+  "generatedAt": "2027-01-01T08:33:46.756Z",
   "entries": [
+    {
+      "prNumber": 9569,
+      "category": "new",
+      "title": "Find likely sends, replay finishes and trim your beta videos on Android.",
+      "mergedAt": "2027-01-01T07:37:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9569",
+      "body": "Left the camera running? Find breaks between tries and choose where to split."
+    },
+    {
+      "prNumber": 9732,
+      "category": "fixed",
+      "title": "Tap a climber’s name to follow them from their profile again.",
+      "mergedAt": "2027-01-01T07:09:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9732"
+    },
+    {
+      "prNumber": 9717,
+      "category": "fixed",
+      "title": "You can retry disconnecting video storage if your phone couldn’t save the change.",
+      "mergedAt": "2027-01-01T07:02:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9717"
+    },
+    {
+      "prNumber": 9677,
+      "category": "fixed",
+      "title": "Fewer freezes when browsing climbs on Android 17.",
+      "mergedAt": "2027-01-01T07:02:12Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9677"
+    },
+    {
+      "prNumber": 9046,
+      "category": "fixed",
+      "title": "Session opens at the top on Android, with your board in view",
+      "mergedAt": "2027-01-01T07:00:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9046",
+      "body": "Add a workout block and the list scrolls to show it"
+    },
+    {
+      "prNumber": 9718,
+      "category": "fixed",
+      "title": "Find sends you still want to post on Home, even after restarting Boardsesh.",
+      "mergedAt": "2027-01-01T06:58:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9718"
+    },
+    {
+      "prNumber": 9719,
+      "category": "fixed",
+      "title": "Filmed two climbs close together? Pick a different climb for just one video in the group.",
+      "mergedAt": "2027-01-01T06:58:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9719"
+    },
+    {
+      "prNumber": 9720,
+      "category": "fixed",
+      "title": "Stop a send check as soon as you start it.",
+      "mergedAt": "2027-01-01T06:58:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9720",
+      "body": "After downloading an iCloud video, tap Check more to try it again."
+    },
+    {
+      "prNumber": 9722,
+      "category": "new",
+      "title": "No saved board? Pick the wall size when you post a video",
+      "mergedAt": "2027-01-01T06:58:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9722",
+      "body": "Videos show the size of the wall they were filmed on"
+    },
+    {
+      "prNumber": 9725,
+      "category": "new",
+      "title": "The Boardsesh icon now matches your phone's theme on Android 13 and newer",
+      "mergedAt": "2027-01-01T06:58:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9725"
+    },
+    {
+      "prNumber": 9727,
+      "category": "fixed",
+      "title": "On Android, the Start button on the Session tab is now bright violet and easier to spot",
+      "mergedAt": "2027-01-01T06:58:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9727"
+    },
+    {
+      "prNumber": 9716,
+      "category": "fixed",
+      "title": "Find climbs from the day you filmed an older video before your recent climbs.",
+      "mergedAt": "2027-01-01T06:57:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9716"
+    },
+    {
+      "prNumber": 9715,
+      "category": "fixed",
+      "title": "Swipe to the next video while your iCloud download keeps going.",
+      "mergedAt": "2027-01-01T06:56:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9715"
+    },
+    {
+      "prNumber": 9714,
+      "category": "fixed",
+      "title": "See upload progress and failures for the climb you’re looking at.",
+      "mergedAt": "2027-01-01T06:56:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9714"
+    },
+    {
+      "prNumber": 9582,
+      "category": "fixed",
+      "title": "Linking a Tension account now tells you your circuits come across as playlists.",
+      "mergedAt": "2027-01-01T06:55:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9582",
+      "body": "\"Change board\" has one name everywhere, and sessions are clearly optional."
+    },
+    {
+      "prNumber": 9581,
+      "category": "fixed",
+      "title": "Gym pages and QR posters now tell new climbers how to get back after installing.",
+      "mergedAt": "2027-01-01T06:55:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9581"
+    },
     {
       "prNumber": 9724,
       "category": "new",
@@ -13668,6 +13785,19 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2027-01-01T06:56:53Z",
+      "sha": "a6fc67af973ef49fb34c586cf7e942f2ed084e94",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "03369c17b90a2cefdd12c7d0e9dbfdd8867fbca5",
+        "ios": "55f024638cd3cee8f2c4ee5ecb2b3ef88fd9e55e"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-31T03:04:29Z",

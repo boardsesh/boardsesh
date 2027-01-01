@@ -4,6 +4,39 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2027-01-01
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Find likely sends, replay finishes and trim your beta videos on Android. ([#9569](https://github.com/boardsesh/boardsesh/pull/9569))
+  Left the camera running? Find breaks between tries and choose where to split.
+- No saved board? Pick the wall size when you post a video ([#9722](https://github.com/boardsesh/boardsesh/pull/9722))
+  Videos show the size of the wall they were filmed on
+- The Boardsesh icon now matches your phone's theme on Android 13 and newer ([#9725](https://github.com/boardsesh/boardsesh/pull/9725))
+
+### Fixed
+
+- Tap a climber’s name to follow them from their profile again. ([#9732](https://github.com/boardsesh/boardsesh/pull/9732))
+- You can retry disconnecting video storage if your phone couldn’t save the change. ([#9717](https://github.com/boardsesh/boardsesh/pull/9717))
+- Fewer freezes when browsing climbs on Android 17. ([#9677](https://github.com/boardsesh/boardsesh/pull/9677))
+- Session opens at the top on Android, with your board in view ([#9046](https://github.com/boardsesh/boardsesh/pull/9046))
+  Add a workout block and the list scrolls to show it
+- Find sends you still want to post on Home, even after restarting Boardsesh. ([#9718](https://github.com/boardsesh/boardsesh/pull/9718))
+- Filmed two climbs close together? Pick a different climb for just one video in the group. ([#9719](https://github.com/boardsesh/boardsesh/pull/9719))
+- Stop a send check as soon as you start it. ([#9720](https://github.com/boardsesh/boardsesh/pull/9720))
+  After downloading an iCloud video, tap Check more to try it again.
+- On Android, the Start button on the Session tab is now bright violet and easier to spot ([#9727](https://github.com/boardsesh/boardsesh/pull/9727))
+- Find climbs from the day you filmed an older video before your recent climbs. ([#9716](https://github.com/boardsesh/boardsesh/pull/9716))
+- Swipe to the next video while your iCloud download keeps going. ([#9715](https://github.com/boardsesh/boardsesh/pull/9715))
+- See upload progress and failures for the climb you’re looking at. ([#9714](https://github.com/boardsesh/boardsesh/pull/9714))
+- Linking a Tension account now tells you your circuits come across as playlists. ([#9582](https://github.com/boardsesh/boardsesh/pull/9582))
+  "Change board" has one name everywhere, and sessions are clearly optional.
+- Gym pages and QR posters now tell new climbers how to get back after installing. ([#9581](https://github.com/boardsesh/boardsesh/pull/9581))
+
 ## 2026-12-31
 
 ### App update
