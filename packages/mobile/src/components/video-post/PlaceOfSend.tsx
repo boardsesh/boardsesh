@@ -31,10 +31,13 @@ export const PlaceOfSend = memo(function PlaceOfSend({ send, isAsking, onPlace, 
   );
   useLayoutEffect(() => onPlace(attempt.id, place));
 
-  const { isBoardOpen, isAsApproved, isSettled } = place;
+  const { isBoardOpen, isBoardLeftOpen, isAsApproved, isSettled } = place;
   const { chosenUuid } = place.log.choices;
   const isSameLog = chosenUuid === send.log.uuid || (send.log.uuid === null && chosenUuid === send.log.newUuid);
-  const isSameBoard = isSamePlace(send, place) && (send.isBoardOpen ?? false) === isBoardOpen;
+  const isSameBoard =
+    isSamePlace(send, place) &&
+    (send.isBoardOpen ?? false) === isBoardOpen &&
+    (send.isBoardLeftOpen ?? false) === isBoardLeftOpen;
   const isOther = isSettled && !(isAsApproved && isSameBoard);
   useEffect(() => {
     if (!isOther || isAsking) {
@@ -42,7 +45,7 @@ export const PlaceOfSend = memo(function PlaceOfSend({ send, isAsking, onPlace, 
     }
     const now = isSameLog ? approvedPlace(place) : null;
     if (now) {
-      approve({ ...send, isBoardOpen: undefined, ...now });
+      approve({ ...send, isBoardOpen: undefined, isBoardLeftOpen: undefined, ...now });
     } else {
       takeBack(attempt.id);
     }

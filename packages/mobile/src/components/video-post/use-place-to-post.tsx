@@ -23,6 +23,8 @@ export type ApprovedPlace = {
   wallSize: ClimbVideoWallSize | null;
   /** They were never asked for the board, so no board is not their answer. */
   isBoardOpen?: true;
+  /** And that is how they left it, so nothing is guessed for it either. */
+  isBoardLeftOpen?: true;
 };
 
 export type PlaceToPost = {
@@ -37,6 +39,7 @@ export type PlaceToPost = {
   boardList: BoardToPost['list'];
   /** Nobody has said which board it was, also when the server has yet to say what there is to pick. */
   isBoardOpen: boolean;
+  isBoardLeftOpen: boolean;
   /** The type of the board, which everybody sees. */
   boardName: string;
   layoutId?: number;
@@ -94,8 +97,16 @@ export function usePlaceToPost(
     layoutId,
     list: boardList,
     isOpen: isBoardOpen,
+    isLeftOpen: isBoardLeftOpen,
     choices,
-  } = useBoardToPost(picked, log.existingUuid, pin, before && !before.isBoardOpen ? before : undefined);
+  } = useBoardToPost(
+    picked,
+    log.existingUuid,
+    pin,
+    before && (!before.isBoardOpen || before.isBoardLeftOpen)
+      ? { board: before.board, wallSize: before.wallSize, isLeftOpen: before.isBoardLeftOpen }
+      : undefined,
+  );
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked);
   const target = useMemo(
@@ -134,6 +145,7 @@ export function usePlaceToPost(
     wallSize,
     boardList,
     isBoardOpen,
+    isBoardLeftOpen,
     boardName,
     layoutId,
     boards: choices,

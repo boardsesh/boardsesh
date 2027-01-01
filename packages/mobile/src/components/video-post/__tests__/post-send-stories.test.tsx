@@ -85,12 +85,14 @@ describe('the stories of Post', () => {
     ['post-send--outside-trim', 'This post includes parts outside your saved trim.'],
     ['post-send--needs-trim', 'Drag to pick up to 60 s'],
     ['post-send--not-cropped', 'crop'],
-    ['approved-sends--no-board', 'BoardChoose'],
-    ['approved-sends--board', 'BoardKilter Fullride · Blochaus'],
-    ['approved-sends--hidden', 'BoardKilter Board'],
-    ['approved-sends--home-wall', 'Climbers only see Kilter Board'],
-    ['approved-sends--size', 'BoardKilter Homewall · 10×12 · Full Ride'],
-    ['approved-sends--only-sizes', 'BoardChoose'],
+    ['approved-sends--no-board', 'Choose board'],
+    ['approved-sends--board', 'Kilter Fullride · Blochaus'],
+    ['approved-sends--hidden', 'Kilter Board'],
+    ['approved-sends--home-wall', 'Garage 40'],
+    ['approved-sends--size', 'Kilter Homewall · 10×12 · Full Ride'],
+    ['approved-sends--only-sizes', 'Choose board'],
+    ['approved-sends--one-wall', 'Kilter Homewall · 10×12 · Full Ride'],
+    ['approved-sends--twelve', '+9'],
     ['approved-sends--new-log', 'FlashSendAttempt'],
     ['approved-sends--new-log', 'Tries 3'],
     ['approved-sends--mixed', 'Only your followers can watch'],
@@ -105,7 +107,7 @@ describe('the stories of Post', () => {
   });
 
   it('draws every story in the files', () => {
-    expect(registry).toHaveLength(33);
+    expect(registry).toHaveLength(39);
     for (const { story } of registry) {
       const onError = vi.fn();
       render(<>{story.render({ onReady: () => {}, onError })}</>);
@@ -205,10 +207,18 @@ describe('the details before Post', () => {
   it('names the climbs of each row when not everybody can watch the same', () => {
     show('approved-sends--mixed');
     expect(screen.getAllByTestId('details-watchers').map((row) => row.getAttribute('aria-label'))).toEqual([
-      'Climbers can watch, 2 sends · Left Hand First, Fender Bender',
-      'Only your followers can watch, Everything Is Better On The Other Side',
+      'Climbers can watch, 2 sends: Left Hand First, Fender Bender',
+      'Only your followers can watch, 1 send: Everything Is Better On The Other Side',
     ]);
     expect(screen.getAllByTestId('details-board')).toHaveLength(1);
+  });
+
+  it('has a row per board when they were on two walls', () => {
+    show('approved-sends--two-walls');
+    expect(screen.getAllByTestId('details-board').map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Board, Kilter Homewall · 10 by 12 · Full Ride, 2 sends: Left Hand First, Fender Bender',
+      'Board, Choose board, 1 send: Everything Is Better On The Other Side',
+    ]);
   });
 
   it('has no row for a board that nobody can pick', () => {

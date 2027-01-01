@@ -13,12 +13,14 @@ export function ContentAudienceControl({
   entityType,
   entityId,
   onAudienceSaved,
+  disabled = false,
   defaultExpanded,
 }: {
   entityType: PrivacyContentType;
   entityId: string;
   /** After the server accepts a change: the new audience and the one it replaced. */
   onAudienceSaved?: (audience: PrivacyAudience, previous: PrivacyAudience) => void;
+  disabled?: boolean;
   /** For a host that shows it on demand, so the options are there at once. */
   defaultExpanded?: boolean;
 }) {
@@ -40,7 +42,7 @@ export function ContentAudienceControl({
         audience={saved.audience}
         options={SOCIAL_AUDIENCES}
         confirmPublic={settings.isPrivate}
-        disabled={effectiveOffline || update.isPending}
+        disabled={disabled || effectiveOffline || update.isPending}
         defaultExpanded={defaultExpanded}
         onChange={(audience) => {
           const previous = saved.audience;

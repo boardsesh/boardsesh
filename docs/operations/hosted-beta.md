@@ -236,7 +236,8 @@ missing. The code is `packages/backend/src/graphql/resolvers/climb-videos/wall-s
   that wants that can go by the id.
 
 **In the app** the sizes are in the same sheet as their boards (`BoardOptions.tsx`): **Your boards**, **Another wall**
-and **Don't show a board**, one row each, and a tap is the answer. Without sizes there is no **Another wall**. A size
+and **Don't show a board**, one row each, and a tap is the answer. **Don't show a board** is last, or first when the sheet is for
+several sends and has their stills on top. Without sizes there is no **Another wall**. A size
 and **Don't show a board** say nothing about who sees them. When a server refuses the size of a post, the app remembers
 that, offers no sizes, and one that was picked is an open question again. The posting details, **Change board** and the names on the video show it as
 "Kilter Homewall · 10×12" (`sizedWall()`), with no gym to open. A screen reader says "10 by 12" (`spokenSize()`).

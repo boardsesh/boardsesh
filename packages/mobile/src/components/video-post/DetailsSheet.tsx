@@ -1,69 +1,50 @@
-import { Fragment } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { spacing } from '../../theme/tokens';
-import { useClimbName } from '../attempts/use-climb-name';
-import { BoardOptions } from '../climb-videos/BoardOptions';
 import { ModalSheet } from '../ModalSheet';
-import { SectionHeader } from '../SectionHeader';
-import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SheetTopBar } from '../SheetTopBar';
-import { AudienceChoice } from './AudienceChoice';
 import type { PlaceOnDetails } from './SendDetails';
+import type { AudienceSaves } from './use-audience-saves';
 
-type DetailsSheetProps = {
-  kind: 'watchers' | 'board';
-  sends: readonly { id: string; name: string; place: PlaceOnDetails }[];
+export type DetailsSheetProps = {
+  /** Of the row that opened it. */
+  sends: readonly { id: string; name: string; still: ReactNode; place: PlaceOnDetails }[];
+  /** A new one each time it opens. */
+  opening: object;
   visible: boolean;
-  onEdited: () => void;
+  /** Of who can watch. They go on without the sheet. */
+  saves: AudienceSaves;
+  onEdited: (ids: readonly string[]) => void;
   onClose: () => void;
   onFullyDismissed: () => void;
 };
 
-/** Who can watch, or which board. A tap counts at once, for every send of the row that opened this. */
-export default function DetailsSheet({ kind, sends, visible, onEdited, onClose, onFullyDismissed }: DetailsSheetProps) {
-  const { t } = useTranslation('video');
-  const nameOf = useClimbName();
-  const title = kind === 'board' ? t('place.which') : t('yours.whoWatches');
-  const first = sends.find(({ place }) => place.boards)?.place;
-  // Every send has a log of its own, and that is what says who can watch.
-  const withPicker = sends.filter(({ place }) => place.picker);
+type FrameProps = Pick<DetailsSheetProps, 'visible' | 'onClose' | 'onFullyDismissed'> & {
+  title: string;
+  strip: ReactNode;
+  children: ReactNode;
+};
+/** The sheet behind a row of the details. A tap in it counts at once, for every send that is ticked. */
+export function DetailsSheet({ title, strip, visible, onClose, onFullyDismissed, children }: FrameProps) {
   return (
     <ModalSheet
       visible={visible}
-      snapPoints={LARGE_SNAP_POINTS}
+      // As tall as what there is to pick, up to the large height.
+      enableDynamicSizing
       androidContentSized
       onDisplaced={onClose}
       onClose={onClose}
       onRequestClose={onClose}
       onFullyDismissed={onFullyDismissed}
       scrollable
-      header={<SheetTopBar title={title} leading={{ kind: 'close', onPress: onClose }} />}
+      header={
+        <>
+          <SheetTopBar title={title} leading={{ kind: 'close', onPress: onClose }} />
+          {strip}
+        </>
+      }
     >
-      <View style={styles.body}>
-        {kind === 'watchers'
-          ? withPicker.map(({ id, name, place }) => (
-              <Fragment key={id}>
-                {withPicker.length > 1 ? <SectionHeader title={nameOf(name)} /> : null}
-                <AudienceChoice picker={place.picker} disabled={false} />
-              </Fragment>
-            ))
-          : null}
-        {kind === 'board' && first?.boards ? (
-          <BoardOptions
-            boardName={first.boardName}
-            {...first.boards}
-            onPick={(uuid) => {
-              onEdited();
-              sends.forEach(({ place }) => place.boards?.onPick(uuid));
-            }}
-            onPickSize={(wallSizeId) => {
-              onEdited();
-              sends.forEach(({ place }) => place.boards?.onPickSize(wallSizeId));
-            }}
-          />
-        ) : null}
-      </View>
+      <View style={styles.body}>{children}</View>
     </ModalSheet>
   );
 }

@@ -43,6 +43,7 @@ const at = ({ log, ...changes }: Changes = {}) => ({
   boards: null,
   boardList: 'ready',
   isBoardOpen: false,
+  isBoardLeftOpen: false,
   isReady: true,
   problem: null,
   log: {

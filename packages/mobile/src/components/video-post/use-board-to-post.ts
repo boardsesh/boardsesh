@@ -4,9 +4,9 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { useBoardBySlug } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
-import type { FilmedOn } from '../../lib/climb-videos/video-place';
 import { useVideoBoards } from '../climb-videos/use-video-boards';
 import type { ClimbVideoBoard, ClimbVideoWallSize } from '../../lib/video-post/climb-video-requests';
+import type { BoardAnswer, PickedBoard } from './board-answer';
 import type { VideoPostTarget } from './video-post-target';
 
 /** The server has the last word on who sees the name. This phone only knows who surely doesn't. */
@@ -52,6 +52,8 @@ export type BoardToPost = {
   list: BoardChoices['list'];
   /** Nobody has said which board it was, so no board is not their answer. */
   isOpen: boolean;
+  /** They took the answer away from this one, so no guess may come back in its place. */
+  isLeftOpen: boolean;
   /** What else they can pick, or null when no board of theirs fits and there is no size to say. */
   choices: BoardChoices | null;
 };
@@ -67,32 +69,28 @@ export type BoardChoices = {
   list: 'ready' | 'loading' | 'failed';
   onPick: (uuid: string | null) => void;
   onPickSize: (wallSizeId: number) => void;
+  /** What they said, to give to `onAnswer` when a later answer is taken back. */
+  answer: BoardAnswer;
+  onAnswer: (answer: BoardAnswer) => void;
   onAskAgain: () => void;
-};
-
-/** What they said themselves, and the log that was chosen then. With neither it is "Don't show a board". */
-type Picked = FilmedOn & {
-  tickUuid?: string | null;
-  /** They said a size here. The question stays then, also when a server from before sizes has none to pick. */
-  hadSize?: boolean;
 };
 
 /**
  * The board that a new video names: a good guess until the climber says otherwise. `tickUuid` is the log it goes on,
  * and null for a new one: the guess follows it, and what they picked stays. `before` is what they said yes to when
- * they had this video open earlier: a board, a size, or neither.
+ * they had this video open earlier: a board, a size, neither, or that it is open.
  */
 export function useBoardToPost(
   target: VideoPostTarget,
   tickUuid: string | null,
   onPicked?: () => void,
-  before?: FilmedOn,
+  before?: Pick<PickedBoard, 'board' | 'wallSize' | 'isLeftOpen'>,
 ): BoardToPost {
   const { climb, layoutId, isFromLog = false } = target;
   const { boardName } = climb;
   const atHand = useBoardsAtHand(target);
   /** Null until they picked. */
-  const [picked, setPicked] = useState<Picked | null>(before ?? null);
+  const [picked, setPicked] = useState<PickedBoard | null>(before ?? null);
   const theirs = picked?.board ?? null;
   // The list of another log can be without it, unless it is asked for by name.
   const kept = theirs && picked?.tickUuid !== tickUuid ? theirs.uuid : null;
@@ -138,8 +136,15 @@ export function useBoardToPost(
     },
     [sizes, tickUuid, onPicked],
   );
+  const answer = useCallback(
+    (given: BoardAnswer) => {
+      setPicked(given && { ...given, hadSize: given.hadSize || hadSize });
+      onPicked?.();
+    },
+    [hadSize, onPicked],
+  );
   const chosenUuid = () => {
-    if (isSizeGone) {
+    if (isSizeGone || picked?.isLeftOpen) {
       return undefined;
     }
     return picked ? (theirs?.uuid ?? null) : board?.uuid;
@@ -150,6 +155,7 @@ export function useBoardToPost(
     }
     return hasFailed ? 'failed' : 'loading';
   };
+  const isLeftOpen = !!picked?.isLeftOpen;
   const hasChoices = boards.length > 0 || !!sizes?.length || hadSize;
   return {
     board,
@@ -159,6 +165,7 @@ export function useBoardToPost(
     list: list(),
     // Without a choice it is still open while the server can come up with one.
     isOpen: chosenUuid() === undefined && (hasChoices || choices === null),
+    isLeftOpen,
     choices: hasChoices
       ? {
           boards,
@@ -168,6 +175,8 @@ export function useBoardToPost(
           list: list(),
           onPick: pick,
           onPickSize: pickSize,
+          answer: picked,
+          onAnswer: answer,
           onAskAgain: () => void askAgain(),
         }
       : null,

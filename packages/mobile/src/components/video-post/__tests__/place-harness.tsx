@@ -22,6 +22,8 @@ const { phone } = vi.hoisted(() => ({
     sheet: null as unknown,
     /** How big the wall can have been, or null for a climb with nothing to choose there. */
     sizes: null as unknown,
+    /** The board they have on right now. */
+    active: null as unknown,
   },
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
@@ -29,7 +31,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'new-log' }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
 vi.mock('../../../lib/graphql/hooks', () => ({ useBoardBySlug: () => ({ data: undefined }) }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: { enabled: false } }) }));
-vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: phone.active }) }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   climbVideoBoards: (...asked: unknown[]) => {
     phone.asked.push(asked);
@@ -139,6 +141,7 @@ beforeEach(() => {
     savedOn: [],
     sheet: null,
     sizes: null,
+    active: null,
   });
 });
 afterEach(cleanup);

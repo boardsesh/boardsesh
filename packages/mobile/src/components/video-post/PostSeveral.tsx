@@ -13,7 +13,6 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { ApprovedSends } from './ApprovedSends';
-import type { BoardPicks } from './group-details';
 import { LastAttempt } from './LastAttempt';
 import { dropVideoDraft, type SeveralDraft } from './open-post-video';
 import { PostPage } from './PostPage';
@@ -100,7 +99,6 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
   const [last, setLast] = useState<LastAnswer | null>(null);
   /** A send again after all. Its page opens once the library says so. */
   const [returning, setReturning] = useState<string | null>(null);
-  const [boardPicks, setBoardPicks] = useState<BoardPicks>(new Map());
 
   // Keep a climb in its first position even if its replacement is last in the draft.
   const visible = sendsByClimb(videos, (id) => sends.chosenFor(id) !== null);
@@ -279,8 +277,6 @@ function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) 
           hasChanges={hasChanges}
           onOpenPage={openFromList}
           onEdited={(ids) => setEdited((before) => new Set([...before, ...ids]))}
-          boardPicks={boardPicks}
-          onBoardPicks={setBoardPicks}
           above={last && <LastAttempt hasFailed={last.undo === null} onUndo={() => void undoAttempt(last)} />}
           onBack={lastStep ? () => backToStep(lastStep.id) : null}
           onPost={() => (unanswered.length > 0 ? openFromList(unanswered[0]) : post())}
