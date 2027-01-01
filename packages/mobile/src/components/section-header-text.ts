@@ -5,11 +5,10 @@ import type { TextVariant } from '../theme/typography';
 
 /**
  * The type of a list section header, per UI variant, shared by `SectionHeader`
- * and the rows that draw a header inside a list (the gym directory):
+ * and `SectionHeaderText`:
  * - Liquid Glass: footnote semibold in secondaryLabel, the native SwiftUI Form
  *   header (HIG Lists and tables).
  * - Material: titleSmall (14/500) in onSurfaceVariant (M3 Lists).
- * Case, opacity and tracking come from `sectionCaption`.
  */
 export function sectionHeaderText(
   variant: UiVariant,

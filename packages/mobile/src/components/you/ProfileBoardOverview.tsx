@@ -33,7 +33,7 @@ export const ProfileBoardOverview = memo(function ProfileBoardOverview({
   const totalColor = useVariantValue({ liquidGlass: systemColors.accent, material: systemColors.label });
   return (
     <View style={styles.header} testID="profile-board-overview" accessible={status !== 'error'}>
-      <Text variant="title3" accessibilityRole="header">
+      <Text variant="title3">
         {isOwnProfile ? t('stats.boardOverview.title') : t('stats.boardOverview.publicTitle')}
       </Text>
       {status === 'ready' ? (
