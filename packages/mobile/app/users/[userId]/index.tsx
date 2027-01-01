@@ -10,6 +10,7 @@ import { Button } from '../../../src/components/Button';
 import { SegmentedControl } from '../../../src/components/SegmentedControl';
 import { OfflineState } from '../../../src/components/OfflineState';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
+import { ProfileBetaShelf } from '../../../src/components/you/ProfileBetaShelf';
 import { PublicProfileHeaderBlock } from '../../../src/components/you/PublicProfileHeaderBlock';
 import { ShareIconButton } from '../../../src/components/ShareIconButton';
 import { useProfileShareOptions } from '../../../src/hooks/use-profile-share-options';
@@ -52,11 +53,12 @@ function PublicProfileScreen() {
   const { t: tSettings } = useTranslation('settings');
   const publicProfile = usePublicProfile(userId);
   const profilePrivacy = useProfilePrivacy(userId);
-  const youData = useYouProfileData(userId);
 
   const [activeSection, setActiveSection] = useState<ProfileSection>('progress');
 
   const profile = publicProfile.data ? { ...publicProfile.data, ...profilePrivacy.data } : publicProfile.data;
+  const mayRead = profile && profilePrivacy.data?.canViewActivity === true;
+  const youData = useYouProfileData(mayRead ? userId : undefined);
   const displayName = profile?.displayName || t('mobile.unknownName');
   const profileShare = useProfileShareOptions({
     userId: !publicProfile.isPending && !publicProfile.isError ? profile?.id : undefined,
@@ -109,18 +111,16 @@ function PublicProfileScreen() {
 
   const handleRetry = useCallback(() => {
     void publicProfile.refetch();
-  }, [publicProfile]);
+    void profilePrivacy.refetch();
+  }, [publicProfile, profilePrivacy]);
 
   // Placed BEFORE the spinner, not merely before the error block: with
   // `networkMode: 'offlineFirst'` a profile query that cannot reach anything
   // PAUSES rather than failing, so `isPending` stays true forever and this
   // screen would spin for good. `fetchStatus` is the honest signal, and the
   // placard names which side is down.
-  const offlineQuery = useOfflineQueryState({
-    status: publicProfile.status,
-    fetchStatus: publicProfile.fetchStatus,
-    data: publicProfile.data,
-  });
+  // Having the profile name is not enough to render activity while its privacy read is paused.
+  const offlineQuery = useOfflineQueryState(publicProfile.data ? profilePrivacy : publicProfile);
 
   if (offlineQuery.isBlocked && offlineQuery.reason) {
     return (
@@ -130,7 +130,7 @@ function PublicProfileScreen() {
     );
   }
 
-  if (publicProfile.isPending) {
+  if (publicProfile.isPending || profilePrivacy.isLoading) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
         <ActivityIndicator size="large" />
@@ -138,7 +138,7 @@ function PublicProfileScreen() {
     );
   }
 
-  if (publicProfile.isError) {
+  if (publicProfile.isError || (publicProfile.data && typeof profilePrivacy.data?.canViewActivity !== 'boolean')) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
         <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
@@ -171,6 +171,7 @@ function PublicProfileScreen() {
       <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
         <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={currentUserId} />
         <Text style={styles.stateBody}>{tSettings('privacy.privateProfile')}</Text>
+        <ProfileBetaShelf key={`${profile.id}:${currentUserId}`} userId={profile.id} />
       </View>
     );
   }

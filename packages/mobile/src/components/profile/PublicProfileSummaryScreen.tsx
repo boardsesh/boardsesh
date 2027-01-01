@@ -13,6 +13,7 @@ import { HIDDEN_HEADER_TITLE_STYLE } from '../chrome/hidden-header-title';
 import { EmptyState } from '../EmptyState';
 import { ReadableColumn } from '../ReadableColumn';
 import { ShareIconButton } from '../ShareIconButton';
+import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
 import { PublicProfileHeaderBlock } from '../you/PublicProfileHeaderBlock';
 import { ProfileScreen } from './ProfileScreen';
 import { ProfileSummarySkeleton } from './ProfileSummarySkeleton';
@@ -33,7 +34,7 @@ export function PublicProfileSummaryScreen({ userId }: { userId: string | undefi
   usePublicProfileHeader(userId);
 
   const renderPrivate = useCallback(
-    (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} />,
+    (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} showPublicVideos />,
     [viewerId],
   );
   const skeleton = <ProfileSummarySkeleton topInset={0} nativeRootHeader={nativeRootHeader} />;
@@ -92,6 +93,7 @@ function usePublicProfileHeader(userId: string | undefined) {
 }
 
 type PrivateProfileProps = {
+  showPublicVideos?: boolean;
   profile: PublicUserProfile;
   viewerId: string | undefined;
   /**
@@ -104,7 +106,13 @@ type PrivateProfileProps = {
 };
 
 /** Their name and Request to follow, over the lock: a private profile can still be asked for. */
-export function PrivateProfile({ profile, viewerId, topInset = 0, nativeRootHeader = false }: PrivateProfileProps) {
+export function PrivateProfile({
+  profile,
+  viewerId,
+  showPublicVideos = false,
+  topInset = 0,
+  nativeRootHeader = false,
+}: PrivateProfileProps) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   return (
@@ -116,6 +124,7 @@ export function PrivateProfile({ profile, viewerId, topInset = 0, nativeRootHead
     >
       <PublicProfileHeaderBlock profile={profile} instagramUrl={null} currentUserId={viewerId} />
       <EmptyState size="section" icon="lock" title={t('privacy.privateAccount')} body={t('privacy.privateProfile')} />
+      {showPublicVideos ? <ProfileBetaShelf key={`${profile.id}:${viewerId}`} userId={profile.id} /> : null}
     </ScrollView>
   );
 }

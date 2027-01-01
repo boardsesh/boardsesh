@@ -75,6 +75,7 @@ export function profileStoryData(
             ],
       },
     }),
+    activityCount: empty ? 0 : ticks.length,
     loading: false,
     refreshing: false,
     refetch: noop,

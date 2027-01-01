@@ -379,8 +379,8 @@
       "foldSends_other": "还有 {{count}} 次一次尝试即完攀",
       "foldSendsAtAngle_one": "还有 {{count}} 次在 {{angle}}° 的一次尝试即完攀",
       "foldSendsAtAngle_other": "还有 {{count}} 次在 {{angle}}° 的一次尝试即完攀",
-      "seeAll": "查看所有记录",
-      "footerA11y": "{{summary}}。查看所有记录。",
+      "seeAll": "查看记录",
+      "footerA11y": "{{summary}}。查看记录。",
       "alsoSent": "也已完攀：",
       "sentIt": "已完攀：",
       "triedNoSend": "尝试过，未完攀：",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}，{{result}}。打开其个人主页。",
       "unknownClimber": "攀岩者",
       "everyone": {
-        "title": "所有人",
-        "titleAtAngle": "{{angle}}° 的所有人",
+        "title": "其他攀岩者",
+        "titleAtAngle": "{{angle}}° 的其他攀岩者",
         "sortHint": "最新优先",
-        "empty": "还没有其他人记录过此线路。",
+        "empty": "这里暂无可显示的记录。",
         "loadMore": "显示更多记录",
         "loadMoreError": "无法加载更多记录。"
       },
       "fallthrough": {
-        "latestFromEveryone": "所有人的最新记录"
+        "latestFromEveryone": "其他攀岩者的最新记录"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "无法打开 Instagram",
       "shareBackInstructions": "发布后，点击短视频上的“分享”并选择 Boardsesh，或将链接粘贴到上方。",
       "pasteSectionLabel": "已经有链接？",
-      "collapsedEmpty": "还没有"
+      "collapsedEmpty": "还没有",
+      "publicNotice": "任何能打开这条线路的人都能看到你的链接和名字，即使你的账号是私密的。笔记、尝试次数和日期仍沿用攀爬记录的可见范围。"
     },
     "angleSelector": {
       "title": "选择角度",

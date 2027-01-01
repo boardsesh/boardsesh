@@ -1,10 +1,11 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type Query } from '@tanstack/react-query';
 import {
   GET_CLIMB_LOGS,
   type ClimbLogsQueryItem,
   type GetClimbLogsQueryResponse,
   type GetClimbLogsQueryVariables,
 } from '@boardsesh/graphql/operations';
+import { useBoardAdapter } from '@boardsesh/board-react';
 import type { ClimbLogsInput } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
@@ -20,6 +21,50 @@ const PAGE_SIZE = 20;
 const PREVIEW_SIZE = 6;
 const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
 
+// Reuse a short visit's viewer-scoped results. Spray access is rechecked on each visit.
+export function climbLogsStaleTime(boardName: string) {
+  return boardName === 'spray' ? 0 : 30_000;
+}
+
+// React Query counts a closed sheet as an observer. Only an active
+// drawer or card can share its read with another component on this visit.
+export function firstClimbLogsReader({ observers }: Pick<Query, 'observers'>) {
+  return observers.filter((reader) => reader.options.enabled !== false).length <= 1;
+}
+
+// The 2.9 drawer renders query.data directly. On spray walls React Query
+// keeps the last visit's rows even during a refetch and after a denial.
+// Only a next-page request can keep rows from the current authorized visit.
+export function visibleClimbLogs<
+  T extends {
+    fetchStatus: string;
+    isError: boolean;
+    isFetchingNextPage?: boolean;
+  },
+>(boardName: string, enabled: boolean, query: T) {
+  if (
+    boardName !== 'spray' ||
+    (enabled && !query.isError && (query.fetchStatus === 'idle' || query.isFetchingNextPage))
+  ) {
+    return query;
+  }
+  return {
+    ...query,
+    data: undefined,
+    isSuccess: false,
+    hasNextPage: false,
+    isLoading: enabled && query.fetchStatus === 'fetching',
+  };
+}
+
+// A stored ID can outlive a session. A guest must not subscribe to the
+// previous account's cached rows, even when a caller disables the request.
+export function useClimbLogsViewer() {
+  const { isAuthenticated } = useBoardAdapter();
+  const { userId } = useStoredUserId(isAuthenticated);
+  return isAuthenticated ? userId : undefined;
+}
+
 /**
  * True when the server does not know `climbLogs` at all: this build reached a
  * backend from before the resolver shipped. GraphQL rejects the whole document
@@ -33,7 +78,7 @@ function isUnknownClimbLogsField(error: unknown): boolean {
 }
 
 /**
- * One page of everyone's logs. An older server answers with an empty page
+ * One page of relevant logs. An older server answers with an empty page
  * rather than an error: the section is extra, and the list above it still
  * works. Every other failure propagates.
  */
@@ -53,7 +98,7 @@ async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
 }
 
 /**
- * Everyone's logs on one climb, one row per climber, newest first, a page of 20
+ * Other climbers' relevant logs on one climb, one row per climber, newest first, a page of 20
  * per end-reach.
  *
  * Network only, for the same reason as `useFollowingClimbLogs`: other climbers'
@@ -64,10 +109,8 @@ async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
  * The filters go to the server, not over the pages on the phone: filtering 20
  * rows down to 3 locally would leave end-reach with a page that adds nothing.
  *
- * Waits for a viewer id on purpose, here and in the preview below. The server
- * answers signed-out callers too, but the card these feed is only mounted for
- * a signed-in climber, and the id scopes the cache key so one account's rows
- * never answer for another. A signed-out card would drop this gate.
+ * Wait for the signed-in viewer's ID here and in the preview. It scopes
+ * the cache key so one account's rows never answer for another.
  */
 export function useClimbLogs({
   boardName,
@@ -88,8 +131,8 @@ export function useClimbLogs({
   excludeFollowed: boolean;
   enabled: boolean;
 }) {
-  const { userId: viewerId } = useStoredUserId(true);
-  return useInfiniteQuery({
+  const viewerId = useClimbLogsViewer();
+  const query = useInfiniteQuery({
     queryKey: climbLogsQueryKey(viewerId, boardName, climbUuid, { angle, withNotes, sendsOnly, excludeFollowed }),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
@@ -106,15 +149,14 @@ export function useClimbLogs({
       }),
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.cursor ?? undefined) : undefined),
     enabled: enabled && !!viewerId && !!climbUuid,
-    staleTime: 60_000,
+    staleTime: climbLogsStaleTime(boardName),
   });
+  return visibleClimbLogs(boardName, query.isEnabled, query);
 }
 
 /**
- * The newest few logs from everyone but the viewer and the people they follow,
- * at every angle. Feeds the card's fall-through rows when nobody followed has
- * logged the climb.
- *
+ * The newest qualifying logs from other climbers, across all angles.
+ * The card shows these when nobody followed has logged the climb.
  */
 export function useClimbLogsPreview({
   boardName,
@@ -125,8 +167,8 @@ export function useClimbLogsPreview({
   climbUuid: string | null;
   enabled: boolean;
 }) {
-  const { userId: viewerId } = useStoredUserId(true);
-  return useQuery({
+  const viewerId = useClimbLogsViewer();
+  const query = useQuery({
     queryKey: climbLogsPreviewQueryKey(viewerId, boardName, climbUuid),
     queryFn: () =>
       requestClimbLogs({
@@ -138,8 +180,11 @@ export function useClimbLogsPreview({
       }),
     select: (page) => page.items,
     enabled: enabled && !!viewerId && !!climbUuid,
-    staleTime: 5 * 60_000,
+    staleTime: climbLogsStaleTime(boardName),
+    // The drawer preloads this query. Avoid a second spray request when the card joins it.
+    refetchOnMount: firstClimbLogsReader,
   });
+  return visibleClimbLogs(boardName, query.isEnabled, query);
 }
 
 /**

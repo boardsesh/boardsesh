@@ -329,10 +329,12 @@ describe('ShareBetaScreen — one virtualized list', () => {
 });
 
 describe('ShareBetaScreen — attaching', () => {
-  it('attaches the tapped ascent', () => {
+  it('shows the public notice before attaching to the selected log without changing its audience', () => {
     state.ascents = [makeAscent('tick-1')];
 
-    const { getByRole } = render(<ShareBetaScreen />);
+    const { getByRole, getByText } = render(<ShareBetaScreen />);
+    expect(getByText(/mobile\.betaVideos\.publicNotice/)).toBeTruthy();
+    expect(mutate).not.toHaveBeenCalled();
     fireEvent.click(getByRole('button', { name: 'attach-tick-1' }));
 
     expect(mutate).toHaveBeenCalledTimes(1);
@@ -342,6 +344,7 @@ describe('ShareBetaScreen — attaching', () => {
       link: 'https://instagram.com/reel/abc',
       angle: 40,
       tickUuid: 'tick-1',
+      confirmPublicBeta: true,
     });
   });
 
