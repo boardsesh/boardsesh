@@ -2,10 +2,11 @@ import { selectByVariant } from '../../theme/variants';
 import { useStoryBottomInset } from '../../dev/stories/use-story-bottom-inset';
 import { CollapsingTopChromeView } from '../chrome/CollapsingTopChromeView';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
-import { GlassActionToolbar, GlassToolbarAction } from '../chrome/GlassActionToolbar';
+import { AngleToolbarActionView } from '../chrome/AngleToolbarActionView';
+import { GlassActionToolbar } from '../chrome/GlassActionToolbar';
+import { MaterialAngleButton } from '../chrome/MaterialAngleButton';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
-import { Text } from '../Text';
 import { DiscoverCustomizeButton } from './DiscoverCustomizeButton';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import type { PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
@@ -520,8 +521,8 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
                 <UserAvatarToolbarActionView variant="material" onPress={noop} avatarUrl={null} avatarName="Alex" />
                 <MaterialAppBarTitle title={t('bottomTabBar.discover')} subtitle="Kilter Original" onPress={noop} />
                 <MaterialSearchAction onPress={noop} accessibilityLabel={t('library.search.open')} />
-                <ChromeIconButton
-                  icon="angle"
+                <MaterialAngleButton
+                  angle={40}
                   onPress={noop}
                   accessibilityLabel={tSession('mobile.angleSelector.buttonAria', { angle: 40 })}
                 />
@@ -536,12 +537,11 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
               <GlassActionToolbar actionCount={nativeHeader ? 3 : 2}>
                 <UserAvatarToolbarActionView variant="glass" onPress={noop} avatarUrl={null} avatarName="Alex" />
                 {nativeHeader ? (
-                  <GlassToolbarAction
+                  <AngleToolbarActionView
+                    angle={40}
                     onPress={noop}
                     accessibilityLabel={tSession('mobile.angleSelector.buttonAria', { angle: 40 })}
-                  >
-                    <Text>40°</Text>
-                  </GlassToolbarAction>
+                  />
                 ) : null}
                 <ChromeIconButton icon="plus" onPress={noop} accessibilityLabel={t('library.createFab.ariaLabel')} />
               </GlassActionToolbar>
@@ -550,12 +550,11 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
               <GlassActionToolbar actionCount={nativeHeader ? 3 : 4}>
                 <SearchToolbarAction onPress={noop} accessibilityLabel={t('library.search.open')} />
                 {nativeHeader ? null : (
-                  <GlassToolbarAction
+                  <AngleToolbarActionView
+                    angle={40}
                     onPress={noop}
                     accessibilityLabel={tSession('mobile.angleSelector.buttonAria', { angle: 40 })}
-                  >
-                    <Text>40°</Text>
-                  </GlassToolbarAction>
+                  />
                 )}
                 <ChromeIconButton icon="boards" onPress={noop} accessibilityLabel={tBoards('boardPill.switchHint')} />
                 <ChromeIconButton

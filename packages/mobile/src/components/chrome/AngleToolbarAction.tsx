@@ -1,13 +1,8 @@
-import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useTheme } from '../../providers/theme-provider';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
-import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
-import { LargeContentViewer } from '../LargeContentViewer';
-import { Text } from '../Text';
+import { AngleToolbarActionView } from './AngleToolbarActionView';
 import { BoardAnglePicker } from './BoardAnglePicker';
-import { GlassToolbarAction } from './GlassActionToolbar';
 
 /**
  * The one-tap "40°" toolbar button and its picker, on the Liquid Glass Climbs
@@ -16,7 +11,6 @@ import { GlassToolbarAction } from './GlassActionToolbar';
  * can't grow.
  */
 export function AngleToolbarAction({ onPickerOpenChange }: { onPickerOpenChange?: (open: boolean) => void } = {}) {
-  const { systemColors } = useTheme();
   const { t } = useTranslation('session');
   const { data: activeBoard } = useActiveBoard();
   if (!canAdjustBoardAngle(activeBoard)) {
@@ -26,23 +20,7 @@ export function AngleToolbarAction({ onPickerOpenChange }: { onPickerOpenChange?
 
   return (
     <BoardAnglePicker onOpenChange={onPickerOpenChange}>
-      {(open) => (
-        <GlassToolbarAction onPress={open} accessibilityLabel={spokenLabel}>
-          <LargeContentViewer title={spokenLabel} onActivate={open}>
-            <Text
-              variant="caption1"
-              numeric
-              numberOfLines={1}
-              maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
-              style={[styles.angleText, { color: systemColors.label }]}
-            >
-              {activeBoard.angle}°
-            </Text>
-          </LargeContentViewer>
-        </GlassToolbarAction>
-      )}
+      {(open) => <AngleToolbarActionView angle={activeBoard.angle} accessibilityLabel={spokenLabel} onPress={open} />}
     </BoardAnglePicker>
   );
 }
-
-const styles = StyleSheet.create({ angleText: { fontWeight: '700' } });
