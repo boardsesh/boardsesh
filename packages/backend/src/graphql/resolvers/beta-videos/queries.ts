@@ -672,13 +672,10 @@ export const betaLinkQueries = {
       if (isKayaClimbUrl(r.link)) {
         continue;
       }
-      // The CTE filters `thumbnail LIKE '/static/beta-link-thumbnails/%'`,
-      // so every cached row's thumbnail is already on our static prefix —
-      // no isOurS3Url() re-check needed in this path.
       filtered.push({
         betaLink: {
           climbUuid: r.climb_uuid,
-          link: normalizeBetaVideoUrl(r.link),
+          link: r.link,
           foreignUsername: r.foreign_username,
           angle: r.angle,
           thumbnail: r.thumbnail,
@@ -696,12 +693,13 @@ export const betaLinkQueries = {
         break;
       }
     }
-    const betaLinks = await withVisibleBetaBoards(
-      filtered.map((item) => item.betaLink),
-      ctx?.userId,
-      (item) => authorsByLink.get(item) ?? null,
-    );
-    return filtered.map((item, index) => ({ ...item, betaLink: betaLinks[index] }));
+    const links = filtered.map((item) => item.betaLink);
+    const betaLinks = await withVisibleBetaBoards(links, ctx?.userId, (item) => authorsByLink.get(item) ?? null);
+    // Match the exact stored attachment before removing Instagram tracking parameters.
+    return filtered.map((item, index) => ({
+      ...item,
+      betaLink: { ...betaLinks[index], link: normalizeBetaVideoUrl(item.betaLink.link) },
+    }));
   },
 
   // Powers the profile-page "Their beta" slider. Returns videos this user

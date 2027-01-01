@@ -3,7 +3,11 @@ import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { boardBetaLinks, boardseshTicks, userProfiles, userBlocks, userBoards } from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { betaLinkQueries, getStoredPublicBetaLinks } from '../graphql/resolvers/beta-videos/queries';
+import {
+  betaLinkQueries,
+  dropRecentBetaLinksFallback,
+  getStoredPublicBetaLinks,
+} from '../graphql/resolvers/beta-videos/queries';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { privacyMutations, privacyQueries } from '../graphql/resolvers/privacy';
 import { publicBetaOnTick } from '../graphql/resolvers/shared/beta-privacy';
@@ -104,6 +108,31 @@ describe('posted beta and its log', () => {
     await world.setAudience(tickUuid, 'public', 'tick', world.people.owner, 0);
     expect(await read()).toMatchObject([{ tickUuid, angle: 40 }]);
     expect(await at(tickUuid, false)).toEqual([{ uuid: tickUuid }]);
+  });
+
+  it('checks the stored Instagram link on Home before stripping its tracking parameters', async () => {
+    const { boardName: boardType, climbUuid } = world.on;
+    const tickUuid = await world.addLog(world.on);
+    await world.setAudience(tickUuid, 'public', 'tick', world.people.owner, 0);
+    const link = 'https://www.instagram.com/reel/OldLink/';
+    await db.insert(boardBetaLinks).values({
+      boardType,
+      climbUuid,
+      tickUuid,
+      link: `${link}?igsh=tracking`,
+      angle: 40,
+      isListed: true,
+      thumbnail: '/static/beta-link-thumbnails/instagram/x.jpg',
+      createdByUserId: world.people.owner,
+    });
+    dropRecentBetaLinksFallback();
+    const home = async () =>
+      (await betaLinkQueries.recentBetaLinks(null, { boardType }, signedOut())).find(
+        ({ betaLink }) => betaLink.climbUuid === climbUuid,
+      )?.betaLink;
+    await expect(home()).resolves.toMatchObject({ link, tickUuid, angle: 40 });
+    await world.setAudience(tickUuid, 'only_me');
+    await expect(home()).resolves.toMatchObject({ link, tickUuid: null, boardId: null, angle: null });
   });
 
   it('hides copied fields on old detached links while keeping a standalone link’s own angle', async () => {

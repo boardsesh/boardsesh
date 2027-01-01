@@ -6,20 +6,24 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vite-plus/test';
 import { useProfileData } from '../use-profile-data';
 
-const mocks = vi.hoisted(() => ({ login: 'first', request: vi.fn() }));
+const mocks = vi.hoisted(() => ({ login: 'first', tokenState: 'ready', request: vi.fn() }));
 vi.mock('@/app/components/providers/session-provider', () => ({
   useBrowserSession: () =>
     mocks.login
       ? { data: { user: { id: 'viewer' }, authSessionId: mocks.login }, status: 'authenticated' }
       : { data: null, status: 'unauthenticated' },
 }));
-vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: mocks.login || null }) }));
+vi.mock('@/app/hooks/use-ws-auth-token', () => ({
+  useWsAuthToken: () => ({
+    token: mocks.tokenState === 'ready' ? mocks.login || null : null,
+    isLoading: mocks.tokenState === 'loading',
+  }),
+}));
 vi.mock('@/app/hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: () => ({ showMessage: vi.fn() }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request: mocks.request }) }));
 
-function setup() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+function setup(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })) {
   return renderHook(
     (userId: string) =>
       useProfileData(
@@ -54,6 +58,7 @@ function setup() {
 
 beforeEach(() => {
   mocks.login = 'first';
+  mocks.tokenState = 'ready';
   mocks.request
     .mockReset()
     .mockResolvedValueOnce({ profileSummary: { charts: { layoutNames: [], activityCount: 8 } } });
@@ -110,5 +115,24 @@ it('hides a placeholder for a different filter when offline and resumes with the
     act(() => onlineManager.setOnline(true));
   }
   await waitFor(() => expect(result.current.activityCount).toBe(2));
+  expect(result.current.chartFailure).toBeNull();
+});
+
+it('retries a failed token request before fetching signed-in charts', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  mocks.tokenState = 'loading';
+  const { result, rerender } = setup(client);
+  expect(result.current.loadingAggregated).toBe(true);
+  expect(result.current.chartFailure).toBeNull();
+  mocks.tokenState = 'failed';
+  rerender('climber');
+  expect(result.current.loadingAggregated).toBe(false);
+  act(() => result.current.chartFailure?.retry());
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['wsAuthToken'] });
+  expect(mocks.request).not.toHaveBeenCalled();
+  mocks.tokenState = 'ready';
+  rerender('climber');
+  await waitFor(() => expect(result.current.activityCount).toBe(8));
   expect(result.current.chartFailure).toBeNull();
 });

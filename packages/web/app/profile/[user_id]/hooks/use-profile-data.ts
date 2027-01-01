@@ -69,7 +69,7 @@ const ACTIVITY_QUERY_KEYS = new Set([...STATS_QUERY_KEYS, 'userBetaLinks', 'asce
 
 export function useProfileData(userId: string, initialData?: InitialData) {
   const { data: session, status: sessionStatus } = useBrowserSession();
-  const { token } = useWsAuthToken();
+  const { token, isLoading: tokenLoading } = useWsAuthToken();
   const { showMessage } = useSnackbar();
   const { gradeFormat } = useGradeFormat();
   const queryClient = useQueryClient();
@@ -182,7 +182,8 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // Only the overview has a profile seed. The statistics page separately
   // authorizes each tick, including public sends from a private account.
   const activityVisible = !notFound && (!profileInitial || (profile !== null && profile.canViewActivity !== false));
-  const activityEnabled = activityVisible && sessionStatus !== 'loading' && (!session?.user?.id || !!token);
+  const missingToken = !!session?.user?.id && !token;
+  const activityEnabled = activityVisible && sessionStatus !== 'loading' && !missingToken;
   // A privacy change clears snapshots in place. React Query will reapply
   // initialData to an empty query, including stale props from browser history.
   // Recheck all related activity, including separately authorized public ticks.
@@ -349,9 +350,21 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const showChart = activityEnabled && (!chartsQuery.isPlaceholderData || chartsQuery.isFetching);
   const charts = showChart ? chartsQuery.data : undefined;
   const chartsUnavailable = activityEnabled && !charts && (chartsQuery.isPaused || chartsQuery.isError);
-  const chartFailure = chartsUnavailable
-    ? { offline: chartsQuery.isPaused, retry: () => void chartsQuery.refetch() }
-    : null;
+  const tokenUnavailable =
+    activityVisible && sessionStatus !== 'loading' && missingToken && !tokenLoading && !isRestoring;
+  const chartFailure =
+    tokenUnavailable || chartsUnavailable
+      ? {
+          offline: chartsQuery.isPaused,
+          retry: () => {
+            if (tokenUnavailable) {
+              void queryClient.invalidateQueries({ queryKey: ['wsAuthToken'] });
+            } else {
+              void chartsQuery.refetch();
+            }
+          },
+        }
+      : null;
 
   const setProfile = useCallback(
     (next: UserProfile) => {
