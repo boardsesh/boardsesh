@@ -7,6 +7,7 @@ vi.mock('react-native', async () => (await import('./fake-native')).reactNative)
 vi.mock('@shopify/flash-list', async () => ({
   FlashList: (await import('../../video-player/__tests__/fake-list')).List,
 }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => vi.fn() }));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
@@ -145,6 +146,8 @@ const open = async (first: Chosen, given: Given = {}) => {
 };
 const labels = (testId: string) => screen.getAllByTestId(testId).map((row) => row.getAttribute('aria-label'));
 const rows = () => labels('details-board');
+const publicBoard = (label: string) =>
+  `${label}, Your video can show the board and gym names. You can change or hide them here.`;
 const tap = async (name: string, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
@@ -172,7 +175,7 @@ it('has one row for one answer, which names the sends for a screen reader and no
 
 it('has one row per answer, each with its stills, and those are silent', async () => {
   await open({ A: 'X', B: 'X', C: 'Y' });
-  expect(rows()).toEqual(['Board, X, 2 sends: A, B', 'Board, Y, 1 send: C']);
+  expect(rows()).toEqual([publicBoard('Board, X, 2 sends: A, B'), publicBoard('Board, Y, 1 send: C')]);
   const [both] = screen.getAllByTestId('details-board');
   expect(both.querySelector('[aria-hidden="true"]')?.textContent).toBe('still of Astill of B');
 });
@@ -192,7 +195,7 @@ it('gives a tap to every ticked send', async () => {
   ]);
   await tap('Y');
   await close();
-  expect([picked(), rows()]).toEqual(['Y Y', ['Board, Y, 2 sends: A, B']]);
+  expect([picked(), rows()]).toEqual(['Y Y', [publicBoard('Board, Y, 2 sends: A, B')]]);
 });
 
 it('splits the row when one is unticked, and puts it back together when the answers are the same again', async () => {
@@ -203,13 +206,13 @@ it('splits the row when one is unticked, and puts it back together when the answ
   // Somebody has to keep the answer.
   expect([still('A').disabled, still('B').disabled]).toEqual([true, false]);
   await close();
-  expect(rows()).toEqual(['Board, X, 1 send: A', 'Board, Choose board, 1 send: B']);
+  expect(rows()).toEqual([publicBoard('Board, X, 1 send: A'), 'Board, Choose board, 1 send: B']);
   await openRow(1);
   // For one send there is nobody to leave out.
   expect(ticks()).toEqual([]);
   await tap('X');
   await close();
-  expect(rows()).toEqual(['Board, X, 2 sends: A, B']);
+  expect(rows()).toEqual([publicBoard('Board, X, 2 sends: A, B')]);
 });
 
 it('gives each send back what it had when it is left out of a new answer', async () => {
@@ -223,7 +226,7 @@ it('gives each send back what it had when it is left out of a new answer', async
   expect(picked()).toBe('Y Y');
   await tap('A', 'togglebutton');
   await close();
-  expect(rows()).toEqual(['Board, X, 1 send: A', 'Board, Y, 1 send: B']);
+  expect(rows()).toEqual([publicBoard('Board, X, 1 send: A'), publicBoard('Board, Y, 1 send: B')]);
 });
 
 it('starts with everybody ticked each time, and keeps the answers of the last time', async () => {
@@ -232,7 +235,10 @@ it('starts with everybody ticked each time, and keeps the answers of the last ti
   await tap('C', 'togglebutton');
   await tap('Y');
   await close();
-  expect([picked(), rows()]).toEqual(['Y Y X', ['Board, Y, 2 sends: A, B', 'Board, X, 1 send: C']]);
+  expect([picked(), rows()]).toEqual([
+    'Y Y X',
+    [publicBoard('Board, Y, 2 sends: A, B'), publicBoard('Board, X, 1 send: C')],
+  ]);
   await openRow(0);
   expect(ticks()).toEqual([
     ['A', 'true'],
@@ -244,7 +250,7 @@ it('starts with everybody ticked each time, and keeps the answers of the last ti
 
 it('never has one row for two layouts, and one for who can watch them', async () => {
   await open({ A: 'X', B: 'X' }, { layouts: { A: 1, B: 8 } });
-  expect(rows()).toEqual(['Board, X, 1 send: A', 'Board, X, 1 send: B']);
+  expect(rows()).toEqual([publicBoard('Board, X, 1 send: A'), publicBoard('Board, X, 1 send: B')]);
   expect(labels('details-watchers')).toEqual(['Everyone can watch, 2 sends: A, B']);
 });
 

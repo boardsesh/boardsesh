@@ -209,7 +209,7 @@ describe('the details before Post', () => {
     expect(screen.getByTestId<HTMLButtonElement>('details-post').disabled).toBe(false);
   });
 
-  it('names the climbs of each row when not everybody can watch the same', () => {
+  it('names the climbs of each row when the log audiences differ', () => {
     show('approved-sends--mixed');
     expect(screen.getAllByTestId('details-watchers').map((row) => row.getAttribute('aria-label'))).toEqual([
       'Climbers can watch, 2 sends: Left Hand First, Fender Bender',

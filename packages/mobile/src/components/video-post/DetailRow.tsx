@@ -12,6 +12,7 @@ import { Text } from '../Text';
 type DetailRowProps = {
   leading: ReactNode;
   answer: string;
+  note?: string;
   /** Nobody has answered it. It can stay that way. */
   isMissing?: boolean;
   /** Which sends it is about, when there are more rows. */
@@ -24,9 +25,10 @@ type DetailRowProps = {
 };
 
 /** One answer about what is posted. What it is about is for its picture to say. */
-export function DetailRow({ leading, answer, isMissing = false, about, label, onPress, testID }: DetailRowProps) {
+export function DetailRow({ leading, answer, note, isMissing = false, about, label, onPress, testID }: DetailRowProps) {
   // At the largest sizes one line holds a name and a half, and the stills alone can look the same.
   const aboutLines = isLargeText(useWindowDimensions().fontScale) ? 4 : 1;
+  const spoken = note ? `${label}, ${note}` : label;
   const content = (
     <>
       {leading}
@@ -42,12 +44,17 @@ export function DetailRow({ leading, answer, isMissing = false, about, label, on
             {about}
           </Text>
         ) : null}
+        {note ? (
+          <Text variant="footnote" color={storyColors.secondaryLabel}>
+            {note}
+          </Text>
+        ) : null}
       </View>
     </>
   );
   if (!onPress) {
     return (
-      <View style={insetGroupedRowStyles.row} accessible accessibilityLabel={label} testID={testID}>
+      <View style={insetGroupedRowStyles.row} accessible accessibilityLabel={spoken} testID={testID}>
         {content}
       </View>
     );
@@ -57,7 +64,7 @@ export function DetailRow({ leading, answer, isMissing = false, about, label, on
       onPress={onPress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       style={insetGroupedRowStyles.row}
       testID={testID}
     >

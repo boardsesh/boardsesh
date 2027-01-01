@@ -4,7 +4,7 @@ import type { BoardChoices } from './use-board-to-post';
 type Placed = { id: string; name: string; place: PlaceOnDetails };
 type Options = Pick<BoardChoices, 'boards' | 'sizes'>;
 
-/** One row for everybody who can watch the same. */
+/** Group sends with the same log audience or climb restriction. */
 export function byWatchers<Send extends Placed>(sends: readonly Send[]): Send[][] {
   const groups = new Map<string, Send[]>();
   for (const send of sends) {

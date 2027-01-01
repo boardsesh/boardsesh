@@ -182,6 +182,11 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
                     key={`board-${group[0].id}`}
                     answer={answer}
                     isMissing={isOpen}
+                    note={
+                      group.some(({ place: { board } }) => board?.seenBy === 'EVERYONE' || board?.seenBy === null)
+                        ? t('place.publicBoard')
+                        : undefined
+                    }
                     {...rowAbout(group, boards.length, 'location', [t('place.board'), spokenSize(answer, t)])}
                     onPress={() => openSheet('board', group)}
                     testID="details-board"

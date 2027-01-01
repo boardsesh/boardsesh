@@ -259,7 +259,11 @@ describe('the board that a new video names', () => {
     phone.sessionPath = '';
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus' });
     await open();
-    expect([sent(), row(), await whoSees()]).toEqual(['active', 'Board active · Blochaus', 'Maybe everyone']);
+    expect([sent(), row(), await whoSees()]).toEqual([
+      'active',
+      `Board active · Blochaus, ${publicBoard}`,
+      'Maybe everyone',
+    ]);
     cleanup();
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', hideLocation: true });
     await open();

@@ -920,7 +920,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
 - **The details** say the log and when it was under the climb, then who can read the log and the board, each with a row that
   opens its own choice (`DetailsSheet.tsx`). While the logbook loads, when it didn't load, for a log that the logbook
   doesn't have yet, and for one that is still being saved it says that instead. Where nothing can be changed a row is
-  only words. A board that nobody chose says **Choose**, and Post works without an answer. ⋯ → **Change log** on the
+  only words. A board that nobody chose says **Choose board**, and Post works without an answer. ⋯ → **Change log** on the
   look opens the logs (`PlaceSheet`).
 - **The log** (`use-log-to-post.ts`, #9295). A video is on one log of its
   climber, and `logToPost()` in `lib/video-post/log-to-post.ts` picks it. The first of these that there is:
@@ -964,11 +964,10 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   on a private account defaults to followers. Its audience is written in the same transaction as the log.
 - **An older server** without `confirmPublicBeta` rejects a new post. Deploy the backend first.
 - **The board** (`use-board-to-post.ts`). It starts with the board of the log, when they came from **Add video** in the
-  Logbook. Until the server names it, or when the log has none, the row says **Choose** and guesses nothing.
+  Logbook. Until the server names it, or when the log has none, the row says **Choose board** and guesses nothing.
   Without a log it is the board of the live session, then the active one, and each only when its type and layout are
-  the climb's. Location is never used. The row explains when the board and gym names will be public and what
-  viewers who lack access see. Without a signal the row explains what that depends on. The sheet has the climber's
-  boards that fit, and **Don't show a board**. A climber without a board that fits can say [how big
+  the climb's. Location is never used. The row warns when the board and gym names could be public,
+  including while the server is unreachable. The sheet says who can see each name and offers **Don't show a board**. A climber without a board that fits can say [how big
   the wall was](#the-size-of-the-wall-without-a-board), and hears nothing about boards where there is no size to say. The
   queue saves the uuids of the board and the log and the id of the size with the video. The queue
   remembers public confirmation only for a post approved in the updated app.

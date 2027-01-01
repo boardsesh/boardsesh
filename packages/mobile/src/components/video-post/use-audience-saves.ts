@@ -9,7 +9,7 @@ type Save = {
 };
 
 /**
- * Who can watch each log, saved one after the other. It belongs to the page and not to the sheet: a sheet that closes
+ * Who can read each log, saved one after the other. It belongs to the page and not to the sheet: a sheet that closes
  * and opens again meets the saves that are still on their way. They stop with the page, and what was not saved yet
  * stays what it was.
  */

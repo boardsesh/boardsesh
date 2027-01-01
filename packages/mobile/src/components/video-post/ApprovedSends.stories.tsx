@@ -16,7 +16,7 @@ import { SendDetails, type PlaceOnDetails } from './SendDetails';
 import type { NewLog } from './use-save-new-log';
 import { targetWithoutClimb } from './video-post-target';
 
-// The page before Post: what goes up, who can watch it, and the board it names.
+// The page before Post: the public video, its log audience and its board.
 
 const noop = () => {};
 const HOMEWALL = 8;
