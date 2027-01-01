@@ -78,6 +78,8 @@ const NO_FILTER = {};
 
 const camera = { setCenter: vi.fn(), showWorld: vi.fn() };
 const expectCameraSettle = vi.fn();
+const holdView = vi.fn();
+const hasMovedCamera = vi.fn(() => false);
 const revealRow = vi.fn();
 
 type Props = {
@@ -113,6 +115,8 @@ function renderSelection(initial: Props = {}) {
           gyms: [CRUX, ARCH],
           committedFilter,
           expectCameraSettle,
+          holdView,
+          hasMovedCamera,
         },
       }),
     { initialProps: initial },
@@ -127,6 +131,7 @@ const pickEvents = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   routerMock.canGoBack.mockReturnValue(true);
+  hasMovedCamera.mockReturnValue(false);
   captured.activateOptions = null;
   captured.analyticsOptions = null;
   captured.roster = { data: undefined, isPending: true };

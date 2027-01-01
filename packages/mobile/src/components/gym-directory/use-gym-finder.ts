@@ -56,8 +56,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   }>();
 
   const distanceLabel = useDistanceLabel();
-  const { coords: deviceCoords, openWithoutFix } = useGymFinderOrigin(location);
-  const data = useGymFinderData({ deviceCoords, initialBoardType: boardType });
+  const { position, area, openWithoutFix } = useGymFinderOrigin(location);
+  const data = useGymFinderData({ deviceCoords: area, initialBoardType: boardType });
 
   // On open, use location only if the climber already allowed it: the map and
   // nearby queries default to it. Never the system prompt here; that comes
@@ -73,14 +73,16 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     revealRow,
     mapAvailableOnOpen,
     route: { returnTo, source, from },
-    location: { coords: deviceCoords, status: location.status },
+    location: { coords: area, status: location.status },
     openWithoutFix,
     data,
   });
-  const search = useGymFinderSearch({ deviceCoords, distanceLabel, data, selection });
+  const search = useGymFinderSearch({ deviceCoords: position, distanceLabel, data, selection });
 
   const locate = useGymFinderLocate({
-    location: { coords: deviceCoords, permission: location.permission, request: location.request },
+    location,
+    lastKnown: position,
+    viewCenter: data.viewCenter,
     showDeviceArea: search.showDeviceArea,
   });
 

@@ -36,7 +36,10 @@ export type UseGymFinderSelectionOptions = {
   location: Pick<DeviceLocation, 'coords' | 'status'>;
   /** Open the map on the world now: the fix is still on its way. */
   openWithoutFix: boolean;
-  data: Pick<GymFinderData, 'center' | 'viewCenter' | 'gyms' | 'committedFilter' | 'expectCameraSettle'>;
+  data: Pick<
+    GymFinderData,
+    'center' | 'viewCenter' | 'gyms' | 'committedFilter' | 'expectCameraSettle' | 'holdView' | 'hasMovedCamera'
+  >;
 };
 
 export function useGymFinderSelection({
@@ -47,7 +50,7 @@ export function useGymFinderSelection({
   openWithoutFix,
   data,
 }: UseGymFinderSelectionOptions) {
-  const { center, viewCenter, gyms, committedFilter, expectCameraSettle } = data;
+  const { center, viewCenter, gyms, committedFilter, expectCameraSettle, holdView, hasMovedCamera } = data;
   const picks = useGymFinderPicks(route);
 
   const [expandedGymUuid, setExpandedGymUuid] = useState<string | null>(null);
@@ -106,11 +109,12 @@ export function useGymFinderSelection({
       }
       setExpandedGymUuid((previous) => (previous === gym.uuid ? null : gym.uuid));
       setSelectedId(gym.uuid);
+      holdView();
       if (gym.latitude != null && gym.longitude != null) {
         moveCameraTo({ latitude: gym.latitude, longitude: gym.longitude });
       }
     },
-    [moveCameraTo],
+    [holdView, moveCameraTo],
   );
 
   // Latest gyms for the pin handler without rebuilding it (and re-rendering the
@@ -121,18 +125,22 @@ export function useGymFinderSelection({
   revealRowRef.current = revealRow;
   // Tap a pin: select it, bring its row into view and open it. Pure map→list
   // polish: every selection is also reachable by scrolling the list.
-  const onMarkerPress = useCallback((id: string) => {
-    setSelectedId(id);
-    const isGym = gymsRef.current.some((gym) => gym.uuid === id);
-    if (isGym && expandedGymUuidRef.current !== id) {
-      const event = gymFinderGymPicked({ surface: GYM_FINDER_SURFACE, section: 'map_pin' });
-      track(event.name, event.properties);
-    }
-    if (isGym) {
-      setExpandedGymUuid(id);
-      revealRowRef.current(`gym:${id}`);
-    }
-  }, []);
+  const onMarkerPress = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      holdView();
+      const isGym = gymsRef.current.some((gym) => gym.uuid === id);
+      if (isGym && expandedGymUuidRef.current !== id) {
+        const event = gymFinderGymPicked({ surface: GYM_FINDER_SURFACE, section: 'map_pin' });
+        track(event.name, event.properties);
+      }
+      if (isGym) {
+        setExpandedGymUuid(id);
+        revealRowRef.current(`gym:${id}`);
+      }
+    },
+    [holdView],
+  );
 
   const handleMapUnavailable = useCallback(() => setMapAvailable(false), []);
   const handleMapReady = useCallback(() => setMapAvailable(true), []);
@@ -166,10 +174,10 @@ export function useGymFinderSelection({
       return;
     }
     cameraOriginRef.current = location.coords;
-    if (!viewChosenRef.current) {
+    if (!viewChosenRef.current && !hasMovedCamera()) {
       moveCameraTo(location.coords);
     }
-  }, [location.coords, moveCameraTo]);
+  }, [location.coords, moveCameraTo, hasMovedCamera]);
 
   return useMemo(
     () => ({

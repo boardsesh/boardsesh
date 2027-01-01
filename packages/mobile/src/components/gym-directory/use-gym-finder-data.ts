@@ -28,6 +28,7 @@ import {
   toggleSizeFilter,
   type WallFinderFilter,
 } from '../../lib/wall-finder-filter';
+import { createCameraMoveWatch } from './camera-move-watch';
 import { zoomedInToSearch } from './map-search-zoom';
 import { boardTypesFromSummaries, gymMapMarkers, type FinderGym } from './gym-list-rows';
 
@@ -98,13 +99,24 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   });
   // The camera as the map last reported it: Expand hands it to the full-screen map.
   const lastCameraRef = useRef<{ center: Coords; zoom?: number } | null>(null);
+  // The climber took over the map: stay on the area it shows, so a fix that
+  // lands later moves neither the list nor the camera.
+  const holdView = useCallback(() => {
+    setViewCenter((current) => current ?? deviceCoordsRef.current);
+  }, []);
+  const [cameraWatch] = useState(createCameraMoveWatch);
   const handleRegionChange = useCallback(
     (coords: Coords, zoom?: number) => {
       cameraZoomRef.current = zoom;
       lastCameraRef.current = { center: coords, zoom };
+      const hadMoved = cameraWatch.hasMoved();
+      cameraWatch.report({ center: coords, zoom }, programmaticTargetRef.current !== null);
+      if (!hadMoved && cameraWatch.hasMoved()) {
+        holdView();
+      }
       cameraMoved(coords);
     },
-    [cameraMoved],
+    [cameraMoved, cameraWatch, holdView],
   );
   const readCamera = useCallback(
     (): { center: Coords | null; zoom?: number } =>
@@ -112,9 +124,13 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
     [],
   );
   /** The camera is flying to `coords` (null: somewhere untracked, the world view). */
-  const expectCameraSettle = useCallback((coords: Coords | null) => {
-    programmaticTargetRef.current = coords;
-  }, []);
+  const expectCameraSettle = useCallback(
+    (coords: Coords | null) => {
+      programmaticTargetRef.current = coords;
+      cameraWatch.flew();
+    },
+    [cameraWatch],
+  );
 
   // Gyms only: standalone boards left the finder (the picker's Near you shelf
   // lists them), so a pan no longer spends the 20-a-minute board search.
@@ -249,6 +265,9 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       handleRegionChange,
       readCamera,
       expectCameraSettle,
+      holdView,
+      /** The climber has moved the map since it opened or we last flew it. */
+      hasMovedCamera: cameraWatch.hasMoved,
       lookAt,
       filterByName,
       resetFilter,
@@ -277,6 +296,8 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       handleRegionChange,
       readCamera,
       expectCameraSettle,
+      holdView,
+      cameraWatch,
       lookAt,
       filterByName,
       resetFilter,

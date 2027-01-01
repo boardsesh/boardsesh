@@ -30,28 +30,34 @@ export type LastKnownOrigin = {
   settled: boolean;
 };
 
+const UNREAD: LastKnownOrigin = { origin: null, settled: false };
+
 /**
  * The full-screen map opens where you are when the phone already knows
  * (QA on #8991: a country fit first, then a fly to you seconds later).
+ * It reads again, unsettled until then, when `allowed` changes: pass it where
+ * location can be turned on while the map is open.
  */
-export function useLastKnownOrigin(): LastKnownOrigin {
-  const [state, setState] = useState<LastKnownOrigin>({ origin: null, settled: false });
+export function useLastKnownOrigin(allowed?: boolean): LastKnownOrigin {
+  const [state, setState] = useState<LastKnownOrigin & { allowed?: boolean }>({ ...UNREAD, allowed });
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
       if (live) {
-        setState((current) => (current.settled ? current : { ...current, settled: true }));
+        setState((current) =>
+          current.settled && current.allowed === allowed ? current : { origin: null, settled: true, allowed },
+        );
       }
     }, LAST_KNOWN_WAIT_MS);
     void readLastKnownOrigin().then((origin) => {
       if (live) {
-        setState({ origin, settled: true });
+        setState({ origin, settled: true, allowed });
       }
     });
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, []);
-  return state;
+  }, [allowed]);
+  return state.allowed === allowed ? state : UNREAD;
 }

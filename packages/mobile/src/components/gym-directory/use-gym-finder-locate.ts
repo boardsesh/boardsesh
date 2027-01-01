@@ -9,14 +9,21 @@ import type { Coords, DeviceLocation } from '../../lib/use-device-location';
 
 export function useGymFinderLocate({
   location,
+  lastKnown,
+  viewCenter,
   showDeviceArea,
 }: {
   location: Pick<DeviceLocation, 'coords' | 'permission' | 'request'>;
+  /** Where the phone last was, to show while the fix is on its way. */
+  lastKnown: Coords | null;
+  viewCenter: Coords | null;
   showDeviceArea: (coords: Coords) => void;
 }) {
   const { coords, permission, request } = location;
   // Without a fix ⌖ asks, when it may, and goes once one arrives.
   const pendingLocate = useRef(false);
+  // The stand-in ⌖ went to meanwhile: the fix takes over only while it is still the view.
+  const standIn = useRef<Coords | null>(null);
   const locate = useCallback(() => {
     const event = gymFinderLocateTapped('gyms_map');
     track(event.name, event.properties);
@@ -24,14 +31,20 @@ export function useGymFinderLocate({
       showDeviceArea(coords);
     } else if (permission !== 'blocked') {
       pendingLocate.current = true;
+      standIn.current = lastKnown;
+      if (lastKnown) {
+        showDeviceArea(lastKnown);
+      }
       void request();
     }
-  }, [coords, permission, request, showDeviceArea]);
+  }, [coords, lastKnown, permission, request, showDeviceArea]);
   useEffect(() => {
     if (pendingLocate.current && coords) {
       pendingLocate.current = false;
-      showDeviceArea(coords);
+      if (standIn.current === null || standIn.current === viewCenter) {
+        showDeviceArea(coords);
+      }
     }
-  }, [coords, showDeviceArea]);
+  }, [coords, viewCenter, showDeviceArea]);
   return locate;
 }
