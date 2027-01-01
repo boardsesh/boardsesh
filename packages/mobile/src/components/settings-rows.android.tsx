@@ -21,13 +21,11 @@ import {
   Column,
   Row,
   Text,
-  Switch,
   Button,
   OutlinedButton,
   TextButton,
   Badge,
   Icon,
-  IconButton,
   Spacer,
   SingleChoiceSegmentedButtonRow,
   SegmentedButton,
@@ -60,14 +58,14 @@ import {
 } from './MoreForm.logic';
 import { materialStepCount, useSliderCommit } from './MoreForm.slider';
 import type { MoreButtonRow, MoreNavRow, MoreRow, MoreSelectRow, MoreSliderRow, MoreValueRow } from './MoreForm.types';
-import { MORE_ICON_SOURCE, OPEN_EXTERNAL_ICON_SOURCE, ROW_ACTION_ICON_SOURCE } from './settings-row-icons.android';
+import { MORE_ICON_SOURCE, OPEN_EXTERNAL_ICON_SOURCE } from './settings-row-icons.android';
+import { ROW_PADDING, ToggleRow } from './settings-toggle-row.android';
 
 // Trailing disclosure chevron. The Compose `Icon` needs a vector-drawable source,
 // so a muted `›` glyph stands in for the disclosure indicator on these nav rows.
 const CHEVRON = '›';
 // M3's disabled-content opacity, for a select row that cannot open.
 const DISABLED_ROW = alpha(material.disabledContentOpacity);
-const ROW_PADDING = padding(spacing[4], spacing[3], spacing[4], spacing[3]);
 // Vertical gap between sections, so each section's card reads as its own group.
 
 export type RowColors = {
@@ -318,52 +316,7 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
     case 'nav':
       return <NavRow key={row.key} row={row} colors={colors} />;
     case 'toggle':
-      return (
-        <Row key={row.key} modifiers={[fillMaxWidth(), ROW_PADDING]} verticalAlignment="center">
-          {/* Leading move buttons, as in Customize Home's sheet. Each is its own
-              TalkBack stop with a full label ("Move Playlists up"); this Compose
-              bridge has no custom accessibility actions. The icon takes the
-              button's content colour, so a disabled one dims with it. */}
-          {row.actions?.map((action) => (
-            <IconButton
-              key={action.key}
-              onClick={() => {
-                if (!action.disabled) {
-                  action.onPress();
-                }
-              }}
-              enabled={!action.disabled}
-              colors={{ contentColor: colors.brandColors.primary }}
-            >
-              <Icon
-                source={ROW_ACTION_ICON_SOURCE[action.icon]}
-                size={22}
-                contentDescription={action.accessibilityLabel}
-              />
-            </IconButton>
-          ))}
-          <Column modifiers={[weight(1)]} verticalArrangement={{ spacedBy: spacing[1] }}>
-            <Text style={{ typography: 'bodyLarge' }}>{row.label}</Text>
-            {row.subtitle ? (
-              <Text style={{ typography: 'bodySmall' }} modifiers={[alpha(0.6)]}>
-                {row.subtitle}
-              </Text>
-            ) : null}
-          </Column>
-          {row.switchHidden ? null : (
-            <Switch
-              value={row.value}
-              enabled={!row.disabled}
-              onCheckedChange={(next) => {
-                if (!row.disabled) {
-                  row.onValueChange(next);
-                }
-              }}
-              colors={colors.switchColors}
-            />
-          )}
-        </Row>
-      );
+      return <ToggleRow key={row.key} row={row} colors={colors} />;
     case 'segmented':
       return (
         <Column key={row.key} modifiers={[fillMaxWidth(), ROW_PADDING]}>
