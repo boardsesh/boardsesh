@@ -75,7 +75,7 @@ export function SessionStartFab({
   bottomOffset,
   onHeightChange,
 }: SessionStartFabProps) {
-  const { variant } = useTheme();
+  const { variant, brandColors } = useTheme();
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -92,7 +92,11 @@ export function SessionStartFab({
         testID={testID}
         pointerEvents="box-none"
         onLayout={onHeightChange ? handleLayout : undefined}
-        style={[styles.container, { bottom: bottomOffset }]}
+        style={[
+          styles.container,
+          selectByVariant(variant, { material: styles.containerMaterial, liquidGlass: null }),
+          { bottom: bottomOffset },
+        ]}
       >
         {selectByVariant(variant, {
           material: (
@@ -103,8 +107,12 @@ export function SessionStartFab({
               onPress={onPress}
               disabled={disabled}
               loading={loading}
-              variant="primary"
               mode="elevated"
+              // The app's filled-button colour, the same as Discover's create FAB, not
+              // Paper's muted `primaryContainer`. Paper lets `style` win even while
+              // disabled, so leave the fill off then and keep its disabled grey.
+              color={brandColors.onPrimary as string}
+              style={disabled ? undefined : { backgroundColor: brandColors.primaryFill }}
             />
           ),
           liquidGlass: (
@@ -203,6 +211,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: spacing[4],
     paddingBottom: spacing[2],
+  },
+  // The M3 FAB margin: 16dp above the nav bar, as on Discover.
+  containerMaterial: {
+    paddingBottom: spacing[4],
   },
   capsule: {
     flexDirection: 'row',

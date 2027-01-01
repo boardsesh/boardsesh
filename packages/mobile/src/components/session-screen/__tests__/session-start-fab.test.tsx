@@ -201,11 +201,26 @@ describe('SessionStartFab', () => {
       expect(container.querySelector('[data-fab="true"]')).not.toBeNull();
       expect(fab.props?.icon).toBe('play'); // iconMap['play.fill'].android
       expect(fab.props?.label).toBe('Start session');
-      expect(fab.props?.variant).toBe('primary');
       expect(fab.props?.mode).toBe('elevated');
       const node = getByTestId('pre-session-footer');
       expect(node.getAttribute('data-pointer-events')).toBe('box-none');
       expect(node.getAttribute('data-style')).toContain('"bottom":130');
+    });
+
+    it('uses the solid brand fill and sits 16dp above the nav bar, like the Discover FAB', () => {
+      const { getByTestId } = render(<SessionStartFab {...makeProps()} />);
+      expect(fab.props?.style).toEqual({ backgroundColor: '#7C3AED' });
+      expect(fab.props?.color).toBe('#FFFFFF');
+      const containerStyle = Object.assign(
+        {},
+        ...JSON.parse(getByTestId('pre-session-footer').getAttribute('data-style') ?? '[]'),
+      );
+      expect(containerStyle.paddingBottom).toBe(16);
+    });
+
+    it("keeps Paper's disabled colours instead of the brand fill", () => {
+      render(<SessionStartFab {...makeProps({ disabled: true })} />);
+      expect(fab.props?.style).toBeUndefined();
     });
 
     it('forwards disabled / loading to the FAB', () => {
