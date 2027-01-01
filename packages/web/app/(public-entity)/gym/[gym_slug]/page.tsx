@@ -8,9 +8,6 @@ import MuiLink from '@mui/material/Link';
 import Divider from '@mui/material/Divider';
 import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined';
 import FitnessCenterOutlined from '@mui/icons-material/FitnessCenterOutlined';
-import PersonOutlined from '@mui/icons-material/PersonOutlined';
-import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
-import ChatBubbleOutlined from '@mui/icons-material/ChatBubbleOutlineOutlined';
 import ScheduleOutlined from '@mui/icons-material/ScheduleOutlined';
 import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 import type { GymSprayWallListing } from '@boardsesh/graphql/operations';
@@ -44,7 +41,7 @@ import I18nProvider from '@/app/components/providers/i18n-provider';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { quietLinkSx } from '@/app/components/ui/quiet-link';
 import { PageShell } from '@/app/components/ui/page-shell';
-import GymStatChip from '@/app/components/gym-entity/gym-stat-chip';
+import GymPageStats from '@/app/gym/[gym_slug]/gym-page-stats';
 import GymDiscussion from '@/app/gym/[gym_slug]/gym-discussion';
 import { GymViewerProvider } from '@/app/gym/[gym_slug]/gym-viewer-context';
 import { getAdmittedServerSession } from '@/app/lib/auth/admitted-session.server';
@@ -610,36 +607,7 @@ export default async function GymPage(props: GymRouteProps) {
                 </Typography>
               )}
 
-              <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', mb: 3 }}>
-                {visibleBoardCount > 0 && (
-                  <GymStatChip
-                    icon={<FitnessCenterOutlined sx={{ fontSize: 18 }} />}
-                    value={visibleBoardCount}
-                    label={tBoards('gymEntity.stats.boards', { count: visibleBoardCount })}
-                  />
-                )}
-                {gym.memberCount > 0 && (
-                  <GymStatChip
-                    icon={<PersonOutlined sx={{ fontSize: 18 }} />}
-                    value={gym.memberCount}
-                    label={tBoards('gymEntity.stats.members', { count: gym.memberCount })}
-                  />
-                )}
-                {gym.followerCount > 0 && (
-                  <GymStatChip
-                    icon={<PeopleOutlined sx={{ fontSize: 18 }} />}
-                    value={gym.followerCount}
-                    label={tBoards('gymEntity.stats.followers', { count: gym.followerCount })}
-                  />
-                )}
-                {gym.commentCount > 0 && (
-                  <GymStatChip
-                    icon={<ChatBubbleOutlined sx={{ fontSize: 18 }} />}
-                    value={gym.commentCount}
-                    label={tBoards('gymEntity.stats.comments', { count: gym.commentCount })}
-                  />
-                )}
-              </Box>
+              <GymPageStats gym={gym} boardCount={visibleBoardCount} tBoards={tBoards} />
 
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 3 }}>
                 <GymFollowButton gymUuid={gym.uuid} ownerId={gym.ownerId} isFollowedByMe={gym.isFollowedByMe} />
@@ -802,6 +770,16 @@ export default async function GymPage(props: GymRouteProps) {
                   qrMedium={qrLanding?.medium ?? null}
                   labels={storeLabels}
                 />
+                {/* An install carries nothing about the gym, so say how to get back
+              here. Touch-first only, like the link below it: a desktop cannot
+              install the app. */}
+                <Typography
+                  variant="body2"
+                  className={styles.openInApp}
+                  sx={{ mt: 1.5, maxWidth: '68ch', color: themeTokens.neutral[700] }}
+                >
+                  {t('gymPage.install.newToApp')}
+                </Typography>
                 <GymOpenInApp
                   gymUuid={gym.uuid}
                   gymSlug={gym.slug || gym_slug}

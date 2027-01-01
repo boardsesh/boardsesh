@@ -133,5 +133,9 @@ describe('gym page picks and open-in-app', () => {
       boardTypes: ['kilter'],
     });
     expect(nodes.indexOf(button as React.ReactElement)).toBeGreaterThan(nodes.indexOf('gymPage.install.heading'));
+    // The line for someone without the app sits between the badges and this link.
+    const newToApp = nodes.indexOf('gymPage.install.newToApp');
+    expect(newToApp).toBeGreaterThan(nodes.indexOf('gymPage.install.heading'));
+    expect(newToApp).toBeLessThan(nodes.indexOf(button as React.ReactElement));
   });
 });

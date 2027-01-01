@@ -96,7 +96,8 @@
       "heading": "Prends l'appli pour ce mur",
       "body": "Allume les boards de {{gymName}} depuis ton téléphone et fais la croix sur chaque bloc.",
       "openInAppLead": "Tu as déjà l'appli ?",
-      "openInApp": "Ouvrir dans Boardsesh"
+      "openInApp": "Ouvrir dans Boardsesh",
+      "newToApp": "Pas encore sur Boardsesh ? Installe l'appli, puis rouvre cette page."
     },
     "noBoardsYet": "Aucune board ici pour l'instant.",
     "explorePlaylists": "Découvre les playlists des grimpeurs",
@@ -143,7 +144,8 @@
       "compatibility": "Compatible avec Kilter, Tension et MoonBoard.",
       "independence": "Boardsesh est une appli indépendante. Elle n'est ni affiliée à Aurora Climbing, à Moon Climbing ou à un fabricant de boards, ni approuvée par eux.",
       "printAction": "Imprimer cette affiche",
-      "backToGym": "Retour à la salle"
+      "backToGym": "Retour à la salle",
+      "newToApp": "Pas encore sur Boardsesh ? Installe l'appli, puis scanne à nouveau ce code."
     },
     "sprayWallsHeading": "Spraywalls",
     "sprayWallCount_one": "{{count}} Spraywall",

@@ -30,7 +30,9 @@
    *   + pitch 23.5 (4 lines) + QR 76 + typed URL 23.7 (3 lines)
    *   + footer 30 (6 lines) + 6 gaps at 6 = 36        →  250.1 mm
    *
-   * That leaves ~5 mm against the 255.4 mm ceiling. Any new block, or any
+   * plus the install line under the QR (4.8, 1 line)  →  254.9 mm
+   *
+   * That leaves ~0.5 mm against the 255.4 mm ceiling. Any new block, or any
    * loosened clamp, has to be subtracted from that budget — and checked with
    * the 100-character-name fixture, which is what a `gyms.name` at its
    * server-side cap actually produces. */
@@ -97,6 +99,13 @@
    * laminate. */
   width: 76mm;
   height: 76mm;
+}
+
+/* The code and its install line. */
+.scanBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .typedUrlLabel {

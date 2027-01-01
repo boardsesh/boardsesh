@@ -110,7 +110,12 @@ export default async function GymPosterPage(props: GymPosterRouteProps) {
         <h1 className={styles.gymName}>{gym.name}</h1>
         <p className={styles.heading}>{t('gymPage.poster.heading')}</p>
         <p className={styles.pitch}>{t('gymPage.poster.pitch')}</p>
-        <GymPosterQr gymSlug={posterSlug} />
+        {/* Wrapped so the line sits against the code and costs no extra flex gap
+            in the sheet's height budget (gym-poster.module.css). */}
+        <div className={styles.scanBlock}>
+          <GymPosterQr gymSlug={posterSlug} />
+          <p className={styles.footer}>{t('gymPage.poster.newToApp')}</p>
+        </div>
         <div>
           <p className={styles.typedUrlLabel}>{t('gymPage.poster.typedUrlLabel')}</p>
           <p className={styles.typedUrl}>{typedFallbackUrl(posterSlug)}</p>

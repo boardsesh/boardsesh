@@ -96,7 +96,8 @@
       "heading": "Scarica l'app per questa palestra",
       "body": "Illumina i pannelli di {{gymName}} dal telefono e registra ogni ripetizione.",
       "openInAppLead": "Hai già l'app?",
-      "openInApp": "Apri in Boardsesh"
+      "openInApp": "Apri in Boardsesh",
+      "newToApp": "Non hai ancora Boardsesh? Scarica l'app, poi riapri questa pagina."
     },
     "noBoardsYet": "Ancora nessun pannello elencato qui.",
     "explorePlaylists": "Guarda cosa stanno creando gli altri",
@@ -143,7 +144,8 @@
       "compatibility": "Funziona con Kilter, Tension e MoonBoard.",
       "independence": "Boardsesh è un'app indipendente. Non è affiliata né approvata da Aurora Climbing, Moon Climbing o da qualsiasi produttore di pannelli.",
       "printAction": "Stampa questo poster",
-      "backToGym": "Torna alla pagina della palestra"
+      "backToGym": "Torna alla pagina della palestra",
+      "newToApp": "Non hai ancora Boardsesh? Scarica l'app, poi scansiona di nuovo questo codice."
     },
     "sprayWallsHeading": "Spraywall",
     "sprayWallCount_one": "{{count}} Spraywall",

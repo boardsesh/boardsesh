@@ -96,7 +96,8 @@
       "heading": "Consigue la app para este muro",
       "body": "Enciende los plafones de {{gymName}} desde el móvil y registra cada encadene.",
       "openInAppLead": "¿Ya tienes la app?",
-      "openInApp": "Abrir en Boardsesh"
+      "openInApp": "Abrir en Boardsesh",
+      "newToApp": "¿Aún no usas Boardsesh? Instala la app y vuelve a abrir esta página."
     },
     "noBoardsYet": "Aún no hay plafones aquí.",
     "explorePlaylists": "Mira las playlists que monta la gente",
@@ -143,7 +144,8 @@
       "compatibility": "Compatible con Kilter, Tension y MoonBoard.",
       "independence": "Boardsesh es una app independiente. No está afiliada ni respaldada por Aurora Climbing, Moon Climbing ni ningún fabricante de plafones.",
       "printAction": "Imprimir este póster",
-      "backToGym": "Volver al rocódromo"
+      "backToGym": "Volver al rocódromo",
+      "newToApp": "¿Aún no usas Boardsesh? Instala la app y vuelve a escanear este código."
     },
     "sprayWallsHeading": "Spraywalls",
     "sprayWallCount_one": "{{count}} Spraywall",

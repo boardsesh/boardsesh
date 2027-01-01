@@ -96,7 +96,8 @@
       "heading": "下载应用，攀这面墙",
       "body": "用手机点亮 {{gymName}} 的训练板，记录每次完攀。",
       "openInAppLead": "已经装了应用？",
-      "openInApp": "在 Boardsesh 中打开"
+      "openInApp": "在 Boardsesh 中打开",
+      "newToApp": "第一次用 Boardsesh？下载应用后，重新打开本页面。"
     },
     "noBoardsYet": "这里尚未收录训练板。",
     "explorePlaylists": "看看大家在建什么线路清单",
@@ -143,7 +144,8 @@
       "compatibility": "兼容 Kilter、Tension 和 MoonBoard。",
       "independence": "Boardsesh 是独立应用，与 Aurora Climbing、Moon Climbing 或任何训练板制造商没有关联，也未获其认可。",
       "printAction": "打印此海报",
-      "backToGym": "返回岩馆页面"
+      "backToGym": "返回岩馆页面",
+      "newToApp": "第一次用 Boardsesh？下载应用后，再扫一次这个码。"
     },
     "sprayWallsHeading": "Spraywall",
     "sprayWallCount_one": "{{count}} 面 Spraywall",
