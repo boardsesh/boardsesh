@@ -379,8 +379,8 @@
       "foldSends_other": "{{count}} weitere Begehungen in 1 Versuch",
       "foldSendsAtAngle_one": "{{count}} weitere Begehung in 1 Versuch bei {{angle}}°",
       "foldSendsAtAngle_other": "{{count}} weitere Begehungen in 1 Versuch bei {{angle}}°",
-      "seeAll": "Alle Einträge ansehen",
-      "footerA11y": "{{summary}}. Alle Einträge ansehen.",
+      "seeAll": "Einträge ansehen",
+      "footerA11y": "{{summary}}. Einträge ansehen.",
       "alsoSent": "Auch getoppt:",
       "sentIt": "Getoppt:",
       "triedNoSend": "Nicht getoppt:",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}, {{result}}. Öffnet das Profil.",
       "unknownClimber": "Kletterer*in",
       "everyone": {
-        "title": "Alle",
-        "titleAtAngle": "Alle bei {{angle}}°",
+        "title": "Andere",
+        "titleAtAngle": "Andere bei {{angle}}°",
         "sortHint": "Neueste zuerst",
-        "empty": "Sonst hat diesen Boulder bisher niemand eingetragen.",
+        "empty": "Hier gibt es noch keine Einträge zu sehen.",
         "loadMore": "Mehr Einträge ansehen",
         "loadMoreError": "Weitere Einträge konnten nicht geladen werden."
       },
       "fallthrough": {
-        "latestFromEveryone": "Neueste Einträge von allen"
+        "latestFromEveryone": "Neueste Einträge von anderen"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "Instagram konnte nicht geöffnet werden",
       "shareBackInstructions": "Tipp nach dem Posten im Reel auf Teilen und wähl Boardsesh oder füg den Link oben ein.",
       "pasteSectionLabel": "Schon einen Link?",
-      "collapsedEmpty": "Noch keine"
+      "collapsedEmpty": "Noch keine",
+      "publicNotice": "Alle, die diesen Boulder öffnen können, sehen deinen Link und deinen Namen, auch wenn dein Konto privat ist. Für deine Notizen, Versuche und das Datum gilt weiter die Sichtbarkeit des Eintrags."
     },
     "angleSelector": {
       "title": "Winkel wählen",

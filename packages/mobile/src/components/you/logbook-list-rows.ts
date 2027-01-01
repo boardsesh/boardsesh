@@ -87,14 +87,16 @@ export function buildLogbookRows({
         ...unit,
         wall: wallOf(unit),
       }));
+      // The server can split a group across pages. Its latest tick still
+      // determines the order relative to groups that have not loaded yet.
+      const lastKey = groups.at(-1)?.key;
+      const lastItems = groups.flatMap((group) => (group.key === lastKey ? group.items : []));
       return buildLogbookSessionRows(units, {
         hasMore: groupedHasMore,
         narrowed,
         // A page cached before the feeds carried sessions has none: its ticks fall into day groups.
         sessions: groupedPages?.flatMap((page) => page.userGroupedAscentsFeed.sessions ?? []) ?? [],
-        // The paging boundary is the last server group's latest tick: re-bucketed
-        // units can sit older than it and would close a session too early.
-        loadedThroughAt: latestTickOf(groups.at(-1)?.items ?? []),
+        loadedThroughAt: latestTickOf(lastItems),
       });
     }
     // RE-BUCKET the backend groups client-side by (climb, LOCAL day, angle):

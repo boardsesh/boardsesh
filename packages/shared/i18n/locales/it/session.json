@@ -379,8 +379,8 @@
       "foldSends_other": "{{count}} altre ripetizioni in 1 tentativo",
       "foldSendsAtAngle_one": "{{count}} altra ripetizione in 1 tentativo a {{angle}}°",
       "foldSendsAtAngle_other": "{{count}} altre ripetizioni in 1 tentativo a {{angle}}°",
-      "seeAll": "Vedi tutte le registrazioni",
-      "footerA11y": "{{summary}}. Vedi tutte le registrazioni.",
+      "seeAll": "Vedi registrazioni",
+      "footerA11y": "{{summary}}. Vedi registrazioni.",
       "alsoSent": "Hanno chiuso anche:",
       "sentIt": "L'hanno chiuso:",
       "triedNoSend": "Provato, non chiuso:",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}, {{result}}. Apre il suo profilo.",
       "unknownClimber": "Climber",
       "everyone": {
-        "title": "Tutti",
-        "titleAtAngle": "Tutti a {{angle}}°",
+        "title": "Altri climber",
+        "titleAtAngle": "Altri a {{angle}}°",
         "sortHint": "Prima le più recenti",
-        "empty": "Nessun altro l'ha ancora registrato.",
+        "empty": "Non ci sono ancora registrazioni da mostrare qui.",
         "loadMore": "Mostra altre registrazioni",
         "loadMoreError": "Impossibile caricare altre registrazioni."
       },
       "fallthrough": {
-        "latestFromEveryone": "Ultime registrazioni di tutti"
+        "latestFromEveryone": "Ultime registrazioni di altri climber"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "Impossibile aprire Instagram",
       "shareBackInstructions": "Dopo aver pubblicato il reel, tocca Condividi e scegli Boardsesh oppure incolla il link qui sopra.",
       "pasteSectionLabel": "Hai già un link?",
-      "collapsedEmpty": "Ancora nessuno"
+      "collapsedEmpty": "Ancora nessuno",
+      "publicNotice": "Chiunque possa aprire questo blocco vedrà il tuo link e il tuo nome, anche se il tuo account è privato. Le note, i tentativi e la data mantengono la visibilità della salita."
     },
     "angleSelector": {
       "title": "Scegli l'inclinazione",

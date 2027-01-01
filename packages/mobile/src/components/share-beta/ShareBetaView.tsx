@@ -123,7 +123,7 @@ export function ShareBetaView({
       </View>
 
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.prompt}>
-        {t('mobile.betaVideos.shareTargetPrompt')}
+        {t('mobile.betaVideos.shareTargetPrompt')} {t('mobile.betaVideos.publicNotice')}
       </Text>
 
       <TextInput

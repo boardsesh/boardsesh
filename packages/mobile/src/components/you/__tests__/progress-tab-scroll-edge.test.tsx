@@ -82,7 +82,7 @@ type ProgressData = ComponentProps<typeof ProgressTab>['data'];
 function progressData(over: { loading?: boolean; offline?: boolean } = {}): ProgressData {
   return {
     statisticsSummary: { totalAscents: 0, layoutPercentages: [] },
-    filteredLogbook: [],
+    activityCount: 0,
     hasActiveFilters: false,
     selectedBoard: 'all',
     timeframe: 'all',

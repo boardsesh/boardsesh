@@ -66,6 +66,9 @@ vi.mock('../../EmptyState', () => ({
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => createElement('p', null, 'offline') }));
+vi.mock('../../you/ProfileBetaShelf', () => ({
+  ProfileBetaShelf: ({ userId }: { userId: string }) => createElement('p', null, 'beta ' + userId),
+}));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({
   PublicProfileHeaderBlock: (props: { profile: { id: string }; currentUserId: string | undefined }) => {
     seen.headers.push(props);
@@ -118,7 +121,15 @@ describe('PublicProfileSummaryScreen', () => {
     const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
     expect(getByText('header')).toBeTruthy();
     expect(getByText('privacy.privateAccount')).toBeTruthy();
+    expect(getByText('beta priya')).toBeTruthy();
     expect(seen.headers.at(-1)).toMatchObject({ profile: { id: 'priya' }, currentUserId: 'me' });
+    expect(seen.screens).toEqual([]);
+  });
+
+  it('keeps activity closed when only the public profile has loaded', () => {
+    state.privacy = undefined;
+    const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('mobile.profile.errorTitle')).toBeTruthy();
     expect(seen.screens).toEqual([]);
   });
 

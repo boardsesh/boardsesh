@@ -379,8 +379,8 @@
       "foldSends_other": "{{count}} more sends in 1 try",
       "foldSendsAtAngle_one": "{{count}} more send in 1 try at {{angle}}°",
       "foldSendsAtAngle_other": "{{count}} more sends in 1 try at {{angle}}°",
-      "seeAll": "See all logs",
-      "footerA11y": "{{summary}}. See all logs.",
+      "seeAll": "View logs",
+      "footerA11y": "{{summary}}. View logs.",
       "alsoSent": "Also sent:",
       "sentIt": "Sent it:",
       "triedNoSend": "Tried, no send:",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}, {{result}}. Opens their profile.",
       "unknownClimber": "Climber",
       "everyone": {
-        "title": "Everyone",
-        "titleAtAngle": "Everyone at {{angle}}°",
+        "title": "Other climbers",
+        "titleAtAngle": "Other climbers at {{angle}}°",
         "sortHint": "Newest first",
-        "empty": "No one else has logged this yet.",
+        "empty": "No logs to show here yet.",
         "loadMore": "Show more logs",
         "loadMoreError": "Couldn't load more logs."
       },
       "fallthrough": {
-        "latestFromEveryone": "Latest logs from everyone"
+        "latestFromEveryone": "Recent logs from other climbers"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "Couldn't open Instagram",
       "shareBackInstructions": "After posting, tap Share on your reel and choose Boardsesh, or paste the link above.",
       "pasteSectionLabel": "Already have a link?",
-      "collapsedEmpty": "None yet"
+      "collapsedEmpty": "None yet",
+      "publicNotice": "Anyone who can open this climb can see your link and your name, even if your account is private. Your log settings still apply to your notes, tries and date."
     },
     "angleSelector": {
       "title": "Choose Angle",

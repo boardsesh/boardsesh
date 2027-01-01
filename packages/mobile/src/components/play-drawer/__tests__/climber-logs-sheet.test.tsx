@@ -121,7 +121,11 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 const connectivity = vi.hoisted(() => ({
   snapshot: { effectiveOffline: false, reason: null as 'device_offline' | null },
 }));
-vi.mock('../../../lib/connectivity/use-connectivity', () => ({ useConnectivity: () => connectivity.snapshot }));
+vi.mock('../../../lib/connectivity/use-connectivity', () => ({
+  useConnectivity: () => connectivity.snapshot,
+}));
+const auth = vi.hoisted(() => ({ isAuthenticated: true }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => auth }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'viewer', isLoading: false }),
 }));
@@ -299,11 +303,12 @@ function setEveryone(pages: ClimberLog[][], overrides: Partial<EveryoneState> = 
   };
 }
 
-const ONE_FOLLOWED = {
-  climberCount: 1,
-  senderCount: 1,
-  byAngle: [{ angle: 40, climberCount: 1, senderCount: 1 }],
-};
+const allSent = (count: number) => ({
+  climberCount: count,
+  senderCount: count,
+  byAngle: [{ angle: 40, climberCount: count, senderCount: count }],
+});
+const ONE_FOLLOWED = allSent(1);
 const NOBODY_FOLLOWED = { climberCount: 0, senderCount: 0, byAngle: [] };
 
 const climb = { uuid: 'climb-1', name: 'Slow Orbit', difficulty: 'V3' } as Climb;
@@ -348,6 +353,7 @@ function kinds(view: { getByTestId: (id: string) => HTMLElement }): Array<string
 }
 
 beforeEach(() => {
+  auth.isAuthenticated = true;
   followedAuthors.userIds = null;
   dimensions.fontScale = 1;
   list.props = null;
@@ -355,22 +361,28 @@ beforeEach(() => {
   logsQuery.calls = [];
   everyoneQuery.calls = [];
   connectivity.snapshot = { effectiveOffline: false, reason: null };
-  setLoaded([], { climberCount: 0, senderCount: 0, byAngle: [] });
+  setLoaded([], NOBODY_FOLLOWED);
   setEveryone([]);
 });
 
 describe('ClimberLogsSheet', () => {
   it('lists the rows through the virtualised list', () => {
-    setLoaded([log({ userId: 'mika' }), log({ userId: 'jonas' })], {
-      climberCount: 2,
-      senderCount: 2,
-      byAngle: [{ angle: 40, climberCount: 2, senderCount: 2 }],
-    });
+    setLoaded([log({ userId: 'mika' }), log({ userId: 'jonas' })], allSent(2));
     const view = renderSheet();
 
     expect(view.getByTestId('sheet-flat-list')).toBeTruthy();
     expect(rowUsers(view)).toHaveLength(2);
     expect(view.container.textContent).toContain('mobile.climberLogs.sheetSubtitle:{"name":"Slow Orbit","grade":"V3"}');
+  });
+
+  it('removes the retained sheet and cached rows on sign-out', () => {
+    setLoaded([log({ userId: 'mika' })], ONE_FOLLOWED);
+    setEveryone([[log({ userId: 'dave' })]]);
+    const view = renderSheet();
+    expect(rowUsers(view)).toEqual(['mika', 'dave']);
+    auth.isAuthenticated = false;
+    view.update({});
+    expect(view.queryByTestId('sheet-flat-list')).toBeNull();
   });
 
   it('uses a centered header with a leading close button', () => {
@@ -602,11 +614,7 @@ describe('ClimberLogsSheet', () => {
 
   it('puts one bare climber on a line once the text size reaches 130%', () => {
     dimensions.fontScale = 1.3;
-    setLoaded([log({ userId: 'ana' }), log({ userId: 'jo' })], {
-      climberCount: 2,
-      senderCount: 2,
-      byAngle: [{ angle: 40, climberCount: 2, senderCount: 2 }],
-    });
+    setLoaded([log({ userId: 'ana' }), log({ userId: 'jo' })], allSent(2));
     const view = renderSheet();
     const bareRows = view.getAllByTestId('bare-row');
     expect(bareRows).toHaveLength(2);
@@ -668,11 +676,7 @@ describe('ClimberLogsSheet', () => {
   });
 
   it('closes first on a row tap and opens the profile only once the sheet is gone', () => {
-    setLoaded([log({ userId: 'mika' })], {
-      climberCount: 1,
-      senderCount: 1,
-      byAngle: [{ angle: 40, climberCount: 1, senderCount: 1 }],
-    });
+    setLoaded([log({ userId: 'mika' })], ONE_FOLLOWED);
     const view = renderSheet();
 
     fireEvent.click(view.getByText('open'));
@@ -689,11 +693,7 @@ describe('ClimberLogsSheet', () => {
   });
 
   it('resets the chips and the open rows on a new climb', () => {
-    setLoaded([log({ userId: 'mika', comment: 'beta' }), log({ userId: 'mika', uuid: 'older' })], {
-      climberCount: 1,
-      senderCount: 1,
-      byAngle: [{ angle: 40, climberCount: 1, senderCount: 1 }],
-    });
+    setLoaded([log({ userId: 'mika', comment: 'beta' }), log({ userId: 'mika', uuid: 'older' })], ONE_FOLLOWED);
     const view = renderSheet();
     fireEvent.click(chip(view, 'mobile.climberLogs.filterSendsOnly'));
     fireEvent.click(view.getByText('earlier'));

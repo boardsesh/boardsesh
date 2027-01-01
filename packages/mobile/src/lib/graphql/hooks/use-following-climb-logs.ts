@@ -5,9 +5,9 @@ import {
   type GetFollowingClimbAscentsQueryResponse,
   type GetFollowingClimbAscentsQueryVariables,
 } from '@boardsesh/graphql/operations';
-import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
 import { followingClimbLogsQueryKey } from '../query-keys';
+import { climbLogsStaleTime, firstClimbLogsReader, useClimbLogsViewer, visibleClimbLogs } from './use-climb-logs';
 
 /**
  * Logs on one climb from the climbers the viewer follows: up to the 100 newest
@@ -21,12 +21,11 @@ import { followingClimbLogsQueryKey } from '../query-keys';
  * No `placeholderData`: a new climb or a new account must never show the rows
  * the previous key held.
  *
- *
  * Callers branch on `isLoading` or `fetchStatus`, never `isPending`: a disabled
  * query stays `pending` forever. `isIdle` says "this hook is not asking".
  */
 export function useFollowingClimbLogs(boardName: string, climbUuid: string | null, options?: { enabled?: boolean }) {
-  const { userId: viewerId } = useStoredUserId(true);
+  const viewerId = useClimbLogsViewer();
   const enabled = (options?.enabled ?? true) && !!viewerId && !!climbUuid;
   const query = useQuery({
     queryKey: followingClimbLogsQueryKey(viewerId, boardName, climbUuid),
@@ -37,9 +36,11 @@ export function useFollowingClimbLogs(boardName: string, climbUuid: string | nul
       ),
     select: (response) => response.followingClimbAscents,
     enabled,
-    staleTime: 5 * 60_000,
+    staleTime: climbLogsStaleTime(boardName),
+    // The collapsed line and the card share this read on one visit.
+    refetchOnMount: firstClimbLogsReader,
   });
-  return { ...query, isIdle: !enabled };
+  return { ...visibleClimbLogs(boardName, enabled, query), isIdle: !enabled };
 }
 
 /**
