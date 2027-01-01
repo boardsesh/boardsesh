@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gymFinderGymPicked } from '@boardsesh/analytics';
 import { useGym } from '../../lib/graphql/hooks';
 import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
+import { movedEnough } from '../../lib/coords-moved-enough';
 import type { Coords, DeviceLocation } from '../../lib/use-device-location';
 import { track } from '../../lib/analytics';
 import type { GymMapHandle } from './GymMap';
@@ -31,7 +32,10 @@ export type UseGymFinderSelectionOptions = {
   /** Lay out for the map before it has said whether it can draw. */
   mapAvailableOnOpen: boolean;
   route: GymFinderRoute;
+  /** `coords` may be the phone's last position until the fix replaces it. */
   location: Pick<DeviceLocation, 'coords' | 'status'>;
+  /** Open the map on the world now: the fix is still on its way. */
+  openWithoutFix: boolean;
   data: Pick<GymFinderData, 'center' | 'viewCenter' | 'gyms' | 'committedFilter' | 'expectCameraSettle'>;
 };
 
@@ -40,6 +44,7 @@ export function useGymFinderSelection({
   mapAvailableOnOpen,
   route,
   location,
+  openWithoutFix,
   data,
 }: UseGymFinderSelectionOptions) {
   const { center, viewCenter, gyms, committedFilter, expectCameraSettle } = data;
@@ -136,30 +141,34 @@ export function useGymFinderSelection({
     setMapAttempt((attempt) => attempt + 1);
   }, []);
 
-  // The map mounts once there is somewhere to look: a fix, a city, or location
-  // settled as off (then it opens on the whole world). Once up it stays up, so
+  // The map mounts once there is somewhere to look: a position, a city, or none
+  // coming soon (location off, or a slow fix: it opens on the whole world). Once up it stays up, so
   // dropping a city flies the camera instead of tearing the map down.
   const locationOff = location.status === 'denied' || location.status === 'unavailable';
   const [mapMounted, setMapMounted] = useState(false);
-  const showMap = mapMounted || center !== null || locationOff;
-  // A map that opened without a fix flies to the climber once one arrives,
-  // unless a search or a pan has chosen a view by then.
-  const mapOpenedWithoutFixRef = useRef(false);
-  const viewCenterRef = useRef(viewCenter);
-  viewCenterRef.current = viewCenter;
+  const showMap = mapMounted || center !== null || locationOff || openWithoutFix;
+  // The map flies to the climber when a position arrives after it opened, or a
+  // fix lands far from the one it opened on, unless a search, a pan or a picked
+  // gym has chosen a view by then.
+  const cameraOriginRef = useRef<Coords | null>(null);
+  const viewChosenRef = useRef(false);
+  viewChosenRef.current = viewCenter !== null || selectedId !== null;
   useEffect(() => {
     if (!showMap || mapMounted) {
       return;
     }
-    mapOpenedWithoutFixRef.current = center === null;
+    cameraOriginRef.current = location.coords;
     setMapMounted(true);
-  }, [showMap, mapMounted, center]);
+  }, [showMap, mapMounted, location.coords]);
   useEffect(() => {
-    if (!location.coords || !mapOpenedWithoutFixRef.current || viewCenterRef.current !== null) {
+    const cameraOrigin = cameraOriginRef.current;
+    if (!location.coords || (cameraOrigin && !movedEnough(location.coords, cameraOrigin))) {
       return;
     }
-    mapOpenedWithoutFixRef.current = false;
-    moveCameraTo(location.coords);
+    cameraOriginRef.current = location.coords;
+    if (!viewChosenRef.current) {
+      moveCameraTo(location.coords);
+    }
   }, [location.coords, moveCameraTo]);
 
   return useMemo(
