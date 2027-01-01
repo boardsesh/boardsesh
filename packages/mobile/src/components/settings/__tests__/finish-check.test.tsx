@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode, Ref } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import VideoLinksScreen from '../VideoLinksScreen';
 
@@ -196,8 +196,9 @@ it('offers an explicit background repeat only after a full pass and copies its r
   await act(async () => {});
   expect(phone.copy.mock.calls[1][0]).not.toContain(report);
   tap('Pick different videos');
-  await screen.findByText('All sends');
-  expect(screen.queryByText('Copy comparison totals')).toBeNull();
+  // The group buttons stay up while the picker is open, so wait for the old comparison to go.
+  await waitFor(() => expect(screen.queryByText('Copy comparison totals')).toBeNull());
+  expect(screen.getByText('All sends')).toBeTruthy();
   page.unmount();
 });
 
