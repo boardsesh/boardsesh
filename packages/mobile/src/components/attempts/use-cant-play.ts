@@ -84,6 +84,11 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
     if (!trouble || working.current || !archive.current()) {
       return;
     }
+    if (trouble === 'cloud') {
+      // Photos found it already. Hand the tap on before a swipe can unmount this card during an access refresh.
+      again(true);
+      return;
+    }
     if (trouble === 'settings') {
       void openAppSettings();
       return;
