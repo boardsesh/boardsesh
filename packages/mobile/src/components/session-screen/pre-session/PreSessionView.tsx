@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNativeRootHeader } from '../../../hooks/use-native-root-header';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { AudiencePicker, SESSION_AUDIENCES } from '../../privacy/AudiencePicker';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type ViewInstance } from 'react-native';
-import { type FlashListRef } from '@shopify/flash-list';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
@@ -45,6 +44,7 @@ import {
   selectionWorkoutTypes,
   type GeneratorSelection,
 } from './workout-blocks';
+import { useRevealBlock } from './use-reveal-block';
 import { WorkoutPreviewListRow } from './WorkoutPreviewListRow';
 import { WorkoutPreviewPane } from './WorkoutPreviewPane';
 import { WorkoutPreviewSection } from './WorkoutPreviewSection';
@@ -438,34 +438,10 @@ export function PreSessionView({
   // overlay host renders its own header strip above, so no inset there.
   const listPaddingTop = showChrome ? chromeHeight : spacing[2];
 
-  // Scrolls a block card that was just added or opened until its bottom clears
-  // the Start capsule and the tab bar, without pushing its header off the top.
-  const listRef = useRef<FlashListRef<PreviewListRow>>(null);
-  const screenRef = useRef<ViewInstance>(null);
-  const revealInsetsRef = useRef({ top: 0, bottom: 0 });
-  revealInsetsRef.current = { top: listPaddingTop, bottom: footerHeight + footerBottom + spacing[4] };
-  const revealBlock = useCallback((cardView: ViewInstance) => {
-    const screen = screenRef.current;
-    if (!screen) {
-      return;
-    }
-    screen.measureInWindow((_screenX, screenY, _screenWidth, screenHeight) => {
-      cardView.measureInWindow((_cardX, cardY, _cardWidth, cardHeight) => {
-        const list = listRef.current;
-        if (!list) {
-          return;
-        }
-        const { top, bottom } = revealInsetsRef.current;
-        const hiddenBelow = cardY + cardHeight - (screenY + screenHeight - bottom);
-        const roomAbove = cardY - (screenY + top);
-        const scrollBy = Math.min(hiddenBelow, roomAbove);
-        if (scrollBy <= 0) {
-          return;
-        }
-        list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + scrollBy, animated: true });
-      });
-    });
-  }, []);
+  const { listRef, screenRef, headerRef, revealBlock } = useRevealBlock({
+    top: listPaddingTop,
+    bottom: footerHeight + footerBottom + spacing[4],
+  });
 
   const listHeader = useMemo(() => {
     const resolvePartnerStartConfig = () => {
@@ -484,6 +460,7 @@ export function PreSessionView({
     };
     return (
       <PreSessionHeaderView
+        rootRef={headerRef}
         partnerStartConfig={resolvePartnerStartConfig()}
         tip={
           activeTip ? (
@@ -559,6 +536,7 @@ export function PreSessionView({
     selection,
     setSelection,
     revealBlock,
+    headerRef,
     previewPlacement,
     previewSection,
     showChrome,

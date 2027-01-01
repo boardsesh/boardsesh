@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ScreenTitle } from '../../ScreenTitle';
 import { Text } from '../../Text';
@@ -8,6 +8,7 @@ import { spacing } from '../../../theme/tokens';
 import { PartnerWorkoutEntry } from '../PartnerWorkoutEntry';
 import type { StartSessionConfig } from '../../../providers/queue-provider';
 export function PreSessionHeaderView({
+  rootRef,
   tip,
   showTitle,
   board,
@@ -17,6 +18,7 @@ export function PreSessionHeaderView({
   preview,
   partnerStartConfig = null,
 }: {
+  rootRef?: Ref<ViewInstance>;
   tip?: ReactNode;
   showTitle: boolean;
   board: ReactNode;
@@ -29,7 +31,7 @@ export function PreSessionHeaderView({
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
   return (
-    <View style={styles.header}>
+    <View ref={rootRef} style={styles.header}>
       {tip}
       {showTitle ? <ScreenTitle style={styles.title}>{t('mobile.session.headerStart')}</ScreenTitle> : null}
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.inset}>
