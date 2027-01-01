@@ -6,6 +6,7 @@ The partner developer contract, internal integration architecture, local trainin
 
 ## Start here
 
+- [Climbing data federation proposal and release criteria](climbing-data-federation.md)
 - [Boardsesh API for apps](partner-api.md)
 - [Integration platform: how third-party apps connect to Boardsesh](integration-platform.md)
 - [Workouts over the API: implementation and launch gates](partner-workouts-internal.md)
