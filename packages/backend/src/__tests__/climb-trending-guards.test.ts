@@ -76,6 +76,30 @@ describe('small app counts', () => {
     expect(await trending('tension')).toMatchObject([{ climb: 'riser', source: 'app', climbers: 4 }]);
   });
 
+  it('asks for 5 over 28 days, and still for 3 over 7', async () => {
+    for (const count of [4, 5]) {
+      await insertClimb('tension', `month-app-${count}`);
+      await seedGains(`month-app-${count}`, [
+        { angle: 40, daysAgo: 20, gained: 2 },
+        { angle: 40, daysAgo: 13, gained: count - 2 },
+      ]);
+      await insertClimb('tension', `month-ours-${count}`);
+      for (const [index, climber] of CLIMBERS.slice(0, count).entries()) {
+        await insertTick('tension', `month-ours-${count}`, climber, 12 + index);
+      }
+    }
+    await seedGains('riser', [
+      { angle: 40, daysAgo: 3, gained: 2 },
+      { angle: 40, daysAgo: 0, gained: 1 },
+    ]);
+    await run('tension');
+    expect(await trending('tension', 7)).toMatchObject([{ climb: 'riser', climbers: 3 }]);
+    expect(await trending('tension', 28)).toMatchObject([
+      { climb: 'month-app-5', source: 'app', climbers: 5 },
+      { climb: 'month-ours-5', source: 'boardsesh', climbers: 5 },
+    ]);
+  });
+
   it('does not take one evening for a trend, whichever count is larger', async () => {
     for (const climber of CLIMBERS) {
       await insertTick('tension', 'riser', climber, 1);
@@ -203,6 +227,29 @@ describe('holes in the app counts', () => {
     expect(await trendingNames('tension')).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('hole of 20 days'));
     expect(await runMark('tension')).toMatchObject({ dailySince: '2026-11-17', computedAt: resumed });
+  });
+
+  it('asks for 3 climbers over 28 days, not 5, when a hole puts an app-count board back on our logs', async () => {
+    await insertClimb('tension', 'steady');
+    // Nothing recorded between 77 and 49 days ago: inside the 28-day window's baseline only.
+    await insertHistory(
+      'tension',
+      'steady',
+      [91, 84, 77, 49, 42, 35, 28, 21, 14, 7].map((daysAgo) => ({ daysAgo, count: 200 - daysAgo })),
+    );
+    await syncCount('tension', 'steady', 200);
+    await seedUsualWeeks('tension');
+    for (const count of [2, 3]) {
+      await insertClimb('tension', `ours-${count}`);
+      for (const [index, climber] of CLIMBERS.slice(0, count).entries()) {
+        await insertTick('tension', `ours-${count}`, climber, 12 + index);
+      }
+    }
+    const warn = vi.fn();
+    await run('tension', NIGHT, { log: { info: () => {}, warn } });
+
+    expect(warn.mock.calls).toEqual([[expect.stringContaining('hole of 28 days for the 28-day window')]]);
+    expect(await trending('tension', 28)).toMatchObject([{ climb: 'ours-3', source: 'boardsesh', climbers: 3 }]);
   });
 
   it('never records a board the manufacturer does not sync', async () => {
