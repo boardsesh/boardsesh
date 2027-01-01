@@ -134,11 +134,14 @@ export async function addRising(
     windows = [7, 28],
     source = 'boardsesh' as 'app' | 'boardsesh',
     topAngle = 40,
+    hoursAgo = 0,
     ...climb
   }: ClimbSeed & {
     windows?: number[];
     source?: 'app' | 'boardsesh';
     topAngle?: number;
+    /** When the job stored it. */
+    hoursAgo?: number;
   } = {},
 ): Promise<string> {
   const climbUuid = await addClimb(name, { statsAngle: topAngle, ...climb });
@@ -154,7 +157,7 @@ export async function addRising(
       sends: extra,
       days: 3,
       topAngle,
-      computedAt: new Date(),
+      computedAt: new Date(Date.now() - hoursAgo * 3_600_000),
     })),
   );
   return climbUuid;

@@ -177,13 +177,11 @@ export async function runMark(boardType: BoardName) {
   return mark;
 }
 
-/** Row versions of both written tables: any write, even one that changes nothing, moves an xmin. */
-export async function rowVersions(): Promise<unknown[]> {
+/** Row versions of the daily record: any write, even one that changes nothing, moves an xmin. */
+export async function recordVersions(): Promise<unknown[]> {
   return [
     ...(await db.execute(sql`
-      SELECT climb_uuid, window_days::text AS part, xmin::text AS version FROM board_climb_trending
-      UNION ALL
-      SELECT climb_uuid, angle || ':' || day, xmin::text FROM board_climb_ascent_days
+      SELECT climb_uuid, angle || ':' || day AS part, xmin::text AS version FROM board_climb_ascent_days
       ORDER BY 1, 2`)),
   ];
 }

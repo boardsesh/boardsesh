@@ -43,7 +43,11 @@ export const boardClimbTrending = pgTable(
     days: integer('days').notNull(),
     /** The angle most of the counted climbers were on. */
     topAngle: integer('top_angle').notNull(),
-    /** When this row last changed. The board's last run is in `board_climb_trending_runs`. */
+    /**
+     * The run that stored this row, changed or not. Older than the board's
+     * `board_climb_trending_runs.computed_at` while the breaker holds the layout
+     * and window back.
+     */
     computedAt: timestamp('computed_at').notNull(),
   },
   (table) => ({
@@ -100,7 +104,7 @@ export const boardClimbTrendingRuns = pgTable('board_climb_trending_runs', {
   statsUpdatedThrough: timestamp('stats_updated_through', { mode: 'string' }),
   /** First day of the unbroken nightly record of app counts. Moves forward after a pause. */
   dailySince: date('daily_since', { mode: 'string' }),
-  /** Last finished computation of both windows. NULL: not built yet. */
+  /** Last finished run, also when the breaker held a layout and window back. NULL: not built yet. */
   computedAt: timestamp('computed_at'),
 });
 

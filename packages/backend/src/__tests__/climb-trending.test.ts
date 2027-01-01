@@ -20,8 +20,8 @@ import {
   insertClimb,
   insertTick,
   nightAfter,
+  recordVersions,
   resetTrendingFixture,
-  rowVersions,
   run,
   runMark,
   seedSteadyBoard,
@@ -95,17 +95,19 @@ describe('trending from the app counts', () => {
     expect((await runMark('tension')).computedAt).toEqual(NIGHT);
   });
 
-  it('writes nothing on a second run of the same night', async () => {
+  it('records nothing and gives the same rows on a second run of the same night', async () => {
     await seedSteadyBoard();
     await insertClimb('tension', 'riser');
     await insertAppCounts('tension', 'riser', weekly(20, 1, 12));
     await run('tension');
-    const before = await rowVersions();
+    const before = await trending('tension');
+    const recordedBefore = await recordVersions();
 
     const again = await run('tension', new Date('2026-10-28T09:00:00Z'));
 
-    expect(again).toMatchObject({ recorded: 0, written: 0, removed: 0 });
-    expect(await rowVersions()).toEqual(before);
+    expect(again).toMatchObject({ recorded: 0, written: 2, removed: 0 });
+    expect(await trending('tension')).toEqual(before);
+    expect(await recordVersions()).toEqual(recordedBefore);
   });
 
   it('records only the counts that changed the next night, and drops a climb that stopped rising', async () => {
