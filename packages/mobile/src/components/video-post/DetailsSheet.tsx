@@ -4,6 +4,7 @@ import { spacing } from '../../theme/tokens';
 import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import type { PlaceOnDetails } from './SendDetails';
+import type { AudienceSaves } from './use-audience-saves';
 
 export type DetailsSheetProps = {
   /** Of the row that opened it. */
@@ -11,6 +12,8 @@ export type DetailsSheetProps = {
   /** A new one each time it opens. */
   opening: object;
   visible: boolean;
+  /** Of who can watch. They go on without the sheet. */
+  saves: AudienceSaves;
   onEdited: (ids: readonly string[]) => void;
   onClose: () => void;
   onFullyDismissed: () => void;

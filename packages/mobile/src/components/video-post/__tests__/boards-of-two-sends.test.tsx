@@ -2,11 +2,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
-import { phone, settled, TARGET } from './place-harness';
+import { phone, serverAnswer, settled, TARGET, type Asked } from './place-harness';
 
 // The page before Post with two sends on it. Each has its own log, and a board that follows that log until they say.
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('@shopify/flash-list', async () => ({
+  FlashList: (await import('../../video-player/__tests__/fake-list')).List,
+}));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
@@ -160,4 +163,26 @@ it('never guesses a board again for a send that was taken out of it', async () =
   cleanup();
   const again = await open({ B: left ?? undefined });
   expect([again.said(), again.now.B.isBoardOpen]).toEqual([['x', null], true]);
+});
+
+it.each([
+  ['and nothing else', async () => {}, 'x'],
+  ['and named it for the other', () => tap('radio', 'Board x'), 'x'],
+])('keeps one open that they took out before the boards were there, %s', async (_what, then, saidForA) => {
+  const answer = Promise.withResolvers<void>();
+  phone.active = { uuid: 'x', name: 'Board x', boardType: 'kilter', layoutId: 8 };
+  phone.answer = async (asked) => {
+    await answer.promise;
+    return serverAnswer(asked as Asked);
+  };
+  const page = await open();
+  expect(rows()).toEqual(['Board, Choose board, 2 sends: A, B']);
+  await openRow(0);
+  await tap('togglebutton', 'B');
+  await then();
+  await tap('button', 'close');
+  answer.resolve();
+  await settled();
+  // Both of their logs were on that very board.
+  expect([page.said(), page.now.B.isBoardOpen]).toEqual([[saidForA, null], true]);
 });

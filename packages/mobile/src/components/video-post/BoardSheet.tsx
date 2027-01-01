@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { BoardOptions } from '../climb-videos/BoardOptions';
-import { canSay, isSameSaid, saidNow, withoutSaid, type Said } from './board-answer';
+import { canBeSaid, canSay, NOT_SAID, saidNow, type Said } from './board-answer';
 import { DetailsSheet, type DetailsSheetProps } from './DetailsSheet';
 import { sharedChoices } from './group-details';
 import { StillStrip } from './StillStrip';
@@ -15,8 +15,8 @@ export default function BoardSheet({ sends: all, opening, onEdited, ...sheet }: 
     opening,
     ids: sends.map(({ id }) => id),
     nowOf: (id) => choicesOf(id).map(saidNow)[0],
-    isSame: isSameSaid,
-    without: withoutSaid,
+    isSame: canBeSaid,
+    without: () => NOT_SAID,
     canHave: (id, said) => choicesOf(id).every((choices) => canSay(choices, said)),
     apply: (changes) => {
       onEdited(changes.map(([id]) => id));

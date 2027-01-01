@@ -8,7 +8,7 @@ type Options<Answer> = {
   ids: readonly string[];
   /** What a send says now. */
   nowOf: (id: string) => Answer;
-  isSame: (one: Answer, other: Answer) => boolean;
+  isSame: (had: Answer, given: Answer) => boolean;
   /** What is left of an answer for one that is taken out of it. */
   without: (had: Answer) => Answer;
   /** Whether one that is not ticked can have what was tapped. */

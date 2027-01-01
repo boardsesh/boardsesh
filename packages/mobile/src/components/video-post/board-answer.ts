@@ -22,7 +22,10 @@ export type Said = {
   say: (choices: BoardChoices) => void;
 };
 
-export const isSameSaid = (one: Said, other: Said) => one.uuid === other.uuid && one.sizeId === other.sizeId;
+const isSameSaid = (one: Said, other: Said) => one.uuid === other.uuid && one.sizeId === other.sizeId;
+
+/** One that nothing is known of yet can turn out to be the very same. */
+export const canBeSaid = (had: Said, given: Said) => had.uuid === undefined || isSameSaid(had, given);
 
 export const saidNow = ({ chosenUuid, chosenSizeId, answer }: BoardChoices): Said => ({
   uuid: chosenUuid,
@@ -30,9 +33,8 @@ export const saidNow = ({ chosenUuid, chosenSizeId, answer }: BoardChoices): Sai
   say: ({ onAnswer }) => onAnswer(answer),
 });
 
-const NOT_SAID: Said = { uuid: undefined, sizeId: null, say: ({ onAnswer }) => onAnswer(LEFT_OPEN) };
-/** What is left of an answer for a send that is taken out of it. */
-export const withoutSaid = (had: Said) => (had.uuid === undefined ? had : NOT_SAID);
+/** What is left of an answer for a send that is taken out of it, also when the answer has yet to come. */
+export const NOT_SAID: Said = { uuid: undefined, sizeId: null, say: ({ onAnswer }) => onAnswer(LEFT_OPEN) };
 
 /** Whether that is among what there is to pick. */
 export const canSay = ({ boards, sizes }: Pick<BoardChoices, 'boards' | 'sizes'>, { uuid, sizeId }: Said) =>

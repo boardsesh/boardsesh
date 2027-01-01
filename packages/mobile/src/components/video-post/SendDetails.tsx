@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
@@ -16,11 +16,12 @@ import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { DetailRow } from './DetailRow';
-import { byBoard, byWatchers, foldSends } from './group-details';
+import { byBoard, byWatchers, foldSends, isOnItsWay } from './group-details';
 import { isOnASend, useLogLine } from './log-on-post';
 import { NewLogStatus, NewLogTries } from './NewLogForm';
 import { PostBar } from './PostBar';
 import { StillStack } from './StillStack';
+import { useAudienceSaves } from './use-audience-saves';
 import { useClimbCaption } from './use-climb-caption';
 import { usePageTop } from './use-page-top';
 import type { PlaceToPost } from './use-place-to-post';
@@ -80,6 +81,7 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
   const nameOf = useClimbName();
   const paddingTop = usePageTop();
   const { data: opened, visible, open, close, clearIfClosed } = useDeferredSheetData<Open>();
+  const saves = useAudienceSaves();
   const [isUnfolded, setUnfolded] = useState(false);
   const Sheet = opened && SHEETS[opened.kind];
   const isFocused = useIsFocused();
@@ -103,10 +105,10 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
   const watchers = byWatchers(placed);
   const boards = byBoard(placed);
   const { shown, folded } = foldSends(sends, isUnfolded);
-  const openSheet = useCallback(
-    (kind: Open['kind'], group: readonly { id: string }[]) => open({ kind, ids: group.map(({ id }) => id) }),
-    [open],
-  );
+  const openSheet = (kind: Open['kind'], group: readonly { id: string }[]) => {
+    saves.startOver();
+    open({ kind, ids: group.map(({ id }) => id) });
+  };
   // One that is no send yet has its own words. What is only a video is counted as one.
   const areSends = placed.every(({ place }) => isOnASend(place.log.on, place.newLog?.form.status));
   const counted = (count: number) => (areSends ? t('sendBatch.sends', { count }) : t('bulk.videos', { count }));
@@ -200,7 +202,7 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
           page="details"
           title={number > 1 ? t('yours.post', { number }) : t('post.post')}
           onPress={onPost}
-          isLoading={isBusy}
+          isLoading={isBusy || saves.isSaving || placed.some(({ place }) => isOnItsWay(place))}
           isDisabled={placed.some(({ place }) => !place.isReady)}
           testID="details-post"
         />
@@ -211,6 +213,7 @@ export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited
             sends={placed.filter(({ id }) => opened.ids.includes(id))}
             visible={visible}
             opening={opened}
+            saves={saves}
             onEdited={(ids) => onEdited?.(ids)}
             onClose={close}
             onFullyDismissed={clearIfClosed}

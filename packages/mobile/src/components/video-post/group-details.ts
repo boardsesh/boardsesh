@@ -89,13 +89,22 @@ export function sharedChoices(choices: readonly BoardChoices[]) {
 const MOST_UNFOLDED = 4;
 const FIRST = 3;
 
-type Foldable = { problem: string | null; place: Pick<PlaceOnDetails, 'problem' | 'newLog'> | null };
-/** The first few of a long list, and every one that has something to say or to answer. */
+/** Post waits for its log, and so do they: there is nothing to answer. */
+export const isOnItsWay = ({ isReady, log: { on } }: Pick<PlaceOnDetails, 'isReady' | 'log'>) =>
+  !isReady && (on.kind === 'waiting' || (on.kind === 'getting' && !on.hasFailed));
+
+type Foldable = {
+  problem: string | null;
+  place: Pick<PlaceOnDetails, 'problem' | 'newLog' | 'isReady' | 'log'> | null;
+};
+/** The first few of a long list, and every one that has something to say, or that Post waits for them to answer. */
 export function foldSends<Send extends Foldable>(sends: readonly Send[], isUnfolded: boolean) {
   if (isUnfolded || sends.length <= MOST_UNFOLDED) {
     return { shown: sends, folded: [] };
   }
   const isShown = ({ problem, place }: Send, index: number) =>
-    index < FIRST || problem !== null || !!place?.problem || !!place?.newLog;
+    index < FIRST ||
+    problem !== null ||
+    (place !== null && (place.problem !== null || place.newLog !== null || (!place.isReady && !isOnItsWay(place))));
   return { shown: sends.filter(isShown), folded: sends.filter((send, index) => !isShown(send, index)) };
 }

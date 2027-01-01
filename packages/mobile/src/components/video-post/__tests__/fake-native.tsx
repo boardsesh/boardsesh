@@ -292,7 +292,7 @@ export const controls = {
       <footer>
         {note}
         {actions.map(({ title, onPress, disabled, loading, testID }) => (
-          <button key={title} onClick={onPress} disabled={disabled || loading} data-testid={testID}>
+          <button key={title} onClick={onPress} disabled={disabled || loading} aria-busy={loading} data-testid={testID}>
             {title}
           </button>
         ))}

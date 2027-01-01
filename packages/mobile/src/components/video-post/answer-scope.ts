@@ -14,7 +14,7 @@ export type AnswerScope<Answer> = {
  */
 export function answersOf<Answer>(
   { before, given, out }: AnswerScope<Answer>,
-  isSame: (one: Answer, other: Answer) => boolean,
+  isSame: (had: Answer, given: Answer) => boolean,
   without: (had: Answer) => Answer,
 ): Map<string, Answer> {
   return new Map(

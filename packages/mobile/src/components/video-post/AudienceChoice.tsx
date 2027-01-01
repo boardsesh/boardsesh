@@ -8,7 +8,13 @@ export function AudienceChoice({ picker, disabled }: { picker: LogToPost['picker
     return null;
   }
   return picker.kind === 'log' ? (
-    <ContentAudienceControl key={picker.uuid} entityType="tick" entityId={picker.uuid} defaultExpanded />
+    <ContentAudienceControl
+      key={picker.uuid}
+      entityType="tick"
+      entityId={picker.uuid}
+      disabled={disabled}
+      defaultExpanded
+    />
   ) : (
     <PublicationAudiencePicker privacy={picker.privacy} disabled={disabled} defaultExpanded />
   );

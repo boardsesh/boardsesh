@@ -17,6 +17,9 @@ const { phone } = vi.hoisted(() => ({
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('@shopify/flash-list', async () => ({
+  FlashList: (await import('../../video-player/__tests__/fake-list')).List,
+}));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
 vi.mock('../../../hooks/use-privacy-scoped-state', async () => {
   const { useState } = await import('react');

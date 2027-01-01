@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('@shopify/flash-list', async () => ({
+  FlashList: (await import('../../video-player/__tests__/fake-list')).List,
+}));
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
@@ -47,6 +50,7 @@ vi.mock('../../TextAction', async () => (await import('./fake-native')).controls
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import type { ClimbVideoBoard } from '../../../lib/video-post/climb-video-requests';
 import { SendDetails, type PlaceOnDetails } from '../SendDetails';
+import type { LogOnPost } from '../log-on-post';
 import { targetWithoutClimb } from '../video-post-target';
 
 const BOARDS = ['X', 'Y'].map((uuid): ClimbVideoBoard => ({
@@ -59,9 +63,16 @@ const BOARDS = ['X', 'Y'].map((uuid): ClimbVideoBoard => ({
 const target = (name: string) =>
   targetWithoutClimb({ boardName: 'kilter', uuid: name, name, angle: 40, isMirror: false }, '6a/V3');
 type Chosen = Record<string, string | undefined>;
-type Given = { layouts?: Record<string, number>; isLogs?: boolean };
+type Given = {
+  layouts?: Record<string, number>;
+  isLogs?: boolean;
+  /** Without one it has all of them. */
+  boardsOf?: Record<string, string[]>;
+  /** What their logs say, when that is not that it can go up. */
+  logs?: Record<string, LogOnPost>;
+};
 
-function Page({ first, layouts = {}, isLogs = false }: { first: Chosen } & Given) {
+function Page({ first, layouts = {}, isLogs = false, boardsOf = {}, logs = {} }: { first: Chosen } & Given) {
   const [chosen, setChosen] = useState(first);
   const [seenBy, setSeenBy] = useState<Record<string, PrivacyAudience>>({});
   const [isAway, setAway] = useState(false);
@@ -69,10 +80,10 @@ function Page({ first, layouts = {}, isLogs = false }: { first: Chosen } & Given
     const audience = seenBy[id] ?? 'public';
     const say = (uuid: string | null | undefined) => setChosen((before) => ({ ...before, [id]: uuid ?? undefined }));
     return {
-      log: { on: { kind: 'unseen' }, audience } as PlaceOnDetails['log'],
+      log: { on: logs[id] ?? { kind: 'unseen' }, audience } as PlaceOnDetails['log'],
       newLog: null,
       problem: null,
-      isReady: true,
+      isReady: !logs[id],
       watchers: audience === 'public' ? 'Everyone can watch' : 'Followers can watch',
       picker: isLogs
         ? {
@@ -92,7 +103,7 @@ function Page({ first, layouts = {}, isLogs = false }: { first: Chosen } & Given
       boardName: 'kilter',
       layoutId: layouts[id] ?? 1,
       boards: {
-        boards: BOARDS,
+        boards: BOARDS.filter(({ uuid }) => boardsOf[id]?.includes(uuid) ?? true),
         chosenUuid: chosen[id],
         list: 'ready',
         answer: { board: BOARDS.find(({ uuid }) => uuid === chosen[id]) ?? null, wallSize: null },
@@ -252,4 +263,32 @@ it('folds a long list, and unfolds it', async () => {
   expect([shown(), screen.getByTestId('details-more').textContent]).toEqual([3, 'still of Dstill of Estill of F+3']);
   await tap('Show all 6 sends');
   expect([shown(), screen.queryByTestId('details-more')]).toEqual([6, null]);
+});
+
+it('can’t tick one again for a board that it can’t have', async () => {
+  await open({ A: 'X', B: 'X' }, { boardsOf: { B: ['X'] } });
+  await openRow(0);
+  // What all of them can have.
+  expect(screen.queryByRole('button', { name: 'Y' })).toBeNull();
+  await tap('B', 'togglebutton');
+  expect(still('B').disabled).toBe(false);
+  await tap('Y');
+  expect([picked(), still('B').disabled]).toEqual(['Y X', true]);
+  await tap('X');
+  expect(still('B').disabled).toBe(false);
+});
+
+const post = () => screen.getByTestId<HTMLButtonElement>('details-post');
+const SIX = Object.fromEntries([...'ABCDEF'].map((id) => [id, 'X']));
+
+it('never folds the one that Post waits for them to answer', async () => {
+  await open(SIX, { logs: { E: { kind: 'which' }, F: { kind: 'getting', hasFailed: true } } });
+  expect(post().disabled).toBe(true);
+  expect(screen.getAllByTestId(/^details-send-/).map(({ dataset }) => dataset.testid?.at(-1))).toEqual([...'ABCEF']);
+});
+
+it('folds one that is on its way, and the button says that it waits', async () => {
+  await open(SIX, { logs: { E: { kind: 'getting', hasFailed: false } } });
+  expect(screen.getAllByTestId(/^details-send-/).length).toBe(3);
+  expect([post().disabled, post().getAttribute('aria-busy')]).toEqual([true, 'true']);
 });
