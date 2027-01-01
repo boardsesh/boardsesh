@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const MOBILE_ROOT = resolve(__dirname, '../../..');
 const SKIPPED_FOLDERS = new Set(['__tests__', 'dev', 'node_modules']);
-const UPPERCASE_STYLE = /textTransform:\s*['"]uppercase['"]/;
+const UPPERCASE_STYLE = /textTransform:[^,}\n]*['"]uppercase['"]/;
 // Any call in a component file, except capitalising one letter (`charAt(0)`, an initial).
 const UPPERCASE_CALL = /(?<!charAt\(0\))\.to(Locale)?UpperCase\(/;
 // A debug overlay that prints its own English phase names.
@@ -33,6 +33,7 @@ function uppercasesText(path: string, source: string): boolean {
 describe('UI text case', () => {
   it('spots both ways of uppercasing text', () => {
     expect(uppercasesText('styles.ts', "label: { textTransform: 'uppercase' }")).toBe(true);
+    expect(uppercasesText('styles.ts', "label: { textTransform: active ? 'uppercase' : 'none' }")).toBe(true);
     expect(uppercasesText('Row.tsx', '<Text>{title.toUpperCase()}</Text>')).toBe(true);
     expect(uppercasesText('Row.tsx', "const label = t('title', { name }).toLocaleUpperCase(locale);")).toBe(true);
     expect(uppercasesText('Row.tsx', 'const initial = name.charAt(0).toUpperCase();')).toBe(false);

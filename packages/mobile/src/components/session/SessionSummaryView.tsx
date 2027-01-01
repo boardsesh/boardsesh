@@ -240,7 +240,7 @@ export function SessionSummaryView({
               <Text variant="caption1" color={systemColors.secondaryLabel}>
                 {t('summary.hardestSendTitle')}
               </Text>
-              <Text variant="title2" color={gradeBadgeColor(hardest.grade)}>
+              <Text variant="title2" numeric color={gradeBadgeColor(hardest.grade)}>
                 {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
               </Text>
               <Text variant="body" numberOfLines={1}>
@@ -290,7 +290,9 @@ export function SessionSummaryView({
           {headline}
         </Text>
         <Animated.View style={[styles.featured, heroAnimStyle]}>
-          <Text variant="largeTitle">{featured.value}</Text>
+          <Text variant="largeTitle" numeric>
+            {featured.value}
+          </Text>
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
             {featured.label}
           </Text>
