@@ -195,6 +195,23 @@ it('looks for tries on Android when the native reader and cutter are present', (
   expect(leftoverTurns).not.toBeNull();
 });
 
+it('withdraws split suggestions immediately after an edit even when low power blocks a new read', async () => {
+  const { turns, looks, bring, change } = aPhone();
+  const hide = turns.show();
+  await bring({ ...long('a'), sourceRevision: 1 });
+  await looks[0].answer(twoTries);
+  expect(turns.found(archive).has('a')).toBe(true);
+  await change({ isLow: true });
+  const heard = vi.fn();
+  const leave = turns.subscribe(heard);
+  await bring({ ...long('a'), sourceRevision: 2 });
+  expect(heard).toHaveBeenCalledOnce();
+  expect(turns.found(archive).size).toBe(0);
+  expect(looks).toHaveLength(1);
+  leave();
+  hide();
+});
+
 it.each([twoTries, undefined])('reads the new edit when the source changes during a read (%o)', async (late) => {
   const { turns, looks, bring } = aPhone();
   const hide = turns.show();

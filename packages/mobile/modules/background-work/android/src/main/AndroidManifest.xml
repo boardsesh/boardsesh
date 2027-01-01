@@ -1,8 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- with-background-work.js supplies WAKE_LOCK, FOREGROUND_SERVICE and unrestricted DATA_SYNC for imports. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" android:maxSdkVersion="34" />
     <application>
         <service android:name=".MediaScanService" android:exported="false"
             android:foregroundServiceType="mediaProcessing|dataSync" android:stopWithTask="true" />

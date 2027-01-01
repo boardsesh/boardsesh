@@ -371,6 +371,7 @@ internal class AttemptTurns {
             returned = time
         }
         if (frame.people > 1) {
+            empty.separate(null)
             visible.separate(null)
             still.separate(null)
             departure.separate(null)

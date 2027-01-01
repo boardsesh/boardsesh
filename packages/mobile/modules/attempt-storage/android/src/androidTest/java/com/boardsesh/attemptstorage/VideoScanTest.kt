@@ -66,13 +66,22 @@ class VideoScanTest {
 
     @Test
     fun resumesWithStillsAfterUnsupportedDecoderOutputWithoutRepeatingTheLastSample() {
+        checkFallback(UnsupportedOperationException("Unknown plane layout"))
+    }
+
+    @Test
+    fun resumesWithStillsAfterATruncatedPlane() {
+        checkFallback(IndexOutOfBoundsException("Truncated YUV plane"))
+    }
+
+    private fun checkFallback(failure: RuntimeException) {
         // Any local SDR AVC video longer than a second.
         withMovie("decoder.mp4") { _, _, _, file ->
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             AssetFileDescriptor(descriptor, 0, AssetFileDescriptor.UNKNOWN_LENGTH).use { source ->
                 var images = 0
                 VideoSamples(source, null) { codec, index ->
-                    if (++images == 2) throw UnsupportedOperationException("Unknown plane layout")
+                    if (++images == 2) throw failure
                     codec.getOutputImage(index)
                 }.use { movie ->
                     val selected = mutableListOf<Double>()

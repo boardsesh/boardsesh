@@ -277,7 +277,7 @@ For slow motion, the length listed in Photos must match the entire edit to the m
 
 If the phone cannot read a video in its library or in Boardsesh, the check skips it and carries on. Completed scans count, including scans that found no release. The tester timing report excludes skipped videos from completed calls.
 
-Photos keeps the original. Boardsesh closes each video after checking it and releases any temporary file used to read a Photos edit. Replacing a linked video or changing its edit invalidates its suggestions. An edited video without an edit timestamp needs the climber's answer because another edit could have the same length.
+Photos keeps the original. Boardsesh closes each video after checking it and releases any temporary file used to read a Photos edit. Replacing a link or detecting a new video version invalidates its suggestions. On Android, an in-place edit that preserves the link, duration, dimensions and byte count can go undetected. On iPhone, an edited video without an edit timestamp needs the climber's answer because another edit could have the same length.
 
 Four things can say what a video shows. The first one that applies wins:
 

@@ -25,15 +25,18 @@ private const val LIMIT_MS = 6 * 60 * 60 * 1000L
 class MediaScanModule : Module() {
     private val main = Handler(Looper.getMainLooper())
 
+    private fun canRun(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && WorkHub.isLocalAvailable(context)
+
     override fun definition() = ModuleDefinition {
         Name("BoardseshMediaScan")
         Events(EXPIRED)
-        Function("isAvailable") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
+        Function("isAvailable") { appContext.reactContext?.let(::canRun) == true }
 
         AsyncFunction("begin") { id: Int, title: String, line: String, channel: String?, tapUrl: String?, promise: Promise ->
             main.post {
                 val context = appContext.reactContext as? ReactContext
-                if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || active != null) {
+                if (context == null || !canRun(context) || active != null) {
                     promise.resolve(false)
                     return@post
                 }
@@ -90,6 +93,9 @@ class MediaScanModule : Module() {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setProgress(WorkProgress.TOTAL, units, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         openWork(context, SCAN_NOTIFICATION_ID, tapUrl)?.let(builder::setContentIntent)
         return builder.build()
     }

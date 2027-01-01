@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { mediaWork } from '../media-work.android';
+import { shareWork } from '../share-work';
 
 const native = vi.hoisted(() => ({
   begin: vi.fn(),
@@ -55,4 +56,23 @@ it('does not resurrect a grant after cancellation', async () => {
   answer(true);
   expect(await pending).toBe(false);
   expect(native.end).toHaveBeenCalledOnce();
+});
+
+it('reports a scan on its own card only while Android grants the service', async () => {
+  const scan = shareWork(mediaWork).source('scan');
+  const expired = vi.fn();
+  scan.onExpired(expired);
+  const request = { title: 'Scanning', subtitle: '1 of 3' };
+  native.begin.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect(await scan.begin(request)).toBe(false);
+  expect(scan.isOnCard()).toBe(false);
+  const grant = scan.begin(request);
+  expect(scan.isBeginning()).toBe(true);
+  expect(scan.isOnCard()).toBe(false);
+  expect(await grant).toBe(true);
+  expect(scan.isOnCard()).toBe(true);
+  const expire = (native.addListener.mock.lastCall as unknown as [string, (event: { id: number }) => void])[1];
+  expire({ id: native.begin.mock.lastCall![0] });
+  expect(expired).toHaveBeenCalledWith('system');
+  expect(scan.isOnCard()).toBe(false);
 });

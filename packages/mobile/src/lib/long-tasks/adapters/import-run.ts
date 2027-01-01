@@ -12,6 +12,7 @@ import { importTier, subscribeImportTier } from '../../attempts/import-pipeline/
 import { importPipeline } from '../../attempts/import-pipeline/pipeline';
 import { idsOf, type ImportRun } from '../../attempts/import-pipeline/state';
 import { currentArchive } from '../../attempts/use-archive';
+import { canLeaveScan } from '../../attempts/scan-away';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { isAtWork } from './import-run-phases';
@@ -110,7 +111,7 @@ const theApp = (): ImportRunIO => ({
   files: filesOf,
   subscribeFiles: (listener) => all(subscribeImport(listener), subscribeCloud(listener)),
   scan: () => endingScan.state().run?.status ?? null,
-  isKeptRunning: () => scanWork.isOnCard() || scanWork.isBeginning(),
+  isKeptRunning: canLeaveScan,
   importTier,
   subscribeAround: (listener) => {
     const app = AppState.addEventListener('change', listener);

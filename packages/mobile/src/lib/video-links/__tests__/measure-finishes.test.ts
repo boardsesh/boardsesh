@@ -359,7 +359,9 @@ it.each([undefined, 'android'])('cancels the reservation and any pending provide
   });
   const pending = run(controller.signal);
   await started.promise;
+  expect(isPhoneNeeded()).toBe(true);
   controller.abort();
+  expect(isPhoneNeeded()).toBe(false);
   expect(scanner.cancelEnding).toHaveBeenCalledExactlyOnceWith('reservation');
   expect(release).toHaveBeenCalledTimes(scanHandle ? 1 : 0);
   waiting.resolve({ anchorMs: 23112, rank: 1 });

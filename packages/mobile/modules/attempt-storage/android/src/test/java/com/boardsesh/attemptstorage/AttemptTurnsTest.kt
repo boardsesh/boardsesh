@@ -53,6 +53,9 @@ class AttemptTurnsTest {
         assertEquals(1.0, disturbed["count"])
         assertEquals(14875.0, disturbed["split0"])
         assertEquals(disturbed, scan(crowded = 24))
+        // A second person interrupts both an initial reach and a return after an empty wall.
+        assertEquals(disturbed, scan(crowded = 6))
+        assertEquals(0.0, scan(crowded = 41)["count"])
         assertEquals(0.0, scan(omitPhase = true)["count"])
     }
 

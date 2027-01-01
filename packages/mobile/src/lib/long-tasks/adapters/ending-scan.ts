@@ -11,6 +11,7 @@ import {
   type EndingScanState,
   type ScanAsker,
 } from '../../attempts/ending-scan-engine';
+import { canLeaveScan } from '../../attempts/scan-away';
 import { scanWork } from '../../background-work/shared-work';
 import { longTasks, type LongTasks, type RowActions } from '../registry';
 import { isScanOfRun, subscribeOwned } from './run-owned-work';
@@ -28,7 +29,7 @@ export type EndingScanIO = {
     setAside: (how: { isPause: boolean }) => void;
     clearRun: () => void;
   };
-  /** The system keeps the app running for the check, or was asked to a moment ago. Not whether it could. */
+  /** Whether the row can tell the climber it is safe to leave the app. */
   isKeptRunning: () => boolean;
   onCardChange: (listener: () => void) => () => void;
   /** The review of the videos that are checked. */
@@ -38,7 +39,7 @@ export type EndingScanIO = {
 const theApp = (): EndingScanIO => ({
   tasks: longTasks,
   scan: endingScan,
-  isKeptRunning: () => scanWork.isOnCard() || scanWork.isBeginning(),
+  isKeptRunning: canLeaveScan,
   onCardChange: scanWork.onCardChange,
   open: () => {
     const { archive } = endingScan.state();

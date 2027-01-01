@@ -150,7 +150,7 @@ export function renderScan<Props = void>(
         return closed ? closed.current : seenNow(review);
       },
     },
-    rerender(props?: Props) {
+    rerender(this: void, props?: Props) {
       const before = review;
       review = screen(props as Props);
       tell(before);

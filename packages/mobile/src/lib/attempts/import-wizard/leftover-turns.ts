@@ -87,7 +87,13 @@ export function createLeftoverTurns(ports: LeftoverPorts) {
   return {
     found: (archive: Archive): Found => (current?.archive === archive ? current.check.found : NONE),
     bring: (archive: Archive, clips: readonly ReviewClip[]) => {
-      checkOf(archive).bring(clips);
+      const check = checkOf(archive);
+      const before = check.found;
+      check.bring(clips);
+      // An edit invalidates old suggestions even when a new read must wait.
+      if (check.found !== before) {
+        tell();
+      }
       goOn();
     },
     /** The questions are on screen until the returned function is called. */

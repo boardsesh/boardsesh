@@ -87,6 +87,9 @@ internal class VideoSamples(
                                 imageAt(decoder, index)?.use(picture::read)
                             } catch (_: UnsupportedOperationException) {
                                 null
+                            } catch (_: IndexOutOfBoundsException) {
+                                // A missing or truncated YUV plane cannot supply this frame.
+                                null
                             }
                             if (frame == null) {
                                 fallbackUs = timeUs

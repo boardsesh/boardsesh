@@ -3,7 +3,7 @@
 // which it does for a check that starts right after a tap (`keep-scan-running.ts`). Without that, leaving the app stops
 // the check, as it always did. The climber starts it again when they are back, and an import goes on by itself.
 
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { scanWork } from '../background-work/shared-work';
 
 export type AwayIO = {
@@ -34,6 +34,9 @@ function hearApp(listener: (appState?: string) => void): () => void {
     }
   };
 }
+
+/** Android can still refuse a pending scan. Keep reading while it decides, but don't promise background work yet. */
+export const canLeaveScan = () => scanWork.isOnCard() || (Platform.OS === 'ios' && scanWork.isBeginning());
 
 export const phoneAway: AwayIO = {
   isActive: () => AppState.currentState === 'active',

@@ -268,7 +268,8 @@ export async function measureFinishes(
     stayedUnplugged = false;
   }
   // A closed review may still be scanning. Let it resume when the tester releases the native reader.
-  const releasePhone = needPhone();
+  const releasePhone = signal.aborted ? () => {} : needPhone();
+  signal.addEventListener('abort', releasePhone, { once: true });
   try {
     const before = await unpluggedLevel();
     const readMemory = attemptStorage?.readFinishMemory?.bind(attemptStorage);
@@ -315,6 +316,7 @@ export async function measureFinishes(
       memory,
     };
   } finally {
+    signal.removeEventListener('abort', releasePhone);
     releasePhone();
     monitor?.stop();
     listener?.remove();

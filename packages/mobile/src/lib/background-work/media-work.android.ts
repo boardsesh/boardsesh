@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { AppRegistry } from 'react-native';
-import type { NativeWork } from './share-work';
+import type { KeeperState, NativeWork } from './share-work';
 
 type MediaScan = {
   isAvailable(): boolean;
@@ -13,10 +13,12 @@ type MediaScan = {
 const service = requireOptionalNativeModule<MediaScan>('BoardseshMediaScan');
 let sequence = 0;
 let current: number | null = null;
+let keeper: KeeperState = 'none';
 const timers = new Set<() => void>();
 
 function finished() {
   current = null;
+  keeper = 'none';
   timers.forEach((release) => release());
   timers.clear();
 }
@@ -44,8 +46,10 @@ export const mediaWork: NativeWork = {
     }
     const id = ++sequence;
     current = id;
+    keeper = 'starting';
     try {
       if ((await service.begin(id, title, subtitle, channel ?? null, tapUrl ?? null)) && current === id) {
+        keeper = 'running';
         return true;
       }
     } catch {
@@ -76,6 +80,10 @@ export const mediaWork: NativeWork = {
     });
     return () => subscription?.remove();
   },
+  // This card has a single service. Its grant and loss are already signalled by begin and onExpired.
+  keeperOf: () => keeper,
+  onKeeperChange: () => () => {},
+  retry: () => {},
   // Only the data transfer job has an action button and state to flush on expiry.
   onAction: () => () => {},
   onExpiring: () => () => {},

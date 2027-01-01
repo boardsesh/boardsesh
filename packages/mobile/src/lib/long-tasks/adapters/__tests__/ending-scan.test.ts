@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EndingScanRun, ScanRunStatus } from '../../../attempts/ending-scan-engine';
 import { fakePhone, launch, NOW } from '../../__tests__/task-fixture';
 
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('../../../attempts/ending-scan-engine', () => ({ endingScan: {} }));
 vi.mock('../../../background-work/shared-work', () => ({ scanWork: {} }));
 vi.mock('../../../../components/attempts/open-review', () => ({ showReview: vi.fn() }));
