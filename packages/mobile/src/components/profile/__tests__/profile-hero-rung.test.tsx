@@ -13,7 +13,8 @@ type Props = Record<string, unknown> & { children?: ReactNode; testID?: string }
 const i18n = vi.hoisted(() => ({ t: (key: string, _options?: Record<string, unknown>): string => key }));
 
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: Props) => createElement('div', { 'data-testid': testID }, children),
+  View: ({ children, testID, style }: Props & { style?: { flexDirection?: string } }) =>
+    createElement('div', { 'data-testid': testID, 'data-direction': style?.flexDirection }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
@@ -94,6 +95,13 @@ function renderHero(overrides: Partial<ProfileHeroViewProps>) {
   };
   return render(createElement(ProfileHeroView, props));
 }
+
+it('gives Follow its own line so the full-width button cannot collapse beside the name', () => {
+  renderHero({ identity: { name: 'Priya Raman', action: <button>Follow</button> } });
+  const follow = screen.getByRole('button', { name: 'Follow' });
+  expect(screen.getByText('Priya Raman').closest('[data-direction="row"]')).not.toBeNull();
+  expect(follow.closest('[data-direction="row"]')).toBeNull();
+});
 
 describe('ProfileHeroView rung run', () => {
   it('ends the follower line with "· Rung 6", outside the two buttons', () => {
