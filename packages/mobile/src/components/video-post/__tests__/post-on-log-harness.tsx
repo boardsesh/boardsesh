@@ -139,7 +139,14 @@ vi.mock('../../play-drawer/use-spray-tick-stats', () => ({
 vi.mock('../use-board-to-post', () => ({
   useBoardToPost: (_target: unknown, _tickUuid: string | null, onPicked: () => void) => {
     phone.pickBoard = onPicked;
-    return { board: { uuid: 'board-1' }, boardName: 'kilter', list: 'ready', isOpen: false, choices: null };
+    return {
+      board: { uuid: 'board-1' },
+      boardName: 'kilter',
+      list: 'ready',
+      isOpen: false,
+      isLeftOpen: false,
+      choices: null,
+    };
   },
 }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));

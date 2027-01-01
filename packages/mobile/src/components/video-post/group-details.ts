@@ -1,44 +1,101 @@
 import type { PlaceOnDetails } from './SendDetails';
+import type { BoardChoices } from './use-board-to-post';
 
 type Placed = { id: string; name: string; place: PlaceOnDetails };
+type Options = Pick<BoardChoices, 'boards' | 'sizes'>;
 
-function groupBy(sends: readonly Placed[], keyOf: (send: Placed) => string): Placed[][] {
-  const groups = new Map<string, Placed[]>();
+/** One row for everybody who can watch the same. */
+export function byWatchers<Send extends Placed>(sends: readonly Send[]): Send[][] {
+  const groups = new Map<string, Send[]>();
   for (const send of sends) {
-    const key = keyOf(send);
-    groups.set(key, [...(groups.get(key) ?? []), send]);
+    const { watchers } = send.place;
+    groups.set(watchers, [...(groups.get(watchers) ?? []), send]);
   }
   return [...groups.values()];
 }
 
-/** One row for everybody who can watch the same. */
-export const byWatchers = (sends: readonly Placed[]) => groupBy(sends, ({ place }) => place.watchers);
+/** What all of them can pick: a board or a size that one of them can't have is no answer for all. */
+function sharedOptions([first, ...others]: readonly Options[]): Options {
+  const sizes = (first.sizes ?? []).filter(({ id }) =>
+    others.every((each) => each.sizes?.some((size) => size.id === id)),
+  );
+  return {
+    boards: first.boards.flatMap((board) => {
+      const same = [board, ...others.flatMap(({ boards }) => boards.find(({ uuid }) => uuid === board.uuid) ?? [])];
+      // The answer that says who sees the name.
+      return same.length > others.length ? [same.find(({ seenBy }) => seenBy !== null) ?? board] : [];
+    }),
+    sizes: sizes.length > 0 ? sizes : null,
+  };
+}
+const hasOptions = ({ boards, sizes }: Options) => boards.length > 0 || !!sizes?.length;
 
-/** Which answer a send got its board with. Sends that were never answered here have none. */
-export type BoardPicks = ReadonlyMap<string, string>;
-
-/** One answer, for every send of the row that it was given on. */
-export const withPick = (picks: BoardPicks, ids: readonly string[]): BoardPicks => {
-  const answer = [...ids].sort().join();
-  return new Map([...picks, ...ids.map((id) => [id, answer] as const)]);
-};
+const answerOf = ({ boardName, layoutId, boards }: PlaceOnDetails) =>
+  JSON.stringify([
+    boardName,
+    // Two layouts can share the ids of their sizes, and the row names the layout.
+    layoutId ?? null,
+    boards?.chosenUuid ?? String(boards?.chosenUuid),
+    boards?.chosenSizeId ?? null,
+  ]);
 
 /**
- * One row for the same answer to the same question. Two answers that came out the same stay two rows, or changing one
- * of them would change the other as well. What has neither a board nor a size to pick has no row.
+ * One row for everything with the same answer, as long as there is something to pick for all of it. What has neither
+ * a board nor a size to pick has no row.
  */
-export const byBoard = (sends: readonly Placed[], picks: BoardPicks) =>
-  groupBy(
-    sends.filter(({ place }) => place.boards !== null),
-    ({ id, place: { boardName, layoutId, boards } }) =>
-      JSON.stringify([
-        picks.get(id) ?? null,
-        boardName,
-        // Two layouts can share the ids of their sizes, and the row names the layout.
-        layoutId ?? null,
-        boards?.chosenUuid ?? String(boards?.chosenUuid),
-        boards?.chosenSizeId ?? null,
-        boards?.boards.map(({ uuid }) => uuid).sort(),
-        boards?.sizes?.map(({ id }) => id).sort(),
-      ]),
-  );
+export function byBoard<Send extends Placed>(sends: readonly Send[]): Send[][] {
+  const groups: { answer: string; options: Options; sends: Send[] }[] = [];
+  for (const send of sends) {
+    const { boards } = send.place;
+    if (!boards) {
+      continue;
+    }
+    const answer = answerOf(send.place);
+    const fits = groups.find(
+      (group) =>
+        group.answer === answer &&
+        (hasOptions(sharedOptions([group.options, boards])) || !(hasOptions(group.options) || hasOptions(boards))),
+    );
+    if (fits) {
+      fits.options = sharedOptions([fits.options, boards]);
+      fits.sends.push(send);
+    } else {
+      groups.push({ answer, options: boards, sends: [send] });
+    }
+  }
+  return groups.map((group) => group.sends);
+}
+
+/** The sheet for several sends at once: what fits all of them, with the answer of the first. */
+export function sharedChoices(choices: readonly BoardChoices[]) {
+  const [{ chosenUuid, chosenSizeId }] = choices;
+  const failed = choices.filter(({ list }) => list === 'failed');
+  const list = (): BoardChoices['list'] => {
+    if (failed.length > 0) {
+      return 'failed';
+    }
+    return choices.some((each) => each.list === 'loading') ? 'loading' : 'ready';
+  };
+  return {
+    ...sharedOptions(choices),
+    chosenUuid,
+    chosenSizeId,
+    list: list(),
+    onAskAgain: () => failed.forEach(({ onAskAgain }) => onAskAgain()),
+  };
+}
+
+/** With more sends than this the rows under them would be off the screen. */
+const MOST_UNFOLDED = 4;
+const FIRST = 3;
+
+type Foldable = { problem: string | null; place: Pick<PlaceOnDetails, 'problem' | 'newLog'> | null };
+/** The first few of a long list, and every one that has something to say or to answer. */
+export function foldSends<Send extends Foldable>(sends: readonly Send[], isUnfolded: boolean) {
+  if (isUnfolded || sends.length <= MOST_UNFOLDED) {
+    return { shown: sends, folded: [] };
+  }
+  const isShown = ({ problem, place }: Send, index: number) =>
+    index < FIRST || problem !== null || !!place?.problem || !!place?.newLog;
+  return { shown: sends.filter(isShown), folded: sends.filter((send, index) => !isShown(send, index)) };
+}

@@ -15,10 +15,17 @@ export function approvedPlace({
   board,
   wallSize,
   isBoardOpen,
-}: Pick<PlaceToPost, 'log' | 'target' | 'board' | 'wallSize' | 'isBoardOpen'>) {
+  isBoardLeftOpen,
+}: Pick<PlaceToPost, 'log' | 'target' | 'board' | 'wallSize' | 'isBoardOpen' | 'isBoardLeftOpen'>) {
   const approved = log.approve();
   return (
     approved &&
-    ({ log: { ...approved, target }, board, wallSize, ...(isBoardOpen && { isBoardOpen }) } satisfies ApprovedPlace)
+    ({
+      log: { ...approved, target },
+      board,
+      wallSize,
+      ...(isBoardOpen && { isBoardOpen }),
+      ...(isBoardLeftOpen && { isBoardLeftOpen }),
+    } satisfies ApprovedPlace)
   );
 }

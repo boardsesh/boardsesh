@@ -86,6 +86,11 @@ its corner badge after its label: "Mirror climb. Mirror version flashed.",
 and takes no touch. The Logbook verdict on these boards names both directions
 in its header text ("Sent at 40° yesterday · mirror not sent yet").
 
+On the page before videos are posted, a row led by stills names its sends in its
+label ("Board, Kilter Homewall, 2 sends: Left Hand First, Fender Bender"), so the
+stills are hidden from screen readers. In the sheet the same stills are toggle
+buttons with the name of the climb. The last ticked one is disabled.
+
 Boards announce the rendered hold-role counts. Play boards expose adjustable
 previous/next actions at queue boundaries. Their value names the climb on screen
 by name and grade, and its place in the list ("Yoshi's Island, V5, 5 of 40");

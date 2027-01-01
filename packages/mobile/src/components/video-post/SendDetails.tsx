@@ -1,31 +1,32 @@
-import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
-import { sizedWall, videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
-import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import { sizedWall, spokenSize, videoPlace } from '../../lib/climb-videos/video-place';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
 import { useClimbName } from '../attempts/use-climb-name';
 import { Icon } from '../Icon';
-import { InsetGroupedList } from '../InsetGroupedList';
+import type { IconName } from '../icon-map';
+import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
+import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { DetailRow } from './DetailRow';
-import { byBoard, byWatchers, withPick, type BoardPicks } from './group-details';
+import { byBoard, byWatchers, foldSends } from './group-details';
 import { isOnASend, useLogLine } from './log-on-post';
 import { NewLogStatus, NewLogTries } from './NewLogForm';
 import { PostBar } from './PostBar';
+import { StillStack } from './StillStack';
 import { useClimbCaption } from './use-climb-caption';
 import { usePageTop } from './use-page-top';
 import type { PlaceToPost } from './use-place-to-post';
 import type { VideoPostTarget } from './video-post-target';
 
-const DetailsSheet = lazy(() => import('./DetailsSheet'));
+const SHEETS = { board: lazy(() => import('./BoardSheet')), watchers: lazy(() => import('./AudienceSheet')) };
 
 /** The part of a place that this page shows and changes. */
 export type PlaceOnDetails = Pick<
@@ -66,39 +67,21 @@ type SendDetailsProps = {
   isBusy: boolean;
   /** They chose something here that is not written down until Post. */
   onEdited?: (ids: readonly string[]) => void;
-  /** Which sends got their board with the same answer. Kept for as long as the page can come back. */
-  boardPicks?: BoardPicks;
-  onBoardPicks?: (picks: BoardPicks) => void;
   /** Right under the bar: what they did just now, with the way back. */
   above?: ReactNode;
   onPost: () => void;
 };
 
-/** For their eyes: what others see when the name of the board isn't for everyone. */
-const whoSees = (board: ClimbVideoBoard, boardName: string, t: TFunction<'video'>) =>
-  board.seenBy === 'EVERYONE' ? null : (whatOthersSee(board, boardName, t) ?? t('place.unsure'));
-
-const NO_PICKS: BoardPicks = new Map();
-
 type Open = { kind: 'watchers' | 'board'; ids: readonly string[] };
 
 /** The last page before Post: what goes up, who can watch it, and the board that it names. */
-export function SendDetails({
-  sends,
-  leading,
-  number,
-  isLinked,
-  isBusy,
-  onEdited,
-  boardPicks = NO_PICKS,
-  onBoardPicks,
-  above,
-  onPost,
-}: SendDetailsProps) {
+export function SendDetails({ sends, leading, number, isLinked, isBusy, onEdited, above, onPost }: SendDetailsProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
   const paddingTop = usePageTop();
   const { data: opened, visible, open, close, clearIfClosed } = useDeferredSheetData<Open>();
+  const [isUnfolded, setUnfolded] = useState(false);
+  const Sheet = opened && SHEETS[opened.kind];
   const isFocused = useIsFocused();
   const { onPress: leave } = leading;
   useEffect(() => {
@@ -114,9 +97,12 @@ export function SendDetails({
     return () => back.remove();
   }, [isFocused, isBusy, leave]);
 
-  const placed = sends.flatMap(({ id, target, place }) => (place ? [{ id, name: target.climb.name, place }] : []));
+  const placed = sends.flatMap(({ id, target, still, place }) =>
+    place ? [{ id, name: target.climb.name, still, place }] : [],
+  );
   const watchers = byWatchers(placed);
-  const boards = byBoard(placed, boardPicks);
+  const boards = byBoard(placed);
+  const { shown, folded } = foldSends(sends, isUnfolded);
   const openSheet = useCallback(
     (kind: Open['kind'], group: readonly { id: string }[]) => open({ kind, ids: group.map(({ id }) => id) }),
     [open],
@@ -124,13 +110,24 @@ export function SendDetails({
   // One that is no send yet has its own words. What is only a video is counted as one.
   const areSends = placed.every(({ place }) => isOnASend(place.log.on, place.newLog?.form.status));
   const counted = (count: number) => (areSends ? t('sendBatch.sends', { count }) : t('bulk.videos', { count }));
-  /** Which sends a row is about, and how many. Nothing for a row about all of them. */
-  const about = (group: typeof placed, groups: number) =>
-    groups > 1
-      ? [group.length > 1 && counted(group.length), group.map(({ name }) => nameOf(name)).join(', ')]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
+  const namesOf = (group: typeof placed) => group.map(({ name }) => nameOf(name)).join(', ');
+  // With more than one row, a picture and the names say which sends a row is about.
+  const hasStacks = watchers.length > 1 || boards.length > 1;
+  const rowAbout = (group: typeof placed, rows: number, icon: IconName, words: readonly string[]) => ({
+    leading:
+      rows > 1 ? (
+        <StillStack sends={group} />
+      ) : (
+        <View style={hasStacks ? insetGroupedRowStyles.leading : styles.icon}>
+          <Icon name={icon} size={22} color={storyColors.label} />
+        </View>
+      ),
+    about: rows > 1 ? namesOf(group) : null,
+    label: [
+      ...words,
+      ...(sends.length > 1 ? [t('place.about', { sends: counted(group.length), names: namesOf(group) })] : []),
+    ].join(', '),
+  });
   return (
     <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar title={counted(sends.length)} leading={{ ...leading, disabled: isBusy }} />
@@ -138,37 +135,52 @@ export function SendDetails({
       <ScrollView contentContainerStyle={styles.content} alwaysBounceVertical={false}>
         <ReadableColumn style={styles.column} pointerEvents={isBusy ? 'none' : 'auto'}>
           <InsetGroupedList>
-            {sends.flatMap((send) => [
+            {shown.flatMap((send) => [
               <SendRow key={send.id} send={send} />,
               ...newLogRows(send, () => onEdited?.([send.id])),
             ])}
+            {folded.length > 0 ? (
+              <PressableSurface
+                onPress={() => setUnfolded(true)}
+                feedback="opacity"
+                accessibilityRole="button"
+                accessibilityLabel={t('place.showAll', { sends: counted(sends.length) })}
+                style={insetGroupedRowStyles.row}
+                testID="details-more"
+              >
+                <StillStack sends={folded} hasCount={false} />
+                <Text variant="body" color={storyColors.label} style={styles.more}>
+                  {`+${folded.length}`}
+                </Text>
+                <Icon name="chevron.down" size={16} color={storyColors.tertiaryLabel} />
+              </PressableSurface>
+            ) : null}
           </InsetGroupedList>
           {placed.length > 0 ? (
-            <InsetGroupedList separatorInset="compact">
-              {watchers.map((group) => (
-                <DetailRow
-                  key={`watchers-${group[0].id}`}
-                  icon="visibility"
-                  title={group[0].place.watchers}
-                  about={about(group, watchers.length)}
-                  onPress={group.some(({ place }) => place.picker) ? () => openSheet('watchers', group) : null}
-                  testID="details-watchers"
-                />
-              ))}
+            <InsetGroupedList separatorInset={hasStacks ? 'regular' : 'compact'}>
+              {watchers.map((group) => {
+                const answer = group[0].place.watchers;
+                return (
+                  <DetailRow
+                    key={`watchers-${group[0].id}`}
+                    answer={answer}
+                    {...rowAbout(group, watchers.length, 'visibility', [answer])}
+                    onPress={group.some(({ place }) => place.picker) ? () => openSheet('watchers', group) : null}
+                    testID="details-watchers"
+                  />
+                );
+              })}
               {boards.map((group) => {
                 const { board, wallSize, boardName, layoutId, boards: choices } = group[0].place;
                 const place = wallSize ? sizedWall(boardName, layoutId, wallSize) : videoPlace(board, boardName, t);
                 const isOpen = board === null && choices?.chosenUuid === undefined;
+                const answer = isOpen ? t('place.choose') : place;
                 return (
                   <DetailRow
                     key={`board-${group[0].id}`}
-                    icon="location"
-                    title={t('place.board')}
-                    about={[about(group, boards.length), board && whoSees(board, boardName, t)]
-                      .filter(Boolean)
-                      .join('\n')}
-                    value={isOpen ? t('place.choose') : place}
+                    answer={answer}
                     isMissing={isOpen}
+                    {...rowAbout(group, boards.length, 'location', [t('place.board'), spokenSize(answer, t)])}
                     onPress={() => openSheet('board', group)}
                     testID="details-board"
                   />
@@ -193,16 +205,13 @@ export function SendDetails({
           testID="details-post"
         />
       ) : null}
-      {opened ? (
+      {opened && Sheet ? (
         <Suspense fallback={null}>
-          <DetailsSheet
-            kind={opened.kind}
+          <Sheet
             sends={placed.filter(({ id }) => opened.ids.includes(id))}
             visible={visible}
-            onEdited={() => {
-              onBoardPicks?.(withPick(boardPicks, opened.ids));
-              onEdited?.(opened.ids);
-            }}
+            opening={opened}
+            onEdited={(ids) => onEdited?.(ids)}
             onClose={close}
             onFullyDismissed={clearIfClosed}
           />
@@ -264,5 +273,7 @@ const styles = StyleSheet.create({
   still: { width: 44, height: 56, borderRadius: borderRadius.md, overflow: 'hidden' },
   wrong: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   words: { flexShrink: 1 },
+  icon: { width: 36, alignItems: 'center' },
+  more: { flex: 1 },
   note: { paddingHorizontal: spacing[4] },
 });

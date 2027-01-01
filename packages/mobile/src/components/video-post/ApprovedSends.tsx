@@ -11,10 +11,7 @@ import { sendTarget } from './send-draft';
 import type { PlaceToPost } from './use-place-to-post';
 import type { SendsToPost } from './use-sends-to-post';
 
-type ApprovedSendsProps = Pick<
-  ComponentProps<typeof SendDetails>,
-  'boardPicks' | 'onBoardPicks' | 'above' | 'onPost'
-> & {
+type ApprovedSendsProps = Pick<ComponentProps<typeof SendDetails>, 'above' | 'onPost'> & {
   archive: Archive;
   sends: Pick<
     SendsToPost,

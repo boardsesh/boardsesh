@@ -32,6 +32,8 @@ export type BoardOptionsProps = {
   /** `loading`: the server is still looking for theirs. */
   list: 'ready' | 'loading' | 'failed';
   isSaving?: boolean;
+  /** "Don't show a board" comes before everything else, where the end of the list can be off the screen. */
+  isNoneFirst?: boolean;
   onPick: (boardUuid: string | null) => void;
   onPickSize: (wallSizeId: number) => void;
   onAskAgain: () => void;
@@ -64,6 +66,7 @@ export function BoardOptions({
   now,
   list,
   isSaving = false,
+  isNoneFirst = false,
   onPick,
   onPickSize,
   onAskAgain,
@@ -98,13 +101,17 @@ export function BoardOptions({
     };
   }, [boards, sizes, now, boardName, isSaving, t]);
   const pickSize = (value: string) => onPickSize(Number(value));
+  const none = (
+    <Section options={options.none} value={board === null ? NO_BOARD : null} onChange={() => onPick(null)} />
+  );
   return (
     <>
+      {isNoneFirst ? none : null}
       <Section options={options.lostBoard} value={board ?? null} onChange={onPick} />
       <Section options={options.lostSize} value={size} onChange={pickSize} />
       <Section title={t('place.yours')} options={options.boards} value={board ?? null} onChange={onPick} />
       <Section title={t('place.sizes')} options={options.sizes} value={size} onChange={pickSize} />
-      <Section options={options.none} value={board === null ? NO_BOARD : null} onChange={() => onPick(null)} />
+      {isNoneFirst ? null : none}
       {list === 'loading' || isSaving ? (
         <ActivityIndicator accessibilityLabel={isSaving ? t('place.saving') : t('place.loading')} />
       ) : null}

@@ -1,9 +1,8 @@
-import { StyleSheet, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import { spokenSize } from '../../lib/climb-videos/video-place';
+import type { ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { spacing } from '../../theme/tokens';
+import { isLargeText } from '../attempts/review-metrics';
 import { Icon } from '../Icon';
-import type { IconName } from '../icon-map';
 import { insetGroupedRowStyles } from '../InsetGroupedList';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
@@ -11,41 +10,35 @@ import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 
 type DetailRowProps = {
-  icon: IconName;
-  title: string;
-  about?: string;
-  value?: string;
+  leading: ReactNode;
+  answer: string;
   /** Nobody has answered it. It can stay that way. */
   isMissing?: boolean;
+  /** Which sends it is about, when there are more rows. */
+  about?: string | null;
+  /** All of it in words. */
+  label: string;
   /** Null when there is nothing to change. */
   onPress: (() => void) | null;
   testID: string;
 };
 
-/** One thing about what is posted, with its answer at the end. */
-export function DetailRow({ icon, title, about, value, isMissing = false, onPress, testID }: DetailRowProps) {
-  const { t } = useTranslation('video');
+/** One answer about what is posted. What it is about is for its picture to say. */
+export function DetailRow({ leading, answer, isMissing = false, about, label, onPress, testID }: DetailRowProps) {
+  // At the largest sizes one line holds a name and a half, and the stills alone can look the same.
+  const aboutLines = isLargeText(useWindowDimensions().fontScale) ? 4 : 1;
   const content = (
     <>
-      <View style={styles.icon}>
-        <Icon name={icon} size={22} color={storyColors.label} />
-      </View>
+      {leading}
       <View style={styles.words}>
         <View style={styles.line}>
-          <Text variant="body" color={storyColors.label} style={styles.title}>
-            {title}
+          {isMissing ? <Icon name="warning" size={17} color={storyColors.label} /> : null}
+          <Text variant="body" color={storyColors.label} style={styles.answer}>
+            {answer}
           </Text>
-          {value ? (
-            <View style={styles.value}>
-              {isMissing ? <Icon name="warning" size={16} color={storyColors.label} /> : null}
-              <Text variant="body" color={storyColors.secondaryLabel} style={styles.answer}>
-                {value}
-              </Text>
-            </View>
-          ) : null}
         </View>
         {about ? (
-          <Text variant="subheadline" color={storyColors.secondaryLabel}>
+          <Text variant="subheadline" color={storyColors.secondaryLabel} numberOfLines={aboutLines}>
             {about}
           </Text>
         ) : null}
@@ -54,7 +47,7 @@ export function DetailRow({ icon, title, about, value, isMissing = false, onPres
   );
   if (!onPress) {
     return (
-      <View style={insetGroupedRowStyles.row} accessible testID={testID}>
+      <View style={insetGroupedRowStyles.row} accessible accessibilityLabel={label} testID={testID}>
         {content}
       </View>
     );
@@ -64,7 +57,7 @@ export function DetailRow({ icon, title, about, value, isMissing = false, onPres
       onPress={onPress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={[title, value && spokenSize(value, t), about].filter(Boolean).join(', ')}
+      accessibilityLabel={label}
       style={insetGroupedRowStyles.row}
       testID={testID}
     >
@@ -75,11 +68,7 @@ export function DetailRow({ icon, title, about, value, isMissing = false, onPres
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 36, alignItems: 'center' },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  // A long gym goes under the question instead of squeezing it.
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing[3], rowGap: 2 },
-  title: { flexGrow: 1 },
-  value: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], maxWidth: '100%' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   answer: { flexShrink: 1 },
 });

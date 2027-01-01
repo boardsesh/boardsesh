@@ -141,6 +141,11 @@ const change = async () => {
   fireEvent.click(screen.getByTestId('details-board'));
   await settled();
 };
+/** What the sheet says about who sees the board that is chosen. */
+const whoSees = async () => {
+  await change();
+  return screen.getByRole('radio', { checked: true }).title;
+};
 const tap = async (name: string | RegExp, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
@@ -190,7 +195,7 @@ describe('the board that a new video names', () => {
   it('is not another one for a log without a board, or on one that they can’t open', async () => {
     answers([listed('active'), listed('session')]);
     await open({ isFromLog: true });
-    expect([sent(), row()]).toEqual(['no board', 'Choose']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose board']);
   });
 
   it.each([
@@ -199,7 +204,7 @@ describe('the board that a new video names', () => {
   ])('is not another one for a log while the server %s', async (_what, answer) => {
     phone.answer = answer;
     await open({ isFromLog: true });
-    expect([sent(), row()]).toEqual(['no board', 'Choose']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose board']);
     await change();
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
   });
@@ -234,7 +239,7 @@ describe('the board that a new video names', () => {
   it('is not one that the server does not take', async () => {
     answers([listed('other')]);
     await open();
-    expect([sent(), row()]).toEqual(['no board', 'Choose']);
+    expect([sent(), row()]).toEqual(['no board', 'Choose board']);
   });
 
   it('is not asked about when there is none to pick', async () => {
@@ -250,25 +255,24 @@ describe('the board that a new video names', () => {
     phone.sessionPath = '';
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus' });
     await open();
-    expect([sent(), row()]).toEqual(['active', 'Board active · Blochaus, Shows on your video if its gym is public']);
+    expect([sent(), row(), await whoSees()]).toEqual(['active', 'Board active · Blochaus', 'Maybe everyone']);
     cleanup();
     phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', hideLocation: true });
     await open();
-    expect(row()).toBe('Board active, Climbers only see Kilter Board');
+    expect([row(), await whoSees()]).toEqual(['Board active', 'Only you']);
     cleanup();
     // Even with a public gym, most climbers won't see the name of these two.
     for (const audience of [{ isPublic: false }, { isUnlisted: true }]) {
       phone.active = mine('active', { gymUuid: 'gym', gymName: 'Blochaus', ...audience });
       await open();
-      expect(row()).toBe('Board active · Blochaus, Climbers without access only see Kilter Board');
+      expect([row(), await whoSees()]).toEqual(['Board active · Blochaus', 'Climbers with access']);
       cleanup();
     }
     // At home: no gym.
     phone.active = mine('active');
     await open();
-    expect(row()).toBe('Board active, Climbers only see Kilter Board');
+    expect([row(), await whoSees()]).toEqual(['Board active', 'Only you']);
 
-    await change();
     expect(document.body.textContent).toContain('Your other boards didn’t load.');
     answers([listed('active'), listed('other')]);
     await tap('Try again');
@@ -290,13 +294,9 @@ describe('picking another', () => {
     ]);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Board session · Blochaus');
     await tap('Board crew · Blochaus', 'radio');
-    expect(row()).toBe('Board crew · Blochaus, Climbers without access only see Kilter Board');
+    expect(row()).toBe('Board crew · Blochaus');
     await tap('Board home', 'radio');
-    expect([sent(), row(), screen.queryByRole('dialog')]).toEqual([
-      'home',
-      'Board home, Climbers only see Kilter Board',
-      expect.anything(),
-    ]);
+    expect([sent(), row(), screen.queryByRole('dialog')]).toEqual(['home', 'Board home', expect.anything()]);
   });
 
   it('leaves the board out, and does not guess again', async () => {

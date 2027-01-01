@@ -371,7 +371,14 @@ export const controls = {
   ReadableColumn: { ReadableColumn: Box },
   /** A climber without a board that fits. The row and its guess have a test of their own. */
   NoBoard: {
-    useBoardToPost: () => ({ board: null, boardName: 'kilter', list: 'ready', isOpen: false, choices: null }),
+    useBoardToPost: () => ({
+      board: null,
+      boardName: 'kilter',
+      list: 'ready',
+      isOpen: false,
+      isLeftOpen: false,
+      choices: null,
+    }),
   },
   /** A climber who has no log of the climb, on a server that finds one. What goes on which log is tested apart. */
   NoLog: {
