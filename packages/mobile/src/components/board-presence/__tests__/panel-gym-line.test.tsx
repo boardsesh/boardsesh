@@ -6,7 +6,14 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
 const panelProps = vi.hoisted(() => ({ seen: null as Record<string, unknown> | null }));
-const activeBoard = vi.hoisted(() => ({ uuid: 'b1', gymUuid: 'gym-1', gymName: 'The Pump Station' }));
+const activeBoard = vi.hoisted(() => ({
+  uuid: 'b1',
+  name: 'The Pump Station - TB2',
+  boardType: 'tension',
+  angle: 40,
+  gymUuid: 'gym-1',
+  gymName: 'The Pump Station',
+}));
 
 vi.mock('../../gym-page/use-gym-page-data', () => ({
   useGymPageGym: () => ({ data: { uuid: 'gym-1', name: 'The Pump Station', isPublic: true, isListed: true } }),
@@ -48,12 +55,16 @@ const { IpadWallColumn } = await import('../IpadWallColumn');
 
 const GYM_LABEL = 'mobile.boardDetail.atGym:The Pump Station';
 
-function panelView(canSwitchGymWall: boolean, variant: 'sheet' | 'column' = 'sheet') {
+function panelView(
+  canSwitchGymWall: boolean,
+  variant: 'sheet' | 'column' = 'sheet',
+  overrides: Partial<UserBoard> = {},
+) {
   return (
     <NowOnTheWallPanelView
       variant={variant}
-      boardLabel="TB2 • 40°"
-      activeBoard={activeBoard as unknown as UserBoard}
+      boardLabel="The Pump Station - TB2 • 40°"
+      activeBoard={{ ...activeBoard, ...overrides } as UserBoard}
       canSwitchGymWall={canSwitchGymWall}
       headerTopPadding={0}
       footerBottomPadding={0}
@@ -77,6 +88,24 @@ describe('the gym line in the wall panel header', () => {
     );
     expect(screen.getAllByRole('button', { name: GYM_LABEL })).toHaveLength(1);
     expect(container.textContent).toBe(`TB2 • 40°${GYM_LABEL}`);
+  });
+
+  it.each([
+    ['a home wall', { gymUuid: null, gymName: null }],
+    ['a gym left out of discovery', { gymIsListed: false }],
+  ] as const)('keeps the original title and omits the gym for %s', (_kind, overrides) => {
+    const { container } = render(panelView(false, 'sheet', overrides));
+    expect(container.textContent).toBe('The Pump Station - TB2 • 40°');
+  });
+
+  it('keeps the angle when the board is named after the gym', () => {
+    const { container } = render(panelView(false, 'sheet', { name: 'The Pump Station', sizeName: '12×12' }));
+    expect(container.textContent).toBe(`Tension • 12×12 • 40°${GYM_LABEL}`);
+  });
+
+  it('uses the translated spray wall label when the gym already names the wall', () => {
+    const { container } = render(panelView(false, 'sheet', { name: 'The Pump Station', boardType: 'spray' }));
+    expect(container.textContent).toBe(`mobile.boardDetail.spray.kind: • 40°${GYM_LABEL}`);
   });
 
   it('names the gym in the wall column without a link', () => {

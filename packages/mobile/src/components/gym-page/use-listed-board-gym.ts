@@ -13,6 +13,5 @@ export function useListedBoardGym(board: UserBoard | null | undefined): BoardGym
     return null;
   }
   // A rename or merge can update the gym page before the active board refreshes.
-  const gymName = data.name.trim();
-  return gymName ? { gymUuid: data.uuid, gymName } : null;
+  return boardGymLink({ gymUuid: data.uuid, gymName: data.name });
 }

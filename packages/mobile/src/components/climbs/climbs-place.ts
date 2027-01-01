@@ -1,9 +1,7 @@
 // What the place row at the top of Climbs says: "TB2 · TOOLBOX Climbing". Pure,
 // so every kind of board is tested without drawing one.
 
-import { boardConfigLabel, stripGymNamePrefix } from '@boardsesh/board-config';
-import type { UserBoard } from '@boardsesh/shared-schema';
-import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
+import { boardAtGymLabel, type PlaceBoard } from '../gym-page/board-at-gym-label';
 import type { BoardGymLink } from '../gym-page/board-gym-link';
 
 export type ClimbsPlace = {
@@ -12,8 +10,6 @@ export type ClimbsPlace = {
   /** The gym the row names and opens, or null for a home wall or an unlisted gym (`boardGymLink`). */
   gym: BoardGymLink | null;
 };
-
-type PlaceBoard = Pick<UserBoard, 'name' | 'boardType' | 'sizeName' | 'layoutName' | 'layoutId' | 'sizeId' | 'gymName'>;
 
 /** From this text size the row may take a second line instead of cutting the gym short. */
 const TWO_LINE_FONT_SCALE = 1.3;
@@ -27,17 +23,7 @@ export function resolveClimbsPlace(
   if (!board) {
     return null;
   }
-  // The board may still have the gym's old name as a prefix after a rename.
-  const ownName = gym ? stripGymNamePrefix(board.name ?? '', board.gymName ?? gym.gymName).trim() : board.name;
-  // A board named exactly like its gym would read "The Pump · The Pump": say what the board is instead.
-  const repeatsGym =
-    gym !== null &&
-    (ownName?.toLowerCase() === gym.gymName.toLowerCase() ||
-      ownName?.toLowerCase() === board.gymName?.trim().toLowerCase());
-  const name = repeatsGym ? null : ownName?.trim();
-  // Board reads usually return null size and layout names. The local catalogue knows both.
-  const sizeName = name ? null : board.sizeName || boardConfigLabel(board);
-  const boardLabel = formatActiveBoardLabel({ ...board, name, sizeName }, { includeAngle: false, sprayKindLabel });
+  const boardLabel = boardAtGymLabel(board, gym, { includeAngle: false, sprayKindLabel });
   return boardLabel ? { boardLabel, gym } : null;
 }
 

@@ -18,6 +18,7 @@ import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
 import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
+import { boardGymLink } from '../../components/gym-page/board-gym-link';
 import { useListedBoardGym } from '../../components/gym-page/use-listed-board-gym';
 import { gymPageHref } from '../../components/gym-page/gym-page-route';
 import { useToast } from '../../providers/toast-provider';
@@ -112,7 +113,10 @@ export function useClimbsGymPicks(
     showToast(t('mobile.gymPicks.hiddenToast'));
   }, [dismiss, showToast, t]);
 
-  const gym = useListedBoardGym(visible ? board : null);
+  // HomeGymSection already verified the gym before mounting the picks. Subscribing
+  // again on mount would refetch GetGym after Home's initial request settled.
+  const climbsGym = useListedBoardGym(visible && !forHome ? board : null);
+  const gym = forHome && visible ? boardGymLink(board) : climbsGym;
   const gymName = gym?.gymName ?? null;
   // Both are tabs on the root stack; a board picked on the gym page comes back here.
   const linkedGymUuid = gym?.gymUuid ?? null;

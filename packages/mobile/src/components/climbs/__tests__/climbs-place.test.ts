@@ -32,6 +32,11 @@ describe('resolveClimbsPlace', () => {
     expect(place(board({ name: 'Toolbox - TB2' }))?.boardLabel).toBe('TB2');
   });
 
+  it('recognises a renamed gym in the board name before the cached gym name refreshes', () => {
+    const gym = { gymUuid: 'gym-1', gymName: 'New Gym' };
+    expect(resolveClimbsPlace(board({ name: ' New Gym – TB2 ' }), { gym })?.boardLabel).toBe('TB2');
+  });
+
   it('says what the board is when it is named exactly like its gym', () => {
     expect(place(board({ name: 'toolbox' }))?.boardLabel).toBe('Tension • 12 x 12');
   });

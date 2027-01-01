@@ -37,7 +37,8 @@ label names the active board. The four-square board glyph no longer represents h
 - **View options:** Pushes the existing climb-list settings within the Climbs navigation stack.
   Back returns to the same list, and settings keep their existing persistence.
 - **Gym line:** Under the board's name the history sheet says "At {gym} ›" (`BoardGymLine`) and opens
-  the gym's page, at a gym with one board or several. The switcher lists boards only. The wall column
+  the gym's page, at a gym with one board or several. When that line is present, the title drops a
+  repeated gym prefix and keeps the board angle. The switcher lists boards only. The wall column
   shows the same line as plain text, because it also runs on a gym's own wall display.
 - **History sheet:** The pinned Change board footer is removed so its space belongs to history.
   The header, current climb, stats and history rows keep their existing layout. The iPad history

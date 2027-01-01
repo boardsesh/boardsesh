@@ -98,6 +98,8 @@ describe('ClimbsPlaceRow', () => {
   it.each([
     ['a private home address', { ...listedGym, isPublic: false }],
     ['an unlisted gym', { ...listedGym, isListed: false }],
+    ['a gym with a blank name', { ...listedGym, name: '  ' }],
+    ['a gym without an identifier', { ...listedGym, uuid: '' }],
     ['an unavailable gym', null],
   ])('shows only the board name for %s even when the board omits listing status', (_label, gym) => {
     state.gym = gym;

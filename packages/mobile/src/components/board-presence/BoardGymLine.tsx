@@ -1,10 +1,9 @@
 import { memo, useCallback } from 'react';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { UserBoard } from '@boardsesh/shared-schema';
 import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { spacing } from '../../theme/tokens';
-import { useListedBoardGym } from '../gym-page/use-listed-board-gym';
+import type { BoardGymLink } from '../gym-page/board-gym-link';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -17,19 +16,12 @@ import { useBoardSheetGymLink } from './board-sheet-gym-link';
  * there: that column also runs on a gym's own wall display, which a passer-by
  * must not be able to walk off to another page.
  */
-export const BoardGymLine = memo(function BoardGymLine({ board }: { board: UserBoard | null | undefined }) {
+export const BoardGymLine = memo(function BoardGymLine({ gym }: { gym: BoardGymLink }) {
   const { t } = useTranslation('boards');
   const openGymPage = useBoardSheetGymLink();
-  const gym = useListedBoardGym(board);
-  const gymUuid = gym?.gymUuid ?? null;
   const handlePress = useCallback(() => {
-    if (gymUuid) {
-      openGymPage?.(gymUuid);
-    }
-  }, [gymUuid, openGymPage]);
-  if (!gym) {
-    return null;
-  }
+    openGymPage?.(gym.gymUuid);
+  }, [gym.gymUuid, openGymPage]);
   const label = t('mobile.boardDetail.atGym', { gym: gym.gymName });
   if (!openGymPage) {
     return (
