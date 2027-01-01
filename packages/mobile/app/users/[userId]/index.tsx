@@ -70,7 +70,7 @@ function PublicProfileScreen() {
     share: profileShare,
   });
   const isBlocked = useIsBlocked(userId);
-  const showActivity = profile && profile.canViewActivity !== false && !isBlocked && !profilePrivacy.isLoading;
+  const showActivity = profile && profilePrivacy.data?.canViewActivity === true && !isBlocked;
   const youData = useYouProfileData(showActivity ? userId : undefined);
 
   // Drive the native stack header (back chevron + title). Set once the name
@@ -115,18 +115,16 @@ function PublicProfileScreen() {
 
   const handleRetry = useCallback(() => {
     void publicProfile.refetch();
-  }, [publicProfile]);
+    void profilePrivacy.refetch();
+  }, [publicProfile, profilePrivacy]);
 
   // Placed BEFORE the spinner, not merely before the error block: with
   // `networkMode: 'offlineFirst'` a profile query that cannot reach anything
   // PAUSES rather than failing, so `isPending` stays true forever and this
   // screen would spin for good. `fetchStatus` is the honest signal, and the
   // placard names which side is down.
-  const offlineQuery = useOfflineQueryState({
-    status: publicProfile.status,
-    fetchStatus: publicProfile.fetchStatus,
-    data: publicProfile.data,
-  });
+  // Having the profile name is not enough to render activity while its privacy read is paused.
+  const offlineQuery = useOfflineQueryState(publicProfile.data ? profilePrivacy : publicProfile);
 
   const page = () => {
     if (offlineQuery.isBlocked && offlineQuery.reason) {
@@ -150,7 +148,7 @@ function PublicProfileScreen() {
       );
     }
 
-    if (publicProfile.isError) {
+    if (publicProfile.isError || (publicProfile.data && typeof profilePrivacy.data?.canViewActivity !== 'boolean')) {
       return (
         <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
           <Icon name="error" size={48} color={systemColors.tertiaryLabel} />

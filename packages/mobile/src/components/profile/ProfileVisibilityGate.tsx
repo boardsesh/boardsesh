@@ -39,11 +39,8 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
   const profilePrivacy = useProfilePrivacy(userId);
   const isBlocked = useIsBlocked(userId);
   // Before the spinner: offline, a paused query stays pending for good.
-  const offlineQuery = useOfflineQueryState({
-    status: publicProfile.status,
-    fetchStatus: publicProfile.fetchStatus,
-    data: publicProfile.data,
-  });
+  // Having the profile name is not enough to render activity while its privacy read is paused.
+  const offlineQuery = useOfflineQueryState(publicProfile.data ? profilePrivacy : publicProfile);
   const retry = () => {
     void publicProfile.refetch();
     void profilePrivacy.refetch();
@@ -66,7 +63,7 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
   if (publicProfile.isPending || profilePrivacy.isLoading) {
     return waiting;
   }
-  if (publicProfile.isError) {
+  if (publicProfile.isError || (publicProfile.data && typeof profilePrivacy.data?.canViewActivity !== 'boolean')) {
     return (
       <View style={[styles.fill, background]}>
         <EmptyState
@@ -90,8 +87,6 @@ export function ProfileVisibilityGate({ userId, children, loading, renderPrivate
       </View>
     );
   }
-  // The privacy read is the fresher answer (it follows the viewer's privacy revision); the profile's own
-  // flag stands in when it has none, so a failed privacy read never opens a private profile.
   const profile: PublicUserProfile = { ...publicProfile.data, ...profilePrivacy.data };
   // Before the lock, which would offer to follow them. It counts at once, the profile's own answer comes later.
   if (isBlocked) {

@@ -169,6 +169,13 @@ describe('PublicProfileSummaryScreen', () => {
     expect(getByText('profile')).toBeTruthy();
   });
 
+  it('keeps activity closed when only the public profile has loaded', () => {
+    state.privacy = undefined;
+    const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('mobile.profile.errorTitle')).toBeTruthy();
+    expect(seen.screens).toEqual([]);
+  });
+
   it('shows the offline placard instead of a spinner that never ends', () => {
     state.offline = true;
     state.profile = undefined;

@@ -12,6 +12,9 @@ const profileState = vi.hoisted(() => ({
   currentUserId: undefined as string | undefined,
   isPrivate: undefined as boolean | undefined,
   isBlocked: false,
+  missingPrivacy: false,
+  retryProfile: vi.fn(),
+  retryPrivacy: vi.fn(),
   setOptions: vi.fn(),
   useYouProfileData: vi.fn(),
 }));
@@ -31,18 +34,26 @@ vi.mock('expo-router', () => ({
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../src/lib/graphql/hooks/use-privacy', () => ({
-  useProfilePrivacy: () => ({ data: { isPrivate: profileState.isPrivate } }),
+  useProfilePrivacy: () => ({
+    data: profileState.missingPrivacy
+      ? undefined
+      : {
+          isPrivate: profileState.isPrivate,
+          canViewActivity: !profileState.isPrivate,
+        },
+    refetch: profileState.retryPrivacy,
+  }),
 }));
 vi.mock('../../../src/components/ShareIconButton', () => ({ ShareIconButton: () => null }));
 vi.mock('../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profileState.currentUserId ? { id: profileState.currentUserId } : undefined }),
   usePublicProfile: () => ({
-    data: { id: 'climber-1', displayName: 'Alex', canViewActivity: !profileState.isPrivate },
+    data: { id: 'climber-1', displayName: 'Alex' },
     isPending: false,
     isError: false,
     status: 'success',
     fetchStatus: 'idle',
-    refetch: vi.fn(),
+    refetch: profileState.retryProfile,
   }),
   useYouProfileData: profileState.useYouProfileData,
 }));
@@ -56,7 +67,10 @@ vi.mock('../../../src/theme/tokens', () => ({ spacing: {} }));
 vi.mock('../../../src/components/Text', () => ({ Text: () => null }));
 vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../../src/components/ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../../src/components/Button', () => ({ Button: () => null }));
+vi.mock('../../../src/components/Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, title),
+}));
 vi.mock('../../../src/components/OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../../src/components/SegmentedControl', () => ({
   SegmentedControl: ({ onSelect }: { onSelect: (key: string) => void }) => {
@@ -103,6 +117,7 @@ beforeEach(() => {
   profileState.currentUserId = undefined;
   profileState.isPrivate = undefined;
   profileState.isBlocked = false;
+  profileState.missingPrivacy = false;
   profileState.setOptions.mockClear();
   segment.onSelect = null;
   logbookTab.mounts = [];
@@ -121,6 +136,16 @@ describe('PublicProfileScreen Logbook', () => {
     profileState.isPrivate = true;
     view.rerender(createElement(PublicProfileScreen));
     expect(profileState.setOptions).toHaveBeenLastCalledWith(expect.objectContaining({ headerRight: undefined }));
+  });
+
+  it('waits for a privacy decision and retries both reads when it is missing', () => {
+    profileState.missingPrivacy = true;
+    const view = render(createElement(PublicProfileScreen));
+    expect(profileState.useYouProfileData).toHaveBeenLastCalledWith(undefined);
+    expect(segment.onSelect).toBeNull();
+    view.getByRole('button', { name: 'mobile.social.retry' }).click();
+    expect(profileState.retryProfile).toHaveBeenCalledOnce();
+    expect(profileState.retryPrivacy).toHaveBeenCalledOnce();
   });
 
   it('shows public beta without asking for private progress or mounting the logbook', () => {
