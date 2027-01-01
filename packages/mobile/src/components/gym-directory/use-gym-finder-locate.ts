@@ -9,42 +9,38 @@ import type { Coords, DeviceLocation } from '../../lib/use-device-location';
 
 export function useGymFinderLocate({
   location,
-  lastKnown,
-  viewCenter,
+  hasLastKnown,
+  followDevice,
   showDeviceArea,
 }: {
   location: Pick<DeviceLocation, 'coords' | 'permission' | 'request'>;
-  /** Where the phone last was, to show while the fix is on its way. */
-  lastKnown: Coords | null;
-  viewCenter: Coords | null;
+  /** The phone's last position is known: somewhere to go while the fix is on its way. */
+  hasLastKnown: boolean;
+  /** Go there, and on to the fix when it lands. */
+  followDevice: () => void;
   showDeviceArea: (coords: Coords) => void;
 }) {
   const { coords, permission, request } = location;
   // Without a fix ⌖ asks, when it may, and goes once one arrives.
   const pendingLocate = useRef(false);
-  // The stand-in ⌖ went to meanwhile: the fix takes over only while it is still the view.
-  const standIn = useRef<Coords | null>(null);
   const locate = useCallback(() => {
     const event = gymFinderLocateTapped('gyms_map');
     track(event.name, event.properties);
     if (coords) {
       showDeviceArea(coords);
+    } else if (hasLastKnown) {
+      followDevice();
+      void request();
     } else if (permission !== 'blocked') {
       pendingLocate.current = true;
-      standIn.current = lastKnown;
-      if (lastKnown) {
-        showDeviceArea(lastKnown);
-      }
       void request();
     }
-  }, [coords, lastKnown, permission, request, showDeviceArea]);
+  }, [coords, hasLastKnown, permission, request, showDeviceArea, followDevice]);
   useEffect(() => {
     if (pendingLocate.current && coords) {
       pendingLocate.current = false;
-      if (standIn.current === null || standIn.current === viewCenter) {
-        showDeviceArea(coords);
-      }
+      showDeviceArea(coords);
     }
-  }, [coords, viewCenter, showDeviceArea]);
+  }, [coords, showDeviceArea]);
   return locate;
 }

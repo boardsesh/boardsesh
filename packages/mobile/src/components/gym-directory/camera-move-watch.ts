@@ -22,6 +22,11 @@ export function createCameraMoveWatch() {
       resting = null;
       moved = false;
     },
+    /** Google Maps has loaded and replays our last flight, however long ago we asked for it. */
+    mapLoaded(this: void) {
+      ownMoveAt = Date.now();
+      resting = null;
+    },
     /** `flightPending`: a flight we asked for has not settled yet. */
     report(this: void, camera: Camera, flightPending: boolean) {
       const now = Date.now();

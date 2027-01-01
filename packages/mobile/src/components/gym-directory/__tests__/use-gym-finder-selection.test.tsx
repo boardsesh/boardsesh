@@ -80,6 +80,7 @@ const camera = { setCenter: vi.fn(), showWorld: vi.fn() };
 const expectCameraSettle = vi.fn();
 const holdView = vi.fn();
 const hasMovedCamera = vi.fn(() => false);
+const noteMapLoaded = vi.fn();
 const revealRow = vi.fn();
 
 type Props = {
@@ -117,6 +118,8 @@ function renderSelection(initial: Props = {}) {
           expectCameraSettle,
           holdView,
           hasMovedCamera,
+          noteMapLoaded,
+          searchingEverywhere: false,
         },
       }),
     { initialProps: initial },

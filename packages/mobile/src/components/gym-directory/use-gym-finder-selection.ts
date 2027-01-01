@@ -38,9 +38,21 @@ export type UseGymFinderSelectionOptions = {
   openWithoutFix: boolean;
   data: Pick<
     GymFinderData,
-    'center' | 'viewCenter' | 'gyms' | 'committedFilter' | 'expectCameraSettle' | 'holdView' | 'hasMovedCamera'
+    | 'center'
+    | 'viewCenter'
+    | 'gyms'
+    | 'committedFilter'
+    | 'expectCameraSettle'
+    | 'holdView'
+    | 'hasMovedCamera'
+    | 'noteMapLoaded'
+    | 'searchingEverywhere'
   >;
 };
+
+function gymCoords({ latitude, longitude }: FinderGym): Coords | null {
+  return latitude != null && longitude != null ? { latitude, longitude } : null;
+}
 
 export function useGymFinderSelection({
   revealRow,
@@ -50,7 +62,17 @@ export function useGymFinderSelection({
   openWithoutFix,
   data,
 }: UseGymFinderSelectionOptions) {
-  const { center, viewCenter, gyms, committedFilter, expectCameraSettle, holdView, hasMovedCamera } = data;
+  const {
+    center,
+    viewCenter,
+    gyms,
+    committedFilter,
+    expectCameraSettle,
+    holdView,
+    hasMovedCamera,
+    noteMapLoaded,
+    searchingEverywhere,
+  } = data;
   const picks = useGymFinderPicks(route);
 
   const [expandedGymUuid, setExpandedGymUuid] = useState<string | null>(null);
@@ -109,7 +131,7 @@ export function useGymFinderSelection({
       }
       setExpandedGymUuid((previous) => (previous === gym.uuid ? null : gym.uuid));
       setSelectedId(gym.uuid);
-      holdView();
+      holdView(gymCoords(gym));
       if (gym.latitude != null && gym.longitude != null) {
         moveCameraTo({ latitude: gym.latitude, longitude: gym.longitude });
       }
@@ -128,8 +150,9 @@ export function useGymFinderSelection({
   const onMarkerPress = useCallback(
     (id: string) => {
       setSelectedId(id);
-      holdView();
-      const isGym = gymsRef.current.some((gym) => gym.uuid === id);
+      const pickedGym = gymsRef.current.find((gym) => gym.uuid === id);
+      const isGym = pickedGym !== undefined;
+      holdView(pickedGym && gymCoords(pickedGym));
       if (isGym && expandedGymUuidRef.current !== id) {
         const event = gymFinderGymPicked({ surface: GYM_FINDER_SURFACE, section: 'map_pin' });
         track(event.name, event.properties);
@@ -143,7 +166,10 @@ export function useGymFinderSelection({
   );
 
   const handleMapUnavailable = useCallback(() => setMapAvailable(false), []);
-  const handleMapReady = useCallback(() => setMapAvailable(true), []);
+  const handleMapReady = useCallback(() => {
+    noteMapLoaded();
+    setMapAvailable(true);
+  }, [noteMapLoaded]);
   const retryMap = useCallback(() => {
     setMapAvailable(true);
     setMapAttempt((attempt) => attempt + 1);
@@ -160,7 +186,7 @@ export function useGymFinderSelection({
   // gym has chosen a view by then.
   const cameraOriginRef = useRef<Coords | null>(null);
   const viewChosenRef = useRef(false);
-  viewChosenRef.current = viewCenter !== null || selectedId !== null;
+  viewChosenRef.current = viewCenter !== null || selectedId !== null || searchingEverywhere;
   useEffect(() => {
     if (!showMap || mapMounted) {
       return;

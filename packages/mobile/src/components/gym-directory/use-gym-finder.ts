@@ -81,8 +81,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
 
   const locate = useGymFinderLocate({
     location,
-    lastKnown: position,
-    viewCenter: data.viewCenter,
+    hasLastKnown: position !== null,
+    followDevice: search.followDevice,
     showDeviceArea: search.showDeviceArea,
   });
 

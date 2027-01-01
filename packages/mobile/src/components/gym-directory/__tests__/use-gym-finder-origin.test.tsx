@@ -12,6 +12,7 @@ const phone = vi.hoisted(() => ({
   permission: 'granted',
   readLastPosition: vi.fn<() => Promise<Position>>(),
 }));
+const gyms = vi.hoisted(() => ({ page: undefined as { gyms: unknown[]; totalCount: number } | undefined }));
 const reads = vi.hoisted(() => [] as (Coords | null)[]);
 
 vi.mock('expo-location', () => ({
@@ -25,7 +26,7 @@ vi.mock('../../../hooks/use-board-visibility', () => {
 vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
   useGymFinderGyms: (center: Coords | null) => {
     reads.push(center);
-    return { data: undefined, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() };
+    return { data: gyms.page, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() };
   },
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({ useGym: () => ({ data: undefined }) }));
@@ -96,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   phone.permission = 'granted';
   reads.length = 0;
+  gyms.page = undefined;
 });
 
 afterEach(() => {
@@ -176,6 +178,35 @@ describe('a fix that lands after the climber took over the map', () => {
     passDebounce();
     expect(camera.setCenter).not.toHaveBeenCalled();
     expect(lastRead()).toEqual({ latitude: 51.7, longitude: -0.1 });
+  });
+
+  it('keeps a name searched everywhere, and its map, as they are', async () => {
+    const finder = await openFinder(null);
+    act(() => finder.result.current.data.filterByName('crux'));
+    passDebounce();
+    finder.rerender({ coords: LONDON });
+    passDebounce();
+    expect(lastRead()).toBeNull();
+    expect(camera.setCenter).not.toHaveBeenCalled();
+
+    act(() => finder.result.current.data.resetFilter());
+    expect(finder.result.current.data.center).toEqual(LONDON);
+  });
+
+  it.each(['row', 'pin'])('searches around a gym picked from its %s when no position is known', async (from) => {
+    gyms.page = { gyms: [{ ...CRUX, boardSummaries: [] }], totalCount: 1 };
+    const finder = await openFinder(null);
+    act(() => finder.result.current.data.filterByName('crux'));
+    act(() => {
+      if (from === 'row') {
+        finder.result.current.selection.onPressGym(CRUX);
+      } else {
+        finder.result.current.selection.onMarkerPress('crux');
+      }
+    });
+    finder.rerender({ coords: BRIGHTON });
+    passDebounce();
+    expect(lastRead()).toEqual({ latitude: 51.52, longitude: -0.13 });
   });
 
   it.each(['row', 'pin'])('keeps the list around a gym picked from its %s', async (from) => {

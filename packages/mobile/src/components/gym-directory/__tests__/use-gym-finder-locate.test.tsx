@@ -61,8 +61,8 @@ function renderFinder(fix: Coords | null, lastKnown: Coords | null = null) {
       const location = { coords, permission: (coords ? 'granted' : 'ask') as LocationPermission, request };
       const locate = useGymFinderLocate({
         location,
-        lastKnown: coords ?? lastKnown,
-        viewCenter: data.viewCenter,
+        hasLastKnown: (coords ?? lastKnown) !== null,
+        followDevice: search.followDevice,
         showDeviceArea: search.showDeviceArea,
       });
       return { data, search, locate };
@@ -140,6 +140,17 @@ describe('⌖ on the map card', () => {
     rerender({ coords: LONDON });
     settle(LONDON);
     expect(lastRead().center).toEqual(LONDON);
+  });
+
+  it('drops a town and a typed name on the way to the last position', () => {
+    const { result } = renderFinder(null, BERLIN);
+    act(() => result.current.search.onSelectPlace(PARIS));
+    act(() => result.current.data.filterByName('crux'));
+    act(() => result.current.locate());
+    expect(result.current.data.center).toEqual(BERLIN);
+    expect(result.current.data.viewCenter).toBeNull();
+    expect(result.current.data.appliedFilter.name).toBeUndefined();
+    expect(result.current.search.searchLabel).toBeNull();
   });
 
   it('leaves a town searched since alone when the fix lands', () => {
