@@ -505,10 +505,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // Adaptive launcher icon. The foreground is a transparent, safe-zone
       // padded version of the brand mark; the black background keeps launchers
       // from placing the dark mark inside a white squircle.
-      // TODO(Phase 6): add `monochromeImage` (single-colour silhouette) for
-      // Android 13+ themed icons, supplied by a designer (no AI-generated art).
+      // Android 13+ themed icons tint monochromeImage (scripts/mobile-make-monochrome-icon.ts).
       adaptiveIcon: {
         foregroundImage: adaptiveIconPath,
+        monochromeImage: './assets/monochrome-icon.png',
         backgroundColor: '#000000',
       },
       permissions: [

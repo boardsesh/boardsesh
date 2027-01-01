@@ -240,6 +240,7 @@ jobs:
               path === 'packages/mobile/assets/icon.png' ||
               path === 'packages/mobile/assets/splash-icon.png' ||
               path === 'packages/mobile/assets/adaptive-icon.png' ||
+              path === 'packages/mobile/assets/monochrome-icon.png' ||
               // @bacons/apple-targets Xcode extensions (the widget) — native by
               // definition, and prebuilt into the iOS project.
               path.startsWith('packages/mobile/targets/') ||
