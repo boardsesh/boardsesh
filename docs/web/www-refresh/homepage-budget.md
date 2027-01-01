@@ -26,9 +26,13 @@ The runner copies the existing `.next/standalone` into its own temporary directo
 
 Readiness has a twenty-second ceiling, the complete runner has a sixty-second deadline, and the CI step has a two-minute timeout. Responses have a five-MiB read ceiling. Failures include bounded child-server output. Success, errors and handled interruption clean up both servers and only the temporary directory created by this invocation. The original artifact and a running development server are left intact.
 
-## Task-cache evidence
+## Web build cache
 
-Vite+ uses automatic output-write tracking for `build:web`. The inspected local verbose dry-run baseline recorded 9,352 outputs, including `packages/web/.next/BUILD_ID` and `packages/web/.next/standalone/packages/web/server.js`. The bundled Vite+ cache documentation says those recorded outputs are restored on a cache hit. This verifies the expected restoration set; a fresh cache-hit restoration was not executed during this campaign because it could have fallen through to a prohibited extra build. The runtime artifact preflight makes a missing restore visible in CI rather than silently rebuilding. No task-cache configuration change was needed.
+The original campaign recorded 9,352 outputs under Vite+ automatic tracking, including
+`packages/web/.next/BUILD_ID` and `packages/web/.next/standalone/packages/web/server.js`.
+With Vite+ 1.12, `build:web` disables task caching to avoid a Linux file tracker crash.
+Next.js still uses its own incremental cache. The budget check verifies the standalone
+artifact from the build step and fails if that output is missing.
 
 ## Validation and performance limits
 

@@ -13,10 +13,10 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
     "typescript": "~7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }

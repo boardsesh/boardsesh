@@ -68,8 +68,8 @@ packageExtensions:
 
 overrides:
   # Keep Vite+ and direct test imports on the same bundled Vite/Vitest instances.
-  'vite@*': npm:@voidzero-dev/vite-plus-core@1.6.0
-  'vitest@*': 5.1.0
+  'vite@*': npm:@voidzero-dev/vite-plus-core@8.4.5000
+  'vitest@*': 5.1.2
   # Vitest 5 accepts ws ^8.22.0; keep its 8.x graph outside the 24h release cooldown.
   # This selector deliberately leaves consumers of ws 7 on their existing major.
   'ws@>=8.0.0 <9.0.0': 8.23.4

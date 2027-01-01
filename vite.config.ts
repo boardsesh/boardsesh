@@ -660,14 +660,10 @@ export default defineConfig({
       'build:web': {
         command: 'pnpm --filter @boardsesh/web run build',
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:constants'],
-        // Forwarded into the task (vp runs tasks with a filtered environment)
-        // and part of the cache key. Since W-24 (#4438) BOARDSESH_WEB no longer
-        // bakes any /app rewrite into a production build — next.config.mjs gates
-        // the static fallback on NODE_ENV=development — but the flag is still
-        // read at request time (the Expo auth bridge in app/layout.tsx, the
-        // middleware /app carve-out), so keep it in the key. Retained Next
-        // assets are a separate build-time production opt-in.
-        cache: { env: ['BOARDSESH_WEB', 'NEXT_PUBLIC_RETAINED_NEXT_ASSETS'] },
+        // Vite+ 1.12's file tracker crashes inside Next's production build on Linux.
+        // Let Next handle its own cache. The uncached task inherits BOARDSESH_WEB
+        // and NEXT_PUBLIC_RETAINED_NEXT_ASSETS from the invoking environment.
+        cache: false,
       },
       'build:expo-web': {
         // Static Expo web export into packages/web/public/app (gitignored) —

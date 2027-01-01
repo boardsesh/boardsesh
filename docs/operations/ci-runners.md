@@ -135,14 +135,17 @@ verify the next eligible fork CI run after merging.
 
 ## Updating the unified toolchain
 
-Keep `vite-plus`, the `vite` alias to `@voidzero-dev/vite-plus-core`, and the
-`vite@*` override on the same release. Pin direct Vitest declarations, coverage
-providers, and the `vitest@*` override to the runner bundled with that release.
-`vp toolchain vitest` shows that version. Updating only Vite+ can install two
+Read the `vite` and `vitest` dependencies in `node_modules/vite-plus/package.json`.
+Use its exact `npm:@voidzero-dev/vite-plus-core` alias for both the root `vite`
+dependency and the `vite@*` override. Vite+ 1.12.0 uses core 8.4.5000.
+Pin direct Vitest declarations, coverage providers and the `vitest@*` override
+to the bundled Vitest version. Keep the root `yaml` version aligned with
+Vite's optional peer to avoid two copies of the same runner. The alignment
+test compares resolved paths across packages. Updating only Vite+ can install two
 runner graphs with incompatible mock state or coverage internals. Follow the
 [Vite+ upgrade guide](https://viteplus.dev/guide/upgrade-project).
 
-Vite+ 1.6 uses Vitest 5. The test configs explicitly retain `clearMocks: false`
+Vite+ 1.12.0 uses Vitest 5.1.2. The test configs explicitly retain `clearMocks: false`
 so setup and `beforeAll` mock histories keep their previous behavior. Serial
 suites use `{ concurrent: false }`. Task cache inputs and environment names now
 live inside each task's `cache` object.

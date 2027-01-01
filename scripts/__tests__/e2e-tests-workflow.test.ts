@@ -47,6 +47,12 @@ describe('e2e-tests.yml triggers', () => {
     expect(inputs.called).toMatchObject({ type: 'boolean', default: true });
   });
 
+  it('checks the built chunks without starting a second web build before packaging', () => {
+    const commands = workflow.jobs.build.steps?.map((step) => step.run);
+    expect(commands).toContain('vp exec tsx packages/web/scripts/verify-graphql-treeshake.ts');
+    expect(commands).not.toContain('vp run boardsesh-monorepo#verify:graphql-treeshake');
+  });
+
   it('runs typecheck and build on a manual dispatch only', () => {
     expect(workflow.jobs.typecheck.if).toBe(FULL_SUITE_ONLY);
     expect(workflow.jobs.build.if).toBe(FULL_SUITE_ONLY);
